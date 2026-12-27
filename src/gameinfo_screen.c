@@ -13,6 +13,7 @@
 #include "gamedel_screen.h"
 #include "gamern.h"
 #include "gamern_screen.h"
+#include "gameshots.h"
 #include "ingame_screen.h"
 #include "launch_screen.h"
 #include "media_screen.h"
@@ -140,6 +141,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	 * autosave each time this screen opened. */
 	gi->has_art = game_media(root, folder, g->file, g->name, ES_COVER, true, p, sizeof p);
 	gi->has_snap = game_media(root, folder, g->file, g->name, ES_VIDEO, true, p, sizeof p);
+	gi->shots = is_mp4(s) ? 0 : gameshots(P_CARD, game_system_folder(s, g), g->name, NULL);
 	gi->own_art = own_cover_path(a, owner, g, theme_index(), p, sizeof p);
 	/* PortMaster's entry with PortMaster on the card: Reinstall PortMaster */
 	gi->can_reinstall = pm_is_entry(a, owner, g) && pm_on_card(s->folder);
@@ -502,12 +504,13 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_STAY;
 	}
 
-	if (!strcmp(rows[sel].label, T(S_MEDIA_ROW))) {
+	if (!strcmp(rows[sel].label, T(S_MEDIA_ROW)) || !strcmp(rows[sel].label, T(S_MEDIA_SHOTS_ROW))) {
 		/* Cover and Video, a page of its own (DESIGN.md 11.34): what the
 		 * sources offer beside the cover there is, picked by A, the one
 		 * replaced kept as Before; and the video snap. It replaced Get and
 		 * Replace Box Art, which fetched one cover nobody saw first. */
-		media_screen(a, c->owner, c->g);
+		if (!strcmp(rows[sel].label, T(S_MEDIA_SHOTS_ROW))) media_shots_screen(a, c->owner, c->g);
+		else media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
 		if (!info_find(c)) return MENU_DONE;
 	}

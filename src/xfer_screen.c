@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "album_read.h"
 #include "meshd.h"
+#include "border_page.h"
 #include "syncd.h"
 #include "xfer_screen.h"
 #include "reportsend.h"
@@ -14,10 +16,12 @@
 #include "biosfile.h"
 #include "bt.h"
 #include "captive.h"
+#include "codepage.h"
 #include "ds/layout.h"
 #include "ds/page.h"
 #include "esmedia.h"
 #include "favorites.h"
+#include "gamern_screen.h"
 #include "hare.h"
 #include "hareart.h"
 #include "hotpanel.h"
@@ -31,11 +35,15 @@
 #include "pace.h"
 #include "panel.h"
 #include "place.h"
+#include "posename.h"
 #include "rafetch.h"
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
+#include "pathmove.h"
+#include "shareview_screen.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
+#include "shots_screen.h"
 #include "signin_screen.h"
 #include "ss.h"
 #include "spawn.h"
@@ -153,17 +161,14 @@ static struct {
 } g_way;
 
 #define XS_WAY_H     352         /* the header's room, its gap under it included */
-#define XS_WAY_KEY_W 80
-#define XS_WAY_KEY_H 96
 
 static void xs_way_header(app *a, const SDL_Rect *q)
 {
-	const ds_theme *t = theme();
 	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_font(UI_F_MENU);
 	TTF_Font *big[3] = { ui_font(UI_F_TITLE), ui_font(UI_F_LABEL), ui_font(UI_F_MENU) };
 	TTF_Font *fb;
 	const int cx = q->x + q->w / 2, y = q->y;
-	int n = (int)strlen(g_way.pin), i, kx, ky = y + 228;
+	int i;
 
 	/* the screen's name, small, where a heading would be */
 	ui_text(a->r, fm, g_way.title, cx, ui_cap_y(fm, y + 18), 0, UI_TEXT_DIM);
@@ -186,17 +191,7 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 	/* the PIN, a key a digit: **raised** in an **edge** frame, the digit in
 	 * **title** **text**, as the page's four boxes take it */
 	ui_text(a->r, fm, "PIN", cx, ui_cap_y(fm, y + 204), 0, UI_TEXT_DIM);
-	kx = cx - (n * XS_WAY_KEY_W + (n - 1) * DS_GRID * 2) / 2;
-	for (i = 0; i < n; i++, kx += XS_WAY_KEY_W + DS_GRID * 2) {
-		SDL_Rect k = { kx, ky, XS_WAY_KEY_W, XS_WAY_KEY_H };
-		char d[2] = { g_way.pin[i], '\0' };
-
-		ui_round_rect(a->r, &k, DS_RADIUS_KEY, ui_col(t->edge, 255));
-		ui_round_rect(a->r, &(SDL_Rect){ k.x + DS_FRAME, k.y + DS_FRAME, k.w - DS_FRAME * 2,
-		                                 k.h - DS_FRAME * 2 }, DS_RADIUS_KEY - DS_FRAME,
-		              ui_col(t->raised, 255));
-		ui_text(a->r, big[0], d, k.x + k.w / 2, ui_cap_y(big[0], k.y + k.h / 2), 0, UI_TEXT);
-	}
+	codepage_pin(a->r, cx - codepage_pin_w(g_way.pin) / 2, y + 228, g_way.pin);
 }
 
 /* What the way in shows: the address first and the name under it, over the
@@ -256,11 +251,13 @@ bool xs_way_hint(int h)
 /* One frame of the way in, over what the caller drew under it */
 void xs_way_draw(app *a, const menu_row *rows, int n)
 {
+	g_menu_secret = true;   /* the PIN's four keys */
 	g_menu_header = xs_way_header;
 	g_menu_header_h = XS_WAY_H;
 	menu_draw(a, NULL, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
 	g_menu_header = NULL;
 	g_menu_header_h = 0;
+	g_menu_secret = false;
 }
 
 /* THE CABLE'S LOADING BAR (DESIGN.md 11.35, 2026-11-12: USB File Transfer
@@ -484,9 +481,9 @@ void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
 	hotpanel p;
 
 	if (n < 6) return;
-	p = (hotpanel){ heading, rows[0].label, rows[1].value, rows[2].value,
-	                rows[3].value, rows[4].value, rows[5].value,
-	                n > 6 ? rows[6].label : NULL };
+	p = (hotpanel){ .heading = heading, .qr = rows[0].label, .ssid = rows[1].value, .pass = rows[2].value,
+	                .pin = rows[3].value, .phones = rows[4].value, .now = rows[5].value,
+	                .legend = n > 6 ? rows[6].label : NULL };
 	if (posed) posed = panel_pass_begin(a);
 	hotpanel_draw(a->r, &p, plat_now_ms());
 	if (posed) panel_pass_end(a, &screen, pose);
@@ -529,7 +526,7 @@ void hot_preview(app *a, const char *ssid, const char *pass,
 	rows[0] = (menu_row){ qr,         NULL,   false };
 	rows[1] = (menu_row){ T(S_HOTPANEL_NETWORK), ssid,   false };
 	rows[2] = (menu_row){ T(S_PANEL_PASSWORD),   pass,   false };
-	rows[3] = (menu_row){ "PIN",                 "4071", false };
+	rows[3] = (menu_row){ "PIN",                 pose_code("4071"), false };
 	rows[4] = (menu_row){ T(S_HOTPANEL_PHONES),  phones, false };
 	rows[5] = (menu_row){ T(S_XFER_NOW),         now,    false };
 	rows[6] = MENU_NOTE(b_legend(S_KEYHINT_CLOSE));
@@ -562,7 +559,7 @@ struct xfer_logs_kit {
 	syncd_device sd[SYNCD_DEVICES];
 	mesh_status  mesh;
 	char         now_ssid[WIFI_SSID_MAX];
-	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + 2 + 2 * MESH_DEVICES];
+	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + MESH_PRIVATE];
 	int          n;
 	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
 	char         folder[64], name[96];
@@ -622,7 +619,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	}
 	/* The private network's devices, by name and address (src/meshd.h) */
 	meshd_status(&k->mesh);
-	n += meshd_private(&k->mesh, secrets + n, 2 + 2 * MESH_DEVICES);
+	n += meshd_private(&k->mesh, secrets + n, MESH_PRIVATE);
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);
@@ -800,49 +797,6 @@ void mp4_before_delete(const char *abs)
 	}
 }
 
-/* Rows of the settings keyed "<kind><folder>" or "<kind><folder>/...", which
- * a folder renamed with everything in it takes along. Gathered first and
- * changed after, so the rows are not rewritten under the read. */
-typedef struct key_move { struct key_move *next; char *key, *val; } key_move;
-typedef struct { size_t n; key_move *list; } key_moves;
-
-static bool key_under(const char *key, const char *value, void *ctx)
-{
-	key_moves *m = ctx;
-	key_move *k;
-
-	/* "Album" and "Album/CD1", not "Album 2" */
-	if (key[m->n] && key[m->n] != '/') return true;
-	if (!(k = calloc(1, sizeof *k))) return false;
-	k->key = strdup(key);
-	k->val = strdup(value);
-	k->next = m->list;
-	m->list = k;
-	return true;
-}
-
-static void keys_follow(db *d, const char *kind, const char *frel, const char *trel)
-{
-	char prefix[LIB_PATH + 16], nkey[LIB_PATH * 2 + 32];
-	key_moves m = { 0, NULL };
-	key_move *k;
-
-	if (snprintf(prefix, sizeof prefix, "%s%s", kind, frel) >= (int)sizeof prefix) return;
-	m.n = strlen(prefix);
-	db_each_prefix(d, prefix, key_under, &m);
-	while ((k = m.list)) {
-		m.list = k->next;
-		if (k->key && k->val &&
-		    snprintf(nkey, sizeof nkey, "%s%s%s", kind, trel, k->key + m.n) < (int)sizeof nkey) {
-			db_del(d, k->key);
-			db_set_str(d, nkey, k->val);
-		}
-		free(k->key);
-		free(k->val);
-		free(k);
-	}
-}
-
 /* A book's place names its file ("<seconds>\t<file>"): when that file was
  * renamed, the place follows. With `to` NULL the file's new name is the one
  * Tidy names would have given it, if that is there now. */
@@ -864,6 +818,37 @@ static void book_file_follows(const char *folder, const char *from, const char *
 	db_set_str(db_dev(), key, val);
 }
 
+/* The pairs of one rename on the page, for "this path is now that path"
+ * (src/pathmove.h): the folder, and each file in it whose name changed */
+typedef struct { pm_pair *p; int n, cap; } tidy_go;
+
+static void tidy_pair(tidy_go *g, const char *from, const char *to)
+{
+	char *f, *t;
+
+	if (g->n == g->cap) {
+		const int cap = g->cap ? g->cap * 2 : 16;
+		pm_pair *more = realloc(g->p, (size_t)cap * sizeof *more);
+
+		if (!more) return;
+		g->p = more;
+		g->cap = cap;
+	}
+	if (!(f = strdup(from)) || !(t = strdup(to))) { free(f); return; }
+	g->p[g->n++] = (pm_pair){ f, t };
+}
+
+/* The go said, in pieces of PM_MAX, and let go of */
+static void tidy_say(tidy_go *g)
+{
+	int i;
+
+	for (i = 0; i < g->n; i += PM_MAX) pm_moved(g->p + i, g->n - i < PM_MAX ? g->n - i : PM_MAX);
+	for (i = 0; i < g->n; i++) { free((char *)g->p[i].from); free((char *)g->p[i].to); }
+	free(g->p);
+	*g = (tidy_go){ 0 };
+}
+
 /* The transfer page renamed a music or audiobook folder or file, by hand or
  * with Tidy names, which may also have renamed the files in the folder: what
  * is kept under the old names follows. An album's cover, from the .media
@@ -873,6 +858,7 @@ static void book_file_follows(const char *folder, const char *from, const char *
  * find the album's cover meanwhile. */
 static void mp4_after_rename(const char *from, const char *to, bool tidied)
 {
+	tidy_go go = { 0 };
 	size_t card = strlen(P_CARD), fl;
 	const char *frel, *trel, *fbase = strrchr(from, '/'), *tbase = strrchr(to, '/');
 	static const char *const EXT[] = { "jpg", "png" };
@@ -894,6 +880,8 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		/* A rename names a sibling, so the folder is the same on both */
 		snprintf(cfrom, sizeof cfrom, "%.*s", (int)(fbase - frel), frel);
 		book_file_follows(cfrom, fbase + 1, tbase + 1);
+		/* And every list that names the song (src/pathmove.h) */
+		pm_moved(&(pm_pair){ from, to }, 1);
 		fprintf(stderr, "mp4: %s is now %s\n", frel, trel);
 		return;
 	}
@@ -909,22 +897,43 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		file = t->path + fl + 1;
 		if (tidied && !strchr(file, '/') && ml_tidy_file(file, tidy, sizeof tidy)) {
 			snprintf(there, sizeof there, "%s/%s/%s", P_CARD, trel, tidy);
-			if (access(there, F_OK) == 0) file = tidy;
+			/* The file has another name too: its tidy name is there, and
+			 * its old one is gone. With the old one still there Tidy names
+			 * passed it over, the tidy name being another song's, and that
+			 * song's lists are not this one's. */
+			char old[LIB_PATH * 2 + 300];
+
+			snprintf(old, sizeof old, "%s/%s/%s", P_CARD, trel, file);
+			if (access(there, F_OK) == 0 && strcmp(file, tidy) && access(old, F_OK) != 0) {
+				char was[LIB_PATH * 2 + 300];
+
+				if (snprintf(was, sizeof was, "%s/%s", from, file) < (int)sizeof was) tidy_pair(&go, was, there);
+				file = tidy;
+			}
 		}
 		if (snprintf(np, sizeof np, "%s/%s", trel, file) < (int)sizeof np)
 			snprintf(t->path, sizeof t->path, "%s", np);
 	}
+	/* Every list that names a song of the folder, a book's speed, a video's
+	 * place: all that keeps a path of it follows (src/pathmove.h). One go:
+	 * each file that Tidy names renamed too, from its old name in the old
+	 * folder to where it is, and then the folder for all the rest - the
+	 * first pair that holds a path is the one that moves it. */
+	if (strcmp(frel, trel)) tidy_pair(&go, from, to);
+	tidy_say(&go);
 	if (strcmp(frel, trel)) {
 		for (k = 0; k < 2; k++) {
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
 			         fbase + 1, EXT[k]);
 			if (access(cfrom, F_OK) != 0) continue;
-			snprintf(cto, sizeof cto, "%.*s/.media/%s.%s", (int)(fbase - from), from,
+			/* Beside the folder where it is now: a move to another artist
+			 * left the cover with the old one */
+			snprintf(cto, sizeof cto, "%.*s/.media", (int)(tbase - to), to);
+			mkdir(cto, 0755);
+			snprintf(cto, sizeof cto, "%.*s/.media/%s.%s", (int)(tbase - to), to,
 			         tbase + 1, EXT[k]);
 			rename(cfrom, cto);
 		}
-		keys_follow(db_lib(), "mp4art.", frel, trel);
-		keys_follow(db_dev(), "book.", frel, trel);
 	}
 	if (tidied) book_file_follows(trel, NULL, NULL);
 	if (strcmp(frel, trel)) fprintf(stderr, "mp4: %s is now %s\n", frel, trel);
@@ -1015,6 +1024,8 @@ static void xfer_stop(bool cable)
 	if (cable) sshlink_stop();
 	hare_set_ssh(NULL);
 	hare_stop();
+	album_share_card(NULL, false);
+	border_page_card(NULL, false);
 	hotspot_stop();     /* nothing when the screen was not the hotspot */
 	if (cable) usblink_after_transfer(db_dev());
 }
@@ -1124,7 +1135,9 @@ void move_page(app *a, const char *heading, const menu_row *rows, int n, mm_pose
 /* The page, through panel_show */
 void xs_page_show(app *a, const char *heading, const menu_row *rows, int n)
 {
+	g_menu_secret = true;   /* the address and the PIN in its heading */
 	panel_show(a, PANEL_MOVE, heading, rows, n, -1, 0, 0u, NULL, false, 0, NULL);
+	g_menu_secret = false;
 }
 
 /* The steps are a menu of their own, as before the news became Flash
@@ -1143,7 +1156,11 @@ void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int 
 		g_load_say = view == XS_VIEW_HOT_LOAD ? T(S_XFER_STARTING_HOTSPOT) : NULL;
 		xs_load_draw(a, rows, n, load_k);
 	}
-	else if (view == XS_VIEW_STEPS) menu_draw(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
+	else if (view == XS_VIEW_STEPS) {
+		g_menu_secret = true;   /* the PIN in the heading */
+		menu_draw(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
+		g_menu_secret = false;
+	}
 	else xs_page_show(a, head, rows, n);
 }
 
@@ -1953,6 +1970,8 @@ static bool xs_open(app *a, int way)
 	hare_set_report(xs_report_info, reportsend_card_remove);
 	hare_set_before_delete(mp4_before_delete);
 	hare_set_after_rename(mp4_after_rename);
+	hare_set_game_rename(true);     /* src/gamern_screen.h */
+	hare_set_move(game_moving, game_moved);
 	/* Box art fetched by the page is USB File Transfer's alone (hareart.h);
 	 * a cover uploaded into a shelf's .media is shrunk on every device. */
 	hareart_init(&a->sys, P_ROMS);
@@ -1966,6 +1985,8 @@ static bool xs_open(app *a, int way)
 		hare_set_art(NULL, NULL, NULL, NULL);
 		hare_set_albums(NULL, NULL);
 	}
+	album_share_card(a, true);
+	border_page_card(a, true);
 	hare_set_after_write(xfer_after_write);
 	/* The SteamGridDB key, pasted on the page: over Wi-Fi it is checked at
 	 * once; over the cable, which has no internet, it is kept unchecked */
@@ -2199,6 +2220,7 @@ void xs_tick(app *a)
 		xfer_stop(g_xs.cable);
 		g_xs.on = false;
 		uisound_play(DS_SOUND_ACCEPT);
+		screenshare_leave(SCREENSHARE_WAY_RESTART);
 		remember_place(a);
 		book_keep(true);
 		plat_request_reboot();
@@ -2314,6 +2336,8 @@ static void xs_stop(app *a, bool panels)
 	}
 	media_tidy();
 	up_cable_tidy();
+	/* SFTP and SSH write where they like, Pictures/ too */
+	shots_changed();
 	/* Menu music read again, for what came into Menu Music: on its own
 	 * thread, and quick, so whatever the session changed */
 	bgm_rescan();
@@ -2611,6 +2635,9 @@ void xfer_screen_way(app *a, int way)
 		 * in a frame - see httpd.h. */
 		xs_tick(a);
 		if (!a->running || !g_xs.on) break;
+		/* A game's rename the page asked for: no screen under this one holds
+		 * a game's entry across its frames */
+		game_rename_asked(a);
 		/* The hotspot did not come up: closed, and xs_stop says so */
 		if (g_xs.hot_failed && !g_xs.hot_up) { stop = true; break; }
 
@@ -2756,7 +2783,11 @@ void xfer_screen_way(app *a, int way)
 			if (light != was) {
 				if (was == PACE_OFF) plat_backlight(true, "file transfer wake");
 				if (was == PACE_DIM) plat_backlight_dim(false);
-				if (light == PACE_OFF) { snap_off(); plat_backlight(false, "file transfer dark"); }
+				if (light == PACE_OFF) {
+					snap_off();
+					plat_backlight(false, "file transfer dark");
+					screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
+				}
 				if (light == PACE_DIM) plat_backlight_dim(true);
 				fprintf(stderr, "xfer: screen %s\n", light == PACE_OFF ? "off, nothing moving"
 				        : light == PACE_DIM ? "dimmed, files moving" : "lit");

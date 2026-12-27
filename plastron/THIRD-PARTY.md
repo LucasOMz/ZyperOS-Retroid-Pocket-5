@@ -29,8 +29,10 @@ Diatom's.
   each handheld's image and on its card as `Licenses/plastron-packages.md`,
   made from Buildroot's own manifest of a release build
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
-  SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
-  exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.
+  SDL2_image and SDL2_ttf, FFmpeg, x264 (in ZyperOS's `zyrec`), ALSA, curl, OpenSSL, SQLite, zlib, libpng,
+  exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa. On the
+  Pixel 2, the R36S and the BatleXP G350 also Opus, which with x264 is inside
+  ZyperOS's `zystream` and has no file of its own in the image.
 - **Syncthing** 2.2.0 (MPL-2.0), https://syncthing.net: ZyperOS's Sync,
   built from its source release (`buildroot/package/syncthing`), its Go
   modules vendored in it, on the four release handhelds. Buildroot's Go
@@ -41,6 +43,12 @@ Diatom's.
   NordVPN Meshnet, built from its source with ZyperOS's program in it
   (`buildroot/package/zyper-meshnet`), its Rust crates vendored at the
   download. Buildroot's Rust (rust-bin 1.88.0, Apache-2.0 or MIT) builds it.
+- **Tailscale** 1.106.8 (BSD-3-Clause), https://github.com/tailscale/tailscale:
+  ZyperOS's Private Network over Tailscale, built from its source with
+  ZyperOS's program in it (`buildroot/package/zyper-tailscale`), its Go
+  modules vendored at the download. Go 1.27.4 (BSD-3-Clause) builds it, for
+  it alone (`buildroot/package/tailscale-go`); a release's sources tar
+  carries that Go's source too.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 - **ladspa.h**, the LADSPA 1.1 API header (LGPL-2.1-or-later), by Richard

@@ -1,7 +1,7 @@
 # The Pixel 2's files package/splash/r36s/ was made from
 # (scripts/make-splash-frames.py --r36s writes this)
-6b5ec6112d0c60e3713490e270e461a476186542e2d1c0ecb92263542c85bae2  frames.bin
-4ade119c1b6f585430ddab4ac9a421b31c3881caf0e2b0bc7a4c7e476bed46cd  frames-light.bin
+a53f03267c36fd57d32dba3ce46f4b8ff9c3428d4be62fcfdbf9cd4cf9036cc6  frames.bin
+157ffbcacacf12e3a9d40eb07288273de259a95fd8db0ede90102804bcce10ca  frames-light.bin
 a4b5065cbe895daf89809e62e6c63d9f642559b285262cffc6347699e536d554  first-start-de.bin
 d986f565d45d777e0f63bd6d2e766616b3c57fdc2ee4a7d4084ab503b4aaaa59  first-start-es.bin
 8b22472d29d0ace406942bdbeecdd76f6dd70d43108655653bc3410f9c738037  first-start-fr.bin
@@ -23,8 +23,8 @@ d5568ac17ca34f8c54372661e2b07df82036eae7e01fc89b3c8203ce8ee43b37  first-start-vi
 51425934984a527dea85c13495e92142551664c36a6202f4904935d802846600  first-start-zh-Hans.bin
 159eebe396ef6407d73a239ff50bd589c595dc1196ef238cd81d637db56d5ea9  first-start.bin
 # And what it made from them, package/splash/r36s/
-5404a8e029352768e54e6d20f3c6cd97df864394df5a94730e4b39c7c1838acd  r36s/frames.bin
-608bbecb60b4e322b3271cf62830e99f6ffd762f5b953a07b689ca1a56f64d2d  r36s/frames-light.bin
+2196d278ca28acc1293a27af0cf66820215cbdb169f38e6bf6ece93f2483b26b  r36s/frames.bin
+301cb7ae5b8336d47c270a6e49d03b7402e3138a4f9012b6d81f2632ff3eff6b  r36s/frames-light.bin
 69e5293fda7c51f09a24de31b56166eeb32ff0543112d9e3566de6d9a0904985  r36s/first-start-de.bin
 ffffbb492a97c1c8c95e9bea3b3a730f1a490672bf839572e0126707b5bc2e2a  r36s/first-start-es.bin
 1e33bf612597344a9a4af9ab35acd98621fa5bf53ff992edfcabf162fed920db  r36s/first-start-fr.bin

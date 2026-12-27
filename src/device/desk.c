@@ -12,6 +12,7 @@
 #include "deskface.h"
 #include "keymap.h"
 #include "profile.h"
+#include "private.h"
 
 #include <SDL_image.h>
 #include <SDL_ttf.h>
@@ -1065,6 +1066,11 @@ static bool g_ram_slow, g_ram_slow_pressed;
 
 void desk_note_ram(bool slow) { g_ram_slow = slow; }
 
+/* MP4's looks on the card for a cover, so far */
+static unsigned g_cover_looks;
+
+void desk_note_cover_looks(unsigned n) { g_cover_looks = n; }
+
 /* Zyper's song pop-up, up or not, as the shelf last drew it */
 static bool g_songpop_up;
 
@@ -1178,13 +1184,13 @@ void desk_note_focus(const char *screen, int cursor, const char *name)
 	char was[sizeof g_focus_screen];
 
 	snprintf(was, sizeof was, "%s", g_focus_screen);
-	json_copy(g_focus_screen, sizeof g_focus_screen, screen);
+	json_copy(g_focus_screen, sizeof g_focus_screen, private_plain(screen));
 	if (cursor != g_focus_cursor || strcmp(was, g_focus_screen)) {
 		if (g_ntrail < TRAIL_MAX) g_trail[g_ntrail++] = cursor;
 		else g_trail_lost = true;
 	}
 	g_focus_cursor = cursor;
-	json_copy(g_focus_name, sizeof g_focus_name, name);
+	json_copy(g_focus_name, sizeof g_focus_name, private_plain(name));
 }
 
 /* `state`'s trail, emptied as it is said */
@@ -1247,7 +1253,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
-		          "\"every\":[%u,%u],\"tiles\":[%u,%u]}",
+		          "\"every\":[%u,%u],\"tiles\":[%u,%u],\"cover_looks\":%u}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
@@ -1256,7 +1262,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
 		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN],
-		      cover_tile_made(true), cover_tile_made(false));
+		      cover_tile_made(true), cover_tile_made(false), g_cover_looks);
 	} else if (!strcmp(verb, "type")) {
 		/* The rest of the line as typed on a keyboard, spaces and all */
 		const char *text = line + strlen(verb);

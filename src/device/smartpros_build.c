@@ -17,7 +17,8 @@
  * ports.config is the system's part), portkeys on its DRM display, the
  * Pixel 2's (tools/pkdev_smartpros.c), and your PICO-8's Shader and
  * Border's library (p8fx.so), which draws with GL ES through SDL as on the
- * Pixel 2, whose KMS, GBM and GLES path this one shares. */
+ * Pixel 2, whose KMS, GBM and GLES path this one shares.
+ * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
 const dev_build device_build_smartpros = {

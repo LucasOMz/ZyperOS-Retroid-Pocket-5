@@ -19,6 +19,7 @@
 #include "../src/sidelights.h"
 #include "../src/fnswitch.h"
 #include "legend.h"   /* legend_form: DESIGN.md 11.4's one form */
+#include "../src/private.h"
 
 #include <stdio.h>
 #include <stdbool.h>
@@ -107,7 +108,7 @@ static void scanning_state(void)
 	printf("scanning, two saved networks:\n");
 	ck(n == 5, "switch, two networks, rule, note");
 	ck(live_count(rows, n) == 3, "switch and both networks are choosable");
-	ck(!strcmp(rows[1].label, "ReinFi"), "the first saved network is listed");
+	ck(!strcmp(private_plain(rows[1].label), "ReinFi") && rows[1].label != private_plain(rows[1].label), "the first saved network is listed");
 	ck(!strcmp(rows[1].value, "Saved"), "no signal word before the scan lands");
 	ck(rule_at(rows, n) == 3, "rule after the networks");
 	ck(!strcmp(rows[4].label, "Scanning..."), "footer says what is happening");
@@ -167,14 +168,14 @@ static void scan_under_the_cursor(void)
 	wifi_list(&w, a, 3);
 	n = wifi_build(&w, rows, 64, &heading);
 	held = w.row_id[2];
-	ck(!strcmp(rows[2].label, "Home") && held > 0 && w.row_id[0] == 0, "each network has an id, the switch its own");
+	ck(!strcmp(private_plain(rows[2].label), "Home") && held > 0 && w.row_id[0] == 0, "each network has an id, the switch its own");
 	snprintf(b[0].ssid, sizeof b[0].ssid, "Next Door");
 	b[1] = a[2];
 	b[2] = a[0];
 	b[3] = a[1];
 	wifi_list(&w, b, 4);
 	n = wifi_build(&w, rows, 64, &heading);
-	ck(menu_sel_held(w.row_id, n, 2, held) == 4 && !strcmp(rows[4].label, "Home"),
+	ck(menu_sel_held(w.row_id, n, 2, held) == 4 && !strcmp(private_plain(rows[4].label), "Home"),
 	   "sorted again, one more on top: the cursor goes with its network");
 	wifi_list(&w, b, 3);
 	n = wifi_build(&w, rows, 64, &heading);
@@ -368,6 +369,35 @@ static void zyperos_menu_offline(void)
  * value the state (Off on a card that never turned it on); with no radio
  * and no other network it stays and says Needs Wi-Fi, dead (A says what it
  * needs); and no row where the image has no Syncthing */
+/* Immich's row (src/immich_screen.h), under Sync, or where Sync would be on
+ * an image without it: Off with no account, its state with one, and with no
+ * way to a network dead and saying so */
+static void immich_row(void)
+{
+	sys_ui u = { 0 };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, at = -1;
+
+	printf("the Immich row:\n");
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(rows[PM_IMMICH].label, "Immich") && !strcmp(val(&rows[PM_IMMICH]), "Off") && rows[PM_IMMICH].live,
+	   "Immich reads Off, live, on a handheld that never connected");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_IMMICH) at = i;
+	}
+	ck(sync >= 0 && at == sync + 1 && sys_menu_tab_of(PM_IMMICH) == PT_CONNECTIONS, "under Sync, in Connections");
+	u.immich = "Needs Wi-Fi";
+	u.immich_dead = u.no_wifi = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0, at = -1; i < n; i++) at = rows[i].label && !strcmp(rows[i].label, "Immich") ? i : at;
+	ck(at >= 0 && !strcmp(val(&rows[at]), "Needs Wi-Fi") && !rows[at].live, "with no radio and no network it stays, dead, and says so");
+}
+
 static void sync_row(void)
 {
 	sys_ui u = { 0 };
@@ -406,6 +436,67 @@ static void sync_row(void)
 	ck(sync < 0, "no row where the image has no Syncthing");
 }
 
+/* Share Screen's row: under Private Network in Connections, only where the image has
+ * its sender; its value the state, and dead on no network */
+static void screenshare_row(void)
+{
+	sys_ui u = { 0 };
+	menu_row rows[PM_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, share = -1;
+
+	printf("the Share Screen row:\n");
+	u.no_screenshare = true;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) share = ids[i] == PM_SCREENSHARE ? i : share;
+	ck(share < 0, "no row where the image has no sender");
+	u.no_screenshare = false;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_SCREENSHARE) share = i;
+	}
+	ck(sync >= 0 && share == sync + 3 && ids[sync + 2] == PM_MESH && sys_menu_tab_of(PM_SCREENSHARE) == PT_CONNECTIONS,
+	   "under Sync, Immich and Private Network, in Connections");
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(rows[PM_SCREENSHARE].label, "Share Screen") && !strcmp(val(&rows[PM_SCREENSHARE]), "Off") && rows[PM_SCREENSHARE].live,
+	   "it reads Off, live, while nothing is shared");
+	u.screenshare = "2 watching";
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[PM_SCREENSHARE]), "2 watching"), "its value is the state");
+	u.screenshare = "Needs Wi-Fi";
+	u.screenshare_dead = true;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[PM_SCREENSHARE]), "Needs Wi-Fi") && !rows[PM_SCREENSHARE].live, "on no network it stays, dead, and says Needs Wi-Fi");
+	/* And the in-game menu's: the Display tab's last row, over a game and over a program */
+	{
+		gm_ui g = { 0 };
+		gm_row gids[GM_MAX_ROWS];
+		menu_row grows[GM_MAX_ROWS];
+		gm_bufs gb;
+		int k;
+
+		k = gm_tab_rows(&g, GT_DISPLAY, gids);
+		for (i = 0, share = -1; i < k; i++) share = gids[i] == GM_SCREENSHARE ? i : share;
+		ck(share < 0, "no row in a game where the image has no sender");
+		g.screenshare = "1 watching";
+		k = gm_tab_rows(&g, GT_DISPLAY, gids);
+		ck(k > 1 && gids[k - 1] == GM_SCREENSHARE && gids[k - 2] == GM_HUD, "in a game: the Display tab's last row, under On-Screen Stats");
+		k = gm_rows(&g, GT_DISPLAY, grows, &gb);
+		ck(k > 0 && !strcmp(grows[k - 1].label, "Share Screen") && !strcmp(val(&grows[k - 1]), "1 watching") && grows[k - 1].live,
+		   "its name and its state");
+		g.screenshare = "Needs Wi-Fi";
+		g.screenshare_quiet = true;
+		k = gm_rows(&g, GT_DISPLAY, grows, &gb);
+		ck(k > 0 && !grows[k - 1].live, "quiet on no network");
+		g.port = true;
+		k = gm_tab_rows(&g, GT_DISPLAY, gids);
+		ck(k > 0 && gids[k - 1] == GM_SCREENSHARE, "over a program too: a share shows the whole system");
+	}
+}
+
 /* Private Network (DESIGN.md 11.98): in Connections right under Sync, its
  * value the engine's word, never dead (its page says what it needs); and no
  * row where the image has no service's program */
@@ -430,7 +521,7 @@ static void mesh_row(void)
 		if (ids[i] == PM_SYNC) sync = i;
 		if (ids[i] == PM_MESH) mesh = i;
 	}
-	ck(sync >= 0 && mesh == sync + 1 && sys_menu_tab_of(PM_MESH) == PT_CONNECTIONS, "under Sync, in Connections");
+	ck(sync >= 0 && mesh == sync + 2 && ids[sync + 1] == PM_IMMICH && sys_menu_tab_of(PM_MESH) == PT_CONNECTIONS, "under Sync and Immich, in Connections");
 	n = sys_menu_build(&u, rows, &b, &heading);
 	for (i = 0, mesh = -1; i < n; i++) mesh = rows[i].label && !strcmp(rows[i].label, "Private Network") ? i : mesh;
 	ck(mesh >= 0 && !strcmp(val(&rows[mesh]), "Needs Wi-Fi") && rows[mesh].live, "its value the engine's word, live");
@@ -715,8 +806,8 @@ static void look_rows(void)
 	 * 2026-11-12): on Display, the tab of how things look, after
 	 * Screensaver. Off with none said; the shader's name as given. */
 	printf("MENU's Shader row:\n");
-	ck(sys_menu_tab_of(PM_SHADER) == PT_DISPLAY && PM_SHADER == PM_SAVER + 1,
-	   "Shader is on Display, after Screensaver");
+	ck(sys_menu_tab_of(PM_SHADER) == PT_DISPLAY && PM_SHADER == PM_SAVER_SHOWS + 1,
+	   "Shader is on Display, after Screensaver Shows");
 	ck(!strcmp(rows[PM_SHADER].label, "Shader") && !strcmp(val(&rows[PM_SHADER]), "Off") &&
 	   rows[PM_SHADER].live, "Shader, Off when nothing is said, a stop");
 	ck(b.sound[PM_SHADER] == MENU_SND_RING, "it steps round, on A too");
@@ -1044,8 +1135,8 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_REPORT].label, "Report a Bug"), "it is there");
 	ck(rows[PM_REPORT].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_REPORT].value, "and says nothing in the value column");
-	ck(PM_REPORT == PM_TOUR + 1 && sys_menu_tab_of(PM_REPORT) == PT_HELP,
-	   "and sits right after Show Tutorial, in Help");
+	ck(PM_REPORT == PM_NEWS + 1 && sys_menu_tab_of(PM_REPORT) == PT_HELP,
+	   "and sits right after What's New, in Help");
 	ck(b.sound[PM_REPORT] == 0, "a row that opens a screen is plain");
 
 	/* Suggest an Idea (src/report_screen.h, DESIGN.md 11.86): right after
@@ -1108,8 +1199,27 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_TOUR].label, "Show Tutorial"), "it is there");
 	ck(rows[PM_TOUR].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_TOUR].value, "and says nothing in the value column");
-	ck(PM_TOUR == PM_REPORT - 1 && sys_menu_tab_of(PM_TOUR) == PT_HELP,
-	   "and sits in Help, over Report a Bug");
+	ck(PM_TOUR == PM_NEWS - 1 && sys_menu_tab_of(PM_TOUR) == PT_HELP,
+	   "and sits in Help, over What's New");
+
+	/* What's New (src/whatsnew.h, DESIGN.md 11.94): a screen of what this
+	 * version adds, over Report a Bug, where the handheld has any of it */
+	printf("the What's New row:\n");
+	ck(!strcmp(rows[PM_NEWS].label, "What's New"), "it is there");
+	ck(rows[PM_NEWS].live && !rows[PM_NEWS].value, "live, and nothing in its value column");
+	ck(PM_NEWS == PM_REPORT - 1 && sys_menu_tab_of(PM_NEWS) == PT_HELP, "and sits over Report a Bug, in Help");
+	ck(b.sound[PM_NEWS] == 0, "a row that opens a screen is plain");
+	{
+		menu_row nr[MENU_MAX_ROWS];
+		menu_bufs nb;
+		const char *nh;
+		int nn;
+
+		u.no_news = true;
+		nn = sys_menu_build(&u, nr, &nb, &nh);
+		ck(nn == n - 1 && !has_label(nr, nn, "What's New"), "nothing new on this handheld: no row");
+		u.no_news = false;
+	}
 
 	/* Developer Tools (src/devtools.h, DESIGN.md 11.80): System's last row,
 	 * there only while Developer Mode is on, its name in English as its
@@ -1124,7 +1234,7 @@ static void zyperos_menu_online(void)
 	{
 		/* Help and System's end, with and without a test build, and on a
 		 * release image with Developer Mode locked and unlocked */
-		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_REPORT, PM_IDEA };
+		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA };
 		menu_row dr[MENU_MAX_ROWS];
 		menu_bufs db2;
 		const char *dh;
@@ -1139,10 +1249,10 @@ static void zyperos_menu_online(void)
 				u.no_devtools = !dev;
 				u.no_developer = !dev;
 				tn = sys_menu_tab_rows(&u, PT_HELP, tab);
-				ok = tn == 4 + test;
+				ok = tn == 5 + test;
 				for (k = 0; ok && k < tn; k++) ok = tab[k] == help[k + !test];
-				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, Report a Bug, "
-				   "Suggest an Idea");
+				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, What's New, "
+				   "Report a Bug, Suggest an Idea");
 				tn = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 				ck(tn > 3 && (dev ? tab[tn - 1] == PM_DEVTOOLS && tab[tn - 2] == PM_DEVELOPER &&
 				                    tab[tn - 3] == PM_ABOUT && tab[tn - 4] == PM_CHANNEL
@@ -1825,7 +1935,7 @@ static void cursor_reaches(void)
 	u.fav_first = false;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	/* Not on the shelves with rows of their own: Favorites (all of it
-	 * favorites), Recents, Collections and Screenshots */
+	 * favorites), Recents and Collections */
 	{
 		sys_ui o = u;
 		menu_row orow[MENU_MAX_ROWS];
@@ -1833,18 +1943,17 @@ static void cursor_reaches(void)
 		const char *oh;
 		int on, oi, j, has = 0;
 
-		for (j = 0; j < 5; j++) {
+		for (j = 0; j < 4; j++) {
 			o = u;
 			o.fav = j == 0 || j == 1;
 			o.recents = j == 1;
 			o.coll = j == 2 || j == 3;
 			o.coll_inside = j == 3;
-			o.shots = j == 4;
 			on = sys_menu_build(&o, orow, &ob, &oh);
 			for (oi = 0; oi < on; oi++)
 				if (orow[oi].label && !strcmp(orow[oi].label, "Favorites First")) has++;
 		}
-		ck(!has, "no Favorites First on Favorites, Recents, Collections or Screenshots");
+		ck(!has, "no Favorites First on Favorites, Recents or Collections");
 	}
 	/* 1.0.5: the shelf's covers or a list, under Sort By (and Favorites
 	 * First, since 11.70) */
@@ -2313,20 +2422,20 @@ static void menu_tabs(void)
 	}
 	ck(ok && at == n_all, "the tabs, one after another, are every row the device has");
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
-	ck(m == 12 && tab[0] == PM_APPEARANCE && tab[1] == PM_THEME &&
+	ck(m == 13 && tab[0] == PM_APPEARANCE && tab[1] == PM_THEME &&
 	   tab[2] == PM_HOME && tab[3] == PM_ORDER && tab[4] == PM_HOMESYS && tab[5] == PM_NAMES &&
-	   tab[6] == PM_BATTERY && tab[7] == PM_SAVER && tab[8] == PM_SHADER && tab[9] == PM_STRENGTH &&
-	   tab[10] == PM_SCREEN && tab[11] == PM_NIGHT,
+	   tab[6] == PM_BATTERY && tab[7] == PM_SAVER && tab[8] == PM_SAVER_SHOWS && tab[9] == PM_SHADER &&
+	   tab[10] == PM_STRENGTH && tab[11] == PM_SCREEN && tab[12] == PM_NIGHT,
 	   "Display: Appearance, Theme, Home Screen, System Order, Home Systems, Game Names, Battery Icon, "
-	   "Screensaver, Shader, Strength, Screen Colors, Night Mode (its page has the rest)");
+	   "Screensaver, Screensaver Shows, Shader, Strength, Screen Colors, Night Mode (its page has the rest)");
 	u.no_strength = true;
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
-	ck(m == 11 && tab[8] == PM_SHADER && tab[9] == PM_SCREEN,
+	ck(m == 12 && tab[9] == PM_SHADER && tab[10] == PM_SCREEN,
 	   "and no Strength while no system draws an old screen");
 	u.no_strength = false;
 	u.no_screen_colors = u.no_night = true;
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
-	ck(m == 10 && tab[9] == PM_STRENGTH,
+	ck(m == 11 && tab[10] == PM_STRENGTH,
 	   "and no Screen Colors or Night Mode where the display has no table (the Brick)");
 	u.no_screen_colors = u.no_night = false;
 	m = sys_menu_tab_rows(&u, PT_GAMES, tab);
@@ -2345,17 +2454,17 @@ static void menu_tabs(void)
 	u.tab = PT_DISPLAY;
 	u.theme = "Lime";
 	n = (sys_menu_build)(&u, rows, &b, &heading);
-	ck(n == 12 && !strcmp(rows[1].label, "Theme") && !strcmp(val(&rows[1]), "Lime") &&
-	   !strcmp(rows[10].label, "Screen Colors") && !strcmp(val(&rows[10]), "Standard") &&
-	   !strcmp(rows[11].label, "Night Mode") && !strcmp(val(&rows[11]), "Off"),
+	ck(n == 13 && !strcmp(rows[1].label, "Theme") && !strcmp(val(&rows[1]), "Lime") &&
+	   !strcmp(rows[11].label, "Screen Colors") && !strcmp(val(&rows[11]), "Standard") &&
+	   !strcmp(rows[12].label, "Night Mode") && !strcmp(val(&rows[12]), "Off"),
 	   "Theme says its accent, Screen Colors its look and Night Mode its mode "
 	   "(Standard and Off when none is said)");
 	u.night = "By Hours";
 	n = (sys_menu_build)(&u, rows, &b, &heading);
-	ck(n == 12 && !strcmp(val(&rows[11]), "By Hours"), "and says what it is given");
+	ck(n == 13 && !strcmp(val(&rows[12]), "By Hours"), "and says what it is given");
 	/* DESIGN.md 11.3 (2026-12-13): a row that opens a page and says one of
 	 * its choices steps that choice in place */
-	ck(b.sound[1] == MENU_SND_RING && b.sound[10] == MENU_SND_RING && b.sound[11] == MENU_SND_RING,
+	ck(b.sound[1] == MENU_SND_RING && b.sound[11] == MENU_SND_RING && b.sound[12] == MENU_SND_RING,
 	   "Theme, Screen Colors and Night Mode open their pages on A, and Left and Right step the "
 	   "accent, the look and the mode they say, round");
 	/* Game Names (DESIGN.md 11.71), under Home Systems: Short when nothing
@@ -2502,9 +2611,9 @@ static void what_scrolls(void)
  * of the card's has none, and the rows below are such an entry's until
  * info_file_rows. */
 /* Every row of a scraped game but Rename, Buttons, Add to Collection, Core,
- * File, Discs and Card: a player's game has GI_MAX less one at most, as a free
- * one has two rows more and no Discs */
-#define INFO_FULL (GI_MAX - 1 - 7)
+ * File, Discs, Card and Change Cover: a player's game has GI_MAX less one at most, as
+ * a free one has two rows more and no Discs */
+#define INFO_FULL (GI_MAX - 1 - 8)
 
 static void info_rows(void)
 {
@@ -2594,6 +2703,21 @@ static void info_rows(void)
 	   "then what there is to shoot for, which is worth seeing before starting");
 	ck(!strcmp(rows[4].label, "Cover and Video"), "then Cover and Video");
 	ck(!strcmp(rows[5].label, "Delete Game"), "and Delete Game last");
+	{
+		game_info sg = gi;
+		menu_row sr[GI_MAX];
+		int sn;
+
+		sg.shots = 4;
+		sn = gi_rows(sr, &sg, true);
+		ck(sn == n + 1 && !strcmp(sr[5].label, "Change Cover") && sr[5].live && !strcmp(val(&sr[5]), "4 screenshots"),
+		   "a game with screenshots: Change Cover under Cover and Video, with how many");
+		sg.shots = 1;
+		gi_rows(sr, &sg, true);
+		ck(!strcmp(val(&sr[5]), "1 screenshot"), "one of them is one");
+		sg.shots = 4;
+		ck(gi_rows(sr, &sg, false) >= 1 && !strcmp(sr[5].label, "Change Cover"), "with no network too: they are on the card");
+	}
 	k = reachable(rows, n, got, GI_MAX);
 	ck(k == 4, "four stops: the synopsis, the set and the two actions");
 
@@ -2659,6 +2783,7 @@ static void info_rows(void)
 		snprintf(rg.collected, sizeof rg.collected, "In 2");
 		snprintf(rg.core, sizeof rg.core, "gambatte");
 		rg.own_buttons = true;
+		rg.shots = 2;
 		rg.scraped = true;
 		rg.has_synopsis = true;
 		snprintf(rg.year, sizeof rg.year, "1995");
@@ -4197,6 +4322,20 @@ static void saver_row(void)
 	ck(n == k && has_label(rows, n, "Screensaver"), "a device without lights has it too");
 	for (i = 0, found = 0; i < k; i++) found += pm[i] == PM_SAVER;
 	ck(found == 1, "and the list names it");
+	/* Screensaver Shows' note for the clock: what it shows, and, on a handheld
+	 * whose clock was never set, that it is to be set first and where, in the
+	 * row's own name */
+	{
+		char note[160], way[96];
+
+		ck(!strcmp(sys_menu_saver_clock_note(true, note, sizeof note), T(S_SYSMENU_SAVER_CLOCK_NOTE)),
+		   "the clock's note says what it shows");
+		ck(sys_menu_saver_clock_note(false, note, sizeof note) == note &&
+		   !strcmp(note, "Set the clock first: MENU > Date & Time."),
+		   "with the clock never set, it says to set it first");
+		snprintf(way, sizeof way, "MENU > %s", T(S_SYSMENU_DATE_TIME));
+		ck(strstr(note, way) != NULL, "and where, as MENU names the row");
+	}
 }
 
 /* Power Button (1.0.6, src/powerhold.h): on System, over Auto Off, Press
@@ -4347,7 +4486,7 @@ static void homesys_rows(void)
 {
 	static const char *const names[3] = { "PlayStation", "Ports", "Game Boy" };
 	static const char *const tags[3] = { "PS1", "PRT", "GB" };
-	homesys_ui hu = { names, tags, 3, true };
+	homesys_ui hu = { names, tags, 3, true, false };
 	menu_row rows[HS_ROWS], all[MENU_MAX_ROWS];
 	const char *ids[HS_ROWS];
 	menu_bufs b;
@@ -4401,43 +4540,17 @@ static void homesys_rows(void)
 	ck(n == 9 && !strcmp(rows[1].label, "Recents") && !strcmp(rows[2].label, "All Games") && !rows[3].label &&
 	   !strcmp(ids[1], "RECENT") && !strcmp(rows[4].label, "PlayStation"),
 	   "no collection: Favorites, Recents, All Games, a rule, the systems");
-	/* A shot on the card (DESIGN.md 11.68): Screenshots' row after
+	/* A picture on the card (DESIGN.md 11.68): Album's row after
 	 * Collections, as Collections' after Recents; All Games after it */
 	hu.coll = true;
 	hu.shots = true;
 	homesys_parse("SHOT");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 11 && !strcmp(rows[3].label, "Screenshots") && !strcmp(ids[3], "SHOT") && rows[3].live &&
+	ck(n == 11 && !strcmp(rows[3].label, "Album") && !strcmp(ids[3], "SHOT") && rows[3].live &&
 	   !strcmp(val(&rows[3]), "Off") && !strcmp(rows[4].label, "All Games") && !rows[5].label &&
 	   !strcmp(rows[6].label, "PlayStation"),
-	   "a shot on the card: Screenshots after Collections, Off as the word says, then All Games");
+	   "a picture on the card: Album after Collections, Off as the word says, then All Games");
 	homesys_parse("");
-}
-
-/* The Screenshots shelf's menu (DESIGN.md 11.68): Sort By, Recently Added
- * as it ships, and View; no count and no Random Game */
-static void shots_menu(void)
-{
-	sys_ui u;
-	menu_row rows[MENU_MAX_ROWS];
-	menu_bufs b;
-	const char *heading;
-	int n;
-
-	printf("the Screenshots shelf's menu:\n");
-	memset(&u, 0, sizeof u);
-	u.games = true;
-	u.shots = true;
-	u.sys_name = "Screenshots";
-	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(n == SM_SHOT_ROWS && n == 2 && !strcmp(heading, "Screenshots"), "two rows under its name");
-	ck(!strcmp(rows[0].label, "Sort By") && !strcmp(val(&rows[0]), "Recently Added") && rows[0].live,
-	   "Sort By first, Recently Added as it ships");
-	ck(!strcmp(rows[1].label, "View") && !strcmp(val(&rows[1]), "Covers") && rows[1].live, "then View, on Covers");
-	u.sort = "Name";
-	u.video = true;
-	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(val(&rows[0]), "Name") && !strcmp(val(&rows[1]), "Video"), "each says what it is on");
 }
 
 /* All Games' menu (DESIGN.md 11.88): Games, Search Games, Random Game,
@@ -4799,7 +4912,7 @@ static void row_sounds(void)
 	snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "Sort By");
 	wifi_label(&w);
 	n = wifi_build(&w, wr, 64, &heading);
-	ck(!strcmp(wr[1].label, "Core") && !strcmp(wr[2].label, "Sort By"),
+	ck(!strcmp(private_plain(wr[1].label), "Core") && !strcmp(private_plain(wr[2].label), "Sort By"),
 	   "networks named Core and Sort By are listed");
 	ck(!menu_sound_at(NULL, n, 1) && !menu_sound_at(NULL, n, 2),
 	   "and play as any network does: the Wi-Fi screen has no classes to read");
@@ -4884,7 +4997,9 @@ int main(void)
 	respects_max();
 	zyperos_menu_offline();
 	sync_row();
+	immich_row();
 	mesh_row();
+	screenshare_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();
@@ -4929,7 +5044,6 @@ int main(void)
 	sticks_row();
 	lstick_not_in_menu();
 	homesys_rows();
-	shots_menu();
 	all_menu();
 	lights_row();
 	throttle_row();

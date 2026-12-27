@@ -561,6 +561,32 @@ it = Rinominato
 vi = Đã đổi tên
 ko = 이름 변경됨
 
+[web.ops.rename_dropped]
+note = The note at the foot of the page when the handheld did not get to a rename, so it gave it up
+en = The handheld was busy. Nothing was renamed.
+zh-Hans = 掌机正忙。没有重命名任何内容。
+es = La consola estaba ocupada. No se renombró nada.
+pt-BR = O console estava ocupado. Nada foi renomeado.
+fr = La console était occupée. Rien n'a été renommé.
+de = Das Handheld war beschäftigt. Nichts wurde umbenannt.
+ja = 本体がビジーでした。何も名前を変更していません。
+it = La console era occupata. Non è stato rinominato nulla.
+vi = Máy đang bận. Chưa đổi tên gì.
+ko = 기기가 사용 중이었습니다. 이름을 바꾸지 않았습니다.
+
+[web.ops.rename_unknown]
+note = The note at the foot of the page when the handheld has not said what became of a rename. The list is read again under it
+en = No answer yet. Check the name in the list.
+zh-Hans = 尚无回应。请在列表中查看名称。
+es = Aún no hay respuesta. Comprueba el nombre en la lista.
+pt-BR = Ainda sem resposta. Confira o nome na lista.
+fr = Pas encore de réponse. Vérifiez le nom dans la liste.
+de = Noch keine Antwort. Prüfe den Namen in der Liste.
+ja = まだ応答がありません。一覧で名前を確認してください。
+it = Ancora nessuna risposta. Controlla il nome nell'elenco.
+vi = Chưa có phản hồi. Hãy xem tên trong danh sách.
+ko = 아직 응답이 없습니다. 목록에서 이름을 확인하세요.
+
 [web.del.head]
 note = The delete question's heading; %s is the file or folder
 en = Delete %s?
@@ -931,6 +957,64 @@ ja = 収まる %d 個を送る
 it = Invia i %d che ci stanno
 vi = Gửi %d tệp vừa đủ chỗ
 ko = 공간에 맞는 파일 %d개 보내기
+
+[web.replace.head]
+note = The heading of the question when files being uploaded have names that are in their folder already; %d is how many
+en.one = %d file is already on the card
+en.other = %d files are already on the card
+zh-Hans = %d 个文件已存在
+es.one = %d archivo ya existe
+es.other = %d archivos ya existen
+pt-BR.one = %d arquivo já existe
+pt-BR.other = %d arquivos já existem
+fr.one = %d fichier existe déjà
+fr.other = %d fichiers existent déjà
+de.one = %d Datei ist schon vorhanden
+de.other = %d Dateien sind schon vorhanden
+ja = %d 個のファイルは既に存在します
+it.one = %d file esiste già
+it.other = %d file esistono già
+vi = Đã có %d tệp
+ko = 파일 %d개가 이미 있습니다
+
+[web.replace.more]
+note = The last line under that question's heading, after five file names, when there are more; %d is how many more
+en = and %d more
+zh-Hans = 另外还有 %d 个
+es = y %d más
+pt-BR = e mais %d
+fr = et %d autres
+de = und %d weitere
+ja = ほか %d 個
+it = e altri %d
+vi = và %d tệp khác
+ko = 외 %d개
+
+[web.act.replace]
+note = The question's button: upload over the files that are there
+en = Replace
+zh-Hans = 替换
+es = Reemplazar
+pt-BR = Substituir
+fr = Remplacer
+de = Ersetzen
+ja = 置き換え
+it = Sostituisci
+vi = Thay thế
+ko = 교체
+
+[web.act.skip]
+note = The question's button: leave those files out and upload the rest
+en = Skip
+zh-Hans = 跳过
+es = Omitir
+pt-BR = Pular
+fr = Passer
+de = Überspringen
+ja = スキップ
+it = Salta
+vi = Bỏ qua
+ko = 건너뛰기
 
 [web.card.room]
 note = Settings, The card: free, the whole card, and what the handheld keeps
@@ -3108,6 +3192,227 @@ it = Viene eliminato anche tutto il contenuto delle cartelle: %s.
 vi = Mọi thứ trong các thư mục cũng bị xóa: %s.
 ko = 폴더 안의 내용도 모두 삭제됩니다: %s.
 
+[web.album]
+note = A place in the page's sidebar, after the card's folders, and its page: the handheld's Album (album.name), to look at and download from.
+en = Album
+zh-Hans = 相册
+es = Álbum
+pt-BR = Álbum
+fr = Album
+de = Album
+ja = アルバム
+it = Album
+vi = Album
+ko = 앨범
+
+[web.album.download]
+note = The bar's button in the page's Album: the picked pictures to this computer, one as it is, several as one ZIP
+en = Download
+zh-Hans = 下载
+es = Descargar
+pt-BR = Baixar
+fr = Télécharger
+de = Herunterladen
+ja = ダウンロード
+it = Scarica
+vi = Tải xuống
+ko = 다운로드
+
+[web.album.getting]
+note = In the bar while several pictures come from the handheld for the ZIP: which one, and of how many
+en = Getting %1$d of %2$d
+zh-Hans = 正在获取第 %1$d 张，共 %2$d 张
+es = Descargando %1$d de %2$d
+pt-BR = Baixando %1$d de %2$d
+fr = Image %1$d sur %2$d
+de = Bild %1$d von %2$d
+ja = %2$d枚中%1$d枚目を取得中
+it = Scarico %1$d di %2$d
+vi = Đang tải %1$d trên %2$d
+ko = %2$d개 중 %1$d번째 받는 중
+
+[web.album.reading]
+note = The page's Album while the handheld reads a card with thousands of pictures
+en = The handheld is reading its pictures
+zh-Hans = 掌机正在读取图片
+es = La consola está leyendo sus imágenes
+pt-BR = O portátil está lendo as imagens
+fr = La console lit ses images
+de = Das Handheld liest seine Bilder
+ja = 本体が画像を読み込んでいます
+it = La console sta leggendo le immagini
+vi = Máy đang đọc ảnh
+ko = 기기가 사진을 읽는 중이에요
+
+[web.album.empty]
+note = The page's Album on a card with no picture
+en = No pictures on the card yet
+zh-Hans = 存储卡上还没有图片
+es = Aún no hay imágenes en la tarjeta
+pt-BR = Ainda não há imagens no cartão
+fr = Aucune image sur la carte pour l'instant
+de = Noch keine Bilder auf der Karte
+ja = カードにまだ画像はありません
+it = Ancora nessuna immagine sulla scheda
+vi = Chưa có ảnh nào trên thẻ
+ko = 카드에 아직 사진이 없어요
+
+[web.borders]
+note = A place in the page's sidebar, after Album, and its page: the picture of your own around each system's games (gamemenu.border, here the plural)
+en = Borders
+zh-Hans = 边框
+es = Bordes
+pt-BR = Bordas
+fr = Bordures
+de = Rahmen
+ja = 枠
+it = Cornici
+vi = Viền
+ko = 테두리
+
+[web.borders.note]
+note = The line over the page's Borders: what one is, and the size this handheld takes, %1$d x %2$d pixels
+en = A picture around the game, where Display leaves room. PNG, %1$d x %2$d or larger in the same shape.
+zh-Hans = 游戏周围的图片，在画面模式留有空间时显示。PNG，%1$d x %2$d，或同比例的更大尺寸。
+es = Una imagen alrededor del juego, donde Pantalla deja espacio. PNG, %1$d x %2$d o mayor con la misma forma.
+pt-BR = Uma imagem em volta do jogo, onde Tela deixa espaço. PNG, %1$d x %2$d ou maior no mesmo formato.
+fr = Une image autour du jeu, là où Affichage laisse de la place. PNG, %1$d x %2$d ou plus grand, de même forme.
+de = Ein Bild um das Spiel, wo Anzeige Platz lässt. PNG, %1$d x %2$d oder größer in derselben Form.
+ja = 画面の設定で余白ができるとき、ゲームの周りに出る画像です。PNG、%1$d x %2$d、または同じ比率の大きいサイズ。
+it = Un'immagine intorno al gioco, dove Schermo lascia spazio. PNG, %1$d x %2$d o più grande con la stessa forma.
+vi = Ảnh quanh trò chơi, khi Hiển thị còn chỗ trống. PNG, %1$d x %2$d hoặc lớn hơn cùng tỷ lệ.
+ko = 화면 설정에서 여백이 생길 때 게임 둘레에 나오는 이미지입니다. PNG, %1$d x %2$d 또는 같은 비율의 더 큰 크기.
+
+[web.borders.empty]
+note = The page's Borders on a card with no games
+en = Borders are for the systems with games on the card. There are none yet.
+zh-Hans = 边框用于存储卡上有游戏的系统，目前还没有。
+es = Los bordes son para los sistemas con juegos en la tarjeta. Aún no hay ninguno.
+pt-BR = As bordas são para os sistemas com jogos no cartão. Ainda não há nenhum.
+fr = Les bordures sont pour les systèmes qui ont des jeux sur la carte. Il n'y en a pas encore.
+de = Rahmen gibt es für Systeme mit Spielen auf der Karte. Noch ist keines da.
+ja = 枠はカードにゲームがある機種に付けられます。まだありません。
+it = Le cornici sono per i sistemi con giochi sulla scheda. Non ce ne sono ancora.
+vi = Viền dành cho các hệ máy có trò chơi trên thẻ. Hiện chưa có.
+ko = 테두리는 카드에 게임이 있는 시스템에 쓸 수 있습니다. 아직 없습니다.
+
+[web.borders.add]
+note = On an empty screen in the page's Borders: picks a picture for that system. tight
+en = Add
+zh-Hans = 添加
+es = Añadir
+pt-BR = Adicionar
+fr = Ajouter
+de = Hinzufügen
+ja = 追加
+it = Aggiungi
+vi = Thêm
+ko = 추가
+
+[web.borders.change]
+note = In the menu of a system's border: picks another picture in its place
+en = Change
+zh-Hans = 更换
+es = Cambiar
+pt-BR = Trocar
+fr = Changer
+de = Ändern
+ja = 変更
+it = Cambia
+vi = Đổi
+ko = 변경
+
+[web.borders.add_for]
+note = Said by a screen reader for an empty screen in Borders; %s the system
+en = Add a border for %s
+zh-Hans = 为 %s 添加边框
+es = Añadir un borde para %s
+pt-BR = Adicionar uma borda para %s
+fr = Ajouter une bordure pour %s
+de = Rahmen für %s hinzufügen
+ja = %s の枠を追加
+it = Aggiungi una cornice per %s
+vi = Thêm viền cho %s
+ko = %s 테두리 추가
+
+[web.borders.change_for]
+note = Said by a screen reader for a system's border; %s the system
+en = Change the border of %s
+zh-Hans = 更换 %s 的边框
+es = Cambiar el borde de %s
+pt-BR = Trocar a borda de %s
+fr = Changer la bordure de %s
+de = Rahmen von %s ändern
+ja = %s の枠を変更
+it = Cambia la cornice di %s
+vi = Đổi viền của %s
+ko = %s 테두리 변경
+
+[web.borders.on]
+note = The message once a border is on the card, and on for that system; %s the system
+en = %s has its new border
+zh-Hans = %s 的新边框已启用
+es = %s ya tiene su nuevo borde
+pt-BR = %s já está com a borda nova
+fr = %s a sa nouvelle bordure
+de = %s hat den neuen Rahmen
+ja = %s の枠を新しくしました
+it = %s ha la sua nuova cornice
+vi = %s đã có viền mới
+ko = %s에 새 테두리를 적용했습니다
+
+[web.borders.no_room]
+note = Under a system's border, or the empty place for one: its display mode fills the screen now, so the border does not show. Display is gamemenu.display, Sharp Pixels one of its modes (gamemenu.mode_integer)
+en = Display fills the screen here, so a border doesn't show.
+zh-Hans = 该系统的画面模式占满屏幕，因此不显示边框。
+es = Aquí Pantalla llena todo, así que el borde no se ve.
+pt-BR = Aqui a Tela ocupa tudo, por isso a borda não aparece.
+fr = Ici, Affichage remplit l'écran : la bordure ne se voit pas.
+de = Anzeige füllt hier den Bildschirm, darum ist kein Rahmen zu sehen.
+ja = この機種は画面いっぱいに表示する設定なので、枠は見えません。
+it = Qui Schermo riempie tutto, quindi la cornice non si vede.
+vi = Ở đây Hiển thị lấp đầy màn hình nên viền không hiện.
+ko = 여기서는 화면 설정이 화면을 가득 채워 테두리가 보이지 않습니다.
+
+[web.borders.not_png]
+note = On a system's card, in the warning color: the file picked is no PNG, or a broken one
+en = Only a PNG picture can be a border.
+zh-Hans = 只有 PNG 图片可以用作边框。
+es = Solo una imagen PNG puede ser un borde.
+pt-BR = Só uma imagem PNG pode ser uma borda.
+fr = Seule une image PNG peut servir de bordure.
+de = Nur ein PNG-Bild kann ein Rahmen sein.
+ja = 枠にできるのは PNG 画像だけです。
+it = Solo un'immagine PNG può essere una cornice.
+vi = Chỉ ảnh PNG mới làm viền được.
+ko = PNG 이미지만 테두리로 쓸 수 있습니다.
+
+[web.borders.not_fit]
+note = On a system's card, in the warning color: the PNG has another shape than the screen or is smaller. %1$d x %2$d is the picture's size, %3$d x %4$d the screen's of this handheld, in pixels
+en = This picture is %1$d x %2$d. This handheld needs %3$d x %4$d or larger in the same shape.
+zh-Hans = 这张图片是 %1$d x %2$d，本机需要 %3$d x %4$d，或同比例的更大尺寸。
+es = Esta imagen es de %1$d x %2$d. Esta consola necesita %3$d x %4$d o mayor con la misma forma.
+pt-BR = Esta imagem tem %1$d x %2$d. Este portátil precisa de %3$d x %4$d ou maior no mesmo formato.
+fr = Cette image fait %1$d x %2$d. Cette console demande %3$d x %4$d ou plus grand, de même forme.
+de = Dieses Bild hat %1$d x %2$d. Dieser Handheld braucht %3$d x %4$d oder größer in derselben Form.
+ja = この画像は %1$d x %2$d です。この本体には %3$d x %4$d、または同じ比率の大きいサイズが必要です。
+it = Questa immagine è %1$d x %2$d. A questa console serve %3$d x %4$d o più grande con la stessa forma.
+vi = Ảnh này là %1$d x %2$d. Máy này cần %3$d x %4$d hoặc lớn hơn cùng tỷ lệ.
+ko = 이 이미지는 %1$d x %2$d 입니다. 이 기기에는 %3$d x %4$d 또는 같은 비율의 더 큰 이미지가 필요합니다.
+
+[web.borders.remove_ask]
+note = The question before a system's border is deleted from the card; %s the system
+en = Remove the border of %s?
+zh-Hans = 移除 %s 的边框？
+es = ¿Quitar el borde de %s?
+pt-BR = Remover a borda de %s?
+fr = Retirer la bordure de %s ?
+de = Rahmen von %s entfernen?
+ja = %s の枠を削除しますか？
+it = Rimuovere la cornice di %s?
+vi = Gỡ viền của %s?
+ko = %s 테두리를 제거할까요?
+
 [web.mesh.title]
 note = The heading of the page a phone opens from the code on Private Network's Sign In to Meshnet screen. Meshnet is a name.
 en = Sign In to Meshnet
@@ -3122,17 +3427,17 @@ vi = Đăng nhập Meshnet
 ko = Meshnet 로그인
 
 [web.mesh.lead]
-note = Under it: where the token pasted here goes, and no other place. Nord is a name.
-en = Your token goes to your handheld and to Nord, and nowhere else.
-zh-Hans = 你的令牌只会发送到你的掌机和 Nord，不会发送到其他地方。
-es = Tu token va a tu consola y a Nord, y a ningún otro lugar.
-pt-BR = O seu token vai para o seu console e para a Nord, e para mais nenhum lugar.
-fr = Votre jeton va à votre console et à Nord, et nulle part ailleurs.
-de = Dein Token geht an deine Konsole und an Nord, sonst nirgendwohin.
-ja = トークンは本体と Nord にだけ送られます。
-it = Il tuo token va alla tua console e a Nord, e da nessun'altra parte.
-vi = Token của bạn chỉ được gửi tới máy chơi game của bạn và Nord.
-ko = 토큰은 내 기기와 Nord에만 전송됩니다.
+note = Under it: what the token pasted here is and does, where it goes, and no other place. Nord is a name.
+en = A token is a long code that lets this handheld use your Nord account. It goes to your handheld and to Nord, and nowhere else.
+zh-Hans = 令牌是一串长代码，让这台掌机可以使用你的 Nord 账户。它只会发送到你的掌机和 Nord，不会发送到其他地方。
+es = Un token es un código largo que permite a esta consola usar tu cuenta de Nord. Va a tu consola y a Nord, y a ningún otro lugar.
+pt-BR = Um token é um código longo que permite a este console usar a sua conta Nord. Ele vai para o console e para a Nord, e para mais nenhum lugar.
+fr = Un jeton est un long code qui permet à cette console d'utiliser votre compte Nord. Il va à votre console et à Nord, et nulle part ailleurs.
+de = Ein Token ist ein langer Code, mit dem diese Konsole dein Nord-Konto nutzen darf. Er geht an deine Konsole und an Nord, sonst nirgendwohin.
+ja = トークンは、この本体があなたの Nord アカウントを使えるようにする長いコードです。本体と Nord にだけ送られ、ほかには送られません。
+it = Un token è un lungo codice che permette a questa console di usare il tuo account Nord. Va alla tua console e a Nord, e da nessun'altra parte.
+vi = Token là một mã dài cho phép máy này dùng tài khoản Nord của bạn. Nó chỉ được gửi tới máy của bạn và Nord, không tới nơi nào khác.
+ko = 토큰은 이 기기가 내 Nord 계정을 쓸 수 있게 해 주는 긴 코드예요. 내 기기와 Nord에만 전송되고, 다른 곳에는 보내지 않아요.
 
 [web.mesh.step_open]
 note = The first of three steps: Nord's own website, in a new tab. A link to it follows.
@@ -3174,17 +3479,17 @@ vi = Chọn NordVPN, rồi "Get access token".
 ko = NordVPN을 선택한 다음 "Get access token"을 선택하세요.
 
 [web.mesh.step_copy]
-note = The third step: Nord's website asks how long the token is good for.
-en = Make a token, for 30 days or with no end, and copy it.
-zh-Hans = 生成令牌（30 天有效或永不过期），然后复制。
-es = Crea un token, de 30 días o sin vencimiento, y cópialo.
-pt-BR = Crie um token, de 30 dias ou sem fim, e copie.
-fr = Créez un jeton, de 30 jours ou sans fin, et copiez-le.
-de = Erstelle einen Token, für 30 Tage oder ohne Ende, und kopiere ihn.
-ja = 30 日間または無期限のトークンを作り、コピーします。
-it = Crea un token, di 30 giorni o senza scadenza, e copialo.
-vi = Tạo token, 30 ngày hoặc không hết hạn, rồi sao chép.
-ko = 30일 또는 무기한 토큰을 만들고 복사하세요.
+note = The third step: Nord's website asks how long the token is good for, 30 days or no end; what each choice means.
+en = Make a token and copy it. With no end, you do this only once. For 30 days, a lost one stops by itself.
+zh-Hans = 生成令牌并复制。选永不过期，只需做这一次。选 30 天，即使令牌丢失，到期也会自动失效。
+es = Crea un token y cópialo. Sin vencimiento, haces esto una sola vez. De 30 días, si se pierde, deja de funcionar solo.
+pt-BR = Crie um token e copie. Sem fim, você só faz isso uma vez. Com 30 dias, um token perdido para de funcionar sozinho.
+fr = Créez un jeton et copiez-le. Sans fin, vous ne le faites qu'une fois. De 30 jours, un jeton perdu cesse de fonctionner tout seul.
+de = Erstelle einen Token und kopiere ihn. Ohne Ende machst du das nur einmal. Bei 30 Tagen wird ein verlorener Token von selbst ungültig.
+ja = トークンを作ってコピーします。無期限なら、この操作は一度だけで済みます。30 日間なら、なくしても期限が来れば自動で無効になります。
+it = Crea un token e copialo. Senza scadenza, lo fai una volta sola. Di 30 giorni, un token perso smette di funzionare da solo.
+vi = Tạo token rồi sao chép. Chọn không hết hạn thì bạn chỉ phải làm một lần. Chọn 30 ngày thì token lỡ bị mất sẽ tự hết hiệu lực.
+ko = 토큰을 만들고 복사하세요. 무기한으로 하면 한 번만 하면 돼요. 30일로 하면 토큰을 잃어버려도 기간이 지나면 저절로 만료돼요.
 
 [web.mesh.paste]
 note = In the empty field: the token goes here.

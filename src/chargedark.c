@@ -6,7 +6,7 @@
 
 /* True when the screen should go dark now: on the charger, Auto Off set, and
  * `seconds` without input. Off the charger the countdown is held at zero, so
- * plugging in starts it from the plug. `held` holds it too (music playing). */
+ * plugging in starts it from the plug. `held` holds it too (music playing, a share that is watched). */
 static bool charge_dark_check(charge_dark *c, int seconds, unsigned now_ms,
                               bool input, bool charging, bool held)
 {

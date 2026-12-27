@@ -82,6 +82,21 @@ void mp4c_hand_in(const mp4hand *h);
  * would have said. For --shot alone. */
 void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, const mu_now *now);
 
+/* One video played beside the queue: Album's viewer (DESIGN.md 11.68), whose
+ * recordings are no part of what MP4 plays. `path` is relative to the root,
+ * as a track is. The queue there was is kept as it stood, music in the
+ * middle of a song too, and mp4c_aside_end puts it back: playing where it
+ * was if it was playing, paused if it was paused. While one is on, every
+ * call here is about it (mp4c_toggle, mp4c_now), it plays through once
+ * whatever Repeat says, and nothing keeps its place or MP4's (book_keep). A
+ * second one takes the first one's place. */
+void mp4c_aside(const char *path);
+void mp4c_aside_end(void);
+bool mp4c_aside_on(void);
+/* A PLAY or a RESUME on its way: asked for, and MP4 has not said yet what
+ * came of it (it may still be starting) */
+bool mp4c_waiting(void);
+
 /* Whether the file playing has a picture: MP4's video. */
 bool mp4c_video(void);
 
@@ -143,6 +158,17 @@ int         mp4c_chapter_now(void);
 /* True once each time a queue plays out to its end - the last track ended by
  * itself, not stopped or replaced. A book that does has been finished. */
 bool mp4c_take_ran_out(void);
+
+/* Whether the daemon has named the queue's track as the file it has. False
+ * from a PLAY until its answer, and for as long as the tracks asked for will
+ * not open: the queue moves on at once from a file that fails, so the track
+ * it is on is then no file that plays, and nothing is to be kept or counted
+ * for it (a book's place, the row to resume from, a play). */
+bool mp4c_named(void);
+/* The connection to the player was lost with a track on, and the next one
+ * has not said yet what it plays: the state is not known, where "stopped"
+ * would be read as nothing playing */
+bool mp4c_lost(void);
 
 /* The file that last played out by itself, relative to the card, once: the
  * queue may have gone on to the next already. False when none has. */
@@ -217,6 +243,11 @@ void mp4c_on_before_heard(void (*fn)(void));
 /* The queue's track `i` in PLAY order - shuffled, the i-th to be heard -
  * relative to the music root, or NULL past either end. */
 const char *mp4c_track(int i);
+/* Files of the queue have other paths on the card now: `now` gives a
+ * track's new path (true, into `out`) or says it has none (false). Every
+ * track takes it, the one that plays too: the player goes on naming that one
+ * by the path it was given, until the next PLAY. */
+void mp4c_tracks_moved(bool (*now)(const char *path, char *out, size_t n, void *ctx), void *ctx);
 
 /* Up Next (DESIGN.md 11.92). A song (relative to the music root) put into
  * the queue that plays: right after the song playing (`next`), or last.
