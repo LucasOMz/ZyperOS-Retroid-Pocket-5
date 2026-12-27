@@ -914,6 +914,11 @@ speaker_quiet_kind plat_speaker_quiet_kind(void);   /* optional: not proven */
  * the hardware rather than one telling the other something it could get wrong. */
 bool plat_headphones_present(void);   /* optional: false */
 
+/* Whether that answer is a reading: false where the jack has no line the
+ * handheld can read (the R36S's, the RG35XX SP's), so headphones may be in
+ * and nothing says so. */
+bool plat_headphones_known(void);   /* optional: false */
+
 /* A USB sound card is plugged in: a USB-C DAC, where the port can be a host.
  * False on a device whose port can't be one safely (the Brick). */
 bool plat_usb_audio_present(void);   /* optional: false */

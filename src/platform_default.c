@@ -98,6 +98,7 @@ PLAT_DEFAULT void plat_speaker_quiet(bool on, bool own_volume) { (void)on; (void
 PLAT_DEFAULT bool plat_speaker_quiet_on(void) { return false; }
 PLAT_DEFAULT speaker_quiet_kind plat_speaker_quiet_kind(void) { return SPEAKER_QUIET_NOT_PROVEN; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
+PLAT_DEFAULT bool plat_headphones_known(void) { return false; }
 PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 /* No clock of its own changes under its sound */
 PLAT_DEFAULT void plat_sound_clocks(bool playing) { (void)playing; }

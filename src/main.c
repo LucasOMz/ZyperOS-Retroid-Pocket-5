@@ -11478,6 +11478,13 @@ int main(int argc, char *argv[])
 	else if (a.running && tour_first) {
 		fprintf(stderr, "tour: %s is not set, so the tutorial comes first\n", TOUR_DONE_KEY);
 		startwrites_go();
+		/* Its first look and sound at full: Zyper teaches both levels' keys
+		 * a minute later, and they stay as the player leaves them. The
+		 * volume only where it is the speaker's for sure: nobody chose
+		 * that level for an ear */
+		plat_brightness_set(PLAT_BRIGHT_MAX);
+		if (plat_headphones_known() && !plat_headphones_present() && !plat_usb_audio_present())
+			plat_volume_set_pct(100);
 		tour_run(&a, true);
 	}
 	/* Or MP4, where it was when the power went while it played: Now

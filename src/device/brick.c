@@ -1427,6 +1427,7 @@ static void apply_volume(int v)
  * to call from a periodic path: one ioctl on an already-open fd, and it writes
  * nothing unless the state actually changed. */
 bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_known(void) { return jack_state() >= 0; }
 
 /* The Brick's port can play through a USB-C DAC once it is a host, but nothing
  * on the board tells it a device is plugged in, and switching it to host by
