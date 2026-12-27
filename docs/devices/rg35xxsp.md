@@ -296,6 +296,9 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   answered for. If not, it is asked once more, and if that fails too the
   handheld stays asleep and no time turns it off. That is a core that keeps no
   state, a full card, and a game that hangs.
+  Auto Off does not count while the lid is shut.
+- **Over a port the lid does nothing yet.** The launcher is not there then, and
+  portkeys does not read the switch: the port runs on, its picture lit.
 - **Below 5% battery** (`LID_LOW_PCT`) it turns off whatever else.
 - **On the charger it sleeps on.** A power-off with a charger in is a restart
   into the charging screen, which draws more than the sleep, and the AXP717

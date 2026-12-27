@@ -708,7 +708,9 @@ static bool idle_ask(app *a, int seconds)
 	 * counting as input: an album is somebody using the device with nobody
 	 * touching it, and when it stops the countdown starts fresh. */
 	{
-		const bool plays = mp4c_playing(), held = idle_held() || plays;
+		/* So does a shut lid, which has its own time and its own rules for
+		 * a power-off (src/lid.h): a game that could not be saved is kept */
+		const bool plays = mp4c_playing(), held = idle_held() || plays || plat_lid_shut();
 		const unsigned now = plat_now_ms();
 		const bool due = idle_check(&a->idle, now, input, held);
 
