@@ -82,6 +82,7 @@ static unsigned frames_ms;   /* the wait's clock */
 static bool     ticks;       /* a frame moves it */
 static bool     stuck;       /* a frame is a second, and the join never comes */
 static int      drops_at;    /* the save's picture at which Wi-Fi drops, a second each up to it; 0 never */
+static int      lost_at;     /* the save's picture at which the link goes, and does not come back */
 static int      drop_wifi;   /* the join's pictures since: at the third Wi-Fi and the save are there */
 static unsigned first_drawn; /* where it was at the first picture */
 
@@ -116,6 +117,11 @@ bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *le
 	if (!drawn++) first_drawn = frames_ms;
 	if (ticks && !stuck && drawn == 3) put("gate", "");   /* the answer comes at this frame */
 	if (strcmp(line, T(S_SYNC_LOADING_WIFI))) {
+		if (drawn_save + 1 == lost_at) {
+			put("says", "SCANNING");
+			wifi_now_later(2500);
+			thinks = 10;
+		}
 		if (++drawn_save == drops_at) {
 			put("says", "ASSOCIATING");
 			wifi_now_later(2500);
@@ -128,6 +134,8 @@ bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *le
 			save_for = 0;
 		}
 	}
+	/* A look under way at a change has read what was before it, so another */
+	if (ticks && drawn % 50 == 0) wifi_now_later(2500);
 	if (rejoined_at && drawn == rejoined_at) {
 		put("says", "COMPLETED");
 		wifi_now_later(2500);
@@ -178,7 +186,7 @@ static void shelf(const char *now)
 	wifi_now_later(1);
 	frames_ms = first_drawn = 0;
 	ticks = stuck = false;
-	drops_at = drop_wifi = 0;
+	drops_at = drop_wifi = lost_at = 0;
 	thinks = anews = 0;
 	save_calls = save_for = drawn_wifi = drawn_save = drawn = rejoined_at = 0;
 	beside = coming_back = back_no_address = press_b = saw_wifi_first = false;
@@ -294,6 +302,24 @@ int main(int argc, char *argv[])
 	start();
 	ck(drawn_save >= 25 && drop_wifi >= 3 && !save_for,
 	   "such an answer is no join: a drop 25 s later, with a save on its way, is waited for");
+
+	shelf("ASSOCIATING");
+	ticks = true;
+	rejoined_at = 3;
+	save_for = 100000;
+	drops_at = 25;
+	start();
+	ck(drawn_save >= 25 && drop_wifi >= 3 && !save_for,
+	   "a join that came is over: a drop 25 s after it has 20 s of its own");
+
+	shelf("COMPLETED");
+	ticks = true;
+	save_for = 100000;
+	lost_at = 5;
+	drops_at = 30;
+	start();
+	ck(!thinks && drawn_save >= 30 && drop_wifi >= 3 && !save_for,
+	   "asked whether it comes back, and it does not: no join either, one 25 s later is waited for");
 
 	shelf("COMPLETED");
 	radio = false;
