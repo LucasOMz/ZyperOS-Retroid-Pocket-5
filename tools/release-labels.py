@@ -8,7 +8,8 @@
 
 GitHub shows an asset's label in place of its file name; the name stays, and
 every ZyperOS Installer, the site's download page and the Board's card count
-find the files by it. Each ZyperOS Installer says it is where to start. Each
+find the files by it. Each ZyperOS Installer says it is where to start, and a
+pre-release's (a release candidate's, a kit's) that it is a test build. Each
 card image (ZyperOS-v<version>-<id>.img.xz) says the handhelds it is for and,
 when one of them needs ZyperOS Installer (closed files, a board or a panel to
 pick: mk/site_devices.py's image_writers, from the Installer's own table,
@@ -31,14 +32,21 @@ INSTALLERS = {"Windows.exe": "Windows", "macOS.zip": "macOS", "amd64.deb": "Debi
               "x86_64.rpm": "Fedora", "Android.apk": "Android phones"}
 
 
+def test_build(version):
+    """Whether a version is a pre-release's (a release candidate, 1.1.3-rc.1, or a kit, 1.0.6-kit.2): its own
+    Installers are test builds, and it has no .rpm, whose version can't hold the hyphen (release.yml)"""
+    return "-" in version
+
+
 def labels(version, names, data):
     """{file name: label} for the release's files that get one"""
     writers = site_devices.image_writers(data)
+    test = ", test build" if test_build(version) else ""
     out = {}
     for name in names:
         for end, system in INSTALLERS.items():
             if name == f"ZyperOS-Installer-{version}-{end}":
-                out[name] = f"ZyperOS Installer for {system} (start here)"
+                out[name] = f"ZyperOS Installer for {system}{test} (start here)"
         prefix = f"ZyperOS-v{version}-"
         if name.startswith(prefix) and name.endswith(".img.xz"):
             image = name[len(prefix):-len(".img.xz")]
@@ -58,8 +66,9 @@ def which_file(version, data):
     plain = [(i, w) for i, w in site_devices.image_writers(data).items() if not w["installer"]]
     who = " or a ".join(n for _, w in plain for n in w["names"])
     files = " or ".join(f"`ZyperOS-v{version}-{i}.img.xz`" for i, _ in plain)
+    linux = "or `-amd64.deb`" if test_build(version) else "`-amd64.deb` or `-x86_64.rpm`"
     rows = [f"| A computer | **ZyperOS Installer**: `ZyperOS-Installer-{version}-Windows.exe`, "
-            f"`-macOS.zip`, `-amd64.deb` or `-x86_64.rpm` |",
+            f"`-macOS.zip`{'' if test_build(version) else ','} {linux} |",
             f"| An Android phone and a USB card reader | `ZyperOS-Installer-{version}-Android.apk` |"]
     if plain:
         rows.append(f"| A {who} and your own disk image writer | {files} |")
