@@ -43,7 +43,9 @@ CHECKS += check-usbdrive
 #| showed no disk for a second LUN without one): the NCM address's 12 hex digits in capitals, empty
 #| again after, a gadget's own serial left alone, none made from an address not as the kernel
 #| writes it or from none; the export's end only once both drives are ejected,
-#| either first; B taking both drives' media; and the card borrowed from cardslot
+#| either first; B taking both drives' media; a card mounted again only once no drive has one open
+#| (a medium the computer locked, a link that stays and a file that cannot be read each keep it
+#| from it), asked in the one place usbdrive mounts from; and the card borrowed from cardslot
 #| (src/second.c): its state file as cardslot writes it, lent when mounted, ejected, unreadable or
 #| failed (never while read or checked, held, or with no card), "hold" and "release" written to a
 #| stand-in FIFO (never with nobody reading, never into a plain file), the hold followed on a

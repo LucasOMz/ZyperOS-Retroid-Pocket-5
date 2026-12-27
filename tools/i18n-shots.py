@@ -599,8 +599,9 @@ EXTRA = {
     "usb-drive-both": ("demo", "PS1", ["--usb-drive", "0", "both"]),
     "usb-drive-wide": ("demo", "PS1", ["--usb-drive", "0", "wide"]),
     "usb-drive-3": ("demo", "PS1", ["--usb-drive", "3"]),
+    "usb-drive-4": ("demo", "PS1", ["--usb-drive", "4"]),
     "usb-drive-bright": ("demo", "PS1", ["--usb-drive", "0", "bright"]),
-    "usb-drive-atlas": ("demo", "PS1", ["--usb-drive", "4"]),
+    "usb-drive-atlas": ("demo", "PS1", ["--usb-drive", "5"]),
     # Developer Mode (src/devmode.h): its page with one key, a count of two
     # figures (the plural's other), and none, and the message of the unlock
     "dev-page": ("demo", "PS1", ["--dev-page", "0"]),

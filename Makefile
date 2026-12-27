@@ -1965,7 +1965,7 @@ check-usbdrive:
 		build-native/cfgaside-check/check "$(CURDIR)/build-native/cfgaside-check/gadgets"
 	@rm -rf build-native/luns-check && mkdir -p build-native/luns-check && \
 		$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -Dmkdir=fake_mkdir -Drmdir=fake_rmdir \
-		-Dsymlink=fake_symlink -Dunlink=fake_unlink -c \
+		-Dsymlink=fake_symlink -Dunlink=fake_unlink -Dwrite=fake_write -c \
 		-o build-native/luns-check/luns.o plastron/buildroot/package/usbdrive/src/luns.c && \
 		$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -o build-native/luns-check/check \
 		plastron/buildroot/package/usbdrive/tests/luns-check.c build-native/luns-check/luns.o \
@@ -1977,6 +1977,7 @@ check-usbdrive:
 		plastron/buildroot/package/usbdrive/src/second.c && \
 		build-native/second-check/check "$(CURDIR)/build-native/second-check/cardslot"
 	@sh plastron/buildroot/package/usbdrive/tests/lend-check.sh
+	@sh plastron/buildroot/package/usbdrive/tests/home-check.sh
 
 # plastron's gauge (the Pixel 2's side lights): every rule of what they
 # show, the battery's parts, the launcher's patterns and the wave while files
