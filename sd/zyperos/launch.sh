@@ -1505,7 +1505,7 @@ apps_gone() {
 # No more than APPS_FIRST_MOST bytes are read (all three are smaller): this
 # is asked before the launcher's first frame, and a huge file in a pack's
 # place would hold it back.
-APPS_FIRST_PACKS="limit-test=91efd615155665d22cd8f27f1dcd4e8ad994c1a50fef2929843eda7839d65d2b books=4bf15a18448914c8f851a48865483c5f25ce49101e866ee7265d2765f0072838 files=7ccbe6057884e7cc9fc98cae215b6d418f926179a710c28dfe33e7e863f98627"
+APPS_FIRST_PACKS="limit-test=ed8eeff1e7c5a464f5ffb334c53653cc1f4f71dec47852f0899a7e2846f5099d books=0c9816d74d90b4b01897c0526b183d4c9fba5b379ead57b145492d03328e870d files=457989f97c1f700d2352f45550e381d6a509b7a4a80dccb54335e1d4c9cf31cd"
 APPS_FIRST_MOST=16777216
 APPS_FIRST_ONLY=
 # apps_first ID   whether the card's pack of that app is the one named above
