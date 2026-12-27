@@ -35,8 +35,10 @@ static int blind, held;
 static int looks;
 static int home_shown(void)
 {
+	int shown = there("early.shown");
+
 	if (pthread_equal(pthread_self(), main_one) && ++looks == HOLD_MS / 5 + 1) close(open("hold.over", O_CREAT | O_WRONLY, 0600));
-	if (!there("early.shown")) return 0;
+	if (!shown) return 0;
 	if (pthread_equal(pthread_self(), main_one)) return !blind || kill(the_launcher, 0);
 	return !__atomic_load_n(&held, __ATOMIC_ACQUIRE);
 }
