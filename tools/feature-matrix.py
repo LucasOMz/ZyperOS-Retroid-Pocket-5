@@ -993,6 +993,12 @@ def gpu_frames(h):
     return yes() if h.v("gpu_frames") else lacks(h, "gpu_frames", "no GPU frames for a core")
 
 
+def psp_vulkan(h):
+    if h.img.on("BR2_PACKAGE_MESA3D_PX2_PANVK"):
+        return yes()
+    return no(h.img.why_off("BR2_PACKAGE_MESA3D_PX2_PANVK", "PanVK, Mesa's Vulkan for the Mali-G31"))
+
+
 def speakers(h):
     return yes("Mono" if h.v("speaker_mono") else "Stereo")
 
@@ -1452,6 +1458,13 @@ ROWS = [
         "Yes where the profile's `gpu_frames` is true",
         gpu_frames, ["gpu_frames"],
         add="the profile's `gpu_frames`", check="`make check-gpuframes`"),
+    row("Display", "PSP on Vulkan",
+        "Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws "
+        "with OpenGL ES everywhere else, and there too when Vulkan does not start",
+        psp_vulkan, ["pkg:MESA3D_PX2_PANVK"],
+        add="`BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in "
+            "its core options (`src/device/pixel2_coreopts.c`)",
+        check="`make check-diatom`", since="1.1.3"),
     row("Display", "Picture on a TV",
         "Yes where its device file moves the picture to a display that is plugged in (`plat_display_changed`)",
         video_out, [],
@@ -2313,6 +2326,7 @@ SITE = {
     "Screen Colors and Night Mode": ("Screen Colors and Night Mode", False),
     "GPU shaders": ("Old-screen shaders", False),
     "GPU consoles (N64, Dreamcast, PSP, Saturn)": ("Nintendo 64, Dreamcast, PSP and Saturn", False),
+    "PSP on Vulkan": None,
     "Picture on a TV": ("Picture on a TV", False),
     "Speakers": ("Speakers", True),
     "Headphones noticed when they go in": ("Headphones noticed when they go in", False),

@@ -434,7 +434,7 @@ Before your PICO-8 is on the card, Splore shows **Not installed**, and **A** ope
 
 <img align="right" width="320" src="../res/readme/controls-psp.png" alt="A PSP game's Controls tab in the in-game menu, on D-pad as Stick, with the d-pad lit on the Pixel 2 beside the rows">
 
-PSP games run on PPSSPP, with no BIOS: copy the `.iso`, `.cso`, `.chd` or `.pbp` into `Roms/PSP`. ZyperOS ships PPSSPP's own files, the PSP's fonts among them, and puts them in `Bios/PPSSPP`. The PSP's buttons are where a PlayStation pad has them, **L1** and **R1** its L and R. The Pixel 2 has no analog stick, and a PSP game moves with its stick or with its d-pad, game by game. A game starts with the d-pad as the d-pad; **R2** turns it into the analog stick, and **R2** again turns it back; **D-pad as Stick** in the in-game menu's Controls tab does the same. ZyperOS remembers this for each game, so a game you play with the stick starts with it the next time. A game's own saves are in `Saves/PSP/SAVEDATA`, as on a PSP's memory stick, so saves from PPSSPP on another system copy straight in. PPSSPP runs at the PSP's own 480x272 and draws every frame. A heavy 3D game can still run slower than a real PSP on the Pixel 2.
+PSP games run on PPSSPP, with no BIOS: copy the `.iso`, `.cso`, `.chd` or `.pbp` into `Roms/PSP`. ZyperOS ships PPSSPP's own files, the PSP's fonts among them, and puts them in `Bios/PPSSPP`. The PSP's buttons are where a PlayStation pad has them, **L1** and **R1** its L and R. The Pixel 2 has no analog stick, and a PSP game moves with its stick or with its d-pad, game by game. A game starts with the d-pad as the d-pad; **R2** turns it into the analog stick, and **R2** again turns it back; **D-pad as Stick** in the in-game menu's Controls tab does the same. ZyperOS remembers this for each game, so a game you play with the stick starts with it the next time. A game's own saves are in `Saves/PSP/SAVEDATA`, as on a PSP's memory stick, so saves from PPSSPP on another system copy straight in. PPSSPP runs at the PSP's own 480x272 and draws every frame. On the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350 it draws with Vulkan, which is faster there; **Backend** in the in-game menu's Core Settings changes it to OpenGL, from the game's next start. The other handhelds draw with OpenGL ES. A heavy 3D game can still run slower than a real PSP on the Pixel 2.
 
 <br clear="right">
 
@@ -1730,7 +1730,7 @@ Whether a code works is up to the game's emulator core: a cheat in the list that
 
 ## Core Settings
 
-In a game, **MENU > Core Settings** (on the Game tab, over Cheats) lists the options of the core that runs it, with the core's own names for them and their values. **LEFT** and **RIGHT** change one, and **A** opens the list when there are more than two. A value is kept for that system and goes to the core at once; the next game of the system starts with it too. Putting an option back to its default forgets it. **Reset Core Settings**, the last row, puts every option of the core back to its default for every game of the system, after it asks; it is dimmed while every option is at its default. Some options take effect only when the game starts again (the core's name for those often says "Restart"): **Reset** starts it again.
+In a game, **MENU > Core Settings** (on the Game tab, over Cheats) lists the options of the core that runs it, with the core's own names for them and their values. **LEFT** and **RIGHT** change one, and **A** opens the list when there are more than two. A value is kept for that system and goes to the core at once; the next game of the system starts with it too. Putting an option back to its default forgets it. **Reset Core Settings**, the last row, puts every option of the core back to its default for every game of the system, after it asks; it is dimmed while every option is at its default. Some cores leave out the options that do nothing in the game you play, or that belong to another option you have off: such a row comes and goes as you change that option, and a value you gave it is kept. Some options take effect only when the game starts again (the core's name for those often says "Restart"): **Reset** starts it again.
 
 **When a game stops.** A game that stops by itself while you play ends at the shelf with **The game stopped by itself.** under its name. Its last save is untouched, and the next start goes on from it. A game that does not reach its first picture is tried one more time by itself; if that fails too, the shelf says **The game closed before it could start.**
 
@@ -2556,6 +2556,11 @@ kept with the older copies. A BIOS file you delete on one handheld stays on
 the others. If a DS game's resume still cannot load, the game starts from
 its own save and says so: **Made on ... with other BIOS files**.
 
+A memory card that all of a system's games share is in this folder too: Neo
+Geo CD's is one file, `Bios/neocd/neocd.srm`. It goes to your other handhelds,
+and Sync does not ask about it: if two handhelds each wrote theirs, one stays
+and the other is kept for 30 days in `Bios/.stversions/neocd`.
+
 **Status** on the Sync page (and Sync's row in MENU) says **Up to date**
 when every device you sync with was reached and has everything. If one was
 not reached, it says when it last synced, and after a few minutes it names
@@ -3314,8 +3319,9 @@ system's folders together: the ZyperOS folder's and every ES folder's, so
 the games in `cps1`, `cps2` and `cps3` are all on the Arcade shelf, and
 `nesh`'s are with `nes`'s. Nothing needs to move. Each game keeps its save
 states, cover and video by the folder it is in. The same file in two of the
-folders is shown once: the ZyperOS folder's, else the one in the folder with
-the most games, else the first in the order above.
+folders is shown once: the one with a save state, else the ZyperOS folder's,
+else the one in the folder with the most games, else the first in the order
+above.
 
 **What ZyperOS reads, in order.** ZyperOS's own cover and video snap come
 first: `.media/<game>.png` and `.media/<game>.mp4`, from Box Art, the
@@ -3434,7 +3440,7 @@ Open **MENU > Connections > Wi-Fi File Transfer** (**USB File Transfer** over th
 
 ### A start that takes too long, or a restart
 
-A start normally reaches the home in about 2 seconds. If it takes longer, the boot screen says what it is doing after 5 seconds ("Checking the card · C3"), and after 20 seconds "Taking longer than usual" and what to do: if it stays like that, hold **POWER** for 10 seconds and turn the handheld on again. When the card's check is the slow part, which can take minutes on a full card after the handheld was not turned off cleanly, the screen shows how long it has taken ("1 min 20 s"), under it the time left ("About 3 min left", then "Almost done") and a bar that fills. The time left is from the card's last check, so a card's first check shows "This can take a few minutes on a full card" and a bar that sweeps instead. The help to hold POWER shows only when the check has not moved for a minute. Testers can hold **SELECT** for 2 seconds on the boot screen to see the system's latest lines.
+A start normally reaches the home in about 2 seconds. If it takes longer, the boot screen says what it is doing after 5 seconds ("Checking the card · C3"), and after 20 seconds "Taking longer than usual" and what to do: if it stays like that, hold **POWER** for 10 seconds and turn the handheld on again. When the card's check is the slow part, which can take minutes on a full card after the handheld was not turned off cleanly, the screen shows how long it has taken ("1 min 20 s"), under it the time left ("About 3 min left", then "Almost done") and a bar that fills. The time left is from the card's last check, so a card's first check shows "This can take a few minutes on a full card" and a bar that sweeps instead. The help to hold POWER shows only when the check has not moved for a minute. If the check cannot repair the card, the screen says "This card is damaged", and ZyperOS writes nothing on it. First try to copy your saves on a computer. Then write the card again with ZyperOS Installer, which erases it. Testers can hold **SELECT** for 2 seconds on the boot screen to see the system's latest lines.
 
 If a start never finished, or the handheld froze while you played, and it was restarted, Zyper says so once on the home, with a short code such as **K1W · 0.6 s**: where it stopped (K1 is the kernel before the card was found, C3 the card's check, L1 ZyperOS starting, H while playing) and why (W a watchdog, P a crash, E the reset line: RESET pressed, or a short dip of the power). For that last one he says **I was restarted!**, since it is no freeze; the Pixel 2, the R36S and the G350 have a power chip that keeps this reason. If ZyperOS itself stopped and started again, with no restart of the handheld, he says that, with the code **HC**. While he is up, **X** opens **Report a Bug**, which sends that code and your logs to the Board; any other button puts him away and does what it always does. **MENU > System > About ZyperOS** keeps that code as **Last Restart** for 30 days, and **A** on that page opens **Report a Bug** while the row is there. The full report is in your logs ([above](#sending-the-logs)) and in `zyperos-crash.txt` on the card's boot drive (PX2BOOT on the Pixel 2, BRICKBOOT on the Brick); **Report a Bug** sends it with the code, which helps find the cause.
 
