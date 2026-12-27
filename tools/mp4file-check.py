@@ -137,7 +137,7 @@ def main():
         ok = check(walk.to_mp4(dsock) and walk.until(lambda: at()[0] == 'MP4 / Library'), f'SELECT, A on the song: the Library ({at()})')
         for row in (1, 2):
             ok = ok and to('down', lambda: at()[1] == row, 'the next row')
-        ok = ok and to('a', lambda: at()[0] == 'games', "Albums, MP4's shelf")
+        ok = ok and to('a', lambda: at()[0] == 'mp4', "Albums, MP4's shelf")
         for _ in range(8):
             if not ok or album is None or at()[2] == album:
                 break

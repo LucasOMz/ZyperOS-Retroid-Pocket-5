@@ -196,9 +196,11 @@ def held(binary, env, tmp, card):
               f'MENU: no part counted as on ({counted(w)})')
         n = len(values(w))
         ok = w.step('a', 'LED Lights')
-        ok = ok and dw.until(lambda: 'On' in values(w)[n:])
+        # On itself can have been said on one of MENU's own rows, and is not said again: the
+        # page's other value, and below what A does to a row
+        ok = ok and dw.until(lambda: 'Theme Accent' in values(w)[n:])
         page = values(w)[n:]
-        check(ok and 'On' in page and 'Lights Off' not in page, f'the page: each row its own setting ({page})')
+        check(ok and 'On' in values(w) and 'Lights Off' not in page, f'the page: each row its own setting ({page})')
         ok = ok and w.to('down', 'Low Battery', 'LED Lights')
         before = len(said())
         w.step('a', 'LED Lights', then=lambda: len(said()) > before)

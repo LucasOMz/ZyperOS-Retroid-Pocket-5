@@ -11,7 +11,7 @@ from desk's `state`:
 - free games alone, the tutorial not seen: START skips it, and the home is on
   Add your games, its last card; Right goes round to the first console;
 - on its page, MENU and SELECT open the home's menu and MP4, and B on them
-  comes back to the page: MP4's shelf, drawn over the page, on a card with a
+  comes back to the page: MP4's Videos, drawn over the page, on a card with a
   film alone, and MP4's Library on one with a song;
 - the next start is on a console, as the tutorial is done;
 - with a game of the player's own there is no such card, and the home starts
@@ -112,7 +112,7 @@ def start(base, env, tour, song=False):
             settle(sock)
             page(sock, 'menu', 'the menu', lambda s: s not in ('add', 'mp4', 'systems'))
             page(sock, 'select', 'Quick Settings', lambda s: s == 'Quick Settings')
-            page(sock, 'select a', "MP4's shelf", lambda s: s in ('mp4', 'MP4'))
+            page(sock, 'select a', "MP4's Videos", lambda s: s == 'MP4 / Videos')
             tap(sock, 'b')
             settle(sock)
         tap(sock, 'right')
