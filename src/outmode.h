@@ -6,7 +6,10 @@
  * src/canvasfit.h's). Pure: no SDL, no DRM, so the launcher and Diatom
  * (the connector's DRM modes) and tools/outmode-check.c run the same code.
  *
- * A panel lists one mode, and that one is taken, so nothing changes on one.
+ * A panel is driven at the mode its device tree prefers, whatever its rate:
+ * most list one, but an R36S clone's (plastron's rk3326-gameconsole-eeclone.dts)
+ * prefers 60.6 Hz and lists slower ones after it, which the cap below would
+ * choose instead. The cap is for a TV alone (outmode_drive).
  * A TV on the HDMI port lists many, its EDID's preferred first: a 4K set
  * prefers 3840x2160, which the H700's Mali-G31 would have to fill on every
  * frame for a picture that is 1024x768 (the launcher) or a console's own
@@ -62,6 +65,19 @@ static inline int outmode_pick(const outmode *m, int n)
 	}
 	if (best >= 0) return best;
 	return pref >= 0 ? pref : 0;
+}
+
+/* The same for any display: a TV by the rule above, a panel at its preferred
+ * mode, or its first where none is marked */
+static inline int outmode_drive(const outmode *m, int n, bool tv)
+{
+	int i;
+
+	if (tv) return outmode_pick(m, n);
+	if (!m || n <= 0) return -1;
+	for (i = 0; i < n; i++)
+		if (m[i].preferred) return i;
+	return 0;
 }
 
 #endif

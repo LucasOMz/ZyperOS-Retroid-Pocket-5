@@ -57,6 +57,38 @@ static void picks(void)
 	ok(outmode_pick(NULL, 0) == -1, "an empty list: none");
 }
 
+/* A panel keeps its preferred mode, whatever the cap says of it */
+static void panels(void)
+{
+	/* An R36S clone's (rk3326-gameconsole-eeclone.dts): 60.6 Hz preferred,
+	 * slower ones after it */
+	outmode clone[] = { { 640, 480, 61, true, false }, { 640, 480, 50, false, false },
+	                    { 640, 480, 60, false, false }, { 640, 480, 57, false, false } };
+	outmode unmarked[] = { { 480, 640, 75, false, false }, { 480, 640, 60, false, false } };
+
+	ok(outmode_drive(clone, N(clone), false) == 0, "a panel's 61 Hz preferred mode, over its 60 Hz one");
+	ok(outmode_drive(clone, N(clone), true) == 2, "the same list from a TV: 60 Hz");
+	ok(outmode_drive(unmarked, N(unmarked), false) == 0, "a panel with none preferred: its first");
+	ok(outmode_drive(NULL, 0, false) == -1, "a panel with no modes: none");
+}
+
+/* Diatom's one call says TV for an HDMI connector alone */
+static void diatom_asks(void)
+{
+	static char s[1 << 20];
+	FILE *f = fopen("diatom/port/pixel2.c", "r");
+	size_t n = f ? fread(s, 1, sizeof s - 1, f) : 0;
+	const char *at, *end;
+
+	if (f) fclose(f);
+	s[n] = '\0';
+	at = strstr(s, "outmode_drive(");
+	end = at ? strchr(at, ';') : NULL;
+	ok(end && !strstr(s, "outmode_pick(") && strstr(at, "conn->connector_type == DRM_MODE_CONNECTOR_HDMIA") &&
+	   strstr(at, "conn->connector_type == DRM_MODE_CONNECTOR_HDMIA") < end,
+	   "Diatom takes the TV's rule on an HDMI connector alone");
+}
+
 static void uevents(void)
 {
 	static const char hot[] = "change@/devices/platform/soc/6000000.hdmi/drm/card1\0ACTION=change\0"
@@ -199,6 +231,8 @@ int main(void)
 {
 	puts("outmode: the mode a display is driven at");
 	picks();
+	panels();
+	diatom_asks();
 	puts("rg35xxsp hdmi: the kernel's hotplug");
 	uevents();
 	puts("rg35xxsp hdmi: the connectors in sysfs");
