@@ -297,6 +297,25 @@ p2_say p2_said(p2_choice was, p2_choice now);
  * that the handheld waits for one (on its own Wi-Fi, with the internet off) */
 bool p2_waiting_said(p2_choice now, p2_state st);
 
+/* ---- a friend can play ---------------------------------------------------
+ *
+ * A game made for two, played alone, says so as it starts: "A friend can
+ * play" over the game, with the key that opens the menu where Player 2 is
+ * *(my pick, 2026-12-26)*. A wrong one is worse than none, so only for a game
+ * known by its own words to have a second player: Fetch, by the name in its
+ * cartridge. At its first two starts on a handheld, as one pop-up is easily
+ * missed, and never again once Player 2 has been opened there. */
+#define P2_HINT_KEY    "p2.hint"         /* db_dev: how often it was said */
+#define P2_HINT_TIMES  2
+#define P2_HINT_AT     0x7FC0            /* the cartridge's name in the file... */
+#define P2_HINT_NAME   21                /* ...and its length */
+
+/* Whether a game's file is worth a look into it: by its system's tag and its
+ * name, so no other game's start reads a byte more */
+bool p2_hint_named(const char *tag, const char *file);
+/* ...and what the look found: the cartridge's name, P2_HINT_NAME bytes */
+bool p2_hint_is(const char *name);
+
 /* ---- what the row and the page say -------------------------------------- */
 
 p2_state p2_state_now(void);

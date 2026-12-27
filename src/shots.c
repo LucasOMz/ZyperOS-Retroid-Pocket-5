@@ -182,6 +182,8 @@ nq_kind shot_notice_kind = NQ_SET;
 /* --notice-heat: the notice with the thermometer where a badge goes, as
  * "Getting hot" is over a game (DESIGN.md 11.23) */
 bool shot_notice_heat;
+/* The key at its right end, "" for none (the popup player2_hint) */
+static const char *shot_notice_key = "";
 /* --popup saved|loaded|save_failed|srm_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
@@ -3337,6 +3339,11 @@ static void shot_compose_once(app *a)
 			/* ...a friend's phone took player 2 from Same Buttons */
 			shot_notice_head = T(S_PLAYER2_SAME);
 			snprintf(pbody, sizeof pbody, "%s", T(S_MENU_OFF_TITLE));
+		} else if (!strcmp(shot_popup, "player2_hint")) {
+			/* ...and a game for two as it starts (player2_hint) */
+			shot_notice_head = T(S_PLAYER2_ROW);
+			snprintf(pbody, sizeof pbody, "%s", T(S_PLAYER2_HINT));
+			shot_notice_key = "MENU";
 		} else if (!strcmp(shot_popup, "player2_waiting") || !strcmp(shot_popup, "player2_cable")) {
 			/* ...and the notice while the phone's Player 2 waits for a
 			 * friend (on the cable, a computer) */
@@ -3452,6 +3459,7 @@ static void shot_compose_once(app *a)
 		snprintf(it.head, sizeof it.head, "%s", shot_notice_head);
 		snprintf(it.body, sizeof it.body, "%s", shot_notice);
 		if (shot_notice_badge) snprintf(it.badge, sizeof it.badge, "%s", shot_notice_badge);
+		snprintf(it.key, sizeof it.key, "%s", shot_notice_key);
 		if (shot_notice_heat) { it.art = TOASTART_HOT; it.tone = TOAST_WARNING; }
 		if (shot_popup) popup_art(shot_popup, &it.art, &it.tone);
 		n = notice_of(&it);

@@ -19,7 +19,7 @@
 #include "uisound.h"
 
 /* The key's glyph, a foot hint's */
-#define KEY_SIZE 36
+#define KEY_SIZE NOTICE_KEY_SIZE
 
 typedef struct {
 	toastart_id art;

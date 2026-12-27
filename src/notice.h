@@ -50,8 +50,16 @@ typedef struct {
 	                          * frame it is drawn in is marked, as for a name
 	                          * in its words (src/private.h). The launcher's
 	                          * own screens alone. */
+	const char *key;         /* over a game: a button's glyph at the right end,
+	                          * by its label ("MENU": the key that opens the
+	                          * in-game menu, as this handheld prints it or
+	                          * the player's MENU Button), where what it says
+	                          * is found; NULL none */
 	int value, target;       /* progress, a strip at the foot; target 0 none */
 } notice;
+
+/* A button's glyph on a toast, units tall */
+#define NOTICE_KEY_SIZE 36
 
 /* Writes `path` in Diatom's overlay format: "DTOV", uint16 w, uint16 h, then
  * w*h BGRA rows, and with `slot` the square's place after them: "SLOT", then

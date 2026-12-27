@@ -38,4 +38,5 @@ CHECKS += check-p2
 #| wins: `SETSAME on=0` before `SETPLAYER2 on=1`, Same Buttons refused with nothing sent while
 #| the phone is on, not back after its stop; off at the game's end; and what is said over the game
 #| as it goes on after the menu (the row's words at each change, Same Buttons over Off when the
-#| phone took it, the notice while the phone waits)
+#| phone took it, the notice while the phone waits); and "A friend can play" for Fetch alone, by its
+#| file's name and then its cartridge's, so no other game's start reads its file

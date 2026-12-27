@@ -48,6 +48,7 @@ typedef struct {
 	int     value, target; /* progress, for the strip; target 0 for none */
 	int     art, tone;     /* the toast's drawing and tone: a toastart_id
 	                        * and a toast_tone, 0 for none and for plain */
+	char    key[8];        /* a button's glyph at its right end, "" for none */
 } nq_item;
 
 typedef struct {

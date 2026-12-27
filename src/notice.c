@@ -403,6 +403,8 @@ uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *wor
 
 bool notice_render(const notice *n, const char *path, int theme_ix)
 {
+	const float s = notice_scale();
+	SDL_Surface *key = NULL;
 	toast_box b;
 	uint8_t *px;
 	bool ok;
@@ -413,7 +415,11 @@ bool notice_render(const notice *n, const char *path, int theme_ix)
 		fprintf(stderr, "notice: not drawn, a private name is in it\n");
 		return false;
 	}
-	px = notice_pixels(n, theme_ix, 0, NULL, &b);
+	/* No renderer here, so the glyph is pixels too, one to one as the rest */
+	if (n->key && s > 0) key = ui_button_surface(n->key, (int)lroundf(NOTICE_KEY_SIZE * s), theme_at(theme_ix));
+	px = notice_pixels(n, theme_ix, key ? (int)ceilf(key->w / s) : 0, NULL, &b);
+	if (px && key) lay(px, b.w, b.h, key, b.key_x, b.key_cy - key->h / 2);
+	if (key) SDL_FreeSurface(key);
 	ok = px && file_write(path, px, &b, n->slot);
 	free(px);
 	return ok;

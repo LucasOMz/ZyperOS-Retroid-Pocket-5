@@ -1508,6 +1508,24 @@ static void theme_follows(void)
 	CHECK(g_nlog == 0);
 }
 
+/* "A friend can play": only Fetch's own file, by its name and then by the
+ * cartridge's, and no other game's start looks into its file */
+static void hint_only_fetch(void)
+{
+	char name[P2_HINT_NAME + 1] = "FETCH                ";
+
+	CHECK(p2_hint_named("SFC", "Fetch.sfc") && p2_hint_named("SFC", "Free Games/Fetch (World).SFC"));
+	CHECK(p2_hint_named("SFC", "ZyperOS - fetch v2.sfc"));
+	CHECK(!p2_hint_named("SFC", "Another Game.sfc") && !p2_hint_named("SFC", "Fetch/Another Game.sfc"));
+	CHECK(!p2_hint_named("SFC", "Fetch.zip") && !p2_hint_named("SFC", "Fetch") && !p2_hint_named("SFC", "a.fetch"));
+	CHECK(!p2_hint_named("NES", "Fetch.sfc") && !p2_hint_named(NULL, "Fetch.sfc") && !p2_hint_named("SFC", NULL));
+	CHECK(p2_hint_is(name));
+	name[5] = 'E';
+	CHECK(!p2_hint_is(name) && !p2_hint_is("ANOTHER GAME         "));
+	/* Its system has Player 2, or the key would lead nowhere */
+	CHECK(p2_same_offered("SFC"));
+}
+
 int main(void)
 {
 	/* p2.c's lines are the launcher's log; the check says only what failed */
@@ -1538,6 +1556,7 @@ int main(void)
 	same_systems();
 	same_buttons();
 	same_said();
+	hint_only_fetch();
 	if (fails) { printf("p2: %d failed\n", fails); return 1; }
 	printf("p2: ok\n");
 	return 0;

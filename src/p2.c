@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "hotspot.h"
 #include "p2.h"
@@ -49,6 +50,23 @@ const p2_system *p2_system_of(const char *core)
 	for (i = 0; core && i < sizeof SYSTEMS / sizeof SYSTEMS[0]; i++)
 		if (!strcmp(core, SYSTEMS[i].core)) return &SYSTEMS[i];
 	return NULL;
+}
+
+bool p2_hint_named(const char *tag, const char *file)
+{
+	const char *slash = file ? strrchr(file, '/') : NULL, *p, *dot;
+
+	if (!tag || !file || strcmp(tag, "SFC")) return false;
+	if (slash) file = slash + 1;
+	if (!(dot = strrchr(file, '.')) || strcasecmp(dot, ".sfc")) return false;
+	for (p = file; p < dot; p++)
+		if (!strncasecmp(p, "fetch", 5)) return true;
+	return false;
+}
+
+bool p2_hint_is(const char *name)
+{
+	return !memcmp(name, "FETCH                ", P2_HINT_NAME);
 }
 
 bool p2_offered(const char *core, bool device)

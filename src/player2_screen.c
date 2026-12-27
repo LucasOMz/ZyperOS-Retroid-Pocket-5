@@ -2,12 +2,15 @@
 #include "player2_screen.h"
 
 #include "aout_route.h"
+#include "card2io.h"
 #include "app.h"
 #include "hare.h"
 #include "ingame_screen.h"
 #include "keyhints.h"
 #include "look.h"
 #include "mdns.h"
+#include "notice.h"
+#include "noticeq.h"
 #include "p2.h"
 #include "p2panel.h"
 #include "p2share.h"
@@ -93,8 +96,16 @@ p2_link p2_row_link(void)
 	return g_shot_p2 ? g_shot_p2_view.link : p2_link_on();
 }
 
+/* Player 2 opened: a player who knows it is there is told no more */
+static void hint_over(void)
+{
+	if (db_dev() && db_get_int(db_dev(), P2_HINT_KEY, 0) < P2_HINT_TIMES)
+		db_set_int(db_dev(), P2_HINT_KEY, P2_HINT_TIMES);
+}
+
 void player2_row_step(void)
 {
+	hint_over();
 	if (p2_choice_now() == P2_CHOICE_PHONE) {
 		uisound_play(DS_SOUND_DENY);
 		return;
@@ -329,6 +340,33 @@ static void p2_page_stop(app *a, SDL_Texture *bg, const system_cfg *q, p2_link c
 	p2_stop();
 }
 
+void player2_hint(const system_cfg *q, const char *dir, const char *file)
+{
+	char path[LIB_PATH * 2], name[P2_HINT_NAME];
+	int fd, said;
+	bool is;
+	nq_item it;
+
+	if (!p2_hint_named(q->tag, file) || !db_dev()) return;
+	if (!p2_same_offered(q->tag) && !p2_offered(q->core, plat_player2())) return;
+	if ((said = db_get_int(db_dev(), P2_HINT_KEY, 0)) >= P2_HINT_TIMES) return;
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	if ((fd = card2io_open(path, O_RDONLY | O_CLOEXEC, 0)) < 0) return;
+	is = pread(fd, name, sizeof name, P2_HINT_AT) == (ssize_t)sizeof name && p2_hint_is(name);
+	close(fd);
+	if (!is) return;
+	memset(&it, 0, sizeof it);
+	it.kind = NQ_SET;
+	it.ms = 4000;
+	it.art = TOASTART_PAD;
+	snprintf(it.key, sizeof it.key, "MENU");
+	snprintf(it.head, sizeof it.head, "%s", T(S_PLAYER2_ROW));
+	snprintf(it.body, sizeof it.body, "%s", T(S_PLAYER2_HINT));
+	nq_push(&g_nq, &it);
+	db_set_int(db_dev(), P2_HINT_KEY, said + 1);
+	fprintf(stderr, "p2: a friend can play, said %d of %d\n", said + 1, P2_HINT_TIMES);
+}
+
 /* The page, from the in-game menu's row, over the paused game `bg`: true
  * when X closed it (panel.h) */
 bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
@@ -344,6 +382,7 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 	bool quit = false;
 	float k;
 
+	hint_over();
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	/* Off, the network is read afresh at the first look; on, it is the one

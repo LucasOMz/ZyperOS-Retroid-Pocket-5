@@ -2754,7 +2754,8 @@ cells taller for each past the second, six at most. Held **hold-short** for one
 line, **hold-long** for two and **hold-line** more for each after. Where
 a button leads on from what it says, the button and one word for it are at the
 right, past a line of cells: a hint, the screen under it reads the press. The
-button is left out, and the slab shorter, where it would lead nowhere.
+button is left out, and the slab shorter, where it would lead nowhere. Over a
+game one toast has a button, with no word: "A friend can play" (11.43).
 
 An achievement's notice carries its badge on the tile when the card has it. A
 progress notice is the achievement's name over the count ("74 / 100"), with a
@@ -8323,6 +8324,16 @@ is drawn dark, its body says "Plug in a Wi-Fi adapter or a computer.", and A
 there is deny; Off and Same Buttons work as ever. The page sees one
 plugged in while it is open. Continue goes back to the game with it as
 chosen.
+
+**A friend can play.** Fetch, a game for two, says so as it starts, alone:
+11.7's notice for 4 s, **Player 2** over **A friend can play**, with the key
+that opens the menu at its right end and the pad on its tile, the key as this
+handheld prints it (11.9: three dots on the Pixel 2, FN on the R36S, the word on the Brick)
+or the player's MENU Button *(my pick, 2026-12-26)*. After the achievements'
+own notice, if there is one. At the first two starts on a handheld, since
+one notice is easily missed, and never again once Player 2 was opened there,
+its row or its page. Only for Fetch, known by the name in its cartridge: a
+wrong hint is worse than none, and no other game's start reads its file.
 
 **This play only.** Same Buttons is off at every start, in the launcher
 (p2_game_over) and in Diatom (each RUN and each end), as the phone's Player

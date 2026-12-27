@@ -319,6 +319,20 @@ vi = Đã vào trò chơi
 ko = 게임에 참여했어요
 ru = Подключился к игре
 
+[player2.hint]
+note = The second line of the notice over a game for two as it starts, under player2.row (Player 2), with the handheld's MENU key drawn at its right end: a friend can join as player 2, and the menu has it. Never longer than Vietnamese's: the Brick's key is the word MENU, and the line is cut past it.
+en = A friend can play
+zh-Hans = 朋友可以一起玩
+es = Un amigo puede jugar
+pt-BR = Um amigo pode jogar
+fr = Un ami peut jouer
+de = Zu zweit spielbar
+ja = 友だちも遊べます
+it = Un amico può giocare
+vi = Bạn bè chơi cùng được
+ko = 친구도 함께할 수 있어요
+ru = Можно играть вдвоём
+
 [player2.left]
 note = The large line of the notice over the game when a friend's browser stops playing (closed, or the phone went out of range), under player2.player (Player 2).
 en = Left the game

@@ -1025,6 +1025,9 @@ p2_link   p2_row_link(void);
  * move heard; deny while a friend's phone has player 2, or when the game
  * did not take it */
 void player2_row_step(void);
+/* "A friend can play" (src/p2.h) into the pop-ups of the game that starts now,
+ * when it is one to say it over and it is not said out */
+void player2_hint(const system_cfg *q, const char *dir, const char *file);
 /* The Player 2 page over the paused game (src/player2_screen.c): the choice
  * of who plays player 2 at its top. True when X closed it: X is Quit from the
  * page as from the in-game menu's rows, and the caller, the menu, quits the

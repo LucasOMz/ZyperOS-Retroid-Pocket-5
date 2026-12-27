@@ -3911,6 +3911,98 @@ static void key_mark(SDL_Renderer *r, TTF_Font *f, float cx, float cy, float k, 
 	}
 }
 
+/* How much of the pixel at x, y (its middle, from the glyph's) a pill `w` wide
+ * and `h` tall covers, round when they are the same */
+static float pill_at(float x, float y, float w, float h)
+{
+	const float rad = h / 2.0f, half = w / 2.0f - rad;
+	const float dx = fmaxf(fabsf(x) - half, 0.0f), d = rad + 0.5f - sqrtf(dx * dx + y * y);
+
+	return d < 0.0f ? 0.0f : d > 1.0f ? 1.0f : d;
+}
+
+/* A mark's (menu_key_dots, key_mark), `cap` the letter's height */
+static float mark_at(ds_key_mark m, float x, float y, float cap)
+{
+	const float q = cap * 0.42f;
+	float d;
+
+	if (m == DS_KEY_MARK_DOTS) {
+		const float rad = fmaxf(1.75f, cap * 0.15f), gap = cap * 0.5f;
+		const float ny = y - gap * fmaxf(-1.0f, fminf(1.0f, roundf(y / gap)));
+
+		d = rad - sqrtf(x * x + ny * ny);
+	} else if (m == DS_KEY_MARK_SQUARE) {
+		d = q * (0.36f / 0.42f) - fmaxf(fabsf(x), fabsf(y));
+	} else {
+		/* Its upright side, and the two that meet at its tip */
+		const float n = sqrtf(1.1f * 1.1f + 2.0f * 2.0f);
+
+		d = fminf(x + 0.8f * q, ((1.2f * q - x) * 1.1f - fabsf(y) * 2.0f) / n);
+	}
+	d += 0.5f;
+	return d < 0.0f ? 0.0f : d > 1.0f ? 1.0f : d;
+}
+
+static void lay(float px[3], ds_rgb c, float a)
+{
+	px[0] += ((float)c.r - px[0]) * a;
+	px[1] += ((float)c.g - px[1]) * a;
+	px[2] += ((float)c.b - px[2]) * a;
+}
+
+SDL_Surface *ui_button_surface(const char *label, int size, const ds_theme *t)
+{
+	const ds_key k = ds_key_of(label);
+	const bool round = key_round(k);
+	char part[CHORD_MAX][CHORD_NAME], sign[CHORD_MAX];
+	SDL_Surface *s, *word = NULL;
+	TTF_Font *f;
+	int w, ring, wx = 0, wy = 0;
+	float cap;
+
+	if (!label || size <= 0 || chord_split(label, part, sign) > 1 || k.shape == DS_KEY_ROCKER || key_dpad(k))
+		return NULL;
+	if (!(f = key_letters(k, round, size))) return NULL;
+	w = ui_button_width(label, size);
+	ring = button_ring(round, size);
+	cap = (float)ui_cap_height(f);
+	if (!(s = SDL_CreateRGBSurfaceWithFormat(0, w, size, 32, SDL_PIXELFORMAT_ARGB8888))) return NULL;
+	if (k.mark == DS_KEY_MARK_NONE && k.text && (word = ui_text_surface(f, k.text, ui_col(t->text, 255)))) {
+		wx = w / 2 - word->w / 2;   /* as ui_text centers a line */
+		wy = ui_cap_y(f, size / 2) - ui_text_overhang(f, k.text);
+	}
+	for (int y = 0; y < size; y++) {
+		uint32_t *row = (uint32_t *)(void *)((uint8_t *)s->pixels + (size_t)y * (size_t)s->pitch);
+
+		for (int x = 0; x < w; x++) {
+			const float cx = (float)x + 0.5f - (float)w / 2.0f, cy = (float)y + 0.5f - (float)size / 2.0f;
+			const float in = (float)(ring * 2), all = pill_at(cx, cy, (float)w, (float)size);
+			float px[3] = { t->edge.r, t->edge.g, t->edge.b };
+
+			lay(px, t->raised, pill_at(cx, cy, (float)w - in, (float)size - in));
+			if (k.shape == DS_KEY_STICK) {
+				const float sd = (float)(size * 7 / 10);
+
+				lay(px, t->edge, pill_at(cx, cy, sd, sd));
+				lay(px, t->raised, pill_at(cx, cy, sd - in, sd - in));
+			}
+			if (k.mark != DS_KEY_MARK_NONE) {
+				lay(px, t->text, mark_at(k.mark, cx, cy, cap));
+			} else if (word && x >= wx && x < wx + word->w && y >= wy && y < wy + word->h) {
+				const uint32_t c = ((const uint32_t *)(const void *)((const uint8_t *)word->pixels
+				                    + (size_t)(y - wy) * (size_t)word->pitch))[x - wx];
+
+				lay(px, t->text, (float)(c >> 24) / 255.0f);
+			}
+			row[x] = (uint32_t)(all * 255.0f + 0.5f) << 24 | (uint32_t)(px[0] + 0.5f) << 16 |
+			         (uint32_t)(px[1] + 0.5f) << 8 | (uint32_t)(px[2] + 0.5f);
+		}
+	}
+	if (word) SDL_FreeSurface(word);
+	return s;
+}
+
 /* A stick's cap's top: a ring 0.7 of the cap across, inside it */
 static void stick_ring(SDL_Renderer *r, float cx, float cy, float h, float ring, SDL_Color edge,
                        SDL_Color face)

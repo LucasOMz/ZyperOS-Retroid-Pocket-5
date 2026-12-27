@@ -4159,7 +4159,8 @@ notice notice_of(const nq_item *it)
 {
 	notice n = { .head = it->head, .body = it->body, .art = (toastart_id)it->art,
 	             .tone = (toast_tone)it->tone, .picture = it->badge[0] ? it->badge : NULL,
-	             .square = true, .value = it->value, .target = it->target };
+	             .square = true, .key = it->key[0] ? it->key : NULL,
+	             .value = it->value, .target = it->target };
 
 	if (it->kind == NQ_UNLOCK || it->kind == NQ_PROGRESS) n.art = TOASTART_TROPHY;
 	/* The achievement's name is the news, over what it was worth */
