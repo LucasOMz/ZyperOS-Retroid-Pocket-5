@@ -31,7 +31,7 @@ Zyper's own, from `design/tools/zyperdef.py`, so the things beside him match him
 | `glyphs/` | small icons in the text's color: bug, idea, bell, find, term, check... | the Board's `px()` |
 | `toys/` | the pack's toys and marks: bone, ball, frisbee, lock... | the Board's pack page |
 | `stations/` | the marks of the Control Room's eleven stations, one color with a shaded tone, their outline drawn in the file | the Board's `station()` |
-| `things/` | colored things: a laptop, the five steps of a Board item, Album's own albums (`album-*`) | `design/tools/board-art.py` scenes; the launcher's `src/pixelart.h` (`make design`) |
+| `things/` | colored things: a laptop, the five steps of a Board item, Album's own albums (`album-*`); a handheld, a phone and a TV | `design/tools/board-art.py` scenes; the launcher's `src/pixelart.h` (`make design`), the last three on its Share Screen |
 | `color/` | the full-color drawings of a toast and of Quick Settings: 20 x 20 cells, a slider's mark 16 x 16, a toast's sign (`s-`) 9 x 9, each with its own dark outline drawn in the file. `-2`, `-3` are a drawing's next frames; `wifi-0` to `-3`, `speaker-0` to `-7` and `sun-0` to `-5` its levels, `-off` and `-boost` past their ends. `switch-` is a tile's switch, 15 x 9: on, on under the cursor, off (under the cursor too), and off in dark | the launcher |
 | `pad/` | the Player 2 page's controller: the d-pad, its held arms and their light, B and A, SELECT and START, the wells, the bar's switch and dot, in two sets (beard, ink). Written by `design/tools/genpad.py`, never by hand | the play page's canvas, from `res/web/play/art.js` |
 
@@ -59,10 +59,12 @@ tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, 
   sprites and the palette, `PIXEL_<FOLDER>_<NAME>` with its `_W` and `_H`:
 
   ```bash
-  python3 design/tools/pixelart.py c glyphs/bug toys/bone > src/pixelart.h
+  python3 design/tools/pixelart.py c things/handheld things/tv > src/pixelart.h
   ```
 
-  Commit the header with the code that first draws from it.
+  `make design` writes the header as it is committed, with the sprites the
+  Makefile's `PIXELART_C` names. `src/meshart.c` draws the things from it, the
+  cell of outline added there; name a new one in both.
 
 `design/tools/pixelart.py` is the one reader: it loads a sprite, adds the outline,
 and writes SVG, PNG or C.

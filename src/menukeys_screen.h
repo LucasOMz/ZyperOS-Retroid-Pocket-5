@@ -48,8 +48,19 @@ const char *mk_menu_word(void);
 bool mk_menu_held(void);
 
 /* Over every screen, under the bar (plat_set_overlay's, beside the replug
- * message): "Screenshot saved" once the picture is on the card */
+ * message): "Screenshot saved" once the picture is on the card, and what
+ * mk_say was given */
 void mk_overlay(SDL_Renderer *r);
+/* A toast of the launcher's own, over whatever screen of its is up: `art` and
+ * how it went (src/toast.h), `head` over `body`. Not while a game has the
+ * screen (popup_say and notice_queue_art then). False with no display to show
+ * it on. */
+bool mk_say(toastart_id art, toast_tone tone, const char *head, const char *body);
+/* The newest toast, if its time is not over, drawn whole at the top of the
+ * frame being made and let go of: for a page that stays on the panel when the
+ * launcher is gone (a port's loading page, whose foot is taken). False for
+ * none. */
+bool mk_say_into(SDL_Renderer *r);
 
 /* A toast over the screen that is up, as "Screenshot saved" is, and how it
  * went (src/toast.h): `picture` a

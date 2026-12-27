@@ -68,6 +68,9 @@ void source_done(void)
 	g_made = false;
 }
 
+void source_sign(bool ask) { panel_sign(ask); }
+bool source_signed(void) { return panel_signed(); }
+
 void source_close(void)
 {
 	gpu_close();

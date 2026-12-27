@@ -60,6 +60,8 @@ const device_profile device_profile_r36splus = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
 	.speaker_mono = true,
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	.rumble = false,
 	.stick_gains = true,

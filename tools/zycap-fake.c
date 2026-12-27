@@ -18,8 +18,13 @@
  *                                            which counts from its own start
  *     ZYCAP_FAKE_NOISE=1                     no blue: 8 by 8 blocks of chance, new
  *                                            each time, for a file of a game's size
+ *     ZYCAP_FAKE_SIGN=FILE                   a plane over the picture for as long as FILE is there:
+ *                                            a share's sign, or a recording's pill where its first
+ *                                            letter is an r. Whether it is a share's is decided as
+ *                                            on a handheld (src/zycap/sign.h)
  *     ZYCAP_FAKE_HANG=FILE                   a look at the panel hangs before it reads it for
  *                                            as long as FILE is there, and FILE.in says so */
+#include "../src/zycap/sign.h"
 #include "../src/zycap/source.h"
 
 #include "zycap-fake.h"
@@ -114,6 +119,29 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	}
 	for (int i = 0; i < 64; i++) px[i] = FAKE_MARK(i);
 	return px;
+}
+
+static bool g_asked;
+
+void source_sign(bool ask) { g_asked = ask; }
+
+bool source_signed(void)
+{
+	const char *path = getenv("ZYCAP_FAKE_SIGN");
+	sign_plane p[2] = { { .crtc = 39, .fb = 46, .w = FAKE_W, .h = FAKE_H, .fmt = SIGN_FMT } };
+	FILE *f = g_asked && path ? fopen(path, "r") : NULL;
+	int n = 1;
+
+	if (f) {
+		p[n] = (sign_plane){ .crtc = 39, .fb = 47, .w = 48, .h = 30, .fmt = SIGN_FMT };
+		if (fgetc(f) != 'r') {
+			p[n].mark = (recplane_mark){ RECPLANE_SHARE, 2, 48, 30 };
+			p[n].lives = true;
+		}
+		n++;
+		fclose(f);
+	}
+	return sign_up(p, n);
 }
 
 void source_done(void) { }

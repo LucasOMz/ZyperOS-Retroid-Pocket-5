@@ -37,6 +37,7 @@ EXCEPT = {
         "src/link_screen.c:link_page",          # its Link Cable
         "src/link_screen.c:link_held",          # the game held for the other handheld
         "src/link_screen.c:link_lost_ask",      # the link lost
+        "src/shareview_screen.c:pass_begin",    # its Share Screen
         "src/sysmenu_screen.c:sysmenu_key",     # MP4's MENU
     },
     # A player's transport: the lock over a video, the play mode, the speed
@@ -95,6 +96,7 @@ READS = {
     "src/report_screen.c:sends_screen": {"X": "close"},
     "src/scraper_screen.c:scp_page": {"X": "owed", "Y": "second"},            # Systems, Stop
     "src/scraper_screen.c:scp_test": {"X": "names", "Y": "names"},
+    "src/shareview_screen.c:pass_begin": {"X": "quit", "Y": "nothing"},
     "src/shelf_draw.c:empty_keys": {"Y": "second"},                           # Wi-Fi File Transfer
     "src/search_page.c:search_page_run": {"X": "details", "Y": "second"},        # From the Start
     "src/shelf_keys.c:shelf_move": {"X": "nothing", "Y": "nothing"},          # the jump's letter goes

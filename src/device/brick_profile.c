@@ -59,6 +59,7 @@ const device_profile device_profile_brick = {
 	 * (src/device/brick_coreopts.c) */
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* The side switch, gpio243, 1 when down: Mute, as it always was, until
 	 * MENU > System > FN Switch gives it another job */
 	.fn_switch = true,

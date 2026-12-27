@@ -63,6 +63,8 @@ const device_profile device_profile_r36h = {
 	/* One speaker path in its trees, as the R36S's; its case has a grille
 	 * at each end of the bottom edge */
 	.speaker_mono = true,
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	.rumble = false,
 	.stick_gains = true,

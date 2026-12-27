@@ -30,7 +30,26 @@ typedef enum {
 	 * it before ZyperOS (plastron's package/zyperos) */
 	DEV_HELPER_SPPAD    = 1u << 8,
 	DEV_HELPER_ZYCAP    = 1u << 9,   /* src/zycap/: the whole system's picture and sound, to record */
+	/* Share Screen's sender to a browser: what it shows is the
+	 * system's capture (src/capshare.h), so a handheld has it once it has
+	 * the capture's program, zycap above. Not yet on
+	 * the TrimUI Brick (and the Brick Pro on its image), the Smart Pro, the
+	 * Smart Pro S and the RG35XX SP: no capture reads their displays yet.
+	 * Without the program the launcher shows no Share Screen row. A
+	 * handheld that gets it also takes its libraries, plastron's
+	 * board/zyperos/sharescreen.config, in its flavor */
+	DEV_HELPER_ZYSTREAM = 1u << 10,  /* src/zystream/: to a browser on the network */
+	DEV_HELPER_ZYCAST   = 1u << 11,  /* src/zycast/: Share Screen to a TV with Google Cast */
 } dev_helper;
+
+/* THE SWITCH for Share Screen to a TV, on every handheld that has zystream:
+ * DEV_HELPER_ZYCAST is on, 0 is off (then make device-files). Off, no image
+ * has zycast, and with no zycast on the card there is nothing of a TV in the
+ * launcher (src/shareview_screen.c, screenshare_tv_here). It is on so that
+ * test versions reach real TVs; tools/release.sh makes no final release with
+ * it on before a real TV has shown the picture (tools/screenshare-tv-check.py,
+ * SEEN). */
+#define DEV_SHARE_TV DEV_HELPER_ZYCAST
 
 typedef struct {
 	const char *id;          /* the profile's id: "pixel2" */

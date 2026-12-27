@@ -92,6 +92,7 @@ const device_profile device_profile_brickpro = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* The side switch, gpio243 (PH19) as on the Brick (TrimUI's start
 	 * script reads the same pin, its FN switch): Mute, as on the Brick */
 	.fn_switch = true,

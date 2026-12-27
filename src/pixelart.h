@@ -373,4 +373,26 @@ static const char *const PIXEL_THINGS_KEY[] = {
 	"...YYYY....YY.YY",
 };
 
+/* things/tv: 26 x 16 cells */
+#define PIXEL_THINGS_TV_W 26
+#define PIXEL_THINGS_TV_H 16
+static const char *const PIXEL_THINGS_TV[] = {
+	"dddddddddddddddddddddddddd",
+	"dssssssssssssssssssssssssd",
+	"dssssssssssssssllllssssssd",
+	"dssssssssssssllllllllssssd",
+	"dssssssssssssssssssssssssd",
+	"dssllssssssssssssssssssssd",
+	"dsslllssssssssggsssssssssd",
+	"dssllllsssssggggggsssssssd",
+	"dslllLLsssggggggggggsssssd",
+	"dLLLLLLLLLLLLLLLLLLLLLLLLd",
+	"dLLLLLLLLLLLLLLLLLLLLLLLLd",
+	"dssssssssssssssssssssssssd",
+	"dssssssssssssssssssssssssd",
+	"dddddddddddddddddddddddddd",
+	"...........gggg...........",
+	".......gggggggggggg.......",
+};
+
 #endif /* ZYPEROS_PIXELART_H */

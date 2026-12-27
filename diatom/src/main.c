@@ -45,6 +45,7 @@
 #include "homehold.h"
 #include "thname.h"
 #include "../port/recpill.h"     /* RECPILL_TV */
+#define SHARESIGN_TV_HERE sharesign_tv_beside()
 #include "../port/sharesign.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
@@ -1718,6 +1719,19 @@ static void rec_share_pill(void)
 	rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : 0);
 }
 
+/* The display takes no pill of a share's: nothing on the handheld says that the
+ * screen is shared, so the share ends (port/sharesign.h). The launcher sees the
+ * sender go and tells the player, as of any share that ended. */
+static void rec_share_refused(void)
+{
+	static sharesign_no no;
+
+	if (!sharesign_refused(&no, g_rec_share && diatom_port_rec_refused(), (int64_t)(diatom_port_now_us() / 1000))) return;
+	sharesign_stop();
+	printf("diatom: the display takes no sign that the screen is shared: the share ends\n");
+	fflush(stdout);
+}
+
 /* How the launcher's own recording stands: RUN's word, and SETREC's */
 static void rec_whole_set(int whole, unsigned ms)
 {
@@ -1855,6 +1869,7 @@ static void rec_tick(void)
 	if (!rec_on() && !g_rec_beside) rec_pill_off();
 	rec_whole_pill();
 	rec_share_pill();
+	rec_share_refused();
 }
 
 /* The game stops here, for its menu or for good. A recording rests with it,
@@ -1864,7 +1879,6 @@ static void rec_pause(void)
 {
 	rec_rest(true);
 	rec_pill_off();
-	rec_share_set(0);
 	shot_kept(true);
 }
 
@@ -1932,6 +1946,8 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * player stopped on. Parking the same picture that is already showing is
 	 * invisible, which is why this handover never flashed. */
 	diatom_port_present_stop(DIATOM_PARK_KEEP);
+	/* A share's pill stays with its frame until the display is let go of */
+	rec_share_set(0);
 	g_paused_preview = sn->preview;
 	/* A rumble the game had going would run under the launcher's menu for as
 	 * long as the menu is up: the core is not running to stop it. */
@@ -2273,6 +2289,21 @@ static void mute_set(const diatom_msg *m)
 {
 	diatom_port_mute_set(m->on != 0);
 	mute_emit();
+}
+
+/* ---- the speaker, while a TV plays the sound ------------------------------
+ *
+ * The launcher's word, as the mute; the port cuts the speaker by it, and
+ * lets it play again by itself when the TV is gone (port/speakerquiet.h). */
+static void speaker_quiet_emit(void)
+{
+	diatom_proto_send("SPEAKERQUIET\ton=%d", diatom_port_speaker_quiet_get() ? 1 : 0);
+}
+
+static void speaker_quiet_set(const diatom_msg *m)
+{
+	diatom_port_speaker_quiet_set(m->on != 0);
+	speaker_quiet_emit();
 }
 
 /* ---- quiet ---------------------------------------------------------------
@@ -2861,6 +2892,8 @@ static bool state_plane_msg(const diatom_msg *m)
 	case DIATOM_MSG_SETAUDIO: audio_set(m);      return true;
 	case DIATOM_MSG_MUTE:     mute_emit();       return true;
 	case DIATOM_MSG_SETMUTE:  mute_set(m);       return true;
+	case DIATOM_MSG_SPEAKERQUIET:    speaker_quiet_emit(); return true;
+	case DIATOM_MSG_SETSPEAKERQUIET: speaker_quiet_set(m); return true;
 	case DIATOM_MSG_QUIET:    quiet_emit();      return true;
 	case DIATOM_MSG_SETQUIET: quiet_set(m);      return true;
 	case DIATOM_MSG_LOWBATTERY:    low_battery_emit(); return true;
@@ -3098,7 +3131,8 @@ static bool rec_moves(bool fresh)
 
 	/* A share's comes, goes and counts, and is still in between */
 	g_rec_share_moved = false;
-	if (!g_rec_pill && !moved) return false;
+	/* One the display refused is put up again, over a picture that stands still too */
+	if (!g_rec_pill && !moved && !(g_rec_share && diatom_port_rec_refused())) return false;
 	now = diatom_port_now_us();
 	if (!fresh && !moved && now - shown < 250000) return false;
 	shown = now;
@@ -4964,7 +4998,6 @@ static int run_session_inner(const diatom_session *sn)
 	 * counts the card's pictures at that */
 	shot_kept(false);
 	rec_pill_off();
-	rec_share_set(0);
 	{
 		rec_result r;
 
@@ -5091,6 +5124,8 @@ static int run_session_inner(const diatom_session *sn)
 	 * launcher fades up from black, so black is the state it is about to
 	 * assume anyway. */
 	diatom_port_present_stop(DIATOM_PARK_BLANK);
+	/* Up through the saves above, and gone with the display */
+	rec_share_set(0);
 	/* The next game is one screen until it says otherwise; the planes go
 	 * now, so nothing presented between games is cut in two. */
 	g_dual = false;

@@ -4,6 +4,10 @@
 
 bool idle_check(idle_clock *c, unsigned now_ms, bool input, bool charging)
 {
+	/* Whatever the setting is, and whatever holds the countdown */
+	if (input || !c->started || now_ms - c->last_ms > IDLE_GAP_MS)
+		c->used_ms = now_ms;
+
 	if (c->seconds <= 0) {
 		/* Still stamped. Turning Auto Off back on after an hour switched off
 		 * would otherwise read as an hour-long gap, which restarts the
@@ -30,4 +34,15 @@ bool idle_check(idle_clock *c, unsigned now_ms, bool input, bool charging)
 		return false;
 	}
 	return now_ms - c->since_ms > (unsigned)c->seconds * 1000u;
+}
+
+void idle_use(idle_clock *c, unsigned now_ms)
+{
+	c->used_ms = now_ms;
+}
+
+unsigned idle_unused_ms(const idle_clock *c, unsigned now_ms)
+{
+	if (!c->started || now_ms - c->last_ms > IDLE_GAP_MS) return 0;
+	return now_ms - c->used_ms;
 }

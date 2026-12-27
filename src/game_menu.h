@@ -251,6 +251,12 @@ typedef enum {
 	 * Off, Waiting, Linked or Lost, and A opens its page; quiet, Needs
 	 * Wi-Fi, with no adapter in */
 	GM_LINK,
+	/* Share Screen (src/screenshare.h), the Display tab's last row: MENU >
+	 * Connections' own, so a share can start in the middle of a game. Its
+	 * value the state (Off, On, 2 watching), and A opens its screen; quiet,
+	 * Needs Wi-Fi, on no network. My pick in the Share Screen lab,
+	 * 2026-12-23: in both menus. */
+	GM_SCREENSHARE,
 	GM_MAX_ROWS
 } gm_row;
 
@@ -349,6 +355,10 @@ typedef struct {
 	bool        link;
 	const char *link_value;
 	bool        link_quiet;
+	/* Share Screen's row: its value, NULL for no row (an image without its
+	 * sender), and quiet on no network */
+	const char *screenshare;
+	bool        screenshare_quiet;
 	/* The discs of a game on more than one (Diatom's DISC answer): how many
 	 * (under 2: no Disc row), the one in the tray, 0 based, and the core's
 	 * name for it, NULL or empty for none. disc_fits says whether a label

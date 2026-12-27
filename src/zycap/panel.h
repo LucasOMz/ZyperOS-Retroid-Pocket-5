@@ -26,4 +26,9 @@ const panel_fb *panel_shows(void);
 const panel_fb *panel_kept(int i);    /* 0 to PANEL_KEEP */
 void            panel_close(void);
 
+/* Whether a share's sign was over the frame that panel_shows last found
+ * (sign.h). Looked for only while it is asked: it costs a few calls a look. */
+void panel_sign(bool ask);
+bool panel_signed(void);
+
 #endif

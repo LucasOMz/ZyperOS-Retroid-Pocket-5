@@ -1525,7 +1525,7 @@ static bool screen_says(int fd, uint32_t what)
 
 static int screen(void)
 {
-	const cap_hello h = { CAP_MAGIC, CAP_VERSION, CAP_SCREEN, 0, 0, "the check" };
+	const cap_hello h = { CAP_MAGIC, CAP_VERSION, CAP_SCREEN, 0, 0, 0, "the check" };
 	struct sockaddr_un a = { .sun_family = AF_UNIX };
 	cap_welcome w;
 

@@ -33,8 +33,48 @@
 #define SHARESIGN_TV     "/tmp/zyperos-sharetv.state"
 #endif
 
+/* THE ONE ANSWER to whether this image can share to a TV at all: zycast is in
+ * `folder`, the one with ZyperOS's programs, and can be started
+ * (src/device/build.h, DEV_SHARE_TV, has it in the images). Where it says no there is
+ * nothing of a TV: no word of one, no search on the network, and no look at
+ * the file above. The launcher asks it in screenshare_tv_here
+ * (src/shareview_screen.c), which all of its TV part goes by;
+ * tools/screenshare-tv-check.py holds that. */
+static inline bool sharesign_tv_in(const char *folder)
+{
+	char path[1100];
+
+	return snprintf(path, sizeof path, "%s/zycast", folder) < (int)sizeof path && access(path, X_OK) == 0;
+}
+
+/* The same for a program that is in that folder itself, Diatom and portkeys:
+ * asked once, as no program comes onto the card while they run */
+static inline bool sharesign_tv_beside(void)
+{
+	static int has = -1;
+
+	if (has < 0) {
+		char at[1024];
+		const ssize_t n = readlink("/proc/self/exe", at, sizeof at - 1);
+		char *end;
+
+		at[n > 0 ? n : 0] = '\0';
+		end = strrchr(at, '/');
+		if (end) *end = '\0';
+		has = end && sharesign_tv_in(at);
+	}
+	return has > 0;
+}
+
+/* Which of the two whoever includes this goes by. It has to say so: one that
+ * forgot would show no sign of a TV that watches. */
+#ifndef SHARESIGN_TV_HERE
+#error "define SHARESIGN_TV_HERE before sharesign.h: whether this image can share to a TV"
+#endif
+
 #define SHARESIGN_MOST    4            /* browsers at once */
 #define SHARESIGN_LOOK_MS 1000
+#define SHARESIGN_SOON_MS 250
 
 /* What one of the files says */
 typedef struct {
@@ -137,15 +177,22 @@ static inline sharesign_said sharesign_file(const char *path, const char *name)
 	return f;
 }
 
+/* The TV's file, which is not opened where there can be none */
+static inline sharesign_said sharesign_tv(void)
+{
+	return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, "zycast") : (sharesign_said){ 0, 0, false };
+}
+
 /* How many browsers watch now, 0 to SHARESIGN_MOST, and whether a TV does */
 static inline int sharesign_now(bool *tv)
 {
-	*tv = sharesign_file(SHARESIGN_TV, "zycast").watching;
+	*tv = sharesign_tv().watching;
 	return sharesign_file(SHARESIGN_STREAM, "zystream").viewers;
 }
 
-/* sharesign_now for whoever asks at every frame: looked at once a second, and
- * the last answer in between. All zeros to begin with; `now_ms` is any clock
+/* sharesign_now for whoever asks at every frame: looked at once a second while
+ * somebody watches, sooner while nobody does, so that the sign is up as the
+ * first picture goes out, and the last answer in between. All zeros to begin with; `now_ms` is any clock
  * that goes on, and one that began again is a new second. */
 typedef struct {
 	bool    looked, tv;
@@ -155,7 +202,7 @@ typedef struct {
 
 static inline int sharesign_look(sharesign *s, int64_t now_ms, bool *tv)
 {
-	if (!s->looked || now_ms < s->at || now_ms - s->at >= SHARESIGN_LOOK_MS) {
+	if (!s->looked || now_ms < s->at || now_ms - s->at >= (s->n || s->tv ? SHARESIGN_LOOK_MS : SHARESIGN_SOON_MS)) {
 		s->looked = true;
 		s->at = now_ms;
 		s->n = sharesign_now(&s->tv);
@@ -167,7 +214,7 @@ static inline int sharesign_look(sharesign *s, int64_t now_ms, bool *tv)
 /* The screen is shared at all, watched or not: asked before a recording */
 static inline bool sharesign_on(void)
 {
-	return sharesign_file(SHARESIGN_STREAM, "zystream").pid || sharesign_file(SHARESIGN_TV, "zycast").pid;
+	return sharesign_file(SHARESIGN_STREAM, "zystream").pid || sharesign_tv().pid;
 }
 
 /* The senders are asked to end. Their files are theirs and the launcher's to
@@ -175,10 +222,36 @@ static inline bool sharesign_on(void)
 static inline void sharesign_stop(void)
 {
 	const int stream = sharesign_file(SHARESIGN_STREAM, "zystream").pid;
-	const int tv = sharesign_file(SHARESIGN_TV, "zycast").pid;
+	const int tv = sharesign_tv().pid;
 
 	if (stream) kill(stream, SIGTERM);
 	if (tv) kill(tv, SIGTERM);
+}
+
+/* A display that takes no sign: the share has nothing to show for itself on the
+ * handheld, its viewers have the capture's card, and it ends. Only where the
+ * display said no each time for this long. A sign that is missing for another
+ * reason (a game that loads, a dark panel, the display on its way to another
+ * program) was not refused, and ends nothing, however long. Five seconds: a
+ * display that changes hands says no for less than one, and nobody is shown
+ * anything meanwhile. */
+#define SHARESIGN_REFUSED_MS 5000
+typedef struct {
+	bool    no;
+	int64_t since, last;
+} sharesign_no;
+
+/* At every look of whoever draws the sign: `no` for one that is wanted now and
+ * that the display refused. True once, as the share is to end. Looks more than
+ * a second apart are not one time: the display was another's between them. */
+static inline bool sharesign_refused(sharesign_no *r, bool no, int64_t now_ms)
+{
+	if (!no || !r->no || now_ms < r->last || now_ms - r->last > SHARESIGN_LOOK_MS) r->since = now_ms;
+	r->no = no;
+	r->last = now_ms;
+	if (!no || now_ms - r->since < SHARESIGN_REFUSED_MS) return false;
+	r->no = false;
+	return true;
 }
 
 /* One at a time (DESIGN.md 11.61): asked by whoever is held for a recording.

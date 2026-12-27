@@ -10,54 +10,18 @@
 #include "../src/zycap/pace.h"
 #include "../src/zycap/share.h"
 #include "../src/zycap/tapmix.h"
-#include "zycap-fake.h"
+#include "zycap-door.h"
 
 #include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
-#include <spawn.h>
-#include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
-#include <sys/un.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
-
-#define MS 1000000ll
-
-extern char **environ;
-
-static int fails;
-
-static void ck(bool ok, const char *name, const char *fmt, ...)
-{
-	va_list ap;
-
-	printf("  %s %s", ok ? "ok  " : "FAIL", name);
-	if (!ok) {
-		printf(": ");
-		va_start(ap, fmt);
-		vprintf(fmt, ap);
-		va_end(ap);
-		fails++;
-	}
-	printf("\n");
-}
-
-static int64_t now_ns(void)
-{
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return t.tv_sec * 1000000000ll + t.tv_nsec;
-}
-
-static void nap(int ms) { nanosleep(&(struct timespec){ ms / 1000, ms % 1000 * MS }, NULL); }
 
 /* ---- the rate ------------------------------------------------------------ */
 
@@ -461,113 +425,6 @@ static void memory(void)
 
 /* ---- the program --------------------------------------------------------- */
 
-static const char *g_zycap;
-static char g_sock[100];
-
-static pid_t start(const char *fmt, const char *busy, bool mute)
-{
-	char *argv[] = { (char *)(uintptr_t)g_zycap, "--sock", g_sock, NULL };
-	pid_t pid = -1;
-
-	setenv("ZYCAP_FAKE_FMT", fmt, 1);
-	setenv("ZYCAP_FAKE_BUSY", busy, 1);
-	if (mute) setenv("ZYCAP_FAKE_MUTE", "1", 1);
-	else unsetenv("ZYCAP_FAKE_MUTE");
-	posix_spawn(&pid, g_zycap, NULL, NULL, argv, environ);
-	return pid;
-}
-
-static int knock(void)
-{
-	struct sockaddr_un a = { .sun_family = AF_UNIX };
-
-	snprintf(a.sun_path, sizeof a.sun_path, "%s", g_sock);
-	for (int i = 0; i < 150; i++) {
-		const int fd = socket(AF_UNIX, CAP_SOCK_KIND, 0);
-
-		if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0) return fd;
-		close(fd);
-		nap(20);
-	}
-	return -1;
-}
-
-/* A reader's welcome is welcomed()'s to take, a screen's is taken here */
-static int come(uint32_t role, uint32_t fps, uint32_t size)
-{
-	const cap_hello h = { CAP_MAGIC, CAP_VERSION, role, fps, size, "the check" };
-	const int fd = knock();
-	struct pollfd p = { fd, POLLIN, 0 };
-	cap_welcome w;
-
-	if (fd < 0 || send(fd, &h, sizeof h, 0) != (ssize_t)sizeof h) return -1;
-	if (role == CAP_SCREEN && (poll(&p, 1, 1000) != 1 || recv(fd, &w, sizeof w, 0) != (ssize_t)sizeof w || !w.ok)) return -1;
-	return fd;
-}
-
-static const void *welcomed(int fd, cap_welcome *w)
-{
-	union { char b[CMSG_SPACE(sizeof(int))]; struct cmsghdr h; } c;
-	struct iovec v = { w, sizeof *w };
-	struct msghdr m = { .msg_iov = &v, .msg_iovlen = 1, .msg_control = c.b, .msg_controllen = sizeof c.b };
-	struct pollfd p = { fd, POLLIN, 0 };
-	void *map;
-	int mem;
-
-	memset(w, 0, sizeof *w);
-	if (poll(&p, 1, 2000) != 1 || recvmsg(fd, &m, 0) != (ssize_t)sizeof *w || !CMSG_FIRSTHDR(&m)) return NULL;
-	memcpy(&mem, CMSG_DATA(CMSG_FIRSTHDR(&m)), sizeof mem);
-	map = mmap(NULL, CAP_SIZE, PROT_READ, MAP_SHARED, mem, 0);
-	close(mem);
-	return map == MAP_FAILED ? NULL : map;
-}
-
-/* What a screen says, and its answer */
-static bool says(int fd, uint32_t what)
-{
-	cap_say s = { what };
-	struct pollfd p = { fd, POLLIN, 0 };
-
-	return send(fd, &s, sizeof s, 0) == (ssize_t)sizeof s && poll(&p, 1, 1000) == 1 &&
-	       recv(fd, &s, sizeof s, 0) == (ssize_t)sizeof s && s.say == what;
-}
-
-typedef struct { int pictures, hidden, marked, loud; uint32_t w; int64_t first, last; } seen;
-
-/* What comes in `ms`, from now on */
-static seen look(const void *b, int ms)
-{
-	static uint8_t px[CAP_SLOT_BYTES];
-	static int16_t pcm[2 * 4096];
-	const cap_head *h = b;
-	const int64_t until = now_ns() + ms * MS;
-	uint64_t have = h->frames;
-	int64_t at = h->sound_end + 256, lost;
-	seen s = { .first = -1 };
-	cap_slot is;
-
-	while (now_ns() < until) {
-		uint32_t n;
-
-		if (cap_frame(b, have, px, sizeof px, &is)) {
-			bool mark = true;
-
-			have = is.frame;
-			for (int i = 0; i < 64; i++) mark &= px[i] == FAKE_MARK(i);
-			s.pictures++;
-			s.hidden += (is.flags & CAP_HIDDEN) != 0;
-			s.marked += mark;
-			s.w = is.w;
-			if (s.first < 0) s.first = is.at;
-			s.last = is.at;
-		}
-		if ((n = cap_sound(b, &at, pcm, 4096, &lost)))
-			for (uint32_t i = 0; i < n; i++) s.loud += pcm[2 * i] != 0;
-		nap(2);
-	}
-	return s;
-}
-
 static void program(void)
 {
 	cap_welcome w;
@@ -741,8 +598,9 @@ static void program(void)
 
 /* It hangs in the middle of a picture, before it read the panel. A page with a
  * secret waited, and went up without it (src/private.h): awake again, it reads
- * that page, and gives it to nobody */
-static void hangs(const char *dir)
+ * that page, and gives it to nobody. With `other` a second screen is there,
+ * which said before that it may be seen: its word does not count for that page */
+static void hangs(const char *dir, bool other)
 {
 	const void *b;
 	const cap_head *h;
@@ -750,10 +608,10 @@ static void hangs(const char *dir)
 	cap_welcome w;
 	char f[200], in[210];
 	uint64_t frames;
-	int r, s, st, marked = 0, new = 0;
+	int r, s, s2 = -1, st, marked = 0, hidden = 0, new = 0;
 	pid_t pid;
 
-	printf("it hangs\n");
+	printf(other ? "it hangs, and another screen may be seen\n" : "it hangs\n");
 	snprintf(f, sizeof f, "%s/hang", dir);
 	snprintf(in, sizeof in, "%s.in", f);
 	unlink(f);
@@ -771,6 +629,10 @@ static void hangs(const char *dir)
 		kill(pid, SIGKILL);
 		waitpid(pid, NULL, 0);
 		return;
+	}
+	if (other) {
+		s2 = come(CAP_SCREEN, 0, 0);
+		ck(says(s2, CAP_CLEAR), "the other says it may be seen", "not");
 	}
 	ck(look(b, 200).marked > 0, "it is seen", "not");
 	fclose(fopen(f, "w"));
@@ -793,9 +655,13 @@ static void hangs(const char *dir)
 		px = cap_pixels(b, i);
 		for (int k = 0; k < 64; k++) mark &= px[k] == FAKE_MARK(k);
 		marked += mark;
+		hidden += (h->slot[i].flags & CAP_HIDDEN) != 0;
 		new++;
 	}
 	ck(new > 0 && !marked, "awake again it gives no picture of what went up without it", "%d of %d", marked, new);
+	/* The hide and the end of the connection were both in the queue behind that look */
+	if (other) ck(new > 0 && hidden == new, "and what it gives is hidden, though the other may be seen", "%d of %d", hidden, new);
+	if (s2 >= 0) close(s2);
 	close(r);
 	kill(pid, SIGTERM);
 	waitpid(pid, &st, 0);
@@ -859,7 +725,8 @@ int main(int argc, char **argv)
 	mixes();
 	clocks();
 	memory();
-	hangs(argv[2]);
+	hangs(argv[2], false);
+	hangs(argv[2], true);
 	program();
 	moves();
 	printf(fails ? "%d FAILED\n" : "all ok\n", fails);

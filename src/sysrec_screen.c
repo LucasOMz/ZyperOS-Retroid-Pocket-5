@@ -16,6 +16,8 @@
 #include "recsys.h"
 #include "shotname.h"
 #include "shots_screen.h"
+#include "shareview_screen.h"
+#define SHARESIGN_TV_HERE screenshare_tv_here()
 #include "sharesign.h"
 #include "sysrec.h"
 #include "uisound.h"
@@ -135,7 +137,7 @@ static void held(bool over, const char *base)
 	g_due = 0;
 	/* The card and the encoder are this one's: a cut one being made whole
 	 * stops, and goes on some seconds after its end (src/latework.h) */
-	late_work_hold(true);
+	late_work_recorded();
 	albmend_stop();
 }
 
@@ -173,7 +175,7 @@ static void poll(bool over)
 	if (!sysrec_can() || (g_due && (Sint32)(now - g_due) < 0)) return;
 	g_due = now + LOOK_MS ? now + LOOK_MS : 1;
 	sysrec_look(&g_now);
-	late_work_hold(sysrec_runs());
+	late_work_recorded();
 	/* On the pill, which the video has not: Diatom has it here, recsign on a
 	 * screen of the launcher's */
 	if (over && sysrec_fewer(&g_now, g_now.ms)) record_half_over();
@@ -227,7 +229,8 @@ void sysrec_kept(void)
 void sysrec_poll(void)
 {
 	poll(false);
-	/* The pill at every poll: its dot and its words move between two looks */
-	if (sysrec_can()) recsign_tick(&g_now);
+	/* The pill at every poll: its dot and its words move between two looks.
+	 * With no recording offered here too: a share's is the same pill */
+	recsign_tick(&g_now);
 }
 void sysrec_poll_over(void) { poll(true); }

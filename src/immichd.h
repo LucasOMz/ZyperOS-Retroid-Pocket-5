@@ -71,9 +71,11 @@ typedef struct {
 void immichd_private_network(const immichd_private *p);
 void immichd_game_begin(void);
 void immichd_game_end(void);
-/* The screen is recorded, or no more (sysrec_runs): the backup waits, as it
- * does for a game, and what a page asks for goes on. Said as often as wanted. */
-void immichd_recorded(bool on);
+/* The screen is recorded or somebody watches it, or neither any more
+ * (src/latework.h, latework_backup_waits): the backup waits, as it does for a
+ * game, and what a page asks for goes on. Then it goes on by itself. Said as
+ * often as wanted. */
+void immichd_stand_back(bool on);
 /* The launcher ends: whatever is on its way is let go, and the threads */
 void immichd_quit(void);
 
@@ -178,7 +180,7 @@ typedef enum {
 	IMMICHD_AWAY,             /* `total` wait for the home network, or the private one (immichd_sign_in) */
 	IMMICHD_OTHER_NET,        /* `total` wait for the player's word on another private network (immichd_net_ask) */
 	IMMICHD_BATTERY,          /* `total` wait for more of it */
-	IMMICHD_SCREEN,           /* `total` wait while the screen is recorded or shared (immichd_recorded) */
+	IMMICHD_SCREEN,           /* `total` wait while the screen is recorded or shared (immichd_stand_back) */
 	IMMICHD_NO_SERVER,        /* `total` wait: it did not answer */
 	IMMICHD_SIGN_IN,          /* the server does not know the key any more */
 	IMMICHD_OTHER_CARD,       /* this card's list is another account's */

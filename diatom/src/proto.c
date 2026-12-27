@@ -231,6 +231,8 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETAUDIO"))   out->kind = DIATOM_MSG_SETAUDIO;
 	else if (!strcmp(field, "MUTE"))       out->kind = DIATOM_MSG_MUTE;
 	else if (!strcmp(field, "SETMUTE"))    out->kind = DIATOM_MSG_SETMUTE;
+	else if (!strcmp(field, "SPEAKERQUIET"))    out->kind = DIATOM_MSG_SPEAKERQUIET;
+	else if (!strcmp(field, "SETSPEAKERQUIET")) out->kind = DIATOM_MSG_SETSPEAKERQUIET;
 	else if (!strcmp(field, "QUIET"))      out->kind = DIATOM_MSG_QUIET;
 	else if (!strcmp(field, "SETQUIET"))   out->kind = DIATOM_MSG_SETQUIET;
 	else if (!strcmp(field, "SPEED"))      out->kind = DIATOM_MSG_SPEED;
@@ -276,7 +278,7 @@ static void parse_line(char *line, diatom_msg *out)
 		v = eq + 1;
 		if      (!strcmp(field, "device"))
 			snprintf(out->device, sizeof out->device, "%s", v);
-		/* SETMUTE's and SETQUIET's only argument. Anything that is not "1"
+		/* SETMUTE's, SETSPEAKERQUIET's and SETQUIET's only argument. Anything that is not "1"
 		 * is off, so a launcher that sends "true" gets sound rather than
 		 * silence - the safe direction to be wrong in, because a device stuck
 		 * making sound can be quieted again, and one stuck silent looks
@@ -590,6 +592,10 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * starting on the d-pad's side, and what turns the side is a
 		 * button the map gives `stick` or `stickhold`, the PSP's R2
 		 * among them, no longer R2 by itself under toggle. */
+		/* SETSPEAKERQUIET on= (later): the handheld's speaker silent while a
+		 * TV plays its sound (port/speakerquiet.h), answered SPEAKERQUIET
+		 * on=. Held across RUN like quiet. Additive: an old Diatom ignores
+		 * it and the speaker plays beside the TV. */
 		/* SETHOTKEYS keys= (later, with RUN hotkeys= and shots=): which
 		 * button SELECT is held with for each hotkey, the four the
 		 * shoulders had and five more (shot, shader, display, reset,

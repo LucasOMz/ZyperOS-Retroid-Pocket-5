@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* drm_mode.h's three, as the kernel reads them */
 typedef struct { uint32_t flags, crtc; int32_t x, y; uint32_t w, h, handle; } cursor;
@@ -93,7 +94,7 @@ int main(void)
 	px[0] = 0x80ff4000;            /* half there */
 	px[1] = 0x00ffffff;            /* and not there at all */
 
-	ck(recplane_show(&up, px, W, H, X, Y), "it goes up on a panel held on its side");
+	ck(recplane_show(&up, px, W, H, X, Y, false), "it goes up on a panel held on its side");
 	ck(last.flags == (BO | MOVE) && last.crtc == 40, "its picture and its place in one");
 	ck(last.w % 16 == 0 && last.w >= H && last.h == W, "turned, in rows the window can read");
 	for (int y = 0; y < H; y++)
@@ -108,12 +109,35 @@ int main(void)
 	ck(window(Y + H, 639 - X - 5) == 0, "nothing in the columns that fill the row");
 
 	was = last.handle;
-	ck(recplane_show(&up, px, W - 40, H, X + 40, Y) && last.handle != was, "the next is not painted into the one that shows");
+	ck(recplane_show(&up, px, W - 40, H, X + 40, Y, false) && last.handle != was, "the next is not painted into the one that shows");
 	ck(last.h == W - 40 && last.y == 640 - (X + W), "and its right edge stays");
 	ck(made == 2, "two buffers, however many are shown");
 
-	ck(recplane_show(&wide, px, W, H, X, Y) && last.x == X && last.y == Y && window(X + 7, Y + 3) == px[3 * W + 7],
+	ck(recplane_show(&wide, px, W, H, X, Y, false) && last.x == X && last.y == Y && window(X + 7, Y + 3) == px[3 * W + 7],
 	   "as it is on a panel that is not turned");
+
+	/* What the capture knows a share's sign by (src/zycap/sign.h): behind what the window reads */
+	{
+		recplane_mark m;
+
+		ck(recplane_show(&up, px, W, H, X, Y, true), "a share's sign goes up");
+		memcpy(&m, mem[last.handle] + (size_t)last.w * last.h, sizeof m);
+		ck(m.magic == RECPLANE_SHARE && m.pid == (uint32_t)getpid() && m.w == last.w && m.h == last.h, "with its mark behind its last row");
+		for (int y = 0; y < H; y++)
+			for (int x = 2; x < W; x++)
+				if (window(Y + y, 640 - 1 - (X + x)) != px[y * W + x]) {
+					ck(false, "and nothing of it in the window");
+					y = H;
+					break;
+				}
+		/* Both buffers have had one by now */
+		recplane_show(&up, px, W, H, X, Y, true);
+		for (int i = 0; i < 2; i++) {
+			ck(recplane_show(&up, px, W, H, X, Y, false), "a recording's in the same buffer");
+			memcpy(&m, mem[last.handle] + (size_t)last.w * last.h, sizeof m);
+			ck(!m.magic && !m.pid, "has none, and not the one before it either");
+		}
+	}
 
 	recplane_hide(&up);
 	ck(last.flags == BO && !last.handle && !last.w, "taken down: no picture on the window");
@@ -123,29 +147,29 @@ int main(void)
 	ck(!last.handle, "asked again with nothing up: another's sign goes");
 
 	n = asked;
-	ck(!recplane_show(&up, px, RECPLANE_W + 1, H, 0, 0) && !recplane_show(&up, px, W, RECPLANE_H + 1, 0, 0) &&
-	   !recplane_show(&(recplane_panel){ -1, 40, 480, 640 }, px, W, H, X, Y) && asked == n, "too large, or no display: not asked for");
+	ck(!recplane_show(&up, px, RECPLANE_W + 1, H, 0, 0, false) && !recplane_show(&up, px, W, RECPLANE_H + 1, 0, 0, false) &&
+	   !recplane_show(&(recplane_panel){ -1, 40, 480, 640 }, px, W, H, X, Y, false) && asked == n, "too large, or no display: not asked for");
 	room = false;
-	ck(!recplane_show(&up, px, W, H, X, Y) && asked == n, "no memory for it: not up");
+	ck(!recplane_show(&up, px, W, H, X, Y, false) && asked == n, "no memory for it: not up");
 	room = true;
 
 	/* Another has the display: asked again, however often */
 	refuse = EACCES;
-	for (int i = 0; i < 20; i++) ck(!recplane_show(&up, px, W, H, X, Y), "refused");
+	for (int i = 0; i < 20; i++) ck(!recplane_show(&up, px, W, H, X, Y, false), "refused");
 	refuse = 0;
-	ck(recplane_show(&up, px, W, H, X, Y), "up as soon as the display is ours");
+	ck(recplane_show(&up, px, W, H, X, Y, false), "up as soon as the display is ours");
 	/* One it did not take now and then is only that one */
 	for (int i = 0; i < 20; i++) {
 		refuse = i % 4 ? EINVAL : 0;
-		recplane_show(&up, px, W, H, X, Y);
+		recplane_show(&up, px, W, H, X, Y, false);
 	}
 	refuse = 0;
-	ck(recplane_show(&up, px, W, H, X, Y), "still asked after some it did not take");
+	ck(recplane_show(&up, px, W, H, X, Y, false), "still asked after some it did not take");
 	refuse = ENXIO;
-	recplane_show(&up, px, W, H, X, Y);
+	recplane_show(&up, px, W, H, X, Y, false);
 	refuse = 0;
 	n = asked;
-	ck(!recplane_show(&up, px, W, H, X, Y) && asked == n, "no such window on this display: not asked again");
+	ck(!recplane_show(&up, px, W, H, X, Y, false) && asked == n, "no such window on this display: not asked again");
 
 	recplane_forget();
 	for (int i = 1; i <= made; i++) free(mem[i]);

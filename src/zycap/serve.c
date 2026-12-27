@@ -109,9 +109,23 @@ uint32_t serve_size(const serve *s)
 	return any ? CAP_HALF : CAP_WHOLE;
 }
 
+bool serve_kept(const serve *s)
+{
+	for (int i = 0; i < s->n; i++)
+		if (s->p[i].role == CAP_READER && !s->p[i].share) return true;
+	return false;
+}
+
+bool serve_live(const serve *s)
+{
+	for (int i = 0; i < s->n; i++)
+		if (s->p[i].role == CAP_SCREEN && s->p[i].live) return true;
+	return false;
+}
+
 bool serve_hidden(const serve *s)
 {
-	bool clear = false;
+	bool clear = false, live = false;
 
 	if (s->show) return false;
 	if (s->held) return true;
@@ -119,8 +133,24 @@ bool serve_hidden(const serve *s)
 		if (s->p[i].role != CAP_SCREEN) continue;
 		if (!s->p[i].clear) return true;
 		clear = true;
+		live |= s->p[i].live;
 	}
-	return !clear;
+	return !clear || (live && serve_kept(s));
+}
+
+bool serve_nobody(const serve *s)
+{
+	if (s->show || s->held) return false;
+	for (int i = 0; i < s->n; i++)
+		if (s->p[i].role == CAP_SCREEN) return false;
+	return true;
+}
+
+bool serve_shared(const serve *s)
+{
+	for (int i = 0; i < s->n; i++)
+		if (s->p[i].role == CAP_READER && s->p[i].share) return true;
+	return false;
 }
 
 static uint32_t rate(uint32_t fps) { return fps < 1 ? 1 : fps > 60 ? 60 : fps; }
@@ -147,6 +177,7 @@ static bool hear(serve_peer *p, bool *said, bool *more)
 		p->role = m.hello.role;
 		p->fps = rate(m.hello.fps);
 		p->size = m.hello.size == CAP_HALF ? CAP_HALF : CAP_WHOLE;
+		p->share = m.hello.share != 0;
 		memcpy(p->name, m.hello.name, sizeof m.hello.name);
 		p->name[sizeof p->name - 1] = '\0';
 		fprintf(stderr, "zycap: %s %s\n", p->role == CAP_READER ? "reader" : "screen", p->name);
@@ -156,8 +187,9 @@ static bool hear(serve_peer *p, bool *said, bool *more)
 		p->size = m.want.size == CAP_HALF ? CAP_HALF : CAP_WHOLE;
 		p->asked = *said = true;
 	} else {
-		p->clear = m.say.say == CAP_CLEAR;
-		p->owed[p->owes++] = p->clear ? CAP_CLEAR : CAP_HIDE;
+		p->live = m.say.say == CAP_LIVE;
+		p->clear = p->live || m.say.say == CAP_CLEAR;
+		p->owed[p->owes++] = p->live ? CAP_LIVE : p->clear ? CAP_CLEAR : CAP_HIDE;
 		*said = true;
 	}
 	return true;
@@ -172,7 +204,10 @@ static void hear_all(serve *s, int i, bool *said, bool *clear)
 	while (more)
 		if (!hear(&s->p[i], said, &more)) {
 			fprintf(stderr, "zycap: %s is gone\n", s->p[i].name[0] ? s->p[i].name : "a caller");
-			if (s->p[i].role == CAP_SCREEN && !s->p[i].clear) s->held = true;
+			if (s->p[i].role == CAP_SCREEN && (!s->p[i].clear || s->p[i].live)) {
+				s->held = true;
+				now = false;      /* what it said before that lets nothing go */
+			}
 			drop(s, i);
 			break;
 		} else if (more && s->p[i].role == CAP_SCREEN) now = s->p[i].clear;
@@ -192,10 +227,11 @@ bool serve_turn(serve *s, int ms)
 	for (int i = n - 1; i >= 0; i--)
 		if (f[i + 1].revents) hear_all(s, i, &said, &clear);
 	if (clear) s->held = false;
-	if (f[0].revents) {
-		const int fd = accept(s->door, NULL, NULL);
-
-		if (fd >= 0 && s->n < SERVE_PEERS) {
+	/* Everybody who waits there and not the first alone: behind a share's
+	 * reader can be a menu that waited for this turn too long, and whose page
+	 * is up by now */
+	for (int fd; f[0].revents && (fd = accept(s->door, NULL, NULL)) >= 0; ) {
+		if (s->n < SERVE_PEERS) {
 			own(fd);
 			s->p[s->n++] = (serve_peer){ .fd = fd };
 			/* What it said as it came, before another picture: a screen
@@ -204,7 +240,7 @@ bool serve_turn(serve *s, int ms)
 			clear = false;
 			hear_all(s, s->n - 1, &said, &clear);
 			if (clear) s->held = false;
-		} else if (fd >= 0) close(fd);
+		} else close(fd);
 	}
 	return said;
 }

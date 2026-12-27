@@ -114,6 +114,7 @@ const device_profile device_profile_smartpro = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* Its switch on the bottom edge, PH19 (gpio243) as the Brick's: TrimUI's
 	 * own start script for it exports the pin as "DIP Switch PH19", its
 	 * input daemon reads it, and its scene daemon runs the action the player

@@ -10,5 +10,5 @@ check-recsign: build-native/recsign-check
 RECSIGN_SRC := src/recsign.c src/corner.c src/recpill.c
 build-native/recsign-check: tools/recsign-check.c $(RECSIGN_SRC) $(RECSIGN_SRC:.c=.h) src/sharesign.h src/sysrec.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2 SDL2_image SDL2_ttf) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2 SDL2_image SDL2_ttf) \
 	      -o $@ tools/recsign-check.c src/corner.c src/recpill.c $$(pkg-config --libs sdl2) -lm

@@ -119,6 +119,31 @@ brickpro | Private Network with Tailscale | untried | it is built in, and nobody
 r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
 r36ultrax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246
 r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
+brick | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+smartpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+r36s | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S yet | board/96
+rg35xxsp | Share Screen | unbuilt | what reads its display to share it is not in its image yet, the launcher has no layer for the sign there, and its ports have no helper that could hold a share // its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c, and its build has no DEV_HELPER_PORTKEYS, so a share would end at a port | board/96
+g350 | Share Screen | untried | it is built in, and nobody has shared the screen of a G350 yet | board/96
+smartpros | Share Screen | unbuilt | what reads its display to share it is not in its image yet, and nobody has tried it there // its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c | board/96
+r36splus | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S Plus yet | board/96
+r36h | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H yet | board/96
+rgb20s | Share Screen | untried | it is built in, and nobody has shared the screen of an RGB20S yet | board/96
+brickpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
+r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
+pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
+brick | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+smartpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+r36s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S yet | board/96
+rg35xxsp | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+g350 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a G350 yet | board/96
+smartpros | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+r36splus | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S Plus yet | board/96
+r36h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H yet | board/96
+rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an RGB20S yet | board/96
+brickpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+r46h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R46H yet | board/96
+r36hpromax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H Pro Max yet | board/96
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040

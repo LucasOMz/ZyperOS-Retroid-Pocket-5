@@ -6,6 +6,7 @@
 #include "shelf_draw.h"
 #include "immich_screen.h"
 #include "sync_screen.h"
+#include "shareview_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
 #include "lastboot.h"
@@ -344,6 +345,8 @@ bool tick_theme(app *a)
 	/* NES Player 2's, in the screens over a paused game (its page, the
 	 * in-game menu): on with the game, nothing on the shelf */
 	p2_tick(plat_now_ms());
+	/* Share Screen's: a share that runs is this launcher's, and its news is told */
+	screenshare_poll(a);
 	/* The Link Cable's, the same way: its beat goes on while the game is
 	 * paused, so a menu open is never a lost link */
 	link_tick(plat_now_ms());
@@ -2759,6 +2762,8 @@ void power_off_with(app *a, void (*anim)(app *a))
 	dlq_stop_all();
 	/* A File Transfer behind the shelf, and its hotspot, go with it */
 	xs_end();
+	/* The screen goes off: nobody is shown a handheld that is off */
+	screenshare_leave(SCREENSHARE_WAY_OFF);
 	snap_off();
 	remember_place(a);
 	book_keep(true);
@@ -2786,6 +2791,9 @@ void power_off(app *a)
 	/* Off is off, the charging screen in its place too */
 	sysrec_off();
 	dlq_stop_all();
+	/* On the charger the screen goes to the charging screen and not through
+	 * power_off_with: the share ends here for both ways */
+	screenshare_leave(SCREENSHARE_WAY_OFF);
 	if (charge_instead(a)) return;
 	power_off_with(a, anim_poweroff);
 }

@@ -26,6 +26,7 @@
 #include "platform.h"
 #include "private.h"
 #include "record.h"
+#include "shareview_screen.h"   /* a share left on under the lock */
 #include "shotname.h"
 #include "hometoast.h"
 #include "shots_screen.h"
@@ -446,6 +447,18 @@ void mk_rescue(bool game)
 	               NULL, NULL, DS_MS_HOLD_LONG);
 }
 
+bool mk_say(toastart_id art, toast_tone tone, const char *head, const char *body)
+{
+	if (!plat_renderer()) return false;
+	hometoast_show(&(notice){ .head = head, .body = body, .art = art, .tone = tone }, NULL, NULL, DS_MS_HOLD_LONG);
+	return true;
+}
+
+bool mk_say_into(SDL_Renderer *r)
+{
+	return hometoast_into(r);
+}
+
 void mk_overlay(SDL_Renderer *r)
 {
 	Uint32 now = plat_now_ms();
@@ -724,7 +737,11 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		if (live) changed = live->changed(a, moving || awake);
 		if (!moving && !awake) {
 			/* Dark: nothing drawn, a present would be work for nobody */
-			if (!dark) { plat_backlight(false, "lock dark"); dark = true; }
+			if (!dark) {
+				plat_backlight(false, "lock dark");
+				dark = true;
+				screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
+			}
 			panel_was = false;
 			osd_due = UINT32_MAX;
 			SDL_Delay(30);

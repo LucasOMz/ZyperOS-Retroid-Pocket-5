@@ -8,6 +8,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 /* Linux's _IOWR('d', nr, type), written out: a Mac's macros pack them
  * differently. The structures are the kernel's drm_mode.h, field for field. */
@@ -106,7 +107,7 @@ static uint32_t premul(uint32_t v)
 	return out;
 }
 
-bool recplane_show(const recplane_panel *p, const uint32_t *px, int w, int h, int x, int y)
+bool recplane_show(const recplane_panel *p, const uint32_t *px, int w, int h, int x, int y, bool share)
 {
 	const bool turned = p->ph > p->pw;
 	const int bw = ((turned ? h : w) + 15) / 16 * 16, bh = turned ? w : h, next = B.cur ^ 1;
@@ -128,6 +129,7 @@ bool recplane_show(const recplane_panel *p, const uint32_t *px, int w, int h, in
 			if (turned) to[(size_t)(w - 1 - i) * (size_t)bw + (size_t)j] = v;
 			else        to[(size_t)j * (size_t)bw + (size_t)i] = v;
 		}
+	recplane_mark_put(to, B.size[next], (size_t)bw * (size_t)bh * 4, share, bw, bh);
 	c.handle = B.handle[next];
 	if (recplane_os->ioctl(p->fd, RP_CURSOR, &c) < 0) {
 		if (errno == ENXIO || (errno == EINVAL && ++g_refused >= REFUSED_MOST)) {

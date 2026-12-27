@@ -1666,8 +1666,9 @@ static void builds(void)
 	ck(!strcmp(br->table, "gpt") && br->part_boot == 1 && br->part_root_a == 2 && br->part_root_b == 4 &&
 	   br->part_games == 5, "brick: GPT, boot 1, roots 2 and 4 (the Pixel 2's numbers), state 3, games 5");
 	ck(px->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
-	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_ZYCAP),
-	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library, zycap");
+	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV),
+	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library, zycap, "
+	   "Share Screen's senders");
 	ck(br->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
 	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
 	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader library");
@@ -1759,7 +1760,7 @@ static void builds(void)
 		   r->part_root_b == px->part_root_b && r->part_games == px->part_games, "r36s: the Pixel 2's card");
 		ck(r->helpers == px->helpers,
 		   "r36s: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
-		   "shader library");
+		   "shader library, Share Screen's senders");
 	}
 	{
 		const dev_build *g = &device_build_g350;
@@ -1772,7 +1773,7 @@ static void builds(void)
 		   g->part_root_b == px->part_root_b && g->part_games == px->part_games, "g350: the Pixel 2's card");
 		ck(g->helpers == px->helpers,
 		   "g350: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
-		   "shader library");
+		   "shader library, Share Screen's senders");
 	}
 	/* The Shader list's pictures each payload carries: the panel's
 	 * landscape size, which the launcher reads them by (the Pixel 2 and

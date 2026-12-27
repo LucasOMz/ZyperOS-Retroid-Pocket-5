@@ -67,6 +67,7 @@
 #include "fbrefresh.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
+#include "speakerquiet.h"
 #include "themefile.h"
 
 #define AUDIO_RATE 48000
@@ -500,15 +501,19 @@ static void jack_open(void)
 		                "volume will use the speaker ladder\n");
 }
 
-static int jack_present(void)
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
 {
 	unsigned long bits[SW_NLONGS];
 
-	if (g_jack_fd < 0) return 0;
+	if (g_jack_fd < 0) return -1;
 	memset(bits, 0, sizeof bits);
-	if (ioctl(g_jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return 0;
+	if (ioctl(g_jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
+
+/* For the volume's window: a jack not known is the speaker's */
+static int jack_present(void) { return jack_state() == 1; }
 
 /* Which window the level maps into. See HP_RAW_TOP above: headphones and the
  * speaker want different ceilings AND different floors, so both ends move. */
@@ -598,20 +603,45 @@ static void gain_apply(void);
  * and the host asks from the frame loop. */
 static bool g_jack_moved;
 
+/* The speaker silent while a TV plays the sound (speakerquiet.h): the
+ * launcher's word, and whether it cut the speaker at the last write */
+static spkquiet g_tv_quiet;
+static bool     g_tv_quiet_was;
+
+static bool tv_quiet_now(void)
+{
+	char dev[128];
+	bool dac;
+
+	if (!spkquiet_holds(&g_tv_quiet, (unsigned)(diatom_port_now_us() / 1000u))) return false;
+	/* The device as the launcher names it: "usb" for a DAC, empty or
+	 * "default" for the codec, else a Bluetooth headset (SETAUDIO) */
+	diatom_port_audio_get(dev, sizeof dev);
+	dac = !strcmp(dev, "usb");
+	return spkquiet_cuts(true, g_tv_quiet.all, jack_state(), dac, !dac && dev[0] && strcmp(dev, "default"));
+}
+
 static void gain_jack_poll(void)
 {
-	if (jack_present() == g_jack_was || g_level < 0) return;
+	if (g_level < 0) return;
+	if (jack_present() == g_jack_was) {
+		/* A TV that began to play the sound, or stopped */
+		if (tv_quiet_now() != g_tv_quiet_was) gain_apply();
+		return;
+	}
 	if (g_jack_was >= 0) __atomic_store_n(&g_jack_moved, true, __ATOMIC_RELAXED);
 	gain_apply();
 }
 
 static void gain_apply(void)
 {
-	bool cut = g_level <= 0 || g_muted;
+	bool tv  = tv_quiet_now();
+	bool cut = spkquiet_cut(g_level, g_muted, tv);
 	long v = cut ? GAIN_RAW_MAX : level_to_raw(g_level);
 	long quiet = cut ? HP_CTL_QUIET : 0;
 
 	g_jack_was = jack_present();
+	g_tv_quiet_was = tv;
 	if (gain_io(&v, 1) < 0) return;
 	ctl_io(HP_CTL, &quiet, 1);
 
@@ -634,7 +664,8 @@ static void gain_apply(void)
 	 * that day. Not "Headphone Switch", tried the same day: with it and
 	 * SPEAKER_CTL both off the codec stops taking samples, and the audio
 	 * thread waits on it - a game froze switching to a headset until the
-	 * mute came off. */
+	 * mute came off. A TV that plays the sound cuts the speaker the same
+	 * way, never with headphones in (tv_quiet_now). */
 }
 
 /* The hold's segments by now: the bar kept up while they fill, then
@@ -1588,7 +1619,9 @@ void diatom_port_shutdown(void)
 	 * The volume LEVEL is still deliberately not restored - that is a user
 	 * setting and belongs wherever they left it. */
 	if (g_mixer_fd >= 0) {
-		long on = !g_muted;
+		/* Nor while a TV plays the sound: the launcher, which has the
+		 * codec next, lets the speaker go when the TV does */
+		long on = !g_muted && !tv_quiet_now();
 		ctl_io(SPEAKER_CTL, &on, 1);
 		close(g_mixer_fd);
 		g_mixer_fd = -1;
@@ -3339,6 +3372,10 @@ int diatom_port_level_read(diatom_level_kind kind)
 		 * the level the hardware is at, read here the first frame after a
 		 * handover, before any press writes one. */
 		if (gain_io(&v, 0) < 0) return -1;
+		/* Cut for a TV, the register says nothing of the player's level:
+		 * unknown until the launcher's SETLEVEL, which follows each RUN
+		 * and RESUME, or the launcher would be told 0 */
+		if (v == GAIN_RAW_MAX && tv_quiet_now()) return -1;
 		g_level = raw_to_level((int)v);
 		return g_level;
 	case DIATOM_LEVEL_BRIGHTNESS:
@@ -3588,6 +3625,10 @@ void diatom_port_mute_set(bool on)
 }
 
 bool diatom_port_mute_get(void) { return g_muted; }
+
+/* Its jack is read: the speaker alone */
+void diatom_port_speaker_quiet_set(bool on) { spkquiet_ask(&g_tv_quiet, on, false); }
+bool diatom_port_speaker_quiet_get(void) { return g_tv_quiet.asked; }
 
 /* The Brick has no GPU clock to hold: the CPU alone */
 /* Its display is SDL's, which says nothing of when a frame was shown */

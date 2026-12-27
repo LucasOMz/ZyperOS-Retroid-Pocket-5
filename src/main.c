@@ -62,6 +62,9 @@
 #include "immich_screen.h"
 #include "immichd.h"
 #include "immichpics.h"
+#include "shareview_screen.h"
+#include "shareidle.h"  /* SCREENSHARE_ALONE_MS, for game_idle_tell */
+#include "sharepanel.h"
 #include "syncd.h"
 #include "coverflow.h"
 #include "library.h"
@@ -375,14 +378,28 @@ static void late_work_game(void)
 	latework_game(&l, plat_now_ms());
 	late_put(&l);
 }
-void late_work_hold(bool on)
+/* The one place that says whether Immich's backup waits; `rec`: the screen is
+ * recorded. Said as often as wanted, and Immich acts on a change alone */
+static void backup_look(bool rec)
 {
+	immichd_stand_back(latework_backup_waits(rec, screenshare_watched()));
+}
+/* ...and the one that moves `held`, by whether a recording runs */
+void late_work_recorded(void)
+{
+	const bool rec = sysrec_runs();
 	latework l = late_get();
 
-	immichd_recorded(on);
-	if (l.held == on) return;
-	latework_hold(&l, on, plat_now_ms());
+	backup_look(rec);
+	if (l.held == rec) return;
+	latework_hold(&l, rec, plat_now_ms());
 	late_put(&l);
+}
+/* Each pass of the launcher's screens and of a game: who watches may have
+ * changed. The recording is as late_work_recorded last had it */
+static void late_work_look(void)
+{
+	backup_look(late_get().held);
 }
 bool late_work_may(void)
 {
@@ -3698,7 +3715,35 @@ ra_hash_kind g_game_no_hash;
  * telling it the number and keeping that number true as the charger comes and
  * goes. See on_charger, which lives beside battery_level. */
 int  g_idle_secs;         /* the Auto Off setting, 0 off */
-bool g_idle_charging;     /* what was true when SETIDLE was last sent */
+static int  g_idle_ms;    /* the time last sent with SETIDLE, 0 for none */
+static bool g_idle_share; /* and that it was a share's hour, not Auto Off's */
+
+/* Diatom told how long to wait for a button, and only when that changed: each
+ * SETIDLE starts its count again. Auto Off's time; or, while something holds
+ * Auto Off or it is at Never, the hour of a share that nobody touches
+ * (src/shareidle.h), as Diatom has the only clock that sees a game's buttons.
+ * Not while music plays: the hour starts again after it. The two never need
+ * the count at once: Auto Off's longest time is far under the hour, and it
+ * ends the share too. `started`: a game started, and Diatom has forgotten. */
+void game_idle_tell(bool started)
+{
+	const bool off = g_idle_secs > 0 && !idle_held();
+	const bool share = !off && screenshare_running() && !mp4c_playing();
+	const int ms = off ? g_idle_secs * 1000 : share ? (int)SCREENSHARE_ALONE_MS : 0;
+
+	if (!started && ms == g_idle_ms && share == g_idle_share) return;
+	g_idle_ms = ms;
+	g_idle_share = share;
+	plat_resident_line("SETIDLE\tms=%d", ms);
+}
+
+/* Diatom's IDLE: the share's hour, or false for Auto Off's */
+static bool on_game_idle(void)
+{
+	if (!g_idle_share) return false;
+	screenshare_game_unused();
+	return true;
+}
 
 /* "Getting hot" (src/heat.h, DESIGN.md 11.23): the chip's temperature, read
  * every HEAT_POLL_MS by every screen through idle_due and by a game's tick,
@@ -3802,6 +3847,9 @@ static void on_game_tick(void)
 	/* NES Player 2 (src/p2.h): the hotspot coming up and p2d after it, and
 	 * a friend joining or leaving said over the game. Bounded. */
 	p2_tick(plat_now_ms());
+	/* Share Screen's, the same: who watches is told over the game too */
+	screenshare_poll_game();
+	late_work_look();
 	/* The Game Boy's Link Cable (src/link.h): the beat to the other
 	 * handheld, and a lost link said over the game. Bounded. */
 	link_tick(plat_now_ms());
@@ -3850,15 +3898,7 @@ static void on_game_tick(void)
 	/* Held on the charger, and while a long task runs behind the game: the
 	 * same answer every screen gets (idle_held; 2026-11-11: Auto Off
 	 * powered the Pixel down in the middle of an update) */
-	if (g_idle_secs > 0) {
-		bool ch = idle_held();
-
-		if (ch != g_idle_charging) {
-			g_idle_charging = ch;
-			plat_resident_line("SETIDLE\tms=%d",
-			                   ch ? 0 : g_idle_secs * 1000);
-		}
-	}
+	game_idle_tell(false);
 
 	/* The account's answer, as soon as it lands - see sync_poll.
 	 *
@@ -4221,12 +4261,13 @@ static void every_overlay(SDL_Renderer *r)
 	mk_overlay(r);
 }
 
-/* Whatever screen polls the buttons: a capture that began, and how a
- * recording goes */
+/* Whatever screen polls the buttons, in the dark too: a capture that began,
+ * how a recording goes, and whether Immich's backup waits for one of the two */
 static void every_poll(void)
 {
 	capjoin_poll();
 	sysrec_poll();
+	late_work_look();
 }
 
 static void on_hotkey(const char *key, const char *path)
@@ -5138,6 +5179,10 @@ void snap_draw(app *a, mm_pose pose)
 		testbuild_panel(a, s->rows, s->n, pose);
 		return;
 	}
+	if (s->kind == PANEL_SHARE) {
+		screenshare_panel(a, s->heading, s->rows, s->n, s->sel, s->accent, pose);
+		return;
+	}
 	if (s->kind == PANEL_MOVE) {
 		move_page(a, s->heading, s->rows, s->n, pose);
 		return;
@@ -5239,6 +5284,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_LINK) link_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_TEST) testbuild_panel(a, rows, n, f.panel);
+	else if (kind == PANEL_SHARE) screenshare_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
@@ -7709,13 +7755,17 @@ static void port_menu_poll(void)
 	if (sysrec_can()) recsign_poll();
 }
 
-/* Over a program that may not be seen every frame is a secret, whatever this
- * menu shows: the program's own last picture is behind it. portkeys is not
- * always at the capture to say so, one that began as MENU went down the least. */
-static void port_hidden(SDL_Renderer *r)
+/* What this menu draws over every screen of it. There is one overlay
+ * (plat_set_overlay), so all of it is here: a second one would take the first
+ * one's place. Over a program that may not be seen every frame is a secret,
+ * whatever this menu shows: the program's own last picture is behind it.
+ * portkeys is not always at the capture to say so, one that began as MENU went
+ * down the least. And a notice, as over the home (mk_say). */
+static bool g_port_unseen;
+static void port_overlay(SDL_Renderer *r)
 {
-	(void)r;
-	private_mark();
+	if (g_port_unseen) private_mark();
+	mk_overlay(r);
 }
 
 /* --port-menu TAG GAME (src/portmenu.h): the in-game menu over a program of
@@ -7755,6 +7805,10 @@ static int port_menu_main(int argc, char **argv)
 		if (!strcmp(argv[i], "--device") && !plat_profile_select(argv[i + 1]))
 			fprintf(stderr, "port menu: no profile \"%s\"\n", argv[i + 1]);
 	paths_init();
+	/* A share that went into the port is portkeys's to hold: this menu shows
+	 * it, and can stop it */
+	screenshare_setup();
+	screenshare_beside();
 	{
 		char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2], tz[64];
 
@@ -7826,11 +7880,13 @@ static int port_menu_main(int argc, char **argv)
 	/* Its own word to a capture: portkeys says the port may be seen, not a
 	 * menu with a network's name. Before its first frame, too. */
 	capjoin_poll();
-	if (!port_seen(tag)) plat_set_overlay(port_hidden);
+	g_port_unseen = !port_seen(tag);
+	plat_set_overlay(port_overlay);
 	plat_each_poll(port_menu_poll);
 	/* The buttons this menu's alone where portkeys cannot empty the
 	 * stopped program's queues of its presses afterwards (platform.h) */
 	plat_input_alone();
+	screenshare_sound_start();   /* no speaker left quiet for a TV of an earlier launcher's */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
 	/* The sticks' gains from their calibration, before any game or port
@@ -8924,6 +8980,9 @@ int main(int argc, char *argv[])
 				shot_xfer_ask = atoi(argv[++i]);
 			if (i + 1 < argc && !strcmp(argv[i + 1], "game")) { shot_xfer_game = true; i++; }
 		}
+		/* --screen-share KIND: Share Screen's screen with made-up values, and its
+		 * rows saying that state (src/shareview_screen.h) */
+		else if (!strcmp(argv[i], "--screen-share") && i + 1 < argc) g_shot_screenshare = argv[++i];
 		else if (!strcmp(argv[i], "--player2") && i + 1 < argc) {
 			static char qr[160];
 			const char *kind = argv[++i];
@@ -9700,6 +9759,7 @@ int main(int argc, char *argv[])
 		plat_resident_on_disk(on_disk);
 		plat_resident_on_quick(on_quick);
 		plat_resident_on_hotkey(on_hotkey);
+		plat_resident_on_idle(on_game_idle);
 		g_hotkey_app = &a;
 		plat_resident_on_tick(on_game_tick);
 		/* A start or resume still loading at hold-load: its picture */
@@ -9711,6 +9771,7 @@ int main(int argc, char *argv[])
 		plat_on_input_wait(dlq_wait);
 		dlq_on_step(downloads_stepped);
 		p2_setup();
+		screenshare_setup();
 		link_setup();
 		/* This handheld's own name (cableid.h), answered beside
 		 * zyperos.local on the USB cable alone (mdns.h) */
@@ -9953,6 +10014,7 @@ int main(int argc, char *argv[])
 	 * database, seeded once and overwritten by a nudge. That is also the end
 	 * of a bug it kept reintroducing: reapplying the config afterwards put
 	 * the shipped default ahead of the level the player last chose. */
+	screenshare_sound_start();   /* no speaker left quiet for a TV of an earlier launcher's */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
 	/* The sticks' gains from their calibration, before any game or port
@@ -10443,10 +10505,11 @@ int main(int argc, char *argv[])
 			for (int b = 0; b < IN_COUNT && !any; b++)
 				any = a.in.pressed[b] || a.in.down[b];
 			switch (charge_dark_poll(&dark, a.auto_off, plat_now_ms(), any,
-			                         on_charger(), mp4c_playing())) {
+			                         on_charger(), mp4c_playing() || screenshare_watched())) {
 			case CHARGE_GO_DARK:
 				saver_stop(&a, "the screen went dark on the cable");
 				snap_off(); plat_backlight(false, "charger dark");
+				screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
 				charge_dark_began();
 				continue;
 			case CHARGE_DARK:
@@ -10477,6 +10540,7 @@ int main(int argc, char *argv[])
 				continue;
 			case CHARGE_WAKE:
 				plat_backlight(true, "charger wake");
+				idle_use(&a.idle, plat_now_ms());   /* what lit it is spent here, and is somebody */
 				plat_input_flush();
 				memset(&a.in, 0, sizeof a.in);
 				redraw_now();
@@ -10530,7 +10594,10 @@ int main(int argc, char *argv[])
 		 * button. After idle_due above, which is why it can never keep the
 		 * device on past Auto Off; after px2-open's commands, which a
 		 * screensaver must not hold up. */
-		if (saver_pass(&a)) continue;
+		if (saver_pass(&a)) {
+			screenshare_poll(&a);   /* somebody who joins ends it, and a share left alone ends */
+			continue;
+		}
 		g_ctl_shelf_pass = true;
 		tick_theme(&a);
 		g_ctl_shelf_pass = false;

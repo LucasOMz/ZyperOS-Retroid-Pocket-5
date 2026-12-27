@@ -21,6 +21,7 @@
 #include "pace.h"
 #include "serve.h"
 #include "share.h"
+#include "sign.h"
 #include "source.h"
 
 #include <pthread.h>
@@ -39,6 +40,7 @@
 #define FIRST     (10 * SECOND)       /* for its first reader */
 #define NOTE_MS   20                  /* the readers hear of new sound this often */
 #define STILL     SECOND              /* a picture that stands still is given again this often */
+#define STILL_SHARE (SECOND / 2)      /* and to a share, whose sound goes only as long as its pictures come */
 
 static struct {
 	share       mem;
@@ -49,6 +51,8 @@ static struct {
 	pthread_t   ear;
 	bool        hears;
 	capcard     card;
+	sign_seen   sign;
+	bool        lived;                /* the newest picture may be seen live and not kept */
 } Z;
 
 static volatile sig_atomic_t g_stop;
@@ -159,15 +163,40 @@ static void listen_off(void)
 
 /* ---- the picture --------------------------------------------------------- */
 
+/* The last picture is a card once nobody reads, so the next reader finds
+ * nothing of what this one was shown. And as one comes who keeps what a share
+ * alone was shown (CAP_LIVE): before its welcome. */
+static void leave_a_card(void)
+{
+	cap_slot is;
+	const uint8_t *px;
+	uint8_t *to;
+
+	if (!share_newest(&Z.mem, &is) || (is.flags & CAP_HIDDEN) || !(px = capcard_get(&Z.card, &is))) return;
+	is.flags = CAP_HIDDEN;
+	if (!(to = share_begin(&Z.mem, &is))) return;
+	memcpy(to, px, cap_bytes(&is));
+	share_commit(&Z.mem, cap_at(Z.mem.base, now_ns()));
+}
+
 /* Who comes, goes and says something, for `ms` at most. It is hidden from here
  * on where they say so, before the answer: what is drawn after that is not
  * read, and not heard (this thread reads nothing now) */
 static void door_turn(int ms)
 {
+	const bool was = atomic_load(&Z.hidden);
+	bool now;
+
 	Z.said |= serve_turn(&Z.door, ms);
-	if (serve_hidden(&Z.door) == atomic_load(&Z.hidden)) return;
-	atomic_store(&Z.hidden, !atomic_load(&Z.hidden));
-	fprintf(stderr, "zycap: the screen %s\n", atomic_load(&Z.hidden) ? "is hidden" : "may be seen");
+	now = serve_hidden(&Z.door);
+	atomic_store(&Z.hidden, now);
+	/* The page may have left since, or be hidden by now: the newest picture is still of it */
+	if (Z.lived && serve_kept(&Z.door)) {
+		leave_a_card();
+		Z.lived = false;
+	}
+	if (now == was) return;
+	fprintf(stderr, "zycap: the screen %s\n", now ? "is hidden" : "may be seen");
 }
 
 static void door_answer(uint32_t fps, uint32_t size)
@@ -185,10 +214,16 @@ static bool picture(int64_t now, int64_t *given)
 	double waited = 0;
 	cap_slot is = { 0 }, old;
 	uint8_t *to;
+	bool sign, lived = serve_live(&Z.door);    /* or by the end of the look */
 
+	source_sign(serve_shared(&Z.door));
 	if (hidden) px = source_is(half, &is) ? capcard_get(&Z.card, &is) : NULL;
 	else px = source_look(half, &is, &waited);
-	if (!px) return false;
+	sign = sign_look(&Z.sign, source_signed(), now);
+	if (!px) {
+		if (hidden || !sign) share_unsigned(&Z.mem, at);
+		return false;
+	}
 	if (!hidden) {
 		/* A look that took long may have read what went up without an
 		 * answer from here (src/private.h): its word is at the door by
@@ -199,15 +234,17 @@ static bool picture(int64_t now, int64_t *given)
 			return true;
 		}
 	}
-	is.flags = hidden ? CAP_HIDDEN : 0;
+	lived = !hidden && (lived || serve_live(&Z.door));
+	is.flags = hidden ? CAP_HIDDEN | (serve_nobody(&Z.door) ? CAP_NOBODY : 0) : sign ? CAP_SIGNED : 0;
 	was = share_newest(&Z.mem, &old);
 	/* The same as the last one: nothing for an encoder to do */
-	if (!was || now - *given >= STILL || old.w != is.w || old.h != is.h || old.fmt != is.fmt || old.flags != is.flags ||
+	if (!was || now - *given >= (serve_shared(&Z.door) ? STILL_SHARE : STILL) || old.w != is.w || old.h != is.h || old.fmt != is.fmt || old.flags != is.flags ||
 	    memcmp(was, px, cap_bytes(&is)) != 0) {
 		if ((to = share_begin(&Z.mem, &is))) {
 			memcpy(to, px, cap_bytes(&is));
 			share_commit(&Z.mem, at);
 			*given = now;
+			Z.lived = lived;
 		}
 	}
 	if (!hidden) {
@@ -219,21 +256,6 @@ static bool picture(int64_t now, int64_t *given)
 		share_waited(&Z.mem, Z.pace.mid);
 	}
 	return true;
-}
-
-/* The last picture is a card once nobody reads, so the next reader finds
- * nothing of what this one was shown */
-static void leave_a_card(void)
-{
-	cap_slot is;
-	const uint8_t *px;
-	uint8_t *to;
-
-	if (!share_newest(&Z.mem, &is) || (is.flags & CAP_HIDDEN) || !(px = capcard_get(&Z.card, &is))) return;
-	is.flags = CAP_HIDDEN;
-	if (!(to = share_begin(&Z.mem, &is))) return;
-	memcpy(to, px, cap_bytes(&is));
-	share_commit(&Z.mem, cap_at(Z.mem.base, now_ns()));
 }
 
 static void run(bool stay)
@@ -267,6 +289,7 @@ static void run(bool stay)
 			share_waited(&Z.mem, 0);
 			listen_on();
 			given = 0;
+			Z.sign = (sign_seen){ 0 };
 			fprintf(stderr, "zycap: %d pictures a second, %s\n", Z.pace.fps, source_name());
 			/* Before the welcome: what shows now is there with it, where
 			 * one that stands still is not given again for a second */

@@ -43,9 +43,10 @@ PLAT_DEFAULT int plat_text_take(char *out, int cap) { if (out && cap > 0) out[0]
 PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
 /* No layer over the frame */
 PLAT_DEFAULT bool plat_sign_room(int *panel_w, float *scale) { (void)panel_w; (void)scale; return false; }
-PLAT_DEFAULT bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y)
+PLAT_DEFAULT bool plat_sign_shown(void) { return false; }
+PLAT_DEFAULT bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
 {
-	(void)px; (void)w; (void)h; (void)x; (void)y;
+	(void)px; (void)w; (void)h; (void)x; (void)y; (void)share;
 	return false;
 }
 /* No pictures of the panel to load */
@@ -86,6 +87,9 @@ PLAT_DEFAULT void plat_audio_jack_poll(void) { }
 PLAT_DEFAULT int plat_fn_switch(void) { return -1; }
 PLAT_DEFAULT bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 PLAT_DEFAULT bool plat_muted(void) { return false; }
+PLAT_DEFAULT void plat_speaker_quiet(bool on, bool own_volume) { (void)on; (void)own_volume; }
+PLAT_DEFAULT bool plat_speaker_quiet_on(void) { return false; }
+PLAT_DEFAULT speaker_quiet_kind plat_speaker_quiet_kind(void) { return SPEAKER_QUIET_NOT_PROVEN; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
 PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 /* No clock of its own changes under its sound */

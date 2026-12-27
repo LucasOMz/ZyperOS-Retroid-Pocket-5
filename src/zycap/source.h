@@ -17,6 +17,11 @@ bool source_is(bool half, cap_slot *is);
 const uint8_t *source_look(bool half, cap_slot *is, double *waited);
 void           source_done(void);
 
+/* A share's sign was on the panel as source_is or source_look last looked
+ * (sign.h); looked for only while it is asked */
+void source_sign(bool ask);
+bool source_signed(void);
+
 /* Everything the picture took, let go of */
 void source_close(void);
 

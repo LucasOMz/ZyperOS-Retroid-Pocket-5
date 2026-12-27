@@ -436,6 +436,67 @@ static void sync_row(void)
 	ck(sync < 0, "no row where the image has no Syncthing");
 }
 
+/* Share Screen's row: under Private Network in Connections, only where the image has
+ * its sender; its value the state, and dead on no network */
+static void screenshare_row(void)
+{
+	sys_ui u = { 0 };
+	menu_row rows[PM_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, share = -1;
+
+	printf("the Share Screen row:\n");
+	u.no_screenshare = true;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) share = ids[i] == PM_SCREENSHARE ? i : share;
+	ck(share < 0, "no row where the image has no sender");
+	u.no_screenshare = false;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_SCREENSHARE) share = i;
+	}
+	ck(sync >= 0 && share == sync + 3 && ids[sync + 2] == PM_MESH && sys_menu_tab_of(PM_SCREENSHARE) == PT_CONNECTIONS,
+	   "under Sync, Immich and Private Network, in Connections");
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(rows[PM_SCREENSHARE].label, "Share Screen") && !strcmp(val(&rows[PM_SCREENSHARE]), "Off") && rows[PM_SCREENSHARE].live,
+	   "it reads Off, live, while nothing is shared");
+	u.screenshare = "2 watching";
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[PM_SCREENSHARE]), "2 watching"), "its value is the state");
+	u.screenshare = "Needs Wi-Fi";
+	u.screenshare_dead = true;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[PM_SCREENSHARE]), "Needs Wi-Fi") && !rows[PM_SCREENSHARE].live, "on no network it stays, dead, and says Needs Wi-Fi");
+	/* And the in-game menu's: the Display tab's last row, over a game and over a program */
+	{
+		gm_ui g = { 0 };
+		gm_row gids[GM_MAX_ROWS];
+		menu_row grows[GM_MAX_ROWS];
+		gm_bufs gb;
+		int k;
+
+		k = gm_tab_rows(&g, GT_DISPLAY, gids);
+		for (i = 0, share = -1; i < k; i++) share = gids[i] == GM_SCREENSHARE ? i : share;
+		ck(share < 0, "no row in a game where the image has no sender");
+		g.screenshare = "1 watching";
+		k = gm_tab_rows(&g, GT_DISPLAY, gids);
+		ck(k > 1 && gids[k - 1] == GM_SCREENSHARE && gids[k - 2] == GM_HUD, "in a game: the Display tab's last row, under On-Screen Stats");
+		k = gm_rows(&g, GT_DISPLAY, grows, &gb);
+		ck(k > 0 && !strcmp(grows[k - 1].label, "Share Screen") && !strcmp(val(&grows[k - 1]), "1 watching") && grows[k - 1].live,
+		   "its name and its state");
+		g.screenshare = "Needs Wi-Fi";
+		g.screenshare_quiet = true;
+		k = gm_rows(&g, GT_DISPLAY, grows, &gb);
+		ck(k > 0 && !grows[k - 1].live, "quiet on no network");
+		g.port = true;
+		k = gm_tab_rows(&g, GT_DISPLAY, gids);
+		ck(k > 0 && gids[k - 1] == GM_SCREENSHARE, "over a program too: a share shows the whole system");
+	}
+}
+
 /* Private Network (DESIGN.md 11.98): in Connections right under Sync, its
  * value the engine's word, never dead (its page says what it needs); and no
  * row where the image has no service's program */
@@ -4923,6 +4984,7 @@ int main(void)
 	sync_row();
 	immich_row();
 	mesh_row();
+	screenshare_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();

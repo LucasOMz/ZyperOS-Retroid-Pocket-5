@@ -12,7 +12,9 @@ typedef struct {
 	int      fd;
 	uint32_t role;            /* 0: has not said yet */
 	uint32_t fps, size;
-	bool     clear;           /* a screen's word */
+	bool     share;           /* a reader that needs a share's sign (cap_hello) */
+	bool     clear;           /* a screen's word: it may be seen, */
+	bool     live;            /* but not kept (CAP_LIVE) */
 	bool     met;             /* had its welcome */
 	bool     asked;           /* a reader to be answered */
 	uint8_t  owed[8];         /* a screen's words not answered yet, in their order */
@@ -44,6 +46,10 @@ int      serve_readers(const serve *s);
 uint32_t serve_fps(const serve *s);       /* the most a reader asked for */
 uint32_t serve_size(const serve *s);      /* CAP_HALF where all of them did */
 bool     serve_hidden(const serve *s);
+bool     serve_nobody(const serve *s);    /* hidden, since no screen is there at all */
+bool     serve_kept(const serve *s);      /* somebody reads who is no share */
+bool     serve_live(const serve *s);      /* a screen shows what may only be seen live */
+bool     serve_shared(const serve *s);    /* a share reads: its sign is looked for */
 
 void serve_note(serve *s, uint32_t what, uint32_t fps, uint32_t size);
 

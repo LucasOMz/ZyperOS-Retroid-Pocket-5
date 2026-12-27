@@ -119,6 +119,7 @@ hw_note_gl
 i18n_lang
 i18n_set
 idle_due
+idle_use the light back on the charger is somebody at the handheld
 immich_start  copies the names of the systems, and asks nothing of a card or a network
 immichd_load  a few settings: Album is on the home for a server's photos alone, too
 jumppop_hide behind a MENU press on the home only: no work in a start
@@ -202,6 +203,7 @@ plat_renderer
 plat_resident_on_battery_empty
 plat_resident_on_disk
 plat_resident_on_hotkey
+plat_resident_on_idle a hook set: one pointer
 plat_resident_on_loading
 plat_resident_on_progress
 plat_resident_on_quick
@@ -258,6 +260,12 @@ saver_stop
 scan_thread
 scraper_after_run
 scraper_page
+screenshare_leave a share ends with the light, on the charger
+screenshare_poll its look at two small files, as the shelf's loop
+screenshare_setup where the senders are: paths only
+screenshare_sound_start before the first write of the level, or a quiet speaker stays
+screenshare_watched one word that screenshare_poll left, as the screen would go dark on the charger
+
 setenv
 sgdb_have_key
 sgdb_key_load

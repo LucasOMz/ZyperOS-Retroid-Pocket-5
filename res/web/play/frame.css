@@ -375,7 +375,7 @@ button {
 	max-width: 420px;
 }
 /* Zyper at rest breathes (DESIGN.md 10) */
-.full .zy {
+.full .zy, .gate .zy {
 	width: 90px;
 	height: 87px;
 	margin-bottom: 10px;
@@ -383,6 +383,9 @@ button {
 	transform-origin: 50% 100%;
 	animation: breathe var(--t-zyper-breathe) var(--ease-turn) infinite;
 }
+/* Over the gate's heading he stands as on File Transfer's, and casts its shadow on Beard's ground */
+.gate .zy { display: block; margin: 0 auto 4px; }
+@media (prefers-color-scheme: light) { .gate .zy { filter: drop-shadow(0 8px 10px rgba(var(--ink-rgb), .18)); } }
 @keyframes breathe { 50% { transform: scale(1.03, 0.97); } }
 .full.panel .in {
 	background: var(--surface);

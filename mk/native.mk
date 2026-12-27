@@ -21,6 +21,8 @@ SRC := $(I18N_TABLES) $(filter-out $(I18N_TABLES),$(wildcard src/*.c)) $(wildcar
        $(wildcard src/device/*_profile.c) \
        src/device/td_model.c $(filter-out src/device/td_model.c,$(wildcard src/device/*_model.c)) \
        src/device/pixel2_coreopts.c $(filter-out src/device/pixel2_coreopts.c,$(wildcard src/device/*_coreopts.c))
+# The reading of a TV's answer, zycast's own, for Share Screen's list (src/tvfind.c)
+SRC += src/zycast/castfind.c
 # Desk mode (src/device/desk.h): the host build's window as a handheld. Here
 # alone: no device builds it.
 SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
@@ -38,7 +40,7 @@ MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c
             src/portload.c src/loadstate.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c \
             src/reccard.c src/offpanel.c src/record.c src/corner.c src/recsign.c src/report_screen.c src/reportsend.c src/reportcard.c src/saver_screen.c src/testbuild_screen.c \
             src/scraper_screen.c src/search_page.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
-            src/shelfbuild.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
+            src/shelfbuild.c src/shareview_screen.c src/sharepanel.c src/codepage.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
             src/storage_screen.c src/mesh_screen.c src/sync_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \
             src/update_screen.c src/usb_mode_screen.c src/usbdrive_screen.c src/whatsnew.c src/xfer_screen.c src/zyperdraw.c
 
@@ -108,7 +110,7 @@ FORCE:
 # header is a prerequisite of every object: the coarse rule, and the safe one.
 OBJ := $(BUILD)/obj
 OBJS := $(patsubst src/%.c,$(OBJ)/%.o,$(SRC))
-HDRS := $(wildcard src/*.h) $(wildcard src/ds/*.h) $(wildcard src/device/*.h) $(wildcard src/third_party/*.h)
+HDRS := $(wildcard src/*.h) $(wildcard src/ds/*.h) $(wildcard src/device/*.h) $(wildcard src/third_party/*.h) src/zycast/castfind.h
 
 $(OBJ)/%.o: src/%.c $(HDRS) $(CREDS)
 	@mkdir -p $(dir $@)

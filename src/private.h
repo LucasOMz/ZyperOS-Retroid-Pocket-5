@@ -36,6 +36,11 @@
 
 /* This frame has a secret in it */
 void private_mark(void);
+/* This one has what only a picture that is kept must not have: Share Screen's
+ * own page, with the code that whoever watches has used already. They see it as
+ * it is, and a recording has the card (CAP_LIVE, src/capshare.h). A secret in
+ * the same frame hides it from both. */
+void private_mark_live(void);
 /* `name` with the tag, to be drawn; good for as long as a screen keeps it.
  * NULL and "" as they are. */
 const char *private_name(const char *name);
@@ -62,6 +67,10 @@ void private_end(void);
 #define PRIVATE_WAIT_MS 1000
 bool private_on(void);
 bool private_gave_up(void);
+/* It was given up since this was last asked: true once for each time, whoever
+ * was looking at the connection as it happened, and also where the capture has
+ * answered since. For what ends then (src/capjoin.c). */
+bool private_gave_up_take(void);
 /* A frame waits for a capture now: ask private_begin again soon */
 bool private_held(void);
 

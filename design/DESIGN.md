@@ -1931,7 +1931,7 @@ where it was.)*
 | **Games** | Search Games, Play Time, Random Game, Downloads (11.53) |
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
-| **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
+| **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, Share Screen (11.96), USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while it is on, 11.80) |
 | **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, What's New (11.94, where the handheld has any of it), Report a Bug (11.84), Suggest an Idea (11.86) |
 
@@ -8951,6 +8951,7 @@ The art, where it comes from and what holds it:
 |---|---|---|---|---|
 | `design/systems/system-icons` | `design/systems/original/animations` | `make system-art` (`design/tools/systemart.py`, which writes `src/systemart_data.h` too) | `src/home.c`, Storage, File Transfer's page | `check-systemart` |
 | Zyper's pictures | `design/tools/zyperdef.py` | `design/tools/genzyper.py`: `src/zypermark.h`, `design/brand/`, `res/web/*.svg`; `installer/tools/icons.sh`, `design/tools/site-art.sh` | `src/zyperhead.c`, `src/zyperdraw.c`, `src/noticeart.c` | `checkmark`, `check-zyperhead`, `check-zyper` |
+| `design/pixel` | the sprites themselves, as text | `design/tools/pixelart.py c`: `src/pixelart.h` | `src/album_screen.c`; `src/meshart.c` (Private Network's devices, Share Screen's handheld, phone and TV) | `check-design` |
 | `design/fonts` | Lexend; Noto Sans SC, JP and KR | as they come; `make cjk-font`; `design/tools/korean-font.py` | `ui_init`, `ui_fonts_for` (`DS_FONT_*`) | |
 | `design/sounds` | `design/tools/designdef.py`'s voices | `make sounds` | `src/uisound_out.c` | `check-sounds` |
 | `design/illustrations/loading` | `design/tools/zyperdef.py` | `design/tools/genloading.py` | plastron's splash, once Zyper's loop lands (14) | `check-genloading`, by hand |
@@ -10923,7 +10924,8 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   mark for it, a screen that sends, in **warning** as a
   recording's dot is, its far arc in 55% of it *(2026-12-26)*: it does not blink. In the time's place is how many browsers watch, one
   digit; a TV has the mark alone, and its pill is round. It has no words. It
-  comes and goes within a second of who watches (src/sharesign.h), which the
+  comes within a quarter of a second of who watches and goes within one
+  (src/sharesign.h), which the
   launcher, Diatom and portkeys each look at themselves. There is one pill: a
   recording's comes first, and a share's is back as that ends.
 - **One at a time** *(2026-12-24)*. Whoever starts the second of the two, a
@@ -11014,8 +11016,9 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   each language, and zycap lays it in the middle of a picture of any size and
   shape. With no such file the card is plain black.
 
-`check-zycap` holds these over a picture and a codec made up for it, and
-`check-zyrec` a file made from them.
+`check-zycap` holds these over a picture and a codec made up for it,
+`check-zycap-sign` a share's sign beside them, and `check-zyrec` a file made
+from them.
 
 Host shots: `rec-card`, `rec-pill`, `rec-pill-half`, `rec-pill-closed`,
 `share-pill-1`, `-3` and `-tv`, `share-bar-1`, `-3` and `-tv`, `popup-rec-saved`,
@@ -12365,8 +12368,8 @@ again or Needs Wi-Fi. Album's menu has the row too, once connected.
 *The backup* takes every screenshot, OpenBOR's own too, and every recording
 (the same names, `.mp4`); not `Pictures/`, and nothing in Recently Deleted.
 It runs as a game ends, as Album opens, as a network comes back and on Back
-Up Now; never in a game or while the screen is
-recorded, not under 10% of battery without a charger, and not
+Up Now; never in a game, while the screen is recorded or while somebody
+watches it (11.96), after which it goes on by itself, not under 10% of battery without a charger, and not
 by itself over a phone's own data. The oldest first, sixteen at a time: their
 SHA-1s asked about together, the ones the server has not sent one by one,
 then all put into the album **ZyperOS**, made when it is not there, then
@@ -12405,7 +12408,7 @@ question before a picture is deleted for good adds "It stays in Immich." only
 when the server said so in the last ten minutes on this network; else it says
 nothing of Immich.
 
-While the screen is recorded, Status says "3 wait: screen in use" and
+While the screen is recorded or shared, Status says "3 wait: screen in use" and
 never that files go; the top bar's ring is gone too. What else
 keeps them, no Wi-Fi or a low battery, is said first. It goes on by itself.
 
@@ -15818,8 +15821,8 @@ same with a capture and without, so nobody has to wonder what changed.
 
 **Hidden**: everything typed, on the keyboard and the number pad, as a name is
 typed on the keys a password is; a password, a PIN, a code to compare and a QR
-code that lets somebody in; the names of networks, accounts, computers, phones
-and headsets, and addresses; Immich's pages past the first, its tab in Album,
+code that lets somebody in; the names of networks, accounts, computers, phones,
+TVs and headsets, and addresses; Immich's pages past the first, its tab in Album,
 and each of its photos, one saved to the card too, which its name says. What
 was typed to search is hidden on the page of what it found too, since that page
 says it again. **Shown**: a QR code of a page anybody may open (one with the
@@ -15847,5 +15850,259 @@ nobody the one it hung in. An answer that came late is an answer. The
 capture looks again after three frames without one have reached the panel.
 With no capture all of it costs a test of one variable.
 
+One page is hidden from a recording alone: Share Screen's own (11.96).
+
 **A new screen** with a secret calls one of the two. `make check-private`
 fails while it does not.
+
+### 11.96 Share Screen
+
+**The TV part is off in every image.** Sharing to a TV that takes a picture
+from the network (the list of places, the search, a TV's page and its Sound
+row, below) is designed and written, and is turned on for a handheld after a
+try on a real TV. Until then no player sees any of it: without its program,
+zycast, on the card there is no list, no word of a TV and no search, and A on
+the row opens the code's screen (`screenshare_tv_here`,
+src/shareview_screen.c; `make check-screenshare-tv` holds it).
+
+What the handheld shows and plays, live, in a browser on the same network: a
+phone or a computer, with nothing to install, or on a TV that
+takes a picture from the network by itself. All of it: the
+home, the menus, every game and every program, with the sound (src/screenshare.h;
+zystream, src/zystream/main.c, sends it to browsers and zycast,
+src/zycast/main.c, to a TV; the capture, src/capshare.h, gives
+the pictures). *(My picks in the Share Screen lab, 2026-12-23: the whole
+system and not one game; in both menus; the code, the address and four digits;
+a pop-up and then a mark that stays; ZyperOS picks the picture's size; the
+picture large on the viewer's page; the sharing mark.)*
+
+**Where.** **MENU > Connections > Share Screen**, right under Private Network,
+and the in-game menu's Display tab, its last row, over a game: a share can start
+in the middle of one. Over a port the row is there only while a share runs. The row's value is the
+state, never a choice: **Off**, **On**, **2 watching**, the TV's name while a TV
+shows it, or **Needs Wi-Fi** on no network, where the row stays, quiet, and A
+says what it needs (as Sync's, 11.83). A asks where to show it, or opens the
+page of the share that runs: the TV's where there is one, else the code's
+screen. An image with no zycast has no place to ask about, and A goes to the
+code's screen at once.
+
+**The list of places** is a page (11.35's frame, src/sharepanel.c): Zyper, the
+title and "Where do you want to see this handheld?" under it. Under them a
+place a row, from margin to margin, on **raised** with **radius.card**: its
+art in a column of 168, its name in **menu** **text** over a line in **meta**
+**text-soft**. **Phone or Computer** is always the first and has the focus;
+each TV found comes under it as it answers, in that order, so no row moves
+under the cursor. A TV's line is "A TV on your Wi-Fi", and its model where two
+have the same name. The focus is the **accent** fill, gliding in **quick**
+(8.2), its words **on-accent**; the list goes round and a held direction stops
+at its end. Three places fit on a 4:3 canvas; more move the window a row at a
+time, with the more marks (11.3) over and under it. The keys: B Back, A Share.
+
+**One at a time** with a recording (11.61). A on the row, and A on a place in
+the list, while a recording runs starts nothing and says "You are recording.
+Press A again to stop and share."; the same press again within eight
+seconds ends the recording and goes on to the share. The recording is kept,
+whole, and is in the Album, as one that a hold ends: a game's own is closed by
+Diatom before the share starts, and the whole screen's is finished by zyrec
+beside it, with "Recording saved" once it is. Nothing on that way throws one
+away (`make check-screenshare-ways`).
+
+**The capture** (src/zycap/) is what both senders read. The launcher starts it
+before a sender, and with none there is no share: "could not start" says it.
+It ends by itself with nobody to read it, so it is started again as somebody
+comes to watch, and as a TV has answered; the sender asks for it for three
+seconds. The card for a private screen is drawn before it (11.61).
+
+**The search** runs while the list is open and no longer (src/tvfind.c): one
+question to the network as it opens and one a second later. For the first
+second and a half, until a TV answers, a ring goes round beside "Looking for
+TVs" under the list (`ds_ring_wait`: 34 across, a quarter of it in
+**accent-ink** on **track**). Then, with none, "No TV found." in **text-dim**
+and what a TV needs under it in **text-soft**; one that answers later still
+comes in. An answer counts only from the handheld's own subnet and for an
+address in it, a speaker is not listed, and the list holds eight TVs.
+
+**A TV's page.** The same frame. In a band of 196 the handheld and the TV with
+a line of round dashes between them: still and in **track** while the TV is
+asked, running to it in **accent-ink** while it shows the handheld. The line
+under the title says which: the ring and "Asking Living Room TV", then "Living
+Room TV shows this handheld". It is whole and still: one too long for a line
+goes on a second under it, 40 lower, over the art, and Zyper, the title and the
+art stay where they are; with a very long name it is the name alone that is
+shortened, never the words round it (src/hotfit.h, `make check-hotfit`). Once the TV is on
+there are three rows of 64 under the art, in **meta**, with the same focus
+fill (**radius.row**):
+
+| Row | Value | A |
+|---|---|---|
+| **Sound** | TV, or TV and Handheld, between the marks that say Left and Right change it | Change |
+| **Phones and Computers** | Show Code, or how many watch | Show Code: the code's screen, over this page; both shares run together |
+| **Stop Sharing** | | ends the share to the TV, and leaves |
+
+B leaves the page and the share goes on. While the TV is asked there are no
+rows, and A is Stop Sharing.
+
+**When it goes wrong**, the line under the title is in **warning**:
+
+| What | The line | Under the art |
+|---|---|---|
+| The TV is too far behind to play on | "The TV is slow now. Play on the handheld." | the rows, as before |
+| It cannot show a handheld, or refused | "Living Room TV cannot show a handheld's screen" | "Try another TV, or share to a phone or a computer." |
+| It went away | "Living Room TV does not answer" | "Sharing stopped. Check that the TV is on." |
+| Somebody put something else on it | "Living Room TV shows something else now" | the same |
+| The handheld's Wi-Fi went | "The Wi-Fi is gone" | "Sharing stopped. Join the Wi-Fi again and start it again." |
+
+But for the slow one the share has ended: the TV's art steps back to 35%, the
+rows go, and B is the only key. Away from the page a pop-up says it instead,
+as one says "Your screen is on the TV." when the TV comes on: with no name, as a
+pop-up over a game cannot be private (11.95).
+
+**The art** is pixel art by 10.1's rules: `things/handheld`, `things/phone` and
+`things/tv` in design/pixel/, the handheld and the TV with the same game on
+them. A cell is 5 units in the list and 6 on a TV's page, each the nearest
+whole number of the panel's pixels (`meshart_draw`, src/meshart.c).
+
+**The code's screen** is the page that lets a phone in, the same as Private
+Network's sign-in (11.98), drawn by the same code (src/codepage.c): Zyper
+beside the title, and under it what the page waits for, with three dots going
+round, "Waiting for your phone"; the code's tile at the left; beside it, from
+its top, **Address** in **meta** **text-dim** over the address a person types,
+and down to its foot **PIN** over the four digits, a key each, as File
+Transfer's way in has them (80 by 96, **raised** in an **edge** frame, the
+digit in **title**). A line under the code says what to do, "Scan to watch, or
+type the address.", or that the picture is smaller for a game. The address is
+never cut or slides (src/hotfit.h): on one line in **menu**, else on two broken
+after the host, `192.168.1.45` over `:8096/w`, and in **meta** only where the
+host alone is wider than the column. `make check-hotfit` holds every text of
+the page in every language. The keys: B Close, and the share goes on; A Stop
+Sharing.
+
+| When | The line under the title | The page |
+|---|---|---|
+| The share starts | "Getting the code", the dots | the tile, still empty; B alone |
+| Nobody watches yet | "Waiting for your phone", the dots | the code, the address, the PIN |
+| Somebody watches | "2 watching", one still dot | the same: another may come in |
+| No PIN is taken any more | as above | the words that say so, in the PIN's place |
+| There is no Wi-Fi | "Needs Wi-Fi", in **warning** | the handheld and a phone, the phone at 35%, and where to join one |
+| The Wi-Fi went, the share did not start, or it stopped | what happened, in **warning** | the same two; A is Share, which tries again |
+
+While the page is open it says all of that itself, and no pop-up does.
+
+**The way in.** The code holds the page's address and a key of 16 letters and
+digits, new at each start, which nobody can guess: a phone that scans it
+types nothing. A computer has no camera: it types the address and the four
+digits. Four digits can be tried one after another by somebody on the same
+network, so after 5 wrong ones the screen shows a new code and a pop-up says
+so, the new code is taken only after 30 seconds (60 the second time), and
+after the third time no code is taken for that share: words in the PIN's
+place say so, the line under the code says "Scan to watch. Share again for a new
+code.", and the code a phone scans goes on working. A new share
+starts with a new key and a new count. Nothing on the handheld's network
+port answers anybody who has neither.
+
+**While somebody watches**, a TV too, the player always sees it. On the home and in the
+menus, and in a game's corner, that is the pill's second kind (11.61): the
+sharing mark, a screen on its stand that sends, with how many browsers watch,
+or alone for a TV, beside the frame and so not in the shared picture. There is
+one sign, and the top bar stays as it is under it. A pop-up says when somebody comes or goes (11.7). The handheld does
+not turn itself off for being idle while somebody watches.
+
+**No sign, no picture.** The capture itself looks for the pill on the display with
+each picture, and a share's reader gives none that was made without it
+(src/zycap/sign.h). As a share starts the viewer has the card until the pill is
+up. When it goes, the last picture stands for as long as it is away, with
+silence from the first moment; the pictures go on by themselves once it is back.
+So while a game loads, which has no pill, the viewer keeps what the handheld
+showed last: nothing is private then, and no card says so. A pill that is only missing ends nothing. A recording needs no pill
+and is as it was.
+
+**No sign on the screen, no share.** The launcher is what shows that the screen
+is shared, so a share ends, for good, wherever the launcher leaves the screen
+or the screen goes dark. One function does it for all of them
+(`screenshare_leave`, src/shareview_screen.h), and
+`make check-screenshare-ways` fails when a new way out does not call it. It
+fails too when a game has no sign: Diatom asks no more whether somebody watches,
+or a handheld has the senders and its Diatom port or its launcher's platform
+no layer for the pill.
+
+| The way out | The sender | The player is told |
+|---|---|---|
+| The handheld turns off: the power button, Auto Off, an empty battery, and the charging screen in its place | waited for | no: the send-off has the screen |
+| It restarts for an update, from System Update or File Transfer | waited for | no: the screen goes dark at once |
+| The screen goes dark: the home on the charger while nobody watches, MENU's lock, File Transfer's page | waited for, in the dark | by the pop-up, over the first screen that is lit again |
+| The card goes to a computer as a USB drive | waited for: it is on that card | no: that page's pictures are made before |
+| The display refuses the pill for five seconds, on the launcher's screens or over a game | told to end, and not waited for | by the pop-up |
+| The capture hangs, and a private page has waited a second for it | told to end, and not waited for | by the pop-up |
+| A port or any program of its own starts, on a handheld with no portkeys; and a share to a TV, on every one | told to end, and made to before the launcher goes | by the pop-up at the top of the loading page, for as long as that is up |
+
+Where it ends so, the pop-up is the launcher's own slab and says why: "Sharing
+stopped. Ports cannot be shared yet."; nothing waits for it. One that could not
+be drawn is said at the next home.
+
+**It goes on into a port** *(2026-12-26)*. The launcher hands the share over as it
+leaves, portkeys holds it for as long as the port is there, and the launcher that
+starts after the port takes it back: the same code, the same PIN, and whoever
+watches stays (src/sharetie.h). portkeys puts the sign up, the pill where the
+launcher has it. Between two programs the last picture stands. MENU over the port
+has the Share Screen row while a share runs, with its page and its stop; none
+starts there. POWER over a port, an empty battery and the hour end it as on the
+home. A share that ended while the port was up is said at the next home.
+
+A port can keep the display's pointer window for itself, or refuse the pill. Then
+there is no sign, so there is no picture: whoever watches has the card of a
+private screen with other words, "This port can't be shown." and on a line of
+its own "The picture comes back after it.", in silence, and the share goes on. The same stands where the
+capture cannot read the port's picture, and where the sign is not up for fifteen
+seconds. With the home the picture is back by itself. What a port draws is its
+own: a password typed on a page of the port's is shown as the rest is.
+
+It also ends with A on its own screen (a TV's with Stop Sharing); after an
+hour with no button and nothing playing (src/shareidle.h), the pop-up first;
+and by itself when the network goes or the handheld's address changes, with
+the same pop-up. When somebody comes to watch and the capture has no picture
+to give, it ends within eight seconds and the pop-up says "This handheld's
+screen could not be read. Sharing stopped.", for a TV too.
+
+And it ends with who holds it. The sender holds one end of a pipe whose other
+end the launcher alone has, and over a port portkeys: a launcher that crashes or
+is killed takes the share with it, at once. A launcher that starts takes back a
+share that was handed over, and no other: what it finds of one, it ends and
+clears away. With nobody there twenty seconds after a hand-over, it ends.
+
+**Its own page is shared as it is.** Whoever watches has used the code
+already, so the code's screen hides nothing from them. A recording is kept and
+may be given away, so it has the card there, as on any private screen; while one
+runs beside the share, the viewer has the card on that page too, since both read
+the same picture (`private_mark_live`, src/private.h). While a TV has the picture
+the page is hidden: who sits before it did not come in by the code.
+
+**What is never shared.** A password, a sign-in code, a name typed on the
+keyboard, and a TV's name, which is its owner's word
+(in the list, on the TV's page and in MENU's row): while one is on the handheld's screen
+the viewer sees a card and hears nothing, by the capture's one rule for a
+recording and a share (src/capshare.h). The share starts hidden and shows
+only once the program that draws says it may.
+
+**The picture's size.** No handheld here has a video chip ZyperOS can use,
+so one CPU core makes the video. A share starts at the whole size and 30
+pictures a second. When the sender is late for one picture in ten over two
+seconds it goes to half size by itself, the page's note says so, and a pop-up
+says "Smaller picture, to keep it smooth." once. There is no row for it.
+Nothing asks yet whether the game itself loses speed: the engine can start a
+share small and turn one that runs (`screenshare_heavy`), and no screen does.
+
+**The viewer's page** (res/web/watch) is the play page's frame (11.43):
+light or dark by the viewer's own device, the handheld's accent and corners.
+At the top the status dot and the handheld's name, and the **Sound** switch,
+off until one tap, since a browser plays nothing before one; the picture as
+large as the window allows, in its own shape; **Full screen** under it on a
+computer. An address typed by hand meets the frame's four boxes first. When
+the share ends the page says so with Zyper, and comes back by itself when it
+starts again.
+
+**Checks.** `make check-screenshare` (the launcher's side on a pretend handheld, and
+which TVs are listed), `make check-screenshare-ways` (every way out),
+`make check-screenshare-tv` (nothing of a TV where the image has no zycast),
+`make check-zystream` (the sender: its packets against bytes made another
+way, every reader of network bytes against broken input, and a stranger on
+the loopback), `make check-menus` (the two rows).

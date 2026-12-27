@@ -456,7 +456,7 @@ int main(int argc, char **argv)
 			i++;
 			/* The run is up a moment after it was asked for */
 			for (int ms = 0; ms < 10000 && (immichd_status(&done, &total) != IMMICHD_BUSY || done < atoi(v)); ms++) usleep(1000);
-			if (rec) immichd_recorded(true);
+			if (rec) immichd_stand_back(true);
 			else immichd_game_begin();
 			for (;;) {
 				LOCK();
@@ -475,12 +475,12 @@ int main(int argc, char **argv)
 			if (rec) says();
 			/* What a page asks for is not the backup's */
 			if (rec) immichd_albums_ask(), wait_job("recorded: albums");
-			if (rec) immichd_recorded(false);
+			if (rec) immichd_stand_back(false);
 			else immichd_game_end();
 			immichd_tick(&g_facts, true);
 		} else if (!strcmp(w, "screen")) {
 			i++;
-			immichd_recorded(atoi(v));
+			immichd_stand_back(atoi(v));
 		} else if (!strcmp(w, "says")) {
 			says();
 		} else if (!strcmp(w, "to-send")) {

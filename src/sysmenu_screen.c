@@ -3,6 +3,7 @@
 #include "immich_screen.h"
 #include "mesh_screen.h"
 #include "sync_screen.h"
+#include "shareview_screen.h"
 #include "signin_screen.h"
 #include "ss.h"
 #include "usb_mode_screen.h"
@@ -1297,6 +1298,9 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.immich_dead = !immich_row_live();
 	u.no_mesh = !mesh_row_here();
 	u.mesh = mesh_row_value();
+	u.no_screenshare = !screenshare_row_here();
+	u.screenshare = screenshare_row_value();
+	u.screenshare_dead = !screenshare_row_live();
 	u.xfer_cable = xs_row_cable();
 	u.sticks = stickcal_row_value();
 	u.fnswitch = fns_job_name(fns_job_get());
@@ -2670,7 +2674,7 @@ static sys_ui menu_dev(void)
 
 	return (sys_ui){ .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
 	                 .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
-	                 .no_mesh = !mesh_row_here(),
+	                 .no_mesh = !mesh_row_here(), .no_screenshare = !screenshare_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
 	                 .no_devtools = !devtools_offered(),
@@ -3489,6 +3493,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_SYNC:         sync_row_open(a); return MENU_CHANGED;
 	case PM_IMMICH:       immich_row_open(a); return MENU_CHANGED;
 	case PM_MESH:         mesh_row_open(a); return MENU_CHANGED;
+	case PM_SCREENSHARE:        screenshare_row_open(a); return MENU_CHANGED;
 	case PM_SS:           return ss_account_row(a);
 	case PM_RA:           return ra_screen(a);
 	case PM_LIGHTS:       lights_screen(a); break;

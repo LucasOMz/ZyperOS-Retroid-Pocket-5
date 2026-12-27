@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ingame_screen.h"
+#include "shareview_screen.h"
 #include "menukeys_screen.h"
 #include "hkstore.h"
 #include "hudmenu_screen.h"
@@ -668,6 +669,10 @@ void gm_gather(app *a, gm_ui *out)
 	u.border = gm_border_value(a);
 	u.border_color = u.border ? border_color_value(a, (int)(owner_view(a) - a->view)) : NULL;
 	u.hud = db_get_int(db_dev(), HUD_KEY, 0) == 1;
+	/* Share Screen, where the image has its sender: over a game, and over a
+	 * port while a share that went into it runs (screenshare_row_here) */
+	u.screenshare = screenshare_row_here() ? screenshare_row_value() : NULL;
+	u.screenshare_quiet = !screenshare_row_live();
 	u.earned = chv_earned();
 	u.total  = chv_count();
 	/* g_game_set is the game running's, written at every launch, and
@@ -2757,6 +2762,16 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 	case GM_SCREEN_COLORS:
 		screen_colors_page(a, gm_backdrop, gm_power, c);
 		break;
+	/* The share goes on when its screen closes: back to this menu, and to the game */
+	case GM_SCREENSHARE:
+		uisound_play(DS_SOUND_ACCEPT);
+		if (screenshare_row_open_over(a, gm_backdrop, gm_power, c)) return MENU_DONE;
+		/* X on its pages is Quit, as on this menu's rows (gm_x_row) */
+		if (screenshare_quit_asked()) {
+			gm_quit();
+			return MENU_DONE;
+		}
+		break;
 	/* The Achievements tab, one L1 away: the row turns to it, the list
 		 * or the sentence that says why there is none (1.0.5). It opened the
 		 * list as a screen of its own before the tab. */
@@ -3034,6 +3049,9 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		 * does, leaves Diatom nothing to guess. The mute goes first, or the
 		 * level would turn the sound back on with the switch still down. */
 		plat_resident_line("SETMUTE\ton=%d", plat_muted() ? 1 : 0);
+		/* And the speaker quiet for a TV, before the level for the same
+		 * reason (src/speakerquiet.h) */
+		plat_resident_line("SETSPEAKERQUIET\ton=%d", plat_speaker_quiet_on() ? 1 : 0);
 		/* Continue's back is the last interface sound until the menu
 		 * opens again: the output is let go the moment it ends. */
 		uisound_release();

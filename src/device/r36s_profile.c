@@ -62,6 +62,10 @@ extern const dev_default dev_coreopts_r36s[];
 	.gpu_frames = true, \
 	.coreopts = dev_coreopts_r36s, \
 	.speaker_mono = true,   /* one speaker, between the d-pad and A B X Y */ \
+	/* Not heard on one yet. Then it is SPEAKER_QUIET_ALL, never _SPEAKER: \
+	 * its jack cannot be read (src/device/r36s.c, RK_JACK 0), so headphones \
+	 * go silent with the speaker, and the TV's page has to say so */ \
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN, \
 	/* Four of the boost's 3 dB cells: 12 dB over its top is test.7's first \
 	 * cell, as far as I want it (r36s_levels.h) */ \
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS, \

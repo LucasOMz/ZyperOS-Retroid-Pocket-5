@@ -68,6 +68,16 @@ static inline void latework_hold(latework *l, bool on, unsigned now)
 	l->held = on;
 }
 
+/* Does Immich's backup wait? While the screen is recorded, as all of this
+ * does (`rec`), and while somebody watches it live (`watched`): both have the
+ * encoder. A share holds back nothing else: it can run for hours, and a
+ * player waits for the rest. No state of its own, so the end of one of the
+ * two never lets go what the other still holds */
+static inline bool latework_backup_waits(bool rec, bool watched)
+{
+	return rec || watched;
+}
+
 /* A game is opened: nothing that can wait runs until latework_game_close,
  * whatever its loop does meanwhile (the in-game menu, a loading screen, the
  * launcher's own reads before the first pass) */

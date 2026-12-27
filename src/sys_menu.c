@@ -58,6 +58,8 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		/* Sync where the image has its engine; with no network it stays
 		 * and says so (sync_dead) */
 		if (u->no_sync && r == PM_SYNC) continue;
+		/* Share Screen where the image has its sender */
+		if (u->no_screenshare && r == PM_SCREENSHARE) continue;
 		if (u->no_mesh && r == PM_MESH) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
@@ -101,7 +103,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -832,6 +834,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_IMMICH]       = (menu_row){ "Immich", u->immich ? u->immich : T(S_MENU_OFF_TITLE), !u->immich_dead };
 	/* The player's own network (src/mesh_screen.h): Sign in until they did */
 	full[PM_MESH]         = (menu_row){ T(S_MESH_ROW), u->mesh ? u->mesh : T(S_SYSMENU_SIGN_IN), true };
+	full[PM_SCREENSHARE]        = (menu_row){ T(S_SCREENSHARE_ROW), u->screenshare ? u->screenshare : T(S_MENU_OFF_TITLE), !u->screenshare_dead };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };

@@ -24,6 +24,7 @@ This reads the launcher's source, builds nothing, and fails on:
   - a keyboard of a file's own, past src/keyboard.c's, and one opened by a
     function not in KNOWN, which says where its words are shown again
   - a frame that goes on a panel past plat_present's gate
+  - a second overlay in the menu over a port, which has one that hides the port
 
 Then it proves itself: each mark is taken out in turn, in memory, and the same
 reading has to fail each time, and so with one name more in each counted one.
@@ -57,6 +58,9 @@ SECRETS = {
     # Private Network's sign-in (src/mesh_screen.c): its code, link and PIN
     r"\bv->url\b": None,
     r"\bv->pin\b": None,
+    # Share Screen's code: the key in it, and the address (its PIN is hare_pin's word)
+    r"\bscreenshare_code\(": "screenshare.c",
+    r"\bscreenshare_address\(": "screenshare.c",
 }
 # What gives a name
 NAMES = {
@@ -98,6 +102,10 @@ NAMES = {
     r"album_imm_(?:words|albums|tile|large|show)\(": "album_immich.c",
     r"\balb_from_immich\(": "album.c",
     r"\bd->addr\b": None,
+    # a TV's name, its owner's word: the one that shows the handheld, and those found
+    r"\bsharetv_name\(": "sharetv.c",
+    r"\bl->tv\[[^\]]+\]\.name\b": "tvfind.c",
+    r"\bl->tv\[[^\]]+\]\.model\b": "tvfind.c",
     # an address of this handheld's: the cable's is no secret, the Wi-Fi's is
     r"\bplat_cable_addr\(": None,
     r"\bdev_ssh_cable_ip\(": "devmode_screen.c",
@@ -278,6 +286,16 @@ KNOWN = {
     "album_show.c:draw_slide": "if (alb_from_immich(it)) private_mark();",
     "album_show.c:draw_words": "if (d->i >= 0 && alb_from_immich(w->it[d->i])) private_mark();",
     "album_show.c:slide_want": "see album_show.c:draw_slide",
+    # Share Screen: its code, and the names of TVs
+    "sharepanel.c:code_draw": "private_mark_live();",
+    "shareview_screen.c:screenshare_show": "see sharepanel.c:code_draw",
+    "shareview_screen.c:code_show": "see sharepanel.c:code_draw",
+    "shareview_screen.c:screenshare_row_value": "private_name(g_shot_screenshare ? SHOT_TV : sharetv_name())",
+    "shareview_screen.c:tv_page": "private_name(sharetv_name())",
+    "shareview_screen.c:where_show": ("private_name(l->tv[i].name)", "private_name(l->tv[i].model)"),
+    "shareview_screen.c:op_net_addr": "no: the share's own address, which only the code's page shows",
+    "shareview_screen.c:op_notice": "no: that a PIN is off, with no PIN in it",
+    "zystream/main.c:offer": "no: the page's own answer, in the browser",
     # nothing on the screen
     "diatompid.c:is_by_name": "no: the name of a program that runs, compared and never drawn",
     "player2_screen.c:p2op_net_addr": "see p2panel.c:p2panel_draw",
@@ -346,6 +364,9 @@ FETCHES = {
     "mesh_screen.c:mesh_shot": 4,
     "meshd.c:meshd_address": 2,
     "player2_screen.c:p2op_cable_ready": 2,
+    "shareview_screen.c:op_notice": 0,
+    "shareview_screen.c:where_show": 3,         # a TV's name, and its model, looked at and shown
+    "zystream/main.c:offer": 0,
     "clients.c:clients_count": 2,
     "devmode_screen.c:dev_ssh_forget": 2,
     "devmode_screen.c:dev_cable_has_addr": 2,
@@ -364,7 +385,7 @@ FETCHES = {
 OPEN = {
     "hotpanel.c:hotpanel_code_in": "the marked one, over it",
     "about_screen.c:support_header": "the Discord's and the tip's pages",
-    "mesh_screen.c:need_steps_draw": "the guide's page, where its caller says so",
+    "codepage.c:codepage_code": "the guide's page and Share Screen's, marked by itself, where its caller says so",
     "reportpanel.c:reportpanel_draw": "a report's link before the logs' ticket is in it",
 }
 # A present: plat_present's own, after plat_overlay_present, and these
@@ -491,6 +512,13 @@ def look(src, cut=None):
         bad.append("src/ingame_screen.c: gm_resume goes back to the game while the capture may still be hidden")
     if "private_wants_frame()" not in fns["platform.c"].get("plat_osd_until", (0, ""))[1]:
         bad.append("src/platform.c: plat_osd_until asks private_wants_frame no more: a still screen stays hidden for seconds")
+    # The menu over a port has one overlay, and it hides a port that may not be
+    # seen before it draws: a second plat_set_overlay takes the first one's place
+    menu = fns["main.c"].get("port_menu_main", (0, ""))[1]
+    if re.findall(r"\bplat_set_overlay\((\w*)", menu) != ["port_overlay"] or "g_port_unseen = !port_seen(tag);" not in menu:
+        bad.append("src/main.c: port_menu_main sets one overlay, port_overlay, and says whether the port may be seen")
+    if not re.search(r"if \(g_port_unseen\) private_mark\(\);\s*mk_overlay\(r\);", fns["main.c"].get("port_overlay", (0, ""))[1]):
+        bad.append("src/main.c: port_overlay hides a port that may not be seen, and draws the notice")
     for f in GATED:
         body = "".join(b for _, b in fns[f].values())
         for call in ("plat_overlay_present(ren);", "plat_frame_shown();"):
@@ -506,7 +534,7 @@ def look(src, cut=None):
 # goes through pose_name() or pose_code(), or is said here to be no name.
 POSE = re.compile(r"(?:^|_)(?:shot|pose|fixture)s?(?:_|$)|_preview$")
 # What is given to these is read or said, and not drawn
-NOT_DRAWN = re.compile(r"\b(?:str(?:n?case)?n?cmp|strstr|strchr|getenv|f?printf|fopen|_Static_assert|pose_name|pose_code|pose_ticket)\s*\(")
+NOT_DRAWN = re.compile(r"\b(?:str(?:n?case)?n?cmp|strstr|strchr|getenv|f?printf|fopen|_Static_assert|pose_name|pose_code|pose_ticket|shot_is)\s*\(")
 # These draw nothing: they make a real screenshot's file, or say what a check found
 NOT_POSES = {"window_shot", "shot_to_desktop", "mk_merge_shot", "controls_fit_ports", "controls_fit_report", "shot_corner_clear",
              "take_shot"}
@@ -644,6 +672,15 @@ def main():
         if not look({**src, f: src[f].replace(".secret = true", "")}):
             missed += 1
             print(f"  {f}: without its mark nothing fails")
+    # The menu over a port, with a second overlay after the one that hides, and with that one's mark gone
+    table = functions(src["main.c"])
+    for fn, was, now in (("port_menu_main", "plat_set_overlay(port_overlay);", "plat_set_overlay(port_overlay);\n\tplat_set_overlay(mk_overlay);"),
+                         ("port_overlay", "if (g_port_unseen) private_mark();", "")):
+        line, body = table[fn]
+        tried += 1
+        if was not in body or not look(src, {"main.c": {**table, fn: (line, body.replace(was, now))}}):
+            missed += 1
+            print(f"  main.c:{fn}: with {now or 'no mark'!r} nothing fails")
     given = 0
     for f, fns in poses.items():
         for fn, (line, body) in fns.items():

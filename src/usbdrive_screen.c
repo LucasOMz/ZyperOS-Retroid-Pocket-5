@@ -15,6 +15,7 @@
 #include "panel.h"
 #include "phonelink.h"
 #include "place.h"
+#include "shareview_screen.h"
 #include "sysrec_screen.h"
 #include "uisound.h"
 #include "usblink.h"
@@ -695,6 +696,8 @@ void usb_drive(app *a)
 		return;
 	}
 	fclose(f);
+	/* zystream, zycast and the page's files are on the card */
+	screenshare_leave(SCREENSHARE_WAY_DRIVE);
 	/* usbdrive steps the backlight on these rungs but sets no gamma table:
 	 * the light at the two under the floor is the floor's there, and the
 	 * others are right only with no table on */

@@ -442,6 +442,19 @@ bool diatom_port_audio_start(void);
 void diatom_port_mute_set(bool on);
 bool diatom_port_mute_get(void);
 
+/* THE SPEAKER SILENT WHILE A TV PLAYS THE SOUND, the launcher's word too.
+ *
+ * Unlike the mute it cuts the built-in speaker alone: with headphones in the
+ * jack, or the sound on a named device, the level is as ever. A port that
+ * cannot read its jack silences headphones with the speaker. And it is not
+ * held on the launcher's word alone: the port looks whether the TV still
+ * watches (port/speakerquiet.h), and the speaker plays again when it does
+ * not. Applied at the next diatom_port_input_poll, so a word that comes
+ * while no game runs writes nothing under the launcher. A port with no
+ * speaker to cut keeps the state and is correct. `get` is what was set. */
+void diatom_port_speaker_quiet_set(bool on);
+bool diatom_port_speaker_quiet_get(void);
+
 /* Where the sound actually is now.
  *
  * Polled, like the level pair below and for the same reason: the port must not
@@ -687,6 +700,11 @@ void diatom_port_rec_beside(uint32_t ms);
  * there is no such layer. 0 takes it off, and does nothing to a recording's,
  * which takes its place by the calls above. */
 void diatom_port_rec_share(int share);
+
+/* The display refused that pill the last time it was put up: it is wanted and
+ * not there. False for one that is up, for none wanted, and where there is no
+ * layer to ask for. Any thread. */
+bool diatom_port_rec_refused(void);
 
 /* The screen's colors file (PANELGAMMA_COLOR_FILE, Screen Colors and Night
  * Mode as the launcher keeps them) changed while the game runs (SETSCREEN:

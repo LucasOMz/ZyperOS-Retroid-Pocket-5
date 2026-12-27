@@ -12,7 +12,7 @@ the reasons behind them.
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
 - [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update) and [PortMaster](#portmaster)
-- [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
+- [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Share Screen](#share-screen), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
 
@@ -1475,8 +1475,8 @@ when you open Album, and when Wi-Fi comes back. They are in your timeline
 and in an album named **ZyperOS**, with the game's name. A small cloud on a
 picture means that it still waits. The `Pictures` folder is never sent, nor is
 your cover art: "Screenshots backed up" is about screenshots and recordings
-only. Nothing is sent while you play, while the screen is recorded, or under
-10% of battery with no charger.
+only. Nothing is sent while you play, while the screen is recorded, while
+somebody watches your Share Screen, or under 10% of battery with no charger.
 
 **Album** has a third tab, **Immich**, with your photos and albums. The
 pictures you have seen stay on the handheld (200 MB at most, and less when
@@ -2900,6 +2900,60 @@ the token there, and remove the handheld from Meshnet. With Tailscale, remove
 the handheld on its **Machines** page.
 
 ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
+
+## Share Screen
+
+Share Screen shows your handheld, live, in the browser of a phone or a
+computer on the same Wi-Fi: the home, the menus and whatever you play, with
+its sound. Nothing to install on the other screen. It is on the GKD Pixel 2,
+the G350 and the R36S family (R36S, R36S Plus, R36H, R46H, RGB20S); the
+TrimUIs and the RG35XX SP do not have it yet. It is off until you turn
+it on, in **MENU > Connections > Share Screen**, or in the middle of a game
+in **MENU > Display > Share Screen**.
+
+**To watch.** Point a phone's camera at the code on the handheld's screen:
+the page opens and shows the handheld. On a computer, type the **Address**
+into a browser, then the four digits of the **Code**. Tap **Sound** on the
+page to hear it. Up to four screens can watch at once.
+
+**On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI
+port, choose the TV in the list that Share Screen opens. The TV must be on, and on
+the same Wi-Fi. The picture and the sound go to it, a moment behind your
+hands; the handheld plays the sound too, and you can turn its volume down: the TV
+stays as loud.
+**Phones and Computers** on the TV's page shows the code, so a browser can watch at the
+same time. A TV whose remote opens something else ends the share. Choose only a TV
+that you know: ZyperOS cannot tell whether a device that calls itself a TV is one.
+
+**With a recording.** One of the two runs at a time. While you record, A on
+Share Screen says so; press A again to stop the recording and share. The
+recording is saved, and is in Album. While it is being saved, the browser
+shows a card for a moment.
+
+**While you share.** Press B to go back to what you were doing: the share
+goes on. A mark in the top bar shows for as long as somebody watches, and a
+pop-up, over a game too, says when somebody comes or goes.
+Passwords, sign-in codes and what you type in ZyperOS are never shown: the
+other screen sees a card until they are gone. If ZyperOS
+cannot send whole pictures in time, it sends smaller ones and tells you. Share only on a
+Wi-Fi that you trust: the page and its code are not encrypted on their way, as
+with Wi-Fi File Transfer.
+
+**In a port.** The share goes on into the port and back out of it, with the
+same code. Viewers see all that a port shows, also what you type in it. A few ports
+cannot be shown: the other screen says so, and the picture is back when you leave
+the port.
+
+**To stop.** Open Share Screen again and press A. A share also stops by itself
+when the Wi-Fi goes away, when you open the card on a computer as a USB drive,
+and when the handheld restarts, goes dark on the charger or under MENU's lock,
+or is turned off. While somebody watches, it does not go dark by itself on the
+charger. Start it again when you are back.
+A share that nobody touches for an hour, on the handheld itself, ends by
+itself, unless a film or music plays in MP4.
+
+After 5 wrong codes the handheld shows a new one. If that happens three
+times, only the code a phone scans works until you stop and start again.
 
 ## Audio
 

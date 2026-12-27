@@ -300,6 +300,8 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 		 * game's speed and not its picture; over your PICO-8 where
 		 * portkeys draws it (u->port_hud) */
 		if (!u->port || u->port_hud) ids[n++] = GM_HUD;
+		/* What leaves the handheld comes after all that is on its own screen */
+		if (u->screenshare) ids[n++] = GM_SCREENSHARE;
 	} else if (t == GT_CONTROLS && !gm_ctltab(u)) {
 		/* Over a program whose buttons are its own: its read-only pages
 		 * (src/controls.c, src/portdoc.h), which a game's All Controls
@@ -370,7 +372,7 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 		S_GAMEMENU_PAK, S_PLAYER2_ROW, S_GAMEMENU_DISC, S_GAMEMENU_STRENGTH,
 		S_GAMEMENU_UNDO, S_GAMEMENU_HUD, S_SYSMENU_CORE_SETTINGS,
 		S_GAMEMENU_BORDER, S_GAMEMENU_BORDER_COLOR, S_CHEATS_ROW,
-		S_SCREEN_TITLE, S_LINK_ROW,
+		S_SCREEN_TITLE, S_LINK_ROW, S_SCREENSHARE_ROW,
 	};
 
 	menu_row full[GM_MAX_ROWS];
@@ -433,6 +435,8 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 	/* Quiet with no adapter in, and saying why (DESIGN.md 12) */
 	full[GM_LINK].value = u->link_quiet ? T(S_MENU_NEEDS_WIFI) : u->link_value;
 	full[GM_LINK].live = !u->link_quiet;
+	full[GM_SCREENSHARE].value = u->screenshare;
+	full[GM_SCREENSHARE].live = !u->screenshare_quiet;
 	if (u->discs > 1)
 		full[GM_DISC].value = gm_disc_value(u, b->disc, sizeof b->disc, u->disc_fits);
 	/* X quits from anywhere on the page (gm_x_row), and Quit says so */

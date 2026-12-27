@@ -189,10 +189,16 @@ libjpeg-turbo and libwebp under them), SQLite, libcurl (with zstd,
 BSD-3-Clause, under it) and OpenSSL for RetroAchievements and box art,
 FFmpeg (built without its GPL parts) for MP4's music, audiobooks and
 videos, with dav1d (BSD-2-Clause) for AV1 videos and libmodplug (Public
-Domain) under it, ALSA and glibc. One is inside a program of ZyperOS's: x264
-(GPL-2.0-or-later, by the x264 project,
+Domain) under it, ALSA and glibc. OpenSSL (Apache-2.0) and zlib (Zlib) serve
+Share Screen's two senders too, `zystream` and `zycast`. Two libraries are
+inside programs of ZyperOS's: x264 (GPL-2.0-or-later, by the x264 project,
 https://www.videolan.org/developers/x264.html), linked into `zyrec`, which
-encodes screen recordings with it. plastron's package list on the card,
+encodes screen recordings with it, and, on the handhelds that have them, into
+`zystream` and `zycast`, whose picture it makes; and Opus (BSD-3-Clause, by
+Xiph.Org, Skype Limited and others, https://opus-codec.org), linked into
+those two, whose sound it makes. x264's "or later" lets it
+be used under GPL-3.0, which is the license of the programs, and Opus's and
+OpenSSL's terms are compatible with GPL-3.0. plastron's package list on the card,
 `Licenses/plastron-packages.md`, gives their versions and licenses.
 plastron's own patches to SDL2 (the TrimUI Brick's and Smart Pro's pvrfb
 video driver, and fixes to its evdev input and KMSDRM output) are under
