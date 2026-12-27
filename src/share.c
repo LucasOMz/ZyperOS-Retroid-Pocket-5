@@ -448,17 +448,18 @@ int share_broadcasts(char out[][16], int max)
 static void udp_say(int s, const char *addr, int port, const char *word, const char *fmt, ...)
 {
 	struct sockaddr_in a;
-	char msg[512];
-	int n = snprintf(msg, sizeof msg, WORD "\t%s", word);
+	char msg[512], rest[512] = "";
 	va_list ap;
+	int n;
 
-	if (s < 0 || n < 0) return;
+	if (s < 0) return;
 	if (fmt) {
-		msg[n++] = '\t';
 		va_start(ap, fmt);
-		n += vsnprintf(msg + n, sizeof msg - (size_t)n, fmt, ap);
+		n = vsnprintf(rest, sizeof rest, fmt, ap);
 		va_end(ap);
+		if (n < 0 || (size_t)n >= sizeof rest) return;
 	}
+	n = snprintf(msg, sizeof msg, WORD "\t%s%s%s", word, fmt ? "\t" : "", rest);
 	if (n <= 0 || (size_t)n >= sizeof msg) return;
 	memset(&a, 0, sizeof a);
 	a.sin_family = AF_INET;

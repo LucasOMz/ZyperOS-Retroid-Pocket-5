@@ -49,6 +49,7 @@
 #include "shots_screen.h"
 #include "storage.h"            /* st_sum_*: the size of what goes */
 #include "taskhold.h"
+#include "textadd.h"
 #include "theme.h"
 #include "topbar.h"
 #include "tween.h"
@@ -1112,8 +1113,7 @@ static void place_text(const char *place, char *out, size_t on)
 		const char *next = strchr(slash + 1, '/');
 		int len = next ? (int)(next - slash - 1) : (int)strlen(slash + 1);
 
-		o += (size_t)snprintf(out + o, on - o, " / %.*s", len, slash + 1);
-		if (o >= on) break;
+		if (!text_addf(out, on, &o, " / %.*s", len, slash + 1)) break;
 		slash = next;
 	}
 }
