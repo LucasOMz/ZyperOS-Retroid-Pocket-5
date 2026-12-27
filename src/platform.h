@@ -540,7 +540,8 @@ bool plat_resident_set_stick(const char *mode);   /* shared: resident.c */
  * their ERRORs. The menu's own SAVE and LOAD are answered the same way, so a
  * callback acts on a path it asked for. The last two nobody asks for: the
  * game's own save (its .srm, the path) that the card did not take, in play
- * (Diatom tries it again) and as the game ended. NULL to stop. */
+ * (Diatom tries it again) and as the game ended, where the state the next
+ * start goes on from is one too. NULL to stop. */
 enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,

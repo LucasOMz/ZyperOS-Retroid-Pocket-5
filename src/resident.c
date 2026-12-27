@@ -1716,6 +1716,9 @@ static int diatom_wait(void)
 						d_on_quick(strstr(l, "\tended=1\t") ? PLAT_QUICK_SRM_LOST : PLAT_QUICK_SRM_FAILED, m + 5);
 					else if (strstr(l, "code=save_failed") && m)
 						d_on_quick(PLAT_QUICK_SAVE_FAILED, m + 5);
+					/* The state as the game ended: on the shelf, as its save */
+					else if (strstr(l, "\tcode=state_failed\t") && m)
+						d_on_quick(PLAT_QUICK_SRM_LOST, m + 5);
 					else if (strstr(l, "code=state_rejected") && m)
 						d_on_quick(PLAT_QUICK_LOAD_FAILED, m + 5);
 				}

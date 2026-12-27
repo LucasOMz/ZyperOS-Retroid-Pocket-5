@@ -134,6 +134,9 @@ static int             g_refused;
  * end for one it never took. Atomic, as g_refused is. */
 static bool            g_told;
 static int             g_failed;
+/* The last state asked for was built and the card did not take it
+ * (diatom_state_failed) */
+static bool            g_state_failed;
 
 static uint64_t now_us(void)
 {
@@ -1406,6 +1409,7 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	uint64_t t0;
 	bool     ok;
 
+	g_state_failed = false;
 	if (!path) return false;
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
 	t0 = now_us();
@@ -1416,6 +1420,7 @@ bool diatom_state_save(diatom_core *c, const char *path)
 		t.core = now_us() - t0;
 		ok = proc_write(c, path, work, &core_n, &t);
 		if (ok) log_proc_saved(path, core_n, &t);
+		g_state_failed = !ok;
 		return ok;
 	}
 	if (!(buf = state_build(c, &len, &core_n))) return false;
@@ -1426,8 +1431,11 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	t.card = now_us() - t0;
 	free(buf);
 	if (ok) log_saved(path, len, core_n, &t);
+	g_state_failed = !ok;
 	return ok;
 }
+
+bool diatom_state_failed(void) { return g_state_failed; }
 
 /* ============================================================================
  * DELETE THIS THE DAY LIBRETRO SYNCS ITS mGBA FORK.

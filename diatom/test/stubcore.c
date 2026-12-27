@@ -128,6 +128,9 @@
  * retro_run and retro_reset. On Linux that is what /proc/<pid>/comm says
  * (test/thname.py).
  *
+ * And a core that keeps no state, as ScummVM's: STUBCORE_NO_STATE=1 has it
+ * report a state of no bytes (test/endstate.py).
+ *
  * And a game's memory: STUBCORE_HEAP_MB=N has retro_load_game take N MB
  * from the process heap in small pieces (below malloc's mmap threshold, as a
  * core's many small buffers are), touch them, and put one small block after
@@ -923,7 +926,7 @@ static size_t state_pad(void)
 }
 static uint8_t pad_byte(size_t i) { return (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0; }
 
-size_t retro_serialize_size(void) { return sizeof frame + state_pad() + save_n; }
+size_t retro_serialize_size(void) { return getenv("STUBCORE_NO_STATE") ? 0 : sizeof frame + state_pad() + save_n; }
 bool retro_serialize(void *d, size_t n)
 {
 	size_t pad = state_pad(), i;

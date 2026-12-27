@@ -4483,7 +4483,8 @@ static void on_disk(const char *state, int disk, char side)
 	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(TOASTART_DISK, TOAST_PLAIN, head, body);
 }
 
-/* The game that ended left a save the card did not take: said on the shelf
+/* The game that ended left a save, its own or the state it goes on from,
+ * that the card did not take: said on the shelf
  * once it is up (launch_screen.c), taken there */
 static bool g_srm_lost;
 

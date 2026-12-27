@@ -258,12 +258,13 @@ static const char *const GAME_ANSWERS[] = {
 	"HOTKEY\tkey=shot\nSHOT\tpath=/tmp/Screenshots/SNES/Game 2026-11-20 21.40.05.png\n"
 	"HOTKEY\tkey=shot\nPAUSED\n",
 	/* the game's own save, which the card did not take: in play, a state's
-	 * failure after it, and as a game ends; then MENU. RUNNING first, as a
+	 * failure after it, and as a game ends, with the state it leaves; then MENU. RUNNING first, as a
 	 * game says it: an ERROR before it is a game that did not start */
 	"RUNNING\n"
 	"ERROR\tcode=srm_failed\tended=0\tmsg=/tmp/Saves/GB/Game One.srm\n"
 	"ERROR\tcode=save_failed\tmsg=/tmp/Game One.2.state\n"
-	"ERROR\tcode=srm_failed\tended=1\tmsg=/tmp/Saves/GB/Game One.srm\nPAUSED\n",
+	"ERROR\tcode=srm_failed\tended=1\tmsg=/tmp/Saves/GB/Game One.srm\n"
+	"ERROR\tcode=state_failed\tmsg=/tmp/Game One.auto.state\nPAUSED\n",
 	/* each pause Diatom says what it is for (PAUSE_FOR below), one a RESUME */
 	"PAUSED\tfor=quit\n", "PAUSED\tfor=reset\n", "PAUSED\tfor=lock\n", "PAUSED\tfor=link\n",
 	"PAUSED\tfor=linklost\n", "PAUSED\tfor=abcdefghijklmno\trumble=1\n",
@@ -987,8 +988,8 @@ int main(int argc, char **argv)
 	plat_resident_on_quick(heard_quick);
 	CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED, "the game goes on, then MENU pauses it");
 	CHECK(!strcmp(quick_heard, "srm:/tmp/Saves/GB/Game One.srm state:/tmp/Game One.2.state "
-	                           "lost:/tmp/Saves/GB/Game One.srm"),
-	      "heard as it is in play and as the game ends, and apart from a state's");
+	                           "lost:/tmp/Saves/GB/Game One.srm lost:/tmp/Game One.auto.state"),
+	      "heard as it is in play and as the game ends, apart from a slot's, and the state it leaves");
 	if (!quick_heard[0]) printf("         heard nothing\n");
 	plat_resident_on_quick(NULL);
 	/* What a pause is for decides what the launcher opens over it

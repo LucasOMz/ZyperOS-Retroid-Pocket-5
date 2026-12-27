@@ -185,6 +185,14 @@ check-startpaused: all stub
 	@python3 test/startpaused.py $(BIN) $(STUB)
 .PHONY: check-startpaused
 
+# The state a game leaves as it ends (RUN exit_state=), on a card that takes
+# it and on one that does not: the one from before whole, with its own
+# picture, and ERROR code=state_failed before EXIT (test/endstate.py)
+check: check-endstate
+check-endstate: all stub
+	@python3 test/endstate.py $(BIN) $(STUB)
+.PHONY: check-endstate
+
 # Does a RetroAchievements address reach the byte it names? Offline, needs no
 # core and no ROM, and links only cheevos.c plus the vendored runtime - so it
 # belongs in `check` rather than beside the conformance suite. It is also the

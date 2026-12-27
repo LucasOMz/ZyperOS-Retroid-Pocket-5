@@ -3682,6 +3682,7 @@ static int run_session_inner(const diatom_session *sn)
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
 	bool     menu_armed = false, menu_chorded = false;
 	bool     state_late;        /* the state goes in after the warmup */
+	bool     state_lost = false;   /* the card did not take the state at the end */
 	long     fast_frames = 0, fast_unshown = 0;
 	double   fast_us = 0.0;        /* the wall clock's time in fast turns */
 	uint64_t fast_sound_t = 0;     /* when fast forward's silence was last pushed, 0 at 1x */
@@ -5157,10 +5158,13 @@ static int run_session_inner(const diatom_session *sn)
 	g_link_hold_stop = false;
 
 	/* Both paths, and in this order: the game's own save first, because losing
-	 * it is a defect, then the state, which is a convenience. */
+	 * it is a defect, then the state, which is a convenience. One the card
+	 * did not take is said too: the next start goes on from the state before,
+	 * or from none. */
 	diatom_save_shutdown();
 	save_report(true);
-	if (sn->state_exit && !left_in_boot) diatom_state_save(g_core, sn->state_exit);
+	if (sn->state_exit && !left_in_boot && !diatom_state_save(g_core, sn->state_exit)) state_lost = diatom_state_failed();
+	if (state_lost) diatom_proto_send("ERROR\tcode=state_failed\tmsg=%s", sn->state_exit);
 	/* A recording's file is whole, and said, before EXIT: the launcher
 	 * counts the card's pictures at that */
 	shot_kept(false);
@@ -5175,8 +5179,9 @@ static int run_session_inner(const diatom_session *sn)
 	/* The frame the player was looking at, for the launcher's card - written
 	 * with the exit state so a card that shows a preview always has a state
 	 * to resume, and announced before EXIT so it is on disk before the
-	 * launcher redraws. */
-	if (sn->preview && !left_in_boot && write_preview(sn->preview))
+	 * launcher redraws. A state the card did not take leaves the one before
+	 * it, and that one's picture with it. */
+	if (sn->preview && !left_in_boot && !state_lost && write_preview(sn->preview))
 		diatom_proto_send("PREVIEW\tpath=%s", sn->preview);
 	diatom_proto_send("WRITING\ton=0");
 
