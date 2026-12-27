@@ -1092,6 +1092,16 @@ glibc_kernel() {
 	[ -n "$v" ] || { echo 0; return; }
 	echo "$v" | awk -F. '{ print $1 * 1000 + $2 }'
 }
+# headers_row LIST DEFCONFIG: the 32-bit kernel headers in a board's package list
+# are the ones its 32-bit build has. release.sh holds the list to the build,
+# but only at the end of it
+headers_row() {
+	row=$(sed -n 's/^| linux-headers (32-bit) | \([0-9]*\.[0-9]*\)[0-9.]* |.*\/v\([0-9]*\)\.x |$/\1 \2/p' "$1")
+	v=$(glibc_kernel "$2")
+	[ "$row" = "$((v / 1000)).$((v % 1000)) $((v / 1000))" ] && return 0
+	echo "$1 has the 32-bit kernel headers as '${row:-none}' (version, folder), and $2 builds $((v / 1000)).$((v % 1000))"
+	return 1
+}
 for flavor in "$P"/board/*/*.flavor; do
 	frags=$(sed -n 's/^FRAGMENTS=//p' "$flavor")
 	dev=$(sed -n 's/^DEVICE=//p' "$flavor")
@@ -1111,6 +1121,7 @@ for flavor in "$P"/board/*/*.flavor; do
 		k=$(glibc_kernel "$P/configs/$defc")
 		[ "$w" -gt 0 ] && [ "$k" -gt 0 ] && [ "$w" -le "$k" ] ||
 			fail "$dev: $world's kernel headers ($w) are newer than its own system's ($k, $defc): its 32-bit programs could not read the clock"
+		out=$(headers_row "${flavor%/*}/third-party-packages.md" "$world") || fail "$dev: $out"
 	fi
 	if ! grep -Eq '^HAS_PORTS=1([[:space:]]|$)' "sd/$dev/device.sh" 2>/dev/null; then
 		[ -z "$has$hasg" ] && ok "$dev runs no ports (sd/$dev/device.sh): none" ||
@@ -1123,6 +1134,17 @@ for flavor in "$P"/board/*/*.flavor; do
 			fail "$dev's flavor ($flavor) must take $F32G and not $F32: no 32-bit build of its GPU driver exists, so its 32-bit ports find no loader and no OpenGL ES"
 	fi
 done
+# The Brick's list with the RK3326 handhelds' 32-bit headers: named
+sed 's#^| linux-headers (32-bit) | .*#| linux-headers (32-bit) | 6.19.14 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v6.x |#' \
+	"$P/board/brick/third-party-packages.md" > "$D.headers"
+if out=$(headers_row "$D.headers" "$C32G"); then
+	fail "a package list with other 32-bit kernel headers than the build's passes"
+else
+	case $out in
+	*"'6.19 6'"*"builds 4.9") ok "a package list with other 32-bit kernel headers than the build's: fails and names both" ;;
+	*) fail "a package list with other 32-bit kernel headers: $out" ;;
+	esac
+fi
 # And plastron's release check: a root with the armhf loader and every one
 # of them in /usr/lib32 passes and counts them; one gone fails and names
 # it; a root without the loader is not asked for them

@@ -87,7 +87,7 @@ the boot loader and the closed parts.
 | libzlib | 1.3.2 | Zlib | https://www.zlib.net |
 | libzlib (32-bit) | 1.3.2 | Zlib | https://www.zlib.net |
 | linux-headers | 5.15.147 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v5.x |
-| linux-headers (32-bit) | 6.19.14 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v6.x |
+| linux-headers (32-bit) | 4.9.337 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v4.x |
 | mali-g57 | r32p0-01eac1 | PROPRIETARY | Arm: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md) |
 | mpg123 | 1.33.4 | LGPL-2.1 | https://downloads.sourceforge.net/project/mpg123/mpg123/1.33.4 |
 | mpg123 (32-bit) | 1.33.4 | LGPL-2.1 | https://downloads.sourceforge.net/project/mpg123/mpg123/1.33.4 |
