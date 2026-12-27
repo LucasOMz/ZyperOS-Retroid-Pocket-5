@@ -5160,7 +5160,7 @@ build-native/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h s
 build-native/p2d-feed: tools/p2d-feed.c src/p2share.h
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
-	      -o $@ tools/p2d-feed.c
+	      -o $@ tools/p2d-feed.c -lm
 
 # p2d against a feed, over real sockets (tools/p2d-check.py): the page and
 # the captive redirect, frames only as fast as they are acked, the pad into

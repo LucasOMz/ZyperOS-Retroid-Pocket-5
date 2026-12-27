@@ -1272,6 +1272,9 @@ void diatom_on_audio_batch_store(const int16_t *data, size_t frames)
 	diatom_audio_note_input(data, frames);
 	if (g_audio_warmup) return;
 	rec_sound(data, frames);     /* the core's own, before the levels and the equalizer */
+	/* Player 2's copy of the sound (player2.h), the core's own as well, and
+	 * never a wait on anybody who listens */
+	p2_sound(data, frames);
 	diatom_audio_push(data, frames);
 }
 
@@ -3976,6 +3979,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * game resumed at power-on comes before the launcher draws. Capacity 0
 	 * when it will not open, which turns rate control off. */
 	audio_rate = sound_rate(&si, &av);
+	p2_sound_rate((unsigned)(audio_rate + 0.5));
 	if (audio_rate != av.timing.sample_rate)
 		printf("diatom: Super Game Boy timing: resampling from %.0f Hz, "
 		       "not the %.0f Hz announced\n", audio_rate, av.timing.sample_rate);

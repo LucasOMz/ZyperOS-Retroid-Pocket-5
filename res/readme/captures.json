@@ -1834,8 +1834,8 @@
         "page": "res/web/play/index.html",
         "frames": "p2d-feed --frames 60"
       },
-      "sha256": "75ab418910a42664249365aabb7bc1ad728d93b069c0ad6afb82c0a61eab2586",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "91e06b6080a8025b3bcd499fd7da6091b0b86c31ea5bf2a148e249f83600efdf",
+      "source_commit": "a9a8b58dc0c5401500c2ad0249cec4fd95062ca9"
     },
     {
       "file": "light/play-phone-side.png",
@@ -1848,8 +1848,8 @@
         "page": "res/web/play/index.html",
         "frames": "p2d-feed --frames 60"
       },
-      "sha256": "39aa6b1fffc67e4d5e4687bdb50a9fa6031a25aa6e21239835fe887438836be2",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "6cbe62859c1213007bde41212413861f8511963f3383242929c8c94aeff9d511",
+      "source_commit": "a9a8b58dc0c5401500c2ad0249cec4fd95062ca9"
     },
     {
       "file": "light/folders.png",

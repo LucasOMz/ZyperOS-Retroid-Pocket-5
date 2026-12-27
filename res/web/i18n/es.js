@@ -13,6 +13,8 @@ window.ZYPEROS_STRINGS = {
   "play.state.ended_sub": "Ya puedes cerrar esta página.",
   "play.pin_closed": "Demasiados PIN incorrectos. Pide al anfitrión que detenga el Jugador 2 y lo inicie de nuevo para tener un código nuevo.",
   "play.old_browser": "Este navegador es demasiado antiguo para mostrar el juego. Actualízalo o abre esta página en otro navegador.",
+  "play.sound": "Sonido",
+  "play.picture": "Imagen",
   "play.picture_off": "Sin imagen",
   "play.dpad": "Cruceta",
   "play.keys.show": "Teclas",

@@ -8411,7 +8411,7 @@ one, and a friend's page cannot follow it to a new one.
 (11.15): the same token block, Lexend from the card. The picture is the
 game's own, drawn as pixels, as large as its room takes it: whole device
 pixels unless that leaves it under 85% of the room, then the room itself.
-Held upright, the status and **Picture off** in a bar at the top, the
+Held upright, the status, **Sound** and **Picture** in a bar at the top, the
 picture right under it in an **ink** frame with the panel's lift, SELECT
 and START under the picture, out of the thumbs' way, and the pad low in
 the rest, where the thumbs rest: the d-pad left, B and A right on the
@@ -8498,7 +8498,7 @@ control's, comes on a finished tap, so on the lift. Nothing zooms the page
 (a double tap in iOS's sign-in sheet had zoomed it with no way back): the
 viewport's limits, which the sign-in sheet keeps and Safari drops;
 `touch-action: none` on every element; and play.js's noZoom, which cancels
-Safari's gesture events, a double tap's second tap (never on Picture off)
+Safari's gesture events, a double tap's second tap (never on a switch)
 and two fingers moving with one of them over the pad, and where the limits
 hold undoes a zoom that came anyway by putting them again. On its side,
 and on a computer, the picture takes the whole height between the pad's
@@ -8532,17 +8532,27 @@ that has the page open twice (the camera's own browser, then Safari) plays
 on the one it shows: the one it put to sleep gives up its place after a
 second.
 
-**Picture off** moves nothing: the picture's ink frame stays where it is,
+**Sound** and **Picture** are two switches at the bar's right, both on from
+the start *(my pick, 2026-12-24)*. A browser gives no sound before a touch,
+so Sound starts with the friend's first one, wherever it is; the phone keeps
+the switch as it was left (Picture is on again each time). Sound is there
+only when the handheld says that it sends it. Each piece of it is played
+where the last one ends, 60 ms behind what came, and never more than 0.3 s:
+two people beside one handheld hear both, and the guide says to switch one
+off. On a phone 400 px wide or less the words in the bar are 13 px, so the
+player's name stays whole beside both switches in every language.
+
+**Picture** off moves nothing: the picture's ink frame stays where it is,
 and Zyper falls asleep in it, as in Try It and on the clock: he lies down
 (**move**), his head goes down onto his paws over **zyper-doze** (out), his
 eyes shut at 60% of it, and at its end he curls up (10.1's curled sleep: a
 breath over **zyper-sleep**, his three z's over **zyper-z**, where the
 launcher has them). He is drawn in the picture's own pixels, so he is pixel
-art at the game's size, with the switch's name under him. With Reduce
+art at the game's size, with "Picture off" under him. With Reduce
 Motion he is curled up at once and lies still, a z in each lane. *(2026-12-24: the picture's place is never empty, and the pad never
 jumps under a thumb.)*
 
-Picture off switched off, or the tab shown again, the picture is back at
+Picture switched on, or the tab shown again, the picture is back at
 once: the page asks for a KEY (`'K'`, below) rather than wait for the next.
 A page left for another (Back, a link) closes its socket as it goes, so its
 place is free at once, and one that Back brings back from the browser's
@@ -8567,8 +8577,9 @@ handheld's language. The page is light or dark by the friend's own phone
 - **Diatom** (diatom/src/player2.c), on `SETPLAYER2 on=1` from the launcher
   while the game runs, makes the share, one file in /tmp mapped by both
   sides (src/p2share.h): three frame slots, each seqlocked, which it fills
-  after every frame it draws as XRGB8888, and a pad word for each guest's
-  port, which it reads once a frame. A frame copy and a word read, no
+  after every frame it draws as XRGB8888; a ring of the game's sound
+  (16-bit mono, a third of a second, written over whoever reads); and a pad
+  word for each guest's port, which it reads once a frame. A frame copy and a word read, no
   syscall and no lock: nothing on the game's thread waits for a guest. Off
   for every game until asked, and gone, the file removed, however the game
   ends. Off, nothing of it runs: a game without Player 2 polls and reads
@@ -8642,7 +8653,8 @@ handheld's language. The page is light or dark by the friend's own phone
   waits 30 s) or `{"state":"closed"}` (no PIN taken for this code), each
   closed.
 - *From the page*, binary only: `'A'` and a frame's number once that frame
-  is drawn (or skipped, with Picture off or the tab hidden), `'P'` and the
+  is drawn (or skipped, with Picture off or the tab hidden), `'U'` and 1 or 0
+  for the game's sound or no more of it (`src/p2d/sound.h`), `'P'` and the
   RetroPad bits held, on every change and every 100 ms while any is held,
   and `'K'` alone, one byte: a KEY next, from a page that drew nothing for
   a while and has no frame to add a delta to, sent as it draws again (and
