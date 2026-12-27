@@ -3,7 +3,7 @@
  * (src/sizetext.h), the rule alone: the unit steps up at 1000 of the one
  * under it, kilobytes are rounded up, megabytes to the nearest, gigabytes
  * and terabytes have one decimal; and a card's size as it is sold
- * (sizetext_sold), whole terabytes from a terabyte on. src/sys_menu.c's sys_menu_bytes puts the
+ * (sizetext_card), a tenth only where there is one. src/sys_menu.c's sys_menu_bytes puts the
  * language's words round it, and make check-sdk holds the app SDK's
  * zy_size_text to the same answers. */
 #include "../src/sizetext.h"
@@ -31,7 +31,7 @@ static void sold(unsigned long long bytes, enum sizetext_unit unit, const char *
 {
 	static const char *const UNIT[] = { "KB", "MB", "GB", "TB" };
 	char got[32];
-	const enum sizetext_unit u = sizetext_sold(bytes, got, sizeof got);
+	const enum sizetext_unit u = sizetext_card(bytes, got, sizeof got);
 
 	if (u == unit && strcmp(got, num) == 0) {
 		printf("  ok   a card sold as %llu bytes: %s %s\n", bytes, got, UNIT[u]);
@@ -57,7 +57,10 @@ int main(void)
 	is(1000000000, SIZETEXT_GB, "1.0");
 	is(1440000000, SIZETEXT_GB, "1.4");
 	is(127900000000ull, SIZETEXT_GB, "127.9");
-	is(999999999999ull, SIZETEXT_GB, "1000.0");
+	is(999949999999ull, SIZETEXT_GB, "999.9");
+	/* Where a tenth would read 1000.0 GB it is a terabyte */
+	is(999950000000ull, SIZETEXT_TB, "1.0");
+	is(999999999999ull, SIZETEXT_TB, "1.0");
 	/* From a terabyte on: a card of 1 TB and one of 2 TB, as their free
 	 * room read "1000.2 GB" and "1958.5 GB" */
 	is(1000000000000ull, SIZETEXT_TB, "1.0");
@@ -74,6 +77,8 @@ int main(void)
 	sold(1500000000000ull, SIZETEXT_TB, "1.5");
 	sold(2000000000000ull, SIZETEXT_TB, "2");
 	sold(4000000000000ull, SIZETEXT_TB, "4");
+	sold(7400000000ull, SIZETEXT_GB, "7.4");
+	sold(212000000ull, SIZETEXT_MB, "212");
 	printf("sizetext: %d failed\n", fails);
 	return fails ? 1 : 0;
 }

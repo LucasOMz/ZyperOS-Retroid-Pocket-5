@@ -12,14 +12,16 @@
  *                        "2.0 TB free" where it was "1958.5 GB"
  *
  * A unit is 1000 of the one under it, as a card's size is printed on it,
- * and a size steps up at 1000 of its unit: the same step at each. The
- * words are the caller's (sysmenu.size_kb, _mb, _gb and _tb, and
+ * and a size steps up at 1000 of its unit; the step to terabytes is where
+ * the tenth would read 1000.0 GB, so three digits at most stand before the
+ * point. The words are the caller's (sysmenu.size_kb, _mb, _gb and _tb, and
  * menu.decimal_point for the mark: src/sys_menu.c's sys_menu_bytes). */
 #ifndef ZYPEROS_SIZETEXT_H
 #define ZYPEROS_SIZETEXT_H
 
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 enum sizetext_unit { SIZETEXT_KB, SIZETEXT_MB, SIZETEXT_GB, SIZETEXT_TB };
 
@@ -36,7 +38,7 @@ static inline enum sizetext_unit sizetext(unsigned long long bytes, char *num, s
 		snprintf(num, n, "%llu", (bytes + 500000) / 1000000);
 		return SIZETEXT_MB;
 	}
-	if (bytes < 1000ull * 1000 * 1000 * 1000) {
+	if (bytes < 999950ull * 1000 * 1000) {
 		snprintf(num, n, "%.1f", (double)bytes / 1e9);
 		return SIZETEXT_GB;
 	}
@@ -44,23 +46,15 @@ static inline enum sizetext_unit sizetext(unsigned long long bytes, char *num, s
 	return SIZETEXT_TB;
 }
 
-/* A card's size as it is sold (src/storage.h's st_nominal), which Storage
- * heads its page with: whole gigabytes under a terabyte, then terabytes,
- * whole where the card's are ("2 TB", never "2000 GB") and with one decimal
- * where they are not ("1.5 TB"). Returns the unit, gigabytes or terabytes. */
-static inline enum sizetext_unit sizetext_sold(unsigned long long sold, char *num, size_t n)
+/* A card's whole size, as Storage heads its page with it: the same size, with
+ * a tenth only where there is one ("128 GB", "2 TB", "1.5 TB") */
+static inline enum sizetext_unit sizetext_card(unsigned long long bytes, char *num, size_t n)
 {
-	const unsigned long long gb = sold / 1000000000ull;
-	unsigned long long tenths;
+	const enum sizetext_unit unit = sizetext(bytes, num, n);
+	char *dot = strchr(num, '.');
 
-	if (gb < 1000) {
-		snprintf(num, n, "%llu", gb);
-		return SIZETEXT_GB;
-	}
-	tenths = (gb + 50) / 100;
-	if (tenths % 10 == 0) snprintf(num, n, "%llu", tenths / 10);
-	else snprintf(num, n, "%llu.%llu", tenths / 10, tenths % 10);
-	return SIZETEXT_TB;
+	if (dot && !strcmp(dot, ".0")) *dot = '\0';
+	return unit;
 }
 
 #endif

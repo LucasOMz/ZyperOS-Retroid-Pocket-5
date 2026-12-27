@@ -364,7 +364,7 @@ def main():
             dw.write_whole(state, mounted(113, c2))
             check(dw.until(lambda: not w.to('down', 'Repair', 'Second Card', most=12), 20), 'written again: no Repair row')
         else:
-            print('no read-only filesystem on this computer, so a card the kernel made read-only is not walked')
+            print('skipped: a card the kernel made read-only, no filesystem of this computer is read-only')
 
         print('a card whose mount the kernel refused, its exFAT known: Repair at its foot:')
 
@@ -503,13 +503,13 @@ def main():
         check(rows == ['Page Turner', 'Block Drop', 'Dice Tray', 'Other Files'],
               f'the apps largest first, then Other Files: never the link, the long name, a dot folder ({rows})')
         check(w.to('down', 'Dice Tray', 'Apps') and w.state().get('cursor') == 2, 'down to the third app, Dice Tray')
-        check(w.step('x', 'Apps', 'Dice Tray', lambda: w.state().get('cursor') == 1),
-              f'X, A to Z: the cursor goes with its app ({w.state().get("cursor")}, {w.state().get("focus")})')
-        w.press('x')            # Last Played, and two answers so the loop has acted on it (Walk.rows)
+        check(w.step('y', 'Apps', 'Dice Tray', lambda: w.state().get('cursor') == 1),
+              f'Y, A to Z: the cursor goes with its app ({w.state().get("cursor")}, {w.state().get("focus")})')
+        w.press('y')            # Last Played, and two answers so the loop has acted on it (Walk.rows)
         w.state()
         w.state()
-        check(w.step('x', 'Apps', 'Dice Tray', lambda: w.state().get('cursor') == 2),
-              f'X twice, by size again: still on it ({w.state().get("cursor")}, {w.state().get("focus")})')
+        check(w.step('y', 'Apps', 'Dice Tray', lambda: w.state().get('cursor') == 2),
+              f'Y twice, by size again: still on it ({w.state().get("cursor")}, {w.state().get("focus")})')
         check(w.to('up', 'Block Drop', 'Apps'), 'up to Block Drop')
         before = tree(card)
         check(w.step('a', 'Remove App', 'Cancel'), 'A: Remove App\'s question, on Cancel')

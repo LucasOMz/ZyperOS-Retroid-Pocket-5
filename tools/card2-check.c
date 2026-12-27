@@ -68,6 +68,7 @@ static int f_mount_eio(void *c, const cs_part *p) { (void)c; (void)p; return EIO
 static int f_umount(void *c, bool d) { (void)c; (void)d; return 16; }
 static int f_umount_ok(void *c, bool d) { (void)c; (void)d; return 0; }
 static int f_repair(void *c, const cs_part *p) { (void)c; (void)p; return 8; }
+static bool f_changed(void *c) { (void)c; return false; }
 static void f_write(void *c, const char *t) { (void)c; snprintf(g_text, sizeof g_text, "%s", t); }
 static long f_now(void *c) { (void)c; return 0; }
 static void f_log(void *c, const char *l) { (void)c; (void)l; }
@@ -104,11 +105,11 @@ static const char *read_only_here(void)
 
 int main(void)
 {
-	static const cs_ops ops = { .find = f_find, .check_start = f_start, .repair_start = f_start, .check_stop = f_stop,
+	static const cs_ops ops = { .find = f_find, .check_start = f_start, .repair_start = f_start, .repair_changed = f_changed, .check_stop = f_stop,
 		.mount = f_mount, .umount = f_umount, .write = f_write, .now_ms = f_now, .log = f_log };
-	static const cs_ops ops2 = { .find = f_find, .check_start = f_start, .repair_start = f_repair, .check_stop = f_stop,
+	static const cs_ops ops2 = { .find = f_find, .check_start = f_start, .repair_start = f_repair, .repair_changed = f_changed, .check_stop = f_stop,
 		.mount = f_mount, .umount = f_umount_ok, .write = f_write, .now_ms = f_now, .log = f_log };
-	static const cs_ops ops3 = { .find = f_find, .check_start = f_start, .repair_start = f_repair, .check_stop = f_stop,
+	static const cs_ops ops3 = { .find = f_find, .check_start = f_start, .repair_start = f_repair, .repair_changed = f_changed, .check_stop = f_stop,
 		.mount = f_mount_eio, .umount = f_umount_ok, .write = f_write, .now_ms = f_now, .log = f_log };
 	char p[512], q[512], got[512];
 	card2_state st;

@@ -3822,7 +3822,8 @@ static void card_changes(const char *facts_dir, const char *scratch)
 
 				while (zy_moved(app, was, is) && filled < 200) filled++;
 				waited = SDL_GetTicks() - t0;
-				ok = filled > 4 && filled < 200 && strstr(zy_error(), "did not take the move");
+				/* how many fit is the computer's pipe: 32 on Linux, 4 on a Mac */
+				ok = filled >= 4 && filled < 200 && strstr(zy_error(), "did not take the move");
 				/* The pipe stays full: 100 more calls wait for nothing, since
 				 * the run's list is void from the first one that failed */
 				t0 = SDL_GetTicks();
@@ -5181,7 +5182,8 @@ static void sizes_and_picker(const char *facts_dir, const char *scratch)
 		{ 212000, "212 KB", "212 Ko" }, { 999999, "1000 KB", "1000 Ko" }, { 1000000, "1 MB", "1 Mo" },
 		{ 1499999, "1 MB", "1 Mo" }, { 1500000, "2 MB", "2 Mo" }, { 36900000, "37 MB", "37 Mo" },
 		{ 999999999, "1000 MB", "1000 Mo" }, { 1000000000, "1.0 GB", "1,0 Go" }, { 1440000000, "1.4 GB", "1,4 Go" },
-		{ 127900000000ull, "127.9 GB", "127,9 Go" }, { 999999999999ull, "1000.0 GB", "1000,0 Go" },
+		{ 127900000000ull, "127.9 GB", "127,9 Go" }, { 999949999999ull, "999.9 GB", "999,9 Go" },
+		{ 999950000000ull, "1.0 TB", "1,0 To" }, { 999999999999ull, "1.0 TB", "1,0 To" },
 		{ 1000000000000ull, "1.0 TB", "1,0 To" }, { 1958505086976ull, "2.0 TB", "2,0 To" },
 	};
 	char out[40], small[4], data[700];
