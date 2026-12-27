@@ -5,18 +5,29 @@
 # which also plays Beehive packs (.hive) and changes discs from an .m3u. The
 # other Beehive cores are built by mk/build-small-cores.sh; this one has its
 # own script for the reason the stock YabaSanshiro has: it is built for
-# OpenGL ES 3 in mk/flycast2021.Dockerfile, with ZyperOS's four YabaSanshiro
+# OpenGL ES 3 in mk/flycast2021.Dockerfile, with ZyperOS's five YabaSanshiro
 # patches, which apply to it as to 39535a6. Built and checked as
 # mk/build-yabasanshiro.sh builds and checks the stock core (that script says
 # what each patch is for). The fork's own tests check its pack reader.
 #
 # Usage: mk/build-yabasanshiro-beehive.sh [work dir]
+#        mk/build-yabasanshiro-beehive.sh --missing [work dir]
+# --missing builds it only when the vendor folder lacks it, Docker never
+# started otherwise: mk/build-small-cores.sh --missing runs it, so every card
+# build gets it with no step of its own. It goes into ZYPEROS_VENDOR's cores/
+# when it is set, else vendor/ beside this script.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+VENDOR=${ZYPEROS_VENDOR:-$ROOT/vendor}
+MISSING=
+if [ "${1:-}" = --missing ]; then MISSING=1; shift; fi
 SRC=${1:-/tmp/zyperos-yabasanshiro-beehive}
 PIN=1431a8035386dc34a2fa9b8e9002d25c60b18f9b   # moroboshi69/yabasanshiro-beehive: libretro/yabause 39535a6, .hive, .m3u, its name
 TAR_SHA=f44477a929c5393e8385c1d2c94f8e59587c287d3a25e8ff847c06176f0c1b52
-SHA=9cfbb2aa68f173b628fc320eab342288b10654ec75a50e7476791847a8eff6c2
+SHA=79bf68b21a50eb72b5dc91ede5d6fd30456a2562a319cd18396c0240f979d8a4
+
+if [ -n "$MISSING" ] && [ -f "$VENDOR/cores/yabasanshiro_beehive_libretro.so" ]; then exit 0; fi
+[ -z "$MISSING" ] || echo "build-yabasanshiro-beehive: $VENDOR/cores lacks yabasanshiro_beehive; building it now"
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -29,9 +40,9 @@ GOT=$(shasum -a 256 "$TAR" | cut -d' ' -f1)
 [ "$GOT" = "$TAR_SHA" ] || { echo "!! source sha256 $GOT, expected $TAR_SHA" >&2; exit 1; }
 rm -rf "$SRC/yabasanshiro-beehive-$PIN"
 tar -xzf "$TAR" -C "$SRC"
-# ZyperOS's four YabaSanshiro patches, as mk/build-yabasanshiro.sh applies
+# ZyperOS's five YabaSanshiro patches, as mk/build-yabasanshiro.sh applies
 # them (it says why each): the unload, fast forward's frame skip, the atlas in
-# the CPU's memory, a CHD's files closed. patch, not git apply: git apply in a
+# the CPU's memory, a CHD's files closed, its track table whole. patch, not git apply: git apply in a
 # work dir inside a repository skips what is outside its folder and says
 # nothing.
 patch -d "$SRC/yabasanshiro-beehive-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-unload.patch"
@@ -46,6 +57,9 @@ grep -q "Fail to grow the atlas" "$SRC/yabasanshiro-beehive-$PIN/yabause/src/ygl
 patch -d "$SRC/yabasanshiro-beehive-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-chd-close.patch"
 grep -q "CloseCHD();" "$SRC/yabasanshiro-beehive-$PIN/yabause/src/cd-libretro.c" \
   || { echo "!! yabasanshiro-chd-close.patch did not apply" >&2; exit 1; }
+patch -d "$SRC/yabasanshiro-beehive-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-chd-tracks.patch"
+grep -q "(num_tracks + 1) \* sizeof(track_info_struct)" "$SRC/yabasanshiro-beehive-$PIN/yabause/src/cd-libretro.c" \
+  || { echo "!! yabasanshiro-chd-tracks.patch did not apply" >&2; exit 1; }
 
 # The source goes in read-only and is built in a copy inside the container,
 # and only the core comes out, to $SRC/out. Built where it was mounted, the
@@ -55,14 +69,21 @@ grep -q "CloseCHD();" "$SRC/yabasanshiro-beehive-$PIN/yabause/src/cd-libretro.c"
 # although plain writes work. The copy builds the same core, byte for byte.
 rm -rf "$SRC/out"
 mkdir -p "$SRC/out"
+# The commit goes into the core's version ("v3.4.2 1431a80"), as in the other
+# Beehive cores'. The Makefile asks git for it and says nothing without a
+# repository, which a source archive is not: every build was "v3.4.2", and
+# Diatom, which refuses a state another version wrote, could not tell a state
+# of an older build after an update of this core.
+VER=$(printf %.7s "$PIN")
 # The CD reader is checked after the build, against the same patched tree:
 # mk/yabasanshiro-chd-check.c built with it alone (cd-libretro.c, libchdr and
 # the libretro-common files they read with), loading a CHD and putting it
 # down three times, as a resident Diatom plays three games; it fails when a
 # game leaves a file open. The disc is check-rahash's one-track CD.
-docker run --rm --platform linux/arm64 -v "$SRC/yabasanshiro-beehive-$PIN:/src:ro" -v "$SRC/out:/out" \
+docker run --rm --platform linux/arm64 -e VER="$VER" -v "$SRC/yabasanshiro-beehive-$PIN:/src:ro" -v "$SRC/out:/out" \
 	-v "$ROOT/mk/yabasanshiro-chd-check.c:/chd-check.c:ro" \
 	-v "$ROOT/tools/fixtures/rahash/ps1-cd.chd:/disc.chd:ro" \
+	-v "$ROOT/tools/fixtures/chd-tracks/three-tracks.chd:/tracks.chd:ro" \
 	zyperos-flycast2021 bash -c '
 set -e
 cp -a /src /build
@@ -70,7 +91,7 @@ cd /build/yabause/src/libretro
 sed -i "s/-O[23]/-Ofast -ffast-math/" Makefile
 export CFLAGS="-flto -fipa-pta -mno-outline-atomics"
 export CXXFLAGS="$CFLAGS" LDFLAGS="-flto -fipa-pta"
-make -j6 platform=arm64_cortex_a53_gles3 > build.log 2>&1 || { tail -30 build.log >&2; exit 1; }
+make -j6 platform=arm64_cortex_a53_gles3 "GIT_VERSION=\" $VER\"" > build.log 2>&1 || { tail -30 build.log >&2; exit 1; }
 so=yabasanshiro_beehive_libretro.so
 strip --strip-unneeded $so
 [ "$(nm -D -u $so | grep -v " w " | grep -v "@" | grep -vc " e\{0,1\}gl[A-Z]")" = 0 ] \
@@ -92,7 +113,7 @@ gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL
   -DHAVE_SYS_TIME_H=1 -DHAVE_LROUND -DPACKAGE_VERSION=\"1.3.3\" -DHAVE_C99_VARIADIC_MACROS=1 -DARCH_IS_LINUX=1 \
   -DZSTD_DISABLE_ASM \
   -I. -Ilibretro -I$L/include -I$C/include -I$M/include -I$F/include -I$F/src/include -I$Z -I$B -I$ZS \
-  -o /tmp/chd-check /chd-check.c cd-libretro.c junzip.c $HIVE \
+  -Wl,--wrap=malloc -o /tmp/chd-check /chd-check.c cd-libretro.c junzip.c $HIVE \
   $L/compat/compat_posix_string.c $L/compat/compat_strl.c $L/compat/fopen_utf8.c $L/encodings/encoding_utf.c \
   $L/file/file_path.c $L/compat/compat_strcasestr.c $L/vfs/vfs_implementation.c $L/streams/file_stream.c \
   $L/streams/file_stream_transforms.c \
@@ -101,9 +122,10 @@ gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL
   $F/src/memory.c $F/src/lpc.c $F/src/cpu.c $F/src/md5.c $F/src/fixed.c \
   $M/src/LzmaEnc.c $M/src/LzFind.c $M/src/LzmaDec.c \
   $Z/adler32.c $Z/crc32.c $Z/inffast.c $Z/inflate.c $Z/inftrees.c $Z/zutil.c -lm
-/tmp/chd-check /disc.chd || { echo "!! a CHD game leaves its files open" >&2; exit 1; }
+/tmp/chd-check /disc.chd 96 96 /tracks.chd 86 29 || { echo "!! the CD reader does not do what mk/yabasanshiro-chd-check.c says" >&2; exit 1; }
 '
 SO="$SRC/out/yabasanshiro_beehive_libretro.so"
+grep -aqF "v3.4.2 $VER" "$SO" || { echo "!! the core's version does not name its commit $VER" >&2; exit 1; }
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! yabasanshiro_beehive sha256 $GOT, expected $SHA" >&2
@@ -111,9 +133,9 @@ if [ "$GOT" != "$SHA" ]; then
 	echo "  update SHA here." >&2
 	exit 1
 fi
-mkdir -p "$ROOT/vendor/cores"
-cp "$SO" "$ROOT/vendor/cores/yabasanshiro_beehive_libretro.so"
+mkdir -p "$VENDOR/cores"
+cp "$SO" "$VENDOR/cores/yabasanshiro_beehive_libretro.so"
 echo "  built  yabasanshiro_beehive ($PIN)"
 echo "  sha256 $GOT"
 # Which patch is in it, for mk/payload.sh to hold it to (mk/core-stamp.sh)
-sh "$ROOT/mk/core-stamp.sh" write yabasanshiro_beehive
+sh "$ROOT/mk/core-stamp.sh" write yabasanshiro_beehive "$VENDOR"

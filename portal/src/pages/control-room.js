@@ -21,6 +21,8 @@ import { page, notFound } from "./layout.js";
 import { px, station as art } from "./pixel.js";
 import { READS, midnight } from "../reads.js";
 import { lane, laneWords, notYet, newPosts, drawnPosts } from "./for-you.js";
+import { appQueue } from "./apps.js";
+import { appsOn, flaggedCount } from "../apps.js";
 import { waitsForYou } from "../for-you.js";
 import { postDetails } from "../maint.js";
 import { inboxSeen } from "../discord.js";
@@ -543,10 +545,12 @@ export async function controlRoomPage(req, env, url) {
   // page that reads itself again is nobody who came to look
   if (!req.headers.has("x-zb-live")) await inboxSeen(env);
   // The exact count, for this page and for the next ones of this person
-  const waiting = await keepWaits(env, p, waitsForYou(room.forYou).length, room.now);
+  const rows = await keepWaits(env, p, waitsForYou(room.forYou).length, room.now);
+  // The apps to decide, with their own rows under the lane's (src/pages/apps.js)
+  const flagged = appsOn(env) ? await flaggedCount(env.DB) : 0, waiting = rows + flagged;
   const asked = url.searchParams.get("open"), open = STATION_IDS.includes(asked) ? asked : "";
   const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, waiting, body: html`<div class="cr" id="cr" data-stamp="${mark}"${room.reads.mode ? html` data-until="${midnight(room.now)}"` : ""}><h1 class="sr">${tr("Control Room")}</h1>
-${lane(room, p.id, row)}
+${lane(room, p.id, row, flagged > 0)}${await appQueue(env, p)}
 <div class="notice paused" data-paused role="status"${room.reads.mode ? "" : raw(" hidden")}>${px("warn")}<div>${tr("Live updates are paused until {time}, to save the database's reads. Open the page again to see what is new.", { time: timeTag(midnight(room.now)) })}</div></div>
 ${strip(room)}${deck(room, open)}<div class="sheets">${room.stations.map(s => sheet(s, room, open))}</div>
 <div class="crgrid">${alarmsPanel(room)}${machinesPanel(room, p.id)}${logPanel(room)}</div>

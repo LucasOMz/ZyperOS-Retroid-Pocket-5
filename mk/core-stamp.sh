@@ -50,6 +50,8 @@ flycast2021 flycast2021- build-flycast2021.sh
 freej2me_plus freej2me-plus- build-freej2me.sh
 gambatte gambatte- build-small-cores.sh
 genesis_plus_gx genesis_plus_gx- build-small-cores.sh
+genesis_plus_gx_beehive genesis_plus_gx_beehive- build-small-cores.sh
+mednafen_supergrafx_beehive mednafen_supergrafx_beehive- build-small-cores.sh
 mednafen_vb mednafen_vb- build-small-cores.sh
 mupen64plus_next mupen64plus-next- build-mupen64plus-next.sh
 parallel_n64 parallel-n64- build-parallel-n64.sh
@@ -135,6 +137,10 @@ unclaimed() {
 		[ -f "$p" ] || continue
 		b=${p##*/}
 		claimed=
+		# The packer's: no core, so no stamp. mk/build-beehive.sh pins the
+		# patched build's sha256, and its --missing, which every card build
+		# runs, builds it again when the vendor folder has another
+		case $b in beehive-*) claimed=1 ;; esac
 		for pre in $(echo "$CORES" | awk '{ print $2 }') $(echo "$SHARED" | awk '{ print $1 }'); do
 			case $b in "$pre"*) claimed=1 ;; esac
 		done

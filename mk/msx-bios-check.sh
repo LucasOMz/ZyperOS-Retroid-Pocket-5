@@ -24,7 +24,14 @@ import runpy, pathlib
 print(runpy.run_path("tools/merge-train.py")["ubuntu_image"](pathlib.Path(".")))' | tail -n 1)
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/msx-bios-check.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 mkdir -p "$W/card/ZyperOS" "$W/card/Bios" "$W/card/shared" "$W/empty" "$W/games"
 cp -R "$VENDOR/bluemsx" "$W/card/ZyperOS/bluemsx"
 cp "$VENDOR/cores/bluemsx_libretro.so" "$W/core.so"
@@ -39,3 +46,4 @@ docker run --rm --network none --platform linux/arm64 -v "$ROOT:/src:ro" -v "$W:
 gcc -std=gnu11 -O1 -Wall -Wextra -Werror -D_GNU_SOURCE -I/src/diatom/src \
 	-o /w/check /src/tools/msx-bios-check.c -ldl &&
 /w/check /w/core.so /w/empty /w/card/Bios /w/games'
+DONE=1

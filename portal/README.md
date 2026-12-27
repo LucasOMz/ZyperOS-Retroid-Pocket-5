@@ -343,7 +343,7 @@ How one version of an app goes, with the setting on:
    maintainer approves again. The catalog builds again, signs
    and publishes; the entry gets its `board` line at the merge. The item
    says In the store only when the catalog's publish run ended well.
-6. **A maintainer's row** on To review for each flagged app, with ZyperBot's
+6. **A maintainer's row** in the Control Room for each flagged app, with ZyperBot's
    line and the reasons: Approve (the same questions to GitHub, then green at
    once, and the merge), Refuse with a reason (red, with the reason as the
    status's line and a comment on the item), or, for what people left on
@@ -411,7 +411,7 @@ clock that ran for the first one stops. A maintainer's Set aside starts it
 again; the same pull requests at that commit are flagged once. An app is
 marked only when one of them is the version being decided for it, or when
 it has none: pull requests that copy each other's commit beside an app's
-own version are held on their own rows, shown on To review, and do not
+own version are held on their own rows, shown in the Control Room, and do not
 touch that app's state or its clock.
 
 **One step at a time.** The merge of what was approved, a stop, a leave and

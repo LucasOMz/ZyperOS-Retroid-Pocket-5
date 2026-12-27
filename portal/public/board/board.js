@@ -676,7 +676,7 @@
     "not-catalog": T("Not done: GitHub did not answer, or did not take the change. Try again."), "not-checks": T("Not approved: its checks are not green for this commit now, or its pull request changed."),
     "not-busy": T("Another step on this app is running, or it is being merged. Try again."),
     "not-older": T("That build is older than the one in the store, which would keep running. Tick the box to stop only older builds."), "not-lower": T("It is stopped at a higher build already. Only Undo lowers a stop."),
-    "app-stopped-older": T("Stopped up to that build. The build in the store keeps running."), "not-merged": T("Approved. GitHub did not merge its pull request: it waits on To review."),
+    "app-stopped-older": T("Stopped up to that build. The build in the store keeps running."), "not-merged": T("Approved. GitHub did not merge its pull request: it waits in the Control Room."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
     "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),

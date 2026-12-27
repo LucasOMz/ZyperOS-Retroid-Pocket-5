@@ -337,8 +337,6 @@ const board = {
       person = await currentPerson(req, env);
       // The owner's tips to check, which have a place and a count of their own
       if (tips.isOwner(person, env)) tipsToCheck = await tips.tipsWaiting(env);
-      // and the apps a maintainer decides (src/apps.js)
-      if (person && person.roles.has("maint") && apps.appsOn(env)) waiting += await apps.flaggedCount(env.DB);
       // A signed-in person reads the Board in their own language on every
       // browser: the switch's pick here changes it, and one with none yet
       // keeps the language this browser asked for
@@ -351,7 +349,10 @@ const board = {
       // The rows of For you that wait for this maintainer, for the bar's Control
       // Room: the lane's own, a minute old at most (waitsNow). A change is
       // answered with the way to a page, so nothing is counted for it
-      if (person && person.roles.has("maint") && !NO_COUNT.test(url.pathname) && req.headers.get("x-zb-async") !== "1") waiting = change ? await keptWaits(env, person, began) ?? 0 : await waitsNow(env, person, began);
+      const counts = person && person.roles.has("maint") && !NO_COUNT.test(url.pathname) && req.headers.get("x-zb-async") !== "1";
+      if (counts) waiting = change ? await keptWaits(env, person, began) ?? 0 : await waitsNow(env, person, began);
+      // And the apps a maintainer decides (src/apps.js)
+      if (counts && apps.appsOn(env)) waiting += await apps.flaggedCount(env.DB);
     } catch (e) {
       // Nobody known because the database refuses is not somebody signed out
       if (!person && dbRefused(e)) throw e;
