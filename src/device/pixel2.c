@@ -397,6 +397,10 @@ extern bool g_port_menu;
  * process holds the display (below, after the levels) */
 static bool display_held;
 static void display_gamma(const char *when);
+/* The player's colors and Night Mode are read (plat_settings_init). A fast
+ * start's first frame comes before that, over the colors its first program put
+ * on the display (zystart's color_set, the same ones, kept by the last run). */
+static bool screen_read;
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -424,7 +428,9 @@ static void take_from_splash(void)
 	 * zybright or by plat_settings_init. With the table already right, a
 	 * few ioctls; else a refresh's wait while the controller loads it. */
 	display_held = true;
-	display_gamma("taking the display from the splash");
+	/* With nothing read yet the table stays as the first program left it: it
+	 * was emptied here, and Night Mode blinked off until the settings came */
+	if (screen_read) display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log; and with the start's marks in
 	 * /tmp/boot-times, the system's start script's (the Smart Pro S's: U-Boot's
@@ -2103,6 +2109,7 @@ void plat_settings_init(void)
 	night_kept = night_load();
 	night_plan(time(NULL), true);
 	screen_color.night = night_now(time(NULL));
+	screen_read = true;
 	screen_want = screen_color;
 	/* Written whatever the knob holds: a launcher started again keeps
 	 * nothing of the last one's (screen_saturation_on starts at 0) */
