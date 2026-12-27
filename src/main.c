@@ -10097,9 +10097,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
-	/* A second card alone with games, read by an earlier start: its games on
-	 * the first frame (src/card2_shelf.h). After both records, which can name
-	 * a game or a shelf of that card and are looked for again among them */
+	/* A second card alone with games of the player's own, read by an earlier
+	 * start: its games on the first frame (src/card2_shelf.h). After both
+	 * records, which can name a game or a shelf of that card and are looked
+	 * for again among them */
 	if (!shot_path) card2_shelf_first(&a);
 	/* A new card's home, after the tutorial, starts on Add your games
 	 * (DESIGN.md 11.97): with free games alone on it, how the player's own

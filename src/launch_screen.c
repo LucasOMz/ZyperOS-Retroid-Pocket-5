@@ -1142,8 +1142,10 @@ void launch(app *a)
 	if (swap) core_return(a, &loan);
 	/* Back from the first free game a new card came with, once: how to add
 	 * the player's own (src/starter.h). Only where it was played, and never
-	 * where there are games of theirs already. */
-	if (starter && a->running && !want_quit && !own_games(a) && !db_get_int(db_dev(), "starter.after", 0) &&
+	 * where there are games of theirs already, or a second card may still
+	 * bring them: then the next return asks again. */
+	if (starter && a->running && !want_quit && !own_games(a) && card2_shelf_coming() == CARD2_COMING_NONE &&
+	    !db_get_int(db_dev(), "starter.after", 0) &&
 	    stats_lookup(tag, file, &after, &last) && after > before) {
 		db_set_int(db_dev(), "starter.after", 1);
 		add_page(a, true);
