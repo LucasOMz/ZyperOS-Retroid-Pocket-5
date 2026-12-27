@@ -241,6 +241,7 @@ typedef struct {
 	const char *headset;    /* the connected headset's; NULL none, and the tile says On */
 	void (*under)(app *a);  /* what stands under the sheet; NULL the home */
 	int  down;              /* how far down the sheet is, in hundredths, for a frame of its way; 0 at rest */
+	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
 } quick_made;
 /* --quick N: the sheet at rest on its page N (the last one for a larger N),

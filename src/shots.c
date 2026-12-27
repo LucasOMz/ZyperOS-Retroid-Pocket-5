@@ -456,6 +456,7 @@ int shot_usb_mode = -1;
 /* --usb-cable [N] [ssh]: the USB cable's list as a release image has it, row
  * N focused (0 Charge Only, 1 Web Portal, 2 Flash Drive) */
 int shot_usb_cable = -1;
+bool shot_usb_portal, shot_usb_cable_dev;   /* ...with Web Portal on, and a development image's rows */
 int shot_usbdrive = -1;   /* --usb-drive N */
 /* --xfer-ask [N] [game]: File Transfer's question while files move, tile N
  * focused; with "game", the one a game asked for gets */
@@ -1355,12 +1356,15 @@ const char *shot_quick_net;
 const char *shot_quick_headset;
 int shot_quick_down;
 static int shot_quick_level, shot_quick_boost;   /* level=volume:3: that level at its top, the cursor on it, 3 boost cells filled */
+static int shot_quick_turning;   /* turning=on, turning=off: both radios on their way */
 
 bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
+	else if (!strcmp(w, "turning=on")) shot_quick_turning = 1;
+	else if (!strcmp(w, "turning=off")) shot_quick_turning = -1;
 	else if (!strncmp(w, "down=", 5)) shot_quick_down = atoi(w + 5);
 	else if (!strncmp(w, "level=volume:", 13)) shot_quick_level = OSDBAR_VOLUME, shot_quick_boost = atoi(w + 13);
 	else if (!strncmp(w, "level=brightness:", 17)) shot_quick_level = OSDBAR_BRIGHT, shot_quick_boost = atoi(w + 17);
@@ -1412,12 +1416,12 @@ static void quick_shot_draw(app *a)
 	const quick_made made = {
 		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
-		.down = shot_quick_down, .level = shot_quick_level,
+		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
 	};
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level || shot_quick_turning ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -2864,7 +2868,8 @@ static void shot_compose_once(app *a)
 		}
 	}
 	if (shot_usb_cable >= 0) {
-		const usbcable_facts f = { .computer = true, .drive = true };
+		const usbcable_facts f = { .computer = true, .drive = true, .xfer_on = shot_usb_portal,
+		                           .xfer_cable = shot_usb_portal, .dev_image = shot_usb_cable_dev };
 
 		ui_scrim(a->r, 0);
 		usb_cable_draw(a, &f, shot_usb_ssh ? plat_cable_addr() : NULL, shot_usb_cable);

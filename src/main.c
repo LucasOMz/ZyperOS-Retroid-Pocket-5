@@ -10043,12 +10043,15 @@ int main(int argc, char *argv[])
 			shot_usb_mode = 0;
 			if (i + 1 < argc && (argv[i + 1][0] == '0' || argv[i + 1][0] == '1')) shot_usb_mode = atoi(argv[++i]);
 		}
-		/* --usb-cable [N] [ssh]: the USB cable's list, row N; with "ssh",
-		 * Developer Mode's SSH on the cable */
+		/* --usb-cable [N] [ssh] [portal] [dev]: the USB cable's list, row N;
+		 * with "ssh", Developer Mode's SSH on the cable; "portal", Web
+		 * Portal is what is on; "dev", a development image's */
 		else if (!strcmp(argv[i], "--usb-cable")) {
 			shot_usb_cable = 1;
-			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '2' && !argv[i + 1][1]) shot_usb_cable = atoi(argv[++i]);
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '3' && !argv[i + 1][1]) shot_usb_cable = atoi(argv[++i]);
 			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
+			if (i + 1 < argc && !strcmp(argv[i + 1], "portal")) { shot_usb_portal = true; i++; }
+			if (i + 1 < argc && !strcmp(argv[i + 1], "dev")) { shot_usb_cable_dev = true; i++; }
 		}
 		else if (!strcmp(argv[i], "--usb-power")) {
 			shot_power = UP_COMPUTER;

@@ -136,6 +136,7 @@ extern bool shot_usb_ssh;
 extern int shot_power;
 extern int shot_usb_mode;
 extern int shot_usb_cable;
+extern bool shot_usb_portal, shot_usb_cable_dev;
 extern int shot_usbdrive;
 extern int shot_xfer_ask;
 extern bool shot_xfer_game;

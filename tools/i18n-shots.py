@@ -174,12 +174,13 @@ class Strings:
 # Output's "auto (speaker)", and the reason a scraper's run passed a system
 # over in "NES: no such folder" (art.problem), and a month's short name and
 # AM or PM in MENU's Date & Time row ("Jan 15, 10:08", clock.label_24h) and
-# in a save slot's moment ("Aug 20 1:00:00 PM", slots.when), and the key
+# in a save slot's moment ("Aug 20 1:00:00 PM", slots.when), a day's name in
+# Quick Settings' date ("Monday, January 5", quick.date), and the key
 # Zyper names in the tutorial's answer ("That's Left on the right stick. Try
 # LEFT or RIGHT.", tour.wrong.stick)
 COMPOSED = ("controls.page.", "audio.", "tour.key.", "art.why_", "clock.short_", "clock.am", "clock.pm", "slots.jan",
             "slots.feb", "slots.mar", "slots.apr", "slots.may", "slots.jun", "slots.jul", "slots.aug",
-            "slots.sep", "slots.oct", "slots.nov", "slots.dec", "slots.am", "slots.pm")
+            "slots.sep", "slots.oct", "slots.nov", "slots.dec", "slots.am", "slots.pm", "quick.day_")
 
 STRINGS = {}
 
@@ -362,6 +363,7 @@ EXTRA = {
     "whatsnew-quick": ("demo", "PS1", ["--whatsnew", "quick"]),
     "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
     "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-mp4-empty": ("demo", "PS1", ["--whatsnew", "mp4:empty"]),
     "whatsnew-album": ("demo", "PS1", ["--whatsnew", "album"]),
     "whatsnew-psp": ("demo", "PS1", ["--whatsnew", "psp"]),
     "whatsnew-record": ("demo", "PS1", ["--whatsnew", "record"]),
@@ -589,6 +591,8 @@ EXTRA = {
     "tour-lock-wrong-stick": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "Up on the right stick", "420"]),
     "tour-fav-wrong": ("demo", "PS1", ["--tour", "fav", "3000", "--tour-wrong", "x", "420"]),
     "tour-menu-wrong": ("demo", "PS1", ["--tour", "menu", "3000", "--tour-wrong", "a", "420"]),
+    # ...SELECT pressed: how it goes in a game
+    "tour-select-done": ("demo", "PS1", ["--tour", "select", "4000", "300"]),
     "tour-select-wrong": ("demo", "PS1", ["--tour", "select", "3000", "--tour-wrong", "l2", "420"]),
     "tour-bright-wrong": ("demo", "PS1", ["--tour", "bright", "3000", "--tour-wrong", "volume", "420"]),
     "tour-power-wrong": ("demo", "PS1", ["--tour", "power", "3000", "--tour-wrong", "a", "420"]),
@@ -621,6 +625,8 @@ EXTRA = {
     # Portal, where it starts, and Flash Drive
     "usb-cable": ("demo", "PS1", ["--usb-cable", "1"]),
     "usb-cable-ssh": ("demo", "PS1", ["--usb-cable", "0", "ssh"]),
+    # ...with Web Portal on, so Charge Only says what it does, on a development image
+    "usb-cable-portal": ("demo", "PS1", ["--usb-cable", "0", "portal", "dev"]),
     "usb-mode": ("demo", "PS1", ["--usb-mode", "0"]),
     "usb-mode-drive": ("demo", "PS1", ["--usb-mode", "1"]),
     "usb-drive-0": ("demo", "PS1", ["--usb-drive", "0"]),
@@ -855,6 +861,9 @@ for _k, _m in enumerate(_MONTHS):
 for _k, _d in enumerate((5, 3, 4, 2, 1, 6, 5, 10, 15, 21, 26, 25)):
     EXTRA.setdefault("quick-" + _MONTHS[_k], ("demo", "PS1", [
         "--quick", "0", "--status", "10:08 24h wifi=off batt=82 date=2026-%02d-%02d" % (_k + 1, _d)]))
+for _v in ("on", "off"):
+    EXTRA.setdefault("quick-turning-" + _v, ("demo", "PS1", [
+        "--quick", "0", "turning=" + _v, "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 EXTRA.setdefault("quick-page-2", ("demo", "PS1", ["--quick", "1"]))
 # A picture's own states (src/quick.h's quick_made): the radios on as the top
 # bar's marks say, with a made-up name each; a song on the first tile, playing
@@ -942,7 +951,8 @@ CONFIRM_QUESTIONS = (
     "pico8-reset", "game-reset", "splore-wifi", "cheats-crash", "cheats-first", "hotkeys-swap",
     "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every", "storage-unused-art",
     "storage-old-states", "storage-ds-copies", "storage-system-snaps", "storage-media-folder", "storage-media-file",
-    "storage-free-games", "storage-free-games-sync", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states", "update-rollback", "collection-delete", "playlist-delete",
+    "storage-free-games", "storage-free-games-sync", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states",
+    "port-quit-unsaved", "port-off-unsaved", "share-leave", "update-rollback", "collection-delete", "playlist-delete",
     "album-swap", "album-forever", "album-forever-stays", "album-full", "album-full-stays", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",

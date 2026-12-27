@@ -474,17 +474,21 @@ bool whatsnew_shot(app *a, const char *key)
 	const news *it[NEWS_MAX];
 	const char *words = strchr(key, ':');
 	const size_t len = words ? (size_t)(words - key) : strlen(key);
+	const int tracks = g_mp4.ntracks;
 	int n, at;
 
 	if (!strcmp(key, "mp4:none")) {
 		result_preview(a, "MP4", T(S_WHATSNEW_PLAYER_NONE));
 		return true;
 	}
+	/* the row itself as a card with no music has it */
+	if (!strcmp(key, "mp4:empty")) g_mp4.ntracks = 0;
 	g_all = true;
 	n = news_build(NULL, rows, NEWS_MAX, &heading);
 	news_shown(it);
 	for (at = 0; at < n && (strncmp(it[at]->key, key, len) || it[at]->key[len]); at++) ;
 	if (at < n) menu_draw_styled(a, &st, heading, rows, n, at);
 	g_all = false;
+	g_mp4.ntracks = tracks;
 	return at < n;
 }
