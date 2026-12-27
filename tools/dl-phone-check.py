@@ -92,9 +92,9 @@ def devices():
 
 def walk(binary, card, device, script, url, phone=True):
     env = dict(R.env_for(card), ZYPEROS_DOWNLOADS_TEST=script, ZYPEROS_LRCLIB_URL=url)
-    p = subprocess.run([str(binary), "--lang", "en", "--device", device] + (["--phone-online"] if phone else []),
-                       cwd=ROOT, env=env, text=True, errors="replace", stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, timeout=120)
+    p = M.launch([str(binary), "--lang", "en", "--device", device] + (["--phone-online"] if phone else []),
+                 cwd=ROOT, env=env, text=True, errors="replace", stdout=subprocess.PIPE,
+                 stderr=subprocess.STDOUT, timeout=120)
     return p.returncode, p.stdout
 
 
