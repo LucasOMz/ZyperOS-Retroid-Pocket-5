@@ -17,15 +17,15 @@
 /* The room, in blocks of 4096 from the partition's start. An image that
  * reaches into it has none: every start of it is a plain one */
 #define ROOM_AT(block) ((int64_t)(block) * 4096)
-#define ROOM_WORD 124928
-#define ROOM_PAGES 124929        /* the library's pages that a start reads */
-#define ROOM_COLORS 124930       /* the panel's color table */
-#define ROOM_HEAD 124931         /* whose room it is */
-#define ROOM_SHADERS 124976      /* the launcher's shaders, as the driver keeps them */
-#define ROOM_SHADERS_END 125312
-#define ROOM_HOME 125312         /* the last home: settings, shelves, cursor */
-#define ROOM_ICONS_BLOCKS 2870   /* one place of the icons' pixels */
-#define ROOM_ICONS(k) (125332 + ROOM_ICONS_BLOCKS * (k))   /* two places */
+#define ROOM_WORD 125440
+#define ROOM_PAGES 125441        /* the library's pages that a start reads */
+#define ROOM_COLORS 125442       /* the panel's color table */
+#define ROOM_HEAD 125443         /* whose room it is */
+#define ROOM_SHADERS 125488      /* the launcher's shaders, as the driver keeps them */
+#define ROOM_SHADERS_END 125824
+#define ROOM_HOME 125824         /* the last home: settings, shelves, cursor */
+#define ROOM_ICONS_BLOCKS 2614   /* one place of the icons' pixels */
+#define ROOM_ICONS(k) (125844 + ROOM_ICONS_BLOCKS * (k))   /* two places */
 _Static_assert(ROOM_ICONS(2) <= 131072, "the room ends in the partition's 512 MiB");
 #define WORD_AT ((uint64_t)ROOM_AT(ROOM_WORD))
 #define WORD_FAILS 3             /* a third failed fast start of an image ends them for it */
