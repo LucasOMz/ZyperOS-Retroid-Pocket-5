@@ -1432,6 +1432,8 @@ void tour_tick(tour *t, uint32_t now)
 		t->demo_of = t->pick[tour_choice_of(t->step)];
 		t->demo = (tour_rise){ rise_at(&t->demo, now), 1.0f, now, DS_MS_DEMO_OPEN, TC_OUT };
 	}
+	/* ...until it has nothing left to show */
+	else if (demo_up(t) && !(t->demos & 1u << t->demo_of)) demo_shut(t, now);
 	if (t->done && since(now, t->done_at) >= tour_reward_ms(t) && t->step < TOUR_FINISH)
 		enter(t, next_step(t, t->step), now);
 }

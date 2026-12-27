@@ -3350,7 +3350,8 @@ of the player's own goes on from wherever the loop was.
     any other button, START too, puts it back in its square in **demo-shut**,
     with **back**, and it stays there until the focus moves. None of them is a
     wrong press, and a wrong press in the square starts the line again. A
-    choice with nothing to show has no line. When there is a Reduce Motion
+    choice with nothing to show has no line, and none has once the chip is
+    getting hot (11.23): the one that runs goes back too. When there is a Reduce Motion
     setting, the demo comes and goes in place, by its opacity alone. Host
     shot: `--tour saver --tour-pick N --tour-demo MS`.
   - **The previews**: Theme shows the home screen in Spotlight in Light and

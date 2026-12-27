@@ -215,6 +215,13 @@ static void demos(void)
 	tour_set_demos(&t, 5);
 	tour_tick(&t, full);
 	ck(tour_demo_line(&t, full) == 0.0f && tour_demo_at(&t, up, NULL) == 0.0f && tour_demo_want(&t, up) == -1, "one with nothing to show has no line and stays small");
+	demo_pose(&t, 1);
+	tour_tick(&t, full);
+	tour_tick(&t, up);
+	tour_set_demos(&t, 0);
+	tour_tick(&t, up + 10);
+	ck(tour_demo_at(&t, up + 10 + DS_MS_DEMO_SHUT, NULL) == 0.0f && tour_demo_line(&t, up + 9000) == 0.0f && !t.done && !t.wrong,
+	   "and one with nothing left to show, the chip hot, goes back in its square");
 	tour_pose(&t, TOUR_THEME, T0, 2000, -1, DEV(false));
 	tour_set_demos(&t, 7);
 	tour_tick(&t, up);

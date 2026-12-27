@@ -646,10 +646,15 @@ static void demo_draw(app *a, unsigned now)
 
 unsigned saver_demo_step(app *a, int want, bool up, unsigned now)
 {
+	/* The chip getting hot ends one here too: nothing runs or can be shown
+	 * until that is said, and the home's Zyper says it after the tutorial */
+	const bool hot = g_heat.due;
 	bool due;
 
 	if (g_demo.reads) demo_album(a);
+	if (hot) want = -1;
 	if (want != g_demo.of) demo_turn(a, want, now);
+	if (hot) return 0;
 	if (g_demo.of < 0) return g_demo.can;
 	/* The clock begins as it is shown, so what Zyper gets up to is seen from
 	 * its start; the others get their first picture ready before */

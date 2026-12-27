@@ -544,7 +544,8 @@ float tour_focus_pos(const tour *t, uint32_t now);
  * press. Nothing else changes while it is up. */
 
 /* The choices that can be shown, a bit each (1 << tour_choice_name's index),
- * said every frame: one with nothing to show has no line and stays small */
+ * said every frame: one with nothing to show has no line and stays small, and
+ * one that has nothing left to show goes back in its square */
 void tour_set_demos(tour *t, unsigned which);
 /* The line round the focused choice, 0 to 1; 0 while none fills */
 float tour_demo_line(const tour *t, uint32_t now);
