@@ -224,6 +224,9 @@ int main(void)
 		      !(cq_of(CQ_SHARE_LEAVE)->flags & (CQ_LOSES | CQ_B_NONE | CQ_COUNTED)) && !strcmp(one, many) && !strchr(one, '%'),
 		      "leaving the picks: Keep Picking, Stop, B Keep Picking, one sentence whatever the count", NULL);
 	}
+	check(cq_of(CQ_IPHONE_NET)->right == S_XFER_PHONE_NET_YES &&
+	      !(cq_of(CQ_IPHONE_NET)->flags & (CQ_LOSES | CQ_B_NONE)),
+	      "an iPhone's internet: Go Online, nothing lost, B Cancel", NULL);
 	/* Report a Bug over a phone's tethering: A sends (the cursor on Send
 	 * Logs), B is Not Now, nothing lost either way */
 	check(cq_of(CQ_REPORT_METERED)->right == S_REPORT_SEND && cq_of(CQ_REPORT_METERED)->left == S_REPORT_NOT_NOW &&

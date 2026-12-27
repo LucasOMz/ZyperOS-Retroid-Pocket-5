@@ -2707,11 +2707,11 @@ void plat_cable_join(bool on)
  * device, while the port is a host */
 bool plat_usb_iphone(void)
 {
-	char v[16], prod[64];
+	char v[16], id[16];
 
 	return read_small("/sys/bus/usb/devices/1-1/idVendor", v, sizeof v) &&
-	       read_small("/sys/bus/usb/devices/1-1/product", prod, sizeof prod) &&
-	       phonelink_is_iphone(v, prod);
+	       read_small("/sys/bus/usb/devices/1-1/idProduct", id, sizeof id) &&
+	       phonelink_is_iphone(v, id);
 }
 
 /* The USB controller lets go of the cable and takes it again, so the computer

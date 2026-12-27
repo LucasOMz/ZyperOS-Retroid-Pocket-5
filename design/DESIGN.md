@@ -7102,12 +7102,22 @@ name (no mDNS there), and the PIN; no steps (the link is there before it
 opens), no SSH. Only for the plug answered Phone: a USB network on a plug
 powered as USB Accessory or by Automatic gets no lease by itself (anything
 can say it is one). An **iPhone** shares its network over USB only with
-a computer it trusts (paired, through Apple's usbmuxd; Linux's ipheth answers
-nothing until then), which the handheld cannot be: once the bus shows one
-(Apple's and not "Mac", phonelink_is_iphone), its own message takes Phone's
-place: "An iPhone can't open the handheld's files on a USB-C to USB-C cable.
-Use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a
-USB-A to USB-C cable." (no smaller line: it names the adapter). The phone's
+a computer it trusts (Linux's ipheth answers nothing until then). Where the
+image can ask it to (plat_iphone_net: plastron's usbmuxd, run only for this),
+its own message takes Phone's place once the bus shows one (by its number
+there, phonelink_is_iphone: no other Apple accessory is taken for one): "On
+the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld
+then goes online through it. The iPhone asks again each time the handheld
+starts.", and under it, where Phone's smaller line goes, the way to its files:
+"An iPhone can't open the handheld's files on a USB-C to USB-C cable. Use Wi-Fi File
+Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C
+cable." An address counts only while the iPhone shares (ipheth's
+carrier, phoneclient_linked). What the pairing leaves is a
+key to more of the iPhone than its internet: it stays in memory, in a folder
+only root opens (/run/iphone), and never goes on the card, so the iPhone asks
+again after the handheld was off, and both texts say so. An
+image that cannot pair says the second of the two alone, as the message
+(no smaller line: it names the adapter). The phone's
 messages stay while the port powers the phone, whose power reading is then
 the port's own, and go with the cable out, another plug, power in while the
 port is no host (usbpower_said_ends), or the phone's network having its
@@ -7129,7 +7139,18 @@ no route. Go Online does for it what Phone does for a plug: renamed `phone0`,
 brought up, a lease asked for, and the client gone with it. Another ZyperOS
 handheld's gadget on the port (its maker "ZyperOS", phonelink_is_handheld:
 the Link Cable's other end, whose network its own screen takes) is never
-asked about. Host shot: `--ask phone-net`.
+asked about. An iPhone there makes no network until it trusts the handheld,
+so the iPhone itself is asked about as it comes, where the image can pair
+with it: the same panel, "An iPhone is on the cable. Go online through it? On
+the iPhone, tap Trust and turn on Personal Hotspot. It asks again each time
+the handheld starts." Go Online starts the pairing,
+and the network it brings is not asked about again; Cancel only charges it. The
+answer holds while that iPhone stays on the port, through a port or a game. A
+minute after Go Online with no network yet (Don't Trust, or Personal Hotspot
+off) the same question comes again, and Go Online has the iPhone ask
+again. Personal Hotspot turned off later takes the handheld offline at once,
+and on again brings it back.
+Host shots: `--ask phone-net`, `--ask iphone-net`.
 
 **The phone's internet.** The phone's lease gives the handheld a default
 route through the phone (udhcpc's default script; the Pixel 9 Pro XL's,
@@ -7238,7 +7259,8 @@ it shorter after 5 seconds (11.35), under its "waiting" row, in the
 hint's three lines: "Unplug the cable and plug it back in, or use a USB-A
 to USB-C cable: it connects every time." The user-facing words never say "power".
 *(My wording after the plug test, 2026-11-10.)* Host shots: `--usb-power
-[0|1|2|said|phone|iphone]`, `--replug [phone|iphone]`.
+[0|1|2|said|phone|iphone|iphone-net]`, `--replug
+[phone|iphone|iphone-net]`.
 
 ### 11.37 Screensaver
 After a while with nothing pressed on the shelf, the video snaps of random

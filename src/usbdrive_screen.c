@@ -1027,6 +1027,13 @@ static usbpower_follow_state g_power_f;
 unsigned g_power_ask;            /* a plug to ask about, 0 none */
 replug_state g_replug;
 
+/* The message up is a phone's, an iPhone's among them */
+static bool replug_phone(void)
+{
+	return g_replug.say == USBPOWER_SAY_PHONE || g_replug.say == USBPOWER_SAY_IPHONE ||
+	       g_replug.say == USBPOWER_SAY_IPHONE_NET;
+}
+
 static void said_on(unsigned plug, int say)
 {
 	if (g_replug.on && g_replug.plug == plug && g_replug.say == say) return;
@@ -1081,6 +1088,58 @@ static void replug_off(void)
 static unsigned g_net_asked;    /* the interface last asked about */
 static unsigned g_net_yes;      /* the one answered yes, 0 none */
 static unsigned g_net_due;      /* one to ask about on the shelf, 0 none */
+/* An iPhone there has no network until it trusts the handheld, and asks its
+ * player for that only once usbmuxd speaks to it (plat_iphone_pair). So the
+ * iPhone itself is asked about (CQ_IPHONE_NET), once each time it comes, and
+ * the network it then makes was answered already. */
+static bool g_iphone_there;     /* one is on the port */
+static bool g_iphone_yes;       /* and the player asked to go online through it */
+static bool g_iphone_due;       /* to ask about on the shelf */
+static unsigned g_iphone_since; /* asked for at, ms */
+static bool g_iphone_online;    /* and its network had an address since */
+
+/* The answer to it: Go Online again has the iPhone ask again, too */
+static void iphone_answered(bool yes)
+{
+	if (g_iphone_yes) plat_iphone_pair(false);
+	g_iphone_yes = yes;
+	if (!yes) g_net_yes = 0;
+	g_iphone_online = false;
+	g_iphone_since = plat_now_ms();
+	plat_iphone_answer(yes);
+}
+
+static void host_iphone_follow(void)
+{
+	static bool acted = true;       /* true at first, as host_phone_follow's */
+	bool there = plat_iphone_net() && plat_usb_iphone();
+
+	if (there && !g_iphone_there) {
+		int was = plat_iphone_answered();     /* to the launcher before this one, at this plug */
+
+		g_iphone_due = was < 0;
+		g_iphone_yes = was > 0;
+		g_iphone_online = false;
+		g_iphone_since = plat_now_ms();
+		fprintf(stderr, "usb: an iPhone on the port: %s\n",
+		        was < 0 ? "asked about on the shelf" : was ? "used, as answered" : "not used, as answered");
+	}
+	if (there) acted = true;
+	if (!there) {
+		if (acted) plat_iphone_pair(false);
+		acted = false;
+		g_iphone_yes = g_iphone_due = false;
+	}
+	g_iphone_there = there;
+	if (g_iphone_yes) {
+		plat_iphone_pair(true);
+		if (g_iphone_online) g_iphone_due = false;
+		else if (!g_iphone_due && phonelink_iphone_again(plat_now_ms() - g_iphone_since, false)) {
+			g_iphone_due = true;
+			fprintf(stderr, "usb: no network from the iPhone yet: asked about again\n");
+		}
+	}
+}
 
 static void host_phone_follow(void)
 {
@@ -1099,14 +1158,17 @@ static void host_phone_follow(void)
 		return;
 	}
 	if (plat_usb_handheld() || !(idx = if_nametoindex(ifname))) return;
+	if (g_iphone_yes) g_net_yes = idx;
 	if (idx == g_net_yes) {
 		acted = true;
 		if (!plat_phone_link(true, ifname, sizeof ifname, ip, sizeof ip)) ifname[0] = ip[0] = '\0';
+		if (ip[0]) g_iphone_online = true;
 		if (!phonelink_new(last, ifname, ip)) return;
 		fprintf(stderr, "usb: the phone shared its network: %s on %s\n", ip, ifname);
 		ulog_note("phone network");
 		return;
 	}
+	if (g_iphone_there) return;     /* its player was asked about the iPhone itself */
 	if (idx == g_net_asked) return;
 	g_net_asked = g_net_due = idx;
 	fprintf(stderr, "usb: a phone's network on the port (%s): asked about on the shelf\n", ifname);
@@ -1131,6 +1193,7 @@ void phone_link_follow(void)
 		redraw_now();
 	}
 	if (plat_usb_port()->host_default || plat_usb_port()->host_demand) {
+		host_iphone_follow();
 		host_phone_follow();
 		return;
 	}
@@ -1140,6 +1203,7 @@ void phone_link_follow(void)
 		 * lease's client goes too (plat_phone_link finds no interface) */
 		if (acted && !p.host) {
 			plat_phone_link(true, NULL, 0, NULL, 0);
+			plat_iphone_pair(false);
 			acted = false;
 		}
 		if (last[0]) phonelink_new(last, NULL, NULL);
@@ -1147,11 +1211,13 @@ void phone_link_follow(void)
 		return;
 	}
 	acted = true;
+	/* An iPhone: asked to trust the handheld, or its network never comes */
+	if (plat_usb_iphone()) plat_iphone_pair(true);
 	if (!plat_phone_link(true, ifname, sizeof ifname, ip, sizeof ip)) ifname[0] = ip[0] = '\0';
 	if (!phonelink_new(last, ifname, ip)) return;
 	fprintf(stderr, "usb: the phone shared its network: %s on %s\n", ip, ifname);
 	ulog_note("phone network");
-	if (g_replug.on && (g_replug.say == USBPOWER_SAY_PHONE || g_replug.say == USBPOWER_SAY_IPHONE))
+	if (g_replug.on && replug_phone())
 		replug_off();
 }
 
@@ -1180,23 +1246,28 @@ bool usb_questions(app *a)
 		asked = true;
 	}
 	/* A phone's tethering on a port that is a host by default (above,
-	 * host_phone_follow): whether to go online through it */
-	if (g_net_due) {
+	 * host_phone_follow), or an iPhone there that could share its own
+	 * (host_iphone_follow): whether to go online through it */
+	if (g_net_due || g_iphone_due) {
 		const unsigned idx = g_net_due;
+		const bool iphone = g_iphone_due;
+		const int cq = iphone ? CQ_IPHONE_NET : CQ_PHONE_NET;
 		usbpower_guard guard;
 		char q[512];
 		int r;
 
 		g_net_due = 0;
-		saver_stop(a, "a phone shared its network");
-		putdown_home_light("a phone shared its network");
-		cq_text(CQ_PHONE_NET, q, sizeof q);
+		g_iphone_due = false;
+		saver_stop(a, iphone ? "an iPhone was plugged in" : "a phone shared its network");
+		putdown_home_light(iphone ? "an iPhone was plugged in" : "a phone shared its network");
+		cq_text(cq, q, sizeof q);
 		ask_guard_start(a, &guard);
-		r = confirm_ask_ex(a, CQ_PHONE_NET, q, NULL, NULL, &guard);
+		r = confirm_ask_ex(a, cq, q, NULL, NULL, &guard);
 		g_tiles_hints = true;
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
-		if (r == CQ_RIGHT) g_net_yes = idx;
+		if (iphone) iphone_answered(r == CQ_RIGHT);
+		else if (r == CQ_RIGHT) g_net_yes = idx;
 		fprintf(stderr, "usb: the phone's network: %s\n", r == CQ_RIGHT ? "used" : "not used");
 		ulog_note(r == CQ_RIGHT ? "asked: the phone's internet, used" : "asked: the phone's internet, not used");
 		asked = true;
@@ -1269,11 +1340,12 @@ void power_follow(void)
 	if (g_replug.on && usbpower_said_ends(g_replug.say, g_replug.plug, &p))
 		replug_off();
 	/* Phone's message, the phone powered and on the bus: an iPhone, which
-	 * shares its network only with a computer it trusts, gets its own */
+	 * shares its network only with a computer it trusts, gets its own: how
+	 * it does (plat_iphone_net), or that it cannot here */
 	if (g_replug.on && g_replug.say == USBPOWER_SAY_PHONE && p.host && plat_usb_iphone()) {
 		fprintf(stderr, "usb: the phone is an iPhone: its message\n");
 		ulog_note("an iPhone");
-		g_replug.say = USBPOWER_SAY_IPHONE;
+		g_replug.say = plat_iphone_net() ? USBPOWER_SAY_IPHONE_NET : USBPOWER_SAY_IPHONE;
 		redraw_now();
 	}
 	if (g_power_ask && (p.plug != g_power_ask || !p.ask)) g_power_ask = 0;
@@ -1305,8 +1377,9 @@ void power_follow(void)
 #define REPLUG_LINES 6
 static int replug_lines(int w, char lines[LB_MAX_LINES][LB_LINE], bool *small)
 {
-	bool phone = g_replug.say == USBPOWER_SAY_PHONE || g_replug.say == USBPOWER_SAY_IPHONE;
-	const char *text = T(g_replug.say == USBPOWER_SAY_IPHONE ? S_XFER_IPHONE_SAID
+	bool phone = replug_phone();
+	const char *text = T(g_replug.say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_NET_SAID
+	                     : g_replug.say == USBPOWER_SAY_IPHONE ? S_XFER_IPHONE_SAID
 	                     : phone ? S_XFER_PHONE_SAID : S_XFER_REPLUG_COMPUTER);
 	int n;
 
@@ -1341,14 +1414,16 @@ static int replug_lines(int w, char lines[LB_MAX_LINES][LB_LINE], bool *small)
 #define REPLUG_TIP_GAP 8
 void replug_draw_at(SDL_Renderer *r)
 {
-	bool phone = g_replug.say == USBPOWER_SAY_PHONE || g_replug.say == USBPOWER_SAY_IPHONE;
+	bool phone = replug_phone();
 	/* the smaller line under the words: the cable that always connects a
 	 * computer (up to two lines); for a phone asked to share its network,
 	 * what one with no USB tethering does and that Flash Drive needs an
-	 * adapter, the phone being the device here (up to three); none for an
-	 * iPhone, whose message names the adapter itself */
+	 * adapter, the phone being the device here (up to three); for an iPhone
+	 * asked for its trust, the way to the files, the words an iPhone gets
+	 * alone where it cannot share its network (no smaller line under those) */
 	int tip_id = g_replug.say == USBPOWER_SAY_COMPUTER ? S_XFER_REPLUG_TIP
-	           : g_replug.say == USBPOWER_SAY_PHONE ? S_XFER_PHONE_TIP : -1;
+	           : g_replug.say == USBPOWER_SAY_PHONE ? S_XFER_PHONE_TIP
+	           : g_replug.say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_SAID : -1;
 	char lines[LB_MAX_LINES][LB_LINE], tip[3][LB_LINE];
 	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META), *fb;
 	const int lm = ui_font_line(UI_F_MENU), ls = ui_font_line(UI_F_META);

@@ -454,7 +454,8 @@ bool shot_usb_ssh;          /* --usb-ask N ssh: Developer Mode's SSH on the cabl
 /* --usb-power [N]: What did you plug in?, row N focused (1, Computer,
  * where it starts; 2, Phone); --usb-power said: the message after
  * Computer; --usb-power phone: the message after Phone; --usb-power
- * iphone: an iPhone's */
+ * iphone: an iPhone's; --usb-power iphone-net: an iPhone's where it can
+ * share its internet */
 int shot_power = -1;
 /* --usb-mode [N]: MENU > USB File Transfer's question, row N focused (0,
  * Web Portal, where it starts; 1, Flash Drive) */
@@ -2903,7 +2904,8 @@ static void shot_compose_once(app *a)
 		} else {
 			/* The answer's message over the shelf, as the overlay draws it */
 			g_replug.say = shot_power == UP_TILES ? USBPOWER_SAY_COMPUTER
-			             : shot_power == UP_TILES + 1 ? USBPOWER_SAY_PHONE : USBPOWER_SAY_IPHONE;
+			             : shot_power == UP_TILES + 1 ? USBPOWER_SAY_PHONE
+			             : shot_power == UP_TILES + 2 ? USBPOWER_SAY_IPHONE : USBPOWER_SAY_IPHONE_NET;
 			replug_draw_at(a->r);
 		}
 	}

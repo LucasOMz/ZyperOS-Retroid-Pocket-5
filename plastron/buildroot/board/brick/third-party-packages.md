@@ -61,6 +61,8 @@ the boot loader and the closed parts.
 | libglib2 | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libglib2 (32-bit) | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libgomp | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
+| libimobiledevice | 1.4.0 | LGPL-2.1+ | https://github.com/libimobiledevice/libimobiledevice/releases/download/1.4.0 |
+| libimobiledevice-glue | 1.3.2 | LGPL-2.1+ | https://github.com/libimobiledevice/libimobiledevice-glue/releases/download/1.3.2 |
 | libmodplug | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libmodplug (32-bit) | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libnl | 3.11.0 | LGPL-2.1+ | https://github.com/thom311/libnl/releases/download/libnl3_11_0 |
@@ -68,6 +70,7 @@ the boot loader and the closed parts.
 | libogg (32-bit) | 1.3.6 | BSD-3-Clause | http://downloads.xiph.org/releases/ogg |
 | libopenssl | 3.6.2 | Apache-2.0 | https://github.com/openssl/openssl/releases/download/openssl-3.6.2 |
 | libopenssl (32-bit) | 3.6.2 | Apache-2.0 | https://github.com/openssl/openssl/releases/download/openssl-3.6.2 |
+| libplist | 2.7.0 | LGPL-2.1+ | https://github.com/libimobiledevice/libplist/releases/download/2.7.0 |
 | libpng | 1.6.58 | Libpng-2.0 | https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58 |
 | libpng (32-bit) | 1.6.58 | Libpng-2.0 | https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58 |
 | libpthread-stubs | 0.5 | MIT | http://xcb.freedesktop.org/dist |
@@ -75,10 +78,13 @@ the boot loader and the closed parts.
 | libpulse (32-bit) | 17.0 | LGPL-2.1+ | https://freedesktop.org/software/pulseaudio/releases |
 | libsndfile | 1.2.2 | LGPL-2.1+ | https://github.com/libsndfile/libsndfile/releases/download/1.2.2 |
 | libsndfile (32-bit) | 1.2.2 | LGPL-2.1+ | https://github.com/libsndfile/libsndfile/releases/download/1.2.2 |
+| libtatsu | 1.0.5 | LGPL-2.1+ | https://github.com/libimobiledevice/libtatsu/releases/download/1.0.5 |
 | libtheora | 1.2.0 | BSD-3-Clause | http://downloads.xiph.org/releases/theora |
 | libtheora (32-bit) | 1.2.0 | BSD-3-Clause | http://downloads.xiph.org/releases/theora |
 | libudev-zero | 1.0.5 | ISC | https://github.com/illiliti/libudev-zero/archive/1.0.5 |
 | libudev-zero (32-bit) | 1.0.5 | ISC | https://github.com/illiliti/libudev-zero/archive/1.0.5 |
+| libusb | 1.0.30 | LGPL-2.1+ | https://github.com/libusb/libusb/releases/download/v1.0.30 |
+| libusbmuxd | 2.1.1 | LGPL-2.1+ (library), GPL-2.0+ (tools, not in the image) | https://github.com/libimobiledevice/libusbmuxd/releases/download/2.1.1 |
 | libvorbis | 1.3.7 | BSD-3-Clause | https://downloads.xiph.org/releases/vorbis |
 | libvorbis (32-bit) | 1.3.7 | BSD-3-Clause | https://downloads.xiph.org/releases/vorbis |
 | libxcrypt | 4.5.2 | LGPL-2.1+ | https://github.com/besser82/libxcrypt/releases/download/v4.5.2 |
@@ -117,6 +123,7 @@ the boot loader and the closed parts.
 | syncthing | 2.2.0 | MPL-2.0, vendored dependencies licenses probably not listed | https://github.com/syncthing/syncthing/releases/download/v2.2.0 |
 | unzip | 6.0 | Info-ZIP | https://snapshot.debian.org/archive/debian/20250311T215724Z/pool/main/u/unzip |
 | usbdrive | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
+| usbmuxd | 78a75a31a6c016782a7aeb82cc14b331a7adbc83 | GPL-2.0 or GPL-3.0 | https://github.com/libimobiledevice/usbmuxd/archive/78a75a31a6c016782a7aeb82cc14b331a7adbc83 |
 | usbrole | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |

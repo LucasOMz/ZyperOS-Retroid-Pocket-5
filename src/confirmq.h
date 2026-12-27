@@ -82,6 +82,7 @@ typedef enum {
 	CQ_UPDATE_TEST,          /* MENU > Update Channel going to Test */
 	CQ_STICKS_RESET,         /* START on Calibrate Sticks, a calibration kept */
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
+	CQ_IPHONE_NET,           /* an iPhone there, which has to trust the handheld first */
 	CQ_CARD2_ASK,            /* a second card not seen yet, in its slot (src/card2_shelf.h) */
 	CQ_STORE_BOTH,           /* Storage's Games on Both Cards: the second card's copies */
 	CQ_STORE_REPAIR,         /* Storage's Repair of the second card (cardslot's fsck) */

@@ -72,6 +72,11 @@ BR2_PACKAGE_GAUGE=y
 # gadget's binds following the cable's power
 # (board/brick/rootfs-overlay/etc/default/usbrole)
 BR2_PACKAGE_USBROLE=y
+# An iPhone's internet over the USB cable: usbmuxd, which the iPhone has to
+# trust before its Personal Hotspot answers the kernel's ipheth
+# (package/usbmuxd). The launcher runs it only for an iPhone the player asked
+# to go online through
+BR2_PACKAGE_USBMUXD=y
 # The kernel modules (the GPU's, the gamepad's) and the two startup tools, in
 # /usr/lib/brick, where /etc/init.d/brick loads and runs them
 BR2_PACKAGE_BRICK_KMODS=y

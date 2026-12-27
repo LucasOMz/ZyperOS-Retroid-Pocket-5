@@ -137,6 +137,10 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * nothing is lost */
 	[CQ_PHONE_NET] = { "phone-net", S_XFER_PHONE_NET_HEADING, S_XFER_PHONE_NET_ASK, NONE,
 	                   CANCEL, S_XFER_PHONE_NET_YES, 0 },
+	/* The same for an iPhone, whose network comes only after it trusts the
+	 * handheld: the question says what to do on it (DESIGN.md 11.36) */
+	[CQ_IPHONE_NET] = { "iphone-net", S_XFER_PHONE_NET_HEADING, S_XFER_IPHONE_NET_ASK, NONE,
+	                    CANCEL, S_XFER_PHONE_NET_YES, 0 },
 	/* A second card not seen yet, in its slot (DESIGN.md "A second card",
 	 * my pick in the second card lab, 2026-12-10): its size, its format and
 	 * its games, and whether they join the shelves. Nothing is lost by

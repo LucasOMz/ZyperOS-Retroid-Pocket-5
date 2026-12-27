@@ -10037,6 +10037,7 @@ int main(int argc, char *argv[])
 			g_replug.say = USBPOWER_SAY_COMPUTER;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { g_replug.say = USBPOWER_SAY_PHONE; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { g_replug.say = USBPOWER_SAY_IPHONE; i++; }
+			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone-net")) { g_replug.say = USBPOWER_SAY_IPHONE_NET; i++; }
 		}
 		/* --phone-online: the internet through a phone on the USB cable,
 		 * for MENU's row; with --wifi-page, for the Wi-Fi page's line */
@@ -10072,6 +10073,7 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && !strcmp(argv[i + 1], "said")) { shot_power = UP_TILES; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { shot_power = UP_TILES + 1; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { shot_power = UP_TILES + 2; i++; }
+			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone-net")) { shot_power = UP_TILES + 3; i++; }
 			else if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '2')
 				shot_power = atoi(argv[++i]);
 		}
