@@ -59,10 +59,21 @@ int main(void)
 	CHECK(lf_words(MISSING, sizeof MISSING - 1, &w) == LF_BAD && !w, "a 404's body");
 	CHECK(lf_words("", 0, &w) == LF_BAD && lf_words(NULL, 5, &w) == LF_BAD && lf_words("<html>", 6, &w) == LF_BAD && !w, "no reply at all");
 	{
-		static const char CUT[] = "{\"syncedLyrics\":\"[00:01.00] cut", NO_WORDS[] = "{\"plainLyrics\":null,\"syncedLyrics\":null}";
+		/* Cut in the synced words, cut there behind the plain ones, cut before a member's value, and
+		 * cut at a brace that is the words' own */
+		static const char *const CUT[] = {
+			"{\"syncedLyrics\":\"[00:01.00] cut", "{\"plainLyrics\":\"cut\",\"syncedLyrics\":\"[00:01.00] cu",
+			"{\"plainLyrics\":\"cut\",\"syncedLyrics\":", "{\"plainLyrics\":\"cut }",
+		};
+		static const char NO_WORDS[] = "{\"plainLyrics\":null,\"syncedLyrics\":null}",
+		                  SPACED[] = "{\"plainLyrics\":\"words\"\n}\n";
+		size_t i;
 
-		lf_words(CUT, sizeof CUT - 1, &w);
-		CHECK(!w, "a reply cut short gave words: %s", w ? w : "");
+		for (i = 0; i < sizeof CUT / sizeof CUT[0]; i++) {
+			CHECK(lf_words(CUT[i], strlen(CUT[i]), &w) == LF_BAD && !w, "a reply cut short is an answer: %s", CUT[i]);
+			free(w);
+		}
+		CHECK(lf_words(SPACED, sizeof SPACED - 1, &w) == LF_PLAIN && w && !strcmp(w, "words"), "a whole reply with space before its end");
 		free(w);
 		CHECK(lf_words(NO_WORDS, sizeof NO_WORDS - 1, &w) == LF_NONE && !w, "LRCLIB's reply with no words");
 	}

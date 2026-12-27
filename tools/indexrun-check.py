@@ -18,16 +18,24 @@ run's end, with a number of its own, and never while the first goes. Then the
 index is written with a title the file's name does not have, and the stand-in
 says the end of that run. The album's page shows that title.
 
-Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
-drawn: "), what the stand-in daemon was sent. build-native/zyperos must be
-built (make native)."""
+A run is asked for once on a connection, however slow either end is: the
+stand-in says READY only after it was asked, as a player that has just
+started can, and the launcher then stands still for longer than it waits
+before it asks again, with every answer there to read.
+
+Every wait but that one is for an event, never a time: a string drawn
+(src/ui.c's "fit: drawn: "), what the stand-in daemon was sent.
+build-native/zyperos must be built (make native)."""
 import importlib.machinery
 import importlib.util
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +45,7 @@ fails = []
 SONG = 'Music/Demo Library/First Light/02 Open Road.mp3'
 TITLE = 'Tagged Road'            # what the song's tags say; its file says "Open Road"
 OTHER_RUN = 1                    # no number the launcher makes (its process id is in each)
+ASK_AGAIN = 5.0                  # src/mp4c.c's INDEX_ASK_AGAIN_MS
 
 
 def check(ok, what):
@@ -61,7 +70,20 @@ FOOT = quit_check.FOOT
 
 class Daemon(quit_check.Daemon):
     """The stand-in mp4d, which answers the first INDEX as the daemon answers
-    a new connection: with the end of the run before, another launcher's"""
+    a new connection: with the end of the run before, another launcher's. Each
+    INDEX then gets where its own run stands, as the daemon says it (mp4d.c's
+    index_say). READY waits for the first INDEX, and what is said then for a
+    launcher that stood still meanwhile (slow_answer)"""
+
+    def __init__(self, path, playing):
+        self.launcher, self.ready, self.answered = None, [], threading.Event()
+        super().__init__(path, playing)
+
+    def send(self, line):
+        if line.startswith('READY') and not self.answered.is_set():
+            self.ready = [line]
+            return
+        super().send(line)
 
     def command(self, line):
         if line.split('\t')[0] != 'INDEX':
@@ -70,8 +92,29 @@ class Daemon(quit_check.Daemon):
         with self.lock:
             first = not self.asked()
             self.got.append(line)
-            if first:
+            if not first:
+                self.stands(self.asked()[-1])
+        if first:
+            self.slow_answer(self.asked()[-1])
+
+    def stands(self, run):
+        self.send(f'INDEX\tdone=0\tn=1\tsongs=0\tend=0\tchanged=0\trun={run}')
+
+    def slow_answer(self, run):
+        """The first INDEX answered while the launcher stands still, for
+        longer than it waits before it asks the same again. It reads all of
+        it when it goes on, and has nothing to ask"""
+        os.kill(self.launcher.pid, signal.SIGSTOP)
+        try:
+            with self.lock:
+                for ready in self.ready:
+                    super().send(ready)
                 self.send(f'INDEX\tdone=3\tn=3\tsongs=9\tend=1\tchanged=1\trun={OTHER_RUN}')
+                self.stands(run)
+            time.sleep(ASK_AGAIN + 0.5)
+        finally:
+            os.kill(self.launcher.pid, signal.SIGCONT)
+            self.answered.set()
 
     def asked(self):
         """The runs the launcher asked for, by their numbers"""
@@ -127,8 +170,9 @@ def run(desk, tmp, card):
         return False
 
     def key(k):
-        walk.ask(dsock, f'press {k}')
-        walk.ask(dsock, f'release {k}')
+        # SELECT's answer can wait for the launcher to go on (slow_answer)
+        walk.ask(dsock, f'press {k}', timeout=CEILING)
+        walk.ask(dsock, f'release {k}', timeout=CEILING)
 
     shots = {}
 
@@ -156,6 +200,7 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        daemon.launcher = p
         try:
             w = walk.Walk(dsock, p, logp)
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
@@ -165,7 +210,8 @@ def run(desk, tmp, card):
                 key('select')
                 ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library')
             if ok:
-                ok = waited(lambda: daemon.asked(), 'the Library asks for the tags\' run')
+                ok = (waited(lambda: daemon.asked(), 'the Library asks for the tags\' run') and
+                      waited(daemon.answered.is_set, 'the launcher goes on'))
             asked = daemon.asked()
             check(ok and len(asked) == 1 and asked[0] not in (0, OTHER_RUN),
                   f'the launcher asks for the run with a number of its own ({asked})')
@@ -188,13 +234,13 @@ def run(desk, tmp, card):
             if ok:
                 key('select')
                 ok = waited(lambda: not foot_of('home')(), 'SELECT: the Library again, of the card read again')
-            check(ok and daemon.asked() == asked, f'no second run is asked for while the first goes ({daemon.asked()})')
+            check(ok and daemon.asked() == asked[:1], f'no second run is asked for while the first goes ({daemon.asked()})')
             if ok:
                 # The stand-in has said the other run's end by now, before
                 # anything of this one. This run ends: the one more follows
                 # by itself, with a number of its own.
                 daemon.run_end(asked[0])
-                ok = waited(lambda: len(daemon.asked()) == 2, 'the run asked for while the first went follows its end')
+                ok = waited(lambda: daemon.asked()[-1] != asked[0], 'the run asked for while the first went follows its end')
                 asked = daemon.asked()
             check(ok and len(asked) == 2 and asked[1] not in (0, OTHER_RUN, asked[0]),
                   f'a card read again while a run goes gets one more run, with a number of its own ({asked})')
@@ -202,7 +248,7 @@ def run(desk, tmp, card):
                 # The tags are read (the index written), and that run ends
                 (card / 'Music/.media').mkdir(parents=True, exist_ok=True)
                 (card / 'Music/.media/index.tsv').write_text(index_text(card))
-                daemon.run_end(asked[1])
+                daemon.run_end(asked[-1])
                 # Playlists, then Artists; the artist; All Songs, then its album
                 key('down')
                 key('a')
