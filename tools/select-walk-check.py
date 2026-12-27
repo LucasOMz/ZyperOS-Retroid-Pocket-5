@@ -142,6 +142,7 @@ class Run:
 
 
 # The tile's name goes by the way in: the cable, the Wi-Fi, or neither yet
+CABLE = 'USB Cable'     # File Transfer's tile, while a computer is on the cable
 TRANSFER = ('USB File Transfer', 'Wi-Fi File Transfer', 'File Transfer')
 
 
@@ -388,7 +389,7 @@ class Checks:
             check('xfer: closed' not in w.text(), 'and it was not closed')
 
     def tiletransfer(self):
-        """File Transfer from its tile, over a page: it is the page in sight,
+        """File Transfer from the USB Cable tile, over a page: it is the page in sight,
         so a run of wrong PINs does not end it, which ends one behind the
         shelf, where nobody reads the PIN"""
         print("File Transfer from the sheet's tile:")
@@ -403,12 +404,11 @@ class Checks:
             dw.until(lambda: w.at('systems'))
             w.step('menu', 'Games')
             page = w.state().get('screen')
-            if not check(w.step('select', dw.SHEET) and find(w, TRANSFER), f'the tile, over MENU ("{page}")'):
+            if not check(w.step('select', dw.SHEET) and find(w, CABLE), f'the tile, over MENU ("{page}")'):
+                return
+            if not check(w.step('a', CABLE, 'Web Portal'), 'A: its list, on Web Portal'):
                 return
             w.press('a')
-            if dw.until(lambda: w.at('Computer Connected'), 5):
-                w.to('right', 'Web Portal', 'Computer Connected', 3)
-                w.press('a')
             if not check(r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
