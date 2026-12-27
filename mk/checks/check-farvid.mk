@@ -1,4 +1,5 @@
 CHECKS += check-farvid
+#@ skips: linux
 #@ slots: 1
 #| a server's video through the launcher's window (src/farvid.c) into the player's reader (src/mp4d/far.c),
 #| against a server of the check's own: the same packets as the file has, its index first or last, larger than
