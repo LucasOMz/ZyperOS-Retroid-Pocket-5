@@ -21,6 +21,12 @@
  *   - a file that is not read whole: moved aside, all of it, as the new save
  *     takes its name, one moved before stays too; and one that won't open is
  *     not written over, the save waiting until it does;
+ *   - a PlayStation card that begins with two addresses, no block of it in
+ *     use, and one of nothing but zeros: not read in, the game has the core's
+ *     own, untouched till the game saves and whole beside the new card then,
+ *     each such one under a name of its own. Any other card, and any other
+ *     core's file, whatever it begins with: read in as ever, since a game's
+ *     save can be behind it;
  *   - a folder the card can't look into: no reason to take the game's save for
  *     none, there or in the other folder, as it starts and as it saves; the
  *     player hears of it, nothing is written, and once the card answers the
@@ -258,15 +264,21 @@ static size_t get(uint8_t *b)
 }
 
 static bool found_before;    /* diatom_save_find was called by itself */
+static const char *core_name = "Stand-in";
+static bool ps_card;         /* the core has a formatted card in its RAM */
+static void core_info(struct retro_system_info *i) { memset(i, 0, sizeof *i); i->library_name = core_name; }
+static void formatted(uint8_t *b);
 static void start(size_t n)
 {
 	static diatom_core c;
 
+	c.get_system_info = core_info;
 	c.get_memory_data = core_data;
 	c.get_memory_size = core_size;
 	ram_n = ram_then = n;
 	running = false;
 	memset(ram, 0xff, sizeof ram);
+	if (ps_card) formatted(ram);
 	if (!found_before) diatom_save_find(dir, "/roms/Game.chd");
 	diatom_save_init(&c, dir, "/roms/Game.chd");
 	running = true;
@@ -289,6 +301,16 @@ static bool play_on(void)
 	for (i = 0; i < 16; i++) diatom_save_tick();
 	for (i = 0; i < 2000 && __atomic_load_n(&renames, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
 	return i < 2000;
+}
+
+/* Time goes by, and the game saves nothing */
+static void play_on_nothing(void)
+{
+	int i;
+
+	later += 5;
+	for (i = 0; i < 16; i++) diatom_save_tick();
+	usleep(20000);
 }
 
 /* The file is the RAM, and then the old file from there to its end */
@@ -1217,6 +1239,180 @@ static void wont_open(size_t n)
 	check(has_save(n) && !beside(".unread"), "no file at all is none to keep");
 }
 
+/* A PlayStation card as a core formats it: "MC", fifteen free blocks */
+#define PS 0x20000
+static void formatted(uint8_t *b)
+{
+	int i;
+
+	memset(b, 0, PS);
+	b[0] = 'M'; b[1] = 'C'; b[0x7f] = 0x0e;
+	for (i = 1; i < 16; i++) { b[0x80 * i] = 0xa0; b[0x80 * i + 8] = b[0x80 * i + 9] = 0xff; b[0x80 * i + 0x7f] = 0xa0; }
+}
+
+/* Two addresses at a file's start */
+static void two(uint8_t *b, uint64_t x, uint64_t y)
+{
+	int i;
+
+	for (i = 0; i < 8; i++) { b[i] = (uint8_t)(x >> 8 * i); b[8 + i] = (uint8_t)(y >> 8 * i); }
+}
+#define A48 0x0000ffff8c001230u, 0x0000aaab1c2d3e40u
+#define A39 0x0000007f8c001230u, 0x000000551c2d3e40u
+
+/* The game's file is `b`, kept as `odd` too, with a time of its own (put) */
+static uint8_t odd[2][BIG + 100];
+static void put_these(int which, const uint8_t *b, size_t n)
+{
+	struct timespec t[2] = { { 0 }, { 0 } };
+	struct stat st;
+	FILE *f;
+
+	put(n);
+	stat(srm, &st);
+	memcpy(odd[which], b, n);
+	f = fopen(srm, "wb");
+	fwrite(b, 1, n, f);
+	fclose(f);
+	t[0].tv_sec = t[1].tv_sec = st.st_mtime;
+	utimensat(AT_FDCWD, srm, t, 0);
+}
+
+static bool is_odd(int which, const char *end, size_t n)
+{
+	static uint8_t b[BIG + 200];
+	char path[640];
+	FILE *f;
+	size_t got;
+
+	snprintf(path, sizeof path, "%s%s", srm, end);
+	if (!(f = fopen(path, "rb"))) return false;
+	got = fread(b, 1, sizeof b, f);
+	fclose(f);
+	return got == n && !memcmp(b, odd[which], n);
+}
+
+/* A card no game can open a save on nor make one on: `b` */
+static void no_card_in_it(const char *what, uint8_t *b)
+{
+	static uint8_t own[PS];
+
+	formatted(own);
+	core_name = "PCSX-ReARMed";
+	ps_card = true;
+	put_these(0, b, PS);
+	start(PS);
+	check(!memcmp(ram, own, PS), "%s: the game has the card its core formatted", what);
+	check(!diatom_save_failed(), "the player is not sent to look at the memory card: it gave the file whole");
+	check(strstr(warned, b[0] ? "not a card's first bytes" : "nothing but zeros") != NULL, "the log says which of the two it was");
+	play_on_nothing();
+	diatom_save_shutdown();
+	check(is_odd(0, "", PS) && !beside(".unread") && !beside(".tmp"), "a game that saves nothing leaves the file, byte for byte");
+
+	start(PS);
+	game_saves(0xa1);
+	check(play_on() && (usleep(50000), has_save(PS)) && is_odd(0, ".unread", PS),
+	      "a save in play is written, and all of the file is beside it");
+	diatom_save_shutdown();
+	start(PS);
+	check(!memcmp(ram, want, PS), "the next start has that save");
+	diatom_save_shutdown();
+
+	if (b[0]) b[PS - 1] ^= 1;   /* one of zeros is that no more with another byte */
+	put_these(1, b, PS);
+	start(PS);
+	game_saves(0xa2);
+	diatom_save_shutdown();
+	check(has_save(PS) && is_odd(0, ".unread", PS) && is_odd(1, ".unread2", PS),
+	      "a second one, on the way out: under a name of its own, the first as it was");
+	unkeep();
+	core_name = "Stand-in";
+	ps_card = false;
+}
+
+/* A file that can have a save in it: read in, and not touched */
+static void a_save(const char *what, const char *core, size_t n, const uint8_t *b, size_t file_n)
+{
+	core_name = core;
+	ps_card = !strcmp(core, "PCSX-ReARMed");
+	put_these(0, b, file_n);
+	start(n);
+	check(!memcmp(ram, b, n < file_n ? n : file_n), "%s: read in as ever", what);
+	play_on_nothing();
+	diatom_save_shutdown();
+	check(is_odd(0, "", file_n) && !beside(".unread"), "and left as it was, byte for byte");
+	core_name = "Stand-in";
+	ps_card = false;
+}
+
+static void cards(void)
+{
+	static uint8_t b[BIG + 100];
+	size_t i;
+
+	memset(b, 0, sizeof b);
+	two(b, A48);
+	memset(b + 0x4000, 0x37, 0x200);
+	no_card_in_it("a file of a PlayStation card's length that begins with two addresses", b);
+	b[0x80 * 6] = 0xac;
+	no_card_in_it("one with a stray byte where a card has a free block's", b);
+	memset(b, 0, sizeof b);
+	no_card_in_it("one of nothing but zeros", b);
+	memset(b, 0, sizeof b);
+	two(b, A39);
+	no_card_in_it("the same where addresses are 39 bits", b);
+
+	/* Each has all of such a card but one thing. One that begins with "MC"
+	 * can't begin with an address: the first bytes and the length are looked
+	 * at together */
+	memset(b, 0, sizeof b);
+	two(b, 0x0000ffff8c00434du, 0x0000aaab1c2d3e40u);
+	a_save("a PlayStation card whose MC stands in an address", "PCSX-ReARMed", PS, b, PS);
+	two(b, 0x0000ffff8c001230u, 0x1122334455667780u);
+	a_save("one address, then other bytes", "PCSX-ReARMed", PS, b, PS);
+	two(b, 0x1122334455667780u, 0x0000ffff8c001230u);
+	a_save("other bytes, then one address", "PCSX-ReARMed", PS, b, PS);
+	two(b, 0x0000ffff8c001238u, 0x0000aaab1c2d3e44u);
+	a_save("two that are no multiple of 16", "PCSX-ReARMed", PS, b, PS);
+	two(b, 0x0000ffff00000000u, 0x0000aaab00000000u);
+	a_save("two of nothing but the high part", "PCSX-ReARMed", PS, b, PS);
+	memset(b, 0, sizeof b);
+	b[PS - 1] = 1;
+	a_save("a card of zeros but its last byte", "PCSX-ReARMed", PS, b, PS);
+	b[PS - 1] = 0;
+	b[0x80 * 16] = 1;
+	a_save("a card of zeros but the first byte after its entries", "PCSX-ReARMed", PS, b, PS);
+	b[0x80 * 16] = 0;
+	b[0] = 1;
+	a_save("a card of zeros but its first byte", "PCSX-ReARMed", PS, b, PS);
+	b[0] = 0;
+	a_save("a file of zeros longer than a card", "PCSX-ReARMed", PS, b, PS + 0x40);
+	a_save("a shorter one of zeros", "PCSX-ReARMed", PS, b, 0x2000);
+	a_save("another core's 128 KB of zeros", "mGBA", PS, b, PS);
+
+	/* Behind that beginning, a card a game saved on */
+	formatted(b);
+	two(b, A48);
+	b[0x80 * 15] = 0x51;
+	for (i = 1; i < 15; i++) b[0x80 * i] = 0;
+	a_save("a card without its MC, one save on it, in its last block", "PCSX-ReARMed", PS, b, PS);
+	b[0x80 * 15] = 0;
+	b[0x80] = 0x51;
+	a_save("the same in its first block", "PCSX-ReARMed", PS, b, PS);
+	memset(b, 0, sizeof b);
+	two(b, A48);
+	a_save("a file longer than a card", "PCSX-ReARMed", PS, b, PS + 0x40);
+	a_save("a shorter one", "PCSX-ReARMed", PS, b, 0x2000);
+	a_save("another core's of 128 KB", "mGBA", PS, b, PS);
+
+	/* Another core's save can stand behind the same beginning */
+	for (i = 0; i < sizeof b; i++) b[i] = old_at(i);
+	two(b, A48);
+	a_save("a Game Boy game's save behind two addresses", "Gambatte", 0x2000, b, 0x2000);
+	a_save("a Super Nintendo game's", "Snes9x 2010", 0x800, b, 0x800);
+	a_save("a Game Boy Advance game's of 128 KB", "mGBA", PS, b, PS);
+}
+
 /* A folder the card can't look into, and later can */
 static void blind_folder(size_t n)
 {
@@ -1696,6 +1892,7 @@ int main(void)
 	bad_spot(0x2000, 0x12000, 0x9000);
 	bad_spot(0x2000, 0x2000, 0x100);
 	wont_open(0x2000);
+	cards();
 	blind_folder(0x2000);
 	stray_write(0x2000, 0x2000);
 	stray_write(0x2000, 0x12000);
