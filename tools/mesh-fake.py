@@ -77,7 +77,7 @@ for line in s.makefile("r"):
             say("failed", "service", **own)
             continue
         say("link", link="https://login.example.com/a/secretlink", **own)
-        gone = "gone.example.com" in cmd.get("server", "")
+        gone = cmd.get("server") == "https://gone.example.com"
         if own and not gone:
             time.sleep(0.3)
             token = "a"
