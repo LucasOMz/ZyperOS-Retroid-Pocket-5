@@ -16,6 +16,7 @@
 #define BLUEZ "org.bluez"
 #define ADAPTER BLUEZ ".Adapter1"
 #define MEDIA BLUEZ ".Media1"
+#define TRANSPORT BLUEZ ".MediaTransport1"
 #define PCM "org.bluealsa.PCM1"
 
 static GDBusObjectManager *bluez, *audio;
@@ -65,6 +66,30 @@ static void publish(const char *file, const char *value)
 	}
 }
 
+/* The optional Volume belongs to one A2DP source transport. A headset
+ * with AVRCP keys may still have no absolute volume. Use our existing
+ * object snapshot, including when the property arrives after the PCM. */
+static gboolean native_volume(const char *device)
+{
+	GList *objects = g_dbus_object_manager_get_objects(bluez);
+	gboolean found = FALSE;
+
+	for (GList *it = objects; it && !found; it = it->next) {
+		g_autoptr(GDBusInterface) iface = g_dbus_object_get_interface(it->data, TRANSPORT);
+		if (!iface) continue;
+		GDBusProxy *p = G_DBUS_PROXY(iface);
+		g_autoptr(GVariant) owner = g_dbus_proxy_get_cached_property(p, "Device");
+		g_autoptr(GVariant) uuid = g_dbus_proxy_get_cached_property(p, "UUID");
+		g_autoptr(GVariant) volume = g_dbus_proxy_get_cached_property(p, "Volume");
+		found = owner && uuid && volume &&
+		        !strcmp(g_variant_get_string(owner, NULL), device) &&
+		        !g_ascii_strcasecmp(g_variant_get_string(uuid, NULL), "0000110a-0000-1000-8000-00805f9b34fb") &&
+		        g_variant_is_of_type(volume, G_VARIANT_TYPE_UINT16) && g_variant_get_uint16(volume) <= 127;
+	}
+	g_list_free_full(objects, g_object_unref);
+	return found;
+}
+
 static void playback(const char *adapter)
 {
 	GList *objects = g_dbus_object_manager_get_objects(audio);
@@ -94,7 +119,11 @@ static void playback(const char *adapter)
 		newest = rank;
 	}
 	g_list_free_full(objects, g_object_unref);
-	g_autofree char *sink = best ? g_strdup_printf("bt_%s\n%u\n", best, newest) : NULL;
+	g_autofree char *device = best ? g_strconcat(adapter, "/dev_", best, NULL) : NULL;
+	/* Keep the link identity stable. Only the volume mode changes when
+	 * AVRCP negotiation completes, so playback need not reopen. */
+	g_autofree char *sink = best ? g_strdup_printf("bt_%s\n%u\n%s\n", best, newest,
+	    native_volume(device) ? "native" : "software") : NULL;
 	if (!g_strcmp0(current, sink)) return;
 	if (best) {
 		g_autofree char *mac = g_strdelimit(g_strdup(best), "_", ':');
@@ -195,6 +224,16 @@ static void objects_changed(GDBusObjectManager *manager, GDBusObject *object, gp
 	changed(manager, object, NULL, data);
 }
 
+static void transport_changed(GDBusObjectManagerClient *manager, GDBusObjectProxy *object,
+                              GDBusProxy *proxy, GVariant *props, const char *const *invalid,
+                              gpointer data)
+{
+	(void)manager; (void)object; (void)data;
+	if (strcmp(g_dbus_proxy_get_interface_name(proxy), TRANSPORT)) return;
+	g_autoptr(GVariant) volume = g_variant_lookup_value(props, "Volume", NULL);
+	if (volume || (invalid && g_strv_contains(invalid, "Volume"))) reconcile();
+}
+
 static GDBusObjectManager *watch(const char *name, const char *path)
 {
 	g_autoptr(GError) error = NULL;
@@ -222,6 +261,7 @@ int main(int argc, char **argv)
 	g_unix_signal_add(SIGTERM, finish, loop);
 	bluez = watch(BLUEZ, "/");
 	audio = watch("org.bluealsa", "/org/bluealsa");
+	g_signal_connect(bluez, "interface-proxy-properties-changed", G_CALLBACK(transport_changed), NULL);
 	publish(SINK, NULL);
 	publish(STATE "alsa.conf", "");
 	publish(STATE "controller", NULL);

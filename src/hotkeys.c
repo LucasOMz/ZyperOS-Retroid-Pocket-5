@@ -40,11 +40,12 @@ void hk_default(hk_table *t)
 	t->key[HK_SLOWER] = HK_L2;
 	t->key[HK_MIC] = HK_Y;
 	t->ff = HK_FF_DEFAULT;
+	t->ff_mute = false;
 }
 
 bool hk_equal(const hk_table *a, const hk_table *b)
 {
-	return !memcmp(a->key, b->key, sizeof a->key) && a->ff == b->ff;
+	return !memcmp(a->key, b->key, sizeof a->key) && a->ff == b->ff && a->ff_mute == b->ff_mute;
 }
 
 const char *hk_key_name(int key)
@@ -147,6 +148,8 @@ void hk_store(const hk_table *t, char *out, size_t n)
 	}
 	if (t->ff != def.ff)
 		text_addf(out, n, &at, "%s%s:%s", out[at - 1] == ';' ? "" : ",", FF_PAIR, hk_ff_word(t->ff));
+	if (t->ff_mute)
+		text_addf(out, n, &at, "%sffmute:1", out[at - 1] == ';' ? "" : ",");
 }
 
 bool hk_load(const char *stored, hk_table *out)
@@ -166,6 +169,12 @@ bool hk_load(const char *stored, hk_table *out)
 
 		colon = memchr(p, ':', len);
 		if (!colon) return false;
+		if (len == sizeof "ffmute:1" - 1 && !strncmp(p, "ffmute:1", len)) {
+			next.ff_mute = true;
+			if (!end) break;
+			p = end + 1;
+			continue;
+		}
 		if ((size_t)(colon - p) == strlen(FF_PAIR) && !strncmp(p, FF_PAIR, strlen(FF_PAIR))) {
 			int f = index_of(FF_WORD, HK_FF_STEPS, colon + 1, (size_t)(p + len - colon - 1));
 

@@ -24,6 +24,7 @@
  *        SOUND   stream=                     another sound track of what is open,
  *        SUBS    stream=                     another text track, or -1
  *        PAUSE | RESUME | STOP
+ *        GAME_HOLD on=1|0                    pause for a game and release only that pause
  *        SEEK    at=
  *        SPEED   x=                          0.5-2.0, pitch preserved
  *        SINK    device=                     an ALSA name; "default" is dmix
@@ -43,9 +44,9 @@
  *        INDEX   card=  run=                 read every song's tags (index.h);
  *                                            run is the asker's number for it
  *        INDEX   stop=1                      stop that run
- *   out  READY   proto=9                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
+ *   out  READY   proto=10                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
  *                                            7 PLAY paused=1, 8 INDEX's run,
- *                                            9 SOUND and SUBS
+ *                                            9 SOUND and SUBS, 10 GAME_HOLD
  *        INDEX   done= n= songs= end= changed= run= videos=
  *                                            where the run stands; the last one
  *                                            again to each new connection
@@ -95,6 +96,7 @@
 #include "index.h"
 #include "../eqdsp.h"
 #include "pcm.h"
+#include "../mixbus.h"
 #include "tags.h"
 #include "vid.h"
 #include "snap.h"
@@ -103,9 +105,9 @@
 #define PATH_MAX_ 1024
 #define CHUNK     1024                   /* frames per write: ~21 ms */
 
-typedef enum { ST_STOPPED, ST_PLAYING, ST_PAUSED } st;
+typedef enum { ST_STOPPED, ST_PLAYING, ST_PAUSED, ST_GAME_HELD } st;
 typedef enum { C_NONE, C_PLAY, C_PAUSE, C_RESUME, C_STOP, C_SEEK, C_SPEED,
-               C_SINK, C_SOUND, C_SUBS } cmd;
+               C_SINK, C_SOUND, C_SUBS, C_GAME_HOLD } cmd;
 
 /* Everything the two threads share, under one lock. The player thread owns
  * the decoder and the output; the main thread owns the socket. Neither
@@ -391,7 +393,10 @@ static void snapshot(void)
 static void handle(const qcmd *q)
 {
 	static const char *const names[] = { "none", "PLAY", "PAUSE", "RESUME", "STOP",
-	                                     "SEEK", "SPEED", "SINK", "SOUND", "SUBS" };
+	                                     "SEEK", "SPEED", "SINK", "SOUND", "SUBS", "GAME_HOLD" };
+	/* Ordered with PLAY and PAUSE on the decoder thread. A game can start
+	 * before the first song or while a PLAY is still opening its file. */
+	static bool game_hold;
 
 	if (q->c != C_NONE)
 		pcm_note("%s%s%s", names[q->c], q->c == C_SINK ? " " : "",
@@ -400,6 +405,12 @@ static void handle(const qcmd *q)
 	case C_NONE:
 		break;
 	case C_PLAY:
+		/* The daemon may be up for metadata before the first draw. The
+		 * launcher establishes a shared route immediately before PLAY. */
+		if (mix_enabled() && !pcm_is_open() && !pcm_open(g_dev)) {
+			fail(pcm_error());
+			break;
+		}
 		snprintf(S.path, sizeof S.path, "%s", q->path);
 		/* A PLAY with no speed means normal speed. It used to mean "whatever
 		 * the last one was", and speed is a property of a book, not of the
@@ -420,27 +431,36 @@ static void handle(const qcmd *q)
 			 * RESUME plays from S.heard, which reopen set to `at`, and a
 			 * video's first picture there goes out paused as after a
 			 * seek (vid.c) - MP4 back after a power-off (11.67) */
-			S.state = q->paused ? ST_PAUSED : ST_PLAYING;
+			S.state = q->paused ? ST_PAUSED : game_hold ? ST_GAME_HELD : ST_PLAYING;
 			S.ev_meta = S.ev_state = 1;
 			wake();
 		}
 		break;
+	case C_GAME_HOLD:
 	case C_PAUSE:
-		if (S.state != ST_PLAYING) break;
-		/* What has been HEARD, not what the decoder reached: the queue is
-		 * thrown away, so resuming from the decoder's position would skip
-		 * the 200 ms that never played - a word, in an audiobook. */
-		drop();
-		S.state = ST_PAUSED;
+	case C_RESUME: {
+		st next = S.state;
+
+		if (q->c == C_GAME_HOLD) {
+			game_hold = q->paused;
+			if (game_hold && S.state == ST_PLAYING) next = ST_GAME_HELD;
+			if (!game_hold && S.state == ST_GAME_HELD) next = ST_PLAYING;
+		} else if (q->c == C_PAUSE) {
+			/* An explicit pause cancels any automatic resume. */
+			if (S.state != ST_STOPPED) next = ST_PAUSED;
+		} else if (S.state == ST_PAUSED) {
+			next = game_hold ? ST_GAME_HELD : ST_PLAYING;
+		}
+		if (next == S.state && q->c != C_RESUME) break;
+		/* Resume from what was heard, not the decoder's read-ahead.
+		 * A RESUME while held still needs an answer for the launcher. */
+		if (next != S.state && S.state == ST_PLAYING) drop();
+		if (next != S.state && next == ST_PLAYING && !reopen(S.heard) && !g_cut) break;
+		S.state = next;
 		S.ev_state = 1;
 		wake();
 		break;
-	case C_RESUME:
-		if (S.state != ST_PAUSED) break;
-		/* Ended by the next command, it plays all the same: that one has its
-		 * turn, and the player opens it again */
-		if (reopen(S.heard) || g_cut) { S.state = ST_PLAYING; S.ev_state = 1; wake(); }
-		break;
+	}
 	case C_SEEK:
 		if (S.state == ST_STOPPED) break;
 		S.at_place = false;
@@ -539,7 +559,7 @@ static void *player(void *arg)
 
 	(void)arg;
 	eq_init(&eq, DEC_RATE);
-	if (!pcm_open(g_dev)) say("%s", pcm_error());
+	if (!mix_enabled() && !pcm_open(g_dev)) say("%s", pcm_error());
 	dec_stop = cut_now;
 	pthread_mutex_lock(&S.mu);
 	while (!g_quit) {
@@ -583,6 +603,16 @@ static void *player(void *arg)
 		 * write that failed skipped one: a headset switched off ran through the
 		 * album, measured 2026-09-25. SINK says where it went, and the launcher
 		 * sends the headset back when it reconnects. */
+		if (lost && mix_enabled() && g_dec) {
+			/* A route failure belongs to the whole mix. Keep the track
+			 * at the last heard position instead of skipping the album. */
+			say("%s; pausing shared playback", pcm_error());
+			drop();
+			S.state = ST_PAUSED;
+			S.ev_state = 1;
+			wake();
+			continue;
+		}
 		if (lost && strcmp(g_dev, "default") && g_dec) {
 			say("%s; the headset went, falling back to default", pcm_error());
 			snprintf(g_dev, sizeof g_dev, "default");
@@ -641,6 +671,9 @@ static void *player(void *arg)
 			 * just asked for, and an episode was skipped and marked watched.
 			 * After a command that lets this one play on the end comes again */
 			if (q_len > 0 && !g_quit) continue;
+			/* The worker has taken the final block. Release Music Only
+			 * even if the daemon stays connected between albums. */
+			if (mix_enabled() && !pcm_ahead()) pcm_drop();
 			S.state = ST_STOPPED;
 			S.ev_end = S.ev_state = 1;
 			dec_close(g_dec);
@@ -649,6 +682,7 @@ static void *player(void *arg)
 			wake();
 			continue;
 		}
+		if (mix_enabled()) pcm_drop();
 		fail(pcm_error()[0] ? pcm_error() : "the file stopped decoding");
 		dec_close(g_dec);
 		g_dec = NULL;
@@ -750,7 +784,7 @@ static bool client_let_go(int *cfd, size_t *have)
 
 static const char *st_name(st s)
 {
-	return s == ST_PLAYING ? "playing" : s == ST_PAUSED ? "paused" : "stopped";
+	return s == ST_PLAYING ? "playing" : s == ST_STOPPED ? "stopped" : "paused";
 }
 
 static void announce(int fd, int all)
@@ -785,7 +819,7 @@ static void announce(int fd, int all)
 	if (S.ev_state || all)
 		send_line(fd, "STATE\tstate=%s\tpath=%s", st_name(S.state),
 		          clean(S.path, a, sizeof a));
-	if (all || S.state == ST_PLAYING)
+	if (all || S.state == ST_PLAYING || (S.ev_state && S.state != ST_STOPPED))
 		send_line(fd, "POS\tat=%.1f\tlen=%.1f", S.heard, S.len);
 	if (S.ev_sink || all) send_line(fd, "SINK\tdevice=%s", clean(S.sink, a, sizeof a));
 	S.ev_meta = S.ev_end = S.ev_state = S.ev_sink = 0;
@@ -973,6 +1007,11 @@ static void command(int fd, const char *line)
 		q.sound = arg_stream(line, "sound");
 		q.subs = arg_stream(line, "subs");
 		if (q.path[0]) q.c = C_PLAY;
+	} else if (!strncmp(line, "GAME_HOLD\t", 10)) {
+		arg(line, "on", v, sizeof v);
+		if (strcmp(v, "0") && strcmp(v, "1")) return;
+		q.c = C_GAME_HOLD;
+		q.paused = v[0] == '1';
 	} else if (!strncmp(line, "PAUSE", 5))  q.c = C_PAUSE;
 	else if (!strncmp(line, "RESUME", 6))   q.c = C_RESUME;
 	else if (!strncmp(line, "STOP", 4))     q.c = C_STOP;
@@ -1212,7 +1251,7 @@ int main(void)
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
 				g_client_stuck = 0;       /* the one before it, if it was */
-				send_line(cfd, "READY\tproto=9");
+				send_line(cfd, "READY\tproto=10");
 				announce(cfd, 1);
 				index_say(cfd, 1);
 			}

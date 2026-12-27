@@ -9,6 +9,7 @@
 #include "app.h"
 #include "confirmq.h"
 #include "ds/confirm.h"
+#include "ds/tabs.h"
 #include "dslang.h"
 #include "pacing.h"
 #include "sys_menu.h"
@@ -856,6 +857,8 @@ typedef struct {
 	int       screen;
 	/* MENU's cursor as the runner last had it (menu_style's sel_out) */
 	int       seen;
+	ds_tabs   console;
+	int       console_row[2];
 } sysmenu_ctx;
 extern int g_shader_all;
 /* Auto Off's and Charge Limit's steps (main.c): sized here for their
@@ -951,7 +954,7 @@ void language_screen(app *a);
 void lights_screen(app *a);
 void about_screen(app *a);
 void controls_screen(app *a);
-menu_style zyperos_menu_style(app *a, int screen);
+menu_style zyperos_menu_style(sysmenu_ctx *c);
 int sysmenu_build(void *ctx, menu_row *rows, int max,
                   const char **heading);
 void album_art_screen(app *a);

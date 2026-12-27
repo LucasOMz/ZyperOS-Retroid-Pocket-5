@@ -61,6 +61,34 @@ vi = Tốc độ tua nhanh
 ko = 빨리 감기 속도
 ru = Скорость ускорения
 
+[hotkeys.ff_sound]
+note = Row below Fast Forward Speed. Game audio during any fast step.
+en = Fast Forward Sound
+zh-Hans = 快进声音
+es = Sonido al avanzar
+pt-BR = Som no avanço
+fr = Son accéléré
+de = Ton beim Vorspulen
+ja = 早送り中の音
+it = Audio accelerato
+vi = Âm thanh khi tua
+ko = 빨리 감기 소리
+ru = Звук при ускорении
+
+[hotkeys.ff_follow]
+note = The game sound speeds up with the game. The other choice is Mute.
+en = Follow Speed
+zh-Hans = 跟随速度
+es = Al ritmo
+pt-BR = Seguir velocidade
+fr = Suivre la vitesse
+de = Tempo folgen
+ja = 速度に合わせる
+it = Segui velocità
+vi = Theo tốc độ
+ko = 속도에 맞춤
+ru = По скорости
+
 [hotkeys.shot]
 note = A row of the Hotkeys list, the one Screenshot hotkey: MENU held and a button (MENU+L1 from the start) save a picture of the screen, or of the game in a game, to the card, in Screenshots/. A row's name, beside its keys.
 en = Screenshot

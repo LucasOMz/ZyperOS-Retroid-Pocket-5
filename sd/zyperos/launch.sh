@@ -490,6 +490,14 @@ diatom_running() {
 	[ "$parent" = $$ ] && [ "$state" != Z ]
 }
 
+# A complete set of matching audio clients, checked at packaging time.
+# The listener belongs to this session across launcher restarts. Nothing
+# opens a device or waits for the worker here.
+unset ZYPEROS_MIX_V1
+if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
+	export ZYPEROS_MIX_V1="zyperos-mix-$$"
+fi
+
 start_resident() {
 	local lang=en
 	diatom_running && return
