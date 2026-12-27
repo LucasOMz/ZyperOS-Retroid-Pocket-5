@@ -48,6 +48,10 @@ check-release-devices` checks both). From the list:
 - `tools/release.sh` builds each device with plastron's `make release-<id>`,
   names, signs and checks its files, and writes one `SHA256SUMS` over all of
   them.
+- `tools/release.sh` stops, before it signs a device's system list and again
+  before it publishes, unless the system pack is its card image's own system
+  (`tools/system-pack.py`): the same kernel and boot files, the same root,
+  and a root that fits the 512 MiB slot of the cards in use.
 - The release workflow refuses a draft whose `SHA256SUMS` lacks a listed
   device's image.
 - ZyperOS Installer offers the devices the newest release has an image

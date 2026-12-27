@@ -429,12 +429,25 @@ release_assets() {
 		stop "upload/SHA256SUMS does not name exactly the files the release gets"
 }
 
+# A device's system pack is its image's own system: its kernel and boot files
+# are the image's, its root is too, and fits a card's slot (tools/
+# system-pack.py). System Update gives it to every card in use, and only the
+# image is what was tried
+system_pack() { # system_pack DEVICE LIST: in $OUT
+	python3 "$ROOT/tools/system-pack.py" "$1" "$VERSION" "$(image $1)" "ZyperOS-$TAG-$1-system.zpk" "$2" ||
+		stop "$1's system pack is not its image's system (tools/system-pack.py): nothing is published"
+}
+
 # The draft and the tag, from the files in $OUT
 publish() {
 	say "Publishing $TAG"
 	# A draft first, with the image on it: the tag's workflow adds the installer
 	# to this release and publishes it, and refuses a tag with no draft waiting
 	[ $UPDATES = 0 ] || [ -n "$UPDATE_FILES" ] || stop "the update list is not signed"
+	# The last look at the packs, whichever form built them
+	if [ $UPDATES = 1 ]; then
+		for d in $DEVICES; do system_pack $d "ZyperOS-$d-system.txt"; done
+	fi
 	release_assets
 	# A kit's commit, or a branch of the built commit with its Tested on lines,
 	# is on no branch GitHub has: the draft names main, and the tag, pushed
@@ -819,6 +832,8 @@ for d in $DEVICES; do
 	if [ $UPDATES = 1 ]; then
 		set -- $(update_files $d)
 		sign_list "$1" "$2"
+		# Before its list is signed: an unsigned one no handheld takes
+		system_pack $d "$4.unsigned"
 		sign_list "$3" "$4"
 	fi
 done
