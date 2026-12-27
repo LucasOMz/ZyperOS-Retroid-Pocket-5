@@ -227,33 +227,38 @@ public class R36sBootTest {
     }
 
     /**
-     * The card's own start line an update keeps, as the system reads it: zy_start=plain, its last line not
-     * commented out. CR LF taken off
+     * The card's own start lines an update keeps, as the system reads them: zy_start=plain its last line, zy_quick=0 any
+     * line (one above a zy_quick=1, one with blanks before it or after its "="); zy_quick=1 means nothing. CR LF taken off
      */
     @Test
-    public void theCardsStartLineIsTheOneTheSystemReads() throws Exception {
-        assertEquals(new R36sBoot.OwnLines("plain"), R36sBoot.ownLines("a=1\r\nzy_start=fast\r\nzy_start=plain\r\n"));
-        assertEquals(new R36sBoot.OwnLines("plain"), R36sBoot.ownLines("zy_start=plain\n"));
-        assertNull(R36sBoot.ownLines("zy_start=plain\nzy_start=fast\n"));
-        assertNull(R36sBoot.ownLines("#zy_start=plain\n"));
-        assertNull(R36sBoot.ownLines("zy_start=fast\nzy_start=\n"));
+    public void theCardsStartLinesAreTheOnesTheSystemReads() throws Exception {
+        assertEquals(new R36sBoot.OwnLines("plain", "0"), R36sBoot.ownLines("a=1\r\nzy_quick=1\r\nzy_start=plain\r\nzy_quick=0\r\n"));
+        assertEquals(new R36sBoot.OwnLines(null, "0"), R36sBoot.ownLines("zy_quick=0\nzy_quick=1\n"));
+        assertEquals(new R36sBoot.OwnLines(null, "0"), R36sBoot.ownLines("  zy_quick= 0\r\n"));
+        assertNull(R36sBoot.ownLines("zy_quick=1\n"));
+        assertNull(R36sBoot.ownLines("#zy_start=plain\n# zy_quick=0\n"));
+        assertNull(R36sBoot.ownLines("zy_start=fast\nzy_quick=2\nzy_quick=\n"));
         assertNull(R36sBoot.ownLines(Repo.text("plastron/buildroot/board/r36s/r36s-boot.txt")));
     }
 
-    /** It goes in the image's file once, with its own line ends; everything else stays */
+    /** They go in the image's file once each, with its own line ends; everything else stays */
     @Test
-    public void theStartLineGoesInOnceAndNothingElseChanges() throws Exception {
+    public void theStartLinesGoInOnceEachAndNothingElseChanges() throws Exception {
         String image = Repo.text("plastron/buildroot/board/r36s/r36s-boot.txt");
-        String out = R36sBoot.withOwn(image, R36sBoot.ownLines("zy_start=plain\r\nzy_start=plain\r\n"));
-        assertEquals(new R36sBoot.OwnLines("plain"), R36sBoot.ownLines(out));
+        String out = R36sBoot.withOwn(image, R36sBoot.ownLines("zy_quick=1\r\nzy_start=plain\r\nzy_quick=0\r\n"));
+        assertEquals(new R36sBoot.OwnLines("plain", "0"), R36sBoot.ownLines(out));
         List<String> rest = new ArrayList<>();
-        int start = 0;
+        int start = 0, quick = 0;
         for (String line : out.split("\n", -1)) {
             if (line.startsWith("zy_start=")) start++;
+            else if (line.startsWith("zy_quick=")) quick++;
             else rest.add(line);
         }
         assertEquals(1, start);
+        assertEquals(1, quick);
         assertFalse(out.contains("\r"));
         assertEquals(Arrays.asList(image.split("\n", -1)), rest);
+        // One alone: only that one
+        assertEquals(new R36sBoot.OwnLines("plain", null), R36sBoot.ownLines(R36sBoot.withOwn(image, new R36sBoot.OwnLines("plain", null))));
     }
 }

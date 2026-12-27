@@ -205,9 +205,9 @@ public final class CardProbe {
     }
 
     /**
-     * The start line the card's own r36s-boot.txt gives (R36sBoot.ownLines), read the same capped way:
+     * The start lines the card's own r36s-boot.txt gives (R36sBoot.ownLines), read the same capped way:
      * what an update of an R36S keeps whatever the board. Null for a card with no ZyperOS, no such
-     * file, no such line, a file over MAX_BOOT_TXT, or a boot partition this can't read.
+     * file, neither line, a file over MAX_BOOT_TXT, or a boot partition this can't read.
      */
     public static R36sBoot.OwnLines ownLinesOf(Disk d, Card card, InstallerData.R36s r36s) {
         if (card.system == null || card.bootStart < 0 || r36s == null) return null;

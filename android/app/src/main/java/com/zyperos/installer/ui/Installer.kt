@@ -554,7 +554,7 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             z, stringResource(R.string.zy_update_card), blocked?.let { words(it) } ?: stringResource(R.string.zy_update_what),
             glyph = Glyphs.UPDATE, on = s.action == Action.UPDATE && !s.dark, enabled = blocked == null,
         ) { act.action(Action.UPDATE) }
-        // An R36S's card only: Update card that also writes zy_start=plain
+        // An R36S's card only: Update card that also writes both start lines
         if (pages.darkOffered(s, r)) Choice(
             z, stringResource(R.string.zy_fix_dark), stringResource(R.string.zy_fix_dark_what),
             glyph = Glyphs.DARK, on = s.action == Action.UPDATE && s.dark,

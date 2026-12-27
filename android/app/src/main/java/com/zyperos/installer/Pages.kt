@@ -50,7 +50,7 @@ data class CardInfo(
     val panel: String? = null,
     /** The R36S's board lines the card's own r36s-boot.txt gives, for a handheld with boards; null for none or none readable */
     val boardLines: R36sBoot.CardLines? = null,
-    /** The start line the card's own r36s-boot.txt gives (zy_start=plain), for a handheld with boards; null for none or none readable */
+    /** The start lines the card's own r36s-boot.txt gives (zy_start, zy_quick), for a handheld with boards; null for none or none readable */
     val ownLines: R36sBoot.OwnLines? = null,
 )
 
@@ -102,7 +102,7 @@ data class UiState(
     val lost: Reader? = null,
     /** None until chosen, or Update when the card can take it. Never Erase by itself */
     val action: Action? = null,
-    /** Fix a dark screen chosen: an Update card of an R36S's card that also writes zy_start=plain */
+    /** Fix a dark screen chosen: an Update card of an R36S's card that also writes both start lines */
     val dark: Boolean = false,
     /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
     val board: String? = null,
@@ -161,9 +161,9 @@ data class Plan(
     val keeps: Boolean = false,
     /** The card's own board lines, put in the image's file when [keeps]; null for none, nothing written */
     val keepLines: R36sBoot.CardLines? = null,
-    /** The card's own start line an update keeps, whatever the board; null for none, and for an erase */
+    /** The card's own start lines an update keeps, its board picked or kept; null for none, and for an erase */
     val ownLines: R36sBoot.OwnLines? = null,
-    /** Fix a dark screen: the update writes zy_start=plain whatever the card has */
+    /** Fix a dark screen: the update writes both start lines whatever the card has */
     val dark: Boolean = false,
     /** The board row the card's own zy_board_id names, when [keeps] and it is one */
     val keepBoard: InstallerData.Board? = null,
@@ -472,8 +472,8 @@ class Pages(val data: InstallerData) {
         return if (i > 0) go(s, f[i - 1]) else s
     }
 
-    /** The start line Fix a dark screen writes: the plain start */
-    private val DARK = R36sBoot.OwnLines("plain")
+    /** The two start lines Fix a dark screen writes: the plain start and the quick loader off */
+    private val DARK = R36sBoot.OwnLines("plain", "0")
 
     /** What the write does, from the choices */
     fun plan(s: UiState): Plan? {

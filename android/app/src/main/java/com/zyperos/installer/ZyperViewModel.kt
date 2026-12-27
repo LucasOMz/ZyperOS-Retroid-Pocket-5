@@ -60,7 +60,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseAction(a: Action) = set { it.copy(action = a, dark = false) }
 
-    /** Fix a dark screen: Update card, written with zy_start=plain */
+    /** Fix a dark screen: Update card, written with both start lines */
     fun chooseDark() = set { it.copy(action = Action.UPDATE, dark = true) }
 
     fun chooseBoard(id: String) = set { it.copy(board = id) }

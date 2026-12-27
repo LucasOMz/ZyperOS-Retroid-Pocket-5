@@ -371,24 +371,24 @@ class PagesTest {
     }
 
     @Test
-    fun fixADarkScreenIsAnUpdateOfAnR36sCardThatWritesThePlainStart() {
-        val plain = R36sBoot.OwnLines("plain")
+    fun fixADarkScreenIsAnUpdateOfAnR36sCardThatWritesBothStartLines() {
+        val both = R36sBoot.OwnLines("plain", "0")
         val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
         assertTrue(pages.darkOffered(s, pages.selected(s)))
         val dark = s.copy(dark = true)
         val p = pages.plan(dark)!!
         assertTrue(p.dark)
         assertEquals(Action.UPDATE, p.action)
-        assertEquals(plain, p.ownLines)
-        // Whatever the card's own file has: no plain start, or the plain start
-        for (own in listOf(null, R36sBoot.OwnLines("plain"))) {
+        assertEquals(both, p.ownLines)
+        // Whatever the card's own file has: none, one of them, others
+        for (own in listOf(null, R36sBoot.OwnLines(null, "0"), R36sBoot.OwnLines("plain", null))) {
             val d = at(Step.BOARD, "r36s", reader(card = r36sCard.copy(ownLines = own))).copy(dark = true)
-            assertEquals(plain, pages.plan(d)!!.ownLines)
+            assertEquals(both, pages.plan(d)!!.ownLines)
         }
         // The Board step as Update card has it: the card's board kept, or one picked
         assertTrue(pages.keepsBoard(dark))
         assertEquals("v21", pages.plan(dark.copy(board = "v21"))!!.board?.id)
-        assertEquals(plain, pages.plan(dark.copy(board = NOT_SURE))!!.ownLines)
+        assertEquals(both, pages.plan(dark.copy(board = NOT_SURE))!!.ownLines)
         // Update card and an erase are not
         assertFalse(pages.plan(s)!!.dark)
         assertNull(pages.plan(s)!!.ownLines)
@@ -404,7 +404,7 @@ class PagesTest {
 
     @Test
     fun anUpdateTakesTheCardsStartLinesWithTheBoardKeptOrPickedAndAnEraseNone() {
-        val own = R36sBoot.OwnLines("plain")
+        val own = R36sBoot.OwnLines("plain", "0")
         val s = at(Step.BOARD, "r36s", reader(card = r36sCard.copy(ownLines = own)))
         assertEquals(own, pages.plan(s)!!.ownLines)
         assertEquals(own, pages.plan(s.copy(board = "v21"))!!.ownLines)

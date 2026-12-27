@@ -20,8 +20,7 @@ pub enum Action {
     /// A fresh install: the image says which table it has
     Fresh,
     /// Fix a dark screen, for an R36S's card: an update that also writes
-    /// the start line zy_start=plain (r36s.rs, own_lines), whatever the
-    /// card's own file has
+    /// both start lines (r36s.rs, own_lines), whatever the card's own file has
     Dark,
 }
 
@@ -128,7 +127,7 @@ pub fn write_here(
         return Err("Only an update keeps the card's board. Nothing was written.".into());
     }
     // `board` the page's pick, `kept` the card's own r36s-boot.txt to keep
-    // its board's lines from, `own` the same to keep its start line from
+    // its board's lines from, `own` the same to keep its start lines from
     let mut build = |board: Option<&str>, kept: Option<&str>, own: Option<&str>| -> Result<Option<BootOver>, String> {
         let own = own.filter(|text| !crate::r36s::own_lines(text).is_empty());
         Ok(if folders.is_empty() && board.is_none() && kept.is_none() && own.is_none() && handheld.is_none() && home.is_none() {
@@ -163,7 +162,7 @@ pub fn write_here(
             if let Some(d) = handheld.and_then(crate::cards::Device::from_id) {
                 boot = crate::carried::into_card(boot, d)?;
             }
-            // The card's own start line, whatever the board (r36s.rs,
+            // The card's own start lines, whatever the board (r36s.rs,
             // own_into_boot), read back the same way
             if let Some(card) = own {
                 boot = crate::r36s::own_into_boot(boot, card)?;
@@ -204,7 +203,7 @@ pub fn write_here(
             }
         }
     } else {
-        // An update of an R36S's card keeps the card's own start line
+        // An update of an R36S's card keeps the card's own start lines
         // whatever the page picked (r36s.rs, own_into_boot): the card is
         // opened first and its r36s-boot.txt read on it, as when its board is
         // kept
@@ -491,7 +490,7 @@ fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<cr
     crate::closed::of_image(&|| crate::image::open(source), progress, &|| false)
 }
 
-/// Whether an update reads the card's own start line to keep it (r36s.rs,
+/// Whether an update reads the card's own start lines to keep them (r36s.rs,
 /// own_lines): for the image of a handheld with boards (the R36S's, which
 /// the RGB20S's card is too), whatever the page picked. Asked of the image,
 /// as the lines are in its boot file, Not sure and a carried handheld too
@@ -499,13 +498,13 @@ fn keeps_own_lines(action: Action, image: Option<crate::cards::Device>) -> bool 
     action.updates() && image.is_some_and(|d| !d.spec().boards.is_empty())
 }
 
-/// The start line Fix a dark screen writes: the plain start, as a dark R36S
-/// starts with it
-const DARK: &str = "zy_start=plain\n";
+/// The two start lines Fix a dark screen writes: the plain start and the
+/// quick loader off, as a dark R36S starts with them
+const DARK: &str = "zy_start=plain\nzy_quick=0\n";
 
 /// The card's own r36s-boot.txt (`card`) an update keeps its start lines
-/// from (r36s.rs, own_lines): for Fix a dark screen, with the plain start
-/// after the card's own, so it is the one the system reads (by its last line)
+/// from (r36s.rs, own_lines): for Fix a dark screen, with both start lines
+/// after the card's own, so they are the ones the system reads
 fn own_text(action: Action, card: Option<String>) -> Option<String> {
     match action {
         Action::Dark => Some(format!("{}\n{DARK}", card.unwrap_or_default())),
@@ -526,22 +525,22 @@ fn dark_fits(action: Action, image: Option<crate::cards::Device>) -> Result<(), 
 mod tests {
     use super::*;
 
-    /// Fix a dark screen: an update of an R36S's card that writes the start
-    /// line zy_start=plain whatever the card's own r36s-boot.txt has, none,
-    /// another or the line commented out, and is otherwise an update.
-    /// Refused, nothing written, for an image of a handheld without boards
+    /// Fix a dark screen: an update of an R36S's card that writes both start
+    /// lines whatever the card's own r36s-boot.txt has, none, others or one
+    /// of them, and is otherwise an update. Refused, nothing written, for an
+    /// image of a handheld without boards
     #[test]
-    fn fix_a_dark_screen_is_an_update_that_writes_the_plain_start() {
+    fn fix_a_dark_screen_is_an_update_that_writes_both_start_lines() {
         use crate::cards::dev;
         assert_eq!(Action::parse("dark"), Some(Action::Dark));
         assert_eq!(Action::Dark.word(), "dark");
         assert!(Action::Dark.updates() && Action::Update.updates() && !Action::Fresh.updates());
         assert!(keeps_own_lines(Action::Dark, Some(dev("r36s"))));
         assert!(keeps_own_lines(Action::Dark, Some(dev("rgb20s").image())));
-        let plain = [("zy_start", "plain")];
-        for card in [None, Some(""), Some("zy_start=fast\r\n"), Some("#zy_start=plain\n"), Some("zy_start=fast"), Some("zy_start=plain\n")] {
+        let both = [("zy_start", "plain"), ("zy_quick", "0")];
+        for card in [None, Some(""), Some("zy_start=fast\r\nzy_quick=1\r\n"), Some("#zy_start=plain\n"), Some("zy_quick=0"), Some("zy_start=plain\n")] {
             let text = own_text(Action::Dark, card.map(String::from)).unwrap();
-            assert_eq!(crate::r36s::own_lines(&text), plain, "{card:?}");
+            assert_eq!(crate::r36s::own_lines(&text), both, "{card:?}");
         }
         // An update takes the card's own as it is
         assert_eq!(own_text(Action::Update, Some("zy_start=fast\n".into())).as_deref(), Some("zy_start=fast\n"));
@@ -556,7 +555,7 @@ mod tests {
         assert!(dark_fits(Action::Update, Some(dev("brick"))).is_ok(), "an update of another handheld");
     }
 
-    /// An update keeps the card's own start line for an image of a handheld
+    /// An update keeps the card's own start lines for an image of a handheld
     /// with boards, whatever the page picked: a board, Not sure, Not sure with
     /// the motor, or the RGB20S that image carries all write the R36S's image,
     /// which is what is asked. An erase, and the images of handhelds without

@@ -46,8 +46,8 @@ page.
      ZyperOS card (the desktop's `plan_update`). The games partition and the
      table are never written.
    - **Fix a dark screen**, an R36S's card that Update card can take: Update
-     card, with `zy_start=plain` written in `r36s-boot.txt` once whatever
-     the card had, as the desktop does.
+     card, with `zy_start=plain` and `zy_quick=0` written in
+     `r36s-boot.txt` once each whatever the card had, as the desktop does.
    - **Erase and install:** the whole card. Never chosen by itself.
 4. **Board** (the R36S): the name printed on its board (the R36S Plus's and
    the R36H's among them), a clone board, or a panel by its name; its lines
@@ -55,8 +55,8 @@ page.
    an image with no overlay for it is refused. Beside a genuine board (Not
    sure too), a rumble motor its owner added, off until chosen, adds the
    motor's line (`zy_board=motor`). An update keeps the card's own
-   `zy_start=plain` (by its last line) whatever the board, *Not sure* and
-   the RGB20S too, once.
+   `zy_start=plain` (its last line) and `zy_quick=0` (any line of it)
+   whatever the board, *Not sure* and the RGB20S too, once each.
 5. **ZyperOS:** the latest release's image for the handheld, downloaded and
    used only when the release's `SHA256SUMS` names it and it is exactly its
    size and its sum; or an image file on the phone, `.img` or `.img.xz`, used

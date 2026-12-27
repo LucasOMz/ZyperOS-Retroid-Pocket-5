@@ -771,7 +771,7 @@ enum Job {
 
 /// Starts a job; progress and the end arrive as "progress" and "finished"
 /// events. `action` is update, fresh, dark (Fix a dark screen: an update
-/// of an R36S's card that writes zy_start=plain), add (no system: PICO-8, PortMaster's
+/// of an R36S's card that writes both start lines), add (no system: PICO-8, PortMaster's
 /// file, or both) or drive (Update over Flash Drive); `size` is the card's size as the player confirmed it;
 /// `image` a local card image, or none to download the latest release;
 /// `pico8` the player's PICO-8 zip, to go on the card too; `portmaster`

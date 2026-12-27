@@ -94,8 +94,8 @@ Add, the extras when nothing can go on that card).
      anything is written). Any other card says why it can't be updated.
    - **Fix a dark screen**, an R36S's card that Update card can take: for
      an R36S that shows nothing since the update. It is Update card, with
-     `zy_start=plain` written in `r36s-boot.txt` once whatever the card had
-     (`install.rs`, `Dark`): the plain start, the fast start off; the Board step stays as
+     `zy_start=plain` and `zy_quick=0` written in `r36s-boot.txt` once each
+     whatever the card had (`install.rs`, `Dark`); the Board step stays as
      Update card has it, and the end says to put the card in and press
      POWER. Refused, with nothing written, for any other handheld's image.
    - **Erase and install**, any card, never chosen by itself and in
@@ -123,9 +123,9 @@ Add, the extras when nothing can go on that card).
    sure*, chosen at first, writes nothing: the card drives panel 4, its own
    default. If the screen stays black, pick another board and install again
    (or edit `r36s-boot.txt` on a computer, as the file says). An update
-   keeps the card's own `zy_start=plain` (by its last line) whatever the
-   board, *Not sure* and the RGB20S too, once; every other line is the
-   image's.
+   keeps two of the card's own lines whatever the board, *Not sure* and the
+   RGB20S too, once each: `zy_start=plain` (its last line) and `zy_quick=0`
+   (any line of it); every other line is the image's.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain

@@ -92,7 +92,7 @@ object Preparer {
         panel: InstallerData.Panel?,
         /** The card's own board lines an update keeps (the board not picked again), or null: nothing written */
         keep: R36sBoot.CardLines?,
-        /** The card's own start line an update keeps whatever the board (zy_start=plain), or null: nothing written */
+        /** The card's own start lines an update keeps whatever the board (zy_start, zy_quick), or null: nothing written */
         own: R36sBoot.OwnLines?,
         /** zyperos-home.txt's text (HomeFile.text), or null: every system on */
         home: String?,

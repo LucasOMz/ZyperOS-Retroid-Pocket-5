@@ -1432,7 +1432,7 @@ $("cards").addEventListener("click", (e) => {
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
-	// Fix a dark screen is Update card, written with zy_start=plain
+	// Fix a dark screen is Update card, written with both start lines
 	state.dark = b.dataset.value === "dark";
 	state.action = state.dark ? "update" : b.dataset.value;
 	render();

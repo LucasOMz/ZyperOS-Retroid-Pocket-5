@@ -235,45 +235,60 @@ public final class R36sBoot {
     }
 
     /**
-     * The card's own start line an update keeps whatever the board: zy_start=plain (the plain start, no fast
-     * one), by its last line not commented out, as U-Boot's env import takes it. Someone whose screen stayed
-     * dark puts it in; an update that took it out would make the screen dark again. Every other own line
-     * goes, as the image's file has it. Immutable.
+     * The card's own start lines an update keeps whatever the board, as the system reads them (null for
+     * none): zy_start=plain (the plain start, no quick one), its last line not commented out, and
+     * zy_quick=0 (the quick loader off), any line of it, with blanks before it or after its "=" too.
+     * Someone whose screen stayed dark puts one in; an update that took it out would make the screen
+     * dark again. Every other own line goes, as the image's file has it. Immutable.
      */
     public static final class OwnLines {
         public final String start;
+        public final String quick;
 
-        public OwnLines(String start) {
+        public OwnLines(String start, String quick) {
             this.start = start;
+            this.quick = quick;
         }
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof OwnLines && java.util.Objects.equals(start, ((OwnLines) o).start);
+            if (!(o instanceof OwnLines)) return false;
+            OwnLines c = (OwnLines) o;
+            return java.util.Objects.equals(start, c.start) && java.util.Objects.equals(quick, c.quick);
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hashCode(start);
+            return java.util.Objects.hash(start, quick);
         }
 
         @Override
         public String toString() {
-            return "OwnLines[" + start + "]";
+            return "OwnLines[" + start + ", " + quick + "]";
         }
     }
 
-    /** The start line {@code text} gives as the system reads it, or null when it gives none */
+    /** A zy_quick=0 line as the system finds one: blanks allowed before it and after its "=" */
+    private static final java.util.regex.Pattern QUICK_OFF = java.util.regex.Pattern.compile("^\\s*zy_quick=\\s*0");
+
+    /** The start lines {@code text} gives as the system reads them, or null when it gives neither */
     public static OwnLines ownLines(String text) {
-        return "plain".equals(valueIn(text, "zy_start")) ? new OwnLines("plain") : null;
+        String start = "plain".equals(valueIn(text, "zy_start")) ? "plain" : null;
+        String quick = null;
+        for (String line : text.split("\n", -1)) if (QUICK_OFF.matcher(line).find()) quick = "0";
+        return start == null && quick == null ? null : new OwnLines(start, quick);
     }
 
     /**
-     * {@code text} with the card's own start line {@code lines} put in as {@link #withLine} puts one:
-     * once, under its commented-out example, else at the end.
+     * {@code text} with the card's own start lines {@code lines} put in as {@link #withLine} puts one:
+     * once each, under its commented-out example, else at the end. A key the card has no line for is
+     * left as the image has it.
      */
     public static String withOwn(String text, OwnLines lines) {
-        return lines.start == null ? text : withLine(text, new String[]{"zy_start"}, "zy_start", lines.start);
+        String out = text;
+        if (lines.start != null) out = withLine(out, new String[]{"zy_start"}, "zy_start", lines.start);
+        if (lines.quick != null) out = withLine(out, new String[]{"zy_quick"}, "zy_quick", lines.quick);
+        return out;
     }
 
     /** The six values {@code text} gives, or null when it sets none of them (a line with no value sets none) */
