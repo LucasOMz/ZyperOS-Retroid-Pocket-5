@@ -8,12 +8,16 @@ set -u
 cd "$(dirname "$0")/.."
 B=plastron/buildroot/board/r36s
 Q=${QUICKLOAD:-plastron/buildroot/package/quickload/src/quickload.sh}
-fails=0
-ok() { echo "  ok   $1"; }
+fails=0 rows=0
+ok() { echo "  ok   $1"; rows=$((rows + 1)); }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); [ -z "${FIRST:-}" ] || exit 1; }
 is() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 T=$(mktemp -d "${TMPDIR:-/tmp}/quickload-check.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
+# The made-up cards have to be what they are said to be: a copy or a write of the check's own that fails (a full disk) ends it, from a pipe too
+trap 'echo "quickload: STOP: a copy or a write of the check itself failed after $rows rows"; exit 2' TERM
+cp() { command cp "$@" || kill -TERM $$; }
+dd() { command dd "$@" || case "$*" in *of=*) kill -TERM $$ ;; esac; }
 mkdir -p "$T/bin" "$T/lib"
 printf '#!/bin/sh\ncat "%s/reg.$1" 2> /dev/null\n' "$T" > "$T/bin/devmem"
 printf '#!/bin/sh\n[ ! -e "%s/busy" ]\n' "$T" > "$T/bin/flock"
@@ -259,4 +263,4 @@ done
 quick; echo zy_quick=0 >> "$T/boot/r36s-boot.txt"; echo "zyperos.slot=b zyperos.trial=1" > "$T/proc/cmdline"; begin; is "off waits for a start that is no trial" "$same"
 
 [ $fails -eq 0 ] || { echo "quickload: $fails failed"; exit 1; }
-echo "quickload: all fine"
+echo "quickload: all fine, $rows rows"
