@@ -28,7 +28,9 @@ the search looks on this computer's loopback, at the stand-in's port. Then:
   - on a second card, a list that changes under the viewer, its menu and the
     slideshow: shorter, then empty. No place is ever outside it;
   - on a card with no picture, and on one whose only picture is a recording
-    being made whole: the server's photos in the viewer, and the focus stays.
+    being made whole: the server's photos in the viewer, and the focus stays;
+  - with no Wi-Fi adapter in and no other network, a connected account's
+    settings open: the backup off and on, and Disconnect.
 
 Every wait is for an event (tools/deskwalk.py), never a time, but for what must
 not happen: half a second is given to it.
@@ -313,10 +315,73 @@ def new_card(binary, desk, rs, dw, aw, fake, tmp):
     return log
 
 
+def no_network(binary, desk, rs, dw, tmp):
+    """No radio and no other network, as with the Wi-Fi adapter out (the stand-in USB port says so,
+    src/device/deskcable.h): a connected account's settings open all the same, as the backup is turned
+    off and the account let go of there"""
+    card = tmp / 'card-off'
+    (tmp / 'port').mkdir()
+    (tmp / 'port/radio').write_text('none')
+    rs.demo_card(card, None, {'artwork': {}})
+    env = desk.card_env(card, None)
+    subprocess.run([str(binary), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
+    with contextlib.closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+        for k, v in (('url', 'http://127.0.0.1:9'), ('key', 'made-for-no-network'), ('keyid', '33333333-3333-4333-8333-333333333333'),
+                     ('user', '44444444-4444-4444-8444-444444444444'), ('name', 'Sam'), ('version', '4.0.1'), ('show', 'none'), ('backup', '1'), ('wifi', 'Desk')):
+            db.execute('insert or replace into settings (key, value) values (?, ?)', (f'immich.{k}', v))
+
+    def kept():
+        with contextlib.closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5)) as db:
+            return dict(db.execute("select key, value from settings where key like 'immich.%'"))
+    sock = Path(tempfile.gettempdir()) / f'zyimmich-o-{os.getpid()}.sock'
+    sock.unlink(missing_ok=True)
+    log = tmp / 'pixel2-no-network.log'
+    e = dict(env, ZYPEROS_DESK_SOCK=str(sock), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
+             ZYPEROS_DESK_IMMICH_NET=str(tmp / 'no-such-network'), ZYPEROS_DESK_CABLE=str(tmp / 'port'))
+    for k in ('ZYPEROS_HEADLESS', 'ZYPEROS_DESK_NET'):
+        e.pop(k, None)
+    proc = subprocess.Popen([str(binary), '--device', 'pixel2'], env=e, stdout=open(log, 'w'), stderr=subprocess.STDOUT)
+    w = dw.Walk(sock, proc, log)
+    waits = lambda ok: dw.until(lambda: proc.poll() is not None or ok()) and proc.poll() is None
+    says = lambda text: waits(lambda: any(text in s for s in w.drawn_afresh()))
+    try:
+        check(w.up() and w.step('menu', 'Games'), 'no adapter in and no network: MENU')
+        for tab in ('Display', 'Sound', 'Connections'):
+            w.step('r1', tab)
+        w.afresh()
+        check(says('USB File Transfer'), 'no adapter is in: File Transfer is over the USB cable')
+        check(w.to('down', 'Immich', 'Connections') and says('Needs Wi-Fi'), 'the row of a connected account says Needs Wi-Fi')
+        if not check(w.step('a', 'Immich', 'Account'), 'and A opens its settings'):
+            return log
+        w.afresh()
+        check(w.to('down', 'Back Up Screenshots', 'Immich') and w.press('a') and waits(lambda: kept().get('immich.backup') == '0'), 'the backup is turned off there')
+        check(w.press('a') and waits(lambda: kept().get('immich.backup') == '1') and w.to('down', 'Back Up Now', 'Immich'), 'and on again')
+        w.afresh()
+        w.press('a')
+        check(says('Connect to Wi-Fi'), 'Back Up Now says what it needs')
+        # The message goes by itself, and the rows are drawn again
+        w.afresh()
+        check(says('Photos Here') and w.to('down', 'Disconnect', 'Immich'), 'Disconnect is there')
+        w.press('a')
+        w.afresh()
+        check(waits(lambda: w.at('Disconnect')) and w.press('right') and w.press('a') and waits(lambda: not kept().get('immich.key')), 'and lets go of the account')
+        check(says('Immich still has'), 'and says that the server has its key still')
+        # With no account the row is quiet again, and the cursor passes it by
+        check(waits(lambda: w.at('Connections')) and not w.to('down', 'Immich', 'Connections'), 'then the row is quiet')
+        check(proc.poll() is None, 'the launcher is up to the end')
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        sock.unlink(missing_ok=True)
+    return log
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--viewer', action='store_true', help='the list that changes under the viewer alone')
     ap.add_argument('--few', action='store_true', help='the cards with no picture and with one recording alone')
+    ap.add_argument('--no-network', action='store_true', help='a connected account with no adapter in alone')
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
     args = ap.parse_args()
     binary = Path(args.binary)
@@ -333,6 +398,10 @@ def main():
     tmp = Path(scratch.folder('zyperos-immich-walk-'))
     if args.viewer:
         log = under_viewer(binary, desk, rs, dw, fake, tmp)
+        print(f'check-immich-walk: {len(fails)} failed (log {log})')
+        return bool(fails)
+    if args.no_network:
+        log = no_network(binary, desk, rs, dw, tmp)
         print(f'check-immich-walk: {len(fails)} failed (log {log})')
         return bool(fails)
     if args.few:
@@ -514,6 +583,7 @@ def main():
     log2 = under_viewer(binary, desk, rs, dw, fake, tmp)
     fake.W = fake.World('4.0.1')
     new_card(binary, desk, rs, dw, aw, fake, tmp)
+    no_network(binary, desk, rs, dw, tmp)
     for cut in (False, True):
         fake.W = fake.World('4.0.1')
         few_pictures(binary, desk, rs, dw, aw, fake, tmp, cut)

@@ -161,16 +161,24 @@ static bool online(void)
 
 /* ---- MENU's row ---------------------------------------------------------- */
 
-bool immich_row_live(void)
+/* A radio to find a network with, or a network already */
+static bool net_here(void)
 {
 	return plat_has_wifi() || online();
+}
+
+/* A connected account's settings open with no radio and no network too: the
+ * backup is turned off and the account let go of there */
+bool immich_row_live(void)
+{
+	return net_here() || immichd_on();
 }
 
 const char *immich_row_value(void)
 {
 	int done, total;
 
-	if (!immich_row_live()) return T(S_MENU_NEEDS_WIFI);
+	if (!net_here()) return T(S_MENU_NEEDS_WIFI);
 	if (!immichd_on()) return NULL;
 	if (immichd_status(&done, &total) == IMMICHD_SIGN_IN) return T(S_SYSMENU_SIGN_IN_AGAIN);
 	return immichd_backup() ? T(S_MENU_ON_TITLE) : T(S_IMMICH_ST_OFF);

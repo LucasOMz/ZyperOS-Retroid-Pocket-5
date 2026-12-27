@@ -371,8 +371,9 @@ static void zyperos_menu_offline(void)
  * is live there too, as it is turned off in its page (check-sync-walk); and
  * no row where the image has no Syncthing */
 /* Immich's row (src/immich_screen.h), under Sync, or where Sync would be on
- * an image without it: Off with no account, its state with one, and with no
- * way to a network dead and saying so */
+ * an image without it: Off with no account, its state with one, and with
+ * neither an account nor a way to a network dead and saying so. A connected
+ * one is live there too (check-immich-walk) */
 static void immich_row(void)
 {
 	sys_ui u = { 0 };

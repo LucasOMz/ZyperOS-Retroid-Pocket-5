@@ -12372,7 +12372,10 @@ Screenshots**, **Status** (A says why, or what can be done), **Back Up Now**,
 **Photos Here** (What to Show Here again) and **Disconnect**, which asks, then
 takes the key off the server when it answers, and off the handheld with the
 small pictures either way. The row's value is Off, On, Backup off, Sign in
-again or Needs Wi-Fi. Album's menu has the row too, once connected.
+again or Needs Wi-Fi. With no Wi-Fi adapter in and no other network the row
+opens still while an account is connected: the backup is turned off there, and
+Disconnect too. With no account it is quiet there. Album's menu has the row too,
+once connected.
 
 *The backup* takes every screenshot, OpenBOR's own too, and every recording
 (the same names, `.mp4`); not `Pictures/`, and nothing in Recently Deleted.

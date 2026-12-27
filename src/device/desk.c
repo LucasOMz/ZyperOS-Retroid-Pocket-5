@@ -915,6 +915,15 @@ static int g_listen = -1;
 #define DESK_NOSIGPIPE 0     /* SO_NOSIGPIPE instead, at accept (ctl_thread) */
 #endif
 
+/* The line's end is what the client waits for. A program that another thread
+ * started meanwhile (a request's curl) can have a copy of `fd`, and close()
+ * alone ends nothing until that program goes too. */
+static void hang_up(int fd)
+{
+	shutdown(fd, SHUT_RDWR);
+	close(fd);
+}
+
 static void reply(int fd, const char *fmt, ...)
 {
 	char buf[4096];
@@ -928,7 +937,7 @@ static void reply(int fd, const char *fmt, ...)
 	if (n > (int)sizeof buf - 2) n = (int)sizeof buf - 2;
 	buf[n++] = '\n';
 	if (send(fd, buf, (size_t)n, DESK_NOSIGPIPE) < 0) { /* the client went */ }
-	close(fd);
+	hang_up(fd);
 }
 
 static void *ctl_thread(void *arg)
@@ -965,7 +974,7 @@ static void *ctl_thread(void *arg)
 		e.user.data2 = (void *)(intptr_t)fd;
 		if (!e.user.data1 || SDL_PushEvent(&e) != 1) {
 			free(e.user.data1);
-			close(fd);
+			hang_up(fd);
 		}
 	}
 }
