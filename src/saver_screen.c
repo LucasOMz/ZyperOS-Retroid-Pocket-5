@@ -19,6 +19,7 @@
 #include "randgame.h"
 #include "saver.h"
 #include "saver_card.h"
+#include "share_screen.h"
 #include "shelf_draw.h"
 #include "shelfbuild.h"
 #include "snaps.h"
@@ -857,7 +858,8 @@ static bool saver_pass_once(app *a, bool due)
 		else saver_draw(a, alpha);
 		g_sv.last_draw = now;
 	} else {
-		plat_input_wait(16);
+		plat_input_wait(saver_rest(g_sv.clock, g_sv.clock ? clock_saver_next(now) : 0,
+		                           mp4c_playing() || g_xs.on || share_polls(), now));
 	}
 	return true;
 }

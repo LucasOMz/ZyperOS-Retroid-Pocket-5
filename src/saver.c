@@ -210,3 +210,12 @@ void saver_beat_clear(saver_beat *b)
 	b->set = false;
 	b->end = 0;
 }
+
+unsigned saver_rest(bool says, unsigned due, bool busy, unsigned now)
+{
+	const unsigned left = due - now;
+
+	if (!says || busy) return SAVER_POLL_MS;
+	if ((int)left <= 0) return 1;
+	return left < SAVER_REST_MS ? left : SAVER_REST_MS;
+}

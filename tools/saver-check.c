@@ -207,6 +207,27 @@ int main(void)
 		}
 	}
 
+	/* ---- the wait of a pass with nothing to draw (saver_rest) ---- */
+	{
+		/* A minute of the clock, a picture each 100 ms: a pass that draws,
+		 * then one wait for the next, not a look every 16 ms */
+		unsigned t = 1000, drawn = 1000, draws = 0, waits = 0;
+
+		while (t < 61000) {
+			if (t - drawn >= 100) { drawn = t; draws++; t += 1; continue; }
+			t += saver_rest(true, drawn + 100, false, t);
+			waits++;
+		}
+		CHECK(draws >= 595 && draws <= 600, "the clock drew %u pictures in a minute, not 600", draws);
+		CHECK(waits <= draws + 1, "the clock woke %u times for %u pictures", waits, draws);
+		CHECK(saver_rest(true, 5000, false, 5000) == 1 && saver_rest(true, 5000, false, 5007) == 1, "a picture that is due waits");
+		CHECK(saver_rest(true, 90000, false, 5000) == SAVER_REST_MS, "a wait longer than a clock's picture");
+		CHECK(saver_rest(true, 5100, true, 5000) == SAVER_POLL_MS, "music or files behind it are not looked at");
+		CHECK(saver_rest(false, 0, false, 5000) == SAVER_POLL_MS, "a video's next picture is not looked for");
+		CHECK(saver_rest(true, 40u, false, 0xfffffff0u) == 56, "wrong across the clock's wrap");
+		CHECK(SAVER_REST_MS < SAVER_GAP_MS, "a wait as long as the gap that ends it");
+	}
+
 	/* ---- another had the screen (saver_beat) ---- */
 	{
 		/* The passes as saver_pass makes them: lost? at its start, done at

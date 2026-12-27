@@ -117,6 +117,16 @@ void saver_beat_done(saver_beat *b, unsigned now_ms);
 /* Forgotten: the screensaver ended, and the next one starts fresh */
 void saver_beat_clear(saver_beat *b);
 
+/* How long a pass with nothing to draw waits for a button, which ends the
+ * wait at once: until the picture is `due` where it says when (the clock),
+ * and SAVER_POLL_MS where only a look tells (a video, a slideshow), or where
+ * something behind it is followed by looking (`busy`: music, files on their
+ * way). The clock moves ten times a second, and a look every 16 ms was about
+ * sixty wake-ups for them. */
+#define SAVER_POLL_MS 16u
+#define SAVER_REST_MS 100u
+unsigned saver_rest(bool says, unsigned due, bool busy, unsigned now_ms);
+
 /* ---- which one ------------------------------------------------------------- */
 
 /* The last few shown, so the next is another: indexes into the pool. */
