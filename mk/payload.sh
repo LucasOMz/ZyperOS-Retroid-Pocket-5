@@ -377,7 +377,7 @@ if has_helper ports; then
 	mkdir -p "$P/portmaster"
 	cp "$ROOT/res/portmaster/control.txt" "$ROOT/res/portmaster/libgl_ZyperOS.txt" \
 	   "$ROOT/res/portmaster/mod_ZyperOS.txt" "$ROOT/res/portmaster/pm-install.py" \
-	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/harbourmaster-info.py" \
+	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/pm-zips.py" "$ROOT/res/portmaster/harbourmaster-info.py" \
 	   "$ROOT/res/portmaster/port-runtimes.sh" "$ROOT/res/portmaster/port-runtimes.py" \
 	   "$ROOT/res/portmaster/port-env.sh" "$ROOT/res/portmaster/port-patch.sh" "$P/portmaster/"
 	# sudo, for ports that call it: at the end of a port's PATH alone

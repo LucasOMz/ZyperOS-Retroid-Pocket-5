@@ -401,6 +401,7 @@ check-pmhelper	9.1
 check-pminstall	2.2
 check-pmlibgl	0.5
 check-pmmod	1.1
+check-pmzips	0.5
 check-port-closed	8.2
 check-port-complete	26.9
 check-port-follower	11.6

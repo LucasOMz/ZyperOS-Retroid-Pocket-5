@@ -836,6 +836,19 @@ pm_fix() {
 		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
 	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
 }
+# A port's zip the player put beside the ports goes to PortMaster's own
+# autoinstall/, which it installs from as it starts (pm-zips.py says which
+# zips). $1 is the folder of its ports on the second card, or "". No Python
+# started with no zip there.
+pm_zips() {
+	local z=
+	for z in "$ROMS_PATH"/Ports/*.[Zz][Ii][Pp]; do
+		[ -f "$z" ] || continue
+		python3 -I "$ZYPEROS_DIR/portmaster/pm-zips.py" "$ROMS_PATH/Ports" "$1" >> "$LOG" 2>&1
+		return 0
+	done
+	return 0
+}
 # The CPU's governor, its lowest clock and ondemand's own settings, as they are
 # when a port starts (cpu_keep), put back when it has ended (cpu_back). Many
 # ports write "performance" as they start and "ondemand" as they end, and
@@ -1031,6 +1044,7 @@ run_port() {
 			fi
 			;;
 		esac
+		pm_zips "$pm_ports"
 		;;
 	esac
 	# A standalone emulator's script gets the game as its argument ("run:"
