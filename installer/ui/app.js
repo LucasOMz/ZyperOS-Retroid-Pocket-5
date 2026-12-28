@@ -6896,6 +6896,7 @@ async function cardStageRun() {
 		sf.needs = [];
 		sf.fixed = r.fixed;
 	}
+	state.cardLeft = 0;
 	if (window.cardOpsRun) await window.cardOpsRun();
 	// a game's file renamed by one change (a rename, Compress, Replace): the changes after it name the new one
 	const moved = new Map();
@@ -6905,6 +6906,9 @@ async function cardStageRun() {
 		const now = was && moved.has(was) ? { ...args, file: moved.get(was) } : args;
 		const r = await invoke(cmd, now);
 		if (was && r && r.new_file && r.new_file !== now.file) moved.set(was, r.new_file);
+		// (Delete and Rename count in done, Compress and Replace in their answer)
+		const left = r ? (r.done && typeof r.done === "object" ? r.done.failed : r.failed) : 0;
+		if (typeof left === "number") state.cardLeft += left;
 		cardStage.shift();
 	}
 	cardWait.del.clear();
@@ -9910,6 +9914,7 @@ async function begin(then) {
 			...cardArtList().map((a) => "k\n" + a.folder + "\n" + a.file)] : [];
 		// the SD card's own changes first (an erase makes them moot)
 		state.cardChangesMade = 0;
+		state.cardLeft = 0;
 		if (games && cardStage.length + (window.cardOpsCount ? window.cardOpsCount() : 0) + (soundWaits() ? 1 : 0)) {
 			$("phase").textContent = "Making the SD card's changes";
 			await cardStageRun();
@@ -11508,8 +11513,9 @@ function finish(f) {
 				: "Files Added";
 			// (changes made to the SD card: said first when they were all there was)
 			const cardLine = state.cardChangesMade && !(sent && (sent.copied || sent.audio)) ? plural(state.cardChangesMade, "SD card change made", "SD card changes made") + ". " : "";
+			const leftLine = state.cardLeft ? plural(state.cardLeft, "file", "files") + " on the SD card could not be changed or deleted." : "";
 			const made = parts.join(" · ");
-			say.lines = [cardLine, made && made.charAt(0).toUpperCase() + made.slice(1), failLine, biosLine, avLine, avAs, mediaLine, asWas, noCover].map((x) => x.trim()).filter(Boolean);
+			say.lines = [cardLine, leftLine, made && made.charAt(0).toUpperCase() + made.slice(1), failLine, biosLine, avLine, avAs, mediaLine, asWas, noCover].map((x) => x.trim()).filter(Boolean);
 			state.games.scan = null;
 			state.games.bios = {};
 			state.games.biosFound = [];
