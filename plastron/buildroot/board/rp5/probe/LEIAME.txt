@@ -1,0 +1,21 @@
+ZyperOS no Retroid Pocket 5: primeiro cartao de teste
+
+Este cartao descobre se o kernel inicia, se a imagem aparece em pe e qual
+codigo cada botao envia. Ele so abre esta particao do cartao; o
+armazenamento interno do aparelho (Android) nunca e montado nem gravado.
+Nao apague o arquivo rp5-probe.txt: o programa procura por ele antes de gravar.
+
+Voce precisa do OpenABL no aparelho (a instalacao do ROCKNIX coloca).
+
+1. Grave rp5-first-card.img em um microSD reserva. TUDO no cartao e apagado.
+2. Com o aparelho desligado, coloque o cartao. Segure VOLUME - e ligue: abre
+   o menu do OpenABL. Coloque Boot mode em Linux e Boot source em SD card, e
+   escolha Start.
+3. Escolha a entrada do seu painel. Se a tela ficar preta por um minuto,
+   segure POWER ate desligar e tente a outra entrada.
+4. Aperte cada botao que a tela pedir ("Press"). Se ele nao existir, espere
+   15 segundos.
+5. Aperte POWER, coloque o cartao no computador e envie report.txt e dmesg.txt.
+   Eles existem mesmo se a tela ficou preta, e nesse caso sao o que importa.
+
+Para voltar: tire o cartao e deixe o Boot mode como estava.

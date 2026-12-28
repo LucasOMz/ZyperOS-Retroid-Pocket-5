@@ -1,0 +1,45 @@
+# The Retroid Pocket 5's kernel config: ROCKNIX's for the SM8250
+# (board/rp5/linux-rp5.config, its commit in board/rp5/README.md), with what a
+# ZyperOS card needs. scripts/build-rp5-kernel.sh merges it in and stops when
+# a line here is not in the config that comes out.
+
+# The card's root is squashfs with LZ4, its boot partition FAT and its games
+# partition exFAT; rootswitch mounts them before any module could be loaded.
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_LZ4=y
+CONFIG_VFAT_FS=y
+CONFIG_EXFAT_FS=y
+CONFIG_DEVTMPFS=y
+CONFIG_MMC_BLOCK=y
+CONFIG_MMC_SDHCI_MSM=y
+
+# OpenABL starts the kernel through its EFI stub.
+CONFIG_EFI_STUB=y
+
+# The initramfs is a file of the boot entry's, not part of the kernel:
+# ROCKNIX's config has a placeholder here that its own build fills in.
+CONFIG_INITRAMFS_SOURCE=""
+
+# The screen, both of the RP5's panels: "ch13726a,rp5" and "vtdr6130,rp5".
+CONFIG_DRM_MSM=y
+CONFIG_DRM_PANEL_DDIC_CH13726A=y
+CONFIG_DRM_PANEL_VISIONOX_VTDR6130_COG=y
+
+# The buttons and sticks, a serial controller of Retroid's ("retroid,
+# retroid-pocket-gamepad"). Built in, where ROCKNIX has a module: plastron
+# has no udev to load one by its device tree node.
+CONFIG_JOYSTICK_RETROID=y
+CONFIG_KEYBOARD_GPIO=y
+CONFIG_INPUT_PM8941_PWRKEY=y
+CONFIG_INPUT_EVDEV=y
+
+# The Link Cable's cut (src/linknet.c), as on every board.
+CONFIG_INET_DIAG=y
+CONFIG_INET_TCP_DIAG=y
+CONFIG_INET_DIAG_DESTROY=y
+
+# The fan, and the power chip's memory cells that its trees' nodes read:
+# modules in ROCKNIX's config, which udev loads there. Built in, so the fan
+# turns from the start and on a card that has no modules (board/rp5/probe).
+CONFIG_SENSORS_PWM_FAN=y
+CONFIG_NVMEM_SPMI_SDAM=y

@@ -1,0 +1,20 @@
+ZyperOS, Retroid Pocket 5: first card
+
+This card finds out whether the kernel starts, whether the picture is upright
+and what each button sends. It mounts this partition only and never the
+handheld's own storage. Leave this file here: the program looks for it before
+it writes anything.
+
+You need OpenABL on the handheld (ROCKNIX's install puts it there).
+
+1. Write rp5-first-card.img to a spare SD card. The whole card is replaced.
+2. With the handheld off, put the card in. Hold VOLUME DOWN and turn it on:
+   OpenABL's menu opens. Set Boot mode to Linux and Boot source to SD card,
+   then Start.
+3. Pick the entry of your panel. If the screen stays dark for a minute, hold
+   POWER until it turns off and try the other entry.
+4. Press each button the screen names.
+5. Press POWER, put the card in a computer and send report.txt and dmesg.txt.
+   They are there even when the screen stayed dark: then they are what we need.
+
+To go back: take the card out and set Boot mode as it was.

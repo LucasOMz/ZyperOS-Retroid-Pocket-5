@@ -1,0 +1,15 @@
+ROCKNIX's Linux 7.2 patches for the SM8250, as published, from
+github.com/ROCKNIX/distribution at 74962532e9c9a92e47e7fa1d27a01b6d2ec5bd3e.
+Kernel code, GPL-2.0 like the files they change; each keeps its author's
+lines. They are not edited here: only a number is put in front of each name,
+for the folder it comes from, in the order ROCKNIX's build applies them:
+
+  01-  projects/ROCKNIX/packages/linux/patches/mainline
+  02-  projects/ROCKNIX/packages/linux/patches/7.2
+  03-  projects/ROCKNIX/devices/SM8250/patches/linux
+  04-  packages/linux/patches/default
+
+series is that order, which scripts/build-rp5-kernel.sh reads. Some serve
+other handhelds of the same chip and are kept, so the tree is the one ROCKNIX
+runs on this handheld; what the RP5 does not need goes one at a time, once a
+unit has started without it.

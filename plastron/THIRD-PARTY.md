@@ -568,3 +568,20 @@ Diatom's.
                    ZyperOS's boot animation, Zyper, from ZyperOS's
                    design/tools/genboot.py. GPL-3.0-or-later.
 ```
+
+## Retroid Pocket 5
+
+A port that has begun, in no release (`buildroot/board/rp5/README.md`).
+
+- **Linux** 7.2 (GPL-2.0), https://kernel.org, with patches from **ROCKNIX**
+  (https://github.com/ROCKNIX/distribution) for the SM8250 and its handhelds,
+  at commit `74962532e9c9a92e47e7fa1d27a01b6d2ec5bd3e`, unedited, GPL-2.0:
+  `buildroot/board/rp5/patches/linux`, whose README says which folder each is
+  from. Its kernel config, `buildroot/board/rp5/linux-rp5.config`, is ROCKNIX's
+  too.
+- **The device trees**, `buildroot/board/rp5/dts` (BSD-3-Clause, the Visionox
+  panel's GPL-2.0), Retroid Pocket's and ROCKNIX's, from the same commit.
+- **Qualcomm's firmware** for the GPU and the DSPs, from linux-firmware
+  (`LICENSE.qcom` and `LICENSE.qcom-3` there), which
+  `scripts/build-rp5-kernel.sh` fetches at build time and the kernel embeds. It
+  is not in this repository.
