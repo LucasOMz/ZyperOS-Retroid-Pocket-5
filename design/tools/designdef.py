@@ -426,6 +426,7 @@ LAYOUT = [
     ("bottom-more-up",  1,   "...the more mark's top under the rule"),
     ("bottom-more-down", 3,  "...and the other's under the last row"),
     ("bottom-value-gap", 24, "...between a row's words and its value, at the least"),
+    ("bottom-bar-in",   9,   "...an app's scroll bar (as wide as the rail) from the panel's right side, clear of the fill"),
     ("bottom-rise",     90,  "...how far under its place it starts as it opens"),
     # marks (src/ds/mark.h)
     ("badge",           40,  "a disc with a mark on a cover: its source, a video"),
@@ -936,6 +937,10 @@ SDK_LAYOUT = ("margin", "header", "section", "related", "foot-inset", "foot-gap"
               "hint-glyph", "hint-gap", "hints-gap", "hints-gap-spread", "hints-row",
               "confirm-inset", "confirm-gap", "confirm-word-pad", "confirm-glyph",
               "confirm-glyph-gap", "confirm-press",
+              "bottom-side", "bottom-pad", "bottom-top", "bottom-title", "bottom-title-size",
+              "bottom-line", "bottom-rule-at", "bottom-rows-at", "bottom-row", "bottom-row-size",
+              "bottom-fill-in", "bottom-foot", "bottom-rows", "bottom-more-up", "bottom-more-down",
+              "bottom-value-gap", "bottom-bar-in", "bottom-rise",
               "more-w", "more-h")
 SDK_SHAPE = ("radius-card", "radius-panel", "radius-row", "radius-key", "radius-chip",
              "frame", "rule", "ring")

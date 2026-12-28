@@ -261,6 +261,7 @@ window.ZYPER_TOKENS = {
     "bottom-more-up": 1,
     "bottom-more-down": 3,
     "bottom-value-gap": 24,
+    "bottom-bar-in": 9,
     "bottom-rise": 90,
     "badge": 40,
     "badge-small": 30,
