@@ -124,6 +124,9 @@ $(BUILD)/zyperos: $(OBJS) tools/hostsync.c
 # A start's wait with Sync on, which tools/syncstart-check.c runs by itself
 MAIN_SRC += src/syncstart.c
 
+# A shut lid and a port's zip, both of which main.c runs
+MAIN_SRC += src/lidrun.c src/portzip_run.c
+
 # Focused home behavior and renderer checks use the real production modules:
 # the launcher's own objects, all but main.c's and the files split out of it
 # (MAIN_SRC), which need main.c's own symbols.

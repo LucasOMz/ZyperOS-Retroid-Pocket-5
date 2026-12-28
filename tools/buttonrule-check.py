@@ -62,6 +62,7 @@ READS = {
     "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},        # X: with no picture under it
     "src/album_screen.c:picture_keys": {"X": "details"},
     "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
+    "src/lidrun.c:lid_covered_key": {"X": "nothing", "Y": "nothing"},         # any press under a shut lid
     "src/immich_screen.c:page_keys": {"X": "nothing", "Y": "second"},         # What You Need
     "src/bt_screen.c:bt_screen": {"X": "details", "Y": "second"},             # Search
     "src/cheats_screen.c:on_key": {"X": "quit", "Y": "second"},               # Search
@@ -176,9 +177,9 @@ STAYS = {
     "lesson": {"src/tour_screen.c:tour_run"},
     # Quick Settings itself: SELECT closes it
     "sheet": {"src/quick.c:quick_open"},
-    # Locked, charging or the battery empty
+    # Locked, the lid shut, charging or the battery empty
     "dark": {
-        "src/menukeys_screen.c:lock_run", "src/powerscreens.c:charging_run",
+        "src/ingame_screen.c:game_lid", "src/menukeys_screen.c:lock_run", "src/powerscreens.c:charging_run",
         "src/powerscreens.c:chg_send_off_check", "src/powerscreens.c:lowbatt_gate",
     },
     # A page of the menu over a game that ends the game itself at POWER
