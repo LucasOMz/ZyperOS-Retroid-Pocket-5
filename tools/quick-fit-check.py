@@ -129,7 +129,8 @@ def main():
                     if ("network" in mine) == (every == "game"):
                         fails.append("%s %s %s: Private Network's tile is %s" % (
                             device, code, every, "over a game" if every == "game" else "not there"))
-                    if ("player-2" in mine) != (every in ("build", "cable-build")):
+                    # the game is a PlayStation one, which a second player can join
+                    if ("player-2" in mine) != (every in ("game", "build", "cable-build")):
                         fails.append("%s %s %s: Player 2's tile is %s" % (
                             device, code, every, "there" if "player-2" in mine else "not there"))
                     for n, v in sorted(mine.items()):
