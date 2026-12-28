@@ -42,6 +42,7 @@ typedef struct {
 	                          * with the Developer Mode row (devmode.h); then, with
 	                          * Last Restart, the hint as a note, A Report a Bug */
 	bool report;             /* Last Restart shows: A opens Report a Bug (11.70) */
+	bool test, dev;          /* the Test channel's row and Developer Mode's */
 	int hold_row;            /* Developer Mode's row while its hold fills, or -1 */
 	int ndetails;            /* 6; one more, Panel, where the start named one */
 	bool has_panel;          /* the start named the panel (about_panel_mark) */
@@ -51,6 +52,7 @@ typedef struct {
 	menu_row story[SYN_ROWS];
 	int nstory, story_loop;
 	about_thanks_page thanks;   /* the fourth page's rows (src/about_thanks.h) */
+	int thanks_w;               /* ...and the widest of them, measured once */
 	int scroll[ABOUT_WALKED];   /* pixels each page is scrolled by, by hand */
 	SDL_Texture *photo;
 	about_info info;
