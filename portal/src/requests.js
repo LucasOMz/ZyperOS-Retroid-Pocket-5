@@ -123,6 +123,9 @@ export async function toggleFollow(req, env, id) {
   return done(`/board/${id}`, r.followed ? "unfollowed" : "followed");
 }
 
+// A report that came by the Installer's link (src/pages/new.js): its form carries the link's keys
+export const byInstaller = hhq => new URLSearchParams(String(hhq || "")).get("from") === "installer";
+
 // A new request. Returns {id} or {error, status} or {similar}
 export async function postRequest(env, p, f) {
   const kind = f.get("kind") === "bug" ? "bug" : "idea";
@@ -138,19 +141,20 @@ export async function postRequest(env, p, f) {
   const found = kind === "bug" && (vs.includes(ver) || TEST_VERSION.test(ver)) ? ver : null;
   const restart = kind === "bug" ? cleanRestart(f.get("restart")) : null;
   const installed = kind === "bug" && INSTALLS.includes(String(f.get("installed"))) ? String(f.get("installed")) : null;
-  if (!title) return { error: tr("Give it a title: one line that says what it is."), status: 400 };
+  // "Installer:" is how the Installer's titles start, and says nothing yet
+  if (!title || /^installer:$/i.test(title)) return { error: tr("Give it a title: one line that says what it is."), status: 400 };
   if (p.blocked) return { error: tr("You cannot post here."), status: 403 };
   const n = await countSince(env.DB, "requests", p.id, now() - DAY);
   const lim = dayLimit(p);
   if (n >= lim) return { error: await dayFullWords(env.DB, p, lim), status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await (await import("./meaning.js")).findSimilar(env, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { ...(f.get("told") ? { told: "1" } : {}), kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: kind === "bug" ? ver : "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "", app: /^[a-z][a-z0-9-]{2,31}$/.test(String(f.get("app") || "")) ? String(f.get("app")) : "" } };
+    if (sim.length) return { similar: sim, draft: { ...(f.get("told") ? { told: "1" } : {}), kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: kind === "bug" ? ver : "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "", app: /^[a-z][a-z0-9-]{2,31}$/.test(String(f.get("app") || "")) ? String(f.get("app")) : "", ...(byInstaller(f.get("hhq")) ? { hhq: "from=installer" } : {}) } };
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: firstStatus(p) });
   if (f.get("told")) await tellLink(env, id);
   // The logs the handheld sent, when the report came from its code
-  if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p);
+  if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p, byInstaller(f.get("hhq")));
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, en("Posted by {name}", { name: p.name }), p.id);
   // Its meaning, for the next person's "Is it one of these?"

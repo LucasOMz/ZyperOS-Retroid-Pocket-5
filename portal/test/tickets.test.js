@@ -54,6 +54,29 @@ describe("the report that carries the ticket", () => {
     const id2 = idOf(await report(c, t, { title: "Another one" }));
     expect((await one("SELECT COUNT(*) AS n FROM media WHERE request_id = ?", id2)).n).toBe(0);
   });
+  it("says the logs came from the Installer when its link brought them, also after \"Is it one of these?\"", async () => {
+    const [c, p] = await signedIn("sami");
+    await env.DB.prepare("UPDATE people SET created_at = ? WHERE id = ?").bind(Date.now() - 3 * 86400000, p).run();
+    const said = async id => (await env.DB.prepare("SELECT text FROM events WHERE request_id = ? AND text LIKE 'Logs came%'").bind(id).all()).results.map(x => x.text);
+    const t = (await (await send(await logs())).text()).trim();
+    const id = idOf(await report(c, t, { title: "Installer: Froze at 40 percent", hhq: `from=installer&hh=pixel2&t=${t}` }));
+    expect(await said(id)).toEqual(["Logs came from the Installer"]);
+    const t2 = (await (await send(await logs())).text()).trim();
+    const asked = await (await report(c, t2, { title: "Installer: Froze at 40 percent", hhq: `from=installer&hh=pixel2&t=${t2}`, confirm: "" })).text();
+    expect(asked).toContain("Is it one of these?");
+    expect(asked).toContain('<input type="hidden" name="hhq" value="from=installer">');
+    const t3 = (await (await send(await logs())).text()).trim();
+    expect(await said(idOf(await report(c, t3)))).toEqual(["Logs came from the handheld"]);
+  });
+  it("a title that is only the Installer's first word is not a title yet, and the form comes back filled in", async () => {
+    const [c] = await signedIn("sami");
+    const r = await report(c, "", { title: "Installer: ", body: "It stopped", hhq: "from=installer&hh=pixel2" });
+    expect(r.status).toBe(400);
+    const page = await r.text();
+    expect(page).toContain("Give it a title");
+    expect(page).toContain(">It stopped</textarea>");
+    expect(page).toContain("Filled in from the Installer.");
+  });
   it("an hour old, it is not taken, and the daily clean-up removes it", async () => {
     const t = (await (await send(await logs())).text()).trim();
     await env.DB.prepare("UPDATE tickets SET created_at = ? WHERE id = ?").bind(Date.now() - 61 * 60000, t).run();

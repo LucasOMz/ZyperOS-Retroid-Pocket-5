@@ -22,7 +22,7 @@
 
   const ZB = {
     saveDraft(store, kind, fields) {
-      try { store.setItem(KEY, JSON.stringify({ kind, fields, at: Date.now() })); } catch {}
+      try { store.setItem(KEY, JSON.stringify({ kind, fields, at: Date.now() })); return true; } catch { return false; }
     },
     loadDraft(store, kind) {
       try {
@@ -54,6 +54,13 @@
       if (!lines) return put(m + sel + m, n, n + sel.length);
       const lead = /^( *(?:(?:[-*]|\d{1,3}[.)]) )?)(.*?)( *)$/, on = said.every(l => /^\*\*.+\*\*$/.test(lead.exec(l)[2]));
       return put(sel.split("\n").map(l => { const [, x, w, z] = lead.exec(l); return !w ? l : x + (on ? w.slice(2, -2) : /^\*\*.+\*\*$/.test(w) ? w : `**${w}**`) + z; }).join("\n"));
+    },
+    // The form's address without the words a link brought: once the browser
+    // keeps them, a reload or a sign-in comes back to them as the person left them
+    formAddress(href) {
+      const u = new URL(href);
+      for (const k of ["title", "body"]) u.searchParams.delete(k);
+      return u.pathname + u.search;
     },
     clearDraft(store) { try { store.removeItem(KEY); } catch {} },
     // The height that shows all of a text box's words, or null when the box
@@ -188,16 +195,28 @@
     const kind = form.elements.kind.value;
     const sel = n => form.elements[n];
     const val = n => (sel(n) ? sel(n).value : "");
-    const fields = () => ({ title: val("title"), body: val("body"), handheld: val("handheld"), handheld_other: val("handheld_other"), board: val("board"), found_on: val("found_on"), installed: val("installed") });
+    // Where a link filled the form in: hh, installer. A report from the handheld
+    // does not start with words that were meant for the Installer
+    const from = new URLSearchParams(val("hhq")).get("from") || "";
+    const fields = () => ({ title: val("title"), body: val("body"), handheld: val("handheld"), handheld_other: val("handheld_other"), board: val("board"), found_on: val("found_on"), installed: val("installed"), from });
     const kept = ZB.loadDraft(store, kind);
-    if (kept && !sel("title").value && !sel("body").value) {
+    if (kept && !(from === "hh" && kept.from === "installer") && !sel("title").value && !sel("body").value) {
       sel("title").value = kept.title || ""; sel("body").value = kept.body || "";
       if (sel("handheld_other")) sel("handheld_other").value = kept.handheld_other || "";
       for (const n of ["handheld", "found_on", "board", "installed"]) if (sel(n) && kept[n] && [...sel(n).options].some(o => o.value === kept[n])) sel(n).value = kept[n];
     }
-    form.addEventListener("input", () => ZB.saveDraft(store, kind, fields()));
-    form.addEventListener("change", () => ZB.saveDraft(store, kind, fields()));
-    form.addEventListener("submit", () => { ZB.saveDraft(store, kind, fields()); if (flags) flags.setItem("zb-sent", "1"); });
+    const keep = () => {
+      if (!ZB.saveDraft(store, kind, fields())) return;
+      const to = ZB.formAddress(location.href);
+      if (to !== location.pathname + location.search) history.replaceState(history.state, "", to);
+    };
+    form.addEventListener("input", keep);
+    form.addEventListener("change", keep);
+    // Signing in first, or another language, with nothing typed yet: a link's words are kept too
+    const keepWords = () => { if (sel("title").value || sel("body").value) keep(); };
+    document.addEventListener("click", e => { if (e.target.closest && e.target.closest('a[href^="/board/signin"]')) keepWords(); });
+    document.addEventListener("submit", e => { if (e.target.getAttribute("action") === "/board/lang") keepWords(); });
+    form.addEventListener("submit", () => { keep(); if (flags) flags.setItem("zb-sent", "1"); });
 
     // the title's count, n/120
     const count = form.querySelector("[data-count]");
@@ -206,7 +225,8 @@
     const box = form.querySelector("[data-similar]");
     let t = 0, last = "";
     const look = async () => {
-      const q = form.elements.title.value.trim();
+      // (without the word the Installer starts its titles with)
+      const q = form.elements.title.value.replace(/^\s*Installer:/i, "").trim();
       if (q === last) return;
       last = q;
       if (q.length < 4) { box.innerHTML = ""; return; }

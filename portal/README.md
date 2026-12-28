@@ -815,6 +815,28 @@ then on. A comment is whole or not there: a file that is refused refuses the com
 the page gives the words back. The page's script says which files are taken when they are
 picked, in the server's words.
 
+## The form's link, from the handheld and the Installer
+
+`/board/r` opens the form filled in (`shortReport` in `src/pages/new.js`). Each value is
+checked, and anything else is left out. Nothing is sent until the person presses Send.
+
+| Key | What |
+|---|---|
+| `h`, `v` | the handheld's id and the version |
+| `b`, `c`, `p` | the board's id, a clone's, or a panel's |
+| `r` | the Last Restart code (a bug) |
+| `t` | the ticket of the logs sent to `/board/tickets` (a bug) |
+| `a` | the app a bug is about |
+| `k=i` | an idea; without it, a bug |
+| `from=installer` | ZyperOS Installer made the link: the form says "Filled in from the Installer." |
+| `title`, `body` | words to start with, plain text: at most 120 and 5000 characters |
+
+The title and description are not in the address that a sign-in or the language switch
+comes back to: a sign-in keeps that address in a cookie, which holds 4 KB. The browser
+keeps them, as it keeps every post that is not sent yet, with what the person changed.
+With no script, or in another browser, the form comes back without them. "Installer:"
+alone, which is how the Installer starts its titles, is not a title yet.
+
 ## The README's live pictures
 
 The project's README shows two pictures the Board draws (`src/readme.js`),
