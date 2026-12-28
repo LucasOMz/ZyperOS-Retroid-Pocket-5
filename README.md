@@ -1,3 +1,11 @@
+# ZyperOS-Retroid-Pocket-5
+
+**An unofficial port in progress of [ZyperOS](https://github.com/tarikbc/ZyperOS) to the Retroid Pocket 5**, begun 2026-12-28 from its commit `4774c1c`. It is not made, endorsed or supported by the ZyperOS project, and there is nothing to install yet: so far it is a kernel and a first test card, and neither has run on a unit. What exists and what is left: [plastron/buildroot/board/rp5/README.md](plastron/buildroot/board/rp5/README.md).
+
+Everything below is ZyperOS's own README, about the official system.
+
+---
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="res/readme/hero-dark.png">
