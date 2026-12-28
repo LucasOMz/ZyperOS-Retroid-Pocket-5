@@ -8263,7 +8263,9 @@ the Brick, the Smart Pro and the R36S (`plat_player2`: the hotspot and the
 cable link it is built on; on the cable p2d binds the device's own address
 there, `plat_cable_addr`, the handheld's own on its cable, src/cableid.h),
 and only for a game on a core in the system table below: the NES's FCEUmm
-and the Super Nintendo's two, Snes9x 2010 and Snes9x. A Super Nintendo
+and the Super Nintendo's three, Snes9x 2010, Snes9x Beehive and Snes9x (a
+system has a row for every core of its shelf, which tools/p2-check.c holds to
+config/systems.cfg). A Super Nintendo
 game's pad on the page has Y, X, B and A as a diamond of smaller round keys
 and L and R as bars over the two halves, in the art of the NES's pad
 (design/pixel/pad), and its picture goes to the page whole, color math and
@@ -8404,7 +8406,9 @@ or the player's MENU Button *(my pick, 2026-12-26)*. After the achievements'
 own notice, if there is one. At the first two starts on a handheld, since
 one notice is easily missed, and never again once Player 2 was opened there,
 its row or its page. Only for Fetch, known by the name in its cartridge: a
-wrong hint is worse than none, and no other game's start reads its file.
+wrong hint is worse than none, and no other game's start reads its file. And
+only where the Player 2 page offers a friend's phone for it: on a core in the
+system table, on a handheld that has it.
 
 **This play only.** Same Buttons is off at every start, in the launcher
 (p2_game_over) and in Diatom (each RUN and each end), as the phone's Player

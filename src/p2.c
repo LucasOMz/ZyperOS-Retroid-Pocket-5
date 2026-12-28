@@ -14,11 +14,13 @@
 #include "p2d/door.h"
 
 /* The systems Player 2 is offered on (p2.h says how one is added): the NES,
- * and the Super Nintendo on both cores of its shelf. */
+ * and the Super Nintendo on every core of its shelf (Snes9x Beehive's
+ * controllers, frames and states are libretro's Snes9x's, whose fork it is). */
 static const p2_system SYSTEMS[] = {
 	{ "fceumm", 0x01FDu, 2, false },
 	{ "snes9x2010", 0x0FFFu, 2, true },
 	{ "snes9x", 0x0FFFu, 2, true },
+	{ "snes9x_beehive", 0x0FFFu, 2, true },
 };
 
 /* The systems Same Buttons is offered on (p2.h), by their tags in
@@ -63,6 +65,11 @@ bool p2_hint_named(const char *tag, const char *file)
 	for (p = file; p < dot; p++)
 		if (!strncasecmp(p, "fetch", 5)) return true;
 	return false;
+}
+
+bool p2_hint_for(const char *tag, const char *file, const char *core, bool device)
+{
+	return p2_offered(core, device) && p2_hint_named(tag, file);
 }
 
 bool p2_hint_is(const char *name)
