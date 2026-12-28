@@ -203,6 +203,47 @@ def refused(tmp):
           and c.tree() == before, c.lines()[-2:])
 
 
+def too_deep(tmp):
+    """All of the port in the card's own folders, as some are packed"""
+    for around in ("ports/", "Roms/ports/"):
+        c = Card(tmp, "deep" + around.replace("/", "-"))
+        c.zip("deep.zip", "LICENSE", "README.md", *([around[:5], around] if around[0] == "R" else [around]),
+              *(around + f for f in STAR))
+        c.run()
+        check("a port in %s goes in where it belongs, what was beside it not" % around, set(c.tree()) == {
+            "Star Farm.sh", "starfarm/game.bin", "starfarm/data/a.png", "starfarm/port.json"}
+            and c.kinds() == ["installing", "installed"] and (c.ports / "starfarm/game.bin").read_bytes() == b"x" * 1000,
+            (c.log, sorted(c.tree())))
+        check("its zip and the copy of it are gone", c.calls() == 1 and not list(c.ports.glob("*.zip"))
+              and not (c.ports / ".zyperos-port-zip").exists())
+    c = Card(tmp, "deepno")
+    inner = tuple("ports/" + f for f in STAR)
+    c.zip("a-two.zip", *inner, "saves/x")
+    c.zip("c-out.zip", *inner, "ports/../../x")
+    c.zip("d-other.zip", *("game/" + f for f in STAR))
+    c.zip("e-deeper.zip", *("x/ports/" + f for f in STAR))
+    c.zip("f-pm.zip", *inner, "ports/PortMaster/version")
+    c.zip("g-spelled.zip", *inner, "Ports/starfarm/b")
+    before = c.tree()
+    c.run()
+    check("any other folder around it is refused", c.kinds() == ["not-port"] * 6 and c.tree() == before, c.lines())
+    c = Card(tmp, "deepthere")
+    (c.ports / "Star Farm.sh").write_text("mine")
+    c.zip("deep.zip", *inner)
+    before = c.tree()
+    c.run()
+    check("one that is there is not touched", c.kinds() == ["there"] and c.tree() == before)
+    c = Card(tmp, "deepbad")
+    whole = bytearray(c.zip("deep.zip", *inner))
+    at = whole.index(b"ports/starfarm/game.bin") + len("ports/starfarm/game.bin")
+    whole[at:at + 4] = b"\xff\xff\xff\xff"
+    (c.ports / "deep.zip").write_bytes(whole)
+    before = c.tree()
+    c.run()
+    check("a damaged one leaves nothing", c.kinds() == ["installing", "not-port"] and c.tree() == before
+          and c.calls() == 0, (c.log, sorted(c.tree())))
+
+
 def no_portmaster(tmp):
     c = Card(tmp, "nopm", pm=False)
     c.zip("s.zip", *STAR)
@@ -322,7 +363,7 @@ def full_card(tmp):
 def main():
     print("check-pmdrop:")
     with tempfile.TemporaryDirectory(prefix="zyperos-pmdrop-") as t:
-        for part in (installs, second_card, stays, refused, no_portmaster, errors, power_cut, full_card):
+        for part in (installs, second_card, stays, refused, too_deep, no_portmaster, errors, power_cut, full_card):
             part(Path(t))
     check("the card gets it", "res/portmaster/pm-drop.py" in (ROOT / "mk/payload.sh").read_text())
     head = (ROOT / "src/portzip.h").read_text()

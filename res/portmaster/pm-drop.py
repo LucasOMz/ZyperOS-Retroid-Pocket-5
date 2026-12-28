@@ -16,6 +16,9 @@ name:
   - A port that is there stays as it is: PortMaster would write over it. One
     whose folder alone is there (a player's game data, put in first) is
     installed when no file of the zip is in it.
+  - A port packed one folder too deep, all of it in `ports/` or `roms/ports/`
+    as a card's own folders are, is refused by PortMaster. A copy of its zip
+    without that folder goes in, made beside the ports and removed after.
   - Room for the whole port is asked of the card before the first file.
   - PortMaster keeps no note of an install cut off by the power. NOTE, beside
     the ports, has the files that were new, written before the first of them:
@@ -43,11 +46,13 @@ import fcntl
 import importlib.util
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
 import time
 import zipfile
+import zlib
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +71,10 @@ LONGEST = 3600
 # folder (its harbourmaster/config.py)
 LOOSE = ("cover.jpg", "cover.png", "gameinfo.xml", "port.json", "readme.md", "screenshot.jpg", "screenshot.png")
 KEPT_LINES = 16
+# The folders of a card a port's zip may have around it, and where the copy
+# without them is made, beside the ports
+AROUND = ("ports", "roms/ports")
+COPY = ".zyperos-port-zip"
 
 child = None
 
@@ -105,31 +114,33 @@ class Zip:
 
     def __init__(self, path):
         self.path, self.name = path, os.path.basename(path)
-        self.scripts = pm_zips.scripts(path)
+        self.around, self.scripts = "", pm_zips.scripts(path)
+        if not self.scripts:
+            self.around, self.scripts = inside(path)
         if not self.scripts:
             return
         self.title = self.scripts[0][:-3]
         with zipfile.ZipFile(path) as z:
-            infos = z.infolist()
-        self.files = [i for i in infos if not i.is_dir()]
-        self.first = next(i.filename.split("/")[0] for i in infos if "/" in i.filename)
-        if any(i.flag_bits & 1 for i in self.files):
+            infos = [i for i in z.infolist() if i.filename.startswith(self.around) and i.filename != self.around]
+        self.files = [(i.filename[len(self.around):], i) for i in infos if not i.is_dir()]
+        self.first = next(n.split("/")[0] for n in (i.filename[len(self.around):] for i in infos) if "/" in n)
+        if any(i.flag_bits & 1 for _, i in self.files):
             self.scripts = []                      # with a password
 
     def places(self):
         """Each file's place under the Ports folder, and its size: None
         where the installer writes in it, -1 where its releases differ on
         the place"""
-        for i in self.files:
-            parts = i.filename.split("/")
+        for name, i in self.files:
+            parts = name.split("/")
             if len(parts) == 1 and parts[0].lower() in LOOSE:
                 yield self.first + "/" + parts[0], -1
             elif len(parts) == 2 and parts[1].lower().endswith(".port.json"):
-                yield i.filename, -1
-            elif i.filename in self.scripts or parts[-1] == "port.json":
-                yield i.filename, None             # signed, or written anew
+                yield name, -1
+            elif name in self.scripts or parts[-1] == "port.json":
+                yield name, None                   # signed, or written anew
             else:
-                yield i.filename, i.file_size
+                yield name, i.file_size
 
     def there(self, into, ports):
         """Whether a port of it is on a card, so nothing of it is touched"""
@@ -138,7 +149,48 @@ class Zip:
         return any("/" in p and os.path.lexists(os.path.join(into, p)) for p, _ in self.places())
 
     def needs(self, cluster):
-        return sum((i.file_size + cluster - 1) // cluster * cluster for i in self.files) + MARGIN
+        need = sum((i.file_size + cluster - 1) // cluster * cluster for _, i in self.files) + MARGIN
+        # The copy packs quicker and a little larger
+        return need + (sum(min(i.file_size, i.compress_size * 2) for _, i in self.files) if self.around else 0)
+
+    def copy(self, to):
+        """The zip without the folder around the port; what was beside that
+        folder, a licence or a readme, is not the port's"""
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        with zipfile.ZipFile(self.path) as z, zipfile.ZipFile(to, "w") as out:
+            for name, i in self.files:
+                new = zipfile.ZipInfo(name, i.date_time)
+                new.external_attr, new.file_size = i.external_attr, i.file_size
+                new.compress_type = i.compress_type if i.compress_type == zipfile.ZIP_STORED else zipfile.ZIP_DEFLATED
+                with z.open(i) as src, out.open(new, "w") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+
+
+def inside(path):
+    """The folder around a port packed one too deep, with its slash, and the
+    port's scripts; ("", []) for any other zip. It holds all of the zip but
+    loose files beside it (a script there makes it PortMaster's own kind)."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+    except (OSError, ValueError, NotImplementedError, zipfile.BadZipFile):
+        return "", []
+    if any(n.startswith("/") or ".." in n.split("/") or "\\" in n for n in names):
+        return "", []
+    deep = [n for n in names if "/" in n]
+    for around in AROUND:
+        k = len(around) + 1
+        # "roms/" alone is an entry of its own in some
+        if not deep or any(n[:k].lower() != around + "/" and n.lower() != "roms/" for n in deep):
+            continue
+        inner = [n[k:] for n in deep if len(n) > k]
+        tops = {n.split("/")[0].lower() for n in inner if "/" in n}
+        found = [n for n in inner if "/" not in n and n.lower().endswith(".sh")]
+        # One spelling of it: the folder is cut off by its name
+        spelled = {n[:k] for n in deep if len(n) >= k}
+        if tops and found and "portmaster" not in tops and len(spelled) == 1:
+            return spelled.pop(), found
+    return "", []
 
 
 def remove_new(into, files):
@@ -312,12 +364,23 @@ class Run:
         new = [p for p, _ in places] + [z.first + "/port.json"]
         new = [p for p in dict.fromkeys(new) if not os.path.lexists(os.path.join(self.into, p))]
         note = {"zip": z.name, "stamp": stamp(z.path), "files": new, "done": False}
-        path = os.path.join(self.into, NOTE)
+        path, given = os.path.join(self.into, NOTE), z.path
+        if z.around:
+            new.append(COPY + "/" + z.name)
+            given = os.path.join(self.into, new[-1])
         write_whole(path, json.dumps(note))
         settle(self.into)
         self.say("installing", z.title)
         self.fix()
-        code = self.installer(z.path)
+        try:
+            if z.around:
+                z.copy(given)
+            code = self.installer(given)
+        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, OSError) as e:
+            log("%s: %s" % (z.name, e))
+            code = 1 if isinstance(e, OSError) else 255
+        if z.around:
+            remove_new(self.into, new[-1:])
         if code == 0 and self.whole(z, places):
             settle(self.into)
             note.update(files=[], done=True)
