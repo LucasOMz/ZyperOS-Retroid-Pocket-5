@@ -120,6 +120,10 @@ int tour_choice_of(tour_step s);
  * Game Videos, 2 Album (src/panel.h's saver_shows); the sounds 0 Wood, 1 Glass,
  * 2 Bubble, 3 Off (uisound's setting order); the music 0 On, 1 Off. */
 int         tour_choice_count(tour_step s);
+/* Whether A chooses what the cursor is on in the step and nothing on the page
+ * says so but the foot ("A Choose"): each step with choices. A lesson draws
+ * the key it asks for, and the language's focused row has its own A. */
+bool        tour_a_chooses(tour_step s);
 const char *tour_choice_name(tour_step s, int i);
 
 /* A press, as the launcher reads it: one call of tour_press each. VOL and

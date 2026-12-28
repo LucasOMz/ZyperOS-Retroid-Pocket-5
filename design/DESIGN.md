@@ -3042,6 +3042,15 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Menu Music | none, and no step on a card without tracks | On and Off, the music playing while On is focused | A |
 | Finish | A | Zyper hops among falling confetti, "You're all set!" in his bubble, "Every button is in MENU > Controls." | A |
 
+**The foot** has "START: Skip" at the right, and to its left **A** and
+**Choose** on each step with choices, from Light or Dark to Menu Music
+*(2026-12-28, my call: A chooses there, and only the line said so)*. It is the
+hint the other pages with tiles have (`keyhint.choose`), and it comes from the
+step having choices (`tour_a_chooses`), not from a list of steps. A lesson
+does not have it, as it draws the key it asks for, and neither has the
+language, whose focused row has its own A. The sticks' step keeps Y's **Skip
+Stick** in that place.
+
 *(2026-11-26, the Pixel 2 test of 1.1.1-test.2: MENU's two other jobs got a
 lesson each, after Settings and before SELECT's, so MENU is taught where it is
 used: leaving a game with MENU then X, and the lock, MENU+L2 on every screen,
@@ -3435,7 +3444,9 @@ of the player's own goes on from wherever the loop was.
   and his bubble saying "That's X. Try Y." for **hold-short**, after which he
   goes down. In the power step the bubble says it alone, his place taken by
   the stage's Zyper. A bubble too wide to keep 16 units clear of "START: Skip"
-  takes its second sentence to a second line above. Where the bubble would
+  takes its second sentence to a second line above; where even that reaches a
+  hint of the foot, as Russian's answer to a choice does, the hint yields as
+  the note does, below. "A: Choose" counts as the foot. Where the bubble would
   meet the step's note (a long answer, or one of two lines), the note
   yields: it fades out as the bubble comes in **quick** and back as the
   bubble goes in **fade-out**, so nothing is drawn over it; a note clear of

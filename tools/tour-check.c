@@ -842,6 +842,20 @@ static void buttons(void)
 	pressed[IN_SELECT] = true;
 	ck(tour_buttons(&t, pressed, NULL, 0, T0, snd) == 1 && t.over,
 	   "a press after START in the same frame reaches no tour that is over");
+	/* The foot's A Choose: on each step with choices, whose line asks for one,
+	 * and on no other; the language's row has its own A */
+	{
+		int s3;
+
+		for (s3 = 0; s3 < TOUR_STEPS; s3++) {
+			const tour_info *in = tour_step_info((tour_step)s3);
+
+			ck(tour_a_chooses((tour_step)s3) == (tour_choice_of((tour_step)s3) >= 0) &&
+			   (!tour_a_chooses((tour_step)s3) || !in->label), in->title);
+		}
+		ck(!tour_a_chooses(TOUR_LANG) && !tour_a_chooses(TOUR_A), "not on the language's page nor on Open It");
+	}
+
 	/* L2 and R2 are wrong presses in every lesson that asks for another
 	 * button, each answered as any misclick is: deny, Zyper's failure, the
 	 * button named, the one to try. The lessons are all of them but the

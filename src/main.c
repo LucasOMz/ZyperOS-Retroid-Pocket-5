@@ -524,12 +524,12 @@ const char *b_legend(str_id word)
 	return keyhints_legend((key_hint[]){ { "B", T(word) } }, 1);
 }
 
-/* The tutorial's START hint, as every hint (tour_hint_draw_set) */
-static void tour_hint(SDL_Renderer *r, const char *key, const char *label, int x, int cy)
+/* The tutorial's hints, as every hint (tour_hint_draw_set) */
+static void tour_hint(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha)
 {
 	key_hint h = { key, label };
 
-	keyhints_draw(r, &h, 1, x, x + keyhints_width(key, label), cy, KEYHINTS_CENTER, false, 255);
+	keyhints_draw(r, &h, 1, x, x + keyhints_width(key, label), cy, KEYHINTS_CENTER, false, alpha);
 }
 
 unsigned g_frame_no;

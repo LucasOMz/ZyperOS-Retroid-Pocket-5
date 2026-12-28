@@ -395,6 +395,11 @@ int tour_choice_count(tour_step s)
 	return c < 0 ? 0 : CHOICES[c].n;
 }
 
+bool tour_a_chooses(tour_step s)
+{
+	return tour_choice_count(s) > 0;
+}
+
 const char *tour_choice_name(tour_step s, int i)
 {
 	const int c = tour_choice_of(s);

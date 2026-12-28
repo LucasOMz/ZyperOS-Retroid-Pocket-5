@@ -1445,68 +1445,50 @@ static void glyph(SDL_Renderer *r, const tour *t, tour_step s, float cx, float c
  * (tour_hint_draw_set); without it - a check that links this file alone -
  * a glyph and the word in **meta**. */
 static int  (*g_hint_w)(const char *key, const char *label);
-static void (*g_hint)(SDL_Renderer *r, const char *key, const char *label, int x, int cy);
+static void (*g_hint)(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha);
 
 void tour_hint_draw_set(int (*width)(const char *key, const char *label),
-                        void (*draw)(SDL_Renderer *r, const char *key, const char *label, int x, int cy))
+                        void (*draw)(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha))
 {
 	g_hint_w = width;
 	g_hint = draw;
 }
 
-static float legend_w(void)
+static float hint_w(const char *key, const char *label)
 {
-	return g_hint_w ? (float)g_hint_w("START", T(S_KEYHINT_SKIP))
-	                : (float)(ui_button_width("START", 32) + 12) + words_w(UI_F_META, T(S_KEYHINT_SKIP));
+	return g_hint_w ? (float)g_hint_w(key, label)
+	                : (float)(ui_button_width(key, DS_HINT_GLYPH) + 12) + words_w(UI_F_META, label);
 }
 
 /* The skip key's hint's left, by the canvas's right edge */
 static float legend_left(void)
 {
-	return TOUR_CW - DS_INSET - legend_w();
+	return TOUR_CW - DS_INSET - hint_w("START", T(S_KEYHINT_SKIP));
 }
 
-/* The sticks step's second hint, from a stick's spin on: Y gives up the
- * stick measured (the calibration's own key, src/stickcal_screen.c), to the
- * left of START's */
-static bool skip_stick_on(const tour *t)
+/* The hint to the left of START's, NULL for none: A chooses where the step
+ * has choices (tour_a_chooses); and in the sticks step, from a stick's spin
+ * on, Y gives up the stick measured (the calibration's own key,
+ * src/stickcal_screen.c) */
+static const char *second_key(const tour *t, const char **label)
 {
-	return t && t->step == TOUR_STICKS && t->sticks_stage != 0;
+	if (t && tour_a_chooses(t->step)) {
+		*label = T(S_KEYHINT_CHOOSE);
+		return "A";
+	}
+	if (t && t->step == TOUR_STICKS && t->sticks_stage != 0) {
+		*label = T(S_STICKS_KEY_SKIP);
+		return "Y";
+	}
+	return NULL;
 }
 
-static float skip_stick_w(void)
-{
-	return g_hint_w ? (float)g_hint_w("Y", T(S_STICKS_KEY_SKIP))
-	                : (float)(ui_button_width("Y", 32) + 12) + words_w(UI_F_META, T(S_STICKS_KEY_SKIP));
-}
-
-/* Where the legend begins at the left: START's hint, and Y's before it */
+/* Where the legend begins at the left: START's hint, or the one before it */
 static float legend_left_of(const tour *t)
 {
-	return skip_stick_on(t) ? legend_left() - DS_HINTS_GAP - skip_stick_w() : legend_left();
-}
+	const char *label, *key = second_key(t, &label);
 
-static void legend(SDL_Renderer *r, const tour *t)
-{
-	/* at a page's foot (src/ds/page.h; 724, the screen less 44, until 1.0.6) */
-	int x = (int)legend_left(), cy = DS_FOOT_Y + canvas_more_h(), bw = ui_button_width("START", DS_HINT_GLYPH);
-	const float ox = g_ox, oy = g_oy;
-	const int yx = (int)legend_left_of(t), yw = ui_button_width("Y", DS_HINT_GLYPH);
-
-	if (g_hint) {
-		if (skip_stick_on(t)) g_hint(r, "Y", T(S_STICKS_KEY_SKIP), yx, cy);
-		g_hint(r, "START", T(S_KEYHINT_SKIP), x, cy);
-		return;
-	}
-	g_ox = g_oy = 0.0f;
-	if (skip_stick_on(t)) {
-		ui_button(r, "Y", yx + yw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
-		words(r, UI_F_META, T(S_STICKS_KEY_SKIP), (float)yx + skip_stick_w(), cy, 1, theme()->text_soft, 1.0f);
-	}
-	ui_button(r, "START", x + bw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
-	words(r, UI_F_META, T(S_KEYHINT_SKIP), TOUR_CW - DS_INSET, cy, 1, theme()->text_soft, 1.0f);
-	g_ox = ox;
-	g_oy = oy;
+	return key ? legend_left() - DS_HINTS_GAP - hint_w(key, label) : legend_left();
 }
 
 /* The handheld's opacity: on through the lessons, it fades in with the
@@ -1573,6 +1555,48 @@ static float bubble_room(const tour *t)
 	return legend_left_of(t) - LEGEND_GAP - BUBBLE_X;
 }
 
+/* How much of the hint at `x` is left beside his bubble: all of it, but where
+ * even the bubble's two lines reach it (a language whose answer is long) it
+ * goes as the bubble comes and is back as the bubble goes, as a lesson's note
+ * does, so the bubble is never drawn into it */
+static float hint_left(const tour *t, uint32_t now, float x)
+{
+	const corner_say b = corner_say_now(t, now);
+	float top, bw, bh;
+
+	if (!b.say || b.op <= 0.0f) return 1.0f;
+	bubble_box(b.say, BUBBLE_X, b.cy, bubble_room(t), &top, &bw, &bh);
+	/* 8 units clear, the room a word keeps from a key's glyph (11.4) */
+	return BUBBLE_X + bw + 8.0f > x ? 1.0f - b.op : 1.0f;
+}
+
+/* One of the foot's hints, its left at `x` */
+static void foot_hint(SDL_Renderer *r, const char *key, const char *label, float x, float op)
+{
+	/* at a page's foot (src/ds/page.h; 724, the screen less 44, until 1.0.6) */
+	const int cy = DS_FOOT_Y + canvas_more_h(), bw = ui_button_width(key, DS_HINT_GLYPH);
+	const float ox = g_ox, oy = g_oy;
+
+	if (op <= 0.0f) return;
+	if (g_hint) {
+		g_hint(r, key, label, (int)x, cy, (int)lroundf(255.0f * op));
+		return;
+	}
+	g_ox = g_oy = 0.0f;
+	ui_button(r, key, (int)x + bw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
+	words(r, UI_F_META, label, (int)x + hint_w(key, label), cy, 1, theme()->text_soft, op);
+	g_ox = ox;
+	g_oy = oy;
+}
+
+static void legend(SDL_Renderer *r, const tour *t, uint32_t now)
+{
+	const char *label = NULL, *key = second_key(t, &label);
+
+	if (key) foot_hint(r, key, label, legend_left_of(t), hint_left(t, now, legend_left_of(t)));
+	foot_hint(r, "START", T(S_KEYHINT_SKIP), legend_left(), hint_left(t, now, legend_left()));
+}
+
 /* A lesson's note, which yields to his bubble: where the bubble's box would
  * meet the note's ink, the note fades as the bubble comes and back as it
  * goes, in the bubble's own motion, so his answer never lies over it (in a
@@ -1614,7 +1638,7 @@ static void step_corner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 	/* Not in Unlock the Screen, whose START is half of its hold and skips
 	 * nothing there, nor beside a screensaver's demo, which it closes
 	 * (tour_press) */
-	if (t->step != TOUR_UNLOCK && tour_demo_at(t, now, NULL) <= 0.0f) legend(r, t);
+	if (t->step != TOUR_UNLOCK && tour_demo_at(t, now, NULL) <= 0.0f) legend(r, t, now);
 }
 
 static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
@@ -1773,7 +1797,7 @@ static void welcome(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hoo
 
 		bubble(r, t->hint, SAY_X, 140.0f + 6.0f * (1.0f - op), op, SCR_W - DS_INSET - SAY_X);
 	}
-	if (!finish) legend(r, t);
+	if (!finish) legend(r, t, now);
 }
 
 /* ---- the language ------------------------------------------------------------------ */
@@ -1841,7 +1865,7 @@ static void lang_step(SDL_Renderer *r, const tour *t, uint32_t now, const tour_h
 		}
 	}
 	g_op = 1.0f;
-	legend(r, t);
+	legend(r, t, now);
 }
 
 /* ---- the choices ------------------------------------------------------------------- */
@@ -2206,8 +2230,8 @@ void tour_demo_draw(SDL_Renderer *r, const SDL_FRect *b, float b_rad, float k, S
 		const int x = (int)lroundf((TOUR_CW - (float)(kw + DS_HINTS_GAP + bw)) / 2.0f);
 		const int cy = (int)lroundf((top + h + TOUR_CH) / 2.0f);
 
-		g_hint(r, "A", keep, x, cy);
-		g_hint(r, "B", back, x + kw + DS_HINTS_GAP, cy);
+		g_hint(r, "A", keep, x, cy, 255);
+		g_hint(r, "B", back, x + kw + DS_HINTS_GAP, cy, 255);
 	}
 }
 
