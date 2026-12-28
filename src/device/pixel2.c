@@ -2398,17 +2398,20 @@ void plat_usb_developer(bool on)
 		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
 }
 #else
+#include "../udcpeer.h"
+
 /* What is on the port, from the PHY's extcon (phy-rockchip-inno-usb2): its
  * charger detection marks a computer's port SDP or CDP and a wall charger
  * DCP, with or without the gadget bound, and USB-HOST is the ID pin of a host
  * cable. Every extcon's "state" is read, lines like "SDP=1". */
 static usb_peer port_peer(void)
 {
+	static bool took;
 	DIR *d;
 	struct dirent *e;
 	bool host = false, data = false, dcp = false;
 	char in[8] = "";
-	int fd;
+	int fd, power = -1;
 	/* No power coming in is nothing on the port, whatever the extcon still
 	 * says: the RK817's input answers on its own interrupt, at once, where
 	 * the PHY's detection runs on a timer and could keep a quick replug's
@@ -2417,10 +2420,11 @@ static usb_peer port_peer(void)
 	if ((fd = open(RK_CHARGER "/online", O_RDONLY | O_CLOEXEC)) >= 0) {
 		if (read(fd, in, sizeof in - 1) < 0) in[0] = '\0';
 		close(fd);
-		if (in[0] == '0') return USB_PEER_NONE;
+		if (in[0]) power = in[0] != '0';
 	}
-	if (!(d = opendir("/sys/class/extcon"))) return USB_PEER_NONE;
-	while ((e = readdir(d))) {
+	if (!power) return udc_peer_phy(&took, 0, false, false, false, -1);
+	d = opendir("/sys/class/extcon");
+	while (d && (e = readdir(d))) {
 		char path[300], buf[256];
 		ssize_t got;
 		int fd;
@@ -2436,10 +2440,10 @@ static usb_peer port_peer(void)
 		if (strstr(buf, "SDP=1") || strstr(buf, "CDP=1")) data = true;
 		if (strstr(buf, "DCP=1")) dcp = true;
 	}
-	closedir(d);
-	if (host) return USB_PEER_NONE;
-	if (data) return USB_PEER_COMPUTER;
-	return dcp ? USB_PEER_CHARGER : USB_PEER_NONE;
+	if (d) closedir(d);
+	/* Its answer, or a computer that configured the gadget with none said
+	 * (udcpeer.h): the state is read only then */
+	return udc_peer_phy(&took, power, host, data, dcp, host || data ? -1 : gadget_configured());
 }
 #endif
 
