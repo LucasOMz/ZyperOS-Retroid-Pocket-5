@@ -598,6 +598,26 @@ static bool manifest_in(const char *dir, zypack_manifest *m, char *why, size_t w
 	return zypack_parse(text, len, m, why, why_len);
 }
 
+/* Whether a pack of the card may be opened at all. Where launch.sh starts
+ * the first packs alone (a release candidate on a handheld that no app was
+ * tried on), it names them in ZYPEROS_APPS_FIRST, "id=SHA-256" with spaces
+ * between, and no other pack is mounted, here as there. The name only takes
+ * away: without it every pack may, as in a release. */
+static bool pack_may_open(const char *pack)
+{
+	const char *first = getenv("ZYPEROS_APPS_FIRST"), *at;
+	struct stat st;
+	char hex[65];
+
+	if (!first || !*first) return true;
+	if (lstat(pack, &st) || !S_ISREG(st.st_mode) || st.st_size > STORE_FIRST_MAX || !sha256_file(pack, hex))
+		return false;
+	at = strstr(first, hex);
+	if (at && at > first && at[-1] == '=' && (at[64] == ' ' || !at[64])) return true;
+	logf_("%s is none of the first packs; not opened", pack);
+	return false;
+}
+
 /* An installed app's manifest out of its pack: the truth of what would
  * start, whatever the files beside the pack say. zyapp copies it into a
  * folder made here and now, which holds nothing else, and it is read with
@@ -610,7 +630,7 @@ static bool manifest_of_pack(const char *pack, zypack_manifest *m)
 	char tmp[] = "/tmp/zystore.XXXXXX", err[200];
 	bool ok;
 
-	if (!mkdtemp(tmp)) return false;
+	if (!pack_may_open(pack) || !mkdtemp(tmp)) return false;
 	pack_extract(pack, tmp, err, sizeof err);
 	ok = manifest_in(tmp, m, NULL, 0);
 	rm_path(tmp);

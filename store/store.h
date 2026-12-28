@@ -204,6 +204,10 @@
 #ifndef ZYPEROS_STORE_H
 #define ZYPEROS_STORE_H
 
+/* No first pack (ZYPEROS_APPS_FIRST, store/main.c) is larger: launch.sh's
+ * APPS_FIRST_MOST */
+#define STORE_FIRST_MAX (16 << 20)
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

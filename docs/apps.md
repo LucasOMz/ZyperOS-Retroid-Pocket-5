@@ -889,7 +889,8 @@ no other app starts. So a new build of Books or Files waits in the catalog
 until a release candidate names it. An app that launch.sh refuses, or that
 does not start, is named once over the shelf as the launcher comes back, with
 why (`/tmp/zyperos_app_no`). With no sum there a release candidate
-opens Apps for nobody. Nor does the launcher ask another
+opens Apps for nobody. Nor do the launcher and zystore (which
+reads the sums in `ZYPEROS_APPS_FIRST`) open another
 pack for its name and picture there, which would mount it: it reads the word
 `apps-first` in the has line, and an app whose files are not beside its pack
 is on the shelf by its id.

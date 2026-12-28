@@ -1551,6 +1551,8 @@ apps_open() {
 	rc.*)
 		case $APPS_FIRST_PACKS in *=[0-9a-f]*) ;; *) return 1 ;; esac
 		APPS_FIRST_ONLY=1
+		# For zystore too, which mounts no other pack to read its name
+		export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
 		echo "apps: open here for the first packs alone, in a release candidate; no app was started on this handheld yet" >> "$LOG"
 		return 0 ;;
 	esac
@@ -1619,7 +1621,7 @@ apps_probe() {
 apps_ask() {
 	local closed=closed
 	# A start after USB Drive has the last start's word in its environment
-	unset ZYPEROS_SYSTEM_FILE
+	unset ZYPEROS_SYSTEM_FILE ZYPEROS_APPS_FIRST
 	if [ "$HAS_APPS" = 1 ]; then
 		if [ -x "$ZYRUN" ] && [ -x "$ZYAPP" ]; then
 			apps_key

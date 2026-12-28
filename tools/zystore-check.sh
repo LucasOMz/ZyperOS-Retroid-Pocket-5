@@ -737,6 +737,20 @@ expect "an app that is running: its update waits" "$rc:$(state)" "2:running"
 cmp -s "$CARD/Apps/dice-tray/app.zyper" "$WWW/packs/dice-tray-1.zyper" && ok "  ...its pack untouched" || bad "  ...a running app's pack changed"
 rm -f "$RUNNING"
 
+# --- the first packs alone (launch.sh's ZYPEROS_APPS_FIRST) ---------------------
+
+L1=$CARD/Apps/lap-timer
+mv "$L1/zyper.manifest" "$T/lap-manifest"
+opened() { : > "$T/zyapp-calls"; run state; grep -c "extract .*/lap-timer/app.zyper" "$T/zyapp-calls"; }
+ZYPEROS_APPS_FIRST="files=$(sha "$S1/app.zyper") books=" && export ZYPEROS_APPS_FIRST
+expect "where the first packs alone may start, another pack with no manifest beside it is never opened" "$(opened)" "0"
+ZYPEROS_APPS_FIRST="files=$(sha "$S1/app.zyper") books=$(sha "$L1/app.zyper")"
+expect "  ...and one that is named by its sum is" "$(opened)" "1"
+unset ZYPEROS_APPS_FIRST
+expect "  ...as is any with nothing said of first packs" "$(opened)" "1"
+mv "$T/lap-manifest" "$L1/zyper.manifest"
+run state
+
 # --- stop ----------------------------------------------------------------------
 echo "a stop line"
 list30() {

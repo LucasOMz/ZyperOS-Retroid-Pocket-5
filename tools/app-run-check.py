@@ -474,6 +474,7 @@ fi
 n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
 echo "launcher $n" >> "{calls}"
 echo "system file ${{ZYPEROS_SYSTEM_FILE:-image}}" >> "{calls}"
+[ -z "$ZYPEROS_APPS_FIRST" ] || echo "first packs $ZYPEROS_APPS_FIRST" >> "{calls}"
 if [ $n = 1 ]; then
 	{said_line}
 	printf '%s\\n' '{request}' > "{d}/tmp/zyperos_app"
@@ -563,6 +564,7 @@ def gates(tmp, shell, name):
         card_build, rc = IMAGE.replace('9.9.9', '9.9.9-test.2'), IMAGE.replace('9.9.9', '9.9.9-rc.2')
         lines, log, d = run(tmp, shell, None, mode='ends', device=dev, tried='', image=card_build)
         check('apps: open here because this is a test build' in log and ran(lines) and 'app: ended, 0' in log and
+              not any(l.startswith('first packs ') for l in lines) and
               'system file image' in lines,
               f'{dev}, the same in a test card\'s build: the app starts, the store is there, and the log says why')
         lines, log, d = run(tmp, shell, None, device=dev, tried='', kernel=NO_WORD, image=card_build)
@@ -579,6 +581,7 @@ def gates(tmp, shell, name):
         wrote = now.read_text() if now.exists() else ''
         check('apps: open here for the first packs alone' in log and ran(lines) and 'app: ended, 0' in log and
               lines.count(f'system file {now}') == 2 and 'system file image' not in lines and
+              any(l.startswith('first packs ') and sha(FILES_PACK) in l for l in lines) and
               wrote == rc.replace('device pixel2\n', f'device {dev}\n').replace('has ', 'has apps-first ') and ' store' in wrote,
               f'{dev}, a release candidate with Files on the card: it starts, and the launcher is given the '
               f'system file with the store, with apps-first and with nothing else changed ({wrote!r})')
