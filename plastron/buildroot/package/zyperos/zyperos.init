@@ -832,4 +832,5 @@ stop() {
 case "$1" in
 start) start ;;
 stop) stop ;;
+note) no_start_note ;;   # a device's report after the start (init.d/brick, closed_read)
 esac

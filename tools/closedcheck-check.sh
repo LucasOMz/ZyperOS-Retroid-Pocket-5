@@ -6,7 +6,9 @@
 #   - The Brick's start checking them (board/brick/rootfs-overlay/etc/init.d/
 #     brick, closed_check) against the lists its image carries, over a
 #     made-up card: all there passes; one missing, one cut short, an empty
-#     folder or no list fails and names what is wrong. And why, for the
+#     folder or no list fails and names what is wrong. It asks the file
+#     system for the sizes; the whole read comes after the first frame
+#     (closed_read), and reports a bad file as the start does. And why, for the
 #     card: closed_report's lines, and ZyperOS's init putting them on the
 #     games partition (no_start_note).
 #   - The list itself well made (closed-files.sh verify): its names on the
@@ -33,6 +35,13 @@ fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 check() { (BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed; . "$INIT"; closed_check); }
+# The start's `stat -c`, by a computer whose stat is not GNU's or BusyBox's
+stat -c %s / > /dev/null 2>&1 || {
+	mkdir -p "$T/host"
+	printf '%s\n' '#!/bin/sh' '[ "$1 $2 $3" = "-c %s %n --" ] || exit 1' 'shift 3' 'exec /usr/bin/stat -f "%z %N" -- "$@"' > "$T/host/stat"
+	chmod +x "$T/host/stat"
+	PATH=$T/host:$PATH
+}
 sum() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 rows() { grep -v '^[[:space:]]*\(#\|$\)' "$1"; }
 
@@ -62,6 +71,74 @@ out=$(check); [ $? -ne 0 ] && [ "$out" = "libEGL.so" ] && ok "no folder: it fail
 rm "$T/lists/"*.list
 out=$(check); [ $? -ne 0 ] && [ "$out" = "(no list of them)" ] && ok "no lists in the image: it fails, and says so" ||
 	bad "no lists: '$out'"
+
+# --- the start reads no file, and the read after it finds what it misses -------------
+# A file whose size is right and which cannot be read (no right to it here; a
+# bad place on the card on a handheld): the start's check, which asks the file
+# system alone, passes it, and `closed_check read` names it. The whole read
+# is closed_read's: quiet with a line in /tmp/boot-times when all is well; a
+# bad file is the start's own report on the card, ZyperOS stopped and the
+# picture asked for.
+mkdir -p "$T/closed"
+printf 'egl' > "$T/closed/libEGL.so"
+printf 'firmware' > "$T/closed/rgx.fw.22.102.54.38"
+printf '3 libEGL.so\n8 rgx.fw.22.102.54.38\n' > "$T/lists/pvr-ge8300.list"
+readwhole() { (BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed; . "$INIT"; closed_check read); }
+late() { # late: closed_read with stand-ins for ZyperOS's script and the splash; its status
+	rm -f "$T/no-start" "$T/no-start.txt" "$T/did" "$T/klog" "$T/marks"
+	(BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed CLOSED_NOTE=$T/no-start CLOSED_ZYPEROS=$T/zyperos CLOSED_KMSG=$T/klog
+		. "$INIT"; mark() { echo "$1" >> "$T/marks"; }; closed_read brick "$T/picture" missing; rc=$?; wait; exit $rc)
+}
+printf '#!/bin/sh\necho "zyperos $1" >> "%s"\n' "$T/did" > "$T/zyperos"
+printf '#!/bin/sh\necho "picture $1" >> "%s"\n' "$T/did" > "$T/picture"
+chmod +x "$T/zyperos" "$T/picture"
+late && [ "$(cat "$T/marks" 2> /dev/null)" = "closed files read" ] && [ ! -e "$T/no-start" ] && [ ! -e "$T/did" ] && [ ! -e "$T/klog" ] &&
+	ok "after the start: files that read whole stop nothing, one line in the start's marks" || bad "after the start: whole files"
+if [ "$(id -u)" = 0 ]; then
+	echo "  skip a file that cannot be read: root reads every file"
+else
+	chmod 000 "$T/closed/libEGL.so"
+	out=$(check) && [ -z "$out" ] && ok "one that cannot be read: the start asks its size and does not open it" ||
+		bad "one that cannot be read: the start says '$out'"
+	out=$(readwhole); [ $? -ne 0 ] && [ "$out" = "libEGL.so" ] && ok "  ...and the whole read names it" ||
+		bad "  ...the whole read says '$out'"
+	late; [ $? -ne 0 ] && [ "$(cat "$T/no-start")" = "libEGL.so" ] &&
+		grep -q "libEGL.so: 3, unreadable (" "$T/no-start.txt" &&
+		[ "$(head -n 1 "$T/no-start.txt")" = "This card needs ZyperOS Installer." ] &&
+		grep -q "can't be read whole (libEGL.so)" "$T/klog" &&
+		[ "$(tr '\n' ' ' < "$T/did")" = "zyperos note zyperos stop picture missing " ] &&
+		ok "  ...with the start's report on the card, the kernel's log, ZyperOS stopped, then the picture" ||
+		bad "  ...its report: '$(cat "$T/no-start" "$T/did" "$T/klog" 2>&1)'"
+	chmod 644 "$T/closed/libEGL.so"
+fi
+printf 'eg' > "$T/closed/libEGL.so"
+late; [ $? -ne 0 ] && grep -q "libEGL.so: 3, 2$" "$T/no-start.txt" && ok "after the start: one short is reported too" || bad "after the start: one short"
+rm "$T/closed/libEGL.so"
+late; [ $? -ne 0 ] && grep -q "libEGL.so: 3, not there" "$T/no-start.txt" && ok "after the start: one gone is reported too" || bad "after the start: one gone"
+rm -r "$T/closed" "$T/lists/"*.list
+
+# Who asks for it, by the project's hook for work after the first frame
+# (sd/zyperos/launch.sh, device_late), at the lowest priority
+OV=$ROOT/plastron/buildroot/board
+for d in brick smartpros; do
+	sed -n '/^device_late() {$/,/^}$/p' "$ROOT/sd/$d/device.sh" | grep -q "^	nice -n 19 /etc/init.d/$d closed < /dev/null > /dev/null 2>&1$" &&
+		grep -q "^closed) closed_read $d " "$OV/$d/rootfs-overlay/etc/init.d/$d" &&
+		ok "$d reads them whole once the start is over" || bad "$d: device_late or init.d/$d's closed"
+done
+[ "$ROOT/sd/smartpro/device.sh" -ef "$ROOT/sd/brick/device.sh" ] && ok "  ...and the Smart Pro, by the Brick's" || bad "sd/smartpro/device.sh is not the Brick's"
+grep -q '^note) no_start_note ;;' "$ROOT/plastron/buildroot/package/zyperos/zyperos.init" &&
+	ok "ZyperOS's init puts the report on the card when asked" || bad "no note in zyperos.init"
+# `stat -c` is in the BusyBox of each image whose start asks it
+for c in brick smartpro smartpros; do
+	f=$(sed -n 's/^BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="\(.*\)"$/\1/p' "$ROOT/plastron/buildroot/configs/${c}_defconfig" |
+		sed "s|\$(BR2_EXTERNAL_PX2_PATH)|$ROOT/plastron/buildroot|g")
+	n=0
+	for o in CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT; do
+		# the fragments in order, the last word on it counts
+		[ "$(cat $f | grep -E "^(# )?$o(=| is not set)" | tail -n 1)" = "$o=y" ] && n=$((n + 1))
+	done
+	[ $n = 2 ] && ok "$c: its BusyBox has stat -c" || bad "$c: no stat -c in its BusyBox config"
+done
 
 # The lists as the packages write them now: size, name on the card, sum, URL
 mkdir -p "$T/closed"

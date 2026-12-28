@@ -19,6 +19,10 @@ CLOSED_DIR=${CLOSED_DIR:-/boot/closed}
 # /etc/default/closed, CLOSED_WHAT and CLOSED_HANDHELD (the Smart Pro's and
 # the Smart Pro S's overlays have one), the Brick's without it
 CLOSED_DEFAULT=${CLOSED_DEFAULT:-/etc/default/closed}
+# The word that ZyperOS can't start (the report beside it, .txt), and
+# ZyperOS's own start script (closed_read)
+CLOSED_NOTE=${CLOSED_NOTE:-/tmp/zyperos-no-start}
+CLOSED_ZYPEROS=${CLOSED_ZYPEROS:-/etc/init.d/zyperos}
 
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /tmp/boot-times; }
 
@@ -38,16 +42,32 @@ dram_values() {
 # ZyperOS Installer puts in the boot partition's closed/ (and System Update,
 # before it switches to a system that names one the card lacks) and the
 # system links to. Says the first that isn't, and fails; quiet when all are
-# there.
+# there. The start asks the file system for the sizes, all in one go, and
+# reads no file: the Smart Pro S's Mali library alone is 47 MB. With "read"
+# each file is read to its end and its bytes counted, which also finds a
+# file whose size is right and whose place on the card is bad (closed_read).
 closed_check() {
 	found=0
+	sizes=
+	[ "$1" = read ] || sizes=$(cd "$CLOSED_DIR" 2>/dev/null && stat -c '%s %n' -- * 2>/dev/null)
 	for list in "$CLOSED_LISTS"/*.list; do
 		[ -f "$list" ] || continue
 		found=1
 		while read -r size name _; do
 			[ -n "$name" ] || continue
-			have=$(wc -c 2>/dev/null < "$CLOSED_DIR/$name" | tr -d ' ')
-			[ "$have" = "$size" ] || { echo "$name"; return 1; }
+			if [ "$1" = read ]; then
+				have=$(wc -c 2>/dev/null < "$CLOSED_DIR/$name" | tr -d ' ')
+				[ "$have" = "$size" ] || { echo "$name"; return 1; }
+				continue
+			fi
+			case "
+$sizes
+" in
+			*"
+$size $name
+"*) ;;
+			*) echo "$name"; return 1 ;;
+			esac
 		done < "$list"
 	done
 	[ "$found" = 1 ] || { echo "(no list of them)"; return 1; }
@@ -125,6 +145,32 @@ closed_report() {
 	echo "--- the kernel on the card and FAT ---"
 	dmesg 2> /dev/null | grep -i -E 'mmc|fat|i/o error|blk_update|gpt' | tail -n 60
 	echo "--- end ---"
+}
+
+# The closed files read whole, once the home is up and nothing plays
+# (`brick closed`, `smartpros closed`: ZyperOS's sd/<device>/device.sh,
+# device_late, at the lowest priority), or as a launcher ends that drew no
+# home: the part of closed_check the start does not wait for. A bad file ends
+# as it does at the start: a line in the kernel's log, closed_report on the
+# card, and the missing-files picture until POWER, for which ZyperOS stops as
+# for a power-off (a running game is saved). $1 is the script's name, the
+# rest the command that puts the picture up. Not in the card's folder, and
+# nothing of the card held open: USB Drive may want it meanwhile.
+closed_read() {
+	who=$1
+	shift
+	cd /
+	if missing=$(closed_check read); then
+		mark "closed files read"
+		return 0
+	fi
+	echo "$who: a closed file on the card can't be read whole ($missing): ZyperOS stops" > "${CLOSED_KMSG:-/dev/kmsg}"
+	closed_report "$missing" 0 "the files were read after the start" > "$CLOSED_NOTE.txt" 2>&1
+	echo "$missing" > "$CLOSED_NOTE"
+	"$CLOSED_ZYPEROS" note
+	"$CLOSED_ZYPEROS" stop
+	"$@" &
+	return 1
 }
 
 start() {
@@ -250,5 +296,6 @@ start() {
 
 [ -n "$BRICK_INIT_TEST" ] || case "$1" in
 start) start ;;
-*) echo "usage: $0 start" >&2; exit 1 ;;
+closed) closed_read brick /usr/lib/zyperos/splash missing ;;
+*) echo "usage: $0 start|closed" >&2; exit 1 ;;
 esac
