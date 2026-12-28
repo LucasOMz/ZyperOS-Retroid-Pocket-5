@@ -1,5 +1,5 @@
 # The Retroid Pocket 5's kernel config: ROCKNIX's for the SM8250
-# (board/rp5/linux-rp5.config, its commit in board/rp5/README.md), with what a
+# (board/rp5/linux/rp5_defconfig, its commit in board/rp5/README.md), with what a
 # ZyperOS card needs. scripts/build-rp5-kernel.sh merges it in and stops when
 # a line here is not in the config that comes out.
 

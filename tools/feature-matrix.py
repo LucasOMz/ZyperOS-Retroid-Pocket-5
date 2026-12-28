@@ -554,6 +554,10 @@ class Image:
             own = BR / "board" / self.board / "linux" / name
             if own.exists():
                 texts.append(own.read_text())
+            # What its build merges over that file, where it has one
+            fragment = own.with_name(f"{self.id}.fragment")
+            if fragment.exists():
+                texts.append(fragment.read_text())
             for p in self.kernel_patches():
                 # A patch's files begin at `diff --git` or, in one made by diff itself, at `diff -Nru`
                 for part in re.split(r"^(?=diff -)", p.read_text(errors="replace"), flags=re.M):
@@ -1401,7 +1405,7 @@ def ends(*tails):
 
 # A flavor's SOC, as its handheld's page names the chip
 CHIPS = {"rk3326": "Rockchip RK3326", "a133": "Allwinner A133", "a523": "Allwinner A523",
-         "h616": "Allwinner H700"}
+         "h616": "Allwinner H700", "sm8250": "Qualcomm SM8250"}
 # The GPU's driver, by the package of plastron that an image carries: what it
 # is called, whose it is (open, or the chip maker's own, which comes as
 # programs with no source), and the GPU where the package is for one alone
@@ -1486,20 +1490,22 @@ def gpu_package(h):
 def mesa_option(name, image=None):
     """What plastron's Mesa is built with for -D<name>=, "" for none of it. A
     part the .mk gives only where an option of the package is on, as
-    `$(if $(BR2_PACKAGE_X),part)`, counts for an image that has that option"""
+    `$(if $(BR2_PACKAGE_X),part)`, counts for an image that has that option,
+    and `$(if $(BR2_PACKAGE_X),part,other)` is `other` for the rest"""
     path = BR / "package" / "mesa3d-px2" / "mesa3d-px2.mk"
     m = re.search(r"-D%s=(.*?)[ \t]*\\?$" % re.escape(name), path.read_text(), re.M) if path.exists() else None
     if not m:
         return ""
-    value = re.sub(r"\$\(if \$\((\w+)\),((?:\$\(comma\)|[\w-])*)\)",
-                   lambda x: x.group(2).replace("$(comma)", ",") if image and image.on(x.group(1)) else "", m.group(1))
+    value = re.sub(r"\$\(if \$\((\w+)\),((?:\$\(comma\)|[\w-])*)(?:,([\w-]*))?\)",
+                   lambda x: x.group(2).replace("$(comma)", ",") if image and image.on(x.group(1)) else x.group(3) or "",
+                   m.group(1))
     if "$" in value:
         raise SystemExit(f"feature-matrix: {rel(path)}'s -D{name}= has make words that mesa_option does not read: {m.group(1)}")
     return value
 
 
 # Mesa's Vulkan drivers, as people call them
-VULKAN_NAMES = {"panfrost": "PanVK"}
+VULKAN_NAMES = {"panfrost": "PanVK", "freedreno": "Turnip"}
 
 
 def chip(h):

@@ -10,6 +10,5 @@
 KERNEL=$SOURCES/linux-rp5
 mkdir -p "$KERNEL/plastron"
 cp /work/rp5-kernel/dl/linux-7.2.tar.xz "$KERNEL/"
-cp -R /src/buildroot/board/rp5/patches /src/buildroot/board/rp5/dts /src/buildroot/board/rp5/linux-rp5.config \
-	/src/buildroot/board/rp5/linux-rp5.fragment "$KERNEL/plastron/"
+cp -R /src/buildroot/board/rp5/linux /src/buildroot/board/rp5/dts "$KERNEL/plastron/"
 cp /src/scripts/build-rp5-kernel.sh /src/scripts/rp5-grub.sh "$KERNEL/plastron/"

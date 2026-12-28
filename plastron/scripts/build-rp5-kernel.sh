@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Retroid Pocket 5's kernel: kernel.org 7.2 with board/rp5/patches/linux
+# The Retroid Pocket 5's kernel: kernel.org 7.2 with board/rp5/linux/patches
 # (ROCKNIX's for the SM8250, in series' order), ROCKNIX's config with
-# board/rp5/linux-rp5.fragment merged in, the two device trees in
+# board/rp5/linux/rp5.fragment merged in, the two device trees in
 # board/rp5/dts (one a panel) and the chip's firmware from linux-firmware,
 # embedded: the drivers that ask for it are built in and probe before the
 # card's root is mounted.
@@ -27,7 +27,7 @@ LINUX_URL=https://cdn.kernel.org/pub/linux/kernel/v7.x/$LINUX.tar.xz
 # linux-firmware's own mirror, at one commit
 FW_URL=https://gitlab.com/kernel-firmware/linux-firmware/-/raw/6569e83cfaab540272bc7ae4a28957a00e9f8d1a
 BOARD=${BOARD:-$(CDPATH= cd -- "$(dirname "$0")/../buildroot/board/rp5" && pwd)}
-FRAGMENT=$BOARD/linux-rp5.fragment
+FRAGMENT=$BOARD/linux/rp5.fragment
 CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 
@@ -97,8 +97,8 @@ cd "$SRC"
 # applies them with it, and some have lines moved since they were written.
 while IFS= read -r p; do
 	case $p in ''|'#'*) continue ;; esac
-	patch -p1 -s -f --no-backup-if-mismatch < "$BOARD/patches/linux/$p" || die "$p does not apply to $LINUX"
-done < "$BOARD/patches/linux/series"
+	patch -p1 -s -f --no-backup-if-mismatch < "$BOARD/linux/patches/$p" || die "$p does not apply to $LINUX"
+done < "$BOARD/linux/patches/series"
 
 # name in the kernel's firmware folder, path in linux-firmware, sha256. The
 # slpi's is Thundercomm's RB5 one, as ROCKNIX's build takes it.
@@ -128,7 +128,7 @@ for f in "$BOARD"/dts/*.dts; do
 done
 
 k() { make -s -C "$SRC" O="$OUT" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" -j"$JOBS" "$@"; }
-cp "$BOARD/linux-rp5.config" "$OUT/.config"
+cp "$BOARD/linux/rp5_defconfig" "$OUT/.config"
 ARCH=arm64 scripts/kconfig/merge_config.sh -m -O "$OUT" "$OUT/.config" "$FRAGMENT" > /dev/null
 scripts/config --file "$OUT/.config" --set-str EXTRA_FIRMWARE "$FW" \
 	--set-str EXTRA_FIRMWARE_DIR "$SRC/external-firmware"

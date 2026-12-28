@@ -7,9 +7,9 @@ none of which ran on a unit yet. `make check-port-complete` fails on it, as it
 has no drawing, page or installer row.
 
 ```
-  linux-rp5.config       ROCKNIX's SM8250 kernel config, as published
-  linux-rp5.fragment     what a ZyperOS card changes in it, checked line by line
-  patches/linux/         ROCKNIX's patches (patches/linux/README)
+  linux/rp5_defconfig       ROCKNIX's SM8250 kernel config, as published
+  linux/rp5.fragment     what a ZyperOS card changes in it, checked line by line
+  linux/patches/         ROCKNIX's patches (linux/patches/README)
   dts/                   ROCKNIX's device trees: one a panel, and what they include
   probe/                 the first card: picture, buttons, report
   rp5.flavor, rp5.config the system: configs/rp5_defconfig and what it changes
