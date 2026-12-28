@@ -1635,7 +1635,7 @@ scraped title appears below, followed by play time and the achievement
 count. Missing metadata is omitted rather than invented.
 A is **Resume** only when the existing resume path is available, otherwise
 **Play**. B returns to systems, START steps the shelf's View on, Covers to Grid
-to List to Video and round (11.39, 11.47, 11.57), Y starts the game from the start, and X opens game details (Favorite is a row there), whose
+to List to Video and round (11.39, 11.47, 11.57), Y starts the game from the start, and X opens game details (Favorite is a row there, and Y from any row), whose
 facts end with the game's File, brackets and all (11.69), and whose last row is Delete Game (11.31). The foot spreads their hints from B at the
 left to X at the right (11.4).
 Long titles wrap or fit within their region, clear of the action and footer.
@@ -1752,7 +1752,10 @@ rule over it, a sentence its own line under a rule 8 from the rows; then its row
 high, 20 under the heading's rule, with **foot-gap** (24) at its foot. So
 seven rows and the key line fill the panel at its tallest. A longer list
 scrolls at that size, its footer pinned under its rule. Its text is the same
-size at each. Only Tests and Fixes (11.107) sets it.
+size at each. A row's picture is in a box of 52
+there, not 68, so two never touch. Over its first row the more mark is halfway to the heading's
+rule, as 8 clear of the row is on that rule. Tests and Fixes (11.107) sets
+it, and a game's details and an app's (11.31, *2026-12-28*).
 
 Opens and closes as 8.2 says.
 
@@ -2276,8 +2279,8 @@ button once):
 |---|---|
 | A | does what the row says, or opens it |
 | B | back |
-| X | **Details**: what is known of the item under the cursor and what can be done with it. Favorite, Forget, Remove, Delete and Sign Out are rows there, never a button. X again closes it. Where an item has nothing more, X plays **deny** and the foot does not name it |
-| Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Never Favorite, and it deletes nothing |
+| X | **Details**: what is known of the item under the cursor and what can be done with it. Favorite, Forget, Remove, Delete and Sign Out are rows there, never a button, but for Favorite on a game's details and an app's, which is Y too (below). X again closes it. Where an item has nothing more, X plays **deny** and the foot does not name it |
+| Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Favorite on a game's details and an app's alone (below), and it deletes nothing |
 | START | the View on a shelf; Options, a list's order or Done on a page |
 | SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
 | MENU | the settings of the place, and closes every screen |
@@ -2300,6 +2303,7 @@ It is another thing only where its reason stands:
 |---|---|---|
 | A game, its pad on a friend's phone (Player 2), and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
 | Quick Settings itself (11.99) | Y plays and pauses the song from any tile; X is Details where the tile has a page | the song is what is reached for most |
+| A game's details (11.31), from every shelf, Search and Storage, and an app's (11.102, 11.104) | Y is **Favorite**, from any row; the row and A on it stay | a favorite is marked often, and X, then Y does it without going down to a row that can be out of the window |
 | The keyboard (11.5) | X shift, Y the symbols, START Done, SELECT shows and hides a password | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
@@ -3052,7 +3056,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Open a Game | A | the focused card grows into a playing game | A |
 | Go Back | B | the game shrinks back to its card | B |
 | See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off | X |
-| Keep a Favorite | A | in those details the cursor is on Favorite, which turns from Off to On; "In the details, press A on Favorite." | A |
+| Keep a Favorite | Y | in those details Favorite turns from Off to On, the cursor on it; "In the details, press Y to add a favorite." | Y |
 | Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
 | Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
@@ -3070,6 +3074,15 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Sounds | none | four tiles, Wood, Glass, Bubble and Off, heard as they are focused | A |
 | Menu Music | none, and no step on a card without tracks | On and Off, the music playing while On is focused | A |
 | Finish | A | Zyper hops among falling confetti, "You're all set!" in his bubble, "Every button is in MENU > Controls." | A |
+
+**The foot** has "START: Skip" at the right, and to its left **A** and
+**Choose** on each step with choices, from Light or Dark to Menu Music
+*(2026-12-28, my call: A chooses there, and only the line said so)*. It is the
+hint the other pages with tiles have (`keyhint.choose`), and it comes from the
+step having choices (`tour_a_chooses`), not from a list of steps. A lesson
+does not have it, as it draws the key it asks for, and neither has the
+language, whose focused row has its own A. The sticks' step keeps Y's **Skip
+Stick** in that place.
 
 *(2026-11-26, the Pixel 2 test of 1.1.1-test.2: MENU's two other jobs got a
 lesson each, after Settings and before SELECT's, so MENU is taught where it is
@@ -3161,8 +3174,10 @@ and the details X opened were a panel the info screen stopped being long
 ago, a cover beside the name, system, year and play time. Both are the info
 screen now, in its own words.)*
 
-*(2026-12-23: the step is A on the Favorite row, as the details have it:
-Favorite has no button of its own any more (11.4).)*
+*(2026-12-23 to 2026-12-28 the step was A on the Favorite row, as Favorite
+had no button of its own. Y marks a favorite in the details again (11.31),
+so the step is Y again, with the line of 2026-11-13: X in See the Details,
+then Y here.)*
 
 The demonstrations are drawn from shapes and tokens on the stage - a little
 shelf of five system-colored cards (Game Boy, NES, SNES, Game Boy Color, Neo
@@ -3459,10 +3474,12 @@ of the player's own goes on from wherever the loop was.
   the corner's comes up.
 - **A press of the wrong button**: **deny**, Zyper up from the bottom edge with
   the rig's failure, the right glyph pulsing twice (6%, in **tour-pulse**),
-  and his bubble saying "That's X. Try A." for **hold-short**, after which he
+  and his bubble saying "That's X. Try Y." for **hold-short**, after which he
   goes down. In the power step the bubble says it alone, his place taken by
   the stage's Zyper. A bubble too wide to keep 16 units clear of "START: Skip"
-  takes its second sentence to a second line above. Where the bubble would
+  takes its second sentence to a second line above; where even that reaches a
+  hint of the foot, as Russian's answer to a choice does, the hint yields as
+  the note does, below. "A: Choose" counts as the foot. Where the bubble would
   meet the step's note (a long answer, or one of two lines), the note
   yields: it fades out as the bubble comes in **quick** and back as the
   bubble goes in **fade-out**, so nothing is drawn over it; a note clear of
@@ -6083,6 +6100,23 @@ pseudo-locale, `--lang xx` on a host, writes every string accented, 40%
 longer and in brackets, to find what a longer translation would meet.
 
 ### 11.31 Delete Game
+
+**Y is Favorite on a game's details**, from any row *(2026-12-28: X, then Y,
+as it was until 2026-12-23. With the row alone, a favorite was a walk down
+the page to it, and a 640x480 screen shows six rows at a time, so on a game
+with more to say the row was out of sight)*. It does what A on
+the **Favorite** row does, which stays: the same sound, kept at once, and the
+shelves sorted again as the page closes. Y takes the cursor to the row, so
+that its On or Off is seen even where the row was out of the window. The page
+has the foot of any panel (11.4), a rule and **Y** with the row's own word,
+which stays under the rows as they scroll. It is a **close** panel (11.3),
+so the foot takes no row's place: the same six show with it. The page is one from every place
+that opens it: a system's shelf, Favorites, Recents, All Games, a collection,
+Search and Storage. An app's details have the same Y and foot (11.102); a
+song's keep Favorite as a row alone. On the shelf itself Y is From the Start, as before (`gi_foot`,
+src/game_menu.c). MENU > Controls has it on the shelf's page, **X, Y** and
+Favorite under X's details, and the side lights' button moved to the first
+page for it, as six rows fill a page.
 
 A game's details (X on the shelf) end in **Delete Game**, after Cover and
 Video (11.34) *(2026-11-07: a game deleted from its details, with its saves
@@ -13558,7 +13592,7 @@ too). The menu's width is measured with the longer of On and Off.
   others share an initial: Down from "Zelda II", the last favorite, lands on
   "Zanac", the first of the others, and Up comes back. Each part is its own
   run of initials.
-- **A favorite marked or taken away** on the details page (X, then its row), or by
+- **A favorite marked or taken away** on the details page (X, then Y or its row), or by
   File Transfer, sorts the shelf again as the page closes: the game goes up
   among the favorites, or back among the others at its place in the order,
   and the cursor goes with it, so the page closes onto the game it was
@@ -18382,8 +18416,8 @@ what can be done to it, the row that removes it last, where Delete Game is.
   own, since 60 characters do not fit a row. A broken app has its size and
   Remove App alone.
 - **Favorite** is a game's row (11.3): its value On or Off, A on it, the
-  reward's sound for one added. No button does it: Y does nothing in the
-  panel. A
+  reward's sound for one added. Y does the same from any row, and the foot
+  names it, as on a game's *(2026-12-28; 11.31)*. A
   favorite app has the heart before its name and is on Favorites, its icon
   for its cover and **Apps** on the line under its name; A there opens it
   and X opens this panel. Removing an app takes it off the favorites.
@@ -18704,7 +18738,7 @@ phone's mobile data, where A starts it again.
 over the page, the app's name for its heading: **Favorite**; **Open** while
 an update waits, since the version on the card still opens; and **Remove
 App** (its question over the page; once the app is off the card its page
-closes). An app that is not on the card has nothing more: no X hint, and X
+closes). Y in Details is Favorite, as on the shelf's. An app that is not on the card has nothing more: no X hint, and X
 plays **deny**. Y has nothing on a page and plays **deny** *(Y was Remove,
 and X was Open while an update waited: one key for everything more, by my
 rule of 2026-12-23)*. While it downloads, B **Back** alone. Open starts the

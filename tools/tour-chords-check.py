@@ -260,7 +260,7 @@ def run(device, tmp, how):
             return res, logfile.read_text()
         to()
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
-                          ('b', 'x'), ('x', 'fav'), ('a', 'menu')):
+                          ('b', 'x'), ('x', 'fav'), ('y', 'menu')):
             tap(sock, key)
             if then and to(then) != then:
                 break

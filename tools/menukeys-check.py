@@ -244,7 +244,7 @@ def tour(tmp, env):
         until(step, bool, CEILING)
         time.sleep(DEAF)
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
-                          ('b', 'x'), ('x', 'fav'), ('a', 'menu'), ('menu', 'quit')):
+                          ('b', 'x'), ('x', 'fav'), ('y', 'menu'), ('menu', 'quit')):
             tap(key)
             if then:
                 to(then)
