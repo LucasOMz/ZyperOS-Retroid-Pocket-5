@@ -184,14 +184,21 @@ static inline bool onesector_keeper(int dir, char *out, size_t n, int *nth)
  * before keeps its place meanwhile, empty, under a kept name, which no start
  * takes for a save and Sync leaves out. On a full card the kept places are
  * given back, and the file is made there again. `*split`: its entry lies over
- * two sectors all the same, though it could lie in one. The descriptor to
- * write to, or -1 with errno */
+ * two sectors all the same, though it could lie in one.
+ *
+ * The folder is then written out before the file has a byte. A folder ends at
+ * its first place that was never used, and the sectors of a folder go to the
+ * card in any order: with the file's own there before those of the places it
+ * passed over, it would lie behind the folder's end, where nothing finds it,
+ * and be a file again as soon as those places are used, on data that is
+ * another file's by then. Empty, it has none. A folder that can't be written
+ * out gets no save. The descriptor to write to, or -1 with errno */
 static inline int onesector_new(int dir, const char *name, int fd, bool *split)
 {
 	char kept[ONESECTOR_TRIES][NAME_MAX + 1];
 	struct stat st;
 	int n = 0, nth = 1, err;
-	bool again;
+	bool again, moved;
 
 	while ((*split = onesector_split(dir, name)) && n < ONESECTOR_TRIES &&
 	       onesector_keeper(dir, kept[n], sizeof kept[n], &nth) &&
@@ -203,11 +210,16 @@ static inline int onesector_new(int dir, const char *name, int fd, bool *split)
 	}
 	err = errno;
 	again = n && fd < 0;
+	moved = n && fd >= 0;
 	/* Still the empty one made here, and not another write's kept file */
 	while (n--)
 		if (!fstatat(dir, kept[n], &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) && !st.st_size)
 			unlinkat(dir, kept[n], 0);
 	if (again) return openat(dir, name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (moved && SAFEMOVE_FSYNC(dir)) {
+		safemove_close(fd);
+		return -1;
+	}
 	errno = err;
 	return fd;
 }
