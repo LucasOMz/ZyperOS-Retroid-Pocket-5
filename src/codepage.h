@@ -36,6 +36,8 @@ typedef struct {
 	                              * all stand alike */
 	bool dim;                    /* the code at a quarter, not to scan yet, and how far what it waits */
 	int percent;                 /* for is, a bar at the tile's foot */
+	int quiet;                   /* modules of light round the code, 0 for HOT_QUIET; a panel's low tile
+	                              * has one less, so its code is larger */
 	const char *legend;          /* the keys, packed (keyhints_legend) */
 } codepage;
 

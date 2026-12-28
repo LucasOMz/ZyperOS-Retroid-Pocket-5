@@ -40,11 +40,11 @@ static void dots_draw(SDL_Renderer *r, int x, int cy, int x1, codepage_state st,
 
 /* ---- the page ------------------------------------------------------------- */
 
-static TTF_Font *words_font(bool small)
+static TTF_Font *words_font(hotfit_size size)
 {
-	TTF_Font *f = small ? ui_face_at(DS_TYPE_SUPPORT, false) : NULL;
+	TTF_Font *f = size == HOT_SUPPORT ? ui_face_at(DS_TYPE_SUPPORT, false) : NULL;
 
-	return f ? f : ui_font(UI_F_META);
+	return f ? f : ui_font(size == HOT_MENU ? UI_F_MENU : UI_F_META);
 }
 
 static int address_width(void *ctx, bool small, const char *s)
@@ -53,16 +53,23 @@ static int address_width(void *ctx, bool small, const char *s)
 	return ui_text_tabular_width(ui_font(small ? UI_F_META : UI_F_MENU), s);
 }
 
-static int words_width(void *ctx, bool small, const char *s)
+static int words_width(void *ctx, hotfit_size size, const char *s)
 {
 	(void)ctx;
-	return ui_text_width(words_font(small), s);
+	return ui_text_width(words_font(size), s);
 }
 
-static int words_lines(void *ctx, bool small, const char *text, int room, int cap, char lines[][LB_LINE])
+/* A try: a size that is too large for the words is not what is drawn. What
+ * is drawn cut is said by codepage_column */
+static int words_lines(void *ctx, hotfit_size size, const char *text, int room, int cap, char lines[][LB_LINE])
 {
+	int n;
+
 	(void)ctx;
-	return ui_balance_lines(words_font(small), text, room, cap, lines);
+	ui_fit_away(true);
+	n = ui_balance_lines(words_font(size), text, room, cap, lines);
+	ui_fit_away(false);
+	return n;
 }
 
 /* An address, whole and still: on one line where the room lets it, else
@@ -141,7 +148,7 @@ void codepage_column_of(const codepage *p, int room, int tall, hotfit_column *c)
 	hotfit_column_of(p->part, p->n, room, tall, &FACE, c);
 }
 
-/* The parts, from the tile's top to its foot */
+/* The parts, beside the tile */
 void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int room, int tall, unsigned now)
 {
 	static hotfit_column c;
@@ -149,8 +156,8 @@ void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int roo
 	int i, k, step = 0, lh, y;
 
 	codepage_column_of(p, room, tall, &c);
-	fw = words_font(c.small);
-	lh = c.small ? DS_LINE_SUPPORT : DS_LINE_META;
+	fw = words_font(c.size);
+	lh = hotfit_line(c.size);
 	for (i = 0; i < c.n; i++) {
 		const codepage_part *q = &p->part[i];
 		const hotfit_part *f = &c.part[i];
@@ -178,11 +185,21 @@ void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int roo
 			break;
 		}
 		if (q->kind == CODEPAGE_ADDRESS) y += f->h - f->n * lh;
-		for (k = 0; k < f->n; k++)
-			ui_text(r, fw, f->line[k], q->kind == CODEPAGE_STEP ? x + HOT_DISC + HOT_DISC_GAP : x,
-			        ui_cap_y(fw, y + k * lh + lh / 2), -1, ink);
+		for (k = 0; k < f->n; k++) {
+			const bool low = k >= f->n - f->low;
+			TTF_Font *fl = low ? words_font(HOT_SUPPORT) : fw;
+			const int h = low ? DS_LINE_SUPPORT : lh;
+
+			ui_text(r, fl, f->line[k], q->kind == CODEPAGE_STEP ? x + HOT_DISC + HOT_DISC_GAP : x, ui_cap_y(fl, y + h / 2), -1, ink);
+			y += h;
+		}
 		/* drawn in lines, said whole to the host's check */
-		if (f->n > 1) ui_fit_drawn(private_plain(q->kind == CODEPAGE_ADDRESS ? q->more : q->kind == CODEPAGE_LINK ? q->name : q->value));
+		if (f->n > 0) {
+			const char *said = private_plain(q->kind == CODEPAGE_ADDRESS ? q->more : q->kind == CODEPAGE_LINK ? q->name : q->value);
+
+			if (f->n > 1) ui_fit_drawn(said);
+			ui_fit_cut(said, (char (*)[LB_LINE])f->line, f->n);
+		}
 	}
 }
 
@@ -239,7 +256,7 @@ static void head_draw(SDL_Renderer *r, const char *title, const char *sub, codep
 		head_lines(r, fs, sub, x, HOT_SUB_Y + DS_LINE_META / 2, DS_LINE_META, room, c);
 		return;
 	}
-	if (ui_text_width(fs, sub) > room) fs = words_font(true);
+	if (ui_text_width(fs, sub) > room) fs = words_font(HOT_SUPPORT);
 	w = ui_text_width(fs, sub);
 	if (w <= room) ui_text(r, fs, sub, x, ui_cap_y(fs, HOT_SUB_Y), -1, c);
 	else ui_text_marquee(r, fs, sub, x, ui_cap_y(fs, HOT_SUB_Y), w = room, now, c);
@@ -332,7 +349,7 @@ void codepage_tile(SDL_Renderer *r, const codepage *p, int x, int y, int side)
 		return;
 	}
 	if (!p->open) private_mark();
-	hotpanel_code_in_open(r, x, y, side, side / (hotpanel_code_modules(p->qr) + 2 * HOT_QUIET), p->qr);
+	hotpanel_code_in_open(r, x, y, side, side / (hotpanel_code_modules(p->qr) + 2 * (p->quiet ? p->quiet : HOT_QUIET)), p->qr);
 	if (!p->dim) return;
 	ui_round_rect(r, &(SDL_Rect){ x + DS_FRAME, y + DS_FRAME, side - 2 * DS_FRAME, side - 2 * DS_FRAME }, DS_RADIUS_ROW - DS_FRAME,
 	              ui_col(DS_THEME[DS_LIGHT].surface, 191));

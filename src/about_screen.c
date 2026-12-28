@@ -67,9 +67,13 @@
 #define SUPPORT_TIP_QR       "https://zyperos.com/tip/"
 #define SUPPORT_TIP          ABOUT_TIP_ADDRESS
 #define SUPPORT_GAP          (4 * DS_GRID)   /* the tile to its column */
+#define SUPPORT_LEAST        (40 * DS_GRID)  /* the tile, whatever the words are, and the column */
+#define SUPPORT_COLUMN       (40 * DS_GRID)
+#define SUPPORT_QUIET        3               /* modules of light round a code, on this low panel */
+#define SUPPORT_OVER         DS_GRID         /* the tile into the panel's own air, at both ends together */
 
 static struct {
-	int w, side, tall, h;    /* the panel's width it is for; the tile; the column under it */
+	int w, side, tall;       /* the panel's width it is for; the tile; the panel under its heading */
 } g_sup;
 static int g_sup_page;     /* 0 the Discord's, 1 the tip's (support_header) */
 static int g_sup_dx;       /* how far to the side it is as the tabs turn */
@@ -77,52 +81,49 @@ static int g_sup_dx;       /* how far to the side it is as the tabs turn */
 /* The page's code and what stands beside it */
 static codepage support_page(int page)
 {
-	return (codepage){ .qr = page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR, .open = true, .n = 2, .part = {
+	return (codepage){ .qr = page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR, .open = true, .quiet = SUPPORT_QUIET, .n = 2, .part = {
 		{ CODEPAGE_WORDS, NULL, T(page ? S_ABOUT_SUPPORT_TIP_NOTE : S_ABOUT_SUPPORT_THANKS), NULL },
 		{ CODEPAGE_ADDRESS, T(page ? S_ABOUT_SUPPORT_TIP : S_ABOUT_SUPPORT_DISCORD), page ? SUPPORT_TIP : SUPPORT_DISCORD, NULL } } };
 }
 
-/* The tile, the column beside it and the panel's height under its heading,
- * for a content width `w` and the `room` under the heading; once a width */
+/* The tile and the panel's height under its heading, for a content width `w`
+ * and the `room` under the heading; once a width. The tile is as large as the
+ * panel is tall and as leaves both pages' columns whole in **meta**, no larger
+ * than its two codes need, each a whole number of units a module. */
 static int support_layout(int w, int room)
 {
-	TTF_Font *fs = ui_font(UI_F_META);
-	int most, col, k, n;
+	const int need[2] = { hotpanel_code_modules(SUPPORT_DISCORD_QR) + 2 * SUPPORT_QUIET,
+	                      hotpanel_code_modules(SUPPORT_TIP_QR) + 2 * SUPPORT_QUIET };
+	int most = w - SUPPORT_GAP - SUPPORT_COLUMN, k;
 
-	if (w == g_sup.w) return g_sup.h;
+	if (w == g_sup.w) return g_sup.side;
 	g_sup.w = w;
-	/* the column holds the longer address whole */
-	col = ui_text_width(fs, SUPPORT_DISCORD);
-	if ((k = ui_text_width(fs, SUPPORT_TIP)) > col) col = k;
-	if ((k = ui_text_width(fs, T(S_ABOUT_SUPPORT_DISCORD))) > col) col = k;
-	if ((k = ui_text_width(fs, T(S_ABOUT_SUPPORT_TIP))) > col) col = k;
-	most = w - SUPPORT_GAP - col;
-	if (most > room - menu_pad() / 2) most = room - menu_pad() / 2;
-	/* whole units a module, from the longer address's code, the tile its
-	 * code and its quiet zone */
-	n = hotpanel_code_side(SUPPORT_DISCORD_QR, 1);
-	if ((k = hotpanel_code_side(SUPPORT_TIP_QR, 1)) > n) n = k;
-	g_sup.side = most / n > 1 ? most / n * n : n;
-	/* the column to the tile's foot, or where a language's words need more
-	 * to the panel's */
-	g_sup.tall = g_sup.side;
-	for (k = 0; k < 2; k++) {
-		static hotfit_column c;
-		const codepage p = support_page(k);
+	g_sup.tall = room;
+	if (most > room + SUPPORT_OVER) most = room + SUPPORT_OVER;
+	for (;; most = g_sup.side - 1) {
+		bool fits = true;
 
-		codepage_column_of(&p, w - g_sup.side - SUPPORT_GAP, g_sup.side, &c);
-		if (!c.whole) g_sup.tall = room - menu_pad() / 2;
+		for (k = 0, g_sup.side = 0; k < 2; k++)
+			if (most / need[k] * need[k] > g_sup.side) g_sup.side = most / need[k] * need[k];
+		for (k = 0; k < 2; k++) {
+			static hotfit_column c;
+			const codepage p = support_page(k);
+
+			codepage_column_of(&p, w - g_sup.side - SUPPORT_GAP, room, &c);
+			fits = fits && c.whole && c.size != HOT_SUPPORT;
+		}
+		if (fits || g_sup.side < SUPPORT_LEAST) break;
 	}
-	g_sup.h = (g_sup.tall > g_sup.side ? g_sup.tall : g_sup.side) + menu_pad() / 2;
-	return g_sup.h;
+	return g_sup.side;
 }
 
 static void support_header(app *a, const SDL_Rect *r)
 {
 	const codepage p = support_page(g_sup_page);
-	const int x = r->x + g_sup_dx;
+	/* in the middle of the panel, which is as tall as the other pages */
+	const int x = r->x + g_sup_dx, y = r->y + (g_sup.tall - g_sup.side) / 2;
 
-	codepage_tile(a->r, &p, x, r->y, g_sup.side);
+	codepage_tile(a->r, &p, x, y, g_sup.side);
 	codepage_column(a->r, &p, x + g_sup.side + SUPPORT_GAP, r->y, g_sup.w - g_sup.side - SUPPORT_GAP, g_sup.tall, anim_now());
 }
 

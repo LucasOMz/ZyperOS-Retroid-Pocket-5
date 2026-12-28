@@ -240,7 +240,7 @@ static codepage report_page(void)
 	}
 	snprintf(computer, sizeof computer, T(S_MESH_COMPUTER_LINK), "");
 	p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, T(g_rl.idea ? S_REPORT_IDEA_SCAN : S_REPORT_SCAN), NULL };
-	p.part[p.n++] = (codepage_part){ CODEPAGE_LINK, computer, REPORT_ADDR, NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, computer, REPORT_ADDR, NULL };
 	return p;
 }
 

@@ -242,7 +242,8 @@ static codepage tb_page(void)
 	}
 	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_REPORT_TEST_SCAN), NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_REPORT_TEST_TEST), NULL };
-	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(last ? S_REPORT_TEST_AGAIN : S_REPORT_TEST_BACK), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(last ? S_REPORT_TEST_AGAIN : S_REPORT_TEST_BACK),
+	                                 T(last ? S_REPORT_TEST_BACK : S_REPORT_TEST_AGAIN) };
 	return p;
 }
 

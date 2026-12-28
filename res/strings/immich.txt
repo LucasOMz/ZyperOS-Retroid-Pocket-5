@@ -1664,14 +1664,14 @@ ko = Immich는 무료이며 ZyperOS의 일부가 아니에요.
 ru = Immich бесплатен и не входит в ZyperOS.
 
 [immich.need_server]
-note = The first of three steps there, beside a QR code of the guide's page. Two lines at most.
+note = The first of three steps there, beside a QR code of the guide's page. Three lines at most.
 en = Immich installed on your own computer or home server.
 zh-Hans = 在你自己的电脑或家庭服务器上安装 Immich。
 es = Immich instalado en tu ordenador o servidor de casa.
 pt-BR = Immich instalado no seu PC ou servidor de casa.
 fr = Immich installé sur votre ordinateur ou serveur maison.
 de = Immich auf deinem eigenen Computer oder Heimserver.
-ja = 自分のパソコンか自宅サーバーに Immich を入れます。
+ja = パソコンか自宅サーバーに Immich を入れます。
 it = Immich installato sul tuo computer o server di casa.
 vi = Immich được cài trên máy tính hoặc máy chủ nhà bạn.
 ko = 내 컴퓨터나 홈 서버에 설치한 Immich.
@@ -1697,7 +1697,7 @@ en = Then connect here with its address.
 zh-Hans = 然后在此输入它的地址进行连接。
 es = Luego conéctate aquí con su dirección.
 pt-BR = Depois conecte aqui com o endereço dele.
-fr = Puis connectez-vous ici avec son adresse.
+fr = Puis connexion ici avec son adresse.
 de = Dann hier mit seiner Adresse verbinden.
 ja = 次に、ここでそのアドレスを使って接続します。
 it = Poi connettiti qui con il suo indirizzo.

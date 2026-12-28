@@ -646,20 +646,19 @@ static void computer_page(app *a)
 }
 
 /* The page with this handheld's device ID as a code (src/codepage.h), and
- * beside it what to do, or the ID as text (`text`), two of its eight groups a
- * line; private whole */
+ * beside it what to do, or the ID as text (`text`), its groups two and two,
+ * broken between the pairs; private whole */
 static void away_draw(app *a, bool text, const char *legend, float k)
 {
 	const char *id = syncd_self_id();
-	char groups[4][24];
+	char groups[SYNCD_ID + 8] = "";
 	codepage p = { .title = T(S_SYNC_AWAY), .sub = T(S_XFER_WAITING), .state = CODEPAGE_WAITS, .qr = id, .legend = legend };
 	int i;
 
-	for (i = 0; text && i < 4 && (int)strlen(id) > 16 * i; i++) {
-		snprintf(groups[i], sizeof groups[i], "%.15s", id + 16 * i);
-		p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, groups[i], NULL };
-	}
-	if (!text) p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_LINE), NULL };
+	for (i = 0; text && (int)strlen(id) > 16 * i; i++)
+		snprintf(groups + strlen(groups), sizeof groups - strlen(groups), "%s%.15s", i ? " " : "", id + 16 * i);
+	if (text) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, groups, NULL };
+	else p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_LINE), NULL };
 	p.part[p.n++] = (codepage_part){ text ? CODEPAGE_WORDS : CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_WAIT), NULL };
 	tick_tint(a);
 	draw_shelf(a);

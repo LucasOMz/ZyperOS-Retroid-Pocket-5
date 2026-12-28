@@ -154,9 +154,10 @@ static const struct { int w, h; } CANVAS[] = { { 1024, 768 }, { 1024, 1024 }, { 
 static int foot(int h) { return DS_FOOT_Y + h - CANVAS_H; }
 
 /* The column's fonts: the language's, a fiftieth wider than they are */
-static int words_wide(void *ctx, bool small, const char *s)
+static int type_of(hotfit_size size) { return size == HOT_MENU ? DS_TYPE_MENU : size == HOT_META ? DS_TYPE_META : DS_TYPE_SUPPORT; }
+static int words_wide(void *ctx, hotfit_size size, const char *s)
 {
-	type t = { ctx, small ? DS_TYPE_SUPPORT : DS_TYPE_META, false };
+	type t = { ctx, type_of(size), false };
 	const int w = wide(&t, s);
 
 	return w + w / 50;
@@ -167,9 +168,9 @@ static int typed_wide(void *ctx, bool small, const char *s)
 
 	return w + w / 50;
 }
-static int words_lines(void *ctx, bool small, const char *text, int room, int cap, char lines[][LB_LINE])
+static int words_lines(void *ctx, hotfit_size size, const char *text, int room, int cap, char lines[][LB_LINE])
 {
-	type t = { ctx, small ? DS_TYPE_SUPPORT : DS_TYPE_META, false };
+	type t = { ctx, type_of(size), false };
 
 	return lb_balance(text, room - room / 50, cap, wide, &t, lines);
 }
@@ -190,10 +191,10 @@ static int beside(const face *f, const char *page, codepage_part *q, int n, int 
 	check(c.part[n - 1].y + c.part[n - 1].h <= tall + DS_GRID, "%s, %s: the column ends under the tile", l, page);
 	for (int k = 0; k < n; k++) {
 		if (q[k].kind != CODEPAGE_ROW) continue;
-		check(words_wide((void *)f, c.small, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, c.small, q[k].value) <= room,
+		check(words_wide((void *)f, c.size, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, c.size, q[k].value) <= room,
 		      "%s, %s: \"%s\" and \"%s\" are wider than %d", l, page, q[k].name, q[k].value, room);
 	}
-	return c.small;
+	return c.size == HOT_SUPPORT;
 }
 
 static int column(const face *f, const char *page, const codepage_part *q, int n)
@@ -208,13 +209,20 @@ static int column(const face *f, const char *page, const codepage_part *q, int n
 
 		hotfit_column_of(q, n, room, tall, &at, &c);
 		check(c.whole && c.n == n, "%s, %s on %d x %d: a part is cut, left out or too close to the next", l, page, CANVAS[i].w, CANVAS[i].h);
-		check(c.part[n - 1].y + c.part[n - 1].h <= tall + DS_GRID, "%s, %s on %d x %d: the column ends under the tile", l, page, CANVAS[i].w, CANVAS[i].h);
+		if (hotfit_group(q, n)) {
+			const int over = c.part[0].y, under = tall - c.part[n - 1].y - c.part[n - 1].h;
+
+			check(over >= -HOT_OVER && over - under <= 1 && under - over <= 1, "%s, %s on %d x %d: the group is not in the middle of the tile", l, page, CANVAS[i].w, CANVAS[i].h);
+			for (int k = 1; k < n; k++)
+				check(c.part[k].y - c.part[k - 1].y - c.part[k - 1].h <= (q[k].kind == CODEPAGE_ADDRESS ? HOT_GROUP_AT : HOT_GROUP), "%s, %s on %d x %d: a void between two parts of a group", l, page, CANVAS[i].w, CANVAS[i].h);
+			if (getenv("HOTFIT_SAY") && i == 0) printf("    %s %s: %s\n", l, page, c.size == HOT_MENU ? "menu" : c.size == HOT_META ? "meta" : "SUPPORT");
+		} else check(c.part[n - 1].y + c.part[n - 1].h <= tall + DS_GRID, "%s, %s on %d x %d: the column ends under the tile", l, page, CANVAS[i].w, CANVAS[i].h);
 		for (int k = 0; k < n; k++) {
 			char all[128] = "";
 
 			/* a row that waits stands still (only the news slides) */
 			if (q[k].kind == CODEPAGE_ROW) {
-				const int w = words_wide((void *)f, c.small, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, c.small, q[k].value);
+				const int w = words_wide((void *)f, c.size, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, c.size, q[k].value);
 
 				check(w <= room, "%s, %s on %d: \"%s\" and \"%s\" are %d wide, the column %d", l, page, CANVAS[i].w, q[k].name, q[k].value, w, room);
 			}
@@ -227,7 +235,7 @@ static int column(const face *f, const char *page, const codepage_part *q, int n
 			}
 			check(!strcmp(all, q[k].value), "%s: what stands for \"%s\" is \"%s\"", page, q[k].value, all);
 		}
-		smaller += c.small;
+		smaller += c.size == HOT_SUPPORT;
 	}
 	return smaller;
 }
@@ -304,16 +312,15 @@ static int pages(const face *f)
 	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
 	for (size_t k = 0; k < 2; k++)
 		smaller += column(f, k ? "Suggest an Idea" : "Report a Bug", (codepage_part[]){
-			{ CODEPAGE_WORDS, NULL, T(k ? S_REPORT_IDEA_SCAN : S_REPORT_SCAN), NULL }, { CODEPAGE_LINK, line, "zyperos.com/board", NULL } }, 2);
+			{ CODEPAGE_WORDS, NULL, T(k ? S_REPORT_IDEA_SCAN : S_REPORT_SCAN), NULL }, { CODEPAGE_ADDRESS, line, "zyperos.com/board", NULL } }, 2);
 	for (size_t k = 0; k < 2; k++)
 		smaller += column(f, k ? "Last Step" : "Test This Build", (codepage_part[]){
 			{ CODEPAGE_STEP, NULL, T(S_REPORT_TEST_SCAN), NULL }, { CODEPAGE_STEP, NULL, T(S_REPORT_TEST_TEST), NULL },
-			{ CODEPAGE_STEP, NULL, T(k ? S_REPORT_TEST_AGAIN : S_REPORT_TEST_BACK), NULL } }, 3);
+			{ CODEPAGE_STEP, NULL, T(k ? S_REPORT_TEST_AGAIN : S_REPORT_TEST_BACK), T(k ? S_REPORT_TEST_BACK : S_REPORT_TEST_AGAIN) } }, 3);
 	smaller += column(f, "Pair From Away", (codepage_part[]){
 		{ CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_LINE), NULL }, { CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_WAIT), NULL } }, 2);
 	smaller += column(f, "Pair From Away, the ID as text", (codepage_part[]){
-		{ CODEPAGE_WORDS, NULL, "MFZWI3D-BONSGYC", NULL }, { CODEPAGE_WORDS, NULL, "YLTMRWG-C43ENR5", NULL }, { CODEPAGE_WORDS, NULL, "QXGZDMM-FZWI3DP", NULL },
-		{ CODEPAGE_WORDS, NULL, "WWWWWWW-WWWWWWW", NULL }, { CODEPAGE_WORDS, NULL, T(S_SYNC_AWAY_WAIT), NULL } }, 5);
+		{ CODEPAGE_WORDS, NULL, "MFZWI3D-BONSGYC YLTMRWG-C43ENR5 QXGZDMM-FZWI3DP WWWWWWW-WWWWWWW", NULL }, { CODEPAGE_WORDS, NULL, T(S_SYNC_AWAY_WAIT), NULL } }, 2);
 	/* Player 2's panel (src/p2panel.c): 944 wide, a tile of 370 and 48 to the column */
 	for (int who = 1; who <= 3; who++) {
 		for (int net = 0; net < 2; net++) {
@@ -346,7 +353,7 @@ static void left_out(const face *f)
 	hotfit_column c;
 
 	hotfit_column_of(q, 4, HOT_COLUMN, 444, &at, &c);
-	check(c.n == 3 && !c.small, "an address too long to type: %d parts, small %d", c.n, c.small);
+	check(c.n == 3 && c.size != HOT_SUPPORT, "an address too long to type: %d parts, size %d", c.n, (int)c.size);
 	for (int i = 0; i < CODEPAGE_PARTS; i++) q[i] = (codepage_part){ CODEPAGE_CELLS, "PIN", "4071", NULL };
 	hotfit_column_of(q, CODEPAGE_PARTS, HOT_COLUMN, 444, &at, &c);
 	check(!c.whole, "a column with more than it holds is not seen");
@@ -549,14 +556,14 @@ int main(void)
 		lines_of(f, T(S_XFER_WIFI_GONE), code, 1);
 		lines_of(f, T(S_XFER_CABLE_UNPLUGGED), code, 1);
 		/* as large as it fits, and whole in the smaller words */
-		check(words_wide((void *)f, true, T(S_MESH_NEED_PRICES)) <= code && words_wide((void *)f, true, T(S_IMMICH_NEED_LINE)) <= code,
+		check(words_wide((void *)f, HOT_SUPPORT, T(S_MESH_NEED_PRICES)) <= code && words_wide((void *)f, HOT_SUPPORT, T(S_IMMICH_NEED_LINE)) <= code,
 		      "%s: the line of What You Need is cut", LANGS[i]);
 		{
 			static const str_id SAID[] = { S_REPORT_SENDING, S_REPORT_SAVING, S_REPORT_SENT, S_REPORT_SAVED, S_REPORT_SAVED_NO_WIFI,
 			                               S_REPORT_NOT_SENT, S_REPORT_NOT_SAVED, S_REPORT_LIMIT, S_XFER_WAITING };
 
 			for (size_t k = 0; k < sizeof SAID / sizeof SAID[0]; k++)
-				check(words_wide((void *)f, true, T(SAID[k])) <= code - dots, "%s: \"%s\" is wider than the line under the title", LANGS[i], T(SAID[k]));
+				check(words_wide((void *)f, HOT_SUPPORT, T(SAID[k])) <= code - dots, "%s: \"%s\" is wider than the line under the title", LANGS[i], T(SAID[k]));
 			snprintf(who, sizeof who, T(S_REPORT_TEST_SENDING), 100);
 			lines_of(f, who, code - dots, 1);
 			check(!strstr(T(S_REPORT_SENDING), "\xe2\x80\xa6") && !strstr(T(S_REPORT_SAVING), "\xe2\x80\xa6"),
