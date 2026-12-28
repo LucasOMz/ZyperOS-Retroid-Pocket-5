@@ -55,9 +55,9 @@ echo "THIRD-PARTY.md is up to date"
 
 # The ffmpeg each app carries inside its program (tools/ffmpeg.sh, build.rs):
 # the Macs' here, Windows' and Linux's in the Linux image, each once
-if [ -z "$(docker images -q zyperos-installer-linux)" ]; then
-	docker build --platform linux/amd64 -t zyperos-installer-linux -f tools/linux.Dockerfile tools
-fi
+# (built each time: Docker has its layers already unless linux.Dockerfile
+# changed, and an image from before a change lacks what it added)
+docker build --platform linux/amd64 -t zyperos-installer-linux -f tools/linux.Dockerfile tools
 # By its ID: OrbStack won't run an amd64 image by name on an Apple Silicon Mac
 IMAGE=$(docker images --no-trunc -q zyperos-installer-linux | head -1)
 say "ffmpeg for each app"
