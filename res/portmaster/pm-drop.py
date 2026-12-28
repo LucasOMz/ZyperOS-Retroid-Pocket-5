@@ -261,7 +261,7 @@ class Run:
     def __init__(self, args):
         self.ports, self.into, self.run = args.ports, args.into or args.ports, args.run
         self.pm = os.path.join(self.ports, "PortMaster")
-        self.said_path, self.said = args.said, {}
+        self.said_path, self.said, self.tail = args.said, {}, []
         try:
             with open(self.said_path, encoding="utf-8", errors="surrogateescape") as f:
                 for line in f:
@@ -333,9 +333,7 @@ class Run:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, stop)
         child = None
-        if code:
-            for line in tail:
-                log("| " + line[:200])
+        self.tail = tail
         return code
 
     def version(self):
@@ -364,6 +362,7 @@ class Run:
         new = [p for p, _ in places] + [z.first + "/port.json"]
         new = [p for p in dict.fromkeys(new) if not os.path.lexists(os.path.join(self.into, p))]
         note = {"zip": z.name, "stamp": stamp(z.path), "files": new, "done": False}
+        self.tail = []
         path, given = os.path.join(self.into, NOTE), z.path
         if z.around:
             new.append(COPY + "/" + z.name)
@@ -378,7 +377,7 @@ class Run:
             code = self.installer(given)
         except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, OSError) as e:
             log("%s: %s" % (z.name, e))
-            code = 1 if isinstance(e, OSError) else 255
+            code = None if isinstance(e, OSError) else 255
         if z.around:
             remove_new(self.into, new[-1:])
         if code == 0 and self.whole(z, places):
@@ -390,6 +389,8 @@ class Run:
             settle(self.ports)
             os.unlink(path)
             return self.say("installed", z.title)
+        for line in self.tail:
+            log("| " + line[:200])
         remove_new(self.into, new)
         settle(self.into)
         os.unlink(path)
@@ -397,10 +398,14 @@ class Run:
             self.once(z, "no-room", z.title, need)
         elif code == 255:
             self.once(z, "not-port", z.name)       # it looked, and refused
+        elif code is None:
+            # The card's error, not PortMaster's: tried again next time
+            log("PortMaster's installer did not run: %s is NOT installed, the zip is still there" % z.name)
         else:
             # PortMaster itself ended in an error. Not the zip's fault, so
             # nothing is said of it; it is not tried again at every reading
-            log("PortMaster's installer ended with %s, %s not installed" % (code, z.name))
+            log("PortMaster itself CRASHED (status %s), its last lines above. %s is NOT installed, nothing of it "
+                "is left, the zip is still there, and no toast says so" % (code, z.name))
             self.once(z, "broke " + self.version(), z.name)
 
     def whole(self, z, places):

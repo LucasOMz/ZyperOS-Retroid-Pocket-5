@@ -264,6 +264,8 @@ def errors(tmp):
         c.run()
         check("%s: not called installed, no file left, the zip there" % what,
               c.tree() == before and c.kinds() == ["installing"], (c.lines(), sorted(c.tree())))
+        check("the log says that PortMaster crashed, and of which zip",
+              "PortMaster itself CRASHED" in c.log and "s.zip is NOT installed" in c.log, c.log)
         c.run()
         check("not tried again at every reading", c.calls() == 1)
         c.how("")
