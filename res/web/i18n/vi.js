@@ -13,6 +13,8 @@ window.ZYPEROS_STRINGS = {
   "play.state.ended_sub": "Bạn có thể đóng trang này.",
   "play.pin_closed": "Sai PIN quá nhiều lần. Hãy nhờ chủ máy tắt Người chơi 2 rồi bật lại để có mã mới.",
   "play.old_browser": "Trình duyệt này quá cũ để hiển thị trò chơi. Hãy cập nhật, hoặc mở trang này bằng trình duyệt khác.",
+  "play.sound": "Âm thanh",
+  "play.picture": "Hình",
   "play.picture_off": "Tắt hình",
   "play.dpad": "D-pad",
   "play.keys.show": "Phím",

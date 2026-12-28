@@ -115,14 +115,15 @@ def run(desk, rs, tmp, device):
             print((tmp / f'{device}.log').read_text()[-2000:])
             return
         settle(sock)
-        # SELECT opens MP4 from the home, as from anywhere: the Library, then
-        # its third row (Playlists, Artists, Albums), the shelf. Each press
-        # after the one before it is seen to have landed: one sent as a page
-        # opens is let go by. Its START word, Grid, only the shelf draws
+        # SELECT, then A on the song's tile, opens MP4 from the home, as from
+        # anywhere: the Library, then its third row (Playlists, Artists,
+        # Albums), the shelf. Each press after the one before it is seen to
+        # have landed: one sent as a page opens is let go by. Its START word,
+        # Grid, only the shelf draws
         w = dw.Walk(sock, p, tmp / f'{device}.log')
-        ok = (w.up('systems') and w.step('select', 'MP4 / Library') and w.to('down', 'Albums', 'MP4 / Library') and
+        ok = (w.up('systems') and w.mp4('MP4 / Library') and w.to('down', 'Albums', 'MP4 / Library') and
               w.press('a') and dw.until(lambda: 'Grid' in w.drawn()))
-        check(ok, f'{device}: SELECT, then Albums: MP4\'s shelf ({w.state().get("screen")}, {w.state().get("focus")})')
+        check(ok, f'{device}: SELECT, A on the song\'s tile, then Albums: MP4\'s shelf ({w.state().get("screen")}, {w.state().get("focus")})')
         settle(sock)
         check(view(card) == 'covers', f'{device}: MP4 opens on Covers, as it ships')
         for want in ('grid', 'list', 'covers', 'grid'):

@@ -576,7 +576,9 @@ int main(int argc, char **argv)
 		          * another firmware.bin, a good scph5501.bin */
 		         " \"bios_global\": {\"bios9.bin\": {\"size\": 4096, \"blocksHash\":"
 		         " \"OjnmNwRXxB8b6IpJ9i4ZgBp1cObBdlBGydPSHGm1dP0=\"}, \"firmware.bin\": {\"size\": 262144,"
-		         " \"blocksHash\": \"another\"}, \"scph5501.bin\": {\"size\": 524288, \"blocksHash\": \"x\"}}}",
+		         " \"blocksHash\": \"another\"}, \"scph5501.bin\": {\"size\": 524288, \"blocksHash\": \"x\"},"
+		         /* and its Dreamcast's memory card */
+		         " \"dc/vmu_save_A1.bin\": {\"size\": 131072, \"blocksHash\": \"another card\"}}}",
 		         shared);
 		world(w);
 	}
@@ -699,6 +701,14 @@ int main(int argc, char **argv)
 		if ((o = fopen(p, "wb"))) { for (k = 0; k < 16384; k++) fputc(k & 0xFF, o); fclose(o); }
 		snprintf(p, sizeof p, "%s/Bios/scph5501.bin", card);
 		if ((o = fopen(p, "wb"))) fclose(o);
+		/* Two handhelds' Dreamcast memory cards: this one's own, other
+		 * games on it than on the one shared, and a conflict copy */
+		snprintf(p, sizeof p, "%s/Bios/dc", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.bin", card);
+		if ((o = fopen(p, "wb"))) { for (k = 0; k < 131072; k++) fputc((k * 7) & 0xFF, o); fclose(o); }
+		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.sync-conflict-20261212-185630-C4QU6PM.bin", card);
+		if ((o = fopen(p, "wb"))) { for (k = 0; k < 131072; k++) fputc((k * 11) & 0xFF, o); fclose(o); }
 	}
 #endif
 	TIMED("Sync turned on", syncd_set_on(true));
@@ -835,6 +845,10 @@ int main(int argc, char **argv)
 		snprintf(p, sizeof p, "%s/Bios/bios9.bin", card);
 		snprintf(q, sizeof q, "%s/Bios/bios7.bin", card);
 		CHECK(!stat(p, &st) && !stat(q, &st), "the same bios9.bin and the bios7.bin only this one has: shared, in place");
+		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.bin", card);
+		snprintf(q, sizeof q, "%s/Bios/dc/vmu_save_A1.sync-conflict-20261212-185630-C4QU6PM.bin", card);
+		CHECK(!stat(p, &st) && st.st_size == 131072, "this handheld's Dreamcast memory card stays, another one shared");
+		CHECK(!stat(q, &st), "and a conflict copy of one stays beside it");
 		snprintf(p, sizeof p, "%s/Bios/.stversions", card);
 		CHECK(conflicts_in(p) == 0 && dir_has(p, "firmware~") && dir_has(p, "scph5501~"),
 		      "both in the older copies, no conflict copy");
@@ -1647,6 +1661,83 @@ int main(int argc, char **argv)
 			}
 			unlink(p);
 			unlink(q);
+		}
+		/* A save there only as a conflict copy, nothing under the game's own
+		 * name: a device deleted it as another one changed it. It is the
+		 * game's before the start, with its state (k & 1), also where the
+		 * state is there under its own name (k & 2) and after an end between
+		 * the save and the state (k == 4). What the player deleted, with no
+		 * copy left, stays deleted */
+		{
+			char state[1300], own[1300], copy[1300];
+			struct stat st;
+			int k, found;
+
+			snprintf(own, sizeof own, "%s/Lone.srm", sd);
+			snprintf(copy, sizeof copy, "%s/Lone.sync-conflict-20261225-120000-MFZWI3D.srm", sd);
+			snprintf(state, sizeof state, "%s/Lone.zip.auto.state", td);
+			for (k = 0; k < 5; k++) {
+				const bool with = k & 1 || k == 4;
+
+				put(k == 4 ? own : copy, "played there", 300);
+				snprintf(p, sizeof p, "%s/Lone.zip.auto.sync-conflict-20261225-120001-MFZWI3D.state", td);
+				if (with) put_state(p, "left there", 290, k == 4 ? own : copy);
+				if (k == 2) put_state(state, "left there", 290, copy);
+				if (k == 3) {
+					unlink(p);
+					put_state(state, "left there", 290, copy);
+				}
+				memset(none, 0, sizeof none);
+				found = syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none);
+				CHECK(found == 1, "only a copy is there (%d): %d", k, found);
+				if (found == 1) {
+					CHECK(!syncd_conflict_starts("Nintendo DS", "Lone", "Lone.zip", 1, NULL), "no start without it (%d)", k);
+					CHECK(syncd_conflict_pick("Nintendo DS", "Lone", "Lone.zip", &none[0]) &&
+					      syncd_conflict_starts("Nintendo DS", "Lone", "Lone.zip", 1, &none[0]), "it is the game's (%d)", k);
+				}
+				CHECK(holds(own, "played there") && lstat(copy, &st), "the save, whole and once (%d)", k);
+				CHECK(k ? begins(state, "left there") : access(state, F_OK) != 0, "its state with it, or none (%d)", k);
+				CHECK(!syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none), "and that is all (%d)", k);
+				unlink(own);
+				unlink(copy);
+				unlink(state);
+				unlink(p);
+				CHECK(!syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none), "deleted, no copy: a delete (%d)", k);
+			}
+			/* One that can't be read closes no game, and stays */
+			snprintf(key, sizeof key, "%s/far-lone.bin", card);
+			put(key, "can't be read", 200);
+			CHECK(!symlink(key, copy), "a copy that can't be read");
+			for (k = 0; k < 2; k++) {
+				found = syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none);
+				CHECK(!found && !lstat(copy, &st), "a start, and it stays: %d", found);
+			}
+			unlink(copy);
+			/* Nor does a state that can't be read keep the save back */
+			put(copy, "played there", 300);
+			put_state(key, "left there", 290, copy);
+			CHECK(!symlink(key, p), "a state that can't be read");
+			found = syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none);
+			if (found == 2) found = strcmp(none[0].save, "") && !none[0].state[0] ? 1 : 2;
+			CHECK(found == 1 && syncd_conflict_pick("Nintendo DS", "Lone", "Lone.zip", &none[0]) && holds(own, "played there") &&
+			      !lstat(p, &st), "the save goes alone, the state stays: %d", found);
+			unlink(own);
+			unlink(p);
+			/* A save Diatom wrote whole that has not got its name is the
+			 * game's: its start takes it, and the copy is not put over it */
+			snprintf(p, sizeof p, "%s.tmp", own);
+			put(p, "newer", 100);
+			put(copy, "played there", 300);
+			CHECK(!syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none) && holds(p, "newer") &&
+			      access(own, F_OK) != 0 && holds(copy, "played there"), "a save with no name yet goes before the only copy");
+			unlink(p);
+			/* A copy beside a save in use is the question it was, never taken */
+			put(own, "in use", 100);
+			put(copy, "played there", 300);
+			CHECK(syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none) != 1 && holds(own, "in use"),
+			      "a save in use is not replaced unasked");
+			unlink(own);
+			unlink(copy);
 		}
 		/* A new game on a new card: no folder yet, for its saves or its
 		 * states, and it starts */

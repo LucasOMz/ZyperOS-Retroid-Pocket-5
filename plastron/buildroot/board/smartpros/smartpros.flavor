@@ -10,7 +10,7 @@ SOC=a523
 KERNEL=smartpros-kernel
 KERNEL_INPUTS=scripts/build-smartpros-kernel.sh docker/brick-kernel buildroot/board/smartpros/linux buildroot/board/smartpros/dts scripts/apps-level.sh
 DEFCONFIG=smartpros_defconfig
-FRAGMENTS=zyperos/ports.config zyperos/ports-lib32gl.config
+FRAGMENTS=zyperos/ports.config zyperos/ports-lib32gl.config zyperos/sharescreen.config
 OUTPUT=/work/output-smartpros
 # Released from 1.1.2 (make release-smartpros), in testing: not run on a
 # unit yet

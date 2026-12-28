@@ -743,7 +743,7 @@ grep -q '$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyper.so.1 $(TARGET
 	bad "plastron's package/zyperos does not install libzyper.so.1 and the facts"
 
 # The faces: libzyper looks, with no ZY_FONTS, in the image's copy of what it
-# puts on the card; the payload has Lexend and the CJK faces by those names
+# puts on the card; the payload has Lexend and the other faces by those names
 fonts=$(sed -n 's/^#define FONTS_IMAGE "\(.*\)"$/\1/p' sdk/src/text.c)
 [ "$fonts" = /usr/share/zyperos/card/ZyperOS ] && grep -q '^ZYPEROS_CARD = $(TARGET_DIR)/usr/share/zyperos/card$' $Z &&
 	grep -q '^P=$OUT/ZyperOS$' mk/payload.sh &&

@@ -74,7 +74,7 @@ def launch_sh(tmp):
         if src.name == 'launch.sh':
             for pat in ('/mnt/SDCARD2', '/proc/mounts', '/tmp/'):
                 check(pat in text, f'launch.sh has {pat}')
-        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD2', str(card2))
+        return (text.replace('/tmp/', f'{d}/tmp/').replace('/sys/', f'{d}/sys/').replace('/mnt/SDCARD2', str(card2))
                 .replace('/mnt/SDCARD', str(card)).replace('/proc/mounts', str(d / 'mounts'))
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg')))
 

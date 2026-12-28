@@ -1290,7 +1290,14 @@ def secrets_kept(b):
     check(len(argv) > 500 and all(re.fullmatch(r'2 -qK /tmp/zyperos-ra-\d+-\d+\.curl', a) for a in argv), f'{len(argv)} curls, each with its config\'s name and nothing else')
     modes = b.noted(b.modes)
     check(modes and all(m.startswith('-rw-------') for m in modes), 'each config read by its owner alone')
-    left = [p for p in Path('/tmp').glob('zyperos-ra-*') if any(k.encode() in p.read_bytes() for k in keys)]
+    # Every launcher on this computer keeps its requests there, so a file of
+    # another one can go between the list and the read: it is not left, then
+    def there(p):
+        try:
+            return p.read_bytes()
+        except FileNotFoundError:
+            return b''
+    left = [p for p in Path('/tmp').glob('zyperos-ra-*') if any(k.encode() in there(p) for k in keys)]
     check(not left, f'none is left in /tmp: {left}')
     held = [p for p in b.tmp.rglob('*') if p.is_file() and p.name != 'zyperos.db' and not p.name.startswith('zyperos.db-') and any(k.encode() in p.read_bytes() for k in keys)]
     check(not held, f'no key is in any file but the settings: {held}')

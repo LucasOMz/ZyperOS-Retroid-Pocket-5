@@ -17,7 +17,7 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LANGS = ["es", "pt-BR", "fr", "de", "it", "vi", "zh-Hans", "ja", "ko"]
+LANGS = ["es", "pt-BR", "fr", "de", "it", "vi", "zh-Hans", "ja", "ko", "ru"]
 TEXT = r'"((?:[^"\\]|\\.)*)"'
 
 

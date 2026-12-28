@@ -48,6 +48,9 @@ audio.mono_right
 # bgm: no shot draws it yet
 bgm.now_playing
 
+# boardtest: no shot draws it yet
+boardtest.lines.one  # a plural's one form: the stand-in test's script has 11 lines
+
 # books: no shot draws it yet
 books.finished
 
@@ -324,6 +327,7 @@ launch.bios_fixed  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_fixed_many.one  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_fixed_many.other  # wrapped onto balanced lines, as launch.bios_size
 launch.couldnt_start
+launch.ended  # wrapped onto balanced lines, as launch.bios_size
 launch.game_empty  # wrapped onto balanced lines, as launch.bios_size
 launch.game_short  # wrapped onto balanced lines, as launch.bios_size
 launch.core_machine  # wrapped onto balanced lines, as launch.bios_size
@@ -371,6 +375,18 @@ mp4.lyrics
 mp4.n_albums.one  # a plural's form the stand-in card has none of: its one artist has three albums, and no list of it is an hour long
 mp4.n_artists.other
 mp4.len_h_min
+mp4.n_episodes.one  # a plural's one form: each show of the stand-in card has more episodes
+mp4.n_shows.one  # a plural's one form: the stand-in card has more shows
+mp4.n_films.one  # a plural's one form: the stand-in card has more films
+mp4.and_more.one  # drawn after what is said of Continue Watching's first video, in one line with it, so no drawn line is the string
+mp4.and_more.other  # as mp4.and_more.one
+mp4.sleep_film  # the Sleep Timer row's value while a film plays; the shots play an episode, whose value takes its place
+mp4.vid_finished  # a pop-up as a film is marked watched, which no shot waits for
+mp4.vid_failed  # a pop-up when a video does not open, which no shot asks for
+mp4.subs_large  # Size's third word: the shots stand on another size
+mp4.track_n  # the name of a track that says neither its language nor a name, which no track of the stand-in videos is drawn with
+mp4.vid_search_none  # after typing, as mp4.search_none
+mp4.all_search_none  # after typing, as mp4.search_none
 
 # musiclib: no shot draws it yet
 musiclib.sort_artist
@@ -710,3 +726,7 @@ shelf.videos.one  # a video count of one, drawn in a shelf caption and in a medi
 stats.mins_secs  # a play time under an hour with seconds left (src/stats.c): the shots' play times are whole minutes or hours
 storage.files.other  # a book folder's count in a media row's caption ("H. G. Wells · 12 files", storage-page-books), where the line is the caption's, never this string alone
 sysmenu.size_tb  # a size from 1000 GB up, drawn inside MENU > System's Storage row (menu-storage-two, "476.3 GB + 1.9 TB free"), where the line is the row's, never this string alone
+
+# Quick Settings: no shot draws it yet
+quickradio.transfer
+quickradio.ssh

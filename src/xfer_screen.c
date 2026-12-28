@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "album_read.h"
 #include "meshd.h"
+#include "mesh_screen.h"
 #include "border_page.h"
 #include "syncd.h"
 #include "xfer_screen.h"
 #include "reportsend.h"
+#include "safemove.h"
 #include "radl.h"
 #include "hwreport.h"
 #include "ds/mark.h"   /* ds_bar_in */
@@ -31,6 +33,7 @@
 #include "look.h"
 #include "mdns.h"
 #include "menu_panel.h"
+#include "menukeys_screen.h"   /* the lock over the page */
 #include "mp4_screen.h"
 #include "mp4c.h"
 #include "pace.h"
@@ -103,39 +106,40 @@
  * it contains a newline, which is exactly two things worth copying.
  *
  * Everything else is status and belongs below the rule. */
-/* With the handheld's name (mdns.h: over the cable its own,
- * pixel2-4f2a.local, which zyperos.local reaches too but only for one of
- * two handhelds on one computer; over Wi-Fi zyperos.local): the address
- * first, over the cable as over Wi-Fi, and the name beside the PIN. Over
- * the cable the name went first until 2026-11-23, but Windows does not resolve it there
- * (Discord: Edge, Chrome and Firefox could not open http://zyperos.local
- * over the cable, the address could), and the address works on every
- * computer. The name is written bare here, as Wi-Fi's is: with http:// it
- * no longer fit beside the PIN in a heading's line, and slid; the way in,
- * which has the room, writes it with http:// over the cable (xs_way_set).
- * With no name (mDNS could not start, gave the name up, or the link is down
- * and `addr` says so), the address over the PIN. Where the PIN and the name
- * do not fit one line of a heading `room` wide (**label**; the steps' panel
- * in Chinese, with the cable's own name), the PIN moves up beside the
- * address and the name has the second line, so neither slides, as
- * hot_head does; `room` 0 for a heading that has the room. The page's
- * heading beside Zyper (xs_page_head_room) is such a line too: a 1024-unit
- * canvas with the R36S Plus's longer name ("r36splus-4f2a.local") slid
- * there in Chinese, whose dot and spaces set wider. */
-void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
+/* The address and the handheld's name (mdns.h), one large and one beside the
+ * PIN. Over the cable zyperos.local is the large one, easy to type
+ * (2026-12-27), and the address is always there too: Windows does not
+ * always resolve the name over the cable (Discord, 2026-11-23: Edge, Chrome
+ * and Firefox could not open http://zyperos.local, the address could), and
+ * with two handhelds on one computer the address is each one's own. Over
+ * Wi-Fi the address is, since anyone there could answer for a name. The name
+ * is written bare here: with http:// it did not fit beside the PIN in a
+ * heading's line, and slid; the way in, which has the room, writes it with
+ * http:// over the cable (xs_way_set). With no name (mDNS could not start,
+ * gave the name up, or the link is down and `addr` says so), the address over
+ * the PIN. Where the PIN and what is beside it do not fit one line of a
+ * heading `room` wide (**label**), the PIN moves up and the other has the
+ * second line, so neither slides, as hot_head does; `room` 0 for a heading
+ * that has the room. The page's heading beside Zyper (xs_page_head_room) is
+ * such a line too. */
+void hare_head(char *out, size_t n, int room, bool cable, const char *name, const char *addr,
                const char *pin)
 {
+	const char *big, *small;
+
 	/* A fixture's "http://192.168.1.42" is the address the screen shows */
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	if (!name || !name[0]) {
 		snprintf(out, n, "%s\nPIN %s", addr, pin);
 		return;
 	}
-	snprintf(out, n, "PIN %s · %s", pin, name);
+	big = cable ? name : addr;
+	small = cable ? addr : name;
+	snprintf(out, n, "PIN %s · %s", pin, small);
 	if (room <= 0 || ui_text_width(ui_font(UI_F_LABEL), out) <= room)
-		snprintf(out, n, "%s\nPIN %s · %s", addr, pin, name);
+		snprintf(out, n, "%s\nPIN %s · %s", big, pin, small);
 	else
-		snprintf(out, n, "%s · PIN %s\n%s", addr, pin, name);
+		snprintf(out, n, "%s · PIN %s\n%s", big, pin, small);
 }
 
 /* The room of the page's heading, ds_page_head's DS_HEAD_TWO line: from
@@ -196,9 +200,9 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 	codepage_pin(a->r, cx - codepage_pin_w(g_way.pin) / 2, y + 228, g_way.pin);
 }
 
-/* What the way in shows: the address first and the name under it, over the
- * cable as over Wi-Fi and a phone's tethering, as the heading orders them
- * (hare_head); over the cable the name with http://. `away`, over Wi-Fi
+/* What the way in shows, in the heading's order (hare_head): over the cable
+ * the name first, with http://, and the address under it; over Wi-Fi and a
+ * phone's tethering the address first. `away`, over Wi-Fi
  * while Private Network is up, is the address the player's own devices reach
  * from any other network: it takes the name's line, which says no more than
  * the address over it. */
@@ -206,11 +210,17 @@ void xs_way_set(bool cable, bool phone, const char *name, const char *addr, cons
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
+	if (cable && name && name[0]) {
+		snprintf(g_way.first, sizeof g_way.first, "http://%s", name);
+		snprintf(g_way.second, sizeof g_way.second, "%s", addr);
+		snprintf(g_way.pin, sizeof g_way.pin, "%s", pin);
+		return;
+	}
 	snprintf(g_way.first, sizeof g_way.first, "%s", addr);
 	/* a phone's: where to type it, as no name is shown there */
 	if (away && away[0]) snprintf(g_way.second, sizeof g_way.second, T(S_XFER_AWAY), away);
 	else if (name && name[0])
-		snprintf(g_way.second, sizeof g_way.second, "%s%s", cable ? "http://" : "", name);
+		snprintf(g_way.second, sizeof g_way.second, "%s", name);
 	else
 		snprintf(g_way.second, sizeof g_way.second, "%s", phone ? T(S_XFER_PHONE_WHERE) : "");
 	snprintf(g_way.pin, sizeof g_way.pin, "%s", pin);
@@ -853,7 +863,7 @@ static void tidy_say(tidy_go *g)
 	*g = (tidy_go){ 0 };
 }
 
-/* The transfer page renamed a music or audiobook folder or file, by hand or
+/* The transfer page renamed a music, audiobook or video folder or file, by hand or
  * with Tidy names, which may also have renamed the files in the folder: what
  * is kept under the old names follows. An album's cover, from the .media
  * beside it; what Album Art remembers of it and a book's place, keyed by the
@@ -1197,14 +1207,14 @@ void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int 
 /* One frame of it, for the shot harness, the tiles as the caller set them
  * (g_move). The rows come from the same function the screen uses, so a
  * picture of this cannot quietly stop being a picture of that. */
-void hare_preview(app *a, const char *name, const char *addr, const char *pin,
+void hare_preview(app *a, bool cable, const char *name, const char *addr, const char *pin,
                   const char *who, const char *ssh, const char *now, str_id word)
 {
 	menu_row rows[5];
 	char head[192];
 	int n = xs_page_rows(rows, who, ssh, now, word);
 
-	hare_head(head, sizeof head, xs_page_head_room(), name, addr, pin);
+	hare_head(head, sizeof head, xs_page_head_room(), cable, name, addr, pin);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	xs_page_show(a, head, rows, n);
@@ -1486,10 +1496,9 @@ bool up_handheld_write(void)
 	        s == UPS_ON ? "" : OFF[s]);
 	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
 	ok = fclose(f) == 0 && ok;
-	if (ok && !rename(tmp, p)) {
-		sync();
-		return true;
-	}
+	/* Written out by the rename, and not the whole card with it: what a big
+	 * copy left goes at the card's let-go, with "One moment" on the screen */
+	if (ok && safe_rename(tmp, p) == SAFEMOVE_DONE) return true;
 	remove(tmp);
 	unlink(p);
 	return false;
@@ -1540,7 +1549,7 @@ static const char *const SU_NAME[] = {
 static char *up_state_json(size_t *len, char *why, size_t wn)
 {
 	const su_view *v = up_view(true);
-	char sysv[64] = "", text[256] = "", dir[512], no[200] = "";
+	char sysv[64] = "", text[256] = "", dir[512], no[256] = "";
 	char msg[400], res[200], files[900] = "[", cmd[1024] = "", nwhy[400];
 	bool on = up_supported(no, sizeof no), slots;
 	struct dirent *e;
@@ -1976,6 +1985,9 @@ static bool xs_open(app *a, int way)
 	const bool  hot   = !cable && !phone && xfer_wants_hotspot(a);
 	bool        due   = g_xs.rescan_due;
 
+	/* One server: a private network's sign-in page under this one gives it
+	 * up, or a browser would find the sign-in at File Transfer's address */
+	mesh_code_end();
 	memset(&g_xs, 0, sizeof g_xs);
 	g_xs.rescan_due = due;
 	g_xs.cable = cable;
@@ -2093,6 +2105,12 @@ static bool xs_open(app *a, int way)
 	        plat_now_ms() - t0, t_link - t0, t_art - t_link, t_sys - t_art, plat_now_ms() - t_sys);
 	return true;
 }
+
+/* Its own screen up and nothing over it: what SELECT opens there, and the
+ * lock, leave the transfer as behind the shelf. The page may itself have been
+ * opened from Quick Settings, over one that is covered: so the depth it was
+ * opened at, and not page_covered */
+static bool xs_in_sight(void) { return g_xs.shown && page_depth() == g_xs.depth && !mk_locked(); }
 
 /* The server's slice of a frame, whichever screen is up: bounded, like
  * everything in a frame (httpd.h). */
@@ -2270,7 +2288,7 @@ void xs_tick(app *a)
 	/* Behind the shelf: the stop the question asked for, once the files on
 	 * their way are in; the hotspot gone; the cable out; and half an hour of
 	 * nobody asking anything. On its screen, the screen does these. */
-	if (!g_xs.shown) {
+	if (!xs_in_sight()) {
 		bool quiet = hare_inflight() == 0 && sshlink_sessions() == 0 &&
 		             !(g_xs.hot && hotspot_phones() > 0);
 
@@ -2295,7 +2313,7 @@ void xs_tick(app *a)
 /* From tick_theme: behind the shelf only, since the screen drives it itself */
 void xs_tick_behind(app *a)
 {
-	if (g_xs.on && !g_xs.shown) xs_tick(a);
+	if (g_xs.on && !xs_in_sight()) xs_tick(a);
 }
 
 /* The shelf's turn: read again once the files that arrived behind it have
@@ -2308,7 +2326,7 @@ bool xs_shelf_due(void)
 		g_xs.rescan_due = false;
 		return true;
 	}
-	if (g_xs.on && !g_xs.shown && hare_shelf_changed() && hare_inflight() == 0 &&
+	if (g_xs.on && !xs_in_sight() && hare_shelf_changed() && hare_inflight() == 0 &&
 	    plat_now_ms() - g_xs.moved_at > XS_SHELF_MS) {
 		hare_shelf_seen();
 		return true;
@@ -2322,7 +2340,7 @@ bool xs_row_cable(void) { return g_xs.cable || g_xs.phone; }
  * upload on its way (status.h). Not while its own screen is up. */
 void xs_mark(status_marks *m)
 {
-	m->xfer = g_xs.on && !g_xs.shown;
+	m->xfer = g_xs.on && !xs_in_sight();
 	m->xfer_moving = m->xfer && xs_moving();
 	m->xfer_pct = m->xfer_moving && g_xs.st.up_total > 0
 	            ? (int)(g_xs.st.up_got * 100 / g_xs.st.up_total) : 0;
@@ -2460,6 +2478,7 @@ static int xs_ask(app *a, const char *heading, const char *const *labels, const 
 	if (n > 4) n = 4;
 	lv = panel_open();
 	while (choice == -3) {
+		if (plat_display_changed()) { display_handoff(a); choice = -1; break; }
 		xs_tick(a);
 		if (!g_xs.on || !xs_moving()) { choice = -2; break; }
 		plat_input_poll(&a->in);
@@ -2540,8 +2559,11 @@ bool xs_make_way(app *a)
 		int c = xs_stop_ask(a);
 
 		if (c == 1) hare_close_after();   /* and the sign-in once it is done */
-		if (c != 2 || !a->running) return false;
-		hare_drop_paused();
+		if (!a->running) return false;
+		/* The last file came in while it asked, or File Transfer ended */
+		if (!g_xs.on) return true;
+		if (c != 2 && c != -2) return false;
+		if (c == 2) hare_drop_paused();
 	}
 	xs_stop(a, false);
 	return true;
@@ -2574,6 +2596,7 @@ bool xs_before_game(app *a)
 
 		hare_close_after();
 		while (g_xs.on && xs_moving()) {
+			if (plat_display_changed()) { display_handoff(a); break; }
 			xs_tick(a);
 			plat_input_poll(&a->in);
 			ui_sounds_follow();
@@ -2658,7 +2681,7 @@ void xfer_screen_way(app *a, int way)
 	/* Left alone on the cable, Auto Off's time turns the screen off, or
 	 * only dims it while files move (src/pace.h, pace_screen_step) */
 	pace_screen scr;
-	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at;
+	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at, unlocks = mk_unlocks();
 	bool       first = true;
 
 	/* Not beside Share Games' games: the server is one, and its hotspot.
@@ -2669,9 +2692,15 @@ void xfer_screen_way(app *a, int way)
 		result_message(a, T(S_SHARE_ROW), share_busy_text());
 		return;
 	}
+	/* Quick Settings over this page has a tile for it: a second one, and
+	 * the first is there again after it */
+	const bool under = g_xs.on && g_xs.shown;
+	const int  under_depth = g_xs.depth;
+
 	if (!g_xs.on && !xs_open(a, way)) return;
 	opened_at = plat_now_ms();
 	g_xs.shown = true;
+	g_xs.depth = page_depth();
 	lv = panel_open();
 	pace_init(&pc, plat_now_ms());
 	pace_screen_init(&scr, plat_now_ms());
@@ -2679,6 +2708,7 @@ void xfer_screen_way(app *a, int way)
 	while (!done && !want_quit && a->running && g_xs.on) {
 		unsigned now = plat_now_ms();
 
+		if (plat_display_changed()) { display_handoff(a); break; }
 		/* The launcher's slice of the transfer. Bounded, like everything else
 		 * in a frame - see httpd.h. */
 		xs_tick(a);
@@ -2744,7 +2774,7 @@ void xfer_screen_way(app *a, int way)
 			if (hare_port() == 80) snprintf(name, sizeof name, "%s", mdns_name());
 			else snprintf(name, sizeof name, "%s:%d", mdns_name(), hare_port());
 		}
-		hare_head(head, sizeof head, xs_page_head_room(), name, g_xs.addr, g_xs.pin);
+		hare_head(head, sizeof head, xs_page_head_room(), g_xs.cable, name, g_xs.addr, g_xs.pin);
 		/* Until someone comes in, the way in, or the steps while one before
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
 		 * 11.35). The hotspot's way in is its own screen (hot_show). */
@@ -2755,7 +2785,7 @@ void xfer_screen_way(app *a, int way)
 			view = xs_steps_shown() && xs_way_hint(h) ? WAY_STEPS : WAY_IN;
 			if (view == WAY_STEPS) {
 				/* a menu's panel, narrower than the page's */
-				hare_head(head, sizeof head, menu_std_width(a), name, g_xs.addr, g_xs.pin);
+				hare_head(head, sizeof head, menu_std_width(a), g_xs.cable, name, g_xs.addr, g_xs.pin);
 				nrows = xs_step_rows(a, rows, lines, hint, sizeof hint, &g_xs.steps, h,
 				                     g_xs.cable, XS_LEGEND);
 			} else {
@@ -2816,6 +2846,15 @@ void xfer_screen_way(app *a, int way)
 		/* The launcher stopping: the hotspot too (xfer_stop), or Wi-Fi stays
 		 * off under a hostapd nobody stops until the next transfer screen */
 		if (a->in.quit_requested) { xs_end(); a->running = false; return; }
+		/* Locked and opened again in the poll: the transfer went on there
+		 * as behind the shelf, and may have ended; the light is on, and its
+		 * clock begins again */
+		if (!g_xs.on) break;
+		if (unlocks != mk_unlocks()) {
+			unlocks = mk_unlocks();
+			pace_screen_init(&scr, plat_now_ms());
+			pc.drawn = false;
+		}
 
 		/* The screen's light, ahead of every press: a press that lights a
 		 * dark or dim screen is the light's alone, POWER's too, as on the
@@ -2826,6 +2865,7 @@ void xfer_screen_way(app *a, int way)
 			int b;
 
 			for (b = 0; b < IN_COUNT && !press; b++) press = a->in.pressed[b];
+			if (plat_lid_opened()) press = true;
 			light = pace_screen_step(&scr, plat_now_ms(), a->auto_off, on_charger(),
 			                         mp4c_playing(), press, xs_moving(), g_xs.st.clients, &spent);
 			if (light != was) {
@@ -2879,6 +2919,17 @@ void xfer_screen_way(app *a, int way)
 				redraw_now();
 				continue;
 			}
+		}
+		/* SELECT: the transfer goes on behind what it opens as it does
+		 * behind the shelf, its mark in the corner (xs_in_sight). Back on
+		 * this page the light's clock begins again; one that ended
+		 * meanwhile, as behind the shelf, has no page to come back to. Not
+		 * from the question, which waits for its answer. */
+		if (page_select(a, &(select_page){ .stay = view == WAY_ASK })) {
+			pace_screen_init(&scr, plat_now_ms());
+			pc.drawn = false;
+			redraw_now();
+			continue;
 		}
 		/* The files the question let finish are in: closed */
 		if (hare_closing() && hare_inflight() == 0) { stop = true; done = true; }
@@ -2991,6 +3042,10 @@ void xfer_screen_way(app *a, int way)
 	ram_idle_set(false);
 	panel_close(a, lv, false);
 	g_xs.shown = false;
+	if (under && g_xs.on && !stop && !g_xs.hot_failed) {
+		g_xs.shown = true;
+		g_xs.depth = under_depth;
+	}
 	/* The hotspot failing ends it as Y does; anything else that ended the
 	 * loop left it running behind the shelf */
 	if (g_xs.on && (stop || g_xs.hot_failed)) xs_stop(a, true);

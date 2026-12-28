@@ -1203,6 +1203,25 @@ static int count_unread(void)
 	return n;
 }
 
+/* Whether the status was written while that slot ran. None is there after
+ * update-apply.sh switched a folder, and the other slot's is about this one
+ * after a Roll Back that left the folder. */
+static bool status_of_slot(char slot)
+{
+	char p[PATH_MAX], line[256];
+	bool is = false;
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/status", C.state);
+	if (!(f = fopen(p, "r"))) return false;
+	while (fgets(line, sizeof line, f))
+		if (!strncmp(line, "slot ", 5)) is = line[5] == slot;
+	fclose(f);
+	return is;
+}
+
+static void slots_status(void);
+
 /* confirm: the launcher is up (it asks 10 s after it starts). A system on
  * trial is kept: U-Boot stops counting. And a system that U-Boot gave up on
  * is said in update/result, for System Update's page. One whose files U-Boot
@@ -1258,6 +1277,18 @@ static int do_confirm(void)
 			snprintf(p, sizeof p, "%s/unread", C.state);
 			unlink(p);
 		}
+		/* The program's last status was about a system that has now
+		 * started or failed (a "ready" from before the restart): it
+		 * goes, as update-apply.sh drops it when it switches a folder.
+		 * Found on the device, 2026-11-06: after a fall back the page
+		 * still offered Restart Now for the system that had failed.
+		 * Before bootstate.txt, as nothing at the next start would tell
+		 * that status from a new one */
+		if (changed) {
+			snprintf(p, sizeof p, "%s/status", C.state);
+			unlink(p);
+			sync();
+		}
 		/* A system that has started is kept. Whatever stops the replace
 		 * (no kept name free, no room for the temporary, one that cannot
 		 * be read), the file is written into its own blocks, as U-Boot
@@ -1272,14 +1303,16 @@ static int do_confirm(void)
 		}
 	}
 	up_boot_close();
-	/* The program's last status was about a system that has now started or
-	 * failed (a "ready" from before the restart): it goes, as update-apply.sh
-	 * drops it when it switches a folder. The page reads none as idle and
-	 * looks again. Found on the device, 2026-11-06: after a fall back the
-	 * page still offered Restart Now for the system that had failed. */
-	if (changed) {
+	/* In the place of a status that is gone, or the other slot's, comes what
+	 * the other slot holds: the page has Roll Back from the status alone, and
+	 * a look needs the network, which the new system may be the one to have
+	 * lost. */
+	if (!status_of_slot(up_slot_running())) {
 		snprintf(p, sizeof p, "%s/status", C.state);
 		unlink(p);
+		slots_status();
+		S.unlooked = true;
+		if (S.other[0]) say("idle", NULL);
 	}
 	return 0;
 }
@@ -2472,6 +2505,9 @@ static void drive_done(void)
 	bool used = !strcmp(S.state, "ready") || !strcmp(S.state, "uptodate");
 	bool bad = !strcmp(S.state, "error") || !strcmp(S.state, "unsupported");
 
+	/* A look that Roll Back stopped (stop_look) read nothing wrong: the
+	 * folder waits for the next one */
+	if (g_stop && !strcmp(S.state, "error")) return;
 	if (!used && !bad && strcmp(S.state, "needs-system") && strcmp(S.state, "too-big")) return;
 	drive_dir(dir, sizeof dir);
 	rm_rf(dir);
@@ -2514,6 +2550,62 @@ static int check_all(void)
 		if (rc != 2 && S.version[0]) up_manifest_free(&m);
 	}
 	return rc;
+}
+
+/* A look at work (state checking) is told to stop: it only reads. The status
+ * names its program, which holds the lock. */
+static void stop_look(int sig)
+{
+	char p[PATH_MAX], line[256], comm[256];
+	bool look = false;
+	long pid = 0;
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/status", C.state);
+	if (!(f = fopen(p, "r"))) return;
+	while (fgets(line, sizeof line, f)) {
+		if (!strcmp(line, "state checking\n")) look = true;
+		sscanf(line, "pid %ld", &pid);
+	}
+	fclose(f);
+	if (!look || pid <= 1) return;
+	/* A status from before a power cut names a pid that is another program's */
+	snprintf(p, sizeof p, "/proc/%ld/comm", pid);
+	if (read_small("/proc/self/comm", line, sizeof line) && (!read_small(p, comm, sizeof comm) || strcmp(comm, line))) return;
+	kill((pid_t)pid, sig);
+}
+
+/* One copy at a time. Another may be a look that the launcher started as Wi-Fi
+ * joined, or the launcher's own question whether one runs (up_running), which
+ * has the lock for a moment. So each waits:
+ * - confirm for as long as a look can last. It is asked for once a start, and a
+ *   system on trial whose word is lost is given up at its third start;
+ * - rollback stops the look and goes on, as the page waits for it. A look that
+ *   has not ended after 3 s is ended. While a download is at work the page has
+ *   Cancel in Roll Back's place;
+ * - the others a second.
+ * False with the lock not had. */
+static bool take_lock(int fd, const char *cmd)
+{
+	bool confirm = !strcmp(cmd, "confirm"), back = !strcmp(cmd, "rollback");
+	const char *w = getenv("ZYPEROS_UPDATE_LOCK_WAIT");
+	int s = w ? atoi(w) : confirm ? 300 : back ? 5 : 1, i;
+	char p[PATH_MAX];
+
+	for (i = 0; flock(fd, LOCK_EX | LOCK_NB); i++) {
+		if (i >= s * 10) {
+			snprintf(p, sizeof p, "%s/log", C.state);
+			g_log = fopen(p, "a");
+			logf_("%s: another copy is still at work after %d s: not done%s", cmd, s, confirm ? " in this start" : "");
+			if (g_log) fclose(g_log);
+			g_log = NULL;
+			return false;
+		}
+		if (back && i == 0) stop_look(SIGTERM);
+		if (back && i == 30) stop_look(SIGKILL);
+		usleep(100000);
+	}
+	return true;
 }
 
 static void usage(void)
@@ -2637,7 +2729,7 @@ int main(int argc, char **argv)
 	}
 	snprintf(p, sizeof p, "%s/lock", C.state);
 	lock = open(p, O_RDWR | O_CREAT, 0644);
-	if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) {
+	if (lock < 0 || !take_lock(lock, cmd)) {
 		fprintf(stderr, "zyperos-update: another copy is running\n");
 		return 3;
 	}
@@ -2688,7 +2780,9 @@ int main(int argc, char **argv)
 	} else if (!strcmp(cmd, "rollback")) {
 		read_system();
 		rc = g_slots ? rollback_system() : 1;
-		if (rc == 1) rc = do_rollback();
+		/* The folder's own step back, its status with the slot too:
+		 * confirm drops one that names no slot (status_of_slot) */
+		if (rc == 1) { slots_status(); rc = do_rollback(); }
 	} else if (!strcmp(cmd, "confirm")) {
 		rc = do_confirm();
 	} else {

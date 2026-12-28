@@ -17,6 +17,7 @@ static struct {
 	bool frozen;          /* a shot: the level as it was set */
 	boost_bar bar[2];
 	bool up_was[2];       /* the key going up was down last frame */
+	int held;             /* the level whose tile Right is held on (levels_hold) */
 	int where;            /* the volume's place, last frame */
 	int db_told;          /* the gain last given to MP4 and the file */
 	bool game;            /* a game paused under the screens (levels_game_paused) */
@@ -178,6 +179,7 @@ bool levels_keys(in_state *in, int where)
 	for (k = 0; k < 2; k++) {
 		boost_bar *b = &L.bar[k];
 		const int wh = k == 0 ? where : BOOST_OPEN;
+		const bool up = in->down[UP[k]] || L.held == kind_of(k);
 		int did;
 
 		if (k == 1 && where == BOOST_FILL) break;
@@ -190,16 +192,42 @@ bool levels_keys(in_state *in, int where)
 			levels_act(k, -1, boost_key(b, -1, !in->pressed[DN[k]], wh, now), now);
 			acted = true;
 		}
-		if (L.up_was[k] && !in->down[UP[k]]) boost_release(b, now);
-		L.up_was[k] = in->down[UP[k]];
-		did = boost_tick(b, in->down[UP[k]], wh, now);
+		if (L.up_was[k] && !up) boost_release(b, now);
+		L.up_was[k] = up;
+		did = boost_tick(b, up, wh, now);
 		if (did) levels_act(k, +1, did & ~BOOST_LEVEL, now);
 	}
+	L.held = 0;
 	/* A port started later reads the gain from the file; MP4, started
 	 * again, has to be told again (both only on a change) */
 	if (L.db_told != boost_db(&L.bar[0])) levels_apply(0);
 	else mp4c_gain(L.db_told);
 	return acted;
+}
+
+void levels_hold(int kind)
+{
+	L.held = kind;
+}
+
+bool levels_step(int kind, int dir, bool held)
+{
+	const int k = k_of(kind);
+	const unsigned now = plat_now_ms();
+	int did;
+
+	if (k < 0 || !dir) return false;
+	levels_ensure();
+	levels_sync(k);
+	dir = dir > 0 ? +1 : -1;
+	did = boost_key(&L.bar[k], dir, held, k == 0 ? L.where : BOOST_OPEN, now);
+	levels_act(k, dir, did, now);
+	if (k == 0 && L.db_told != boost_db(&L.bar[0])) levels_apply(0);
+	/* let go before the next pass, it is a let-go all the same */
+	if (dir > 0) L.up_was[k] = true;
+	/* a press on the top that charges the boost moved it, with no word for it */
+	return (did & (BOOST_LEVEL | BOOST_GAIN)) != 0 ||
+	       (dir > 0 && !L.bar[k].open && L.bar[k].taps > 0 && L.bar[k].tap_at == now);
 }
 
 bool levels_look(int kind, osdbar_look *out)

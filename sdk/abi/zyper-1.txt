@@ -81,6 +81,7 @@ zy_lookup_start
 zy_lookup_take
 zy_mark
 zy_mm
+zy_moved
 zy_net
 zy_net_wanted
 zy_open

@@ -25,7 +25,8 @@ static const char *D = "build-native/corestate";
 
 /* A state as Diatom writes it (diatom/src/save.c): the header, then a little
  * payload */
-static void state(const char *path, const char *magic, uint32_t version, const char *core)
+static void state_of(const char *path, const char *magic, uint32_t version, const char *core,
+                     const char *core_version)
 {
 	unsigned char h[8 + 4 + 4 + 64 + 32 + 16];
 	FILE *f = fopen(path, "wb");
@@ -36,10 +37,15 @@ static void state(const char *path, const char *magic, uint32_t version, const c
 	h[9] = (unsigned char)(version >> 8);
 	h[12] = 16;
 	snprintf((char *)h + 16, 64, "%s", core);
-	snprintf((char *)h + 80, 32, "%s", "1.0");
+	snprintf((char *)h + 80, 32, "%s", core_version);
 	if (!f) return;
 	fwrite(h, 1, sizeof h, f);
 	fclose(f);
+}
+
+static void state(const char *path, const char *magic, uint32_t version, const char *core)
+{
+	state_of(path, magic, version, core, "1.0");
 }
 
 /* Each shelf of config/systems.cfg with two libretro cores or more (a
@@ -84,7 +90,7 @@ static int shelves_named(void)
 
 int main(void)
 {
-	static const char *N64 = "parallel_n64,mupen64plus_next";
+	static const char *N64 = "parallel_n64,mupen64plus_next,arq_n64";
 	char p[256], buf[96];
 
 	mkdir("build-native", 0755);
@@ -93,7 +99,11 @@ int main(void)
 
 	CHECK(!strcmp(cst_library("parallel_n64"), "ParaLLEl N64"), "ParallelN64 names itself ParaLLEl N64");
 	CHECK(!strcmp(cst_library("mupen64plus_next"), "Mupen64Plus-Next"), "Mupen64Plus-Next its own name");
-	CHECK(!cst_library("flycast2021") && !cst_library(NULL), "a core not listed has none");
+	CHECK(!strcmp(cst_library("arq_n64"), "arqN64"), "and arqN64 its own");
+	CHECK(cst_other_core("arqN64", "parallel_n64", N64) && cst_other_core("ParaLLEl N64", "arq_n64", N64) &&
+	      !cst_other_core("arqN64", "arq_n64", N64),
+	      "a game left on arqN64, started on ParallelN64, and the other way: fresh; on its own: a resume");
+	CHECK(!cst_library("flycast27") && !cst_library(NULL), "a core not listed has none");
 	/* The Game Boy shelves' two (1.0.7) */
 	CHECK(!strcmp(cst_library("mgba"), "mGBA") && !strcmp(cst_library("gambatte"), "Gambatte"),
 	      "mGBA and Gambatte by their own names");
@@ -157,6 +167,16 @@ int main(void)
 
 		CHECK(n >= 5, "config/systems.cfg read: the GB, GBC, SNES, N64 and GBA shelves have two cores");
 	}
+
+	/* The Dreamcast's core until 1.1.3 has the name of the one after it */
+	snprintf(p, sizeof p, "%s/flycast.state", D);
+	state_of(p, "DIATOMST", 2, "Flycast", "0.1603814c");
+	CHECK(cst_replaced_core(p, "flycast27"), "left on the Flycast of 2021, started on Flycast 2.7: fresh");
+	CHECK(!cst_replaced_core(p, "mgba") && !cst_replaced_core(p, NULL), "on another core: not by this rule");
+	state_of(p, "DIATOMST", 2, "Flycast", "v2.7");
+	CHECK(!cst_replaced_core(p, "flycast27"), "left on Flycast 2.7: a resume");
+	snprintf(p, sizeof p, "%s/none.state", D);
+	CHECK(!cst_replaced_core(p, "flycast27") && !cst_replaced_core(NULL, "flycast27"), "no state: nothing to say");
 
 	snprintf(p, sizeof p, "%s/mupen.state", D);
 	state(p, "DIATOMST", 1, "Mupen64Plus-Next");

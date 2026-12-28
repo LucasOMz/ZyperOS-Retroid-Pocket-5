@@ -98,6 +98,71 @@ def fresh(log):
     return log.split('fit: afresh\n')[-1]
 
 
+SHEET = 'Quick Settings'        # the sheet's name on the desk (src/quick.c)
+
+
+def to_mp4(sock):
+    """MP4 from wherever SELECT is Quick Settings: SELECT, and A on the song's
+    tile, the sheet's first, where its cursor begins on a card with music. The
+    one place that knows the way, for every walk that wants MP4 up; what MP4
+    opens on (its Library, or Now Playing) is the walk's own to wait for.
+    False when the sheet never came, or began on another tile"""
+    def sheet():
+        s = ask(sock, 'state')
+        return s.get('screen') == SHEET and s.get('cursor') == 0
+    ask(sock, 'press select')
+    ask(sock, 'release select')
+    if not until(sheet):
+        return False
+    ask(sock, 'press a')
+    ask(sock, 'release a')
+    return True
+
+
+def sheet_tiles(w, name=None):
+    """Quick Settings' tiles, in the order the cursor met them, `w` (a Walk)
+    with the sheet up: every direction tried from every tile, by the ways it
+    has found; stopped on `name`, when one is given"""
+    keys = ('down', 'right', 'up', 'left')
+
+    def here():
+        s = w.state()
+        return s.get('cursor'), s.get('focus')
+
+    def press(key):
+        was = here()
+        w.press(key)
+        until(lambda: here()[0] != was[0], 0.4)
+        until(lambda: here()[1] != was[1], 0.4) if here()[0] != was[0] else None
+        return here()
+    at, ways, seen = here(), {}, []
+    while at[1] != name:
+        if at[1] not in seen:
+            seen.append(at[1])
+        # the nearest tile with a direction not tried, by the ways known
+        paths, found = [(at, [])], None
+        been = {at}
+        while paths and found is None:
+            t, path = paths.pop(0)
+            new = [k for k in keys if (t, k) not in ways]
+            if new:
+                found = path + new[:1]
+                break
+            for k in keys:
+                to = ways[(t, k)]
+                if to not in been:
+                    been.add(to)
+                    paths.append((to, path + [k]))
+        if found is None:
+            return seen
+        for k in found:
+            was, at = at, press(k)
+            ways[(was, k)] = at
+            if at[1] == name:
+                break
+    return seen + [name]
+
+
 class Walk:
     """One launcher on the desk socket `sock`, its process `proc` and its
     log at `log`"""
@@ -148,6 +213,13 @@ class Walk:
     def press(self, key):
         """A press and a let-go; False when the launcher has gone"""
         return tap(self.sock, key)
+
+    def mp4(self, screen=None):
+        """to_mp4, and the page of MP4's it opened"""
+        try:
+            return to_mp4(self.sock) and until(lambda: self.proc.poll() is not None or self.at(screen))
+        except (OSError, ValueError):
+            return False
 
     def step(self, key, screen=None, focus=None, then=None):
         """`key`, then a wait until the panel is as said and then() (when

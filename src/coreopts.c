@@ -81,10 +81,27 @@ static const dev_default SHARED[] = {
 	 * picture. CRT reports 1.2991, so the Sega CD and 32X shelves take the
 	 * Genesis shelf's shape. Measured in Diatom's desktop port, 2026-11-03. */
 	{ "coreopt..picodrive_aspect",  "CRT" },
-	/* flycast2021, the Dreamcast's core (config/systems.cfg). The fork starts on
-	 * its own HLE BIOS, which left Crazy Taxi 2 on the license screen; the
-	 * real one is in Bios/dc. */
+	/* flycast27, the Dreamcast's core, and NAOMI's and Atomiswave's
+	 * (config/systems.cfg). Its real BIOS is in Bios/dc. */
 	{ "coreopt..reicast_hle_bios", "disabled" },
+	/* Flycast 2.7's own defaults are for a fast machine
+	 * (shell/libretro/libretro_core_options.h). These are the ones the core
+	 * of 2021 was built with for a small one: transparent polygons sorted by
+	 * strip, no sound DSP, no shadow volumes, no filtering of slanted
+	 * textures, no frame held back a turn, discs read fast, the VGA cable,
+	 * and the processor at 170 MHz of its 200. */
+	{ "coreopt..reicast_alpha_sorting", "per-strip (fast, least accurate)" },
+	{ "coreopt..reicast_enable_dsp", "disabled" },
+	{ "coreopt..reicast_volume_modifier_enable", "disabled" },
+	{ "coreopt..reicast_anisotropic_filtering", "off" },
+	{ "coreopt..reicast_delay_frame_swapping", "disabled" },
+	{ "coreopt..reicast_gdrom_fast_loading", "enabled" },
+	{ "coreopt..reicast_cable_type", "VGA" },
+	{ "coreopt..reicast_sh4clock", "170" },
+	/* And it goes onto the network by itself, to its DCNet server and with
+	 * UPnP to the router; no game does unless the player asks. */
+	{ "coreopt..reicast_dcnet", "disabled" },
+	{ "coreopt..reicast_upnp", "disabled" },
 	/* ScummVM's buttons. The core's own defaults put the mouse's two buttons
 	 * on L and R and the keyboard on the faces (A space, B return), where a
 	 * point-and-click game is played with the pointer: the A cap clicks, the
@@ -121,11 +138,6 @@ static const dev_default SHARED[] = {
 	 * default is Disabled; a monochrome game's player can pick a color in
 	 * Core Settings. */
 	{ "coreopt.J2ME.freej2me_backlightcolor", "Disabled" },
-	/* The PSP draws up to 60 pictures a second, as before Frame Rate had a
-	 * row. Auto and 30 are the player's to pick in Core Settings: Auto, the
-	 * core's own default (mk/patches/ppsspp-frame-rate.patch), changes a
-	 * game's rate while it is played. */
-	{ "coreopt.PSP.ppsspp_frame_rate", "60" },
 	{ NULL, NULL },
 };
 
@@ -153,6 +165,39 @@ static bool has(const coreopt *set, int n, const char *tag, const char *opt, siz
 	return false;
 }
 
+/* A player's own choice in the words of the core before (the Dreamcast's,
+ * NAOMI's and Atomiswave's Flycast of 2021, until 1.1.3), in Flycast 2.7's:
+ * it takes a value it does not list for its own default. The processor's
+ * clock was a divisor of 2000 MHz and is the nearest 10 MHz. The library
+ * keeps the old words, so a card gone back to 1.1.2 has its choices. */
+static const struct { const char *opt, *was, *is; } RENAMED[] = {
+	{ "reicast_cable_type", "VGA (RGB)", "VGA" },
+	{ "reicast_anisotropic_filtering", "disabled", "off" },
+	{ "reicast_texupscale", "disabled", "1" },
+	{ "reicast_texupscale", "2x", "2" },
+	{ "reicast_texupscale", "4x", "4" },
+	{ "reicast_texupscale", "6x", "6" },
+	{ "reicast_sh4clock", "d20", "100" },
+	{ "reicast_sh4clock", "d18", "110" },
+	{ "reicast_sh4clock", "d16", "130" },
+	{ "reicast_sh4clock", "d14", "140" },
+	{ "reicast_sh4clock", "d12", "170" },
+	{ "reicast_sh4clock", "d10", "200" },
+	{ "reicast_sh4clock", "d9", "220" },
+	{ "reicast_sh4clock", "d8", "250" },
+	{ "reicast_sh4clock", "d7", "290" },
+	{ "reicast_sh4clock", "d6", "330" },
+};
+
+static const char *renamed(const char *opt, const char *value)
+{
+	size_t i;
+
+	for (i = 0; i < sizeof RENAMED / sizeof RENAMED[0]; i++)
+		if (!strcmp(opt, RENAMED[i].opt) && !strcmp(value, RENAMED[i].was)) return RENAMED[i].is;
+	return value;
+}
+
 bool coreopt_add(coreopt *set, int *n, int max, const char *key, const char *value)
 {
 	const char *rest, *dot;
@@ -169,7 +214,7 @@ bool coreopt_add(coreopt *set, int *n, int max, const char *key, const char *val
 	tag[tl] = '\0';
 	if (has(set, *n, tag, dot + 1, strlen(dot + 1))) return false;
 	if (*n >= max) return false;
-	if (snprintf(set[*n].kv, sizeof set[0].kv, "%s=%s", dot + 1, value) >= (int)sizeof set[0].kv)
+	if (snprintf(set[*n].kv, sizeof set[0].kv, "%s=%s", dot + 1, renamed(dot + 1, value)) >= (int)sizeof set[0].kv)
 		return false;
 	memcpy(set[*n].tag, tag, tl + 1);
 	(*n)++;

@@ -272,6 +272,7 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETSCREEN"))    out->kind = DIATOM_MSG_SETSCREEN;
 	else if (!strcmp(field, "SETPOP"))       out->kind = DIATOM_MSG_SETPOP;
 	else if (!strcmp(field, "SETREC"))     { out->kind = DIATOM_MSG_SETREC; out->recwhole = -1; }
+	else if (!strcmp(field, "FLUSH"))        out->kind = DIATOM_MSG_FLUSH;
 	else {
 		log_(DIATOM_LOG_WARN, "proto: ignoring unknown verb '%s'", field);
 		out->kind = DIATOM_MSG_NONE;
@@ -383,9 +384,11 @@ static void parse_line(char *line, diatom_msg *out)
 		else if (!strcmp(field, "recms")) out->recms = (unsigned)strtoul(v, NULL, 10);
 		else if (!strcmp(field, "recagain")) out->recagain = v[0] == '1';
 		else if (!strcmp(field, "end")) out->recend = v[0] == '1';
+		else if (!strcmp(field, "begin")) out->recbegin = v[0] == '1';
 		else if (!strcmp(field, "recwhole")) out->recwhole = v[0] == '1' ? 1 : v[0] == '2' ? 2 : 0;
 		else if (!strcmp(field, "menukeys"))
 			snprintf(out->menukeys, sizeof out->menukeys, "%s", v);
+		else if (!strcmp(field, "menuquick")) out->menuquick = v[0] == '1';
 		else if (!strcmp(field, "menu"))
 			snprintf(out->menu, sizeof out->menu, "%s", v);
 		else if (!strcmp(field, "menumark"))
@@ -628,6 +631,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * the game's while it is MENU's, and MENU then opens nothing.
 		 * Additive: an old Diatom ignores it and MENU's buttons stay the
 		 * game's; an old launcher sends none, and nothing changes. */
+		/* RUN menuquick=1 (later): SELECT pressed under a held MENU pauses the
+		 * game as MENU does, PAUSED for=quick, for the launcher to open its
+		 * Quick Settings over it and RESUME. That SELECT is never the
+		 * game's, and MENU then opens nothing. A field of its own, since an
+		 * old Diatom refuses the whole of a menukeys= with a name it does
+		 * not know. Additive: an old Diatom ignores it, and SELECT under
+		 * MENU is the game's; an old launcher sends none. */
 		/* RUN rec= (later, with a screen recording, src/rec.h): menukeys='s
 		 * screenshot chord is then a press or a hold. A press says what it
 		 * did, as it is let go. A hold starts a recording and says HOTKEY
@@ -645,6 +655,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * key=norec, before the screenshot's own two. Additive: an old
 		 * Diatom ignores it and the chord is its press; an old launcher
 		 * sends none, and nothing changes. */
+		/* SETREC begin=1 (later): a recording with no hold, asked for over the
+		 * paused game. It begins with the first frame after RESUME, so
+		 * nothing of the pause is in it, and is said from there as a hold's:
+		 * HOTKEY key=rec, recwhole or recshared; where none can be made, ERROR
+		 * code=rec_failed with an empty msg=. Nothing while one runs, and an
+		 * end=1 before RESUME takes it back. An old Diatom ignores it and
+		 * answers nothing, so READY says begins=1 where it is known. */
 		/* RUN recwhole= (later, with a recording of the whole screen, which
 		 * is the launcher's): a hold in a game that rec= does not make says
 		 * HOTKEY key=recwhole and takes no screenshot, and so does every
@@ -792,7 +809,7 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * takes RUNNING itself for it, or a recording begun over a private
 		 * page would wait for a line that never comes, the game black in
 		 * it. An old launcher ignores the key and the line. */
-		diatom_proto_send("READY\tproto=14\tstate=%s\tshown=1", running ? "running" : "idle");
+		diatom_proto_send("READY\tproto=14\tstate=%s\tshown=1\tbegins=1", running ? "running" : "idle");
 		/* A displaced launcher is a vanished one, and every loop already
 		 * knows what that means - the in-game menu resumes the game. Said
 		 * after READY, so the new launcher hears where things stand first. */

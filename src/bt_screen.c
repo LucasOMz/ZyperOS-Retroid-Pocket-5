@@ -153,7 +153,7 @@ void bt_screen(app *a)
 		if (a->in.quit_requested) { a->running = false; return; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
 		if (menu_leaving(a)) done = true;
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 
 		/* sel runs 0 to u.n: the devices, then the row after them */
 		if (in_repeat(&a->in, IN_DOWN)) sel = list_step_heard(a, IN_DOWN, u.n + 1, sel);
@@ -197,7 +197,7 @@ void bt_screen(app *a)
 					{ d->connected ? T(S_KEYHINT_DISCONNECT) : T(S_KEYHINT_CONNECT), NULL, true },
 					{ T(S_BT_FORGET), NULL, true },
 				};
-				const int did = more_list(a, d->name[0] ? d->name : d->mac, more, 2);
+				const int did = more_list(a, private_name(d->name[0] ? d->name : d->mac), more, 2);
 
 				if (!a->running) return;
 				if (menu_closing()) done = true;
@@ -205,7 +205,6 @@ void bt_screen(app *a)
 				forget = did == 1;
 			}
 		}
-
 		if (accept && !dev) {
 			bt_turn(u.state != BT_READY);
 		} else if (accept) {

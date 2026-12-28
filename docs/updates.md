@@ -510,8 +510,15 @@ ZyperOS folder off trial), runs `zyperos-update confirm` when the kernel
 says `zyperos.slot=`: a system on trial is kept (`trial=0`), and a system
 U-Boot gave up on is written to `update/result` (`failed <version>`) for the
 page, and its slot's version becomes `-`: it holds no system Roll Back may
-go to. Either way the status from before the restart (a "ready") goes, so
-the page looks again.
+go to. Either way the status from before the restart (a "ready") goes. In its
+place comes an `idle` one with what the other slot holds, so the page offers
+Roll Back with no network, also after a Roll Back. It has no `time`, as no look
+was made: the launcher looks as soon as Wi-Fi joins.
+
+The program runs one copy at a time (`update/lock`), and a look may be at work
+as another is asked for. `confirm` waits up to five minutes for it, as a system
+on trial must not be given up for a look, and the log says so when it waited in
+vain. `rollback` stops a look and goes on. The others wait a second.
 
 A start for one time (`zyperos.once=1`) runs a system the card's ZyperOS folder
 does not belong to, so the folder waits for the slot's own next start:

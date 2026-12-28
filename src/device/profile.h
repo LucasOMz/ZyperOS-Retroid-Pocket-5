@@ -34,6 +34,9 @@
  * MENU with a volume key, on a device that has none (the Pixel 2) */
 typedef enum { DEV_BRIGHT_KEYS, DEV_BRIGHT_MENU_VOL } dev_bright;
 
+/* What shutting the handheld does (`lid` below) */
+typedef enum { DEV_LID_NONE, DEV_LID_WATCHED, DEV_LID_SLEEPS } dev_lid;
+
 /* What a missing or doubled button makes the player press instead. */
 typedef struct {
 	dev_bright bright;
@@ -139,6 +142,8 @@ typedef struct device_profile {
 		float active_w_mm, active_h_mm;  /* the lit area, landscape */
 		int   inset_t, inset_r, inset_b, inset_l;   /* panel pixels */
 		int   aspect_w, aspect_h;
+		/* Scanout and rendering may register different DRM primary nodes. */
+		bool  separate_kms;
 		bool  still;                     /* a panel still can be saved */
 	} screen;
 	dev_chords        chords;
@@ -160,10 +165,20 @@ typedef struct device_profile {
 	bool model_borrowed;
 	bool bluetooth;          /* onboard */
 	bool usb_bluetooth;      /* an HCI controller may come and go on the host port */
+	/* What A on a Quick Settings tile does (src/quick_radio.c): true, it
+	 * switches the radio here; false, it opens the page, until the switch
+	 * has been seen on this handheld */
+	struct { bool wifi, bluetooth; } tile_switches;
 	bool gpu_shaders;        /* Diatom's old screens are a GPU's pass here */
 	/* Diatom gives a core that asks for one a GPU to draw its frames on
 	 * (SET_HW_RENDER): the Dreamcast's, the N64's, the PSP's, Saturn's */
 	bool gpu_frames;
+	/* The FNA ports that start with Vulkan here, by their scripts' names, "|"
+	 * between (src/portgfx.h), or NULL for none: each measured faster with it
+	 * on this handheld, same scene and picture checked. The same GPU does not
+	 * say it: Celeste's title screen is 38.7 fps with Vulkan and 28.2 with
+	 * OpenGL ES on the Pixel 2, and 30.6 and 44.0 on the R36S (2026-12-28) */
+	const char *vulkan_ports;
 	bool speaker_mono;       /* one built-in speaker */
 	/* What can be silent while a TV plays the handheld's sound
 	 * (plat_speaker_quiet, src/speakerquiet.h). Set once it was heard on
@@ -304,11 +319,24 @@ typedef struct device_profile {
 		 * NULL for thermal_zones (dev_throttle_zones) */
 		const char *const *zones;
 	} throttle;
+	/* A clamshell's lid (src/lid.h): none; its switch read and logged and
+	 * nothing done, until a unit has shown that its sleep works; or the
+	 * sleep and all that goes with it */
+	dev_lid lid;
+	/* Asleep this many seconds with the lid shut, on the battery and with
+	 * the game's save proven, it turns itself off (src/lid.h); 0 with no
+	 * lid */
+	int lid_off_s;
 	/* The battery's voltage, in mV and under load, under which the launcher
 	 * saves the game and powers off whatever the level says, a little over
 	 * where the battery cuts out (src/battempty.h); 0 for none, the level's
 	 * rule alone */
 	int batt_empty_mv;
+	/* A video format whose pictures this handheld was measured not to keep up
+	 * with, and from how many pixels a second: "av1 124416000". What is said
+	 * too big here before anything was played (src/vidwatch.h, vw_limit);
+	 * NULL where none was measured. */
+	const char *video_big;
 	/* The core options measured on this handheld, its GPU or its motor,
 	 * given at run time under the player's own (src/coreopts.h); ends in
 	 * { NULL, NULL }, or NULL for none */
@@ -458,6 +486,9 @@ const td_model *dev_tutorial_model(const device_profile *p, const dev_chords *c)
 /* Bluetooth at all, not whether it is on: a device without it hides
  * everything that needs it (src/sys_menu.h) */
 bool plat_has_bluetooth(void);
+/* A on its Quick Settings tile switches it (the profile's tile_switches) */
+bool plat_tile_switches_bt(void);
+bool plat_tile_switches_wifi(void);
 /* Whether Diatom draws its old screens here, the shaders a GPU draws (the
  * CRT, scanlines, the LCD grid; src/app.h SHADERS' gpu): on the Pixel 2 and
  * the Brick, whose pass is a GPU's; not on a released Smart Pro, whose is
@@ -471,6 +502,7 @@ bool plat_gpu_frames(void);
  * the Brick has two: Audio Channels' Auto is mono there and stereo on
  * everything else (src/audioout.h). */
 bool plat_speaker_mono(void);
+const char *plat_video_big(void);
 /* The profile's boost_vol_cells, 0 for every handheld's own */
 int plat_boost_vol_cells(void);
 /* Whether the handheld has an FN switch (the profile's fn_switch), and its

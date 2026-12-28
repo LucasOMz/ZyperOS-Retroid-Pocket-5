@@ -12,24 +12,34 @@
 #define HDR_MAGIC   "DIATOMST"
 #define HDR_NAME_AT 16
 #define HDR_NAME_N  64
+#define HDR_VER_AT  80
+#define HDR_VER_N   32
 
-bool cst_writer(const char *state_path, char *buf, size_t n)
+/* The header's first bytes, up to and with the core's version; false for no
+ * Diatom state of version 1 or 2 */
+static bool header(const char *state_path, unsigned char h[HDR_VER_AT + HDR_VER_N])
 {
-	unsigned char h[HDR_NAME_AT + HDR_NAME_N];
 	FILE *f;
 	size_t got;
 	uint32_t version;
 
-	if (!buf || n == 0) return false;
-	buf[0] = '\0';
 	if (!state_path || !(f = fopen(state_path, "rb"))) return false;
-	got = fread(h, 1, sizeof h, f);
+	got = fread(h, 1, HDR_VER_AT + HDR_VER_N, f);
 	fclose(f);
-	if (got < sizeof h || memcmp(h, HDR_MAGIC, 8) != 0) return false;
+	if (got < HDR_VER_AT + HDR_VER_N || memcmp(h, HDR_MAGIC, 8) != 0) return false;
 	/* Little-endian, as every device Diatom runs on writes it */
 	version = (uint32_t)h[8] | (uint32_t)h[9] << 8 | (uint32_t)h[10] << 16 |
 	          (uint32_t)h[11] << 24;
-	if (version != 1 && version != 2) return false;
+	return version == 1 || version == 2;
+}
+
+bool cst_writer(const char *state_path, char *buf, size_t n)
+{
+	unsigned char h[HDR_VER_AT + HDR_VER_N];
+
+	if (!buf || n == 0) return false;
+	buf[0] = '\0';
+	if (!header(state_path, h)) return false;
 	snprintf(buf, n, "%.*s", HDR_NAME_N, (const char *)h + HDR_NAME_AT);
 	return true;
 }
@@ -37,6 +47,7 @@ bool cst_writer(const char *state_path, char *buf, size_t n)
 static const struct { const char *core, *library; } LIBRARY[] = {
 	{ "parallel_n64",     "ParaLLEl N64" },
 	{ "mupen64plus_next", "Mupen64Plus-Next" },
+	{ "arq_n64",          "arqN64" },
 	/* The Game Boy shelves' two (1.0.7): each core's retro_get_system_info
 	 * library_name, as it writes it in a state's header */
 	{ "mgba",             "mGBA" },
@@ -81,6 +92,27 @@ const char *cst_library(const char *core)
 	for (i = 0; core && i < sizeof LIBRARY / sizeof LIBRARY[0]; i++)
 		if (!strcmp(LIBRARY[i].core, core)) return LIBRARY[i].library;
 	return NULL;
+}
+
+/* The Dreamcast's, NAOMI's and Atomiswave's core until 1.1.3, the Flycast of
+ * 2021 (metallic77/flycast 603814c), names itself as Flycast 2.7 does; its
+ * library_version tells them apart */
+static const struct { const char *core, *library, *version; } REPLACED[] = {
+	{ "flycast27", "Flycast", "0.1603814c" },
+};
+
+bool cst_replaced_core(const char *state_path, const char *running)
+{
+	unsigned char h[HDR_VER_AT + HDR_VER_N];
+	size_t i;
+
+	if (!running || !header(state_path, h)) return false;
+	for (i = 0; i < sizeof REPLACED / sizeof REPLACED[0]; i++)
+		if (!strcmp(REPLACED[i].core, running) &&
+		    !strncmp((const char *)h + HDR_NAME_AT, REPLACED[i].library, HDR_NAME_N) &&
+		    !strncmp((const char *)h + HDR_VER_AT, REPLACED[i].version, HDR_VER_N))
+			return true;
+	return false;
 }
 
 bool cst_other_core(const char *writer, const char *running, const char *cores)

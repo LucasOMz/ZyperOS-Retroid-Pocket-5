@@ -241,6 +241,20 @@ vi = Điện thoại trên cáp đang chia sẻ internet. Kết nối mạng qua
 ko = 연결된 휴대폰이 인터넷을 공유하고 있습니다. 사용할까요?
 ru = Телефон на кабеле делится интернетом. Выйти в сеть через него?
 
+[xfer.iphone_net_ask]
+note = The question under xfer.phone_net_heading when an iPhone is plugged into a handheld whose USB port powers whatever is on it with no question (the R36S), DESIGN.md 11.36: whether to go online through it, and what to do on the iPhone after Go Online (xfer.phone_net_yes). iOS's own words for Trust and Personal Hotspot, as in xfer.iphone_net_said. Wrapped to the panel.
+en = An iPhone is on the cable. Go online through it? On the iPhone, tap Trust and turn on Personal Hotspot. It asks again each time the handheld starts.
+zh-Hans = 线缆上有一部 iPhone。要通过它上网吗？请在 iPhone 上轻点“信任”并打开“个人热点”。掌机每次启动，iPhone 都会再次询问。
+es = Hay un iPhone en el cable. ¿Conectarse a través de él? En el iPhone, toca «Confiar» y activa «Compartir Internet». Vuelve a preguntar cada vez que la consola se enciende.
+pt-BR = Há um iPhone no cabo. Usar a internet dele? No iPhone, toque em “Confiar” e ative o Acesso Pessoal. Ele pergunta de novo sempre que o console liga.
+fr = Un iPhone est sur le câble. Se connecter par lui\u00a0? Sur l'iPhone, touchez «\u00a0Se fier\u00a0» et activez le partage de connexion. Il redemande à chaque démarrage de la console.
+de = Ein iPhone ist am Kabel. Darüber online gehen? Tippe am iPhone auf „Vertrauen“ und schalte „Persönlicher Hotspot“ ein. Es fragt bei jedem Start der Konsole erneut.
+ja = ケーブルに iPhone があります。この iPhone 経由で接続しますか？iPhone で「信頼」をタップし、「インターネット共有」をオンにしてください。本体の起動のたびに再び確認されます。
+it = C'è un iPhone sul cavo. Andare online tramite l'iPhone? Sull'iPhone, tocca «Autorizza» e attiva «Hotspot personale». Lo richiede a ogni avvio della console.
+vi = Có iPhone trên cáp. Kết nối mạng qua iPhone? Trên iPhone, hãy chạm vào “Tin cậy” và bật Điểm truy cập cá nhân. Mỗi lần máy khởi động, iPhone sẽ hỏi lại.
+ko = iPhone이 연결되어 있습니다. 사용할까요? iPhone에서 “신뢰”를 탭하고 개인용 핫스팟을 켜세요. 기기를 켤 때마다 다시 묻습니다.
+ru = На кабеле iPhone. Выйти в сеть через него? На iPhone нажмите «Доверять» и включите «Режим модема». iPhone спросит снова при каждом запуске консоли.
+
 [xfer.phone_net_yes]
 note = The answer on the right of xfer.phone_net_ask, which takes the phone's internet: the handheld goes online through the phone. Beside Cancel on one line, so short. An action in a button, sentence case outside English.
 en = Go Online
@@ -338,6 +352,34 @@ it = Niente tethering USB? Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C 
 vi = Không có chia sẻ qua USB? Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên điện thoại để dùng Ổ USB.
 ko = USB 테더링이 없다면 Wi-Fi 파일 전송이나 휴대폰의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
 ru = Нет USB-модема? Используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на телефоне для режима флешки.
+
+[xfer.iphone_net_said]
+note = After the player answers Phone, when the phone on the cable is an iPhone and the handheld can share its internet (DESIGN.md 11.36): what to do on the iPhone. "Trust" is the button of iOS's "Trust This Computer?" alert and "Personal Hotspot" its setting: use iOS's own words in each language. Under it, smaller, stands xfer.iphone_net_tip, the way to the files. Over any screen but a game, under the heading xfer.tile_phone, until the iPhone's network has its address or the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
+en = On the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld then goes online through it. The iPhone asks again each time the handheld starts.
+zh-Hans = 请在 iPhone 上轻点“信任”，然后在“设置”中打开“个人热点”。之后掌机会通过它上网。掌机每次启动，iPhone 都会再次询问。
+es = En el iPhone, toca «Confiar» y activa «Compartir Internet» en Configuración. Después la consola se conecta a internet a través de él. El iPhone vuelve a preguntar cada vez que la consola se enciende.
+pt-BR = No iPhone, toque em “Confiar” e ative o Acesso Pessoal em Ajustes. Em seguida, o console fica online por ele. O iPhone pergunta de novo sempre que o console liga.
+fr = Sur l'iPhone, touchez «\u00a0Se fier\u00a0», puis activez le partage de connexion dans Réglages. La console se connecte ensuite à internet par lui. L'iPhone redemande à chaque démarrage de la console.
+de = Tippe am iPhone auf „Vertrauen“ und schalte in den Einstellungen „Persönlicher Hotspot“ ein. Danach ist die Konsole darüber online. Das iPhone fragt bei jedem Start der Konsole erneut.
+ja = iPhone で「信頼」をタップし、「設定」で「インターネット共有」をオンにしてください。そのあと、本体はそれを経由してインターネットにつながります。本体を起動するたびに、iPhone で再び確認が表示されます。
+it = Sull'iPhone, tocca «Autorizza», poi attiva «Hotspot personale» in Impostazioni. Poi la console va online tramite l'iPhone. L'iPhone lo richiede a ogni avvio della console.
+vi = Trên iPhone, hãy chạm vào “Tin cậy”, rồi bật Điểm truy cập cá nhân trong Cài đặt. Máy sẽ vào mạng qua iPhone. Mỗi lần máy khởi động, iPhone sẽ hỏi lại.
+ko = iPhone에서 “신뢰”를 탭한 다음 설정에서 개인용 핫스팟을 켜세요. iPhone을 통해 인터넷에 연결됩니다. 기기를 켤 때마다 iPhone에서 다시 묻습니다.
+ru = На iPhone нажмите «Доверять», затем включите «Режим модема» в Настройках. После этого консоль выйдет в сеть через него. iPhone спрашивает снова при каждом запуске консоли.
+
+[xfer.iphone_net_tip]
+note = Under xfer.iphone_net_said, smaller and dimmer: the way to the files, as xfer.phone_tip says it for a phone: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone, which makes it the side that gives power and opens Flash Drive. Never say "power" here. Up to three balanced lines at the smaller size.
+en = For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone for Flash Drive.
+zh-Hans = 传文件请使用 Wi-Fi 文件传输，或在 iPhone 上接 USB-C 转 USB-A 转接头用作 U 盘。
+es = Para archivos, usa Transferir Wi-Fi, o un adaptador USB-C a USB-A en el iPhone para Memoria USB.
+pt-BR = Para arquivos, use o Transferir Wi-Fi, ou um adaptador USB-C para USB-A no iPhone para o Pen drive.
+fr = Pour les fichiers, utilisez le Transfert Wi-Fi, ou un adaptateur USB-C vers USB-A sur l'iPhone pour Clé USB.
+de = Für Dateien nimm den WLAN-Transfer, oder für USB-Stick einen Adapter von USB-C auf USB-A am iPhone.
+ja = ファイルのやり取りには、Wi-Fi ファイル転送を使うか、iPhone に USB-C - USB-A アダプタを付けて USBメモリにします。
+it = Per i file, usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone per Chiavetta USB.
+vi = Để chuyển tệp, hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone để dùng Ổ USB.
+ko = 파일을 옮기려면 Wi-Fi 파일 전송이나 iPhone의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
+ru = Для копирования используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на iPhone для режима флешки.
 
 [xfer.iphone_said]
 note = After the player answers Phone, when the phone on the cable is an iPhone (Apple's, on the handheld's USB bus): an iPhone shares its network over USB only with a computer it trusts (paired), which the handheld cannot be, so its files do not open this way. What works: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone and a USB-A to USB-C cable to the handheld, which makes the iPhone the side that gives power, and then Flash Drive. Say "the handheld" as the other strings do. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -1227,3 +1269,59 @@ it = la scheda come chiavetta USB
 vi = thẻ nhớ làm ổ USB
 ko = 카드를 플래시 드라이브처럼 사용해요
 ru = карта как флешка
+
+[xfer.mode_charge]
+note = The first row of the USB cable's list (what a cable to a computer does: Charge Only, Web Portal, Flash Drive), and the word under Quick Settings' USB Cable tile: the cable only charges. xfer.tile_charge_only on one line. tight: 280 units
+en = Charge Only
+zh-Hans = 仅充电
+es = Solo cargar
+pt-BR = Só carregar
+fr = Recharge seule
+de = Nur laden
+ja = 充電のみ
+it = Solo ricarica
+vi = Chỉ sạc
+ko = 충전만
+ru = Только зарядка
+
+[xfer.mode_charge_line]
+note = The small line under Charge Only in that list while something else is on. Lowercase, as xfer.mode_portal_line.
+en = power only, no files
+zh-Hans = 只供电，不传文件
+es = solo energía, sin archivos
+pt-BR = só energia, sem arquivos
+fr = alimentation seule, sans fichiers
+de = nur Strom, keine Dateien
+ja = 給電のみ、ファイル転送なし
+it = solo corrente, niente file
+vi = chỉ cấp điện, không truyền tệp
+ko = 전원만 공급, 파일 전송 없음
+ru = только питание, без файлов
+
+[xfer.mode_dev_line]
+note = The small line under Developer (SSH) in that list, on a development image alone. Lowercase but for SSH.
+en = SSH until the cable comes out
+zh-Hans = 拔出数据线前可用 SSH
+es = SSH hasta desconectar el cable
+pt-BR = SSH até tirar o cabo
+fr = SSH jusqu'au débranchement du câble
+de = SSH, bis das Kabel abgezogen wird
+ja = ケーブルを抜くまで SSH 接続
+it = SSH finché non scolleghi il cavo
+vi = SSH cho đến khi rút cáp
+ko = 케이블을 뺄 때까지 SSH 연결
+ru = SSH, пока кабель подключён
+
+[xfer.cable_now]
+note = The small line under the row of that list that is on at this moment, in place of its own. Lowercase.
+en = now
+zh-Hans = 当前
+es = ahora
+pt-BR = agora
+fr = maintenant
+de = jetzt
+ja = 現在
+it = ora
+vi = hiện tại
+ko = 현재
+ru = сейчас

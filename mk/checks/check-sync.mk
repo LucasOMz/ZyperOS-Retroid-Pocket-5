@@ -40,7 +40,8 @@ CHECKS += check-sync
 #| and scanned only when Sync asks, a file judged by its firmware line's size, what a held file or one
 #| of a wrong size becomes (rule 1 sent, rule 2 the good one, rule 3 the shared one stays), the
 #| ignore lines held and read back, Syncthing's blocksHash (Python's vectors), the folder's files
-#| without Syncthing's own, a conflict copy's name, and a file set aside into .stversions by its path;
+#| without Syncthing's own, a conflict copy's name, and a file set aside into .stversions by its path,
+#| a Dreamcast's memory card, its settings and a conflict copy left where they are and never sent;
 #| a game spelled in two cases (`src/synccase.c`): the clash found on both cards, one rule from either
 #| side, one renames, both then at 100%, a write keeping the card's spelling, Two Saves across cases,
 #| and the engine stuck at Syncing 99% until it renames; Auto Off held while Sync works, and no
@@ -74,12 +75,12 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncpsp.c src/saveone.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncpsp.c src/saveone.c src/coresave.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/sync-check.c $(SYNC_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread
 
 # The engine around a game with tools/sync-fake.py as Syncthing: started on,

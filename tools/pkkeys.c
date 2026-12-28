@@ -423,7 +423,7 @@ void pk_db_set(sqlite3 *db, const char *key, int v)
 	sqlite3_finalize(st);
 }
 
-void pk_levels_load(sqlite3 *db, const char *backlight, const unsigned char *ladder, pk_levels *l)
+void pk_levels_load(sqlite3 *db, const char *backlight, int (*raw_for_level)(int), pk_levels *l)
 {
 	FILE *f;
 	int raw, i;
@@ -431,10 +431,10 @@ void pk_levels_load(sqlite3 *db, const char *backlight, const unsigned char *lad
 	l->vol = pk_db_get(db, "volume", -1);
 	if (l->vol >= 0) l->vol = clampi(l->vol, 0, PK_VOL_MAX);
 	l->bright = pk_db_get(db, "brightness", -1);
-	if (l->bright < 0 && backlight && ladder && (f = fopen(backlight, "r"))) {
+	if (l->bright < 0 && backlight && raw_for_level && (f = fopen(backlight, "r"))) {
 		if (fscanf(f, "%d", &raw) == 1)
 			for (l->bright = 0, i = 1; i <= PK_BRIGHT_MAX; i++)
-				if (abs(ladder[i] - raw) < abs(ladder[l->bright] - raw)) l->bright = i;
+				if (labs((long)raw_for_level(i) - raw) < labs((long)raw_for_level(l->bright) - raw)) l->bright = i;
 		fclose(f);
 	}
 	l->bright = l->bright < 0 ? PK_BRIGHT_MAX / 2 : clampi(l->bright, 0, PK_BRIGHT_MAX);

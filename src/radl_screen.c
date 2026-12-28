@@ -807,7 +807,7 @@ static void rdl_page(app *a)
 {
 	rdl_view *v = calloc(1, sizeof *v);
 	int base;
-	unsigned beat = 0;
+	unsigned beat = 0, lib = shelves_gen();
 	bool dirty = true;
 
 	if (!v) return;
@@ -832,6 +832,14 @@ static void rdl_page(app *a)
 		if (a->in.pressed[IN_POWER] || idle_due(a)) {
 			power_off(a);              /* the run with everything else */
 			break;
+		}
+		if (page_select(a, NULL)) dirty = true;
+		if (!a->running) break;            /* POWER there */
+		/* Rescan in the menu of what SELECT opened (MP4) read every shelf
+		 * again: the plan counts again */
+		if (lib != shelves_gen()) {
+			lib = shelves_gen();
+			if (v->where == RDL_PLAN) rdl_count(v);
 		}
 		levels_keys(&a->in, BOOST_HIDE);
 		for (int b = 0; b < IN_COUNT; b++) if (a->in.pressed[b] || a->in.down[b]) dirty = true;

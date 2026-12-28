@@ -1799,6 +1799,133 @@ static void stop_in_a_merge(void)
 	   "stop while a folder's files go into the folder that is there: it ends between two of them");
 }
 
+/* Whether `job` kept a move of `from` to `to`, both in the scene's folder */
+static bool kept_move(const fop *job, const char *from, const char *to, bool folder)
+{
+	const fop_moved *m;
+	const int n = fop_moves(job, &m);
+
+	for (int i = 0; i < n; i++)
+		if (!strcmp(m[i].from, T("%s", from)) && !strcmp(m[i].to, T("%s", to))) return m[i].folder == folder;
+	return false;
+}
+
+/* `n` items of the scene's folder "from" moved to its folder "to", with the
+ * moves kept: the job after its run */
+static fop *move_and_keep(const char *const *names, int n, const fop_hooks *hooks, fop_clash way, fop_result *res)
+{
+	const char *paths[4];
+	fop_err err;
+	fop *job;
+
+	for (int i = 0; i < n; i++) paths[i] = T("from/%s", names[i]);
+	if (!(job = fop_plan(FOP_MOVE, paths, n, T("to"), hooks, &err))) die("plan", names[0]);
+	if (way != FOP_CLASH_ASK) fop_set_clash(job, way);
+	fop_keep_moves(job);
+	*res = fop_run(job);
+	return job;
+}
+
+/* What a move says it moved: what the system is told, so that a playlist
+ * follows. Only what is wholly done, and a folder that went whole once. */
+static void a_move_says_what_moved(void)
+{
+	static const char *const BOTH[] = { "a.bin", "dir" }, *const DIR_[] = { "dir" };
+	const fop_moved *m;
+	struct card c;
+	fop_hooks hooks, far = { .other_card = true };
+	fop_result r;
+	fop *job;
+	int n;
+
+	for (int apart = 0; apart < 2; apart++) {
+		scene(apart ? "says-far" : "says-near");
+		mkd(T("from"));
+		mkd(T("to"));
+		mkd(T("from/dir"));
+		mkd(T("from/dir/sub"));
+		put(T("from/a.bin"), 140, 1000);
+		put(T("from/dir/x"), 141, 2000);
+		put(T("from/dir/sub/y"), 142, 3000);
+		job = move_and_keep(BOTH, 2, apart ? &far : NULL, FOP_CLASH_ASK, &r);
+		CK(r.state == FOP_DONE && fop_moves(job, &m) == 2 && kept_move(job, "from/a.bin", "to/a.bin", false) &&
+		   kept_move(job, "from/dir", "to/dir", true),
+		   apart ? "what a move to another card says it moved: a file, and a folder once for all in it"
+		         : "what a move in one card says it moved: a file, and a folder once for all in it");
+		fop_free(job);
+	}
+
+	/* The name it got, not the one it had */
+	scene("says-both");
+	mkd(T("from"));
+	mkd(T("to"));
+	mkd(T("from/dir"));
+	mkd(T("to/dir"));
+	put(T("from/dir/x"), 143, 100);
+	put(T("to/dir/x"), 144, 100);
+	job = move_and_keep(DIR_, 1, &far, FOP_CLASH_KEEP_BOTH, &r);
+	CK(r.state == FOP_DONE && fop_moves(job, &m) == 1 && kept_move(job, "from/dir", "to/dir 2", true),
+	   "a name that is there, both kept: the move says the name it got");
+	fop_free(job);
+
+	/* Into the folder of its name: that one was there, so each file */
+	mkd(T("from/dir"));
+	put(T("from/dir/x"), 145, 100);
+	put(T("from/dir/z"), 146, 100);
+	job = move_and_keep(DIR_, 1, NULL, FOP_CLASH_REPLACE, &r);
+	CK(r.state == FOP_DONE && fop_moves(job, &m) == 2 && kept_move(job, "from/dir/x", "to/dir/x", false) &&
+	   kept_move(job, "from/dir/z", "to/dir/z", false), "a folder into the one of its name: each file that went");
+	fop_free(job);
+
+	/* A link stays, and its folder with it: the folder did not move */
+	scene("says-left");
+	mkd(T("from"));
+	mkd(T("to"));
+	mkd(T("from/dir"));
+	put(T("from/dir/x"), 147, 100);
+	if (symlink("x", T("from/dir/alias"))) die("link", "alias");
+	job = move_and_keep(DIR_, 1, &far, FOP_CLASH_ASK, &r);
+	CK(r.state == FOP_DONE && r.skipped == 1 && fop_moves(job, &m) == 1 && kept_move(job, "from/dir/x", "to/dir/x", false),
+	   "a folder that something is left in: the file that went, and never the folder");
+	fop_free(job);
+
+	/* A card that fails in the second file: the first went */
+	scene("says-failed");
+	mkd(T("from"));
+	mkd(T("to"));
+	mkd(T("from/dir"));
+	put(T("from/dir/b.bin"), 148, 300000);
+	put(T("from/dir/c.bin"), 149, 300000);
+	card_init(&c, &hooks);
+	hooks.other_card = true;
+	c.fail_at = 300000 + 123457;
+	c.fail_sys = EIO;
+	job = move_and_keep(DIR_, 1, &hooks, FOP_CLASH_ASK, &r);
+	n = fop_moves(job, &m);
+	CK(c.failed && r.state == FOP_FAILED && n == 1 && !m[0].folder && gone(m[0].from) && !gone(m[0].to),
+	   "a card that fails in the middle of a folder: the one file that went, not the one in hand and not the folder");
+	fop_free(job);
+
+	/* ...and in the one file there is: nothing moved, nothing is said */
+	scene("says-nothing");
+	mkd(T("from"));
+	mkd(T("to"));
+	put(T("from/a.bin"), 150, 300000);
+	card_init(&c, &hooks);
+	hooks.other_card = true;
+	c.fail_at = 123457;
+	c.fail_sys = EIO;
+	job = move_and_keep(BOTH, 1, &hooks, FOP_CLASH_ASK, &r);
+	CK(c.failed && r.state == FOP_FAILED && !fop_moves(job, &m), "a move that failed says that nothing moved");
+	fop_free(job);
+
+	/* Not asked for: an unpack's own move */
+	if (!(job = fop_plan(FOP_MOVE, &(const char *){ T("from/a.bin") }, 1, T("to"), NULL, NULL))) die("plan", "a.bin");
+	r = fop_run(job);
+	CK(r.state == FOP_DONE && !fop_moves(job, &m), "a move that nobody asked to keep keeps nothing");
+	fop_free(job);
+}
+
 static void stop_before_the_start(void)
 {
 	fop_result r;
@@ -2974,6 +3101,7 @@ int main(void)
 	stop_in_a_move();
 	stop_in_one_card();
 	stop_in_a_merge();
+	a_move_says_what_moved();
 	stop_before_the_start();
 	stop_from_another_thread();
 

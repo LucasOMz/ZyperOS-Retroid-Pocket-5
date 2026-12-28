@@ -33,6 +33,12 @@
 SDL_Texture *mp4thumb(app *a, int al, int side);
 /* The same where it is in already, and nothing asked for where it is not */
 SDL_Texture *mp4thumb_in(int al, int side);
+/* A picture as wide as a video's, 16:9, `w` pixels across at most, its middle
+ * where its own shape is another: an album's cover, and one video's own
+ * picture by its number in the library. NULL while it is not in, and for one
+ * that has none: the page draws its own ground there. */
+SDL_Texture *mp4thumb_wide(app *a, int al, int w);
+SDL_Texture *mp4thumb_video(app *a, int track, int w);
 /* True once after covers came in: the page is to be drawn again. What the
  * thread has done is taken here too, so a cover is on the next frame and
  * does not wait for a frame drawn for another reason */

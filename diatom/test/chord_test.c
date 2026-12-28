@@ -633,6 +633,40 @@ static void menu_chords(void)
 	mchord_restart(&m, MENU | L1);
 	hide = mchord_poll(&m, MENU | L1, 0, 0, &a);
 	ck(!a && !hide, "held across a resume: no press");
+
+	/* SELECT under MENU, the launcher's Quick Settings: only where it says so */
+	mchord_restart(&m, 0);
+	mchord_poll(&m, MENU, MENU, 0, &a);
+	hide = mchord_poll(&m, MENU | SEL, SEL, 0, &a);
+	ck(!a && !hide, "SELECT under MENU is the game's until the launcher says");
+	mchord_quick(&m, true);
+	mchord_poll(&m, 0, 0, 0, &a);
+	mchord_poll(&m, MENU, MENU, 0, &a);
+	hide = mchord_poll(&m, MENU | SEL, SEL, 0, &a);
+	ck(a == MCHORD_QUICK && hide == SEL, "said: MENU held, then SELECT: the sheet, SELECT hidden");
+	a = 0;
+	hide = mchord_poll(&m, MENU | SEL, 0, 0, &a);
+	ck(!a && hide == SEL, "held on: once");
+	hide = mchord_poll(&m, SEL, 0, 0, &a);
+	ck(!a && hide == SEL, "MENU let go first: hidden until SELECT is let go");
+	hide = mchord_poll(&m, 0, 0, 0, &a);
+	ck(!a && !hide, "let go: nothing hidden");
+	mchord_poll(&m, MENU, MENU, 0, &a);
+	hide = mchord_poll(&m, MENU, SEL, 0, &a);
+	ck(a == MCHORD_QUICK && !hide, "tapped between two polls under MENU: the sheet once");
+	a = 0;
+	mchord_poll(&m, 0, 0, 0, &a);
+	mchord_poll(&m, SEL, SEL, 0, &a);
+	hide = mchord_poll(&m, MENU | SEL, MENU, 0, &a);
+	ck(!a && !hide, "SELECT held before MENU: the hotkeys', not the sheet");
+	mchord_poll(&m, 0, 0, 0, &a);
+	mchord_poll(&m, SEL, SEL, 0, &a);
+	hide = mchord_poll(&m, MENU | SEL, 0, 0, &a);
+	ck(!a && !hide, "SELECT held until it is MENU itself (the MENU Button): one button, no chord");
+	mchord_reset(&m, 0);
+	mchord_poll(&m, MENU, MENU, 0, &a);
+	hide = mchord_poll(&m, MENU | SEL, SEL, 0, &a);
+	ck(!a && !hide, "a new game: not until its launcher says");
 }
 
 /* The screenshot's chord where a hold of it is a recording (mchord_hold):

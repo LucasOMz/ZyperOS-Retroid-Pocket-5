@@ -1,6 +1,6 @@
 #@ skips: mac
 CHECKS += check-battlog
-#| the battery's log on the TrimUI Brick, the Brick Pro and the Smart Pro (plastron's
+#| the battery's log on the TrimUI Brick, the Brick Pro and both Smart Pros (plastron's
 #| `/usr/lib/zyperos/battlog`, the board's `/etc/default/battlog`) on a stand-in board: the
 #| power-off's line with the level, the voltage, the status, the cable, whether it came from a game
 #| (the launcher's `.playing` with its "off" line) and the AXP2202's registers; the start's lines at
@@ -13,7 +13,7 @@ CHECKS += check-battlog
 #| chip), every other word refused and given to nothing; the power-off never waits for the lock: held
 #| by another process (a stand-in, and flock's own where the computer has it), its line goes at once
 #| without registers; the log trimmed to its last lines by the start, never by the power-off; and
-#| the order on the Brick: its start after crashlog's, its power-off line in zyperos.init's stop
+#| the order on the Brick and the Smart Pro S: its start after crashlog's, its power-off line in zyperos.init's stop
 #| after Diatom's end and before the card is touched, and that stop before the card's unmount
 check-battlog:
 	@sh tools/battlog-check.sh

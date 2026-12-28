@@ -1,0 +1,47 @@
+Flycast 2.7: a pad has its memory card also where not all four are named.
+
+The libretro core puts the memory card and the vibration pack into the pads
+once all four ports have a device (retro_set_controller_port_device), so that
+it does this once and not four times at a start. RetroArch names all four.
+Diatom names the first, and the others as their players come.
+
+At the first frame, the ports that nobody named count as empty, and what
+waited for them is done.
+
+--- a/shell/libretro/libretro.cpp
++++ b/shell/libretro/libretro.cpp
+@@ -233,6 +233,7 @@
+ // Fwd decls
+ static void retro_keyboard_event(bool down, unsigned keycode, uint32_t character, uint16_t key_modifiers);
+ static bool set_variable_visibility(void);
++static void set_input_descriptors();
+ 
+ static bool double_is_equal(double a, double b) { return fabs(a - b) < 1e-5; }
+ 
+@@ -1258,6 +1259,26 @@
+ 	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+ 		update_variables(false);
+ 
++	// A frontend may name only the pads that are there. What waits for all four
++	// (retro_set_controller_port_device) is done now: without it a pad has no
++	// memory card and no vibration pack
++	if (first_run)
++	{
++		bool unnamed = false;
++		for (int& type : device_type)
++			if (type == -1)
++			{
++				type = RETRO_DEVICE_NONE;
++				unnamed = true;
++			}
++		if (unnamed)
++		{
++			set_input_descriptors();
++			if (settings.platform.isConsole())
++				update_variables(false);
++		}
++	}
++
+ 	if (devices_need_refresh)
+ 		refresh_devices(false);
+ 

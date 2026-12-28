@@ -170,6 +170,7 @@ int main(void)
 			{ { .portmaster = true },   "PortMaster install" },
 			{ { .library = true },      "Library update" },
 			{ { .recording = true },    "a recording" },
+			{ { .board_test = true },   "Board test" },
 		};
 		const task_asked none = { 0 };
 		const char *got;

@@ -43,7 +43,9 @@ CHECKS += check-sdk
 #| and no flat color; what a file manager and a book reader need: `zy_screen` grown at its end with
 #| every older field where it was, and the panel's millimeters from the facts; a typeface of the
 #| app's own, the system's or a file's, measured as wide as it is drawn, a style made from a file's
-#| outlines, a character a file lacks drawn from the system's faces, a line of a longer text broken
+#| outlines, a character a file lacks drawn from the system's faces, each letter of the library's
+#| own words in every language the system speaks drawn by a system face (in a role's line and in
+#| `zy_font`), a file's name in Cyrillic too with the system in English, a line of a longer text broken
 #| at a space, at a new line, at a Japanese character and inside a word too wide, where a line may
 #| break between two letters or marks the launcher's own (`src/linebreak.c`), and a page of
 #| 640 x 480 with 2,000 glyphs drawn in under 4 ms by SDL's own drawing; a line too long for its

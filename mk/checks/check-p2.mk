@@ -38,4 +38,9 @@ CHECKS += check-p2
 #| wins: `SETSAME on=0` before `SETPLAYER2 on=1`, Same Buttons refused with nothing sent while
 #| the phone is on, not back after its stop; off at the game's end; and what is said over the game
 #| as it goes on after the menu (the row's words at each change, Same Buttons over Off when the
-#| phone took it, the notice while the phone waits)
+#| phone took it, the notice while the phone waits); and the controller on the USB port as player
+#| 2: `SETUSB2` and its `USB2` answer by the same rules, taken with none plugged in too, Same
+#| Buttons and it taking port 1 from each other, `SETUSB2 on=0` before the phone's start, a
+#| controller pulled out and plugged in again said over the game once each and only while it is
+#| the choice, off at the game's end, and no RUN key while a pad's default is player 1; and "A friend can play" for Fetch alone, by
+#| its file's name and then its cartridge's, so no other game's start reads its file

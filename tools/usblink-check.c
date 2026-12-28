@@ -131,6 +131,8 @@ bool plat_usb_link(int op)
 }
 
 static unsigned t;
+/* The shelf's look with Charge Only for an answer and no question */
+static bool charge(void) { t += 600; return usblink_charge(db_dev(), t); }
 static bool step(void) { t += 600; return usblink_follow(db_dev(), t); }
 /* The menus' look: the question waiting, not taken */
 static bool wants(void) { t += 600; return usblink_wants_ask(db_dev(), t); }
@@ -297,6 +299,79 @@ int main(void)
 	g_port = USB_PEER_NONE;
 	step();
 	CHECK(!g_bound, "the link stayed with the cable out");
+
+	printf("  Charge Only with no question: the link let go once the host is known, never before:\n");
+	g_power_read = true;
+	{
+		int i;
+
+		/* A computer: usbrole binds the gadget as its power comes in,
+		 * the computer configures it a moment later */
+		g_port = USB_PEER_COMPUTER;
+		g_fed = USBPOWER_FED_NO;
+		plat_usb_link(1);
+		CHECK(!charge() && g_bound, "let go before usbrole saw the data port's power");
+		g_fed = USBPOWER_FED_WAIT;
+		CHECK(!charge() && g_bound, "let go before the host configured the gadget");
+		g_fed = USBPOWER_FED_COMPUTER;
+		CHECK(charge(), "a computer that configured the gadget was not said");
+		CHECK(!g_bound, "a computer that only charges kept the link");
+		/* The gadget unbound, usbrole reads no configuration again: the
+		 * same plug all the same */
+		g_fed = USBPOWER_FED_WAIT;
+		CHECK(!charge() && !g_bound, "said again, or bound again, as the link went");
+		g_fed = USBPOWER_FED_COMPUTER;
+		CHECK(!charge(), "said twice in one plug");
+		/* What the player chooses after it holds */
+		usblink_for_transfer();
+		CHECK(!charge() && g_bound, "File Transfer's link let go under it");
+		usblink_after_transfer(db_dev());
+		CHECK(!charge() && !g_bound, "File Transfer closed: the link stayed, or said again");
+		usblink_hold(true);
+		CHECK(!charge() && g_bound, "Developer (SSH)'s link let go under it");
+		g_port = USB_PEER_NONE;
+		g_fed = USBPOWER_FED_NO;
+		CHECK(!charge() && !g_bound, "the cable out: the link stayed");
+
+		/* Half open: a computer asleep powers the port and configures
+		 * nothing. The link waits for it as long as it takes */
+		g_port = USB_PEER_COMPUTER;
+		g_fed = USBPOWER_FED_WAIT;
+		plat_usb_link(1);
+		for (i = 0; i < 200; i++)
+			if (charge() || !g_bound) break;
+		CHECK(i == 200, "a plug half open let go or said after %d looks", i);
+		g_fed = USBPOWER_FED_COMPUTER;
+		CHECK(charge() && !g_bound, "a computer that woke late was not said, or kept the link");
+		g_port = USB_PEER_NONE;
+		g_fed = USBPOWER_FED_NO;
+		charge();
+		/* ...and the cable out while it still is */
+		g_port = USB_PEER_COMPUTER;
+		g_fed = USBPOWER_FED_WAIT;
+		plat_usb_link(1);
+		CHECK(!charge() && g_bound, "the second plug half open let go");
+		g_port = USB_PEER_NONE;
+		g_fed = USBPOWER_FED_NO;
+		CHECK(!charge() && !g_bound, "a plug that ended half open kept the link");
+
+		/* Two handhelds on the Link Cable: the feeding one's kernel sets
+		 * its configuration on the link usbrole bound, which stays for as
+		 * long as the plug, as usbrole's cap is read from it */
+		g_port = USB_PEER_COMPUTER;
+		g_fed = USBPOWER_FED_WAIT;
+		plat_usb_link(1);
+		CHECK(!charge() && g_bound, "let go before the feeding handheld said itself");
+		g_fed = USBPOWER_FED_HANDHELD;
+		for (i = 0; i < 20; i++)
+			if (charge() || !g_bound) break;
+		CHECK(i == 20, "a handheld that feeds this one: let go or said after %d looks", i);
+		g_port = USB_PEER_NONE;
+		g_fed = USBPOWER_FED_NO;
+		CHECK(!charge() && !g_bound, "the Link Cable out: the link stayed");
+	}
+	g_power_read = false;
+	step();
 
 	printf("  another ZyperOS handheld that feeds this one is no computer (usbrole's fed=):\n");
 	g_power_read = true;

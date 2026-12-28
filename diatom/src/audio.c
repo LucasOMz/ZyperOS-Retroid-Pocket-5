@@ -115,7 +115,7 @@ static uint64_t g_dropped;      /* frames the port would not take */
  * thing that can differ is the data - and nothing measured the data. */
 static int      g_peak;
 static uint64_t g_nonzero, g_total;
-static double   g_sq;
+static uint64_t g_sq;       /* a sum of whole numbers, kept as one: no rounding, and the compiler adds four at a time */
 
 /* QUIET: the game's sound replaced by silence while the launcher has something
  * else playing, with the stream itself carrying on untouched.
@@ -419,7 +419,7 @@ static void push(const int16_t *f, size_t n)
 		int v = f[i] < 0 ? -f[i] : f[i];
 		if (v > g_peak) g_peak = v;
 		if (v) g_nonzero++;
-		g_sq += (double)v * v;
+		g_sq += (uint64_t)((uint32_t)v * (uint32_t)v);
 	}
 	g_total += (uint64_t)n * 2;
 
@@ -454,7 +454,7 @@ uint64_t diatom_audio_held_pushes(void) { return g_held_pushes; }
  * output can be attributed to the core or to us without guessing. */
 static int      g_in_peak;
 static uint64_t g_in_nonzero, g_in_total;
-static double   g_in_sq;
+static uint64_t g_in_sq;
 
 static void note_input(const int16_t *f, size_t n)
 {
@@ -464,19 +464,19 @@ static void note_input(const int16_t *f, size_t n)
 		int v = f[i] < 0 ? -f[i] : f[i];
 		if (v > g_in_peak) g_in_peak = v;
 		if (v) g_in_nonzero++;
-		g_in_sq += (double)v * v;
+		g_in_sq += (uint64_t)((uint32_t)v * (uint32_t)v);
 	}
 	g_in_total += (uint64_t)n * 2;
 }
 
 double   diatom_audio_in_rms(void)
-{ return g_in_total ? sqrt(g_in_sq / (double)g_in_total) : 0.0; }
+{ return g_in_total ? sqrt((double)g_in_sq / (double)g_in_total) : 0.0; }
 int      diatom_audio_in_peak(void)    { return g_in_peak; }
 uint64_t diatom_audio_in_nonzero(void) { return g_in_nonzero; }
 uint64_t diatom_audio_in_samples(void) { return g_in_total; }
 
 double   diatom_audio_rms(void)
-{ return g_total ? sqrt(g_sq / (double)g_total) : 0.0; }
+{ return g_total ? sqrt((double)g_sq / (double)g_total) : 0.0; }
 int      diatom_audio_peak(void)    { return g_peak; }
 uint64_t diatom_audio_nonzero(void) { return g_nonzero; }
 uint64_t diatom_audio_samples(void) { return g_total; }
@@ -545,7 +545,7 @@ static void configure(double src_rate, int dst_rate, int capacity_frames)
 	g_in_peak    = 0;
 	g_in_nonzero = 0;
 	g_in_total   = 0;
-	g_sq = g_in_sq = 0.0;
+	g_sq = g_in_sq = 0;
 }
 
 /* Fill the buffer to target: before the first frame runs, and again when a game

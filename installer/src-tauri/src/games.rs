@@ -2772,7 +2772,7 @@ mod tests {
 
     #[test]
     fn a_shelfs_core_is_its_first() {
-        assert_eq!((shelf_core("ARCADE"), shelf_core("MAME"), shelf_core("NAOMI"), shelf_core("DC")), ("fbneo".into(), "mame2003_plus".into(), "flycast2021".into(), "flycast2021".into()));
+        assert_eq!((shelf_core("ARCADE"), shelf_core("MAME"), shelf_core("NAOMI"), shelf_core("DC")), ("fbneo".into(), "mame2003_plus".into(), "flycast27".into(), "flycast27".into()));
         assert!(shelf_core("OPENBOR").contains("OpenBOR"));
         assert_eq!(shelf_core("NOPE"), "");
     }

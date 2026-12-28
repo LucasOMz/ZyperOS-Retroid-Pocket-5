@@ -106,6 +106,7 @@ class Run:
                           prep=(lambda _root: None) if r36s else um.cable)
         self.w = self.s.walk
         self.root = root
+        self.card = tmp / f'card-{name}'      # the copy it runs on
 
     def bound(self):
         return (self.root / 'gadget/UDC').read_text().strip() == 'fake.udc'
@@ -167,6 +168,50 @@ def walk(binary, tmp, base, name, label, device, keys, game, linked):
         r.stop()
 
 
+def setting(r, key):
+    with closing(sqlite3.connect(r.card / 'userdata/zyperos.db')) as db:
+        row = db.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+    return row[0] if row else None
+
+
+def tile(binary, tmp, base, name, label, device, adapter=False):
+    """Quick Settings' SSH, one switch for both ways: off, nothing of either
+    is left; on, both are; and the Developer page's rows are the same two"""
+    print(f'{label}:')
+    r = Run(binary, tmp, base, name, device, ('devmode', 'devmode.wifi') + (() if adapter else ('devmode.usb',)), False)
+    r36s = device == 'r36s'
+    ways = lambda: (setting(r, 'devmode.wifi') == '1',
+                    setting(r, 'devmode.usb') == '1' if r36s else setting(r, 'devmode.nocable') != '1')
+    try:
+        check(dw.until(lambda: um.shelf(r.w)), 'the home is up')
+        if adapter:
+            (r.root / 'bus/1-1').mkdir()
+        else:
+            check(dw.until(r.bound, 5), 'the link is bound')
+        r.w.press('select')
+        check(dw.until(lambda: r.w.at(dw.SHEET)), 'Quick Settings')
+        seen = dw.sheet_tiles(r.w, 'SSH')
+        ok = r.w.state().get('focus') == 'SSH'
+        check(ok, f"SSH's tile ({seen})")
+        if not ok:
+            return
+        r.w.press('a')
+        check(dw.until(lambda: ways() == (False, False), 5), f'A: off, over Wi-Fi and over USB ({ways()})')
+        check(dw.until(lambda: not r.bound(), 5), 'the link is let go')
+        if r36s:
+            check(dw.until(lambda: not (r.root / 'usbrole/device').exists(), 5), 'and the port')
+        time.sleep(1)                   # five looks: nothing brings it back
+        check(not r.bound(), 'and it stays so')
+        r.w.press('a')
+        want = (True, not adapter)
+        check(dw.until(lambda: ways() == want, 5),
+              'A again: on over Wi-Fi, and over USB not while the adapter is in the port' if adapter else 'A again: on, both ways')
+        if not adapter:
+            check(dw.until(r.bound, 5), 'the link is bound again')
+    finally:
+        r.stop()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', type=Path, default=ROOT / 'build-native/zyperos')
@@ -189,6 +234,10 @@ def main():
                   ('dev-off', 'the R36S, Developer Mode off, back into a game', 'r36s', (), True, False),
                   ('pixel2', 'the Pixel 2, Developer Mode on, back into a game', 'pixel2', on, True, True)):
             walk(binary, tmp, cards[a[2]], *a)
+        for a in (('tile-r36s', "Quick Settings' SSH, the R36S", 'r36s'),
+                  ('tile-pixel2', "Quick Settings' SSH, the Pixel 2", 'pixel2'),
+                  ('tile-adapter', "Quick Settings' SSH, the R36S with a Wi-Fi adapter in", 'r36s', True)):
+            tile(binary, tmp, cards[a[2]], *a)
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)

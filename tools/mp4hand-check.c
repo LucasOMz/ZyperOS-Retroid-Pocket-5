@@ -106,7 +106,12 @@ static void round_trip(void)
 	h.state = MH_STOPPED;
 	ck(mp4hand_write(path, &h) && mp4hand_read(path, &b) && b.videos && b.state == MH_STOPPED,
 	   "videos, stopped");
+	ck(!b.each, "episodes follow each other");
 	mp4hand_free(&b);
+	h.each = true;
+	ck(mp4hand_write(path, &h) && mp4hand_read(path, &b) && b.videos && b.each, "films, which do not");
+	mp4hand_free(&b);
+	h.each = false;
 	h.videos = false;
 	h.names_each = h.all = true;
 	h.artist[0] = h.album[0] = '\0';

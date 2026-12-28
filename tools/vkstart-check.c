@@ -80,5 +80,21 @@ int main(void)
 	   "Vulkan chosen in the game: offered Vulkan again");
 	vkstart_note("PSP", "Game.cso", "1.1.3");
 	ck(vkstart_failed("PSP", "Game.cso", "1.1.3"), "it crashes again: the note is back");
+
+	/* The Nintendo 64's Vulkan core, whose option has its own words */
+	vkstart_note("N64", "Game.z64", "1.1.3");
+	ck(!strcmp(vkstart_shown("N64", "Game.z64", "1.1.3", "arq_n64_renderer", "vulkan"), "gl") &&
+	   !strcmp(vkstart_shown("N64", "Game.z64", "1.1.3", "arq_n64_renderer", "cpu"), "cpu"),
+	   "arqN64's row says its own word for OpenGL, and its CPU renderer stays");
+	ck(vkstart_picked("N64", "Game.z64", "arq_n64_renderer", "vulkan") && !vkstart_failed("N64", "Game.z64", "1.1.3"),
+	   "Vulkan chosen there: offered Vulkan again");
+
+	/* The Dreamcast's core, on OpenGL until the player chooses */
+	vkstart_note("DC", "Game.gdi", "1.1.3");
+	ck(!strcmp(vkstart_shown("DC", "Game.gdi", "1.1.3", "reicast_renderer", "vulkan"), "opengl") &&
+	   vkstart_picked("DC", "Game.gdi", "reicast_renderer", "opengl") && vkstart_failed("DC", "Game.gdi", "1.1.3"),
+	   "the Dreamcast's row says OpenGL, and OpenGL chosen leaves the note");
+	ck(vkstart_picked("DC", "Game.gdi", "reicast_renderer", "vulkan") && !vkstart_failed("DC", "Game.gdi", "1.1.3"),
+	   "Vulkan chosen there: offered Vulkan again");
 	return g_fails ? 1 : 0;
 }

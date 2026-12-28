@@ -419,6 +419,42 @@ int main(void)
         home_free(&h); home_reset(&h,0,5,0);
         home_prepare(&h,r,"/no/such/home-art",items,5,0,0);
         assert(home_pack_missed && !home_stills_in(&h));
+        /* As many shelves as the room names, in one place of its real size:
+         * each has its still, also the last one, under the cursor, whose
+         * large pose has no room left */
+        {
+            static home_item many[ICONS_MOST];
+            static union { struct { struct room_icons h; struct room_icon it[ICONS_MOST]; } p; char b[4096]; } all;
+            int most[ICONS_MOST], n=0, poses=0;
+
+            for(int i=0;i<(int)SA_ASSET_COUNT && n<ICONS_MOST;i++) {
+                bool have=false;
+
+                for(int j=0;j<n;j++) if(most[j]==home_asset(SA_ASSETS[i].key)) have=true;
+                if(have || !SA_ASSETS[i].still || !*SA_ASSETS[i].still || home_asset(SA_ASSETS[i].key)!=i) continue;
+                many[n]=(home_item){SA_ASSETS[i].key,SA_ASSETS[i].key};
+                most[n++]=i;
+            }
+            assert(n==ICONS_MOST);
+            assert(home_pack_make("design/systems",most,n));
+            assert(pread(fd,&all,sizeof all,(off_t)ROOM_AT(ROOM_ICONS(1)))==(ssize_t)sizeof all);
+            assert(all.p.h.magic==ICONS_MAGIC && all.p.h.n==ICONS_MOST && all.p.h.turn==2);
+            for(int i=0;i<n;i++) {
+                const struct room_icon *it=&all.p.it[i];
+
+                assert(it->id==most[i] && it->words);
+                assert(it->at+(off_t)it->words*4<=(off_t)ROOM_AT(ROOM_ICONS_BLOCKS));
+                assert(!it->cell || it->pose+(off_t)it->cell*it->cell*4<=(off_t)ROOM_AT(ROOM_ICONS_BLOCKS));
+                poses+=it->cell>0;
+            }
+            assert(poses>0 && poses<n && !all.p.it[n-1].cell);
+            assert(home_pack_open(fd));
+            home_pack_missed=false;
+            home_free(&h); home_reset(&h,n-1,n,0);
+            /* Eight a pass, as the launcher's own first picture asks */
+            for(int i=0;i<=n/8 && !home_pack_missed;i++) home_prepare(&h,r,"/no/such/home-art",many,n,n-1,0);
+            assert(!home_pack_missed && home_stills_in(&h));
+        }
         home_stills_only=home_stills_keep=home_pack_only=home_pack_missed=false;
     }
     /* The Brick's screen is the window (src/device/brick.c, the file this

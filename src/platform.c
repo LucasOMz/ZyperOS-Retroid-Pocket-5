@@ -270,6 +270,30 @@ static void (*g_power_click)(in_state *st);
 static bool g_capture;
 static void (*g_watch)(int type, int code, int value);
 
+/* The lid (platform.h): its frame, and what the frame last said */
+static void (*g_lid_frame)(in_state *st);
+static bool g_lid_shut, g_lid_dark, g_lid_opened;
+
+void plat_on_lid(void (*frame)(in_state *st)) { g_lid_frame = frame; }
+
+void plat_lid_set(bool shut, bool dark)
+{
+	if (g_lid_shut && !shut) g_lid_opened = true;
+	g_lid_shut = shut;
+	g_lid_dark = dark;
+}
+
+bool plat_lid_shut(void) { return g_lid_shut; }
+bool plat_lid_dark(void) { return g_lid_dark; }
+
+bool plat_lid_opened(void)
+{
+	bool was = g_lid_opened;
+
+	g_lid_opened = false;
+	return was;
+}
+
 void plat_power_on_music(bool (*playing)(void), void (*click)(in_state *st))
 {
 	g_power_music = playing;
@@ -281,8 +305,9 @@ bool plat_power_event(bool down)
 	/* Asked only as it goes down, and not again for a repeat */
 	const bool music = down && !g_power.down && g_power_music && g_power_music();
 	/* The button test: a hold whatever the mode, as with music playing,
-	 * and its click locks nothing (forgotten below) */
-	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture);
+	 * and its click locks nothing (forgotten below). A shut lid's POWER is
+	 * a hold too, and its click the lid's (src/lid.h) */
+	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture || g_lid_shut);
 
 	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	if (g_capture && !down) powerhold_clicked(&g_power);
@@ -298,6 +323,12 @@ bool plat_power_clicked(void)
 }
 
 bool plat_power_by_music(void) { return g_power.music; }
+
+void plat_power_turn_off(in_state *st)
+{
+	g_power.music = true;
+	st->pressed[IN_POWER] = true;
+}
 
 bool plat_music_plays(void) { return g_power_music && g_power_music(); }
 
@@ -393,6 +424,11 @@ static unsigned (*g_wait_hook)(unsigned ms);
 
 void plat_on_input_wait(unsigned (*hook)(unsigned ms)) { g_wait_hook = hook; }
 
+static bool (*g_display_busy)(void);
+
+void plat_on_display_wait(bool (*busy)(void)) { g_display_busy = busy; }
+bool plat_display_waits(void) { return g_display_busy && g_display_busy(); }
+
 static inengine *engine(void);
 
 static int menu_pill_next(void);
@@ -474,12 +510,15 @@ static void sink_hold(void *ctx, in_button b, bool down)
 	st->down[b] = down;
 }
 
+static unsigned g_presses;
 /* `b` pressed this frame, after the ones already pressed in it */
 static void press(in_state *st, in_button b)
 {
 	if (!st->pressed[b] && st->presses >= 0 && st->presses < IN_COUNT) st->order[st->presses++] = b;
 	st->pressed[b] = true;
+	g_presses++;
 }
+unsigned plat_presses(void) { return g_presses; }
 static void sink_press(void *ctx, in_button b) { press(ctx, b); }
 static void sink_hand(void *ctx, in_button b, bool down) { ((in_state *)ctx)->held[b] = down; }
 
@@ -595,6 +634,8 @@ void plat_menu_after(in_state *st)
 	menu_pill();
 	home_pill();
 	if (g_each_poll) g_each_poll();
+	/* The lid before anything a button asks for: shut, none does */
+	if (g_lid_frame) g_lid_frame(st);
 	/* POWER clicked with music playing: the lock, on any screen */
 	if (plat_power_clicked() && g_power_click) g_power_click(st);
 	b = ie_due(engine());
@@ -962,6 +1003,13 @@ void plat_request_reboot(void)
 	fprintf(stderr, "power: a restart asked of launch.sh\n");
 }
 
+void plat_request_display(void)
+{
+	FILE *f = fopen(plat_flag(ZYPEROS_DISPLAY_FLAG), "w");
+	if (f) fclose(f);
+	fprintf(stderr, "display: the other display asked of launch.sh\n");
+}
+
 /* The settings indicator: the pill src/osdbar.c draws, at the top center on
  * any volume or brightness change - the setting's mark and one segment per
  * step, in the design tokens' colors for volume and for brightness. Diatom
@@ -987,6 +1035,7 @@ static Uint32 osd_done_at = 0;
 static int    osd_tapped = 0;
 static bool   osd_dirty = true;
 static int    osd_theme = -1; /* what osd_tex was painted in; -1 nothing yet */
+static unsigned osd_gen;      /* and the look (osdbar_gen) */
 
 void plat_osd_show(int kind, int val, int max)
 {
@@ -1259,6 +1308,18 @@ void plat_draw_osd(SDL_Renderer *r)
 	Uint32 now = SDL_GetTicks();
 	osdbar_look look;
 	float a, rise;
+	/* The bar is pixel art: painted at the screen's own pixels a unit, so a
+	 * cell is whole pixels, and put on a whole pixel. A screen with more
+	 * pixels than the design's canvas gets the bar of scale 1, as large as
+	 * the buffer is */
+	static float osd_k;
+	static int osd_w, osd_h;
+	float k = 1.0f, ky = 1.0f;
+	int bw, bh;
+
+	SDL_RenderGetScale(r, &k, &ky);
+	if (!(k > 0.0f) || k > 1.0f) k = 1.0f;
+	osdbar_size(k, &bw, &bh);
 
 	if (!osd_kind) return;
 	if (!osdbar_envelope(now - osd_shown_at, now - osd_changed_at, &a, &rise)) {
@@ -1266,13 +1327,16 @@ void plat_draw_osd(SDL_Renderer *r)
 		levels_bar_gone();
 		return;
 	}
-	if (osd_tex_for != r) {
+	if (osd_tex_for != r || osd_k != k || osd_w != bw || osd_h != bh) {
 		if (osd_tex) SDL_DestroyTexture(osd_tex);
-		osd_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
-		                            OSDBAR_W, OSDBAR_H);
+		osd_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, bw, bh);
 		osd_tex_for = NULL;
 		if (!osd_tex) return;
 		SDL_SetTextureBlendMode(osd_tex, SDL_BLENDMODE_BLEND);
+		SDL_SetTextureScaleMode(osd_tex, SDL_ScaleModeNearest);
+		osd_k = k;
+		osd_w = bw;
+		osd_h = bh;
 		osd_tex_for = r;
 		osd_dirty = true;
 	}
@@ -1280,8 +1344,9 @@ void plat_draw_osd(SDL_Renderer *r)
 	 * volume press, or the Appearance row itself - repaints it. osdbar_render
 	 * would paint the new theme anyway, its own canvas being keyed on it; but
 	 * the texture is only uploaded when something is dirty, and without this
-	 * the bar would hold the old theme until the level next moved. */
-	if (theme_index() != osd_theme) osd_dirty = true;
+	 * the bar would hold the old theme until the level next moved.
+	 * The look's colors and corners the same (osdbar_gen). */
+	if (theme_index() != osd_theme || osd_gen != osdbar_gen()) osd_dirty = true;
 	/* The level's bar as the boost has it now (src/levels.c), moving while
 	 * it charges or opens; POWER's as it was */
 	if (osd_kind == OSDBAR_MENU) {
@@ -1302,15 +1367,17 @@ void plat_draw_osd(SDL_Renderer *r)
 	if (memcmp(&look, &drawn, sizeof look)) osd_dirty = true;
 	if (osd_dirty) {
 		osd_theme = theme_index();
-		osdbar_render_look(px, OSDBAR_W, OSDBAR_H, OSDBAR_W, 1.0f, osd_theme, &look, 1.0f, false);
-		SDL_UpdateTexture(osd_tex, NULL, px, OSDBAR_W * 4);
+		osd_gen = osdbar_gen();
+		osdbar_render_look(px, bw, bh, bw, k, osd_theme, &look, 1.0f, false);
+		SDL_UpdateTexture(osd_tex, NULL, px, bw * 4);
 		drawn = look;
 		osd_dirty = false;
 	}
 	SDL_SetTextureAlphaMod(osd_tex, (Uint8)(a * 255 + 0.5f));
 	/* In the canvas's middle, as Diatom and portkeys put it on theirs */
 	SDL_RenderCopyF(r, osd_tex, NULL,
-	                &(SDL_FRect){ OSDBAR_X_ON(ZYPEROS_SCREEN_W), OSDBAR_Y - rise, OSDBAR_W, OSDBAR_H });
+	                &(SDL_FRect){ floorf(OSDBAR_X_ON(ZYPEROS_SCREEN_W) * k + 0.5f) / k,
+	                              floorf((OSDBAR_Y - rise) * k + 0.5f) / k, bw / k, bh / k });
 	/* Muted, the word after the mark, in **menu** **text**, at the bar's
 	 * opacity, in the same frame as the pill it was measured for */
 	if (look.muted) {

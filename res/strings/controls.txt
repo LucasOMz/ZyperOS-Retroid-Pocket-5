@@ -306,20 +306,6 @@ vi = Menu trò chơi
 ko = 게임 내 메뉴
 ru = Меню в игре
 
-[controls.mp4_menu]
-note = What SELECT does in a game: MP4, the media player, is in the in-game menu.
-en = MP4 in menu
-zh-Hans = 菜单中的 MP4
-es = MP4 en el menú
-pt-BR = MP4 no menu
-fr = MP4 dans le menu
-de = MP4 im Menü
-ja = メニューの MP4
-it = MP4 nel menu
-vi = MP4 trong menu
-ko = 메뉴에서 MP4 열기
-ru = Меню MP4
-
 [controls.turbo_row]
 note = What X/Y/L2/R2 do in a game: turbo (held, the button repeats) of A, B, L1 and R1. The * marks the note under it.
 en = Turbo A/B/L1/R1 *

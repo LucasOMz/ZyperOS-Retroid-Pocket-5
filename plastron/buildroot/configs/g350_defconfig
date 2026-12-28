@@ -155,6 +155,12 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# A Java phone game's save states (diatom/src/procstate.h): its game is a
+# process of its own, which CRIU writes to files and makes again from them
+BR2_PACKAGE_ZYPEROS_CRIU=y
+# And a port's (tools/portstate.c): an SDL2 of its own that lets go of the
+# display while the port is saved, for the ports on sd/zyperos/portstates.txt
+BR2_PACKAGE_SDL2_STATES=y
 # Private Network's Meshnet program (MENU > Connections > Private Network,
 # meshnet/), which the launcher runs only once a player signed in
 BR2_PACKAGE_ZYPER_MESHNET=y
@@ -162,6 +168,11 @@ BR2_PACKAGE_ZYPER_TAILSCALE=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
 BR2_PACKAGE_AIC8800=y
+# An iPhone's internet over the USB cable: usbmuxd, which the iPhone has to
+# trust before its Personal Hotspot answers the kernel's ipheth
+# (package/usbmuxd). The launcher runs it only for an iPhone the player asked
+# to go online through
+BR2_PACKAGE_USBMUXD=y
 # curl, which ZyperOS's online features run (src/net.c: scraping,
 # RetroAchievements), over OpenSSL; ZyperOS brings its own CA bundle
 BR2_PACKAGE_LIBCURL=y

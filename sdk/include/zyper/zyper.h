@@ -887,6 +887,61 @@ ZY_PUBLIC bool zy_card_bios_optional(zy_app *app, const char *name);
  * a handheld they are the last the system said. */
 ZY_PUBLIC bool zy_card_progress(zy_app *app, unsigned id, unsigned long long *done, unsigned long long *total);
 
+/* ---- This is there now ----
+ *
+ * The system knows a thing on a card by its path: a song's line in a
+ * playlist or in the favorites, its plays, an album's picture, how far a
+ * book or a video was played. An app that moves or renames a file or a
+ * folder says so, and those follow it. An app that moves things and does
+ * not say so leaves each of them naming a place that is empty.
+ *
+ * A game is not one of them. Its saves, its states, its favorite and its
+ * time played go by its file's name, and they stay behind when an app
+ * renames the file. Rename in the game's details, in the launcher (X on
+ * the game), takes them all along.
+ *
+ * Say each move RIGHT AFTER IT IS MADE, with the place the thing was at and
+ * the place it is at now, each a path the app has under zy_dir(app,
+ * ZY_DIR_CARD) or ZY_DIR_CARD2; a move from one card to the other is one
+ * pair. A folder is one pair for all that is in it. A chain and a swap are
+ * said as they are made, a move a pair: the system folds them.
+ *
+ * True means TAKEN, not true: the call does not wait, and there is no
+ * event. The system proves the whole list once, after the app has ended:
+ * a pair whose new place is not there then (or is a file where a folder
+ * was said, or is reached through a link), or whose old place still has
+ * something that no other pair of the list put there, is left out, and
+ * the rest follows. Where the system already keeps something for the new
+ * place, that stays; what it kept for the old one stays there too.
+ * Nothing of the player's is written over, and nothing is deleted.
+ *
+ * False, with zy_error saying why, and nothing said: the app is not
+ * allowed the card; a path is not a place of a card that an app writes
+ * (one of the system's folders, a hidden name, a step back; at a card's
+ * top itself, a name that zy_card_own says is ZyperOS's); nothing is at the
+ * new place. An app does nothing about these: they are faults of the call,
+ * for the one who writes the app.
+ *
+ * False also where the system did not take a move that was made (its pipe
+ * stayed full for two seconds), and where both places are ones an app
+ * writes, something is at the new one, and the system cannot follow one of
+ * them (a move into or out of a hidden folder such as Music/.trash, a
+ * name it does not take, a path of more than 511 bytes under its card). Do not say that move again, and go on: the
+ * library tells the system that a move is missing. A list of moves that
+ * lacks one says nothing true of the others, so the system then follows
+ * NONE of this run's moves; the files themselves are as the app left them.
+ * The same where an app says more than 4096 moves in one run, and where
+ * it moves a thing and does not say so: say every move, or the marks stay
+ * behind for all. And where the power goes while the app runs, none of
+ * that run's moves are followed: only marks are lost by it, no file.
+ * On a computer there is no system to tell: the call judges the two paths
+ * the same way and says so. */
+
+/* One move that was made: `from` is where the file or the folder was, `to`
+ * where it is now. True: the system took it, to follow once the app has
+ * ended. False: not said, and zy_error says why (above). */
+ZY_PUBLIC bool zy_moved(zy_app *app, const char *from, const char *to);
+
 /* ---- Sent to another handheld ----
  *
  * For an app the player allowed the card. The app names files and folders
@@ -1031,7 +1086,7 @@ typedef struct {
 ZY_PUBLIC const zy_theme *zy_theme_of(zy_app *app);
 
 /* The player's language as the system names it: "en", "es", "pt-BR", "fr",
- * "de", "it", "vi", "zh-Hans", "ja", "ko". "en" where nothing says. */
+ * "de", "it", "vi", "zh-Hans", "ja", "ko", "ru". "en" where nothing says. */
 ZY_PUBLIC const char *zy_lang(zy_app *app);
 
 /* The app's own words in the player's language. The pack carries a file a
@@ -1052,7 +1107,7 @@ ZY_PUBLIC const char *zy_tr(zy_app *app, const char *key);
  * The system's typeface, Lexend, in the sizes the system writes in
  * (<zyper/tokens.h>'s ZY_TYPE_*): the title's and the game title's are
  * SemiBold and the rest Regular. Nothing on a handheld's screen is written smaller than chrome. A
- * line in Chinese, Japanese or Korean is drawn in the system's faces for
+ * line in Chinese, Japanese, Korean or Cyrillic is drawn in the system's faces for
  * them; a character no face has is left out, never drawn as a box. */
 typedef enum {
 	ZY_TEXT_TITLE,     /* 60 units: a screen's title, the name under the cursor */
@@ -1506,7 +1561,7 @@ enum {
  * or slanted, and an app that has the cut opens that file with no style.
  *
  * A character the face lacks is drawn in the system's faces where they have
- * it (Lexend, and its cuts for Chinese, Japanese and Korean), on the same
+ * it (Lexend, and its faces for Chinese, Japanese, Korean and Cyrillic), on the same
  * baseline; one no face has is left out. A size over 400 pixels an em is
  * opened at 400. NULL where it cannot (zy_error): no such file, not a font,
  * an app with ZY_OWN_GL. */

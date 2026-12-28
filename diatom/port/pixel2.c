@@ -134,6 +134,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../../src/outmode.h"   /* the mode a display is driven at, the launcher's rule too */
 #include "diatom_port.h"
 #include "ladder.h"
 #include "canvasfit.h"
@@ -147,6 +148,7 @@
 #include "port_power.h"
 #include "rumble_evdev.h"
 #include "speakerquiet.h"
+#include "bar_theme.h"
 #include "themefile.h"
 #include "usbpad.h"
 #include "xrunburst.h"
@@ -654,7 +656,7 @@ static void osd_show(int kind, int level, int max)
 	 * the render thread is never kept waiting on the filesystem, and again
 	 * on every press, so a change while the bar is up shows on the next one. */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 
 	pthread_mutex_lock(&g_mx);
 	if (theme != g_osd_theme || memcmp(&colors.ground, &g_osd_colors.ground,
@@ -754,7 +756,7 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -780,7 +782,7 @@ void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
 	(void)mark;   /* MENU's three lines whatever the key (osdbar.h) */
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	int theme = on ? bar_theme(&colors) : 0;
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -800,7 +802,7 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 {
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	int theme = on ? bar_theme(&colors) : 0;
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -2158,8 +2160,10 @@ void diatom_port_power_invalidate(void) { diatom_power_forget(&g_power_memo); }
 /* ---------- lifecycle ------------------------------------------------------- */
 
 /* The connected connector, the CRTC driving it and its mode. The panel is the
- * only output; its preferred mode is its only mode (480x640, read with
- * modetest 2026-10-01). */
+ * only output on the Pixel 2; its preferred mode is its only mode (480x640,
+ * read with modetest 2026-10-01). On the RG35XX SP a TV on the HDMI port is
+ * the only connected one instead, the panel forced off
+ * (src/device/rg35xxsp_hdmi.h), and its mode is picked from many. */
 static bool kms_find(void)
 {
 	drmModeRes *res = drmModeGetResources(g_drm_fd);
@@ -2176,9 +2180,20 @@ static bool kms_find(void)
 	if (!conn) { drmModeFreeResources(res); return false; }
 
 	g_connector_id = conn->connector_id;
-	g_mode = conn->modes[0];
-	for (i = 0; i < conn->count_modes; i++)
-		if (conn->modes[i].type & DRM_MODE_TYPE_PREFERRED) { g_mode = conn->modes[i]; break; }
+	/* A panel's preferred mode, a TV's by src/outmode.h's rule, which the
+	 * launcher's SDL follows too, so a handover between them is no modeset */
+	{
+		outmode m[64];
+		const int n = conn->count_modes < 64 ? conn->count_modes : 64;
+
+		for (i = 0; i < n; i++)
+			m[i] = (outmode){ conn->modes[i].hdisplay, conn->modes[i].vdisplay,
+			                  (int)conn->modes[i].vrefresh,
+			                  (conn->modes[i].type & DRM_MODE_TYPE_PREFERRED) != 0,
+			                  (conn->modes[i].flags & DRM_MODE_FLAG_INTERLACE) != 0 };
+		g_mode = conn->modes[outmode_drive(m, n,
+		                                   conn->connector_type == DRM_MODE_CONNECTOR_HDMIA)];
+	}
 
 	enc = drmModeGetEncoder(g_drm_fd, conn->encoder_id ? conn->encoder_id : conn->encoders[0]);
 	if (enc) {

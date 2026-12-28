@@ -137,6 +137,10 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * nothing is lost */
 	[CQ_PHONE_NET] = { "phone-net", S_XFER_PHONE_NET_HEADING, S_XFER_PHONE_NET_ASK, NONE,
 	                   CANCEL, S_XFER_PHONE_NET_YES, 0 },
+	/* The same for an iPhone, whose network comes only after it trusts the
+	 * handheld: the question says what to do on it (DESIGN.md 11.36) */
+	[CQ_IPHONE_NET] = { "iphone-net", S_XFER_PHONE_NET_HEADING, S_XFER_IPHONE_NET_ASK, NONE,
+	                    CANCEL, S_XFER_PHONE_NET_YES, 0 },
 	/* A second card not seen yet, in its slot (DESIGN.md "A second card",
 	 * my pick in the second card lab, 2026-12-10): its size, its format and
 	 * its games, and whether they join the shelves. Nothing is lost by
@@ -181,6 +185,18 @@ static const cq_def CQ[CQ_COUNT] = {
 	                   S_REPORT_TEST_NOT_YET, S_REPORT_SEND, CQ_START_RIGHT },
 	[CQ_TEST_DONE_OFF] = { "test-done-off", S_REPORT_TEST_DONE_HEADING, S_REPORT_TEST_OFFLINE, NONE,
 	                       S_REPORT_TEST_NOT_YET, S_REPORT_TEST_SEND_WITHOUT, CQ_START_RIGHT },
+	/* A Board Test's (src/boardtest_screen.h; the board tests lab,
+	 * 2026-12-22). Stopped, it puts everything back, so nothing is lost;
+	 * the cursor starts on Go On, so an A by habit stops nothing. Answers
+	 * nobody has decided about are asked about once, in Your Answers' own
+	 * words: Don't Keep, which is B's and gives them up, and Keep, what is
+	 * wanted, the cursor on it */
+	[CQ_BT_STOP] = { "boardtest-stop", S_BOARDTEST_STOP_HEADING, S_BOARDTEST_STOP_ASK, NONE,
+	                 S_BOARDTEST_GO_ON, S_KEYHINT_STOP, 0 },
+	[CQ_BT_EARLY] = { "boardtest-early", S_BOARDTEST_EARLY_HEADING, S_BOARDTEST_EARLY_ASK, NONE,
+	                  S_BOARDTEST_DONT_KEEP, S_BOARDTEST_KEEP, CQ_START_RIGHT },
+	[CQ_BT_DONE] = { "boardtest-done", S_BOARDTEST_ANSWERS, S_BOARDTEST_DONE_ASK, NONE,
+	                 S_BOARDTEST_DONT_KEEP, S_BOARDTEST_KEEP, CQ_START_RIGHT },
 	/* Flash Drive takes the card, and ZyperOS with it, so Developer Mode's
 	 * SSH on the cable stops until the computer ejects it (DESIGN.md 11.18;
 	 * my pick in the USB SSH lab, 2026-12-19: a question first) */
@@ -241,6 +257,7 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_WHY_MEMORY] = { "why-memory", NONE, S_LAUNCH_WHY_MEMORY, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
 	[CQ_WHY_PORTMASTER] = { "why-portmaster", NONE, S_LAUNCH_WHY_PORTMASTER, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
 	[CQ_WHY_FILES] = { "why-files", NONE, S_LAUNCH_WHY_FILES, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
+	[CQ_WHY_ROOM] = { "why-room", NONE, S_PORTSAVE_FULL, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
 	[CQ_WHY_LIBRARY] = { "why-library", NONE, S_LAUNCH_WHY_LIBRARY, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_OLD_SYSTEM] = { "why-old-system", NONE, S_LAUNCH_WHY_OLD_SYSTEM, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_OLD_PORT] = { "why-old-port", NONE, S_LAUNCH_WHY_OLD_PORT, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
@@ -248,6 +265,15 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_WHY_BAD_RUNTIME] = { "why-bad-runtime", NONE, S_LAUNCH_WHY_BAD_RUNTIME, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_PROGRAM] = { "why-program", NONE, S_LAUNCH_WHY_PROGRAM, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_CRASH] = { "why-crash", NONE, S_LAUNCH_WHY_CRASH, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
+	/* POWER's own way off, which saves a game that runs: nothing is lost. A
+	 * program of its own (a port) ends as POWER ends it, with no question. */
+	[CQ_POWER_OFF] = { "power-off", S_POWER_OFF, S_POWER_OFF_ASK, NONE, CANCEL, S_POWER_OFF, 0 },
+	[CQ_WIFI_OFF_XFER] = { "wifi-off-xfer", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_XFER,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_WIFI_OFF_SSH] = { "wifi-off-ssh", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SSH,
+	                      CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_WIFI_OFF_SHARE] = { "wifi-off-share", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SHARE,
+	                        CANCEL, S_KEYHINT_TURN_OFF, 0 },
 };
 
 const cq_def *cq_of(cq_id q)

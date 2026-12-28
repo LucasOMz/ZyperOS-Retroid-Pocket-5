@@ -550,6 +550,16 @@ int syncconfl_game_versions(const syncconfl_game *g, const syncconfl_session *s,
 		if (k < n) continue;
 		out[n++] = all[i];
 	}
+	/* No save under the game's own name, only copies: one of them is among
+	 * those shown, also when one handheld has both the state and the save */
+	if (n && max > 1 && nsv > 0 && nsv == cs) {
+		for (k = 0; k < n && !out[k].save[0]; k++) { }
+		for (i = 0; k == n && i < nall; i++)
+			if (all[i].save[0]) {
+				out[n < max ? n++ : n - 1] = all[i];
+				break;
+			}
+	}
 	free(used);
 	free(all);
 	free(sv);

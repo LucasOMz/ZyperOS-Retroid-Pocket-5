@@ -45,6 +45,7 @@
 #include "../src/library.h"
 #include "../src/stats.h"
 #include "../src/syncconfl.h"
+#include "../src/synchold.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -1964,6 +1965,31 @@ static void with_sync_on(void)
 		sweep("Fir");
 	}
 
+	printf("a file Sync holds, or waits for:\n");
+	for (int k = 0; k < 8; k++) {
+		const char *const in = k & 4 ? "shared/.zyperos" : "Saves/Game Boy";
+		const char *const rel = k & 4 ? k & 1 ? "Game Boy/Hop Two.gb.1.state" : "Game Boy/Hop.gb.1.state" : k & 1 ? "Hop Two.srm" : "Hop.srm";
+		char dir[1200];
+
+		game("Hop");
+		snprintf(dir, sizeof dir, "%s/%s", root, in);
+		CHECK(synchold_save(dir, synchold_add(strdup(""), rel, k & 2)));
+		CHECK(!rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && why == (k & 1 ? GR_TAKEN : GR_WAITS) && whole("Hop", "Hop"));
+		CHECK(!there(GBS "Hop Two.srm"));
+		/* With Sync off nothing waits */
+		if (!(k & 1)) {
+			g_sync = 0;
+			CHECK(rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && !done.failed && whole("Hop Two", "Hop"));
+			g_sync = GD_SYNC_SAVES | GD_SYNC_STATES | GD_SYNC_CHEATS;
+			sweep("Hop");
+			game("Hop");
+		}
+		snprintf(dir, sizeof dir, "%s/.stignore", in);
+		unlink_rel(dir);
+		CHECK(rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && !done.failed);
+		sweep("Hop");
+	}
+
 	printf("no save, or half of one, pushes a good one away:\n");
 	/* the power cut off its save: Diatom has it beside it, or not at all */
 	for (int k = 0; k < 4; k++) {
@@ -2375,12 +2401,12 @@ int main(int argc, char **argv)
 		CHECK(!gr_name_ok("bad \xc3", o, sizeof o));
 		CHECK(gr_renames("mgba", "Tetris (World).gb", 0) && !gr_renames("fbneo", "mslug.zip", 0) &&
 		      !gr_renames("mame2003_plus", "galaga.zip", 0) && !gr_renames("port", "Celeste.sh", 0) &&
-		      !gr_renames("flycast2021", "ikaruga.zip", 0) && gr_renames("flycast2021", "Crazy Taxi.chd", 0) &&
+		      !gr_renames("flycast27", "ikaruga.zip", 0) && gr_renames("flycast27", "Crazy Taxi.chd", 0) &&
 		      !gr_renames("mgba", "neogeo.zip", 0));
 		/* Past the folders of games it is kept in */
 		CHECK(gr_renames("mgba", "Rom Hacks/Pokemon Brown.gb", 9) &&
-		      !gr_renames("flycast2021", "NAOMI/ikaruga.zip", 5) &&
-		      gr_renames("flycast2021", "Crazy Taxi/ct.zip", 0) &&
+		      !gr_renames("flycast27", "NAOMI/ikaruga.zip", 5) &&
+		      gr_renames("flycast27", "Crazy Taxi/ct.zip", 0) &&
 		      !gr_renames("mgba", "BIOS/neogeo.zip", 4) &&
 		      !gr_renames("mgba", "../x.gb", 2) && !gr_renames("mgba", "a//x.gb", 2) &&
 		      !gr_renames("mgba", "x.gb", 4) && !gr_renames("mgba", "Rom Hacks", 9));
@@ -2605,10 +2631,10 @@ int main(int argc, char **argv)
 
 		/* The rule: which games rename their file, which only the name */
 		CHECK(gr_shown_only("fbneo", "mslug.zip", 0) && gr_shown_only("mame2003_plus", "galaga.zip", 0) &&
-		      gr_shown_only("port", "Celeste.sh", 0) && gr_shown_only("flycast2021", "ikaruga.zip", 0) &&
-		      gr_shown_only("flycast2021", "NAOMI/ikaruga.zip", 5) && gr_shown_only("mgba", "neogeo.zip", 0));
-		CHECK(!gr_shown_only("mgba", "Tetris (World).gb", 0) && !gr_shown_only("flycast2021", "Crazy Taxi.chd", 0) &&
-		      !gr_shown_only("flycast2021", "Crazy Taxi/ct.zip", 0) && !gr_shown_only("pcsx_rearmed", "Crash (USA).cue", 0));
+		      gr_shown_only("port", "Celeste.sh", 0) && gr_shown_only("flycast27", "ikaruga.zip", 0) &&
+		      gr_shown_only("flycast27", "NAOMI/ikaruga.zip", 5) && gr_shown_only("mgba", "neogeo.zip", 0));
+		CHECK(!gr_shown_only("mgba", "Tetris (World).gb", 0) && !gr_shown_only("flycast27", "Crazy Taxi.chd", 0) &&
+		      !gr_shown_only("flycast27", "Crazy Taxi/ct.zip", 0) && !gr_shown_only("pcsx_rearmed", "Crash (USA).cue", 0));
 		for (k = 0; k < 2; k++) {        /* every game is one or the other */
 			const char *f = k ? "galaga.zip" : "Tetris (World).gb", *c = k ? "mame" : "mgba";
 

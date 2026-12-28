@@ -20,4 +20,4 @@ TWOSAVES_CHECK_SRC := src/syncolder.c src/syncconfl.c src/atomic.c src/resumesav
 
 build-native/twosaves-check: tools/twosaves-check.c tools/twosaves-steps.h $(TWOSAVES_CHECK_SRC) src/syncolder.h src/syncconfl.h src/safemove.h src/leftover.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -include tools/twosaves-steps.h -o $@ tools/twosaves-check.c $(TWOSAVES_CHECK_SRC)
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -include tools/twosaves-steps.h -o $@ tools/twosaves-check.c $(TWOSAVES_CHECK_SRC)

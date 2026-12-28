@@ -570,13 +570,16 @@ bool syncolder_move(const char *dir, const char *name, const char *vdir, const c
 
 /* What a part of `name` is called. Diatom's own files: as Diatom calls it,
  * which a game's start takes when the save has no name (diatom/src/save.c).
- * Another core's: as Sync's folders leave out in each of them */
-static const char *part_end(const char *name)
+ * With no file under the name from the start (`fresh`) none is to be taken
+ * so: a part the power cut can have the whole length, and what it is copied
+ * from is still there. That and another core's: as Sync's folders leave out in
+ * each of them */
+static const char *part_end(const char *name, bool fresh)
 {
 	static const char *const OURS[] = { ".srm", ".rtc", ".state", ".bmp" };
 	size_t i;
 
-	for (i = 0; i < sizeof OURS / sizeof *OURS; i++)
+	for (i = 0; !fresh && i < sizeof OURS / sizeof *OURS; i++)
 		if (!strcasecmp(ending(name), OURS[i])) return ".tmp";
 	return ".zyperos-new";
 }
@@ -615,7 +618,7 @@ bool syncolder_over(const char *fdir, const char *from, const char *dir, const c
 
 	put->fd = -1;
 	if (fd >= 0 && d >= 0 && also_open(also, &v) &&
-	    snprintf(part, sizeof part, "%s%s", name, part_end(name)) < (int)sizeof part &&
+	    snprintf(part, sizeof part, "%s%s", name, part_end(name, was->fd < 0)) < (int)sizeof part &&
 	    (in = plain_open(fd, from, &st)) >= 0 && pass(in, -1, &is) && part_free(d, part, name, v, &is)) {
 		const struct timespec t = MTIME(&st);
 

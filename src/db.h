@@ -38,8 +38,12 @@ typedef enum { DB_DEVICE, DB_LIBRARY } db_scope;
  * deleted database therefore comes back as a fresh one with shipped defaults
  * rather than as a failure - there is no .db in the payload to drift from
  * this code - and so does one SQLite cannot read (not a database, or damaged
- * in its header or schema), which is set aside as PATH.broken first. NULL if
- * it cannot be opened. */
+ * in its header or schema), which is set aside as PATH.broken first. On a card
+ * with no room, or one that takes no write, what is there is read all the same
+ * and a setting that can't be written is a false from its setter. NULL if it
+ * cannot be opened: what is kept elsewhere from the settings (the next start's
+ * theme, language and light) must then stay as it is, as the defaults are not
+ * the player's. */
 db *db_open(const char *path, db_scope scope);
 void db_close(db *d);
 
@@ -65,6 +69,11 @@ bool db_set_int(db *d, const char *key, int val);
 /* A row's mark (DB_LEFT_ROW) goes with it, in one step: a row of that name that
  * comes later is another's */
 bool db_del(db *d, const char *key);
+/* A setting was not kept as the card has no room: true once, and then not
+ * before a setting was kept with room on the card again. `player` false, before
+ * anybody pressed anything: one of the start's own is forgotten, so the one
+ * time is left for what the player changes. Any thread's writes, asked by one. */
+bool db_full_said(bool player);
 /* Before a row's key: a rename on this device left that row there, for the
  * others' game of that name (src/gamern.c). Of no group, so it is told to
  * no other device */
@@ -73,6 +82,10 @@ bool db_del(db *d, const char *key);
  * opened (sqlite3_total_changes): check-hover-sweep's proof that a list's
  * cursor wrote nothing. 0 for none. */
 long db_changes(db *d);
+/* Every page this connection has looked at since it opened, in memory or on
+ * the card: check-stats' and check-mp4keys' proof that a start's question
+ * does not go through the whole table. 0 for none. */
+long db_looks(db *d);
 
 /* Every key under a prefix, in key order, until the callback returns false.
  *
@@ -86,12 +99,24 @@ long db_changes(db *d);
  * another row, so there is nothing to preserve. */
 typedef bool (*db_each_fn)(const char *key, const char *value, void *ctx);
 void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx);
-/* Every key matching SQLite's GLOB `glob` (case kept; *, ? and [...] its
- * wildcards), in key order, as db_each_prefix: for a walk no prefix names,
- * a setting keyed by a shelf's tag whatever came before it */
-void db_each_glob(db *d, const char *glob, db_each_fn fn, void *ctx);
-/* Whether any key matches: the keys alone are read, never a value */
+/* Every key under a prefix, the last one first, without the values: from the
+ * primary key's index alone, for a walk that wants the newest and stops. */
+void db_each_key_down(db *d, const char *prefix, bool (*fn)(const char *key, void *ctx), void *ctx);
+/* Every key whose second part begins with `second`, whatever the first is
+ * (a setting keyed by a shelf's tag: sort.MUSE, fav.MUSE<tab><file>), in key
+ * order, as db_each_prefix. The second part begins after the key's first
+ * dot. It steps from one first part to the next, a dozen on a card, and
+ * reads none of the rows between: a start asks this of both databases. */
+void db_each_second(db *d, const char *second, db_each_fn fn, void *ctx);
+/* Every play session whose value ends in a tab and "open" (stats.h), in key
+ * order, as db_each_prefix: from an index of those alone. */
+void db_each_open_session(db *d, db_each_fn fn, void *ctx);
+/* Whether any key matches SQLite's GLOB `glob` (case kept; *, ? and [...] its
+ * wildcards): the keys alone are read, never a value */
 bool db_any_glob(db *d, const char *glob);
+/* Whether the settings are in memory still, as a start has them until its
+ * first write: a question of all the keys costs no read of the card then */
+bool db_in_memory(const db *d);
 
 /* --- what a scrape knows about one game -----------------------------------
  * A TABLE, not more settings rows. The settings namespace above is key/value

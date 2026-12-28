@@ -62,6 +62,9 @@ typedef struct {
 	 * battery, each go as it comes where it reaches them (toast_aside). */
 	int          toast_x0, toast_x1;
 	float        toast_k;
+	/* Not the launcher's corner but a drawing of its own into a picture,
+	 * with `still`: the corner's glide is left as it was */
+	bool         apart;
 } topbar;
 
 /* Where it drew, for the screens that place a line in its row

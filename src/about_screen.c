@@ -7,7 +7,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "devmode.h"
-#include "usbport.h"
+#include "devmode_screen.h"
 #include "hotpanel.h"   /* hotpanel_code: the QR codes on the last page */
 #include "private.h"
 #include "lastboot.h"
@@ -348,7 +348,7 @@ void about_screen(app *a)
 		if (a->in.quit_requested) { a->running = false; return; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
 		if (menu_leaving(a)) done = true;
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		/* The first page's hint, while Last Restart shows: A opens Report a
 		 * Bug, and B there comes back here */
 		if (page == 0 && v.report && a->in.pressed[IN_ACCEPT]) {
@@ -386,8 +386,7 @@ void about_screen(app *a)
 			devmode_set(db_dev(), on);
 			/* off: the port kept for SSH over USB let go, its SSH ends at
 			 * the next look (dev_ssh_tick) */
-			if (!on) usbport_keep(false);
-			usblink_release_dev(on);
+			dev_usb_apply();
 			fprintf(stderr, "devmode: %s\n", on ? "on" : "off");
 			uisound_play(DS_SOUND_ACCEPT);
 			timed_message(a, T(S_SYSMENU_DEVELOPER), said, on ? 2 : 1, 0, MENU_ZYPEROS);
@@ -475,7 +474,7 @@ void controls_screen(app *a)
 		if (menu_leaving(a)) done = true;
 		/* SELECT opens MP4 here as it does on every other menu screen -
 		 * which is one of the things this page exists to tell you. */
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 
 		if (in_repeat(&a->in, IN_RIGHT)) {
 			step_sound(a, IN_RIGHT, page, (page + 1) % CTL_PAGES);

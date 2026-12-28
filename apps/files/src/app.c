@@ -791,6 +791,8 @@ static bool content_steps(files *f, job *j)
 			if (from_bios) bios_name(&c->from, e->name, listed, sizeof listed);
 			if (!job_add(j, plan, from_bios ? listed : e->name, c->from.card)) goto no;
 			j->step[j->nsteps - 1].gone_bios = from_bios;
+			/* A BIOS file is the system's own: nothing is kept by its path */
+			if (j->move && !from_bios && !job_moves(j, src, "", false)) goto no;
 			if (!i) snprintf(j->land, sizeof j->land, "%s", e->name);
 			continue;
 		}
@@ -828,6 +830,7 @@ static bool content_steps(files *f, job *j)
 			fop_free(plan);
 			goto no;
 		}
+		if (j->move && !job_moves(j, src, into, !merge)) goto no;
 		if (!i) snprintf(j->land, sizeof j->land, "%s", name);
 	}
 	free(made);
@@ -1838,6 +1841,66 @@ static void ask_details(files *f)
 	if (sound != ZY_SOUND_ACCEPT && sound != (zy_sound_id)-1) files_sound(f, sound);
 }
 
+/* ---- What was moved, said to the system ----
+ *
+ * The system knows a song, a book and a video by its path: a playlist's
+ * line, how far it was played. So each thing Files moved or renamed is said
+ * to it (zy_moved), once it is done and by this thread, which is the
+ * library's. What failed is not said. The system follows them all once Files
+ * has ended. */
+
+/* Whether `path` is one the system never shows: a hidden name on its way
+ * under its card */
+static bool hidden_place(files *f, const char *path)
+{
+	static const zy_dir_id CARDS[] = { ZY_DIR_CARD, ZY_DIR_CARD2 };
+
+	for (int i = 0; i < 2; i++) {
+		const char *top = zy_dir(f->app, CARDS[i]);
+		const size_t n = top ? strlen(top) : 0;
+
+		if (n && !strncmp(path, top, n) && path[n] == '/') return strstr(path + n, "/.") != NULL;
+	}
+	return false;
+}
+
+static void say_moved(files *f, const char *from, const char *to)
+{
+	/* From one hidden place to another (the .DS_Store of a folder that went
+	 * into another one): nothing is kept by such a path. The system takes no
+	 * hidden name, and one said to it voids what is said of the others. */
+	if (hidden_place(f, from) && hidden_place(f, to)) return;
+	/* False is no fault to tell the player of: a place whose files the
+	 * system keeps nothing by (Bios), or a mark that stays behind */
+	(void)zy_moved(f->app, from, to);
+}
+
+/* The moves of a step that has ended, well or not. `removed`: the system
+ * took away what it left at its place. */
+static void say_moves(files *f, const step *s, bool removed)
+{
+	const fop_moved *all;
+	const int n = fop_moves(s->plan, &all);
+
+	/* A folder at a card's top, or into one, that went whole: one move */
+	if (s->was && removed && *s->now && s->into_new) {
+		size_t a = strlen(s->was), b = strlen(s->now);
+		bool same = true;
+
+		for (int i = 0; i < n && same; i++) same = !strcmp(all[i].from + a, all[i].to + b);
+		if (same) {
+			say_moved(f, s->was, s->now);
+			return;
+		}
+	}
+	/* A loose file that was copied away and then removed */
+	if (s->was && !*s->now) {
+		if (removed && s->landed[0]) say_moved(f, s->was, s->landed);
+		return;
+	}
+	for (int i = 0; i < n; i++) say_moved(f, all[i].from, all[i].to);
+}
+
 /* ---- A job's end ---- */
 
 
@@ -1848,7 +1911,7 @@ static void job_end(files *f)
 	const char *landed;
 	char words[256], name[64], done[16], all[16], tail[160], keep[NAME_ROOM];
 	fop_progress went;
-	int whole;
+	int whole, said = 0;
 
 	job_join(j);
 	job_progress(j, &went);
@@ -1863,7 +1926,11 @@ static void job_end(files *f)
 		const card_err gone = !s->gone ? CARD_OK : s->gone_bios ? cards_bios_remove(f, s->gone) :
 		                      s->gone_card >= 0 ? cards_top_remove(f, s->gone_card, s->gone) :
 		                      job_remove_empty(s->gone) ? CARD_OK : CARD_FAILED;
+		struct stat still;
 
+		/* An emptied folder that something is left in answers well too */
+		if (j->kind == JOB_MOVE) say_moves(f, s, gone == CARD_OK && s->was && lstat(s->was, &still) != 0);
+		said = i + 1;
 		if (gone == CARD_OK || gone == CARD_NOT_EMPTY) continue;
 		/* Told to leave: what is left is an emptied folder, or a file
 		 * that was copied, and nothing is said */
@@ -1872,6 +1939,9 @@ static void job_end(files *f)
 		res.err = FOP_E_IO;
 		whole = i;
 	}
+	/* The step that did not end well, and those behind one whose original
+	 * could not be removed: what of them is done all the same */
+	for (; j->kind == JOB_MOVE && said < j->nsteps; said++) say_moves(f, &j->step[said], false);
 	if (j->nsteps && (j->nsteps > 1 || j->step[0].gone || j->content)) res.items_done = whole;
 	/* A folder made at a card's top for an unpack that did not get there */
 	if (j->made[0] && res.state != FOP_DONE) cards_top_remove(f, j->made_card, j->made);
@@ -2265,6 +2335,13 @@ static void ask_typed(files *f)
 		/* What the look at Done could not know */
 		files_fail(f, action, cerr != CARD_OK ? card_words(f, cerr) : err_words(f, err, 0));
 		return;
+	}
+	if (what == M_RENAME && strcmp(name, old)) {
+		char from[PATH_ROOM], to[PATH_ROOM];
+
+		if (snprintf(from, sizeof from, "%s/%s", dir, old) < (int)sizeof from &&
+		    snprintf(to, sizeof to, "%s/%s", dir, name) < (int)sizeof to)
+			say_moved(f, from, to);
 	}
 	to_list(f);
 	files_list(f, name);

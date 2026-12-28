@@ -114,6 +114,11 @@ bool clock_saver_step(unsigned now)
 	return !g_drawn || now - g_drawn >= clockscene_frame_ms(&g_is);
 }
 
+unsigned clock_saver_next(unsigned now)
+{
+	return clock_saver_step(now) ? now : g_drawn + clockscene_frame_ms(&g_is);
+}
+
 /* "Tuesday, December 22", and before it AM or PM where the clock has twelve
  * hours, since the digits do not say */
 static void day_words(const struct tm *tm, char *out, size_t n)

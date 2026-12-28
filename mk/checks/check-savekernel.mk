@@ -8,7 +8,8 @@ CHECKS += check-savekernel
 #| config says no; the time namespace too, but on the A133, whose Linux 4.9 has none; no `USER_NS`;
 #| and an A133 kernel, older than Linux 4.14, has that version's fix for a program that dies at its
 #| first signal after a load (`vdso_mremap`). The RK3326's config with these off fails, and so do the
-#| A133's kernels before 0070, 0016 and 0071
+#| A133's kernels before 0070, 0016 and 0071. An image that saves programs has the clock
+#| library (`package/zyperos-oneclock`) where its kernel has no time namespace, and only there
 
 check-savekernel:
 	@sh tools/savekernel-check.sh

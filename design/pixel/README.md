@@ -41,6 +41,7 @@ Zyper's own, from `design/tools/zyperdef.py`, so the things beside him match him
 | `things/` | colored things: a laptop, the five steps of a Board item, an arrow, Album's own albums (`album-*`); a handheld, a phone and a TV | `design/tools/board-art.py` scenes; the launcher's `src/pixelart.h` (`make design`), the last three on its Share Screen |
 | `color/` | the full-color drawings of a toast and of Quick Settings: 20 x 20 cells, a slider's mark 16 x 16, a toast's sign (`s-`) 9 x 9, each with its own dark outline drawn in the file. `-2`, `-3` are a drawing's next frames; `wifi-0` to `-3`, `speaker-0` to `-7` and `sun-0` to `-5` its levels, `-off` and `-boost` past their ends. `switch-` is a tile's switch, 15 x 9: on, on under the cursor, off (under the cursor too), and off in dark | the launcher |
 | `pad/` | the Player 2 page's controller: the d-pad, its held arms and their light, B and A, SELECT and START, the wells, the bar's switch and dot, in two sets (beard, ink). Written by `design/tools/genpad.py`, never by hand | the play page's canvas, from `res/web/play/art.js` |
+| `marks/` | the marks of the controls, one color on 16 cells: Wi-Fi, Bluetooth, the sun, the speaker, Night Mode, Rumble, LED Lights, Lock, Record Screen... and five on 8 cells (`small-*`) | the level pill, through `src/osdbar_marks.h`, and the Quick Settings sheet, through `src/quick_marks.h`; of the five small ones only `small-check` is drawn |
 | `ranks/` | the pack's ranks, in color | `design/tools/board-art.py` marks |
 | `asks/` | what an app asks for, in color: rumble, the LEDs, the internet, the whole card, a card folder | the launcher's `ds_pixel_draw` |
 | `store/` | the store's states, in color: the world, the world with its color gone, a handheld with an arrow up, a sheet torn in two, a shop with its shutter down, a box standing empty, an app's plate behind a lock, the shop open | the launcher's `ds_pixel_stand` beside Zyper, and `ds_pixel_draw` on an app's page |
@@ -60,6 +61,22 @@ Zyper himself is not here. His head is a shape that the launcher poses (the
 tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, and
 `design/tools/genzyper.py` draws him for every place (`res/web/zyper*.svg`,
 `src/zypermark.h`). The tools here read his head from `res/web/zyper.svg`.
+
+## The marks of the controls
+
+`marks/` holds one mark for each control, on a grid of 16 cells, in one color
+(`X`, and `x` for the shaded tone). A cell is whole pixels of the screen: 2
+at 640 x 480 and 3 at 1024 x 768, so a mark is 48 units of the layout.
+
+A mark that shows a level or a strength is one file a step, each a whole
+drawing, so a program draws the step and joins nothing: `sun-0` to `sun-2`
+and `speaker-0` to `speaker-2` grow with the level as the level pill's mark
+does, and `wifi-1` to `wifi-3` are the signal and the steps while Wi-Fi
+connects. A mark with no number is the full one (`wifi-3`).
+
+The switch and its state are not in the sprite. What is on stands on a
+solid square in the accent, what is off on an empty one; the mark keeps its
+cells.
 
 ## Who reads it
 

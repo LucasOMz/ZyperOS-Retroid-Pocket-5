@@ -11,7 +11,8 @@
  * library read again, the second card read, checked, repaired or listed,
  * Storage's walk of a card, File Transfer's copies, MP4's cover fetch, Sync
  * at work (files moving, a scan, a pairing, a start waiting on a save), Immich's
- * backup sending, a recording of the screen or of a game, a Developer Mode SSH session over Wi-Fi) holds Auto Off's clock the way the
+ * backup sending, a recording of the screen or of a game, a
+ * Board Test, a Developer Mode SSH session over Wi-Fi) holds Auto Off's clock the way the
  * charger does: the countdown does not run while the job does, and a whole
  * fresh one starts when it ends. Nobody has to be pressing buttons for a
  * download to be work somebody is waiting for, and a handheld that powers
@@ -93,6 +94,7 @@ typedef struct {
 	bool library;       /* the card read again, "Updating the library" */
 	bool recording;     /* the screen or a game recorded: a cutscene has no press. It ends by
 	                     * itself at a file of 4 GB or a card with no room (src/zyrec) */
+	bool board_test;    /* a Board Test: its steps may ask for no press for minutes */
 	bool in_game;       /* a game runs: the Downloads lanes wait (src/dlq.h) */
 } task_asked;
 

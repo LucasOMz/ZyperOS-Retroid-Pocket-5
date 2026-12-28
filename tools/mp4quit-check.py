@@ -199,8 +199,8 @@ def run(desk, tmp, card, name, paused, by):
             if ok:
                 ok = waited(on_screen('home'), 'the home on the screen')
             if ok:
-                key('select')
-                ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
+                ok = (walk.to_mp4(dsock) and
+                      waited(lambda: drawn('MP4 / Library'), 'SELECT, A on the song: MP4\'s Library drawn'))
             if ok:
                 ok = waited(on_screen('library'), 'MP4\'s Library on the screen')
             if ok:
@@ -263,9 +263,9 @@ def run(desk, tmp, card, name, paused, by):
                     check(clean, f'{how}: the home\'s header has no MP4 mark and no track, only the clock '
                           f'(shot: {shots["now"]})')
                     check(row is None, f'{how}: the power-off row is gone, nothing to open at a start ({row!r})')
-                    key('select')
-                    check(waited(foot_of('library'), 'SELECT again: MP4\'s Library, as at its first open'),
-                          f'{how}: SELECT opens MP4 afresh on its Library, not on a Now Playing left loaded')
+                    check(walk.to_mp4(dsock) and
+                          waited(foot_of('library'), 'SELECT again: MP4\'s Library, as at its first open'),
+                          f'{how}: SELECT, then A on the song\'s tile, opens MP4 afresh on its Library, not on a Now Playing left loaded')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:

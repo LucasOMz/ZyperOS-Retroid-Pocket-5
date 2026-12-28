@@ -3,6 +3,8 @@
 #include "album_view.h"
 
 #include "album_immich.h"
+#include "farvid.h"
+#include "immichvid.h"
 #include "album_screen.h"
 #include "album_show.h"
 #include "albummend.h"
@@ -21,6 +23,7 @@
 #include "levels.h"
 #include "mp4c.h"
 #include "mp4video.h"
+#include "nowplaying_screen.h"
 #include "panel.h"
 #include "private.h"
 #include "shotname.h"
@@ -80,6 +83,12 @@ typedef struct {
 	 * it has been heard to play, it played to its end; and the last press,
 	 * which the card and the band stay a moment after */
 	bool video, begun, ended, cannot;
+	/* One of the server's (src/immichvid.h): held for want of more of it, or
+	 * let go again and not heard yet; held by the player's own press until it
+	 * is heard to stand still, and whether it was told to; since when it is
+	 * not here to play */
+	bool far, held, go, still, told, away_shot;
+	unsigned wait_at;
 	unsigned press_at;
 	float posed;                  /* a shot's: playing, this far through; 0 for none */
 } viewer;
@@ -159,7 +168,7 @@ static bool is_video(const viewer *v)
 /* Playing now, or asked to */
 static bool video_moves(const viewer *v)
 {
-	return v->posed > 0 || (v->video && !v->ended && !v->cannot && (mp4c_playing() || mp4c_waiting()));
+	return v->posed > 0 || (v->video && !v->ended && !v->cannot && !v->still && (v->held || v->go || mp4c_playing() || mp4c_waiting()));
 }
 
 static void video_play(viewer *v)
@@ -167,7 +176,15 @@ static void video_play(viewer *v)
 	const alb_item *it = album_at(v->st, v->i);
 	char path[320];
 
-	if (it->days > 0) snprintf(path, sizeof path, "%s/%s", ALB_DELETED_DIR, it->path);
+	v->far = v->st->list_imm;
+	v->held = v->go = v->still = v->told = false;
+	v->wait_at = 0;
+	if (v->far) {
+		if (!immvid_open(it->path + strlen(ALB_IMMICH_PATH), path, sizeof path)) {
+			v->video = v->cannot = true;
+			return;
+		}
+	} else if (it->days > 0) snprintf(path, sizeof path, "%s/%s", ALB_DELETED_DIR, it->path);
 	else snprintf(path, sizeof path, "%s", it->path);
 	/* The place MP4 is at is written before its queue makes way */
 	if (!v->video) book_keep(true);
@@ -185,7 +202,27 @@ static void video_stop(viewer *v)
 	v->video = false;
 	mp4c_video_show(false);
 	mp4c_aside_end();
+	/* After the player has its next word: its reads of this one end by that */
+	if (v->far) farvid_close();
+	v->far = v->held = v->go = v->still = v->told = false;
+	v->wait_at = 0;
 	fprintf(stderr, "album: video off\n");
+}
+
+/* It moves, and is to stand still. One of the server's that is not open yet
+ * has nothing to hold: it is off again. Any other is told once, as soon as
+ * it has answered what it was asked before, and nothing else is asked of it
+ * until it stands still. */
+static void video_hold(viewer *v)
+{
+	if (!v->far) mp4c_toggle();
+	else if (mp4c_waiting() && !v->begun) video_stop(v);
+	else {
+		/* Held for want of more, it was told already */
+		v->still = true;
+		v->told = v->held || v->go;
+		v->held = v->go = false;
+	}
 }
 
 /* A, on a recording: plays it, holds it, goes on; from the start once it
@@ -193,7 +230,48 @@ static void video_stop(viewer *v)
 static void video_press(viewer *v)
 {
 	if (!v->video || v->ended || v->cannot) video_play(v);
+	else if (v->still) {
+		/* On again: after the PAUSE, if that is on its way */
+		v->go = v->told;
+		v->still = v->told = false;
+	}
+	else if (video_moves(v)) video_hold(v);
 	else mp4c_toggle();
+}
+
+/* One of the server's: held before what is here ends, since the sound and the
+ * picture would each stop where its own is out, and on again by itself */
+static void far_tick(viewer *v)
+{
+	const mu_now *n = mp4c_now();
+	bool lack;
+
+	if (v->still) {
+		v->wait_at = 0;
+		if (mp4c_waiting()) return;
+		if (n->state != MU_PLAYING) v->still = v->told = false;
+		else if (!v->told) {
+			mp4c_toggle();
+			v->told = true;
+		}
+		return;
+	}
+	lack = farvid_short(n->len > 0 ? n->len : (double)album_at(v->st, v->i)->ms / 1000, v->held);
+
+	if (v->held && !lack) {
+		v->held = false;
+		v->go = true;
+	} else if (!v->held && !v->go && lack && n->state == MU_PLAYING && !mp4c_waiting()) {
+		mp4c_toggle();
+		v->held = true;
+		fprintf(stderr, "album: video waits for the server\n");
+	}
+	if (v->go && n->state == MU_PAUSED && !mp4c_waiting()) {
+		mp4c_toggle();
+		v->go = false;
+	}
+	if (!v->held && !mp4c_waiting()) v->wait_at = 0;
+	else if (!v->wait_at) v->wait_at = anim_now() ? anim_now() : 1;
 }
 
 /* Once a pass: its end, and a file the player could not open */
@@ -202,9 +280,11 @@ static void video_tick(viewer *v)
 	const mu_now *n = mp4c_now();
 
 	if (!v->video || v->ended || v->cannot) return;
+	if (v->far) far_tick(v);
 	if (n->state == MU_PLAYING) v->begun = true;
 	if (mp4c_waiting() || n->state != MU_STOPPED) return;
-	if (v->begun) v->ended = true;
+	/* What was here played, and the server gives no more of it */
+	if (v->begun && !(v->far && farvid_now() == FARVID_NO)) v->ended = true;
 	else v->cannot = true;
 	v->press_at = anim_now();
 	fprintf(stderr, "album: video %s\n", v->ended ? "ended" : "cannot be played");
@@ -381,7 +461,9 @@ static void draw_bars(viewer *v)
 	album_state *st = v->st;
 	SDL_Renderer *r = st->a->r;
 	TTF_Font *title = ui_face_at(32, true), *meta = page_font(PAGE_META);
-	const alb_item *it = album_at(st, v->i);
+	/* Its own: the strip asks for more of the server's than are kept at once
+	 * (album_imm_item) */
+	const alb_item one = *album_at(st, v->i), *it = &one;
 	int W = ZYPEROS_SCREEN_W, H = ZYPEROS_SCREEN_H, band = H - DS_ALBUM_BAND_H, nf = 0, nw, fw, cw, x;
 	const int in = DS_ALBUM_BAR_IN;
 	SDL_Color plate = ui_col(theme()->surface, 237);
@@ -450,8 +532,7 @@ static void draw_bars(viewer *v)
 	snprintf(zoom, sizeof zoom, "%s/%s", abk_name(st->keys.key[ABK_OUT]), abk_name(st->keys.key[ABK_IN]));
 	if (it->kind != ALB_VIDEO) hints[nf++] = (key_hint){ zoom, T(S_ALBUM_ZOOM) };
 	if (it->lost != ALB_MENDING) hints[nf++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
-	/* A video of the server's plays there: A only says so */
-	if (it->lost != ALB_MENDING && !(st->list_imm && album_imm_ms(st, v->i)))
+	if (it->lost != ALB_MENDING)
 		hints[nf++] = (key_hint){ "A", T(it->lost ? S_UPDATE_TRY_AGAIN : it->kind != ALB_VIDEO ? S_ALBUM_HIDE_BARS : video_moves(v) ? S_MP4_HINT_PAUSE : S_MP4_HINT_PLAY) };
 	keyhints_draw(r, hints, nf, DS_ALBUM_SIDE, W - DS_ALBUM_SIDE, H - (768 - DS_FOOT_Y), KEYHINTS_SPREAD, true, 255);
 }
@@ -474,6 +555,39 @@ static void draw_sheet(viewer *v, unsigned now)
 	m.line[1] = where;
 	for (int k = 0; k < v->nrows; k++) row[k] = (ds_bottom_row){ row_word(v, v->rows[k]), v->dead[k], NULL };
 	ds_bottom_menu_draw(st->a->r, &m, now);
+}
+
+/* What A asked for is on its way: the play mark's disc, with a ring that turns.
+ * Shown after a moment, so a server at home shows none of it. With no answer
+ * it says whose. */
+#define WAIT_SHOW_MS 400
+#define WAIT_TURN_MS 1200
+#define WAIT_DOTS    8
+static void draw_wait(viewer *v, unsigned now)
+{
+	SDL_Renderer *r = v->st->a->r;
+	const int cx = ZYPEROS_SCREEN_W / 2, cy = ZYPEROS_SCREEN_H / 2;
+	const float a = (float)(now % WAIT_TURN_MS) / WAIT_TURN_MS * 2 * (float)M_PI;
+
+	ui_round_rect(r, &(SDL_Rect){ cx - 52, cy - 52, 104, 104 }, 52, (SDL_Color){ 0, 0, 0, 150 });
+	for (int i = 0; i < WAIT_DOTS; i++) {
+		const float at = a - (float)i * 2 * (float)M_PI / WAIT_DOTS;
+		const int s = 10;
+
+		ui_round_rect(r, &(SDL_Rect){ cx + (int)lroundf(cosf(at) * 28) - s / 2, cy + (int)lroundf(sinf(at) * 28) - s / 2, s, s }, s / 2,
+		              (SDL_Color){ 255, 255, 255, (Uint8)(255 - i * 200 / WAIT_DOTS) });
+	}
+	if (farvid_now() == FARVID_AWAY || v->away_shot) {
+		TTF_Font *f = ui_font(UI_F_META);
+		char why[96];
+		int w;
+
+		snprintf(why, sizeof why, T(S_SHARE_WAITING_FOR), "Immich");
+		w = ui_text_width(f, why) + 56;
+
+		ui_round_rect(r, &(SDL_Rect){ (ZYPEROS_SCREEN_W - w) / 2, cy + 52 + 20, w, 68 }, 18, ui_col(theme()->surface, 237));
+		ui_text(r, f, why, ZYPEROS_SCREEN_W / 2, ui_cap_y(f, cy + 52 + 20 + 34), 0, UI_TEXT);
+	}
 }
 
 static void view_draw(viewer *v)
@@ -563,11 +677,9 @@ static void view_draw(viewer *v)
 
 		ui_text(r, f, T(S_ALBUM_CANNOT_SHOW), W / 2, ui_cap_y(f, H / 2), 0, (SDL_Color){ 228, 226, 216, 255 });
 	}
-	/* A video of the server's: its mark in the middle, since A plays none */
-	if (t >= 1 && st->list_imm && album_imm_ms(st, v->i) && !v->sheet) ui_glyph_draw(r, UI_GLYPH_PLAY, W / 2, H / 2, 120, (SDL_Color){ 255, 255, 255, 220 });
 	/* Nothing of it here yet: its color, in a photo's shape */
-	if (!x && st->list_imm) ui_round_rect(r, &(SDL_Rect){ (W - H * 4 / 3) / 2, 0, H * 4 / 3, H }, 0, album_imm_color(st, v->i));
-	if (!x && st->list_imm && album_imm_pill(st)) {
+	if (!x && !vt && st->list_imm) ui_round_rect(r, &(SDL_Rect){ (W - H * 4 / 3) / 2, 0, H * 4 / 3, H }, 0, album_imm_color(st, v->i));
+	if (!x && !vt && st->list_imm && album_imm_pill(st)) {
 		TTF_Font *f = ui_font(UI_F_META);
 
 		ui_text(r, f, T(S_MENU_NEEDS_WIFI), W / 2, ui_cap_y(f, H / 2), 0, (SDL_Color){ 228, 226, 216, 255 });
@@ -582,6 +694,8 @@ static void view_draw(viewer *v)
 
 			ui_round_rect(r, &(SDL_Rect){ (W - w) / 2, H / 2 - 34, w, 68 }, 18, ui_col(theme()->surface, 237));
 			ui_text(r, f, why, W / 2, ui_cap_y(f, H / 2), 0, UI_TEXT);
+		} else if (v->wait_at && now - v->wait_at >= WAIT_SHOW_MS) {
+			draw_wait(v, now);
 		} else if (!video_moves(v)) {
 			/* Not moving: the mark in the middle that A plays it */
 			ui_round_rect(r, &(SDL_Rect){ W / 2 - 52, H / 2 - 52, 104, 104 }, 52, (SDL_Color){ 0, 0, 0, 150 });
@@ -589,6 +703,9 @@ static void view_draw(viewer *v)
 		}
 	}
 	if (t >= 1 && !away && !v->more && (!v->bars_off || v->sheet)) draw_bars(v);
+	/* As over a video of MP4's: too big for this handheld, or no picture of it */
+	if (vt && v->far && !v->sheet)
+		np_video_notice(r, &(SDL_Rect){ 0, away || v->bars_off ? H : H - (768 - DS_FOOT_Y) - DS_ALBUM_BAND_H, W, 0 }, mp4c_now(), away ? 0 : 255);
 	if (v->sheet) {
 		rows_for(v);
 		draw_sheet(v, now);
@@ -776,12 +893,6 @@ static int view_keys(viewer *v)
 			return 1;
 		}
 	}
-	if (in->pressed[IN_ACCEPT] && st->list_imm && album_imm_ms(st, v->i)) {
-		uisound_play(DS_SOUND_DENY);
-		v->bars_off = false;
-		hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_IMMICH_VIDEO), true);
-		return 1;
-	}
 	if (in->pressed[IN_ACCEPT]) {
 		uisound_play(DS_SOUND_ACCEPT);
 		v->bars_off = !v->bars_off;
@@ -830,7 +941,7 @@ static int view_keys(viewer *v)
 	if (in->pressed[IN_X] || in->pressed[IN_MENU]) {
 		uisound_play(DS_SOUND_ACCEPT);
 		/* The sheet is over a recording that waits */
-		if (video_moves(v)) mp4c_toggle();
+		if (video_moves(v)) video_hold(v);
 		sheet_open(v);
 		return 1;
 	}
@@ -908,7 +1019,10 @@ int album_view(album_state *st, int at, SDL_Rect from, bool more)
 		video_tick(&v);
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		/* A recording plays on MP4's own player, which MP4 would take from it */
+		if (!v.close_at) page_select(a, &(select_page){ .stay = is_video(&v) });
 		levels_keys(&a->in, BOOST_HIDE);
 		if (v.close_at) {
 			if (anim_now() - v.close_at >= DS_MS_MOVE) break;
@@ -1008,6 +1122,12 @@ void album_view_shot(album_state *st, const char *name)
 		v.bars_off = !strcmp(name, "viewer-bars-off");
 		if (!strcmp(name, "viewer-video-playing")) v.posed = .35f;
 		v.cannot = !strcmp(name, "viewer-video-broken");
+		/* The server's, which is slow, or gives no answer */
+		if (!strncmp(name, "viewer-video-wait", 17)) {
+			v.wait_at = anim_now() - WAIT_SHOW_MS;
+			v.video = v.held = true;
+			v.away_shot = !strcmp(name, "viewer-video-waits-away");
+		}
 		/* Twice in, moved toward its corner */
 		if (!strcmp(name, "viewer-zoom")) {
 			want(&v);

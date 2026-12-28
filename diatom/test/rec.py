@@ -20,7 +20,9 @@ stuck or as broken as an encoder can.
     game's end; and an encoder that dies, or that is not there, ends the
     recording and not the game.
   - The menu's time is not in it: it goes on as the game does, or ends there
-    where the launcher says so.
+    where the launcher says so. SELECT under MENU pauses the same way, for the
+    launcher's Quick Settings, and one asked for over the paused game (SETREC
+    begin=1) begins with the first frame after it.
   - Fast forward is its silence in the file, as long as it took.
 
 On the wall clock, since that is what the encoder's slowness is on: what is
@@ -37,7 +39,7 @@ drivers: no window, no sound.
     python3 test/rec.py --rate       the game's rate with those two encoders,
                                      on a machine that does nothing else
 """
-import glob, os, re, signal, socket, struct, subprocess, sys, time, zlib
+import glob, os, re, shutil, signal, socket, struct, subprocess, sys, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/../tools")
@@ -87,9 +89,14 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
     r = Run()
     sock, base = f"{TMP}/s{len(os.listdir(TMP))}", f"{TMP}/{tag}/Screenshots/Stub/Game"
     inp = f"{TMP}/{tag}.input"
+    for old in (inp, f"{inp}.at"):               # a run done again counts its own frames
+        if os.path.exists(old): os.remove(old)
     e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
              DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, STUBCORE_SHOWN_LOG=f"{inp}.at",
-             DIATOM_HOLD_LOG="1", FAKE_REC=fake)
+             DIATOM_HOLD_LOG="1", FAKE_REC=fake,
+             # the buffer the port gives back is written over: a recording's
+             # picture or a shot made of it is not the game's (test/frameswap.py)
+             DIATOM_TEST_SWAP="1")
     # Room for the whole of a recording, but where it is the encoder that is
     # slow: a busy machine can keep a quick one from its turn for longer than
     # the 0.8 s a handheld's has room for, and what is dropped then is right
@@ -292,13 +299,25 @@ if sys.platform == "linux":
         """It is asked to end, in that many seconds: not that it ended by itself"""
         try: return p.wait(within) == -signal.SIGTERM
         except subprocess.TimeoutExpired: return False
+    ours = lambda p: p.poll() is not None or os.path.exists(STATE) and open(STATE).read().startswith(f"pid {p.pid}\n")
+    def shared(p, *a, **k):
+        """run() with p's file there the whole time: the file is one for the
+        whole computer, and a launcher of another check takes it away as a
+        share of its own ends. Then the run says nothing, and is done again"""
+        for _ in range(5):
+            r = run(*a, **k)
+            if not r or ours(p): return r
+            print("  (another program took the share's file away: again)")
+            with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
+            shutil.rmtree(f"{TMP}/{a[0]}", ignore_errors=True)      # what the run before recorded
+        return r
     share = sender()
-    r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
+    r = shared(share, "the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
     if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
-    r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
+    r = shared(share, "the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
     if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
     # The second hold has 8 s from the first, so the test clock here too
-    r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
+    r = shared(share, "the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
     if r:
         check("the first hold says so and records nothing, the second ends the share and records",
               lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
@@ -308,7 +327,7 @@ if sys.platform == "linux":
     # and one it takes does not. 480 frames are eight on the test clock
     for refused in (False, True):
         share = sender()
-        r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
+        r = shared(share, f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
                 env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
         if r:
             check("the share ends, and the log says why" if refused else "the share goes on",
@@ -469,6 +488,32 @@ if r:
 
 r = run("ended from the menu with none", f"150:{M};153:;", 220, resume=0.3, menu="SETREC\tend=1")
 if r: check("SETREC end=1 with none is answered", lines(r, "REC") == ["REC\tend=none"], r.got)
+
+# Quick Settings' pause (test/menuquick.py holds the chord itself)
+MS = "menu+select"
+r = run("the sheet over the game", f"40:{M};43:{ML};{43+HELD}:;150:{M};153:{MS};156:;", 260, keys="\tmenuquick=1", resume=2.0)
+if r:
+    check("it pauses for the sheet", lines(r, "PAUSED") == ["PAUSED\tfor=quick"], r.got)
+    if r.recs:
+        g = whole(r)
+        check("one recording, and the sheet's two seconds are not in it", len(r.recs) == 1 and g["end"] < 5.5 * RATE,
+              (len(r.recs), g["end"] / RATE))
+
+r = run("begun from the menu", f"100:{M};103:;160:{M};163:;", 260, resume=0.5, menu="SETREC\tbegin=1")
+if r:
+    words = [l.split("\t")[0] for l in r.got]
+    check("it begins as the game goes on, never in the pause, and a second begin over it is nothing",
+          len(r.recs) == 1 and lines(r, "HOTKEY") == ["HOTKEY\tkey=rec"] and
+          words.index("PAUSED") < words.index("RUNNING", words.index("PAUSED")) < words.index("HOTKEY"), r.got)
+    if r.recs:
+        g = whole(r)
+        check("from there on: the frames after the menu, and no more", len(g["frames"]) <= 260 - 103 + 30, len(g["frames"]))
+
+r = run("begun and taken back", f"100:{M};103:;", 200, resume=0.3, menu="SETREC\tbegin=1\nSETREC\tend=1")
+if r: check("an end before the game goes on: none is made", not r.recs and lines(r, "REC") == ["REC\tend=none"], r.got)
+
+r = run("begun where none can be", f"100:{M};103:;", 200, rec="off", resume=0.3, menu="SETREC\tbegin=1", until=said("ERROR"))
+if r: check("said so, once, and the game goes on", not r.recs and lines(r, "ERROR") == ["ERROR\tcode=rec_failed\tmsg="] and r.polls >= 200, r.got)
 
 r = run("the game's end", f"40:{M};43:{ML};{43+HELD}:;", 160)
 if r:

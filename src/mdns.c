@@ -585,8 +585,17 @@ void mdns_use_own(const char *host)
 const char *mdns_name(void)
 {
 	if (!g.on || g.e.gave_up) return NULL;
-	snprintf(g.name, sizeof g.name, "%s.local", g.e.me.own[0] ? g.e.me.own : g.e.me.host);
+	snprintf(g.name, sizeof g.name, "%s.local", g.e.me.host);
 	return g.name;
+}
+
+const char *mdns_own(void)
+{
+	static char own[MDNS_HOST_MAX + 8];
+
+	if (!g.on || g.e.gave_up || !g.e.me.own[0]) return NULL;
+	snprintf(own, sizeof own, "%s.local", g.e.me.own);
+	return own;
 }
 
 bool mdns_ready(void) { return g.on && mdns_engine_ready(&g.e); }

@@ -1314,7 +1314,7 @@ static void draw_cells(album_state *st, int top)
 			const alb_item *it = album_at(st, i);
 			ui_glyph cloud = album_backup_mark(it);
 
-			if (it->kind == ALB_VIDEO && !it->lost) draw_length(r, it, &q, c->w < SMALL_TILE);
+			if (it->kind == ALB_VIDEO && !it->lost && !st->list_imm) draw_length(r, it, &q, c->w < SMALL_TILE);
 			if (cloud != UI_GLYPH_COUNT) album_backup_mark_draw(r, &q, cloud);
 			if (st->list_imm && album_imm_ms(st, i)) album_imm_video_mark(r, &q, album_imm_ms(st, i));
 			/* On the smallest tiles the days are the line's to say, under the grid */
@@ -1342,7 +1342,7 @@ static void draw_cells(album_state *st, int top)
 				snprintf(s, sizeof s, "%d", al->count);
 				draw_pill(r, s, q.x + q.w - 8, q.y + q.h - 40);
 			}
-			ui_fit_text(nf, st->al_name[i], name, sizeof name, c->w - 4);
+			ui_fit_text(nf, al->kind == ALB_A_DELETED ? T(S_ALBUM_DELETED_SHORT) : st->al_name[i], name, sizeof name, c->w - 4);
 			ui_text(r, nf, name, q.x + 2, ui_cap_y(nf, q.y + q.h + 26), -1, UI_TEXT_SOFT);
 		}
 	}
@@ -1916,8 +1916,9 @@ void album_screen(app *a)
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		levels_keys(&a->in, BOOST_HIDE);
 		if (st->rd && album_read_done(st->rd, 0)) card_in(st);
 		mended_in(st);

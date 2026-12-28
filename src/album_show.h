@@ -6,7 +6,7 @@
  * pictures of the list in sight one after another on the whole screen, each
  * fading into the next, its name and its day at the lower left. From START
  * in the viewer, from the page's menu and a picture's; and the screensaver's
- * own when MENU > Display > Screensaver Shows says Album. */
+ * own when MENU > Screensaver > Shows says Album. */
 #include "album_state.h"
 #include "texload.h"
 
@@ -30,6 +30,20 @@ album_saver_is album_saver_begin(app *a);
 /* One pass: true when a frame is due (a fade moves, or a picture came) */
 bool album_saver_step(app *a, unsigned now);
 void album_saver_draw(app *a, unsigned now);
+/* The same picture with nothing presented, into the target that is set: the
+ * tutorial's demo of it (src/saver_demo.h) */
+void album_saver_frame(unsigned now);
+/* The demo's picture has grown to be looked at, whole at `whole`: its time
+ * and its words start again */
+void album_saver_seen(unsigned now, unsigned whole);
+/* A shot of it: its words and the time `told` of the way in */
+void album_saver_pose(float told);
+/* Whether all it has are the launcher's own screens, none of them a
+ * favorite: Take a Screenshot in the tutorial leaves one on every new card */
+bool album_saver_own_screens(void);
+/* On a card with nothing else, for that demo alone: the tutorial's pictures,
+ * from the folder `from`. False when none of them is there. */
+bool album_saver_stand_in(app *a, const char *from);
 void album_saver_end(void);
 
 /* One frame for a host shot, half way from the first picture to the next

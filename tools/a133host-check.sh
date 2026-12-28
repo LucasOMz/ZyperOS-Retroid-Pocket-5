@@ -19,6 +19,8 @@
 #     the manager's other properties as they were; the Brick Pro's tree,
 #     which includes the Brick's, leaving that port as it is, its Type-C
 #     logic on, the Smart Pro's off;
+#     the second port (the Smart Pro's Host port, the Brick Pro's back one),
+#     a host and nothing else: its drivers in, its nodes off, no 5 V named;
 #  4. usbrole in both images, started by init, its defaults the AXP2202's
 #     supply and its Type-C state; and the gadget's link, usbrole's too,
 #     told the port is a host before the role goes to host and a device
@@ -129,6 +131,26 @@ grep -qx '/include/ "sun50iw10p1-trimui-brick.dts"' "$bp" 2>/dev/null &&
 	node $B/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts usb_power_supply | grep -qx '[[:space:]]*pmu_usb_typec_used = <0x00>;' &&
 	ok "the Brick Pro's tree keeps the Brick's USB-C port, its Type-C logic on (the Smart Pro's off)" ||
 	bad "the Brick Pro's tree changes the Brick's USB-C port, or the Brick's Type-C logic is not on and the Smart Pro's off"
+
+# The second port (the Smart Pro's Host port, the Brick Pro's back one), a
+# host and nothing else: its drivers in the kernels, its nodes off and with no
+# 5 V named, PL8 (TrimUI's usb1-vbus) driven by nothing, until a unit has
+# shown what feeds it; the Brick, with one port, has no such node
+for b in smartpro brickpro; do
+	case $b in smartpro) n="Smart Pro's Host port" d=$B/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts k=smartpro ;;
+	*) n="Brick Pro's back port" d=$bp k=brick ;; esac
+	good=1
+	for h in ehci1 ohci1; do
+		prop "$d" $h "compatible = \"allwinner,sunxi-$h\"" && prop "$d" $h 'hci_ctrl_no = <0x01>' &&
+			prop "$d" $h 'status = "disabled"' && ! node "$d" $h | grep -q 'supply' || good=
+		grep -qx "CONFIG_USB_SUNXI_$(echo $h | tr a-z A-Z)=y" "$T/$k/arch/arm64/configs/${k}_defconfig" 2>/dev/null || good=
+	done
+	grep -Eq '^[^*]*(usb1-vbus|<&r_pio 0x0b 0x08 |<0x61 0x0b 0x08 )' "$d" && good=
+	[ -n "$good" ] && ok "the $n: its host's drivers in, its nodes off, no 5 V named" ||
+		bad "the $n: ehci1 and ohci1 must be in the kernel, off in the tree, with no supply and PL8 left alone"
+done
+! grep -Eq '^[[:space:]]*(ehci1|ohci1):' $B/board/brick/dts/sun50iw10p1-trimui-brick.dts &&
+	ok "the Brick's tree has no second port" || bad "the Brick's tree has a second USB host: it has one port"
 
 # 4. usbrole: in both images, started by init, the AXP2202's supply and CC
 for b in brick smartpro; do

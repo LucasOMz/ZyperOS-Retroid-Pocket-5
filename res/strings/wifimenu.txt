@@ -157,18 +157,18 @@ ko = Wi-Fi 주파수 대역
 ru = Диапазон Wi-Fi
 
 [wifimenu.only]
-note = A saved network's band, chosen by the player: it is joined on no other. %s is 2.4 GHz or 5 GHz, and it goes in the saved network's value ("5 GHz only - saved").
+note = A saved network's band, chosen by the player: it is joined on no other. %s is 2.4 GHz or 5 GHz, and it begins the saved network's value ("5 GHz only - saved").
 en = %s only
 zh-Hans = 仅 %s
-es = solo %s
-pt-BR = só %s
+es = Solo %s
+pt-BR = Só %s
 fr = %s seul
-de = nur %s
+de = Nur %s
 ja = %s のみ
-it = solo %s
-vi = chỉ %s
+it = Solo %s
+vi = Chỉ %s
 ko = %s 전용
-ru = Только %s
+ru = Лишь %s
 
 [wifimenu.not_seen]
 note = Shown when the selected network was only heard on other bands. %s is 2.4 GHz or 5 GHz.

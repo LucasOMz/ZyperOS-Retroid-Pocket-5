@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-pico8-mp4: MP4 over your PICO-8 (DESIGN.md 11.55, src/mp4hand.h), as
-over a Diatom game: it keeps playing, and MENU then SELECT opens it.
+over a Diatom game: it keeps playing, and Quick Settings in its menu opens it.
 
 1. launch.sh's run_port, on a copy with the card and /tmp in a scratch folder
    and stand-ins for the launcher, the program, portkeys and killall (as
@@ -102,7 +102,7 @@ def launch_sh(tmp):
                 check(False, f'launch.sh no longer has {pat!r}')
         # /tmp/ first: the scratch folder is itself under /tmp on Linux, and
         # the card's path put in first would be moved again
-        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card))
+        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card)).replace('/sys/', f'{d}/sys/')
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/ladspa/zyperos_eq.so', str(d / 'zyperos_eq.so'))
                 .replace('/proc/asound/card1/usbid', str(d / 'card1-usbid'))
@@ -397,7 +397,7 @@ class Daemon:
                     self.cfd.close()
                 self.cfd = c
                 self.got.append('<connect>')
-                self.send('READY\tproto=8')
+                self.send('READY\tproto=9')
                 if self.state != 'stopped':
                     self.send(f'META\ttitle={Path(self.file).stem[3:]}\tartist=\talbum=\tlen={self.len:.1f}'
                               '\tchapters=0\tvideo=0x0')
@@ -622,6 +622,13 @@ def launcher(tmp):
         if not last:
             ask(dsock, 'wait-frames 1')
 
+    def at(screen, focus=None):
+        """The screen desk says is up, and the row or tile on it"""
+        def there():
+            s = ask(dsock, 'state')
+            return s.get('screen') == screen and (focus is None or s.get('focus') == focus)
+        return wait_for(there)
+
     def ended(p, seconds=CEILING):
         try:
             p.wait(timeout=seconds)
@@ -704,6 +711,8 @@ def launcher(tmp):
         m = start('menu', ['--port-menu', 'PICO8', f'{card}/Roms/PICO-8/celeste.p8'])
         check(desk_up(m, 'menu', 'Continue'), 'the in-game menu is up')
         key('select')
+        check(at('Quick Settings', 'MP4'), 'SELECT: Quick Settings, on the song')
+        key('a')
         # Now Playing first says the song the file handed over, then the one
         # the daemon says it plays: that one drawn is the event
         check(wait_for(lambda: {'Home Again', '3 / 3'} <= set(drawn_lines(logged('menu')))),
@@ -712,11 +721,11 @@ def launcher(tmp):
         # The file says the song the launcher handed over, the second; the
         # follower went on to the third, which the daemon says it plays
         check('port menu: MP4 ready' in log and 'mp4: took over 3 tracks, playing, at 2' in log,
-              'SELECT: MP4 made ready, the queue taken from the file')
+              'A: MP4, made ready with the sheet, the queue taken from the file')
         # L1 under 3 s into a song: the one before. Let go at the
         # launcher's next pass (desk's tap, 1 ms), not when this script gets
         # round to it: L1 held 300 ms repeats. The PLAY it sends comes from
-        # the pass that read it, so SELECT below is read on a later one
+        # the pass that read it, so A below is read on a later one
         n = len(daemon.plays())
         ask(dsock, 'tap l1 1')
         check(wait_for(lambda: daemon.plays()[n:] == [str(card / TRACKS[1])]),
@@ -726,12 +735,18 @@ def launcher(tmp):
         key('a')
         check(wait_for(lambda: daemon.state == 'paused') and cut() == '1',
               'A in Now Playing pauses MP4; the cut as it was while the menu is up')
-        # SELECT let go closes MP4 on the pass that reads the let-go; B on a
-        # pass after it is Continue, not Now Playing's way back
         key('select')
+        check(at('Quick Settings', 'MP4'), 'SELECT in MP4: the sheet over it')
+        key('select')
+        # B a step back at a time, out of MP4 to the menu, where it is Continue
+        for _ in range(4):
+            if ask(dsock, 'state').get('focus') == 'Continue':
+                break
+            key('b')
+        check(ask(dsock, 'state').get('focus') == 'Continue', 'B out of MP4: the menu')
         key('b', last=True)
         rc = ended(m)
-        check(rc == 10, f'SELECT let go closes MP4, and B is Continue ({rc})')
+        check(rc == 10, f'and B there is Continue ({rc})')
         h = hand.read_text() if hand.exists() else ''
         check(field(h, 'pos') == '1', f'the menu writes the queue back, on the song before ({field(h, "pos")})')
         check(cut() == '0' and 'quiet: PICO-8 heard' in logged('menu'),
@@ -799,14 +814,15 @@ def launcher(tmp):
         m = start('menu-other', ['--port-menu', 'PICO8', f'{card}/Roms/PICO-8/celeste.p8'])
         check(desk_up(m, 'menu-other', 'Continue'), 'the in-game menu is up')
         n = len(daemon.got)
-        # SELECT read and done with on its pass, B on a later one (the menu
-        # reads B first)
         key('select')
+        check(at('Quick Settings') and ask(dsock, 'state').get('focus') != 'MP4', 'SELECT: Quick Settings, with no song')
+        key('select')
+        check(at('Game', 'Continue'), 'SELECT again: the menu')
         key('b', last=True)
         rc = ended(m)
         log = logged('menu-other')
         check(rc == 10 and 'MP4 ready' not in log and '<connect>' not in daemon.got[n:],
-              f'SELECT opens nothing, and B is Continue ({rc})')
+              f'B is Continue, and MP4 was not made ready ({rc})')
         check('quiet:' not in log, 'and writes no cut')
 
         print('a cut left by a PICO-8 that ended under MP4:')
@@ -845,7 +861,7 @@ def main():
     if fails:
         print(f'check-pico8-mp4: {len(fails)} failed (logs in {tmp})')
         return 1
-    print('ok: MP4 plays on over your PICO-8, and MENU then SELECT opens it')
+    print('ok: MP4 plays on over your PICO-8, and Quick Settings in its menu opens it')
     return 0
 
 

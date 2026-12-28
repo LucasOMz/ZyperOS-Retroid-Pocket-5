@@ -3,6 +3,8 @@
 #ifndef ZYPEROS_CLOCKART_H
 #define ZYPEROS_CLOCKART_H
 
+#ifndef ZYPEROS_PIXEL_PALETTE
+#define ZYPEROS_PIXEL_PALETTE
 static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'k', 0x2B2D2C},
 	{'s', 0x111310},
@@ -70,6 +72,7 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'z', 0x4A6D0E},
 	{'+', 0x6F6D66},
 };
+#endif
 
 /* glyphs/clock-0: 11 x 17 cells */
 #define PIXEL_GLYPHS_CLOCK_0_W 11

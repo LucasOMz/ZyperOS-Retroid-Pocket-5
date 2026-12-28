@@ -176,8 +176,9 @@ static void tile_sub_lay(const char *label, const char *value, int w, tile_sub *
  * name alone takes 264 in meta, with "linked as" and the account under it
  * (2026-11-13). */
 static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *heading,
-                              const menu_row *rows, const int *marks, int n, int sel,
-                              const char *legend, bool hints_on, mm_pose pose)
+                              const menu_row *rows, const int *marks,
+                              void (*art)(SDL_Renderer *r, int mark, int cx, int cy, bool lit),
+                              int n, int sel, const char *legend, bool hints_on, mm_pose pose)
 {
 	const ds_theme *thm = theme();
 	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
@@ -227,8 +228,11 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 		TTF_Font *fn = ui_text_width(fm, label) <= inner - text_x - 24 ? fm : fs;
 
 		ui_round_rect(r, &t, DS_RADIUS_CARD, ui_col(on ? thm->accent : thm->raised, 255));
-		ui_glyph_draw(r, marks ? (ui_glyph)marks[i] : UI_GLYPH_COUNT, t.x + 24 + 48, t.y + t.h / 2,
-		              CHOICE_MARK, ink);
+		if (art && marks && marks[i] > UI_GLYPH_COUNT)
+			art(r, marks[i], t.x + 24 + 48, t.y + t.h / 2, on);
+		else
+			ui_glyph_draw(r, marks ? (ui_glyph)marks[i] : UI_GLYPH_COUNT, t.x + 24 + 48, t.y + t.h / 2,
+			              CHOICE_MARK, ink);
 		ui_text(r, fn, label, t.x + text_x, ui_line_y(fn == fm ? UI_F_MENU : UI_F_META, ty), -1,
 		        on ? ink : UI_TEXT);
 		ui_fit_drawn(label);
@@ -247,7 +251,8 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 }
 
 static void tiles_panel(SDL_Renderer *r, const ds_pass *pass, ds_tiles_style kind,
-                        const char *heading, const menu_row *tiles, const int *marks, int n,
+                        const char *heading, const menu_row *tiles, const int *marks,
+                        void (*art)(SDL_Renderer *r, int mark, int cx, int cy, bool lit), int n,
                         int sel, const char *legend, bool hints_on, mm_pose pose)
 {
 	const char *sub = NULL, *what = NULL;
@@ -276,7 +281,7 @@ static void tiles_panel(SDL_Renderer *r, const ds_pass *pass, ds_tiles_style kin
 	}
 	if (n < 1) return;
 	if (kind == DS_TILES_LIST) {
-		choice_list_panel(r, pass, heading, tiles, marks, n, sel, legend, hints_on, pose);
+		choice_list_panel(r, pass, heading, tiles, marks, art, n, sel, legend, hints_on, pose);
 		return;
 	}
 	/* The legend: button hints (keyhints.h), or a line of text as before */
@@ -495,6 +500,6 @@ static void tiles_panel(SDL_Renderer *r, const ds_pass *pass, ds_tiles_style kin
 
 void ds_tiles_draw(SDL_Renderer *r, const ds_tiles *t, mm_pose pose, const ds_pass *pass)
 {
-	tiles_panel(r, pass, t->style, t->heading, t->rows, t->marks, t->n, t->sel, t->legend, t->hints,
-	            pose);
+	tiles_panel(r, pass, t->style, t->heading, t->rows, t->marks, t->art_draw, t->n, t->sel, t->legend,
+	            t->hints, pose);
 }

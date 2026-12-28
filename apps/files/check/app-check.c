@@ -15,6 +15,10 @@
  *     files-app-check bios         the Bios folder, which takes the BIOS files
  *                                  the system knows, through the system
 
+ *     files-app-check moves        what Files says to the system that it moved
+ *     files-app-check album DIR    an album moved and renamed on the card in
+ *                                  DIR, which stays: what was said in
+ *                                  DIR/moves.txt (tools/files-moves-check.py)
  *     files-app-check box          the folders the system keeps: Roms' top and
  *                                  the folders programs are run from, read
  *                                  only
@@ -777,7 +781,7 @@ static int read_hook(void *ctx, const char *dir)
 	return -1;
 }
 
-static const fop_hooks hooks = { .free_bytes = room_hook, .write = write_hook, .sync = sync_hook, .read = read_hook, .tick = gate_tick };
+static fop_hooks hooks = { .free_bytes = room_hook, .write = write_hook, .sync = sync_hook, .read = read_hook, .tick = gate_tick };
 
 /* ---- The system's send, in the place of libzyper's ----
  *
@@ -818,6 +822,40 @@ const char *zy_send_result_text(zy_send_result result)
 	static const char *const TEXT[] = { "sent", "part", "none", "refused" };
 
 	return TEXT[result];
+}
+
+/* What the app says it moved. Its build names zy_moved check_moved in the
+ * app's sources and here: the word is kept, and the library's own call
+ * judges it as it does on a handheld. */
+#undef zy_moved
+bool zy_moved(zy_app *app, const char *from, const char *to);
+static struct {
+	bool folder, taken;
+	char from[PATH_MAX], to[PATH_MAX];
+} told[32];
+static int ntold;
+
+bool check_moved(zy_app *a, const char *from, const char *to)
+{
+	const bool taken = zy_moved(a, from, to);
+	struct stat st;
+
+	if (ntold < (int)(sizeof told / sizeof *told)) {
+		told[ntold].folder = !lstat(to, &st) && S_ISDIR(st.st_mode);
+		told[ntold].taken = taken;
+		snprintf(told[ntold].from, sizeof told->from, "%s", from);
+		snprintf(told[ntold].to, sizeof told->to, "%s", to);
+	}
+	ntold++;
+	return taken;
+}
+
+/* Whether that move is among what was said, and the library took it */
+static bool told_of(const char *from, const char *to, bool folder)
+{
+	for (int i = 0; i < ntold && i < (int)(sizeof told / sizeof *told); i++)
+		if (!strcmp(told[i].from, from) && !strcmp(told[i].to, to)) return told[i].taken && told[i].folder == folder;
+	return false;
 }
 
 static bool sent_path(const char *path)
@@ -4161,6 +4199,188 @@ static int the_top(void)
 	return fails;
 }
 
+/* ---- What Files moved, said to the system ---- */
+
+/* `name` in the folder `in` moved to the folder `to`, by the buttons */
+static void carry_to(const char *in, const char *name, const char *to)
+{
+	go(in);
+	cursor_to(name);
+	more(1);
+	go(to);
+	tap(START);
+}
+
+static void renamed_to(const char *in, const char *name, const char *new_name)
+{
+	go(in);
+	cursor_to(name);
+	more(2);
+	type(new_name);
+	typed(START);
+	done();
+}
+
+static void say_from_here(void)
+{
+	begin();
+	ntold = 0;
+}
+
+static int the_moves(void)
+{
+	bool one;
+
+	cards_as = ONE_CARD;
+	say_from_here();
+	renamed_to("Music", "Night Drive OST", "Night Drive Score");
+	play();
+	CK(ntold == 1 && told_of(C("Music/Night Drive OST"), C("Music/Night Drive Score"), true), "a folder renamed: said, once");
+	say_from_here();
+	carry_to("Music", "Night Drive Score", "Videos");
+	done();
+	play();
+	CK(ntold == 1 && told_of(C("Music/Night Drive Score"), C("Videos/Night Drive Score"), true),
+	   "a folder moved: said once, for all that is in it");
+	say_from_here();
+	renamed_to("Books", "Frankenstein.epub", "Modern Prometheus");
+	play();
+	CK(ntold == 1 && told_of(C("Books/Frankenstein.epub"), C("Books/Modern Prometheus.epub"), false), "a file renamed: said, with its ending");
+
+	/* A rename to its own name, a copy and an unpack move nothing */
+	say_from_here();
+	go("Books");
+	cursor_to("The Time Machine.epub");
+	more(2);
+	typed(START);
+	done();
+	play();
+	CK(!ntold, "a rename to its own name: nothing is said");
+	say_from_here();
+	go("Books");
+	cursor_to("The Time Machine.epub");
+	more(0);
+	go("Videos");
+	tap(START);
+	done();
+	play();
+	CK(!ntold && there(C("Videos/The Time Machine.epub")), "a copy: nothing is said");
+	say_from_here();
+	go("From My Computer");
+	cursor_to("Homebrew Pack.zip");
+	more(0);
+	done();
+	after(8);
+	answer(B);
+	play();
+	CK(!ntold && is_dir(C("From My Computer/Homebrew Pack")), "an unpack: nothing is said, though it moves out of a hidden folder");
+
+	/* Into the folder of its name, with a hidden file among the others: a
+	 * hidden name said to the system would void all that is said */
+	put(C("From My Computer/Old Saves/.DS_Store"), 94, 300);
+	mkd(C("Books/Old Saves"));
+	say_from_here();
+	carry_to("From My Computer", "Old Saves", "Books");
+	tap(RIGHT);
+	answer(A);
+	done();
+	play();
+	CK(ntold == 2 && told_of(C("From My Computer/Old Saves/Gem Cave.srm"), C("Books/Old Saves/Gem Cave.srm"), false) &&
+	   told_of(C("From My Computer/Old Saves/Moss Quest.srm"), C("Books/Old Saves/Moss Quest.srm"), false) &&
+	   there(C("Books/Old Saves/.DS_Store")),
+	   "a folder into the one of its name: each file is said, and the hidden one went with no word");
+
+	/* To a card's top and back, where the system makes and removes the
+	 * folder, and a loose file from there */
+	say_from_here();
+	carry_to("Roms/GBA", "Rom Hacks", "");
+	done();
+	play();
+	CK(ntold == 1 && told_of(C("Roms/GBA/Rom Hacks"), C("Rom Hacks"), true), "a folder moved to a card's top: said once");
+	say_from_here();
+	carry_to("", "Rom Hacks", "Roms/GBA");
+	done();
+	play();
+	CK(ntold == 1 && told_of(C("Rom Hacks"), C("Roms/GBA/Rom Hacks"), true), "and back from there: said once");
+	/* The run before is over: with it the card's top takes a file again */
+	end();
+	put(C("Loose.epub"), 95, 5000);
+	say_from_here();
+	carry_to("", "Loose.epub", "Books");
+	done();
+	play();
+	CK(ntold == 1 && told_of(C("Loose.epub"), C("Books/Loose.epub"), false) && !there(C("Loose.epub")), "a loose file from a card's top: said");
+
+	/* A move whose new folder the card did not confirm has failed */
+	put(C("Books/moved.bin"), 96, 4 * KB);
+	say_from_here();
+	unconfirmed_at = 1;
+	atomic_store(&syncs, 0);
+	carry_to("Books", "moved.bin", "From My Computer");
+	done();
+	after(8);
+	answer(B);
+	play();
+	unconfirmed_at = 0;
+	CK(!ntold, "a move that failed: nothing is said");
+
+	/* As between two cards: whole, and with a card that fails in the second
+	 * of two files */
+	hooks.other_card = true;
+	say_from_here();
+	carry_to("Books", "Old Saves", "Videos");
+	done();
+	play();
+	CK(ntold == 1 && told_of(C("Books/Old Saves"), C("Videos/Old Saves"), true) && !there(C("Books/Old Saves")),
+	   "a folder moved by a copy: said once");
+	unlink(C("Videos/Old Saves/.DS_Store"));
+	say_from_here();
+	carry_to("Videos", "Old Saves", "Books");
+	fail_at = 2;
+	atomic_store(&writes, 0);
+	done();
+	after(8);
+	answer(B);
+	play();
+	fail_at = 0;
+	hooks.other_card = false;
+	one = there(C("Books/Old Saves/Gem Cave.srm"));
+	CK(ntold == 1 && one != there(C("Books/Old Saves/Moss Quest.srm")) &&
+	   told_of(C("Videos/Old Saves/%s", one ? "Gem Cave.srm" : "Moss Quest.srm"),
+	           C("Books/Old Saves/%s", one ? "Gem Cave.srm" : "Moss Quest.srm"), false),
+	   "a card that fails in the middle of a folder: the file that went is said, and neither the other nor the folder");
+	end();
+	return fails;
+}
+
+/* An album on the card in `dir`, which somebody else made and reads after:
+ * moved to another artist, then renamed. What was said goes to moves.txt
+ * there, a line each: f or d, the old place, the new one. */
+static int the_album(const char *dir)
+{
+	char path[PATH_MAX];
+	FILE *out;
+
+	if (!realpath(dir, root)) die("realpath", dir);
+	snprintf(card, sizeof card, "%.*s/card", (int)(sizeof card - 8), root);
+	snprintf(card2, sizeof card2, "%.*s/card2", (int)(sizeof card2 - 8), root);
+	cards_as = ONE_CARD;
+	say_from_here();
+	carry_to("Music/Low Tide", "First Light", "Music/High Tide");
+	done();
+	play();
+	begin();
+	renamed_to("Music/High Tide", "First Light", "Second Light");
+	play();
+	end();
+	snprintf(path, sizeof path, "%.*s/moves.txt", (int)(sizeof path - 16), root);
+	if (!(out = fopen(path, "w"))) die("write", path);
+	for (int i = 0; i < ntold && i < (int)(sizeof told / sizeof *told); i++)
+		if (told[i].taken) fprintf(out, "%c\t%s\t%s\n", told[i].folder ? 'd' : 'f', told[i].from, told[i].to);
+	if (fclose(out)) die("write", path);
+	return 0;
+}
+
 /* ---- The Bios folder ----
  *
  * Bios is the system's: some files in it are programs the system runs. An
@@ -5753,6 +5973,11 @@ int main(int argc, char **argv)
 		printf("FAILED the check itself: ZY_APP_DIR (apps/files), ZY_FONTS (the system's faces) and ZY_ART (its art) are not set\n");
 		return 2;
 	}
+	if (!strcmp(phase, "album") && argc == 3) {
+		umask(022);
+		setenv("ZY_LANG", "en", 1);
+		return the_album(argv[2]);
+	}
 	snprintf(tmpl, sizeof tmpl, "%s/files-app-check-XXXXXX", tmp && *tmp ? tmp : "/tmp");
 	if (!mkdtemp(tmpl) || !realpath(tmpl, root)) die("mkdtemp", tmpl);
 	umask(022);
@@ -5766,6 +5991,7 @@ int main(int argc, char **argv)
 	if (!strcmp(phase, "box")) return said(the_box(), " (the folders the system keeps)");
 	make_cards();
 	if (!strcmp(phase, "bios")) return said(the_bios(), " (the Bios folder)");
+	if (!strcmp(phase, "moves")) return said(the_moves(), " (what was moved, said to the system)");
 	if (!strcmp(phase, "top")) return said(the_top(), " (a card's top)");
 	if (!strcmp(phase, "cards")) return said(two_cards(), " (two cards)");
 	if (!strcmp(phase, "edit")) return said(the_editor(), " (the text editor)");

@@ -114,7 +114,7 @@ void usblink_release_dev(bool on)
 		plat_usb_link(1);
 		g_asked = true;                   /* nothing left to ask this plug */
 		g_want = false;
-	} else if (!g_held) {
+	} else if (!g_held && !g_xw_on) {         /* File Transfer's while it runs, let go after it */
 		plat_usb_link(0);
 	}
 }
@@ -291,6 +291,13 @@ bool usblink_wants_ask(db *dev, unsigned now_ms)
 	return look(dev, now_ms, false);
 }
 
+bool usblink_charge(db *dev, unsigned now_ms)
+{
+	if (!look(dev, now_ms, true)) return false;
+	usblink_hold(false);
+	return true;
+}
+
 void usblink_first_look(db *dev, unsigned now_ms)
 {
 	if (g_peer == -2) look(dev, now_ms, false);
@@ -306,6 +313,11 @@ void usblink_hold(bool on)
 	 * SSH on it) stays, as the question says */
 	if (!on && g_release_dev && !usblink_dev_image()) return;
 	plat_usb_link(on ? 1 : 0);
+}
+
+bool usblink_dev_answer(void)
+{
+	return g_dev_answer;
 }
 
 void usblink_for_transfer(void)

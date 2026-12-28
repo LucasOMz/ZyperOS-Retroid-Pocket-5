@@ -50,4 +50,7 @@ CHECKS += check-portkeys-flow
 #| "Getting hot" said at the trip the
 #| kernel has, an R36 Ultra's 85 C before its panel is known, and the saved or default degrees
 #| only where none can be read (heat_trip_c); on a TrimUI handheld at the profile's own 85 C
-#| whatever the trip (warn_c).
+#| whatever the trip (warn_c); and the holds judged here while
+#| portkeys holds the joypad, over a port's copy and over your PICO-8: START+SELECT ten seconds makes
+#| SELECT held the MENU Button, once a hold, at once and for the next launcher, and MENU+START goes
+#| home

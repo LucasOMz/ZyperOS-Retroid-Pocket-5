@@ -91,8 +91,13 @@ const device_profile device_profile_pixel2 = {
 	.n_buttons = (int)(sizeof pixel2_buttons / sizeof pixel2_buttons[0]),
 	.model = &td_model_pixel2,
 	.bluetooth = false,
+	.tile_switches = { .wifi = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
+	/* Celeste's title screen: 38.7 fps with Vulkan, 28.2 with OpenGL ES
+	 * (2026-12-22). TMNT: Shredder's Revenge stays out: 56.7 and 59.4 fps in
+	 * two runs, 59.4 with OpenGL ES, and about 170 MB less memory free */
+	.vulkan_ports = "Celeste.sh",
 	.coreopts = dev_coreopts_pixel2,
 	.rate30 = RK3326_RATE30,
 	.speaker_mono = true,
@@ -117,6 +122,11 @@ const device_profile device_profile_pixel2 = {
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
 	.rec_systems = pixel2_rec,
 	.rec_measured = REC_GAMES,
+	/* AV1 at 1920x1080, 60 a second: 53 to 91 pictures of each 2 s dropped,
+	 * where 30 a second drops none (src/mp4d/vidtry.h) */
+	.video_big = "av1 124416000",
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = PIXEL2_GPIO,
 	.n_gpio = (int)(sizeof PIXEL2_GPIO / sizeof PIXEL2_GPIO[0]),
 	/* The port's 5 V: its rk817's OTG_SWITCH, the controller's vbus-supply (rk3326s-gkd-pixel2.dts) */

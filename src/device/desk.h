@@ -48,6 +48,11 @@ void desk_present(SDL_Renderer *ren);
  * mode's (the caller does nothing more with it). */
 bool desk_event(const SDL_Event *e, in_state *st);
 
+/* What `quick` and `lock` of the control socket call (quick_ask, mk_lock_now):
+ * said by main.c, so this file links without the launcher's screens, as the
+ * checks link it (mk/native.mk, CHECK_OBJS) */
+void desk_asks(void (*quick)(void), bool (*lock)(void));
+
 /* Once a poll, before the events: the wheel's taps let go */
 void desk_poll_begin(in_state *st);
 

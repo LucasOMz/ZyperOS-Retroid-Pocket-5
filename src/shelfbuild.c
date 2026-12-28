@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "shelfbuild.h"
 
+#include "appmoves.h"
 #include "apps_screen.h"
 #include "bgm.h"
 #include "card2.h"
@@ -18,11 +19,14 @@
 #include "mp4c.h"
 #include "mp4keys.h"   /* MP4_TAG */
 #include "mp4moved.h"
+#include "pathrows.h"
+#include "vidstate.h"
 #include "mp4resume.h"
 #include "music_screen.h"
 #include "musicdl.h"
 #include "pico8.h"
 #include "pminstall.h"
+#include "portzip_run.h"
 #include "savedlib.h"
 #include "shelf_draw.h"   /* no_games */
 #include "shelfdir.h"
@@ -497,6 +501,27 @@ static void drop_favorites_shelf(app *a)
 	group_drop(a, HOMESYS_FAV);
 }
 
+/* A game played, on its system's shelf: its entry and whose it is, and 1;
+ * 0 when it is off the card */
+static int recents_take(app *a, const stats_recent_row *row, int real, game_entry *item, int *owner)
+{
+	for (int si = 0; si < real; si++) {
+		const game_list *gl;
+
+		if (a->view[si].owner || strcmp(a->sys.systems[si].tag, row->tag)) continue;
+		gl = sys_games(&a->view[si]);
+		for (int k = 0; k < gl->count; k++)
+			if (!strcmp(gl->items[k].file, row->file)) {
+				*item = gl->items[k];
+				item->last_played = row->last;
+				*owner = si;
+				return 1;
+			}
+		break;
+	}
+	return 0;
+}
+
 /* Build the Recents shelf: the HOMESYS_RECENTS games played last, newest
  * first, from every system with games, on the home or turned off it (MENU >
  * Display > Home Systems; my picks, 2026-11-15 and 2026-11-19). After
@@ -516,7 +541,7 @@ static void build_recents_shelf(app *a)
 	stats_recent_row *rows;
 	game_entry *items;
 	int *owner;
-	int n = 0, i, k, si, nr, real, at;
+	int n = 0, i, nr, ask, real, at;
 
 	if (sys_kept(a) <= 0 || !homesys_shown(HOMESYS_RECENT)) return;
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) {
@@ -529,22 +554,14 @@ static void build_recents_shelf(app *a)
 	if (!rows || !items || !owner) { free(rows); free(items); free(owner); return; }
 
 	real = sys_kept(a);                 /* the systems off the home too */
-	nr = stats_recent(rows, LOOK);
-	for (i = 0; i < nr && n < HOMESYS_RECENTS; i++)
-		for (si = 0; si < real; si++) {
-			const game_list *gl;
-
-			if (a->view[si].owner || strcmp(a->sys.systems[si].tag, rows[i].tag)) continue;
-			gl = sys_games(&a->view[si]);
-			for (k = 0; k < gl->count; k++)
-				if (!strcmp(gl->items[k].file, rows[i].file)) {
-					items[n] = gl->items[k];
-					items[n].last_played = rows[i].last;
-					owner[n++] = si;
-					break;
-				}
-			break;
-		}
+	/* Twice as many as it shows first, and the rest only when too many of
+	 * those are off the card: finding more games played reads further back */
+	for (i = 0, ask = HOMESYS_RECENTS * 2; ; ask = LOOK) {
+		nr = stats_recent(rows, ask);
+		for (; i < nr && n < HOMESYS_RECENTS; i++)
+			n += recents_take(a, &rows[i], real, &items[n], &owner[n]);
+		if (n == HOMESYS_RECENTS || nr < ask || ask == LOOK) break;
+	}
 	free(rows);
 	if (n == 0) { free(items); free(owner); return; }
 
@@ -1679,123 +1696,34 @@ static void folder_name(const char *in, char *out, size_t n)
 
 /* ---- the launcher's listeners of a moved path (src/pathmove.h) ------------------------ */
 
-typedef struct { char *key, *val, *to; } row_was;
-typedef struct { row_was *row; int n, cap; bool ok; } rows_was;
-
-static bool row_keep(const char *key, const char *value, void *ctx)
-{
-	rows_was *w = ctx;
-
-	if (w->n == w->cap) {
-		const int cap = w->cap ? w->cap * 2 : 64;
-		row_was *more = realloc(w->row, (size_t)cap * sizeof *more);
-
-		if (!more) { w->ok = false; return false; }
-		w->row = more;
-		w->cap = cap;
-	}
-	w->row[w->n] = (row_was){ strdup(key), strdup(value ? value : ""), NULL };
-	if (!w->row[w->n].key || !w->row[w->n].val) { free(w->row[w->n].key); free(w->row[w->n].val); w->ok = false; return false; }
-	w->n++;
-	return true;
-}
-
-/* Every row of `d` keyed `kind` and a path from the card that the go moves,
- * keyed the path it has now: all of the go at once, so two rows that swap
- * their paths swap, and in one transaction. A row whose new key a row that
- * stays has is not moved, and both stay: nothing is written over. False
- * when the rows could not be written. */
-static bool rows_moved(db *d, const char *kind, const pm_pair *p, int n)
-{
-	char now[PM_PATH], key[PM_PATH + 32];
-	const size_t kl = strlen(kind);
-	rows_was w = { .ok = true };
-	bool again, any = false;
-	int i, k;
-
-	db_each_prefix(d, kind, row_keep, &w);
-	for (i = 0; i < w.n && w.ok; i++)
-		if (mp4moved_rel(P_CARD, p, n, w.row[i].key + kl, now, sizeof now) == 1 &&
-		    snprintf(key, sizeof key, "%s%s", kind, now) < (int)sizeof key && !(w.row[i].to = strdup(key)))
-			w.ok = false;
-	/* A row that stays where another is to go keeps its key, and so does
-	 * the one that was to go there; that one stays then too, for the next */
-	do {
-		again = false;
-		for (i = 0; i < w.n; i++) {
-			if (!w.row[i].to) continue;
-			for (k = 0; k < w.n; k++)
-				if (k != i && !strcmp(w.row[k].to ? w.row[k].to : w.row[k].key, w.row[i].to) && (!w.row[k].to || k < i)) break;
-			if (k < w.n) { free(w.row[i].to); w.row[i].to = NULL; again = true; }
-		}
-	} while (again);
-	for (i = 0; i < w.n; i++) any = any || w.row[i].to;
-	if (w.ok && any) {
-		/* Every new key first, and an old key only once they are all in:
-		 * a write that fails leaves each row at one key at the least, and
-		 * the go is said again. An old key that is another row's new key
-		 * (a swap, a chain) has that row's value by then, and stays. */
-		const bool one = db_begin(d);
-
-		for (i = 0; i < w.n && w.ok; i++)
-			if (w.row[i].to) w.ok = db_set_str(d, w.row[i].to, w.row[i].val);
-		for (i = 0; i < w.n && w.ok; i++) {
-			if (!w.row[i].to) continue;
-			for (k = 0; k < w.n; k++)
-				if (w.row[k].to && !strcmp(w.row[k].to, w.row[i].key)) break;
-			if (k == w.n) w.ok = db_del(d, w.row[i].key);
-		}
-		if (one && !db_commit(d)) w.ok = false;
-	}
-	for (i = 0; i < w.n; i++) { free(w.row[i].key); free(w.row[i].val); free(w.row[i].to); }
-	free(w.row);
-	return w.ok;
-}
-
-/* Every row of `d` keyed `kind` and a path from the card that is gone */
-static bool rows_removed(db *d, const char *kind, const char *const *gone, int n)
-{
-	char abs[PM_PATH];
-	const size_t kl = strlen(kind);
-	rows_was w = { .ok = true };
-	int i;
-
-	db_each_prefix(d, kind, row_keep, &w);
-	for (i = 0; i < w.n; i++) {
-		if (snprintf(abs, sizeof abs, "%s/%s", P_CARD, w.row[i].key + kl) < (int)sizeof abs && pm_in(gone, n, abs) &&
-		    !db_del(d, w.row[i].key))
-			w.ok = false;
-		free(w.row[i].key);
-		free(w.row[i].val);
-	}
-	free(w.row);
-	return w.ok;
-}
-
 /* What Album Art remembers of an album, so it is not fetched again */
-static bool art_moved(const pm_pair *p, int n) { return rows_moved(db_lib(), "mp4art.", p, n); }
+static bool art_moved(const pm_pair *p, int n) { return pathrows_moved(db_lib(), P_CARD, "mp4art.", p, n); }
 
-/* A book's place and its speed, and a video's place: this handheld's */
+/* All this handheld keeps of a book and of a video by its path */
 static bool places_moved(const pm_pair *p, int n)
 {
-	bool ok = rows_moved(db_dev(), "book.", p, n);
+	bool ok = true;
+	int i;
 
-	if (!rows_moved(db_dev(), "bookspeed.", p, n)) ok = false;
-	if (!rows_moved(db_dev(), "video.", p, n)) ok = false;
+	for (i = 0; PATHROWS_PLACES[i]; i++)
+		if (!pathrows_moved(db_dev(), P_CARD, PATHROWS_PLACES[i], p, n)) ok = false;
+	vidstate_reread();
 	return ok;
 }
 
-/* A book or a film that is deleted leaves no place: another one that comes
- * to its path later would open at that second */
+/* A book or a film that is deleted leaves no place and no mark: another one
+ * that comes to its path later would open at that second, or be watched */
 static bool places_removed(const char *const *gone, int n)
 {
-	bool ok = rows_removed(db_dev(), "book.", gone, n);
+	bool ok = true;
+	int i;
 
 	/* And the place of the film or book last seen, which its keeper would
 	 * write again as the next one starts */
 	mp4_places_forget();
-	if (!rows_removed(db_dev(), "bookspeed.", gone, n)) ok = false;
-	if (!rows_removed(db_dev(), "video.", gone, n)) ok = false;
+	for (i = 0; PATHROWS_PLACES[i]; i++)
+		if (!pathrows_removed(db_dev(), P_CARD, PATHROWS_PLACES[i], gone, n)) ok = false;
+	vidstate_reread();
 	return ok;
 }
 
@@ -1854,8 +1782,76 @@ static const pm_listener MOVE_ROWS[] = {
 	{ .name = "MP4's pages", .moved = pages_moved },
 };
 
+/* A long go of an app's moves is written down and still being said, a part a
+ * pass (app_moves_step): until it is over the system moves nothing itself,
+ * since pm_move refuses while a go is written down */
+static bool g_app_moves;
+static int g_app_moves_parts;            /* said so far, a pass of the home each */
+static unsigned g_app_moves_longest;     /* the longest of them, in ms */
+
+/* What a player would feel, said in the log as "too long": the reading and
+ * the proof are before the home is drawn, a part is inside one of its passes */
+#define APP_MOVES_READ_MOST 1000
+#define APP_MOVES_PART_MOST 50
+
+/* What an app said it moved (zy_moved), said to the listeners: src/appmoves.h.
+ * From moves_ready, so once at the launcher's start, which an app's end is.
+ * The launcher started over a running app, for its menu or for the folder
+ * picker, never comes here: it reads the card with no `tidy`, or not at all.
+ * With no list this is a look for its file.
+ *
+ * All of the proof is here, before anything of the system's own moves a
+ * song: a song that went on to Singles first is not where its app said. A
+ * go of one part is said here too, so the shelves are built once, with
+ * every mark in its place. The parts of a longer one are said while the
+ * home is up, and the note finishes them at the next start if this run ends
+ * before that. */
+static void app_moves_begin(const char *card)
+{
+	static struct appmoves m;
+	const unsigned began = plat_now_ms();
+	enum appmoves_next next;
+	card2_state c2;
+	int n = 0;
+
+	card2_read(card2_state_path(), &c2);
+	next = appmoves_begin(&m, card, c2.state == CARD2_MOUNTED ? card2_mount_path() : NULL);
+	if (next == APPMOVES_PROVE) {
+		n = appmoves_count(&m);
+		next = appmoves_prove(&m);
+	}
+	if (n > APPMOVES_WAIT_ABOVE) g_app_moves = next == APPMOVES_SAY;
+	else while (next == APPMOVES_SAY) next = appmoves_say();
+	/* How many wait besides: none, a long go's parts, or a go for a listener
+	 * that cannot write now */
+	if (n) {
+		const unsigned took = plat_now_ms() - began;
+
+		fprintf(stderr, "moves: an app's %d moves read in %u ms%s, %d goes still to say\n", n, took,
+		        took > APP_MOVES_READ_MOST ? " (too long)" : "", pm_owed());
+	}
+}
+
+/* The next part of a long go. Over: the shelves are read again, with every
+ * mark in its place and what had to wait for the go done (Singles). */
+static void app_moves_step(void)
+{
+	const unsigned began = plat_now_ms();
+	const enum appmoves_next next = appmoves_say();
+	const unsigned took = plat_now_ms() - began;
+
+	g_app_moves_parts++;
+	if (took > g_app_moves_longest) g_app_moves_longest = took;
+	if (next == APPMOVES_SAY) return;
+	g_app_moves = false;
+	g_mp4_moved = true;
+	fprintf(stderr, "moves: the app's moves are said behind the home in %d parts, the longest %u ms%s\n", g_app_moves_parts,
+	        g_app_moves_longest, g_app_moves_longest > APP_MOVES_PART_MOST ? " (too long)" : "");
+}
+
 /* Once a run, before the first read of the card's music: the listeners
- * named, and a go that a power cut stopped finished or taken back */
+ * named, a go that a power cut stopped finished or taken back, and then
+ * what an app moved */
 static void moves_ready(void)
 {
 	static char note[LIB_PATH * 2], card[LIB_PATH];
@@ -1874,6 +1870,7 @@ static void moves_ready(void)
 	for (i = 0; i < MP4MOVED_N; i++) pm_listen(&MP4MOVED[i]);
 	for (i = 0; i < (int)(sizeof MOVE_ROWS / sizeof MOVE_ROWS[0]); i++) pm_listen(&MOVE_ROWS[i]);
 	if (!pm_recover()) fprintf(stderr, "mp4: a move is still written down in %s\n", note);
+	app_moves_begin(card);
 }
 
 /* Move Music/<album> under its artist, with its cover and everything that
@@ -1947,7 +1944,8 @@ static void flat_answer(int i, const char *name)
  * held and may have let go of, and ask about the next with no answer yet.
  * From the main loop and the transfer screen's. Not while the downloads get
  * covers and lyrics: they go by the paths and the places in the library that
- * they began with. */
+ * they began with. An app's long go comes first, a part a step: no album is
+ * filed while it is written down. */
 void mp4_file_albums(void)
 {
 	char dir[LIB_PATH * 2], name[256];
@@ -1955,6 +1953,7 @@ void mp4_file_albums(void)
 	int i;
 
 	if (musicdl_running()) return;
+	if (g_app_moves) { app_moves_step(); return; }
 	while (mp4c_artist_take(dir, sizeof dir, name, sizeof name))
 		for (i = 0; i < g_nflat; i++) {
 			if (g_flat[i].done || g_flat[i].held || strcmp(g_flat[i].dir, dir)) continue;
@@ -1974,6 +1973,55 @@ void mp4_file_albums(void)
 		if (mp4c_artist_ask(g_flat[i].dir)) g_flat[i].asked = now ? now : 1;
 		return;
 	}
+}
+
+/* The videos the shelf is made of, and their file for the next start. Videos/
+ * is read at any depth, a folder for each season, so no start does it before
+ * its first frame: it shows the videos of the last read, and lib_check reads
+ * the folders again after it. */
+static ml_videos g_videos;
+static SDL_atomic_t g_lib_gen;  /* one more at every scan: a check older is moot */
+
+unsigned shelves_gen(void) { return g_mp4_gen + (unsigned)SDL_AtomicGet(&g_lib_gen); }
+static SDL_mutex *g_save_lock;  /* the start's kept files, written by a scan and by a check */
+
+static void videos_path(char *out, size_t n)
+{
+	snprintf(out, n, "%s/saved-videos", P_USERDATA);
+}
+
+static void videos_save(const ml_videos *v)
+{
+	char path[LIB_PATH];
+
+	videos_path(path, sizeof path);
+	if (!ml_videos_save(path, v)) fprintf(stderr, "videos: could not write %s\n", path);
+}
+
+/* `known`: the last read's do. With none in it Videos/ is read all the same:
+ * a folder with no video costs nothing to read, and one that was filled since
+ * must not show as empty. `keep`: a read is kept for the next start. */
+static void videos_for_shelf(bool known, bool keep)
+{
+	char path[LIB_PATH];
+	unsigned t0 = plat_now_ms();
+
+	if (known && !g_videos.n) {
+		ml_videos_free(&g_videos);
+		videos_path(path, sizeof path);
+		ml_videos_load(path, &g_videos);
+	}
+	if (known && g_videos.n) {
+		fprintf(stderr, "videos: %d from the last read, Videos/ not read\n", g_videos.n);
+		return;
+	}
+	ml_videos_free(&g_videos);
+	ml_videos_read(g_mp4_root, &g_videos);
+	fprintf(stderr, "videos: Videos/ read for the shelf in %u ms, %d videos\n", plat_now_ms() - t0, g_videos.n);
+	if (!keep) return;
+	if (g_save_lock) SDL_LockMutex(g_save_lock);
+	videos_save(&g_videos);
+	if (g_save_lock) SDL_UnlockMutex(g_save_lock);
 }
 
 /* MP4's card, at the end of the shelf, when there is music to play.
@@ -2120,7 +2168,7 @@ void refresh_apps_shelf(app *a)
 	refresh_recents_shelf(a);
 }
 
-static void build_mp4_shelf(app *a, bool tidy)
+static void build_mp4_shelf(app *a, bool tidy, bool known)
 {
 	system_cfg *s;
 	int i;
@@ -2142,8 +2190,9 @@ static void build_mp4_shelf(app *a, bool tidy)
 	snprintf(g_mp4_root, sizeof g_mp4_root, "%s", P_CARD);
 	/* Loose songs into Singles at a start or a rescan, never from a process
 	 * beside a program (mp4_shelf_alone), which only reads the card */
-	if (tidy) mp4_tidy_singles();
-	if (!ml_scan_card(g_mp4_root, &g_mp4) || g_mp4.ntracks == 0) {
+	if (tidy && !g_app_moves) mp4_tidy_singles();
+	videos_for_shelf(known, tidy);
+	if (!ml_scan_card_with(g_mp4_root, &g_videos, &g_mp4) || g_mp4.ntracks == 0) {
 		fprintf(stderr, "scan: %-16s no music, books or videos in %s\n", "MP4", g_mp4_root);
 		return;
 	}
@@ -2259,7 +2308,7 @@ static void build_add_shelf(app *a)
  * same library. The card read and not written: no loose song moved */
 void mp4_shelf_alone(app *a)
 {
-	build_mp4_shelf(a, false);
+	build_mp4_shelf(a, false, false);
 }
 
 /* ---------- the saved library (src/savedlib.h) ---------------------------
@@ -2310,8 +2359,6 @@ static int g_saved_extra;     /* the file's shelves for folders no system has */
 /* The start's games the file had no added time for (src/savedlib.h): the
  * check after it reads theirs off the card and writes the file again */
 static int g_saved_unknown;
-static SDL_atomic_t g_lib_gen;  /* one more at every scan: a check older is moot */
-static SDL_mutex *g_save_lock;
 
 static void saved_path(char *out, size_t n)
 {
@@ -2332,6 +2379,8 @@ bool g_pm_offer;
 bool pm_can_install(void)
 {
 	char p[LIB_PATH];
+	const char *off = getenv("ZYPEROS_PORTS_UNAVAILABLE");
+	if (off && !strcmp(off, "1")) return false;
 
 	snprintf(p, sizeof p, "%s/%s", P_ROOT, PM_INSTALLER);
 	return access(p, R_OK) == 0;
@@ -2782,7 +2831,7 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	 * is no game (no_games, pm_only_offer) */
 	pm_offer_refresh(a);
 	show_off_systems(a);
-	build_mp4_shelf(a, true);
+	build_mp4_shelf(a, true, saved != NULL);
 	build_add_shelf(a);
 	return from_saved;
 }
@@ -2838,6 +2887,9 @@ struct lib_check {
 	char        changed[96];      /* the folders the shelves are behind on, for the log */
 	bool        behind;           /* and whether there are any */
 	unsigned    ms;
+	/* Videos/ as it is now, and as the shelf shows it */
+	ml_videos   videos, vshown;
+	bool        vdiffers;
 	/* The games it has found so far, for the home to count with while it
 	 * reads (lib_check_found): the folders read whole (`done`, this
 	 * thread's alone) and the one it is reading, as far as it has got */
@@ -2878,6 +2930,7 @@ lib_check *lib_check_begin(void)
 		memcpy(c->es[k], g_shown[k].es, sizeof c->es[k]);
 		memcpy(c->core[k], g_shown[k].core, sizeof c->core[k]);
 	}
+	ml_videos_copy(&g_videos, &c->vshown);
 	atomic_init(&c->found, 0);
 	return c;
 }
@@ -2951,6 +3004,26 @@ static void check_sibs(lib_check *c, int k, sib_lists *sibs)
 	sib_lists_free(sibs);
 }
 
+/* Videos/, which a start does not read before its first frame */
+static void check_videos(lib_check *c)
+{
+	unsigned t0 = plat_now_ms();
+	size_t at = strlen(c->changed);
+
+	ml_videos_read(P_CARD, &c->videos);
+	c->vdiffers = !ml_videos_same(&c->videos, &c->vshown);
+	fprintf(stderr, "videos: Videos/ read after the first frame in %u ms, %d videos, %s\n", plat_now_ms() - t0,
+	        c->videos.n, c->vdiffers ? "not what the shelf shows" : "as the shelf shows them");
+	if (!c->vdiffers) return;
+	c->behind = true;
+	if (at + sizeof ", Videos" < sizeof c->changed)
+		snprintf(c->changed + at, sizeof c->changed - at, "%sVideos", at ? ", " : "");
+	SDL_LockMutex(g_save_lock);
+	/* Not over a rescan's */
+	if (SDL_AtomicGet(&g_lib_gen) == c->gen) videos_save(&c->videos);
+	SDL_UnlockMutex(g_save_lock);
+}
+
 void lib_check_run(lib_check *c)
 {
 	unsigned t0 = plat_now_ms();
@@ -2989,6 +3062,7 @@ void lib_check_run(lib_check *c)
 		if (d != c->shown[k] || c->moved[k]) check_behind(c, k, c->fresh[k].folder);
 		if (c->es[k][0]) check_sibs(c, k, &sibs);
 	}
+	check_videos(c);
 	c->got = calloc((size_t)c->nfresh, sizeof *c->got);
 	if (c->rewrite) {
 		savedlib_row *rows = calloc((size_t)c->nfresh, sizeof *rows);
@@ -3146,6 +3220,7 @@ static void rebuild(app *a, saved_lib *pre, bool keep_place)
 		return;
 	}
 	system_order_apply(&a->sys);
+	portzip_due();
 
 	/* A rescan read the card, so the saved library is that now; a check's
 	 * listings are the file already (lib_check_run) */
@@ -3729,6 +3804,12 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 	/* A folder the check chose again, for the systems.cfg rebuild reads */
 	for (int k = 0; k < c->n; k++)
 		if (c->moved[k]) lib_folder_set(c->home[k], c->fresh[k].folder);
+	/* and its videos, for MP4's */
+	if (c->vdiffers) {
+		ml_videos_free(&g_videos);
+		g_videos = c->videos;
+		memset(&c->videos, 0, sizeof c->videos);
+	}
 	pre.shelves = c->fresh;
 	pre.count = c->nfresh;
 	rebuild(a, &pre, true);
@@ -3754,6 +3835,8 @@ void lib_check_free(lib_check *c)
 		lib_free(&c->fresh[k].list);
 		if (c->got) es_import_free(&c->got[k]);
 	}
+	ml_videos_free(&c->videos);
+	ml_videos_free(&c->vshown);
 	free(c->got);
 	free(c->fresh);
 	free(c->side);

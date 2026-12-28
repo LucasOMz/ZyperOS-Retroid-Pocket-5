@@ -4,6 +4,7 @@
 #include <sqlite3.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,7 @@
 
 #include "brightseed.h"
 #include "db.h"
+#include "textadd.h"
 #include "titletext.h"
 #include "wipe.h"
 #include "fnswitch.h"   /* FNS_KEY, for the boot env */
@@ -30,6 +32,7 @@ struct db {
 	size_t kept_n, kept_bytes;
 	char *kept_text;
 	int kept_on;                  /* atomic */
+	int open_set;                 /* atomic: a setting is in the open transaction */
 };
 
 /* Only for a start (db_init_beside): a handle opened any other way always asks
@@ -39,6 +42,7 @@ static int g_first_lacks;
 
 static bool kept_is(const db *d) { return d && __atomic_load_n(&d->kept_on, __ATOMIC_ACQUIRE); }
 static void kept_end(db *d) { if (d) __atomic_store_n(&d->kept_on, 0, __ATOMIC_RELEASE); }
+bool db_in_memory(const db *d) { return kept_is(d); }
 
 /* The first row whose key is not before `key` */
 static size_t kept_from(const db *d, const char *key)
@@ -228,6 +232,17 @@ static const char GAMES_SCHEMA[] =
 static const char GAMES_TITLES_INDEX[] =
 	"CREATE INDEX IF NOT EXISTS games_titles ON games(folder, file, title) WHERE title<>'';";
 
+/* The play sessions still open (stats.h), for stats_recover, which every
+ * start runs: nearly always none, and finding that out read every session
+ * there is, 57 pages on a card with 1215 of them. This index holds the open
+ * ones alone, one page. Library scope, where the sessions are. A card from before it
+ * gets it at its next open, which reads the table once; an older ZyperOS on
+ * that card keeps it current without knowing it. No reason to refuse a
+ * database: without it db_each_open_session reads them all. */
+#define SESS_OPEN "key>='sess.' AND key<'sess/' AND substr(value,-5)='\topen'"
+static const char SESS_OPEN_INDEX[] =
+	"CREATE INDEX IF NOT EXISTS sess_open ON settings(key) WHERE " SESS_OPEN ";";
+
 /* The names the player gave games whose file keeps its name (Rename on an
  * arcade set or a port, db.h's db_user_title). A table of its own and not a
  * column of games: a row there is a game the library has details on, which
@@ -385,7 +400,28 @@ static void carry_over(db *d, const char *path)
 	}
 }
 
-static db *open_once(const char *path, db_scope scope, int *code);
+/* How a database is opened. WAL keeps its index in a file of its own beside
+ * the database (-shm, 32 KB), and a card with no room for it refuses the open
+ * whole: the launcher came up on the shipped defaults, in another zone and
+ * language, with every setting on the card (2026-12-27, a full card).
+ *
+ * WAY_ALONE: SQLite's exclusive locking mode, which keeps that index in
+ * memory. It reads the -wal too, and writes again as soon as there is room.
+ * Another program is refused the file meanwhile (the menu over a port, with
+ * portkeys beside it), and takes WAY_READ.
+ * WAY_READ: for a file another one has alone, and a card that gives no -wal
+ * either (read only, or no room for its name): the file as it is, never written. It does not see a -wal, so it
+ * comes last. */
+typedef enum { WAY_SHARED, WAY_ALONE, WAY_READ } open_way;
+static db *open_once(const char *path, db_scope scope, open_way way, int *code);
+
+/* The card gives no room, or takes no write, or another program has the file
+ * alone for that reason: what is on it can still be read */
+static bool no_room(int code)
+{
+	return code == SQLITE_FULL || code == SQLITE_IOERR || code == SQLITE_CANTOPEN || code == SQLITE_READONLY ||
+	       code == SQLITE_BUSY;
+}
 
 db *db_open(const char *path, db_scope scope)
 {
@@ -393,11 +429,21 @@ db *db_open(const char *path, db_scope scope)
 	db *d;
 
 	if (!path || !*path) return NULL;
-	if ((d = open_once(path, scope, &code)) || !unreadable(code)) return d;
+	if ((d = open_once(path, scope, WAY_SHARED, &code))) return d;
+	if (no_room(code)) {
+		const int first = code;
+
+		if ((d = open_once(path, scope, WAY_ALONE, &code)))
+			fprintf(stderr, "settings: %s opened alone (%s): the card is full?\n", path, sqlite3_errstr(first));
+		else if ((d = open_once(path, scope, WAY_READ, &code)))
+			fprintf(stderr, "settings: %s opened to read only (%s): nothing set now is kept\n", path, sqlite3_errstr(first));
+		return d;
+	}
+	if (!unreadable(code)) return NULL;
 	set_aside(path);
 	fprintf(stderr, "settings: %s could not be read (%s); set aside as %s.broken, "
 	        "a new one made\n", path, sqlite3_errstr(code), path);
-	d = open_once(path, scope, &code);
+	d = open_once(path, scope, WAY_SHARED, &code);
 	if (d && scope == DB_DEVICE) carry_over(d, path);
 	return d;
 }
@@ -464,12 +510,32 @@ out:
 	}
 }
 
-static db *open_once(const char *path, db_scope scope, int *code)
+/* `path` as SQLite's own address of a file that nothing writes. False: too long */
+static bool read_only_uri(const char *path, char *out, size_t n)
+{
+	size_t at = 0;
+
+	if (!text_addf(out, n, &at, "file:")) return false;
+	for (; *path; path++) {
+		const bool plain = *path != '%' && *path != '?' && *path != '#';
+
+		if (!text_addf(out, n, &at, plain ? "%c" : "%%%02X", (unsigned char)*path)) return false;
+	}
+	return text_addf(out, n, &at, "?immutable=1");
+}
+
+/* The settings can be read. With no room a table that is not there can't be
+ * made, and one that is needs nothing made */
+static bool has_settings(db *d) { return run(d, "SELECT value FROM settings LIMIT 1;"); }
+
+static db *open_once(const char *path, db_scope scope, open_way way, int *code)
 {
 	db *d;
 	const db_default *def;
 	size_t n, i;
+	char uri[1200];
 
+	if (way == WAY_READ && !read_only_uri(path, uri, sizeof uri)) return NULL;
 	if (!(d = calloc(1, sizeof *d))) return NULL;
 
 	/* Serialized, whatever the library's default: the start's scan thread
@@ -477,19 +543,35 @@ static db *open_once(const char *path, db_scope scope, int *code)
 	 * the settings. The device's SQLite is serialized already; macOS's is
 	 * multi-thread, where one connection on two threads at once corrupts
 	 * the heap, and a host shot crashed in db_get_str that way (2026-11-07). */
-	if ((*code = sqlite3_open_v2(path, &d->h, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |
+	if ((*code = sqlite3_open_v2(way == WAY_READ ? uri : path, &d->h,
+	                             (way == WAY_SHARED ? SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+	                              : way == WAY_ALONE ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY | SQLITE_OPEN_URI) |
 	                             SQLITE_OPEN_FULLMUTEX, NULL)) != SQLITE_OK) {
 		if (d->h) sqlite3_close(d->h);
 		free(d);
 		return NULL;
 	}
+	if (way != WAY_SHARED) {
+		/* Before the first read, which is what opens the index */
+		if ((way == WAY_ALONE && !run(d, "PRAGMA locking_mode=EXCLUSIVE;")) || !has_settings(d)) {
+			*code = sqlite3_errcode(d->h);
+			db_close(d);
+			return NULL;
+		}
+		if (way == WAY_ALONE) {
+			run(d, SCHEMA);
+			if (scope == DB_DEVICE) run(d, "PRAGMA secure_delete=ON;");
+			if (scope == DB_LIBRARY) games_schema(d);
+		}
 	/* The device's: a key or a token that is taken out is not left in the
 	 * file, where SQLite would only call its place free */
-	if (!run(d, SCHEMA) || (scope == DB_DEVICE && !run(d, "PRAGMA secure_delete=ON;")) || (scope == DB_LIBRARY && !games_schema(d))) {
+	} else if (!run(d, SCHEMA) || (scope == DB_DEVICE && !run(d, "PRAGMA secure_delete=ON;")) || (scope == DB_LIBRARY && !games_schema(d))) {
 		*code = sqlite3_errcode(d->h);
 		db_close(d);
 		return NULL;
 	}
+
+	if (scope == DB_LIBRARY) run(d, SESS_OPEN_INDEX);
 
 	/* The device database holds the RetroAchievements session token, so it
 	 * asks for 0600. Sidecars included: a -wal holding the same pages at 0644
@@ -625,23 +707,64 @@ bool db_has(db *d, const char *key)
 	return found;
 }
 
+/* Less than this free on the card: a write that failed there found no room,
+ * whatever SQLite calls it (a full card is a disk I/O error to it too, where
+ * the -wal or the -shm has no place) */
+#define CARD_ROOM (1024ull * 1024)
+
+enum { FULL_NOT, FULL_SAY, FULL_SAID };
+static int g_full;                    /* atomic */
+
+static bool card_has_room(db *d)
+{
+	const char *path = sqlite3_db_filename(d->h, "main");
+	struct statvfs v;
+
+	return !path || statvfs(path, &v) != 0 || (unsigned long long)v.f_bavail * v.f_frsize >= CARD_ROOM;
+}
+
+static void full_turn(int from, int to)
+{
+	__atomic_compare_exchange_n(&g_full, &from, to, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+}
+
+bool db_full_said(bool player)
+{
+	if (__atomic_load_n(&g_full, __ATOMIC_ACQUIRE) != FULL_SAY) return false;
+	full_turn(FULL_SAY, player ? FULL_SAID : FULL_NOT);
+	return player;
+}
+
+/* How the write of a setting ended, `rc` SQLite's */
+static bool wrote(db *d, int rc)
+{
+	if (rc != SQLITE_DONE) {
+		if (rc == SQLITE_FULL || (no_room(rc) && !card_has_room(d))) full_turn(FULL_NOT, FULL_SAY);
+		return false;
+	}
+	/* Within a transaction it is not on the card before the commit */
+	if (!sqlite3_get_autocommit(d->h)) __atomic_store_n(&d->open_set, 1, __ATOMIC_RELEASE);
+	else if (__atomic_load_n(&g_full, __ATOMIC_ACQUIRE) == FULL_SAID && card_has_room(d)) full_turn(FULL_SAID, FULL_NOT);
+	return true;
+}
+
 bool db_set_str(db *d, const char *key, const char *val)
 {
 	sqlite3_stmt *st = NULL;
-	bool ok;
+	int rc;
 
 	if (!d || !key || !val) return false;
 	kept_end(d);
 	/* INSERT OR REPLACE rather than UPSERT: 3.12.2 predates ON CONFLICT,
 	 * and the device is the oldest sqlite this has to run against. */
-	if (sqlite3_prepare_v2(d->h, "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?);",
-	               -1, &st, NULL) != SQLITE_OK)
-		return false;
+	if ((rc = sqlite3_prepare_v2(d->h, "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?);",
+	                             -1, &st, NULL)) != SQLITE_OK)
+		return wrote(d, rc);
 	sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
 	sqlite3_bind_text(st, 2, val, -1, SQLITE_TRANSIENT);
-	ok = sqlite3_step(st) == SQLITE_DONE;
+	rc = sqlite3_step(st);
 	sqlite3_finalize(st);
-	return ok;
+	return wrote(d, rc);
 }
 
 bool db_set_int(db *d, const char *key, int val)
@@ -654,21 +777,31 @@ bool db_set_int(db *d, const char *key, int val)
 bool db_del(db *d, const char *key)
 {
 	sqlite3_stmt *st = NULL;
-	bool ok;
+	int rc;
 
 	if (!d || !key) return false;
 	kept_end(d);
-	if (sqlite3_prepare_v2(d->h, "DELETE FROM settings WHERE key IN (?1,'" DB_LEFT_ROW "'||?1);", -1, &st, NULL) != SQLITE_OK)
-		return false;
+	if ((rc = sqlite3_prepare_v2(d->h, "DELETE FROM settings WHERE key IN (?1,'" DB_LEFT_ROW "'||?1);", -1, &st, NULL)) != SQLITE_OK)
+		return wrote(d, rc);
 	sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
-	ok = sqlite3_step(st) == SQLITE_DONE;
+	rc = sqlite3_step(st);
 	sqlite3_finalize(st);
-	return ok;
+	return wrote(d, rc);
 }
 
 long db_changes(db *d)
 {
 	return d && d->h ? (long)sqlite3_total_changes(d->h) : 0;
+}
+
+long db_looks(db *d)
+{
+	int hit = 0, miss = 0, top;
+
+	if (!d || !d->h) return 0;
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_HIT, &hit, &top, 0);
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_MISS, &miss, &top, 0);
+	return (long)hit + miss;
 }
 
 /* --- the games table ------------------------------------------------------ */
@@ -1108,7 +1241,13 @@ bool db_begin(db *d)
 
 bool db_commit(db *d)
 {
-	return d && run(d, "COMMIT;");
+	int rc;
+
+	if (!d) return false;
+	rc = sqlite3_exec(d->h, "COMMIT;", NULL, NULL, NULL);
+	/* A card's games alone say it on their own pages */
+	if (__atomic_exchange_n(&d->open_set, 0, __ATOMIC_ACQ_REL)) wrote(d, rc == SQLITE_OK ? SQLITE_DONE : rc);
+	return rc == SQLITE_OK;
 }
 
 bool db_begin_kept(db *d)
@@ -1362,31 +1501,123 @@ void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx)
 	sqlite3_finalize(st);
 }
 
-void db_each_glob(db *d, const char *glob, db_each_fn fn, void *ctx)
+void db_each_key_down(db *d, const char *prefix, bool (*fn)(const char *key, void *ctx), void *ctx)
+{
+	sqlite3_stmt *st = NULL;
+	const unsigned char *k;
+	char hi[256];
+	size_t n;
+
+	if (!d || !prefix || !fn) return;
+	n = strlen(prefix);
+	if (!n || n + 1 >= sizeof hi) return;
+	memcpy(hi, prefix, n + 1);
+	hi[n - 1]++;                    /* as db_each_prefix */
+	if (sqlite3_prepare_v2(d->h, "SELECT key FROM settings WHERE key >= ? AND key < ? ORDER BY key DESC;",
+	                       -1, &st, NULL) != SQLITE_OK)
+		return;
+	sqlite3_bind_text(st, 1, prefix, -1, SQLITE_TRANSIENT);
+	sqlite3_bind_text(st, 2, hi, -1, SQLITE_TRANSIENT);
+	while (sqlite3_step(st) == SQLITE_ROW)
+		if (!fn((k = sqlite3_column_text(st, 0)) ? (const char *)k : "", ctx)) break;
+	sqlite3_finalize(st);
+}
+
+/* The first key at or past `from`, copied over `*key` (grown as it needs);
+ * false for none, or when the read or the memory failed */
+static bool key_from(sqlite3_stmt *st, const char *from, size_t n, char **key)
+{
+	const char *k;
+	char *to;
+	bool got = false;
+
+	sqlite3_bind_text(st, 1, from, (int)n, SQLITE_TRANSIENT);
+	if (sqlite3_step(st) == SQLITE_ROW && (k = (const char *)sqlite3_column_text(st, 0)) &&
+	    /* two more than the key: what the walk writes after it */
+	    (to = realloc(*key, strlen(k) + 2))) {
+		strcpy(to, k);
+		*key = to;
+		got = true;
+	}
+	sqlite3_reset(st);
+	return got;
+}
+
+void db_each_second(db *d, const char *second, db_each_fn fn, void *ctx)
+{
+	sqlite3_stmt *next = NULL, *st = NULL;
+	const unsigned char *k, *v;
+	char *key = NULL, *dot, *lo, *hi;
+	size_t n;
+	bool more = true;
+
+	if (!d || !second || !*second || !fn) return;
+	if (sqlite3_prepare_v2(d->h, "SELECT key FROM settings WHERE key >= ? ORDER BY key LIMIT 1;",
+	                       -1, &next, NULL) != SQLITE_OK ||
+	    sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings "
+	                       "WHERE key >= ? AND key < ? ORDER BY key;", -1, &st, NULL) != SQLITE_OK) {
+		sqlite3_finalize(next);
+		return;
+	}
+	/* From one first part to the next: "sess." and all its rows are one step,
+	 * two looks down the primary key's index. Bytes and not characters, as
+	 * the index orders them: a file's name may be no UTF-8. */
+	more = key_from(next, "", 0, &key);
+	while (more) {
+		if (!(dot = strchr(key, '.'))) {
+			/* No second part: on to the next key there is */
+			n = strlen(key);
+			key[n++] = '\1';
+			more = key_from(next, key, n, &key);
+			continue;
+		}
+		dot[1] = '\0';
+		lo = sqlite3_mprintf("%s%s", key, second);
+		hi = sqlite3_mprintf("%s%s", key, second);
+		if (!lo || !hi) {
+			sqlite3_free(lo);
+			sqlite3_free(hi);
+			break;
+		}
+		hi[strlen(hi) - 1]++;
+		sqlite3_bind_text(st, 1, lo, -1, sqlite3_free);
+		sqlite3_bind_text(st, 2, hi, -1, sqlite3_free);
+		while (more && sqlite3_step(st) == SQLITE_ROW) {
+			k = sqlite3_column_text(st, 0);
+			v = sqlite3_column_text(st, 1);
+			more = fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx);
+		}
+		sqlite3_reset(st);
+		/* Past every key of this first part: the byte after the dot's */
+		*dot = '.' + 1;
+		more = more && key_from(next, key, strlen(key), &key);
+	}
+	sqlite3_finalize(next);
+	sqlite3_finalize(st);
+	free(key);
+}
+
+void db_each_open_session(db *d, db_each_fn fn, void *ctx)
 {
 	sqlite3_stmt *st = NULL;
 	const unsigned char *k, *v;
+	bool given = false;
+	int rc;
 
-	if (!d || !glob || !fn) return;
-	if (kept_is(d)) {
-		size_t i;
-
-		for (i = 0; i < d->kept_n; i++)
-			if (!sqlite3_strglob(glob, d->kept[i].key) && !fn(d->kept[i].key, d->kept[i].value, ctx)) break;
-		return;
-	}
-	/* GLOB, not LIKE: its case is kept, and a key's own _ or % is no
-	 * wildcard there */
-	if (sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings WHERE key GLOB ? ORDER BY key;",
-	                       -1, &st, NULL) != SQLITE_OK)
-		return;
-	sqlite3_bind_text(st, 1, glob, -1, SQLITE_TRANSIENT);
-	while (sqlite3_step(st) == SQLITE_ROW) {
+	if (!d || !fn) return;
+	/* By name, so it is this index or an error */
+	rc = sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings INDEXED BY sess_open WHERE " SESS_OPEN
+	                        " ORDER BY key;", -1, &st, NULL);
+	while (rc == SQLITE_OK && (rc = sqlite3_step(st)) == SQLITE_ROW) {
 		k = sqlite3_column_text(st, 0);
 		v = sqlite3_column_text(st, 1);
-		if (!fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx)) break;
+		given = true;
+		rc = fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx) ? SQLITE_OK : SQLITE_DONE;
 	}
 	sqlite3_finalize(st);
+	/* No such index (a card that could not be written when it was opened),
+	 * or one that cannot be read: every session is, as before it */
+	if (rc != SQLITE_DONE && !given) db_each_prefix(d, "sess.", fn, ctx);
 }
 
 bool db_any_glob(db *d, const char *glob)

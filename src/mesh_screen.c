@@ -796,6 +796,17 @@ static bool phone_token(const char *text, char *why, size_t n)
 	return false;
 }
 
+/* A step of the page a phone opens */
+static void code_serve(app *a)
+{
+	(void)a;
+	if (!g_code) return;
+	hare_poll();
+	/* The player is at another screen, making the token: Auto Off waits
+	 * for them, for a while (src/taskhold.h) */
+	if (hare_quiet_ms() < CODE_HOLD_MS) task_note(TASK_TRANSFER, plat_now_ms());
+}
+
 /* The token, or the auth key, on the keyboard. False when POWER closed it. */
 static bool type_it(mesh_view *v)
 {
@@ -973,6 +984,35 @@ static bool follow(mesh_view *v)
 	return changed || v->at != was;
 }
 
+/* The same under what SELECT opens (page_select's step). The page's news is
+ * followed there too, so the phone hears how its token went, and the server
+ * closes as it would in sight. Nobody is at the screen to read the PIN, so a
+ * run of wrong ones is somebody else guessing: it ends, as File Transfer does
+ * behind the shelf, and so does one nobody asked for a while. */
+#define CODE_WRONG_MAX 10
+static void code_under(app *a)
+{
+	bool guessed;
+
+	if (!g_code) return;
+	code_serve(a);
+	follow(g_code);
+	if (!g_code) return;
+	guessed = hare_wrong_pins() >= CODE_WRONG_MAX;
+	if (!guessed && hare_quiet_ms() < CODE_HOLD_MS) return;
+	fprintf(stderr, "mesh: the sign-in's page closed under another screen (%s)\n",
+	        guessed ? "wrong PINs" : "nobody asked");
+	mesh_code_end();
+}
+
+void mesh_code_end(void)
+{
+	if (!g_code) return;
+	/* the token still to come: where B goes from the code */
+	if (g_code->at == MP_CODE) g_code->at = g_code->fresh ? MP_INTRO : MP_HOME;
+	code_stop();
+}
+
 static void move(mesh_view *v, int by, unsigned now)
 {
 	const int n = devices(v), was = v->sel;
@@ -1145,6 +1185,7 @@ void mesh_row_open(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		if (page_select(a, &(select_page){ .step = code_under })) dirty = true;
 		levels_keys(&a->in, BOOST_HIDE);
 		for (b = 0; b < IN_COUNT; b++) if (a->in.pressed[b] || a->in.down[b]) dirty = true;
 		if (a->in.pressed[IN_MENU]) { menu_leaving(a); break; }
@@ -1152,12 +1193,8 @@ void mesh_row_open(app *a)
 		if (g_menu_closing || !a->running) break;
 		tick_tint(a);
 		tick_theme(a);
-		if (g_code) {
-			hare_poll();
-			/* The player is at another screen, making the token: Auto Off
-			 * waits for them, for a while (src/taskhold.h) */
-			if (hare_quiet_ms() < CODE_HOLD_MS) task_note(TASK_TRANSFER, plat_now_ms());
-		} else if (v->at == MP_CODE && v->code_at && plat_now_ms() - v->code_at < CODE_HOLD_MS) {
+		code_serve(a);
+		if (!g_code && v->at == MP_CODE && v->code_at && plat_now_ms() - v->code_at < CODE_HOLD_MS) {
 			/* and while they sign in at the service's own page */
 			task_note(TASK_TRANSFER, plat_now_ms());
 		}

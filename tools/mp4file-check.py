@@ -134,7 +134,7 @@ def main():
         (the card in front with None), its first song. The album played, or
         None"""
         n = len(daemon.plays())
-        ok = to('select', lambda: at()[0] == 'MP4 / Library', 'the Library')
+        ok = check(walk.to_mp4(dsock) and walk.until(lambda: at()[0] == 'MP4 / Library'), f'SELECT, A on the song: the Library ({at()})')
         for row in (1, 2):
             ok = ok and to('down', lambda: at()[1] == row, 'the next row')
         ok = ok and to('a', lambda: at()[0] == 'mp4', "Albums, MP4's shelf")

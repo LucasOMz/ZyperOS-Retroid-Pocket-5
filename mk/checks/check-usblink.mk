@@ -1,4 +1,6 @@
 CHECKS += check-usblink
+#| Charge Only with no question (usblink_charge): the link let go once a computer has configured the
+#| gadget and never before, so a plug that stays half open and another handheld on the Link Cable keep it.
 #| USB charges only until asked: a computer is asked about once per plug (where usbrole says, once it
 #| configured the gadget), and a charger and another ZyperOS handheld that powers this one never, every
 #| choice ends with its screen or its cable, and Developer Mode keeps the link; a port that is a host by default

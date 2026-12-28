@@ -17,6 +17,7 @@
 #include "panel.h"
 #include "pixelart.h"
 #include "platform.h"
+#include "quick.h"
 #include "recpill.h"
 #include "siteicons.h"
 #include "spritetex.h"
@@ -26,6 +27,7 @@
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
+#include "usbport.h"
 #include "zyperdraw.h"
 
 #include <SDL_image.h>
@@ -150,14 +152,45 @@ static void record_art(app *a, const SDL_Rect *r)
 	SDL_FreeSurface(s);
 }
 
+/* quick: Quick Settings, which SELECT opens. It comes down over the home, so
+ * every menu closes first, and the home opens it at its next pass */
+static void quick_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_QUICK_LINE)); }
+
+static void quick_art(app *a, const SDL_Rect *r)
+{
+	ui_glyph_draw(a->r, UI_GLYPH_GRID, r->x + r->w / 2, r->y + r->h / 2, DS_NEWS_MARK, ui_col(theme()->accent_ink, 255));
+}
+
+static void quick_go(app *a)
+{
+	(void)a;
+	quick_ask();
+	g_menu_closing = true;
+}
+
 /* mp4: the music player */
-static void mp4_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_MP4_LINE)); }
+static void mp4_say(char *out, size_t n)
+{
+	/* with nothing to play the sheet has no song's tile, and A there is another */
+	snprintf(out, n, "%s", T(g_mp4.ntracks > 0 ? S_WHATSNEW_MP4_LINE : S_WHATSNEW_MP4_NONE_LINE));
+}
 
 static void mp4_art(app *a, const SDL_Rect *r)
 {
 	static SDL_Texture *t;
 
 	still_art(a, &t, "MP4", r);
+}
+
+/* shows: series in MP4's videos, by its own names for them */
+static void shows_say(char *out, size_t n)
+{
+	snprintf(out, n, T(S_WHATSNEW_SHOWS_LINE), T(S_MP4_VID_CONTINUE), T(S_SYSMENU_MP4_VIDEOS));
+}
+
+static void shows_art(app *a, const SDL_Rect *r)
+{
+	ui_glyph_draw(a->r, UI_GLYPH_PLAY, r->x + r->w / 2, r->y + r->h / 2, DS_NEWS_MARK, ui_col(theme()->accent_ink, 255));
 }
 
 /* album: Album, with the home's own picture of it */
@@ -188,6 +221,17 @@ static bool psp_has(void)
 	return v && !strcmp(v, "vulkan");
 }
 
+/* dreamcast: another core, which opens no state of the one before it
+ * (src/corestate.h). In the games, so there is nothing to open from here */
+static void dreamcast_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_DREAMCAST_LINE)); }
+
+static void dreamcast_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	still_art(a, &t, "DC", r);
+}
+
 /* allgames: the shelf is off until the player turns it on, so A opens the
  * page that does */
 static void allgames_say(char *out, size_t n)
@@ -209,6 +253,11 @@ static void search_say(char *out, size_t n) { snprintf(out, n, T(S_WHATSNEW_SEAR
 static void search_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_MAGNIFIER, r); }
 
 static void search_go(app *a) { (void)a; sys_menu_to_row(PM_SEARCH); }
+
+/* cover: a screenshot as a game's cover, a row of a game's Details */
+static void cover_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_COVER_LINE)); }
+
+static void cover_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_BOXART, r); }
 
 /* saver: the page of what the handheld does when it is put down, the screensaver first */
 static void saver_say(char *out, size_t n)
@@ -255,6 +304,30 @@ static void network_art(app *a, const SDL_Rect *r)
 	meshart_draw(a->r, MA_SERVER, &home, 3, 255);
 }
 
+/* A USB port that powers what is plugged into it, a phone as well as a pad */
+static bool usb_has(void) { return plat_usb_port()->pads; }
+
+/* pads: a USB controller or keyboard. It works as it goes in */
+static void pads_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PADS_LINE)); }
+
+static void pads_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_PAD, r); }
+
+/* phonenet: a phone's internet. The handheld asks by itself as the phone
+ * comes: A goes to the port's row of MENU, and to Wi-Fi where the port has none */
+static void phonenet_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PHONENET_LINE)); }
+
+static void phonenet_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_CABLE, r); }
+
+static void phonenet_go(app *a)
+{
+	char text[256];
+
+	if (sys_menu_to_row(PM_USB) || sys_menu_to_row(PM_WIFI)) return;
+	/* MENU has neither row: what to do, said again */
+	phonenet_say(text, sizeof text);
+	result_message(a, T(S_WHATSNEW_PHONENET), text);
+}
+
 /* player2: Player 2 on a friend's phone. A row of a game's own menu, so
  * there is nothing to open from here */
 static void player2_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PLAYER2_LINE)); }
@@ -293,22 +366,34 @@ static bool power_has(void) { return plat_pwron_count() > 1; }
 static const news NEWS[] = {
 	/* record */
 	{ "record", S_WHATSNEW_RECORD, NULL, record_say, record_art, sysrec_can, album_screen, 0 },
+	/* quick */
+	{ "quick", S_QUICK_NAME, NULL, quick_say, quick_art, NULL, quick_go, MENU_SND_OWN },
 	/* mp4 */
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
+	/* shows */
+	{ "shows", S_MP4_VID_SHOWS, NULL, shows_say, shows_art, NULL, player_go, MENU_SND_OWN },
 	/* album */
 	{ "album", S_ALBUM_NAME, NULL, album_say, album_art, NULL, album_screen, 0 },
 	/* psp */
 	{ "psp", S_WHATSNEW_PSP, NULL, psp_say, psp_art, psp_has, NULL, 0 },
+	/* dreamcast */
+	{ "dreamcast", 0, "Dreamcast", dreamcast_say, dreamcast_art, NULL, NULL, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
 	/* share */
 	{ "share", S_SHARE_ROW, NULL, share_say, share_art, NULL, share_go, 0 },
 	/* allgames */
 	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
+	/* cover */
+	{ "cover", S_MEDIA_SHOTS_ROW, NULL, cover_say, cover_art, NULL, NULL, 0 },
+	/* pads */
+	{ "pads", S_WHATSNEW_PADS, NULL, pads_say, pads_art, usb_has, NULL, 0 },
 	/* saver */
 	{ "saver", S_SYSMENU_SCREENSAVER, NULL, saver_say, saver_art, NULL, saver_go, 0 },
 	/* network */
 	{ "network", S_MESH_ROW, NULL, network_say, network_art, mesh_row_here, mesh_row_open, 0 },
+	/* phonenet */
+	{ "phonenet", S_WHATSNEW_PHONENET, NULL, phonenet_say, phonenet_art, usb_has, phonenet_go, 0 },
 	/* player2 */
 	{ "player2", S_PLAYER2_ROW, NULL, player2_say, player2_art, plat_player2, NULL, 0 },
 	/* immich */
@@ -451,17 +536,21 @@ bool whatsnew_shot(app *a, const char *key)
 	const news *it[NEWS_MAX];
 	const char *words = strchr(key, ':');
 	const size_t len = words ? (size_t)(words - key) : strlen(key);
+	const int tracks = g_mp4.ntracks;
 	int n, at;
 
 	if (!strcmp(key, "mp4:none")) {
 		result_preview(a, "MP4", T(S_WHATSNEW_PLAYER_NONE));
 		return true;
 	}
+	/* the row itself as a card with no music has it */
+	if (!strcmp(key, "mp4:empty")) g_mp4.ntracks = 0;
 	g_all = true;
 	n = news_build(NULL, rows, NEWS_MAX, &heading);
 	news_shown(it);
 	for (at = 0; at < n && (strncmp(it[at]->key, key, len) || it[at]->key[len]); at++) ;
 	if (at < n) menu_draw_styled(a, &st, heading, rows, n, at);
 	g_all = false;
+	g_mp4.ntracks = tracks;
 	return at < n;
 }

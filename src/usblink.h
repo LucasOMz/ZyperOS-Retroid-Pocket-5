@@ -76,6 +76,17 @@ bool usblink_follow(db *dev, unsigned now_ms);
  * is a new plug. */
 bool usblink_wants_ask(db *dev, unsigned now_ms);
 
+/* usblink_follow with Charge Only for its answer and no question: the link is
+ * let go once a computer has shown itself, and true exactly once per plug, for
+ * the word that it is there. Never earlier: usbrole binds the gadget as the
+ * power comes in (usbpower.h, fed=) and the far end is told by the
+ * configuration it sets, so a link let go before that would leave a plug that
+ * nobody can name, and another ZyperOS handheld that feeds this one would
+ * draw a computer's current from it. A plug that stays half open (a computer
+ * asleep, which never configures the gadget) keeps its link until it does or
+ * the cable comes out, and says nothing meanwhile. */
+bool usblink_charge(db *dev, unsigned now_ms);
+
 /* The start's first look, from Developer Mode's SSH tick, for a start with no
  * shelf yet: one straight back into a game runs the shelf's loop only once
  * that game ends. A port that is a host by default is kept for SSH over USB
@@ -89,6 +100,8 @@ void usblink_first_look(db *dev, unsigned now_ms);
  * comes out (Developer (SSH)), or off (Charge Only). File Transfer's comes
  * and goes with its screen (usblink_for_transfer, usblink_after_transfer). */
 void usblink_hold(bool on);
+/* Whether Developer (SSH) was the answer for this plug */
+bool usblink_dev_answer(void);
 
 /* This plug was answered before the launcher started (USB Drive's: the
  * card came back with the cable still in): not asked again */

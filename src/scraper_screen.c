@@ -6,6 +6,7 @@
 #include "app.h"
 #include "artscrape.h"
 #include "card2_shelf.h"
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "dlq.h"
 #include "ds/flex.h"     /* the pages' bodies, laid out by rules */
 #include "ds/layout.h"
@@ -374,6 +375,13 @@ static int scp_bsearch_cmp(const void *k, const void *e)
 void scraper_count_begin(void)
 {
 	stats_summarize(STATS_ALL, false, (long)time(NULL));
+}
+
+/* Before a run's thread: the play times its videos ask for, one game after
+ * another, when Videos For is Played (main.c's snap_wanted) */
+static void run_played_read(bool videos)
+{
+	if (videos && snaps_for() == SNAPS_FOR_PLAYED) scraper_count_begin();
 }
 
 /* A game of a shelf that a run takes: a file of its card's games folder,
@@ -1363,6 +1371,7 @@ static void scp_start(scp_view *v)
 	art_names(scp_names_on() && v->in_names);
 	art_names_rule(v->in_cov ? NULL : art_lane_rule);
 	g_snap_run_off = !v->in_vid;
+	run_played_read(v->in_vid);
 	/* Its own network slot (src/dlq.h): an account's answer after a game,
 	 * on the screens' slot, goes on beside it */
 	ART_LANE.card = P_ROMS;
@@ -1517,7 +1526,7 @@ static void scp_page(app *a, const char *only)
 {
 	scp_view *v = calloc(1, sizeof *v);
 	int base;
-	unsigned beat = 0;
+	unsigned beat = 0, lib = shelves_gen();
 	bool dirty = true;
 	art_progress last;
 
@@ -1550,6 +1559,14 @@ static void scp_page(app *a, const char *only)
 		if (a->in.pressed[IN_POWER] || idle_due(a)) {
 			power_off(a);              /* the run with everything else */
 			break;
+		}
+		if (page_select(a, NULL)) dirty = true;
+		if (!a->running) break;            /* POWER there */
+		/* Rescan in the menu of what SELECT opened (MP4) read every shelf
+		 * again: the plan counts again */
+		if (lib != shelves_gen()) {
+			lib = shelves_gen();
+			if (v->where == SCP_PLAN || v->where == SCP_SYSTEMS) scp_count(v);
 		}
 		levels_keys(&a->in, BOOST_HIDE);
 		for (int b = 0; b < IN_COUNT; b++) if (a->in.pressed[b] || a->in.down[b]) dirty = true;
@@ -1655,6 +1672,9 @@ static void scp_page(app *a, const char *only)
 		tick_theme(a);
 		scp_draw(v, now);
 		panel_leave_draw(a, 0);
+#ifdef ZYPEROS_DESK
+		desk_note_focus(scp_title(v), -1, "");
+#endif
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
@@ -1783,6 +1803,7 @@ bool scraper_start_run(app *a, scraper_kinds k, const systems_cfg *cfg, const ch
 	art_names(scp_names_on() && k.names);
 	art_names_rule(names_rule ? names_rule : k.covers ? NULL : art_lane_rule);
 	g_snap_run_off = !k.videos;
+	run_played_read(k.videos);
 	ART_LANE.card = P_ROMS;
 	if (!dlq_start(DLQ_ART, &ART_LANE, art_lane_begin)) {
 		art_covers_rule(NULL);

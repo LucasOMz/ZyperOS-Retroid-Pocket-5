@@ -1246,6 +1246,23 @@ static void check_offline(void)
 	CHECK(!strcmp(text_of(in(saves, "Gold [!].srm")), "gold") && copy_with("from the start"), "then both kept");
 	stop();
 
+	/* Before a game is renamed (src/gamern_screen.c): what is open is held
+	 * now, not at Sync's next start */
+	fresh();
+	boot();
+	not_written();
+	boot_off();
+	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "Sync not started: only the note knows of Gold");
+	mkdir(in(saves, ".stignore.zyperos-new"), 0755);
+	CHECK(!syncd_hold_open(), "it could not be held: said");
+	CHECK(synchold_read(in(user, "sync/open-game"), &n) == SYNCHOLD_OPEN, "and its note stays open");
+	rmdir(in(saves, ".stignore.zyperos-new"));
+	CHECK(syncd_hold_open(), "asked again: held");
+	CHECK(strstr(text_of(in(saves, ".stignore")), "Gold") != NULL, "its line is there for who asks");
+	CHECK(synchold_read(in(user, "sync/open-game"), &n) == SYNCHOLD_SHUT, "and its note is shut");
+	CHECK(syncd_hold_open(), "nothing open: nothing to do");
+	stop();
+
 	/* Gold's could not be held: its note is not written over */
 	fresh();
 	boot();

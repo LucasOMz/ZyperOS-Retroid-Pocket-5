@@ -11,6 +11,7 @@
 #include "ds/confirm.h"
 #include "dslang.h"
 #include "pacing.h"
+#include "sys_menu.h"
 #include "sgbmode.h"
 #include "game_menu.h"
 #include "hare.h"
@@ -177,6 +178,10 @@ typedef struct {
 	/* A password, a PIN or a code in the rows or the header: every frame
 	 * of the panel is private, as it leaves too (src/private.h) */
 	bool     secret;
+	/* Where the rows do not all fit, the panel gives its air first: its
+	 * footer's, then its rows' (DESIGN.md 11.3); only a list longer than
+	 * that scrolls. A question whose answers must all be in sight sets it. */
+	bool     close;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still
@@ -190,6 +195,14 @@ typedef struct {
 	 * (src/ds/hover.h) in the frame the cursor reaches it, and a show that
 	 * waits for the cursor to rest is started on time. NULL: none. */
 	void   (*at)(app *a, void *ctx, int sel);
+	/* Asked each pass, once the buttons are read and before the runner acts
+	 * on any (but quit, POWER and the idle timer): something shown over the
+	 * menu takes the ones that are its own out of a->in (src/ds/hover.h's
+	 * press). NULL: none. */
+	void   (*take)(app *a, void *ctx, int sel);
+	/* Drawn over the panel, last each frame (src/ds/hover.h's over). NULL:
+	 * none. */
+	void   (*over)(app *a, void *ctx);
 	/* Up and Down make no move sound where the cursor moves: the screen's
 	 * `at` plays it once the choice is heard (UI Sounds' list, the click in
 	 * the voice under the cursor). An edge still sounds. */
@@ -312,6 +325,8 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
  * around a screen's fixed rows, rules and notes */
 int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
+/* ...and in a panel with menu_style's close, under a header that high */
+int  menu_close_fit(int header_h);
 /* One line on a panel over the shelf, before something that blocks */
 void wait_panel(app *a, const char *heading, const char *msg);
 /* The menu whose backdrop and power rule a panel opened from it borrows,
@@ -321,6 +336,9 @@ void wait_panel(app *a, const char *heading, const char *msg);
  * ask it, so that a screen of MENU's, Wi-Fi's list with its keyboard and
  * its questions, opens over the stopped program as it does over the shelf. */
 const menu_style *panel_over(void **ctx);
+/* POWER, or Auto Off, where the screen has no rule of its own: the menu's it
+ * was opened from, or the handheld off */
+void panel_power(app *a);
 /* Wi-Fi on and a network joined, for whoever needs one now: the saved one
  * where Wi-Fi is off and one is saved, else MENU > Wi-Fi's list to pick one.
  * Whether there is one then is the caller's to ask. */
@@ -453,6 +471,13 @@ void panel_return(void);
 /* A result over MP4 over a paused game stopped by that menu's power
  * rule: every screen above unwinds (main.c, beside the runner) */
 extern bool g_message_stopped;
+/* What a result shown from here on is over, for a screen that is no menu
+ * (Quick Settings over a game): `st`'s backdrop behind it and its rule for a
+ * POWER on it, as menu_run says it for its own. NULL: as it was. What it was
+ * comes back, for message_back */
+typedef struct { const menu_style *st; void *ctx; } message_under;
+message_under message_over(const menu_style *st, void *ctx);
+void message_back(message_under was);
 /* What MP4 is open over: NULL the shelf, else that menu's style and its
  * ctx; g_mp4_gone when its power rule ended what was underneath */
 extern const menu_style *g_mp4_over;
@@ -560,7 +585,8 @@ void language_apply(app *a, lang l, bool keep);
  * question, the left answer and the right, its marks theirs (confirm_show). */
 /* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
+ * (src/testbuild_screen.h) */
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
@@ -651,6 +677,9 @@ bool usb_drive_offered(void);
 bool replug_shown(void);
 void dev_ssh_tick(void);
 void xs_tick_behind(app *a);
+/* A step of all that goes on behind the screens but the downloads, which
+ * have the input's wait too (dlq_wait) */
+void tick_behind(app *a);
 void xs_end(void);
 void xfer_screen_way(app *a, int way);
 
@@ -663,6 +692,8 @@ int book_place(int al, double *at);
 double book_speed(int al);
 void mp4_play_videos(const char *const *paths, int n, int start,
                       const char *artist, const char *album);
+/* Films from `start`, L1 and R1 the others (mp4c_play_films) */
+void mp4_play_films(const char *const *paths, int n, int start);
 void evict_far(sysview *v, int keep);
 /* The grid's: by rows round its window, or the rows in sight alone (main.c) */
 void evict_grid(sysview *v, int cols, bool in_sight);
@@ -693,6 +724,7 @@ typedef struct {
 typedef struct {
 	bool        on;             /* the server is up */
 	bool        shown;          /* its screen is open */
+	int         depth;          /* the covered pages under it as it opened (page_depth) */
 	bool        cable, hot;
 	/* On a phone's USB tethering (plat_phone_link): the cable's name, the
 	 * address the phone gave, the phone's browser; no SSH, no steps of the
@@ -738,6 +770,7 @@ extern heat_state g_heat;
 extern xfer_sess g_xs;
 extern int g_shot_saver;
 extern float g_shot_saver_alpha;
+extern float g_shot_saver_tell;
 extern const char *g_shot_saver_pic;
 int snap_name_cmp(const void *x, const void *y);
 const snap_names *snap_names_for(const char *roms, const char *folder, const char *sys_folder);
@@ -872,13 +905,19 @@ float grid_shape_load(const app *a, int sys);
 void grid_shape_save(const app *a, int sys, float shape);
 void sort_save(app *a);
 bool mp4_books_shown(void);
-int mp4_rows_kind(void);
+/* MP4's menu where it is open: its rows (sys_menu_mp4_rows), and the facts
+ * they go by (place an sm_mp4_place) */
+int mp4_menu_rows(sm_mp4_row *out);
+void mp4_menu_facts(int *place, bool *music, bool *videos);
 int mp4_kinds(void);
 void free_view_textures(sysview *v);
 void mp4_show(sysview *v, ml_kind kind);
 /* The same, shown and not saved: Show's list's cursor (src/ds/hover.h) */
 void mp4_show_only(sysview *v, ml_kind kind);
 void auto_off_save(int seconds);
+/* Auto Off told to the game that runs or waits paused: at its start, and when
+ * it is changed over the game */
+void game_idle_say(const app *a);
 void saver_save(int seconds);
 void saver_load(void);                 /* both, from the settings */
 void charge_limit_apply(void);
@@ -996,15 +1035,50 @@ p2_link   p2_row_link(void);
  * move heard; deny while a friend's phone has player 2, or when the game
  * did not take it */
 void player2_row_step(void);
+/* "A friend can play" (src/p2.h) into the pop-ups of the game that starts now,
+ * when it is one to say it over and it is not said out */
+void player2_hint(const system_cfg *q, const char *dir, const char *file);
 /* The Player 2 page over the paused game (src/player2_screen.c): the choice
  * of who plays player 2 at its top. True when X closed it: X is Quit from the
  * page as from the in-game menu's rows, and the caller, the menu, quits the
- * game as its Quit row does. */
-bool player2_page(app *a, SDL_Texture *bg);
+ * game as its Quit row does. `over` and its `ctx` are that menu, whose POWER
+ * what SELECT opens from the page takes (page_select). */
+bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx);
 bool is_port(const system_cfg *s);
 
 /* SELECT: MP4, over whatever is on screen */
 bool mp4_open(app *a, const menu_style *over, void *ctx);
+/* SELECT on a full page, the one place that says what it opens: Quick
+ * Settings where its door is open (src/sheetdoor.h), else MP4. Each page's
+ * loop calls it every pass with what is its own; NULL for a page that may be
+ * left and has nothing of its own to go on. */
+typedef struct {
+	bool stay;                 /* not now: deny, and nothing opens. The reason is in
+	                            * DESIGN.md 11.4's exceptions */
+	void (*step)(app *a);      /* the work the page's own loop steps (Report a Bug's
+	                            * logs, the page a phone opens for Private Network):
+	                            * it goes on under what opened, from tick_behind */
+	const menu_style *over;    /* the in-game menu the page is of, for its POWER */
+	void *ctx;
+	bool shelf;                /* the shelf itself, which draw_shelf draws: the sheet
+	                            * needs no frame of it kept (select_now) */
+} select_page;
+typedef enum {
+	SELECT_NOT,                /* not pressed, or refused */
+	SELECT_BACK,               /* opened, and back on the page: it draws again */
+	SELECT_RESUME,             /* the page and every menu close, g_menu_closing said: the
+	                            * paused game is to go on, for a recording that begins with
+	                            * it, or MP4 under them opens Now Playing (sheet_mp4_asks) */
+	SELECT_GONE                /* `over`'s POWER ended what the page is over */
+} select_end;
+select_end page_select(app *a, const select_page *p);
+/* The page is up and not in sight: what page_select opened is over it, so
+ * the corner shows what the page itself would, or the lock is */
+bool page_covered(void);
+/* How many pages stand covered under what is up now: a page opened over a
+ * covered one is in sight for as long as this is what it was at its opening */
+int page_depth(void);
+void page_under_tick(app *a);
 /* MP4 opening by itself on what a start resumed: Now Playing, paused, with
  * no sound (src/mp4_screen.c, src/mp4resume.h) */
 void mp4_resume_open(app *a);

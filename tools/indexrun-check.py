@@ -207,8 +207,7 @@ def run(desk, tmp, card):
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
-                key('select')
-                ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library')
+                ok = walk.to_mp4(dsock) and waited(lambda: drawn('MP4 / Library'), 'SELECT, A on the song: MP4 on its Library')
             if ok:
                 ok = (waited(lambda: daemon.asked(), 'the Library asks for the tags\' run') and
                       waited(daemon.answered.is_set, 'the launcher goes on'))
@@ -232,8 +231,7 @@ def run(desk, tmp, card):
                     walk.until(on_screen('after-b'))
                 ok = ok and waited(foot_of('home'), 'B: the home again')
             if ok:
-                key('select')
-                ok = waited(lambda: not foot_of('home')(), 'SELECT: the Library again, of the card read again')
+                ok = walk.to_mp4(dsock) and waited(lambda: w.at('MP4 / Library'), 'SELECT, A on the song: the Library again, of the card read again')
             check(ok and daemon.asked() == asked[:1], f'no second run is asked for while the first goes ({daemon.asked()})')
             if ok:
                 # The stand-in has said the other run's end by now, before

@@ -19,6 +19,7 @@ HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the
 HAS_ZYHOME=1
 HAS_USBDRIVE=1
 HAS_OFF_PENDING=1
+HAS_PORT_CLOCKS=1  # ondemand, as plastron's S01governor sets it
 # The level its apps need its kernel to state (src/zyrun.h, "What a kernel
 # states about apps"). Raised with plastron's board/px2/linux/apps-level, in
 # one change.

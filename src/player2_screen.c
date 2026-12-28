@@ -2,12 +2,15 @@
 #include "player2_screen.h"
 
 #include "aout_route.h"
+#include "card2io.h"
 #include "app.h"
 #include "hare.h"
 #include "ingame_screen.h"
 #include "keyhints.h"
 #include "look.h"
 #include "mdns.h"
+#include "notice.h"
+#include "noticeq.h"
 #include "p2.h"
 #include "p2panel.h"
 #include "p2share.h"
@@ -93,13 +96,24 @@ p2_link p2_row_link(void)
 	return g_shot_p2 ? g_shot_p2_view.link : p2_link_on();
 }
 
+/* Player 2 opened: a player who knows it is there is told no more */
+static void hint_over(void)
+{
+	if (db_dev() && db_get_int(db_dev(), P2_HINT_KEY, 0) < P2_HINT_TIMES)
+		db_set_int(db_dev(), P2_HINT_KEY, P2_HINT_TIMES);
+}
+
 void player2_row_step(void)
 {
+	hint_over();
 	if (p2_choice_now() == P2_CHOICE_PHONE) {
 		uisound_play(DS_SOUND_DENY);
 		return;
 	}
-	uisound_play(p2_same_set(!p2_same_on()) ? DS_SOUND_MOVE : DS_SOUND_DENY);
+	/* Off, Same Buttons, and the USB pad while one is plugged in */
+	uisound_play((p2_usb_on() ? p2_usb_set(false) :
+	              !p2_same_on() ? p2_same_set(true) :
+	              plat_usb_pad() > 0 ? p2_usb_set(true) : p2_same_set(false)) ? DS_SOUND_MOVE : DS_SOUND_DENY);
 }
 
 /* The page's rows, from the view: the code's text (none while it is not
@@ -280,6 +294,11 @@ static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool start
 	v->other = p2_other(can);
 	v->phone = p2_offered(q->core, plat_player2());
 	v->same = p2_same_on();
+	/* The USB pad: on a handheld that reads one, for a game whose console
+	 * had a second controller (Same Buttons' list) */
+	v->usb_can = plat_usb_pad() >= 0 && p2_same_offered(q->tag);
+	v->usb = p2_usb_on();
+	v->usb_in = plat_usb_pad() > 0;
 	v->cur = cur;
 	if (!strncmp(u, "http://", 7)) u += 7;
 	snprintf(url, sizeof url, "%s", u);
@@ -294,7 +313,8 @@ void p2_show(app *a, const p2_view *v)
 	p2_bufs b;
 	int n = p2_rows(v, rows, &b, plat_usb_port()->cable_hint);
 
-	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, v->cur, 0, a->tint, NULL, false, 0, NULL);
+	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, p2_view_index(v, (p2_choice)v->cur), 0, a->tint,
+	           NULL, false, 0, NULL);
 }
 
 /* Whether a computer can play over the cable now. Where the port tells a
@@ -329,21 +349,54 @@ static void p2_page_stop(app *a, SDL_Texture *bg, const system_cfg *q, p2_link c
 	p2_stop();
 }
 
+void player2_hint(const system_cfg *q, const char *dir, const char *file)
+{
+	char path[LIB_PATH * 2], name[P2_HINT_NAME];
+	int fd, said;
+	bool is;
+	nq_item it;
+
+	if (!p2_hint_named(q->tag, file) || !db_dev()) return;
+	if (!p2_same_offered(q->tag) && !p2_offered(q->core, plat_player2())) return;
+	if ((said = db_get_int(db_dev(), P2_HINT_KEY, 0)) >= P2_HINT_TIMES) return;
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	if ((fd = card2io_open(path, O_RDONLY | O_CLOEXEC, 0)) < 0) return;
+	is = pread(fd, name, sizeof name, P2_HINT_AT) == (ssize_t)sizeof name && p2_hint_is(name);
+	close(fd);
+	if (!is) return;
+	memset(&it, 0, sizeof it);
+	it.kind = NQ_SET;
+	it.ms = 4000;
+	it.art = TOASTART_PAD;
+	snprintf(it.key, sizeof it.key, "MENU");
+	snprintf(it.head, sizeof it.head, "%s", T(S_PLAYER2_ROW));
+	snprintf(it.body, sizeof it.body, "%s", T(S_PLAYER2_HINT));
+	nq_push(&g_nq, &it);
+	db_set_int(db_dev(), P2_HINT_KEY, said + 1);
+	fprintf(stderr, "p2: a friend can play, said %d of %d\n", said + 1, P2_HINT_TIMES);
+}
+
 /* The page, from the in-game menu's row, over the paused game `bg`: true
  * when X closed it (panel.h) */
-bool player2_page(app *a, SDL_Texture *bg)
+bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 {
 	const system_cfg *q = &a->sys.systems[shelf_owner(a, a->sys_cursor,
 	                                      a->view[a->sys_cursor].cursor)];
-	const int nchoice = p2_offered(q->core, plat_player2()) ? P2PANEL_CHOICES : 2;
+	/* The choices this game has here, in the order of the page's top */
+	const p2_view has = { .phone = p2_offered(q->core, plat_player2()),
+	                      .usb_can = plat_usb_pad() >= 0 && p2_same_offered(q->tag) };
+	p2_choice list[P2PANEL_CHOICES];
+	const int nchoice = p2_view_choices(&has, list);
 	/* The cursor starts on the one in force */
-	int cur = (int)p2_choice_now() < nchoice ? (int)p2_choice_now() : 0;
+	int at = p2_view_index(&has, p2_choice_now());
+	int cur = (int)list[at];
 	p2_link can = P2_NO_LINK;
 	unsigned looked = 0;
 	int lv, done = 0;
 	bool quit = false;
 	float k;
 
+	hint_over();
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	/* Off, the network is read afresh at the first look; on, it is the one
@@ -355,8 +408,13 @@ bool player2_page(app *a, SDL_Texture *bg)
 		bool on = p2_state_now() == P2_WAITING || p2_state_now() == P2_CONNECTED;
 
 		plat_input_poll(&a->in);
+		mp4_poll();
 		ui_sounds_follow();
 		if (menu_leaving(a)) done = 1;
+		/* SELECT over the page as over the in-game menu's rows, with its
+		 * POWER, which ends the game: true when it did. Player 2 goes on
+		 * meanwhile (p2_tick, in every screen's loop). */
+		if (!done && page_select(a, &(select_page){ .over = over, .ctx = ctx }) == SELECT_GONE) done = 1;
 		levels_keys(&a->in, BOOST_HIDE);
 		/* Power stops the game from here, as from the in-game menu's
 		 * other pages; the game's end stops Player 2 */
@@ -367,7 +425,7 @@ bool player2_page(app *a, SDL_Texture *bg)
 		}
 		/* Which link a start would take, looked at five times a second, so
 		 * an adapter or a computer plugged in with the page open shows */
-		if (nchoice == P2PANEL_CHOICES && (!looked || now - looked >= 200u || g_p2_asking)) {
+		if (has.phone && (!looked || now - looked >= 200u || g_p2_asking)) {
 			looked = now ? now : 1;
 			can = p2_look();
 		}
@@ -387,19 +445,20 @@ bool player2_page(app *a, SDL_Texture *bg)
 			int d = in_repeat(&a->in, IN_RIGHT) ? 1 : in_repeat(&a->in, IN_LEFT) ? -1 : 0;
 
 			if (d) {
-				int to = cur + d;
+				int to = at + d;
 
 				if (to < 0 || to >= nchoice) {
 					if (a->in.pressed[d > 0 ? IN_RIGHT : IN_LEFT]) {
-						cur = (to + nchoice) % nchoice;
+						at = (to + nchoice) % nchoice;
 						uisound_play(DS_SOUND_MOVE);
 					} else {
 						uisound_play(DS_SOUND_EDGE);
 					}
 				} else {
-					cur = to;
+					at = to;
 					uisound_play(DS_SOUND_MOVE);
 				}
+				cur = (int)list[at];
 			}
 		}
 		/* A takes the choice under the cursor */
@@ -425,12 +484,20 @@ bool player2_page(app *a, SDL_Texture *bg)
 				if (on) uisound_play(DS_SOUND_DENY);
 				else if (!p2_same_on())
 					uisound_play(p2_same_set(true) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+			} else if (cur == P2_CHOICE_USB) {
+				/* The USB pad, refused the same way, and with none
+				 * plugged in */
+				if (on || (!p2_usb_on() && plat_usb_pad() <= 0)) uisound_play(DS_SOUND_DENY);
+				else if (!p2_usb_on())
+					uisound_play(p2_usb_set(true) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 			} else if (on) {
 				/* Off: the phone's Player 2 stopped */
 				uisound_play(DS_SOUND_BACK);
 				p2_page_stop(a, bg, q, can, cur);
 			} else if (p2_same_on()) {
 				uisound_play(p2_same_set(false) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+			} else if (p2_usb_on()) {
+				uisound_play(p2_usb_set(false) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 			}
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);
@@ -480,7 +547,7 @@ bool player2_page(app *a, SDL_Texture *bg)
 
 			p2_view_now(&v, q, can, false, false, cur);
 			p2_rows(&v, rows, &b, plat_usb_port()->cable_hint);
-			desk_note_focus(T(S_PLAYER2_ROW), cur, rows[P2R_CHOICE + cur].label);
+			desk_note_focus(T(S_PLAYER2_ROW), at, rows[P2R_CHOICE + at].label);
 		}
 #endif
 		plat_present();
@@ -660,6 +727,7 @@ static p2_ops g_p2_ops = {
 	p2op_now, p2op_sleep, p2op_guests, p2op_unshare, p2op_notice, p2op_lang,
 	p2op_net_addr, p2op_net_mdns_start, p2op_pin, p2op_pin_wrong, p2op_pin_wrong_clear,
 	p2op_net_turning,
+	plat_usb_pad,
 	NULL, NULL, NULL,
 };
 

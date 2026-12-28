@@ -506,6 +506,7 @@ static bool own(int type, int code, int v)
 #define HAS(b, c) (((b)[(c) / (8 * sizeof(long))] >> ((c) % (8 * sizeof(long)))) & 1)
 static const dev_input g_input = PIXEL2_INPUT;
 static struct pollfd fds[MAX_PADS];
+static char g_pads[MAX_PADS][300];
 static int n;
 static void scan(void)
 {

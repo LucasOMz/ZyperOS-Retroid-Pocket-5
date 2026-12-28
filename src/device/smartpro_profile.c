@@ -105,6 +105,8 @@ const device_profile device_profile_smartpro = {
 	.n_buttons = (int)(sizeof smartpro_buttons / sizeof smartpro_buttons[0]),
 	.model = &td_model_smartpro,
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	/* The old screens' shaders and the GPU consoles (N64, Dreamcast, PSP,
 	 * Saturn, NAOMI, Atomiswave) on the GPU path, as on the Brick, whose
 	 * PowerVR it shares and which has them on in releases from 1.1.0. Off,
@@ -168,6 +170,8 @@ const device_profile device_profile_smartpro = {
 	 * TrimUI's tree names a safe voltage of 3.5 V (charger0's pmu_safe_vol,
 	 * firmware 1.1.1). Nothing measured on a Smart Pro */
 	.batt_empty_mv = 3400,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = SMARTPRO_GPIO,
 	.n_gpio = (int)(sizeof SMARTPRO_GPIO / sizeof SMARTPRO_GPIO[0]),
 	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-smartpro.dts) */

@@ -268,6 +268,21 @@ bool net_request(const net_req *q, net_reply *out);
 /* A reply that carried a token, wiped before it is freed */
 void net_reply_wipe(net_reply *r);
 
+/* A large file read as it comes, from byte `from` on, for a worker that keeps
+ * a part of it in memory (src/farvid.h). `begins` is told once what the server
+ * answered: its status, the byte the body starts at and the whole file's size,
+ * 0 where it did not say; false and nothing is read. `data` is each piece, in
+ * order; while it has not returned nothing more is asked of the network, and
+ * the server waits. False, and the request ends there. Nothing for NET_QUIET_S
+ * ends it too. `max`, `json` and `part` are not used. True when an answer
+ * began. */
+#ifndef NET_QUIET_S
+#define NET_QUIET_S 10
+#endif
+typedef bool (*net_begins)(void *ctx, int http, long long at, long long size);
+typedef bool (*net_data)(void *ctx, const void *p, size_t n);
+bool net_stream(const net_req *q, long long from, net_begins begins, net_data data);
+
 /* Several files from one server over one connection, one after another: the
  * small pictures of an album. Each lands at its path once it is whole, and
  * `done` is told as each ends, its place in `it`, the status (0 for no

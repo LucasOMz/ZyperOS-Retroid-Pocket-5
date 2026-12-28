@@ -81,6 +81,10 @@
 #define BOARD   "/etc/default/gauge"
 #define TEST    "/tmp/gauge-test"
 #define FIFO    "/run/gauge"
+/* There while the launcher has every light dark: it writes it before it says
+ * "dark on" and takes it away before "dark off", so a gauge that starts again
+ * knows what the one before it was told */
+#define DARK    "/run/gauge-dark"
 
 #define READ_MS 1000   /* while patterns step, the battery at most this often */
 
@@ -211,6 +215,7 @@ static void read_mode(struct lights_cfg *c)
 	if (!one_off_ok)
 		c->one_off = 0;
 	one_off = c->one_off;
+	c->one_goes_dark = one_off_ok;
 	shown = -1;   /* the same bits can be other LEDs now (lights_one_leds) */
 	frame_unlit = lights_map_unlit(&frame_map, c->unlit);
 }
@@ -477,6 +482,9 @@ int main(void)
 		log_to_kernel("gauge: no " FIFO ", so only the battery shows\n");
 	lights_init(&st);
 	read_mode(&cfg);
+	/* After the FIFO is there: a change from here on is a line in it */
+	if (access(at(DARK), F_OK) == 0)
+		lights_line(&st, &cfg, "dark on", now_ms());
 	log_to_kernel("gauge: showing the battery on the side lights\n");
 
 	for (;;) {
@@ -506,9 +514,11 @@ int main(void)
 			while (read(pf[0].fd, &si, sizeof si) == (ssize_t)sizeof si) {
 				if (si.ssi_signo == SIGTERM) {
 					/* Dark, the rest colour too; one light at its
-					 * colour at rest */
+					 * colour at rest, unless told to be dark */
+					const int last = one_fd >= 0 ? lights_one_rest(&cfg, &st) : 0;
+
 					lights_init(&st);
-					show(one_fd >= 0 ? lights_one_rest(&cfg) : 0, &st);
+					show(last, &st);
 					return 0;
 				}
 				if (si.ssi_signo == SIGUSR1) {

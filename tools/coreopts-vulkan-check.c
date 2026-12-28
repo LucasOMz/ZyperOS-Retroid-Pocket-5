@@ -86,6 +86,10 @@ void uisound_play(ds_sound s) { (void)s; }
 void ui_scrim(SDL_Renderer *r, int game) { (void)r; (void)game; }
 void paused_backdrop(app *a, SDL_Texture *bg, float k) { (void)a; (void)bg; (void)k; }
 int  gm_width(app *a) { (void)a; return 0; }
+const char MENU_TICK[] = "";
+int  shot_pick_at = -1;
+const menu_choice *menu_choice_at(const menu_choice *c, int n, int sel) { (void)c; (void)n; (void)sel; return NULL; }
+mb_choice mk_menu_button(void) { return (mb_choice)0; }
 
 static void ck(bool ok, const char *what)
 {

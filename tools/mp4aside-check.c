@@ -200,6 +200,18 @@ int main(int argc, char **argv)
 	ends();
 	ck(!strcmp(g_file, "/card/Music/A/03.mp3") && mp4c_playing(), "and goes on to the next");
 
+	/* Next as a song runs out: its END comes after the next one was asked
+	 * for, and moves nothing on */
+	mp4c_play(SONGS, 3, 0, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	mp4c_next();
+	say("END\tpath=/card/Music/A/01.mp3\n");
+	turn();
+	ck(!strcmp(mp4c_path(), "Music/A/02.mp3") && !strcmp(g_file, "/card/Music/A/02.mp3") && mp4c_playing(),
+	   "the end of the song before skips none");
+	ends();
+	ck(!strcmp(g_file, "/card/Music/A/03.mp3") && mp4c_playing(), "and its own end goes on");
+
 	/* A song that was paused */
 	mp4c_toggle();
 	turn();

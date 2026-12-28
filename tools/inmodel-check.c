@@ -807,6 +807,7 @@ static void tutorial(const device_profile *p)
 			if (s == TOUR_LOCK && b == IN_MENU) ext = "L2";
 			if (s == TOUR_SHOT && b == IN_L1) ext = menu;
 			if (s == TOUR_SHOT && b == IN_MENU) ext = "L1";
+			if (s == TOUR_RECORD && (b == IN_L1 || b == IN_MENU)) ext = menu;
 			if (s == TOUR_QUIT && b == IN_X) ext = menu;
 			if (s == TOUR_MOVE) ext = "LEFT or RIGHT";
 			if (s == TOUR_BRIGHT && fn && (b == IN_VOLUP || b == IN_VOLDN || b == IN_MENU)) {

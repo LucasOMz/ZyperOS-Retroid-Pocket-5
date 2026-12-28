@@ -40,12 +40,12 @@ ko = 같은 버튼
 ru = Общие кнопки
 
 [player2.phone]
-note = A choice at the top of the Player 2 page: a friend plays player 2 on their phone, on a Wi-Fi network. As the glossary's phone, begun with a capital.
+note = A choice at the top of the Player 2 page: a friend plays player 2 on their phone, on a Wi-Fi network. As the glossary's phone, begun with a capital. Short: four choices share one line. French says Mobile here and in player2.phone_state, not the glossary's téléphone, so the four fit; the sentences keep téléphone.
 en = Phone
 zh-Hans = 手机
 es = Celular
 pt-BR = Celular
-fr = Téléphone
+fr = Mobile
 de = Handy
 ja = スマホ
 it = Telefono
@@ -73,7 +73,7 @@ en = Phone · %s
 zh-Hans = 手机 · %s
 es = Celular · %s
 pt-BR = Celular · %s
-fr = Téléphone · %s
+fr = Mobile · %s
 de = Handy · %s
 ja = スマホ · %s
 it = Telefono · %s
@@ -319,6 +319,20 @@ vi = Đã vào trò chơi
 ko = 게임에 참여했어요
 ru = Подключился к игре
 
+[player2.hint]
+note = The second line of the notice over a game for two as it starts, under player2.row (Player 2), with the handheld's MENU key drawn at its right end: a friend can join as player 2, and the menu has it. Never longer than Vietnamese's: the Brick's key is the word MENU, and the line is cut past it.
+en = A friend can play
+zh-Hans = 朋友可以一起玩
+es = Un amigo puede jugar
+pt-BR = Um amigo pode jogar
+fr = Un ami peut jouer
+de = Zu zweit spielbar
+ja = 友だちも遊べます
+it = Un amico può giocare
+vi = Bạn bè chơi cùng được
+ko = 친구도 함께할 수 있어요
+ru = Можно играть вдвоём
+
 [player2.left]
 note = The large line of the notice over the game when a friend's browser stops playing (closed, or the phone went out of range), under player2.player (Player 2).
 en = Left the game
@@ -486,3 +500,101 @@ it = Arresto di Giocatore 2...
 vi = Đang dừng Người chơi 2...
 ko = 플레이어 2 종료 중...
 ru = Остановка «Игрока 2»...
+
+[player2.usb]
+note = A choice at the top of the Player 2 page, between Same Buttons and Phone: a game controller (a keyboard counts too) plugged into the handheld's USB port plays player 2. Short: four choices share one line. Also the Player 2 row's value while it is the choice, and the small line of the pop-up when a friend's phone takes player 2 from it.
+en = Controller
+zh-Hans = 手柄
+es = Control
+pt-BR = Controle
+fr = Manette
+de = Controller
+ja = コントローラー
+it = Controller
+vi = Tay cầm
+ko = 컨트롤러
+ru = Геймпад
+
+[player2.usb_how]
+note = On the Player 2 page with Controller under the cursor, under its top: what it is for. One short line, as player2.phone_how. It says USB: no other kind of controller plays.
+en = A friend plays player 2 on a USB controller.
+zh-Hans = 朋友用 USB 手柄操作玩家 2。
+es = Un amigo juega como jugador 2 con un control USB.
+pt-BR = Um amigo joga como jogador 2 num controle USB.
+fr = Un ami joue le joueur 2 avec une manette USB.
+de = Ein Freund spielt Spieler 2 mit einem USB-Controller.
+ja = 友だちが USB コントローラーでプレイヤー 2 を操作します。
+it = Un amico gioca come giocatore 2 con un controller USB.
+vi = Bạn bè chơi người chơi 2 bằng tay cầm USB.
+ko = 친구가 USB 컨트롤러로 2P를 플레이해요.
+ru = Друг играет за игрока 2 на USB-геймпаде.
+
+[player2.usb_body]
+note = On the Player 2 page with Controller under the cursor, beside its picture: who plays with what.
+en = The controller plays player 2, your buttons player 1.
+zh-Hans = 手柄操作玩家 2，你的按键操作玩家 1。
+es = El control juega como jugador 2; tus botones, como jugador 1.
+pt-BR = O controle joga como jogador 2; seus botões, como jogador 1.
+fr = La manette joue le joueur 2, vos boutons le joueur 1.
+de = Der Controller spielt Spieler 2, deine Tasten Spieler 1.
+ja = コントローラーはプレイヤー 2、ボタンはプレイヤー 1 を操作します。
+it = Il controller gioca come giocatore 2, i tuoi tasti come giocatore 1.
+vi = Tay cầm là người chơi 2, nút của bạn là người chơi 1.
+ko = 컨트롤러는 2P, 내 버튼은 1P로 작동해요.
+ru = Геймпад управляет игроком 2, ваши кнопки — игроком 1.
+
+[player2.usb_off]
+note = On the Player 2 page with Controller under the cursor and a controller plugged in, small, under player2.usb_body: what the controller does while Off is the choice; "Off" as menu.off_title says it, then what it means.
+en = Off: both play player 1.
+zh-Hans = 关闭：两者都操作玩家 1。
+es = Desactivado: ambos juegan como jugador 1.
+pt-BR = Desativado: os dois jogam como jogador 1.
+fr = Désactivé : les deux jouent le joueur 1.
+de = Aus: Beide spielen Spieler 1.
+ja = オフ：どちらもプレイヤー 1 を操作します。
+it = Disattivo: entrambi giocano come giocatore 1.
+vi = Tắt: cả hai đều là người chơi 1.
+ko = 꺼짐: 둘 다 1P로 작동해요.
+ru = Выкл: оба управляют игроком 1.
+
+[player2.usb_none]
+note = On the Player 2 page with Controller under the cursor and no controller plugged in, in player2.usb_body's place: what to do first.
+en = Plug in a USB controller.
+zh-Hans = 请连接 USB 手柄。
+es = Conecta un control USB.
+pt-BR = Conecte um controle USB.
+fr = Branchez une manette USB.
+de = Schließe einen USB-Controller an.
+ja = USB コントローラーを接続してください。
+it = Collega un controller USB.
+vi = Hãy cắm tay cầm USB.
+ko = USB 컨트롤러를 연결하세요.
+ru = Подключите USB-геймпад.
+
+[player2.usb_back]
+note = On the Player 2 page with Controller under the cursor, small, under player2.usb_none, when the controller was chosen as player 2 and then pulled out: the choice stays, and the controller is player 2 again when it is plugged in.
+en = It is player 2 again once plugged in.
+zh-Hans = 重新连接后，它会继续操作玩家 2。
+es = Al conectarlo de nuevo, vuelve a ser el jugador 2.
+pt-BR = Ao conectar de novo, ele volta a ser o jogador 2.
+fr = Rebranchée, elle redevient le joueur 2.
+de = Wieder angeschlossen, ist er erneut Spieler 2.
+ja = もう一度接続すると、またプレイヤー 2 になります。
+it = Ricollegato, torna a essere il giocatore 2.
+vi = Cắm lại, tay cầm sẽ lại là người chơi 2.
+ko = 다시 연결하면 2P로 작동해요.
+ru = После подключения снова станет игроком 2.
+
+[player2.usb_p1]
+note = On the Player 2 page beside the picture, in player2.off_body's place, while a controller is plugged into the USB port and it is not player 2: with Off under the cursor, and with Controller under it while a friend's phone has player 2. The controller is player 1's too, beside the handheld's own buttons.
+en = Your buttons and the controller play player 1.
+zh-Hans = 你的按键和手柄一起操作玩家 1。
+es = Tus botones y el control juegan como jugador 1.
+pt-BR = Seus botões e o controle jogam como jogador 1.
+fr = Vos boutons et la manette jouent le joueur 1.
+de = Deine Tasten und der Controller spielen Spieler 1.
+ja = ボタンとコントローラーでプレイヤー 1 を操作します。
+it = I tuoi tasti e il controller giocano come giocatore 1.
+vi = Nút của bạn và tay cầm cùng là người chơi 1.
+ko = 내 버튼과 컨트롤러가 함께 1P로 작동해요.
+ru = Ваши кнопки и геймпад управляют игроком 1.

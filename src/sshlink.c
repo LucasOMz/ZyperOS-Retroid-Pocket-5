@@ -107,25 +107,26 @@ sshlink_mode sshlink_want(const sshlink_facts *f)
 	/* A radio first: with one there, the password is never offered, and
 	 * the only SSH there can be is the one that takes keys alone */
 	if (f->radio) return f->over_wifi ? SSHLINK_NET : SSHLINK_OFF;
-	if (f->cable && !f->cable_spent) return SSHLINK_CABLE;
+	if (f->cable && !f->cable_off && !f->cable_spent) return SSHLINK_CABLE;
 	return SSHLINK_OFF;
 }
 
 sshlink_mode sshlink_step(sshlink_plan *p, const sshlink_facts *f, sshlink_mode running)
 {
 	sshlink_facts g = *f;
+	const bool cable = f->cable && !f->cable_off;
 	sshlink_mode want;
 
 	/* The Link Cable's network: nothing of ours listens on it */
 	if (g.link) g.radio = g.over_wifi = false;
-	if (!f->cable) p->spent = false;            /* the next plug is a fresh one */
+	if (!cable) p->spent = false;               /* the next plug is a fresh one */
 	/* The cable's ended by itself, the cable still in: a lockout or a
 	 * dropbear gone stays so until a replug */
-	if (p->mode == SSHLINK_CABLE && running != SSHLINK_CABLE && f->cable) p->spent = true;
+	if (p->mode == SSHLINK_CABLE && running != SSHLINK_CABLE && cable) p->spent = true;
 	g.cable_spent = p->spent;
 	want = sshlink_want(&g);
 	/* And one ended now (a radio came) the same */
-	if (p->mode == SSHLINK_CABLE && want != SSHLINK_CABLE && f->cable) p->spent = true;
+	if (p->mode == SSHLINK_CABLE && want != SSHLINK_CABLE && cable) p->spent = true;
 	/* Not started before its address is on usb0: a dropbear with nothing to
 	 * listen on ends at once, and that would spend the plug. One that runs
 	 * is left alone. */
@@ -143,7 +144,7 @@ sshlink_mode sshlink_want_port(const sshlink_facts *f, bool devmode)
 {
 	if (!devmode) return SSHLINK_OFF;
 	if (f->radio && !f->link) return f->over_wifi ? SSHLINK_NET : SSHLINK_OFF;
-	return f->cable ? SSHLINK_CABLE_KEYS : SSHLINK_OFF;
+	return f->cable && !f->cable_off ? SSHLINK_CABLE_KEYS : SSHLINK_OFF;
 }
 
 bool sshlink_dev_image_name(bool dev_image, bool xfer_on, const char *wifi_addr)
@@ -943,6 +944,8 @@ sshlink_mode sshlink_running(void) { return g_st == ST_ON ? g_mode : SSHLINK_OFF
 
 bool sshlink_needs_key(void) { return g_st == ST_NOKEY; }
 
+bool sshlink_failed(void) { return g_st == ST_FAILED; }
+
 bool sshlink_dev_image(void) { return g_st == ST_DEV; }
 
 void sshlink_note_web(int wrong) { g_web_bad = wrong; }
@@ -1002,6 +1005,7 @@ void sshlink_stop(void) {}
 bool sshlink_on(void) { return false; }
 sshlink_mode sshlink_running(void) { return SSHLINK_OFF; }
 bool sshlink_needs_key(void) { return false; }
+bool sshlink_failed(void) { return false; }
 bool sshlink_dev_image(void) { return false; }
 void sshlink_note_web(int wrong) { (void)wrong; }
 int sshlink_sessions(void) { return 0; }

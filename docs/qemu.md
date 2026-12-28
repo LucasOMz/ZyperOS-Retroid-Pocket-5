@@ -275,7 +275,7 @@ volume and brightness steps, ports' scripts, SSH, `px2-shot`, `px2-input` and
 It does not stand in for the hardware:
 
 - **GPU and speed.** There is no Mali: Mesa draws with llvmpipe on the Mac's
-  cores. Frame rates, Panfrost's quirks, GPU-rendered cores (flycast2021,
+  cores. Frame rates, Panfrost's quirks, GPU-rendered cores (flycast27,
   mupen64plus) and anything timed say nothing about the device. The Mac's
   cores are also many times faster than the RK3326S: a core that keeps up
   here may not there. Measure on the device.

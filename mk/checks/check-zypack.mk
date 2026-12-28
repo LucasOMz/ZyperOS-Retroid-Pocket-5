@@ -18,5 +18,5 @@ check-zypack: build-native/zypack-check
 
 build-native/zypack-check: tools/zypack-check.c src/zypack.c src/zypack.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/zypack-check.c src/zypack.c

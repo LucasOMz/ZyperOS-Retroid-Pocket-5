@@ -88,7 +88,8 @@ bool usbpower_waits(const usb_power *p);
  * network only with a computer it trusts (paired), which the handheld cannot
  * be: once it is seen on the bus, its own message (Wi-Fi File Transfer, or
  * an adapter and a USB-A to USB-C cable) takes the place of Phone's. */
-enum { USBPOWER_SAY_NONE, USBPOWER_SAY_COMPUTER, USBPOWER_SAY_PHONE, USBPOWER_SAY_IPHONE };
+enum { USBPOWER_SAY_NONE, USBPOWER_SAY_COMPUTER, USBPOWER_SAY_PHONE, USBPOWER_SAY_IPHONE,
+       USBPOWER_SAY_IPHONE_NET };
 
 /* The message `say` for plug `plug` is over: the cable out (the pin idle),
  * another plug or usbrole unread; Computer's also with power in (the

@@ -376,6 +376,19 @@ rm -f "$DRIVE/ZyperOS-v0.2.0-pixel2-update.zpk"
 cp "$PACK2" "$DRIVE/"
 run download
 expect "  ...and goes on from there" "$?:$(state):$(kept)" "0:ready:gone"
+# A look on it that Roll Back stops: its list comes a byte at a time, so that
+# the stop falls inside the look
+drivecard "$PACK2"
+mkfifo "$DRIVE/ZyperOS-pixel2-update.txt"
+python3 -c 'import sys, time
+f = open(sys.argv[1], "wb", buffering=0)
+for i in range(300): f.write(b"x"); time.sleep(0.05)' "$DRIVE/ZyperOS-pixel2-update.txt" 2> /dev/null & drip=$!
+"$BIN" check --card "$CARD" --device pixel2 > /dev/null 2>&1 & look=$!
+i=0; while [ "$(state)" != checking ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+sleep 0.5; kill "$look"; wait "$look"
+kill $drip 2> /dev/null; wait $drip 2> /dev/null
+expect "  ...a look that is stopped: the folder waits, and nothing is told as refused" \
+	"$(kept):$(cat "$ST/drive-refused" 2> /dev/null)" "kept:"
 drivecard "$T/rel2/ZyperOS-pixel2-update.txt" "$PACK2"
 mkdir -p "$CABLE"
 cp "$T/rel1/ZyperOS-pixel2-update.txt" "$T/rel1/ZyperOS-v0.1.0-pixel2-update.zpk" "$CABLE/"
@@ -579,7 +592,12 @@ sed -i.bak 's/^try=.*/try=1/' "$SL/boot/bootstate.txt"
 run check --source "file://$T/rel2/" > /dev/null
 run confirm
 expect "slots: confirm keeps the new system" "$?:$(bootstate slot):$(bootstate trial):$(bootstate try)" "0:b:0:0"
-[ -e "$CARD/.userdata/pixel2/update/status" ] && bad "  ...the status from before the restart is left" || ok "  ...and drops the status from before the restart"
+# The page knows the other slot's system from the status alone, and a look
+# needs Wi-Fi, which the new system may have lost: Roll Back is offered with
+# no network. The status is of no look, so it has no time: the launcher looks
+# as soon as there is one
+idle() { echo "$(state):$(field version):$(field kind):$(field slot):$(field other):$(field rollback-folder):$(field time)"; }
+expect "  ...and the status from before the restart gives way to the other slot's system" "$(idle)" "idle:::b:0.1.0:refused:"
 printf 'version 0.2.0\nupdate 1\n' > "$T/system"
 run check --source "file://$T/rel2/"
 expect "  ...and the system is up to date, the check goes on to the folder" "$(field kind):$(field version):$(field other)" ":0.2.0:0.1.0"
@@ -605,6 +623,113 @@ folders() { # folders VERSION MIN-SYSTEM PREV-VERSION: the running folder's, Zyp
 	echo "$1" > "$CARD/ZyperOS/VERSION"
 	if [ -n "$2" ]; then echo "$2" > "$CARD/ZyperOS/MIN-SYSTEM"; else rm -f "$CARD/ZyperOS/MIN-SYSTEM"; fi
 }
+
+# With no look at all: a new system's first good start, Roll Back, and Roll Back
+# again from there, each with only confirm to say what the other slot holds
+STATUS=$CARD/.userdata/pixel2/update/status
+on_a() { echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"; printf 'version 0.1.0\nupdate 1\n' > "$T/system"; }
+on_b
+folders 0.2.0 0.2.0 0.1.0
+sed -i.bak 's/^trial=.*/trial=1/' "$SL/boot/bootstate.txt"
+printf 'state ready\nversion 0.2.0\nkind system\nslot a\nother -\n' > "$STATUS"
+run confirm
+expect "slots: no network after an update: Roll Back is there" "$?:$(idle)" "0:idle:::b:0.1.0:back:"
+run rollback
+expect "  ...and goes" "$?:$(state):$(field version):$(bootstate slot)" "0:rollback:0.1.0:a"
+on_a
+apply
+[ -e "$STATUS" ] && bad "  ...the start leaves the status of the slot before" || ok "  ...the start that puts the folder back drops the status"
+run confirm
+expect "  ...and Roll Back is there again, the other way" "$?:$(idle)" "0:idle:::a:0.2.0:back:"
+run rollback
+expect "  ...and goes" "$?:$(state):$(field version):$(bootstate slot)" "0:rollback:0.2.0:b"
+# The folder stays: the start script changes nothing, and the status is the one
+# that the other slot's system wrote, about this one
+on_b
+folders 0.2.0 0.1.0 0.1.9
+run check --source "file://$T/rel2/"
+run rollback
+on_a
+apply
+expect "slots: a Roll Back that left the folder: the status is of the slot before" "$(state):$(field slot):$(field other)" "rollback:b:0.1.0"
+run confirm
+expect "  ...confirm says what the other slot holds" "$?:$(idle)" "0:idle:::a:0.2.0:stays:"
+# A look's word of this slot is left as it is, and no status is made where the
+# other slot holds no system
+run check --source "file://$T/rel2/"
+before=$(cat "$STATUS")
+run confirm
+expect "  ...a look's own status is left alone" "$(cat "$STATUS")" "$before"
+printf 'slot=a\ntrial=1\ntry=1\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
+run confirm
+[ -e "$STATUS" ] && bad "  ...an empty other slot: a status is left" || ok "  ...an empty other slot: no status"
+run confirm
+[ -e "$STATUS" ] && bad "  ...nor at the next start" || ok "  ...nor at the next start"
+rm -rf "$CARD/ZyperOS.prev"
+
+# The program runs once at a time, and a look may be at work as the launcher asks
+# for more: a system that started well is still kept, and Roll Back still goes
+hold() { # hold SECONDS: the lock, as another copy or the launcher's own question has it
+	rm -f "$T/held"
+	python3 -c 'import fcntl, sys, time
+f = open(sys.argv[1], "a"); fcntl.flock(f, fcntl.LOCK_EX); open(sys.argv[2], "w").close(); time.sleep(float(sys.argv[3]))' \
+		"$CARD/.userdata/pixel2/update/lock" "$T/held" "$1" & held=$!
+	i=0; while [ ! -e "$T/held" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+}
+on_b
+sed -i.bak 's/^trial=.*/trial=1/' "$SL/boot/bootstate.txt"
+hold 2
+run confirm
+expect "lock: a new system is kept though a look is at work" "$?:$(bootstate trial)" "0:0"
+wait $held
+sed -i.bak 's/^trial=.*/trial=1/' "$SL/boot/bootstate.txt"
+hold 4
+ZYPEROS_UPDATE_LOCK_WAIT=1 run confirm
+expect "  ...and one that waited in vain" "$?:$(bootstate trial)" "3:1"
+grep -q "confirm: another copy is still at work after 1 s: not done in this start" "$CARD/.userdata/pixel2/update/log" &&
+	ok "  ...says so in the log" || bad "  ...says nothing in the log"
+wait $held
+on_b
+hold 0.5
+run check --source "file://$T/rel2/"
+expect "lock: a look waits for the launcher's own question" "$?:$(state)" "1:uptodate"
+wait $held
+# A server that takes the question and never answers
+python3 -c 'import socket, sys, time
+s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8); open(sys.argv[1], "w").write(str(s.getsockname()[1])); time.sleep(60)' "$T/mute" & mute=$!
+i=0; while [ ! -s "$T/mute" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+folders 0.2.0 0.2.0 0.1.0
+"$BIN" check --source "http://127.0.0.1:$(cat "$T/mute")/" --card "$CARD" --device pixel2 > /dev/null 2>&1 & look=$!
+i=0; while [ "$(state)" != checking ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+expect "lock: a look hangs, and the page still has Roll Back" "$(state):$(field other):$(field rollback-folder)" "checking:0.1.0:back"
+run rollback
+expect "  ...which stops the look and goes" "$?:$(state):$(field version):$(bootstate slot)" "0:rollback:0.1.0:a"
+kill $look 2> /dev/null; wait $look
+kill $mute 2> /dev/null; wait $mute 2> /dev/null
+expect "  ...and the look's end changes nothing" "$(state):$(bootstate slot)" "rollback:a"
+rm -rf "$CARD/ZyperOS.prev"; on_b
+
+# The folder's own step back, with nothing in the other slot: a confirm behind it
+# leaves the page's Restart Now
+on_b
+sed -i.bak 's/^a=.*/a=-/' "$SL/boot/bootstate.txt"
+folders 0.3.0 "" 0.2.0
+rm -f "$STATUS"
+run rollback
+expect "lock: a step back of the folder alone" "$?:$(state):$(field version)" "0:rollback:0.2.0"
+run confirm
+expect "  ...is still there after confirm" "$?:$(state):$(field version)" "0:rollback:0.2.0"
+folders 0.2.0 0.2.0 ""; rm -f "$RB"
+# The old status goes before bootstate.txt is written: with the power cut between
+# the two, the next start finds a system on trial as before, and no "ready"
+on_b
+sed -i.bak 's/^trial=.*/trial=1/' "$SL/boot/bootstate.txt"
+printf 'state ready\nversion 0.2.0\nkind system\nslot b\nother -\n' > "$STATUS"
+mkdir "$SL/boot/bootstate.new"; chmod 444 "$SL/boot/bootstate.txt"
+run confirm
+expect "slots: confirm drops the old status before it writes bootstate.txt" "$?:$(bootstate trial):$(state)" "2:1:"
+chmod 644 "$SL/boot/bootstate.txt"; rmdir "$SL/boot/bootstate.new"
+on_b
 
 # The logs Report a Bug saved go to the card's top where the folder goes back,
 # and stay in it where it stays

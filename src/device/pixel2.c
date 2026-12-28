@@ -303,10 +303,9 @@ int plat_boot_theme(const char *text)
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
 	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
-	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
-	wdog_hold("the card's sync");
-	sync();
-	wdog_release();
+	/* No sync(), which waits for all the card has to take: safe_rename wrote
+	 * the file, its new name and the folder, in that order (src/safemove.h),
+	 * and what is left of this partition goes with the let-go */
 	if (!reuse) boot_theme_let_go();
 	else if (mount(dev, at, "vfat", MS_REMOUNT | MS_RDONLY | flags, ""))
 		boot_theme_failed("remount read-only", at);
@@ -397,6 +396,10 @@ extern bool g_port_menu;
  * process holds the display (below, after the levels) */
 static bool display_held;
 static void display_gamma(const char *when);
+/* The player's colors and Night Mode are read (plat_settings_init). A fast
+ * start's first frame comes before that, over the colors its first program put
+ * on the display (zystart's color_set, the same ones, kept by the last run). */
+static bool screen_read;
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -424,7 +427,9 @@ static void take_from_splash(void)
 	 * zybright or by plat_settings_init. With the table already right, a
 	 * few ioctls; else a refresh's wait while the controller loads it. */
 	display_held = true;
-	display_gamma("taking the display from the splash");
+	/* With nothing read yet the table stays as the first program left it: it
+	 * was emptied here, and Night Mode blinked off until the settings came */
+	if (screen_read) display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log; and with the start's marks in
 	 * /tmp/boot-times, the system's start script's (the Smart Pro S's: U-Boot's
@@ -2103,6 +2108,7 @@ void plat_settings_init(void)
 	night_kept = night_load();
 	night_plan(time(NULL), true);
 	screen_color.night = night_now(time(NULL));
+	screen_read = true;
 	screen_want = screen_color;
 	/* Written whatever the knob holds: a launcher started again keeps
 	 * nothing of the last one's (screen_saturation_on starts at 0) */
@@ -2253,6 +2259,7 @@ void plat_audio_jack_poll(void)
 }
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_known(void) { return jack_state() >= 0; }
 
 /* The RK817 is card 0, so a card 1 that has a USB id is a USB-C DAC: plastron's
  * usbrole makes the port a host when one is plugged in, and the kernel's USB

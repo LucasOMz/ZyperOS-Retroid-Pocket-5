@@ -43,6 +43,8 @@ static bool g_menu_pin_foot;
 static bool g_menu_secret;
 /* No recording here (src/private.h): tools/private-gate-check.c has one */
 static void private_mark(void) { }
+/* ...and whether it gives its air before it hides a row (close) */
+static bool g_menu_close;
 static bool g_snap_drawing;
 static mm_frame g_pframe;
 #define PANEL_REST ((mm_frame){ {1,0}, {1,1}, 1, false })

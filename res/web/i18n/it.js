@@ -13,6 +13,8 @@ window.ZYPEROS_STRINGS = {
   "play.state.ended_sub": "Puoi chiudere questa pagina.",
   "play.pin_closed": "Troppi PIN errati. Chiedi all'host di fermare Giocatore 2 e riavviarlo per avere un nuovo codice.",
   "play.old_browser": "Questo browser è troppo vecchio per mostrare il gioco. Aggiornalo o apri questa pagina in un altro browser.",
+  "play.sound": "Audio",
+  "play.picture": "Immagine",
   "play.picture_off": "Senza immagine",
   "play.dpad": "Croce",
   "play.keys.show": "Tasti",

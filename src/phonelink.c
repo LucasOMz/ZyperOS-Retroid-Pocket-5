@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See phonelink.h. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "phonelink.h"
@@ -58,20 +59,27 @@ static bool same_word(const char *s, const char *word)
 	return n == strlen(word) && !strncmp(s, word, n);
 }
 
-/* Apple Mac product strings ("Mac", "MacBook Pro", "MacBook Air", "Mac mini",
- * "Mac Studio", "Mac Pro", "iMac", etc.), trailing white space left out */
-static bool is_mac_product(const char *s)
+bool phonelink_is_iphone(const char *vendor, const char *product_id)
 {
-	size_t n = trimmed_len(s);
+	char *end;
+	unsigned long id;
 
-	return (n >= 3 && !strncmp(s, "Mac", 3)) ||
-	       (n >= 4 && !strncmp(s, "iMac", 4));
+	if (!vendor || !same_word(vendor, "05ac") || !product_id || trimmed_len(product_id) != 4) return false;
+	id = strtoul(product_id, &end, 16);
+	return end == product_id + 4 && id >= 0x1290 && id <= 0x12bf;
 }
 
-bool phonelink_is_iphone(const char *vendor, const char *product)
+int phonelink_answer(const char *kept, const char *plug)
 {
-	return vendor && same_word(vendor, "05ac") && product && trimmed_len(product) &&
-	       !is_mac_product(product);
+	size_t n = plug ? strlen(plug) : 0;
+
+	if (!kept || !n || strncmp(kept, plug, n) || kept[n] != '\n') return -1;
+	return same_word(kept + n + 1, "yes") ? 1 : same_word(kept + n + 1, "no") ? 0 : -1;
+}
+
+bool phonelink_iphone_again(unsigned since, bool online)
+{
+	return !online && since >= PHONELINK_IPHONE_MS;
 }
 
 bool phonelink_is_handheld(const char *manufacturer)

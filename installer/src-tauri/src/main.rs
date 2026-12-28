@@ -14,6 +14,7 @@ mod artwork;
 mod cardclean;
 mod audio;
 mod audioconv;
+mod awake;
 #[cfg(test)]
 mod realcard;
 mod bios;
@@ -333,7 +334,7 @@ async fn import_backup(app: AppHandle, source: migsource::Source, parent: String
     stop.store(false, Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
         // (a card can take hours: the computer sleeping would stop it)
-        let _awake = Awake::hold();
+        let _awake = awake::hold();
         let mut last = std::time::Instant::now();
         migbackup::backup(&source, Path::new(&parent), &name, &mut |done, total| {
             if done == total || last.elapsed().as_millis() >= 200 {
@@ -662,34 +663,6 @@ impl Drop for Background {
             let r = unsafe { libc::pthread_set_qos_class_self_np(was, 0) };
             if r != 0 {
                 log_line!("background priority back: {}", std::io::Error::from_raw_os_error(r));
-            }
-        }
-    }
-}
-
-/// The computer kept from sleeping while held (its display may still turn
-/// off): macOS's caffeinate, "-i", for as long as the installer lives at
-/// most, stopped when dropped. Elsewhere nothing yet
-struct Awake(Option<std::process::Child>);
-
-impl Awake {
-    fn hold() -> Awake {
-        #[cfg(target_os = "macos")]
-        {
-            match std::process::Command::new("/usr/bin/caffeinate").args(["-i", "-w", &std::process::id().to_string()]).spawn() {
-                Ok(c) => return Awake(Some(c)),
-                Err(e) => log_line!("caffeinate: {e}: the computer may sleep during this"),
-            }
-        }
-        Awake(None)
-    }
-}
-
-impl Drop for Awake {
-    fn drop(&mut self) {
-        if let Some(c) = &mut self.0 {
-            if let Err(e) = c.kill().and_then(|_| c.wait().map(|_| ())) {
-                log_line!("caffeinate: {e}");
             }
         }
     }
@@ -2975,9 +2948,7 @@ fn write(
     // PortMaster's file only onto a started card's games partition, of a
     // device that runs ports: the page offers it for nothing else
     if portmaster {
-        if !device.spec().ports {
-            return Err(format!("{} runs no ports, so PortMaster is not offered for it.", device_name(device)));
-        }
+        device.spec().require_offline_portmaster()?;
         if !action.updates() || !card.started {
             return Err(PM_NOT_STARTED.into());
         }
@@ -3621,8 +3592,8 @@ fn send_games(
     };
     // A pause left from a job before is not this one's
     *PAUSED.lock().unwrap() = false;
-    // The Mac kept from sleeping while the games go on (not its display)
-    let _awake = Awake::hold();
+    // The computer kept from sleeping while the games go on (not its display)
+    let _awake = awake::hold();
     // Where the copying's time goes, said in the log at the end
     games::TIMES.reset();
     // A game to make that the card has and the player said to skip isn't
@@ -4695,7 +4666,10 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
         // freed, the compressing ahead stopped) still runs. Caught on this
         // thread, which owns everything the end needs; no one joins it
         // (build 19 stayed on "Adding your files" when it ended without a
-        // word). The panic itself is in the log, with where (applog.rs)
+        // word). The panic itself is in the log, with where (applog.rs).
+        // The computer kept awake while the job runs, and given back as its
+        // result is in (awake.rs)
+        let awake = awake::hold();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match job {
                 Job::Drive => update_over_drive(&card, size, &key, device, cache.as_deref(), &mut progress, &cancel),
                 Job::Games => {
@@ -4707,8 +4681,8 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
                     // downloaded (or the one kept), before anything is written,
                     // as Add did them; copied after the games
                     let extras = (|| -> Result<_, String> {
-                        if portmaster && !device.spec().ports {
-                            return Err("This card's handheld runs no ports, so PortMaster is not offered for it.".into());
+                        if portmaster {
+                            device.spec().require_offline_portmaster()?;
                         }
                         let p8 = zip.as_deref().map(pico8::load).transpose()?;
                         let pm = portmaster.then(|| portmaster_file(cache.as_deref(), &mut progress, &cancel)).transpose()?;
@@ -4766,6 +4740,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
                 }
             }))
         .unwrap_or_else(|p| Err(format!("The installer stopped unexpectedly ({}). Its log has the details.", applog::panic_text(&*p))));
+        drop(awake);
         // The write failed or stopped: the games compressed ahead stop too,
         // and what was made is kept for the next try
         if ahead && result.is_err() {

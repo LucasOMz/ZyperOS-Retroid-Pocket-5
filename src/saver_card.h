@@ -29,7 +29,7 @@ typedef struct {
 
 /* What it keeps from one frame to the next */
 typedef struct {
-	pixelbox     box;
+	pixelbox     box, time_box;
 	SDL_Texture *art, *head;
 	int          art_w, art_h;
 	char         art_tag[CFG_STR];   /* the one `art` is of */
@@ -38,14 +38,22 @@ typedef struct {
 /* Where all of it is for these words, its console and Zyper too: a cover
  * goes clear of that */
 SDL_Rect saver_card_place(SDL_Renderer *r, saver_card *c, const saver_card_words *w);
-/* It, `alpha` of the way in; `now` for Zyper's eyes */
-void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, float alpha, unsigned now);
+/* It and the time over the picture, `in` of the way in, 0 to 1 (saver_tell,
+ * src/saver.h): the card comes up from under the screen's foot with Zyper on
+ * it, the time down from over its top. `now` for his eyes. */
+void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, float in, unsigned now);
+
+/* The boxes at the top: how tall both are in cells, the time's at the left
+ * and the keys' across from it; where the time's is, none on a handheld whose
+ * clock was never set; and what is drawn after this goes up with them, `in`
+ * of the way in, until the view it had is set again */
+int      saver_top_cells(void);
+SDL_Rect saver_time_place(void);
+SDL_Rect saver_top_slide(SDL_Renderer *r, float in);
+void     saver_slide_end(SDL_Renderer *r, const SDL_Rect *was);
+
 /* Whether his eyes are shut at `now`: a frame is due when that changes */
 bool saver_card_blinks(unsigned now);
-/* The time at the top's left, as tall as the keys' box across from it, for a
- * show that has no keys (Album); nothing on a handheld whose clock was never
- * set */
-void saver_time_draw(SDL_Renderer *r, pixelbox *b);
 void saver_card_free(saver_card *c);
 
 #endif

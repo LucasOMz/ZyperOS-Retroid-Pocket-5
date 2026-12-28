@@ -12,6 +12,7 @@
 #include "hometoast.h"
 #include "home.h"
 #include "i18n.h"
+#include "farvid.h"
 #include "immichd.h"
 #include "keyboard.h"
 #include "levels.h"
@@ -94,6 +95,7 @@ void immich_start(app *a)
 			if (f[0]) sys[n++] = (immichd_system){ f, a->sys.systems[i].name };
 	immichd_private_network(&(immichd_private){ mesh_carries, private_named, mesh_network, private_devices });
 	immichd_init(link_self_name(), sys, n);
+	if (!shot_immich) farvid_init();
 	if (shot_immich) {
 		const char *k = shot_immich;
 
@@ -1025,7 +1027,12 @@ static void pages_run(app *a, page_no at)
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		/* From the search for the server to the last choice an account is being
+		 * connected, and its key is not kept yet; not so for what one that is
+		 * connected shows, from its settings */
+		page_select(a, &(select_page){ .stay = !p->was_on && p->page != P_INTRO && p->page != P_NEED && p->page != P_DONE && p->page != P_FAIL });
 		levels_keys(&a->in, BOOST_HIDE);
 		if (menu_leaving(a) && menu_closing()) break;
 		if (!page_keys(p)) break;
@@ -1267,7 +1274,7 @@ bool immich_shot(app *a, const char *k)
 		static const struct { const char *kind; str_id id; bool pop; } S[] = {
 			{ "address", S_IMMICH_ADDRESS_BAD, false }, { "open-net", S_IMMICH_OPEN_NET, false }, { "mesh", S_IMMICH_WHY_MESH, false }, { "mesh-unknown", S_IMMICH_MESH_UNKNOWN, false }, { "mesh-no-net", S_IMMICH_MESH_NO_NET, false }, { "mesh-waits", S_IMMICH_MESH_WAITS, false }, { "mesh-two", S_IMMICH_MESH_TWO, false }, { "not-taken", S_IMMICH_WHY_NOT_TAKEN, false }, { "no-server", S_IMMICH_WHY_SERVER, false },
 			{ "home", S_IMMICH_WHY_HOME, false }, { "key-left", S_IMMICH_KEY_LEFT, false }, { "not-saved", S_IMMICH_NOT_SAVED, false }, { "disconnecting", S_IMMICH_DISCONNECTING, false },
-			{ "disconnected", S_IMMICH_DISCONNECTED, true }, { "saved", S_IMMICH_SAVED, true }, { "video", S_IMMICH_VIDEO, true },
+			{ "disconnected", S_IMMICH_DISCONNECTED, true }, { "saved", S_IMMICH_SAVED, true },
 		};
 
 		for (size_t i = 0; i < sizeof S / sizeof *S; i++) {

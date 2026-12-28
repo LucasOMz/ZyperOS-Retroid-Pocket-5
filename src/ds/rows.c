@@ -97,11 +97,16 @@ static void row(SDL_Renderer *r, const ds_rows *in, void *ctx, int i, int y, boo
 	TTF_Font *f = page_font(PAGE_META), *small = page_font(PAGE_CHROME);
 	const int cy = y + in->row_h / 2;
 	SDL_Color ink = focus ? (on_fill ? ui_col(theme()->on_accent, 255) : UI_TEXT) : UI_TEXT_SOFT;
-	SDL_Color dim = focus && on_fill ? ui_col(theme()->on_accent, 255) : UI_TEXT_DIM;
+	const int tone = in->tone_of ? in->tone_of(ctx, i) : DS_ROWS_DIM;
+	SDL_Color dim = focus && on_fill      ? ui_col(theme()->on_accent, 255)
+	              : tone == DS_ROWS_LIVE ? ui_col(theme()->accent_ink, 255)
+	              : tone == DS_ROWS_WARN ? ui_col(theme()->warning, 255)
+	                                     : UI_TEXT_DIM;
 	const char *name = in->name_of(ctx, i), *end = in->end_of ? in->end_of(ctx, i) : NULL;
 	int x1 = in->col.x + in->col.w, nx = in->col.x + in->lead_w, mark = in->mark_of ? in->mark_of(ctx, i) : -1;
 	int room;
 
+	if (!focus && in->done_of && in->done_of(ctx, i)) ink = UI_TEXT_DIM;
 	if (in->lead && in->lead_w > 0)
 		in->lead(ctx, r, i, (SDL_Rect){ in->col.x, y, in->lead_w, in->row_h }, focus, ink);
 	if (end && end[0]) {

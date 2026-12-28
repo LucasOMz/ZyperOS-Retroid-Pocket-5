@@ -333,7 +333,7 @@ static void *athread(void *arg)
 		snprintf(path, sizeof path, "%s", S.path);
 		vol = S.vol;
 		pthread_mutex_unlock(&S.mu);
-		if (path[0] && vol > 0 && (d = dec_open(path, 0, 1.0, err, sizeof err)) &&
+		if (path[0] && vol > 0 && (d = dec_open(path, 0, 1.0, -1, err, sizeof err)) &&
 		    snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0) == 0 &&
 		    snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
 		                       DEC_CHANNELS, DEC_RATE, 0, 100000) == 0) {
@@ -353,7 +353,7 @@ static void *athread(void *arg)
 				if (n <= 0) {
 					/* The end: round again from the start, as the picture does */
 					dec_close(d);
-					if (!(d = dec_open(path, 0, 1.0, err, sizeof err))) break;
+					if (!(d = dec_open(path, 0, 1.0, -1, err, sizeof err))) break;
 					continue;
 				}
 				if (vol < 100)

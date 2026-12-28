@@ -35,7 +35,11 @@ bgm_set_on
 bgm_set_track
 bgm_set_volume
 bgm_volume_parse
+boot_theme_begin one flag: this process is the launcher
 btjob_main Bluetooth's slow work, a process of its own
+boardtest_early only when a test was cut short: its question comes up on the home, before the player goes on
+boardtest_early_due one look for the file such a test leaves, as testbuild_offer_due
+btest_running only when boardtest_early is due
 canvas_init
 capjoin_behind
 captive_wifi_qr
@@ -62,6 +66,8 @@ clock24_load
 core_load
 coreopts_migrate
 cover_answers
+crashcode_main a mode of its own, no home
+crashcode_start a start after a crash only: a process beside, not waited for
 crashrec_install
 crashrec_path
 crashrec_waiting
@@ -81,9 +87,11 @@ db_paths_ready
 db_set_str
 db_shutdown
 db_write_boot_env
+desk_asks two pointers kept, desk mode only
 dev_ssh_tick
-devmode_unlocked
+dev_usb_on
 devmode_usb
+display_handoff a TV that came or went before the first frame: this start would draw on the display that is gone
 display_load
 dl_news_watch
 dlq_on_step
@@ -145,6 +153,7 @@ levels_keys
 lib_read_again
 lib_read_step
 lib_saves_at the scan picks the copy of a game that has its save by these two folders' names: two strings copied, nothing read
+lid_init a launcher that starts again with the lid shut is dark from its first picture: the profile, and one small file in /tmp
 link_desk_holds_idle
 link_setup
 link_shot_parse
@@ -161,6 +170,7 @@ mb_no_key
 mb_parse
 mdns_use_own
 memset
+menu_closing a flag, no read
 mesh_shot_set a picture's argument (--mesh): not in a normal start
 mesh_start a cut sign-out ends before anything of it is shown or run; one look at the card with no sign-in, its program waits for late_work_start_over()
 mk_init
@@ -170,7 +180,6 @@ mm_reset
 mp4_file_albums
 mp4_follow_main
 mp4_hand_take
-mp4_open
 mp4_poll
 mp4_resume_open
 mp4_setup
@@ -190,20 +199,26 @@ on_charger
 p2_setup
 p8_take_now
 page_fonts_init
+page_select a key of the home, no work
 paths_init
 phone_link_follow
 pick_folder_main the launcher started for the folder picker alone (--pick-folder): a program of its own that draws no home, and main() returns with it
+plat_brightness_set only at the very first start, right before the tutorial: its first look and sound at full
 plat_cable_id
 plat_card_slots
 plat_clock_zone
 plat_coreopt
 plat_coreopt_count
+plat_display_changed the same: asked in every pass, as POWER is
 plat_each_poll sets a pointer
 plat_flag
+plat_headphones_known only at the very first start, right before the tutorial: its first look and sound at full
+plat_headphones_present only at the very first start, right before the tutorial: its first look and sound at full
 plat_input_init
 plat_input_poll
 plat_input_settle
 plat_now_ms
+plat_on_display_wait keeps one function pointer, before the first look at the HDMI port
 plat_on_input_wait
 plat_on_power_asked
 plat_profile
@@ -231,7 +246,9 @@ plat_set_overlay
 plat_settings_init
 plat_spawn_detached
 plat_sticks_pushed
+plat_usb_audio_present only at the very first start, right before the tutorial: its first look and sound at full
 plat_video_init
+plat_volume_set_pct only at the very first start, right before the tutorial: its first look and sound at full
 playing_clear_later notes the removal, which goes after the first frame
 playing_restore
 pm_after_run
@@ -241,6 +258,8 @@ port_menu_main
 port_played_main
 port_quiet_hand
 port_rec_main the recording of a port, a process of its own
+portzip_shelf_due one flag, set only by portzip_tick
+portzip_tick starts only when late_work_may() says so
 pose_code a pose's flags alone (--player2, --shot): a start on a handheld has none
 pose_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 power_button_load
@@ -255,6 +274,9 @@ putdown_home_light the light back up as the home is left
 putdown_home_passed one stamp
 putdown_load three settings, before the home's clock starts
 puts
+quick_asked a flag of desk mode
+quick_door sets a flag
+quick_open only when desk mode asked for the sheet
 ra_creds_load
 ra_flush_poll
 ra_flush_take_sent
@@ -291,6 +313,7 @@ share_shot_parse a flag of --shot
 share_shot_set a flag of --share
 share_start tells the engine its folders; it listens from the home's own pass
 share_tick in the loop, while another handheld's games come
+sheet_door sets a pointer
 shelf_album_pass
 shelf_folders_from_card
 shelf_letter_jump
@@ -302,7 +325,9 @@ shot_card2_set
 shot_loadstate_take
 shot_motion
 shot_portload_take
+shot_quick_word a word of --quick, a shot's alone
 shot_status_parse
+side_lights_dark_start lights the player made dark must not be lit until the work that waits; one look for a file, and a word to the gauge only when they are dark
 signal
 snap_new_picture
 snprintf

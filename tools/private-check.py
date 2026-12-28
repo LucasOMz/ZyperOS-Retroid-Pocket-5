@@ -25,6 +25,7 @@ This reads the launcher's source, builds nothing, and fails on:
     function not in KNOWN, which says where its words are shown again
   - a frame that goes on a panel past plat_present's gate
   - a second overlay in the menu over a port, which has one that hides the port
+  - src/private.h taken only where it is found (__has_include)
 
 Then it proves itself: each mark is taken out in turn, in memory, and the same
 reading has to fail each time, and so with one name more in each counted one.
@@ -110,7 +111,7 @@ NAMES = {
     r"\bl->tv\[[^\]]+\]\.model\b": "tvfind.c",
     # an address of this handheld's: the cable's is no secret, the Wi-Fi's is
     r"\bplat_cable_addr\(": None,
-    r"\bdev_ssh_cable_ip\(": "devmode_screen.c",
+    r"\bdev_ssh_cable_host\(": "devmode_screen.c",
     r"\bsshlink_if_addr\(": "sshlink.c",
 }
 # What is typed: each keyboard, and what becomes of its words
@@ -140,6 +141,7 @@ KNOWN = {
     "main.c:panel_show": "if (g_menu_secret) private_mark();",
     "main.c:snap_draw": "if (s->secret) private_mark();",
     "main.c:snap_record": "s->secret = g_menu_secret;",
+    "immichvid.c:where": "no: the request a video is fetched with, on its own thread; nothing of it is drawn",
     "main.c:menu_wifi": "no: it hands the name on, and its callers are looked at themselves",
     "main.c:menu_draw_styled": "g_menu_secret = st->secret;",
     "devtools_screen.c:dt_page_draw": "g_menu_secret = ops()->secret;",
@@ -204,6 +206,8 @@ KNOWN = {
     "cheats_screen.c:cheats_page": "no: it wipes it",
     "cheats_screen.c:cheats_page_shot": "see cheats_screen.c:heading_now",
     "music_screen.c:lib_search": ("private_name(query)", 2),
+    "video_screen.c:front_search": "private_name(query)",
+    "video_screen.c:list_page": "p.title = private_name(query);",
     # typed, and then the player's own titles, shown as a game's name is
     "gamern_screen.c:rename_shown": "no: a game's name",
     "gamern_screen.c:game_rename": "no: a game's name",
@@ -217,7 +221,8 @@ KNOWN = {
     "signin_screen.c:sgdb_enter": "see keyboard.c:kb_draw",
     # names in the menus
     "wifi_menu.c:wifi_build": "private_name(w->nets[i].ssid)",
-    "menu_runner.c:wifi_key": ("private_name(w->nets[k].ssid)", 4, "private_name(ssid)"),
+    "menu_runner.c:wifi_key": ("private_name(w->nets[k].ssid)", 3),
+    "menu_runner.c:wifi_wait": ("private_name(ssid)", "private_name(g_wifi_wait.net.ssid)"),
     "bt_menu.c:bt_menu_build": "private_name(u->dev[i].name)",
     "sysmenu_screen.c:menu_build": ("private_name(ss)", "private_name(ss_user())",
                                     "private_name(ra_user())", "private_name(l->dev[i].name)"),
@@ -235,17 +240,38 @@ KNOWN = {
     "main.c:notice_pump": "if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);",
     "notice.c:notice_render": "if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {",
     # a screenshot of a private frame: its picture is in the notice
-    "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "g_lock_secret = private_marked();"),
+    "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "g_lock_secret = private_marked();",
+                                  "g_sheet_secret = private_marked();"),
     "menukeys_screen.c:note_saved": "g_saved_path, MK_NOTICE_MS, true, g_shot_secret);",
     # a toast's words are drawn once and shown for seconds: marked each frame
     "hometoast.c:px_make": "g_first.secret = it->secret || names(it->head) || names(it->body);",
     "hometoast.c:put": "if (m->secret) private_mark();",
     # the lock over a private page, which it shows blurred
     "menukeys_screen.c:lock_draw": "if (over == LOCK_SCREEN && g_lock_secret) private_mark();",
+    # Quick Settings: its tiles that name a network or an address, each page
+    # and tile it keeps as a picture, and the screen under it. SELECT opens it
+    # on every screen, so none of these may go
+    "sheetdoor.c:sheet_under": "if (g_sheet.secret) private_mark();",
+    "quick_draw.c:quick_draw_open": "D.still_private = private_marked();",
+    "quick_draw.c:frame_private": "private_mark();",
+    "quick_draw.c:tile_paint": ("if (st->line_private && line_of(st)) D.painted_private = true;", 2,
+                                "if (word && st->line_private && word == line_of(st)) D.painted_private = true;"),
+    "quick_draw.c:page_make": "D.page_private[page] = D.painted_private;",
+    "quick_draw.c:lit_make": "D.lit_private[i] = D.painted_private;",
+    "quick_draw.c:quick_draw_frame": ("if (D.still && D.still_private) frame_private();",
+                                      "if (D.page[p] && D.page_private[p]) frame_private();",
+                                      "if (D.lit_private[at]) frame_private();"),
+    "quick.h:quick_line_who": "st->line_private = true;",
+    "quick_radio.c:wifi_tile_state": "quick_line_who(out, w->ssid);",
+    "quick_radio.c:bt_tile_state": "quick_line_who(out, g_bt.headset);",
+    "quick_radio.c:ssh_state": "quick_line_who(out, way);",
+    "btlook.c:btlook_now": "no: it hands the names on, and MENU's row, the Bluetooth page and the tile hide them",
     # the game has the panel again, whatever the last frames here did
     "capjoin.c:capjoin_behind": "if (plat_resident_shown()) private_covered();",
     # the cable's own address, which only the computer on it reaches
     "usbdrive_screen.c:usb_ask": "no: SSH's address on the cable",
+    "usbcable_screen.c:usb_cable_ask": "no: SSH's address on the cable",
+    "usbcable_screen.c:ssh_may_end": "no: whether SSH runs on the cable",
     "shelf_draw.c:eh_poll": "no: File Transfer's address on the cable",
     "player2_screen.c:p2_setup": "no: the cable's, and its page is private with its code",
     "player2_screen.c:p2op_cable_ready": "no: whether the link is up",
@@ -319,7 +345,6 @@ KNOWN = {
     "hotspot.c:ap_begin": "no: it makes the network",
     "link_screen.c:lop_scan_take": "no: handhelds' names, which are no secret",
     "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
-    "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
     "sync_screen.c:sync_before_game": "no: a line of the log",
     "wifi.c:wifi_join_temp_poll": "no: the address, handed on to who asked",
     "sync_screen.c:sync_before_game": "no: a line of the log",
@@ -350,6 +375,7 @@ KNOWN = {
 # one draws before its number goes up
 FETCHES = {
     "diatompid.c:is_by_name": 2,
+    "immichvid.c:where": 3,                    # the request itself, not drawn
     "share_screen.c:to_list": 3,               # only a name with Share Games' prefix
     "player2_screen.c:p2_view_now": 6,
     "sync_screen.c:devices_build": 2,
@@ -362,10 +388,11 @@ FETCHES = {
     "shelf_draw.c:eh_poll": 2,
     "wifi.c:wifi_join_temp_poll": 3,
     "search_page.c:search_page_show": 2,
+    "video_screen.c:list_page": 0,
     "cheats_screen.c:heading_now": 2,
     "cheats_screen.c:matches": 2,
     "wifi_menu.c:wifi_build": 1,
-    "menu_runner.c:wifi_key": 9,
+    "menu_runner.c:wifi_key": 7,
     "sysmenu_screen.c:menu_build": 3,
     "scraper_screen.c:scp_settings": 2,
     "usbdrive_screen.c:usb_ask": 2,
@@ -421,6 +448,8 @@ PRESENTS = {
     "device/pixel2.c:soft_present": "the first home, drawn before the graphics are there: no name and no code is on it",
     "device/rg35xxsp.c:show_black": "black",
 }
+# An include of the header that says nothing where the header is not found
+MAYBE = re.compile(r'__has_include\s*\(\s*["<][^">]*private\.h')
 GATED = ("device/pixel2.c", "device/rg35xxsp.c", "device/brick.c")
 
 
@@ -481,7 +510,7 @@ def fetches(f, body):
 
 def read():
     src = {}
-    for p in sorted((ROOT / "src").rglob("*.c")):
+    for p in sorted([*(ROOT / "src").rglob("*.c"), *(ROOT / "src").rglob("*.h")]):
         name = str(p.relative_to(ROOT / "src"))
         if not name.startswith(SKIP) and name not in SKIP:
             src[name] = bare(p.read_text(encoding="utf-8", errors="replace"))
@@ -524,6 +553,10 @@ def look(src, cut=None):
             have = fns[f][fn][1].count(text)
             if have < times:
                 bad.append(f"src/{f}: {fn} hides it {have} of {times} times: {text}")
+    for f, text in src.items():
+        if MAYBE.search(text):
+            bad.append(f"src/{f}: takes private.h only where it is there: under another name every mark is off, "
+                       "with no error")
     for f in ("devtools_network.c", "devtools_logs.c"):
         if not re.search(r"\.secret = true", src[f]):
             bad.append(f"src/{f}: its page is not private")
@@ -565,7 +598,7 @@ I Am Not Left Handed Either, But I Can Still Beat You | Not So Disaster | Stormi
 Clear the second stage without losing a life. | Reach the fortress above the clouds. | Unlocked · 5 points | 74/100
 Beat the Koma Faction's general in the arena on Hard, with no  | continues, no items and no help from a second player, and do it
 before the timer reaches thirty seconds.\\n\\nYour score must be  | higher than the arena's own for the stage, or it does not count.
-firmware.bin | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
+firmware.bin | Celeste | my-game.zip | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
 Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | Hagane: The Final Conflict
 Contra (USA).zip | receiving Contra (USA).zip | PICO-8 | pico-8_0.2.7_windows.zip | pico-8_0.2.7_raspi.zip | DTOV
 Mega Man 3 | Mega Man 2 | Tetris | Metal Gear | Castlevania | Tekken | Crash | Tony Hawk | Spyro
@@ -573,7 +606,10 @@ Neon Harbor | The Lowlights | Paper Satellites | Mira Vale | Slow Static | Coast
 Quiet Machines | Oslo Drive | Small Hours | Singles | Live at the Pier | Sintel | Nature Walks | Tears of Steel | Big Buck Bunny
 Elephants Dream | Pride and Prejudice | Jane Austen | The Time Machine | H. G. Wells
 Castlevania - Symphony of the Night: Definitive Edition
-Paper Boats | The Lighthouse Keeper's Daughter and the Paper Boats of the Northern Harbor""",
+Paper Boats | The Lighthouse Keeper's Daughter and the Paper Boats of the Northern Harbor
+The tide is out. | - Did you hear the bell?\\n- Not from here. | The tide is out.\\nWe walk from here. | night | the
+Whoever rang it wanted us to come down to the harbor before the ferry left without us.
+\\xe2\\x99\\xaa Low tide, slow tide \\xe2\\x99\\xaa""",
     "a library a port asks for": "libSDL2_mixer-2.0.so.0",
     "a playlist or a collection, by a name the player gave it, which is shown": "Road Trip | Lo-fi Beats | Couch Co-op",
     "a system": """
@@ -588,17 +624,31 @@ Neo Geo Pocket Color | NGPC | Arcade | ARCADE | PSP | Nintendo DS | Super Ninten
 Lumen Drift | Moss Knight | Moss Knight.gba | Ember Vale | Sky Tide | Harbor Lights | Cave Runner | Pocket Comet | Tin Rocket
 Trip | notes.txt | Manuals | Albums | old.sh | scph5501.bin | pico8_64 | received | roms/Game Boy Advance""",
     "an app of the store": "Files",
+    "why a port kept no save, by its code": "full | no %.32s",
     "every handheld's own address": "zyperos.local | zyperos.local/play | /play | %s.local",
     "an address the launcher reads, found by its form, or the front of one": """
 http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
     "what a server gives its things for the launcher alone": """
 00000000-0000-4000-8000-00000000000%d | 10000000-0000-4000-8000-00000000000%d | /nonexistent | new here""",
+    "a Board Test's: its name, what it says and asks, the answers it gives, its keys and its script": """
+Which Light Is Which | K36 Sticks | Rumble Motor | Panel Timing | Headphone Switch | speaker.test
+fits | other | old | new | ended | damaged | light-1 | light-2 | light-3 | light-4 | light-5 | light-%d
+Red | Blue | Green | Another Color | Nothing | Blinking | Not Sure
+It turns 5 lights on, one at a time, and asks what you see. | Look at the light under the screen. | Which color is lit?
+Look at the front of the handheld, under the screen and beside the buttons. Which color is lit now?
+test() {\\n | \\tfor n in 1 2 3 4 5; do\\n | \\t\\tstep $n 5 \\"Look at the light under the screen.\\"\\n
+\\t\\tline_on LED$n || continue\\n
+\\t\\tuntil ask light-$n \\"Which color is lit?\\" Red Blue Green \\"Another Color\\" Nothing; do\\n
+\\t\\t\\tline_off LED$n; sleep 1; line_on LED$n\\n | \\t\\tdone\\n | \\t\\tline_off LED$n\\n | \\tdone\\n
+undo() { lines_release; }\\n""",
+    "a time that a shot's clock shows": """
+10:08""",
     "a count or a size": """
 883 MB | 19796 left today | 1 joined | 1 connected | 1 signed in | found:%d | result:%d,%d,%d | 1.1.2-rc.3 | 1.144.1
 85 -5 4100 wall 1 1 | 100 -5 4290 wall 1 1 | 92 1480 4150 wall 1 | 62 1480 4120 wall 1""",
     "a button, a page or a state, by the word the code has for it": """
 MP4 | SELECT | SELECT+%s | SELECT+R2 | SELECT+L1 | PIN | Wi-Fi password | Storage | Controls | Ports | (none) | selected | eject-first | works | refused | port
-idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
+MENU | installing | no-room | not-port | there | need-pm | idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
 sending | sending-items | receiving | offer-more | offer-port-long | no %.32s | full
 screenshot | launcher_shader | dpad | select | start | menu | volup | voldn | power | l1 | r1 | l2 | r2 | f1 | f2 | l3 | r3
 home | rest | menu-dot-low | menu-dot-middle | menu-dot-high | us | jp | eu | kr | au | wor | br | av1 | prores
@@ -698,6 +748,10 @@ def main():
             if not look(src, {f: table}):
                 missed += 1
                 print(f"  {key}: without its mark ({text}) nothing fails")
+    maybe = '#if __has_include("../private.h")\n#include "../private.h"\n#endif\n'
+    if not look(dict(src, **{"zz.h": maybe})):
+        missed += 1
+        print("  a header that takes private.h only where it is there: nothing fails")
     more = 0
     for key in filter(counted, KNOWN):
         f, fn = key.split(":")

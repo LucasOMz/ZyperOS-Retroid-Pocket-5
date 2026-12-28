@@ -149,8 +149,7 @@ def under_menu(binary, desk, rs, dw, tmp):
         check(w.up('systems'), 'photos: the home is up, on Album')
         check(w.step('a', 'Album Library', 'Pictures/Photo 14.jpg'), 'A opens its page, on the newest photo')
         # MP4 lets go of what the workers have, and the page asks again after
-        w.press('select')
-        check(dw.until(lambda: not w.at('Album Library')), 'SELECT: MP4, before they are in')
+        check(w.mp4('MP4 / Library'), "SELECT, and A on the song's tile: MP4, before they are in")
         check(w.step('b', 'Album Library', 'Pictures/Photo 14.jpg'), 'B: the page again')
         if read in w.text():
             print('  note the photos were read before MENU was pressed: nothing to see under the menu')
@@ -447,6 +446,7 @@ class Daemon:
     """A stand-in mp4d (src/mp4d/mp4d.c's protocol): what it is asked, in order"""
     def __init__(self, path):
         self.got, self.file, self.conn = [], '', None
+        self.mute = ()               # hears these, and says nothing: a file still opening
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.bind(str(path))
         self.sock.listen(2)
@@ -480,7 +480,8 @@ class Daemon:
                 if verb == 'PLAY':
                     self.file = arg['path']
                 if verb in ('PLAY', 'PAUSE', 'RESUME', 'STOP'):
-                    self.state({'PLAY': 'playing', 'PAUSE': 'paused', 'RESUME': 'playing', 'STOP': 'stopped'}[verb])
+                    if verb not in self.mute:
+                        self.state({'PLAY': 'playing', 'PAUSE': 'paused', 'RESUME': 'playing', 'STOP': 'stopped'}[verb])
                     self.got.append(verb if verb != 'PLAY' else 'PLAY ' + arg['path'])
 
 

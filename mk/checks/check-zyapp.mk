@@ -128,6 +128,6 @@ build-native/zyapp-check: tools/zyapp-check.c tools/zyapp-check.cards.c src/zyap
                           src/pickfolder.h src/appdoc.c src/appdoc.h src/portdoc.h src/cardask.c src/cardask.h \
                           src/cardbios.h src/carddo.c src/carddo.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc -pthread \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc -pthread \
 	      -o $@ tools/zyapp-check.c tools/zyapp-check.cards.c src/zyapp.c src/zypack.c src/zyrun.c src/appenv.c \
 	      src/pickfolder.c src/appdoc.c src/cardask.c src/carddo.c

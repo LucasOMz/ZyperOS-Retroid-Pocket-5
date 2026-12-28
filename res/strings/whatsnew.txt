@@ -72,19 +72,47 @@ vi = Giữ %s ở mọi màn hình, cả trong trò chơi. Giữ lần nữa đ�
 ko = 게임 중에도, 어느 화면에서든 %s을 길게 누르세요. 다시 길게 누르면 멈춰요.
 ru = Удерживайте %s где угодно, и в игре. Ещё раз: остановить.
 
+[whatsnew.quick_line]
+note = Under Quick Settings (quick.name): a sheet that comes down from the top with the things one press switches. SELECT is the button. At most three lines of 600 units, beside its picture.
+en = Wi-Fi, brightness, volume, your music and more. Press SELECT on the home.
+zh-Hans = Wi-Fi、亮度、音量、你的音乐等。在主屏幕按 SELECT。
+es = Wi-Fi, brillo, volumen, tu música y más. Presiona SELECT en el inicio.
+pt-BR = Wi-Fi, brilho, volume, sua música e mais. Aperte SELECT no início.
+fr = Wi-Fi, luminosité, volume, votre musique et plus. Appuyez sur SELECT à l'accueil.
+de = WLAN, Helligkeit, Lautstärke, deine Musik und mehr. Drücke SELECT auf dem Startbildschirm.
+ja = Wi-Fi、明るさ、音量、音楽など。ホームで SELECT を押します。
+it = Wi-Fi, luminosità, volume, la tua musica e altro. Premi SELECT nella Home.
+vi = Wi-Fi, độ sáng, âm lượng, nhạc của bạn và nhiều hơn nữa. Nhấn SELECT ở màn hình chính.
+ko = Wi-Fi, 밝기, 음량, 내 음악 등. 홈 화면에서 SELECT를 누르세요.
+ru = Wi-Fi, яркость, громкость, ваша музыка и не только. Нажмите SELECT на главном.
+
 [whatsnew.mp4_line]
 note = Under MP4, the music and video player: what is new in it and how to open it. At most three lines of 600 units, beside its picture.
-en = Now with artists, playlists and lyrics. Press SELECT on the home.
-zh-Hans = 新增艺人、播放列表和歌词。在主屏幕按 SELECT。
-es = Ahora con artistas, listas y letras. Presiona SELECT en el inicio.
-pt-BR = Agora com artistas, playlists e letras. Aperte SELECT no início.
-fr = Avec désormais artistes, playlists et paroles. Appuyez sur SELECT à l'accueil.
-de = Jetzt mit Künstlern, Playlists und Songtexten. Drücke SELECT auf dem Startbildschirm.
-ja = アーティスト、プレイリスト、歌詞に対応。ホームで SELECT を押します。
-it = Ora con artisti, playlist e testi. Premi SELECT nella Home.
-vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát. Nhấn SELECT ở màn hình chính.
-ko = 이제 아티스트, 재생목록, 가사를 지원해요. 홈 화면에서 SELECT를 누르세요.
-ru = Теперь с исполнителями, плейлистами и текстами песен. Нажмите SELECT на главном.
+en = Now with artists, playlists and lyrics. Press SELECT, then A.
+zh-Hans = 新增艺人、播放列表和歌词。按 SELECT，再按 A。
+es = Ahora con artistas, listas y letras. Presiona SELECT y luego A.
+pt-BR = Agora com artistas, playlists e letras. Aperte SELECT e depois A.
+fr = Avec désormais artistes, playlists et paroles. Appuyez sur SELECT, puis A.
+de = Jetzt mit Künstlern, Playlists und Songtexten. Drücke SELECT, dann A.
+ja = アーティスト、プレイリスト、歌詞に対応。SELECT、続けて A を押します。
+it = Ora con artisti, playlist e testi. Premi SELECT, poi A.
+vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát. Nhấn SELECT, rồi A.
+ko = 이제 아티스트, 재생목록, 가사를 지원해요. SELECT를 누른 뒤 A를 누르세요.
+ru = Теперь с исполнителями, плейлистами и текстами песен. Нажмите SELECT, затем A.
+
+[whatsnew.shows_line]
+note = Under Shows (mp4.vid_shows), the series in MP4's videos: what is new and where it is. The first %s is Continue Watching (mp4.vid_continue), the second the row Videos in MP4. MP4 is a card on the home. At most three lines, beside its picture.
+en = Series by season, with %s. Open MP4 on the home, then %s.
+zh-Hans = 剧集按季排列，还有“%s”。在主屏幕打开 MP4，再进入“%s”。
+es = Series por temporada, con “%s”. Abre MP4 en el inicio y luego “%s”.
+pt-BR = Séries por temporada, com “%s”. Abra o MP4 no início e depois “%s”.
+fr = Séries par saison, avec «\u00a0%s\u00a0». Ouvrez MP4 à l'accueil, puis «\u00a0%s\u00a0».
+de = Serien nach Staffeln, mit „%s“. Öffne MP4 auf dem Startbildschirm, dann „%s“.
+ja = シリーズをシーズン別に。「%s」もあります。ホームで MP4 を開き、「%s」へ。
+it = Serie per stagione, con “%s”. Apri MP4 nella Home, poi “%s”.
+vi = Phim bộ theo mùa, có “%s”. Mở MP4 ở màn hình chính, rồi “%s”.
+ko = 시리즈를 시즌별로 보고, ‘%s’도 있어요. 홈 화면에서 MP4를 열고 ‘%s’로 가세요.
+ru = Сериалы по сезонам, есть «%s». Откройте MP4 на главном, затем «%s».
 
 [whatsnew.album_line]
 note = Under Album (album.name), the page of the player's screenshots. At most three lines of 600 units, beside its picture.
@@ -128,6 +156,20 @@ vi = Gửi trò chơi sang máy ZyperOS của bạn bè ở gần. Trong MENU > 
 ko = 가까이 있는 친구의 ZyperOS 기기로 게임을 보내요. MENU > %s에 있어요.
 ru = Отправьте игры другу на консоль с ZyperOS рядом. В MENU > %s.
 
+[whatsnew.mp4_none_line]
+note = As whatsnew.mp4_line, on a card with nothing to play yet, where Quick Settings has no song's tile: its first sentence alone.
+en = Now with artists, playlists and lyrics.
+zh-Hans = 新增艺人、播放列表和歌词。
+es = Ahora con artistas, listas y letras.
+pt-BR = Agora com artistas, playlists e letras.
+fr = Avec désormais artistes, playlists et paroles.
+de = Jetzt mit Künstlern, Playlists und Songtexten.
+ja = アーティスト、プレイリスト、歌詞に対応。
+it = Ora con artisti, playlist e testi.
+vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát.
+ko = 이제 아티스트, 재생목록, 가사를 지원해요.
+ru = Теперь с исполнителями, плейлистами и текстами песен.
+
 [whatsnew.allgames_line]
 note = Under All Games (home.all_games), a shelf that is off until the player turns it on: the first %s is MENU's tab, Display (sysmenu.tab_display), the second its row, Home Systems. At most three lines of 600 units, beside its picture.
 en = Every game on one shelf. Turn it on in MENU > %s > %s.
@@ -142,6 +184,20 @@ vi = Mọi trò chơi trong một danh sách. Bật trong MENU > %s > %s.
 ko = 모든 게임을 한 목록에서 볼 수 있어요. MENU > %s > %s에서 켜세요.
 ru = Все игры на одной полке. Включить: MENU > %s > %s.
 
+[whatsnew.dreamcast_line]
+note = Under Dreamcast, the console: it runs on a newer emulator, which cannot open the save states an older ZyperOS left. The save inside the game, on the console's memory card, still works. At most three lines, beside its picture.
+en = A newer emulator. Older save states do not open in it: continue from your game's save.
+zh-Hans = 换用了新版模拟器，旧的即时存档无法打开。请从游戏内存档继续。
+es = Emulador nuevo: los estados antiguos no abren. Sigue desde la partida guardada del juego.
+pt-BR = Emulador mais novo. Save states antigos não abrem nele, então continue pelo save do jogo.
+fr = Nouvel émulateur : les anciens états ne s'ouvrent pas. Reprenez la sauvegarde du jeu.
+de = Neuer Emulator: Alte Speicherstände gehen nicht. Nutze den Spielstand im Spiel.
+ja = 新しいエミュレーターでは以前のステートセーブを開けません。ゲーム内のセーブから続けてください。
+it = Emulatore più nuovo: i vecchi stati salvati non si aprono. Continua dal salvataggio del gioco.
+vi = Trình giả lập mới không mở được điểm lưu cũ. Hãy chơi tiếp từ bản lưu trong trò chơi.
+ko = 새 에뮬레이터에서는 예전 상태 저장이 열리지 않아요. 게임 내 저장에서 이어 하세요.
+ru = Новый эмулятор: старые состояния не открываются. Продолжайте с сохранения в игре.
+
 [whatsnew.search_line]
 note = Under Search Games (sysmenu.search): %s is MENU's tab, Games (sysmenu.tab_games). At most three lines of 600 units, beside its picture.
 en = Results now have covers and details. In MENU > %s.
@@ -155,6 +211,48 @@ it = Ora i risultati hanno copertine e dettagli. In MENU > %s.
 vi = Kết quả giờ có ảnh bìa và chi tiết. Trong MENU > %s.
 ko = 이제 검색 결과에 표지와 상세 정보가 나와요. MENU > %s에 있어요.
 ru = В результатах теперь обложки и сведения. В MENU > %s.
+
+[whatsnew.cover_line]
+note = Under Change Cover (media.shots_row): X on a game in its shelf opens its details, where the row is. At most three lines, beside its picture.
+en = Use one of your screenshots as a game's cover. Press X on the game.
+zh-Hans = 可将你的截图用作游戏封面。在游戏上按 X。
+es = Usa una captura tuya como carátula de un juego. Presiona X sobre el juego.
+pt-BR = Use uma captura sua como capa de um jogo. Aperte X no jogo.
+fr = Prenez une de vos captures comme jaquette d'un jeu. Appuyez sur X sur le jeu.
+de = Nimm einen Screenshot als Cover eines Spiels. Drücke X auf dem Spiel.
+ja = 自分のスクショをゲームの画像にできます。ゲーム上で X を押します。
+it = Usa un tuo screenshot come copertina di un gioco. Premi X sul gioco.
+vi = Dùng ảnh chụp của bạn làm ảnh bìa trò chơi. Nhấn X trên trò chơi.
+ko = 내 스크린샷을 게임 표지로 써 보세요. 게임에서 X를 누르세요.
+ru = Сделайте свой скриншот обложкой игры. Нажмите X на игре.
+
+[whatsnew.pads]
+note = A name on that page: game controllers and keyboards plugged into the USB port. Title Case, as a row's name.
+en = USB Controllers
+zh-Hans = USB 手柄
+es = Controles USB
+pt-BR = Controles USB
+fr = Manettes USB
+de = USB-Controller
+ja = USB コントローラー
+it = Controller USB
+vi = Tay cầm USB
+ko = USB 컨트롤러
+ru = USB-геймпады
+
+[whatsnew.pads_line]
+note = Under USB Controllers: a controller or a keyboard plugged into the handheld's USB port works everywhere. Ports are PC games made for handhelds, the word the Ports shelf has. At most three lines, beside its picture.
+en = Plug in a controller or a keyboard: it works in the menus, games and ports.
+zh-Hans = 插上手柄或键盘，菜单、游戏和移植游戏中都能用。
+es = Conecta un control o un teclado: funciona en los menús, juegos y ports.
+pt-BR = Conecte um controle ou um teclado: funciona nos menus, jogos e ports.
+fr = Branchez une manette ou un clavier : ça marche dans les menus, jeux et portages.
+de = Steck Controller oder Tastatur an: Sie gehen in Menüs, Spielen und Ports.
+ja = コントローラーやキーボードをつなぐと、メニュー、ゲーム、移植ゲームで使えます。
+it = Collega un controller o una tastiera: funziona nei menu, nei giochi e nei port.
+vi = Cắm tay cầm hoặc bàn phím: dùng được trong menu, trò chơi và bản port.
+ko = 컨트롤러나 키보드를 꽂으면 메뉴, 게임, 포트 게임에서 모두 작동해요.
+ru = Подключите геймпад или клавиатуру: они работают в меню, играх и портах.
 
 [whatsnew.network_line]
 note = Under Private Network (mesh.row): the player's phone or computer reaches this handheld from another Wi-Fi. Tailscale and Meshnet are products, never translated; %s is MENU's tab, Connections (sysmenu.tab_connections). At most three lines of 600 units, beside its picture.
@@ -211,6 +309,34 @@ it = Un orologio in pixel art, video dei giochi o il tuo %s. In MENU > %s.
 vi = Đồng hồ pixel art, video trò chơi hoặc %s của bạn. Trong MENU > %s.
 ko = 픽셀 아트 시계, 게임 영상, 내 %s 중에서 골라요. MENU > %s에 있어요.
 ru = Пиксельные часы, видео из игр или ваш %s. В MENU > %s.
+
+[whatsnew.phonenet]
+note = A name on that page: the handheld goes online through a phone on its USB cable. Title Case, as a row's name.
+en = Internet from a Phone
+zh-Hans = 用手机上网
+es = Internet desde un celular
+pt-BR = Internet pelo celular
+fr = Internet par téléphone
+de = Internet vom Handy
+ja = スマホでインターネット
+it = Internet dal telefono
+vi = Internet từ điện thoại
+ko = 휴대폰으로 인터넷
+ru = Интернет с телефона
+
+[whatsnew.phonenet_line]
+note = Under Internet from a Phone: what it does. Android is a name. At most three lines, beside its picture.
+en = Go online through an Android phone on the USB cable.
+zh-Hans = 用 USB 线连接 Android 手机上网。
+es = Conéctate a internet con un Android por el cable USB.
+pt-BR = Acesse a internet por um Android no cabo USB.
+fr = Allez sur Internet avec un Android branché en USB.
+de = Geh mit einem Android-Handy am USB-Kabel online.
+ja = USB ケーブルでつないだ Android スマホでネットに接続できます。
+it = Vai online con un telefono Android collegato via USB.
+vi = Lên mạng qua điện thoại Android nối bằng cáp USB.
+ko = USB 케이블로 연결한 Android 휴대폰으로 인터넷을 써요.
+ru = Выходите в интернет через Android-телефон по кабелю USB.
 
 [whatsnew.player2_line]
 note = Under Player 2 (player2.row): a friend plays the second player in the browser of their phone; NES games had it before, SNES games are new. MENU is the button. At most three lines, beside its picture.
