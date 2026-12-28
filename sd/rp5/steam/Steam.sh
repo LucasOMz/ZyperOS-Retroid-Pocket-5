@@ -97,7 +97,10 @@ gb=$((10#${gb:-32}))
 want=$((gb * 1024))
 if [ ! -f "$DIR/data.img" ]; then
 	fill "$DIR/data.new" "$want" "Making room for the games, once"
-	chroot "$R" mke2fs -q -F -t ext4 -m 0 -L steam /run/card/data.new ||
+	# It is all zeros already: told so, ext4 does not write its tables again
+	# in the background, a kernel line on the screen for each piece (exFAT
+	# has no WRITE_ZEROES; seen on the unit, 2026-12-28)
+	chroot "$R" mke2fs -q -F -t ext4 -m 0 -E assume_storage_prezeroed=1 -L steam /run/card/data.new ||
 		fail "The games' disk could not be made."
 	sync
 	mv "$DIR/data.new" "$DIR/data.img" || fail "The games' disk could not be made."
