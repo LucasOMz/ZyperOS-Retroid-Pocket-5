@@ -12415,7 +12415,9 @@ running and its bars moving. Left and Right step it round. Kept as
   and the record in their outlines, 56 and 53 cells across; the grooves
   rings of two tones a cell wide, a gap between two songs the darkest; the
   light on them two wedges of a lighter tone in the dither; the label the
-  cover a cell a texel, turning; the spindle four cells of steel; the
+  cover a cell a texel, turning, or with no cover a print of its own in the
+  vinyl's lighter tones; on the grooves dust and three scuffs, a cell wide,
+  which go round with the record and through the light; the spindle four cells of steel; the
   tonearm blocks of cells with no outline, turned on its pivot. A frame is
   drawn into a stage of cells and the stage copied to the screen a cell a
   block (nearest), so what turns lands on the grid as the rest does.
@@ -12440,8 +12442,10 @@ running and its bars moving. Left and Right step it round. Kept as
 - **The record's motion**: it turns clockwise at 33 1/3 a minute, 200
   degrees a second, up over **spin-up** and down over **spin-down** as the
   cassette's reels do; the label turns with it (the cover drawn as a disc
-  of triangles whose picture turns, into the stage of cells), the
-  grooves and the light do not need to. The needle is on the song's place:
+  of triangles whose picture turns, into the stage of cells, under the
+  record's own round hole) and so do the dust and the scuffs, so the turn is
+  seen all over the record; the grooves and the light stand still.
+  `check-pixvinyl` holds a whole turn. The needle is on the song's place:
   the song's own ring, moving in as it plays (about 15 units a song on an
   album of eight, 9 pixels on the Pixel 2), gliding to a new song's ring or
   a seek's place on follow (tau **arm-glide**). The platter, the face, the
