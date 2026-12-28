@@ -76,6 +76,7 @@ bool device_power_pressed(void)
 /* POWER's hold (src/powerhold.h): none under way, and no click with music */
 int plat_power_hold(void) { return -1; }
 bool plat_power_clicked(void) { return false; }
+bool plat_display_changed(void) { return false; }
 bool plat_power_by_music(void) { return false; }
 int  plat_brightness_get(void) { return -1; }
 void plat_brightness_set(int level) { (void)level; }

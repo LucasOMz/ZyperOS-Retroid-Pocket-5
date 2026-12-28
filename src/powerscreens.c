@@ -259,6 +259,7 @@ bool lowbatt_gate(app *a)
 #define CHG_TEST_BOOT  "/tmp/zyperos_charge_boot"
 #define CHG_RESTART    "/tmp/zyperos_restart"
 #define CHG_TAKEN      "/tmp/zyperos_charge_taken"
+#define CHG_DISPLAY    "/tmp/zyperos_charge_display"
 #define CHG_OFF_PENDING "off-pending"   /* in P_USERDATA: launch.sh's, at a power-off */
 /* Off with the cable in, for plastron's last step of a power-off, which
  * restarts the handheld for a cable otherwise (LASTOFF, its own words) */
@@ -706,6 +707,18 @@ static int charging_run(app *a)
 				        g_chg.r.pct, g_chg.r.mv, g_chg.r.ma);
 				return CS_OVER;
 			}
+		}
+		/* POWER, unplugging and a completed charge have already been dealt
+		 * with. A display handover must not restart a screen due to go off. */
+		if (plat_display_changed()) {
+			/* Come back to charging, not to the shelf, on the new display. */
+			FILE *f = fopen(plat_flag(CHG_DISPLAY), "w");
+			if (f) fclose(f);
+			else fprintf(stderr, "charging: could not keep the charging screen for display handover\n");
+			plat_request_display();
+			return -1;
+		}
+		if (step == CS_DARK) {
 			plat_input_wait(100);
 			continue;
 		}
@@ -731,6 +744,7 @@ bool charge_boot(void)
 	bool pending;
 	FILE *f;
 
+	if (unlink(plat_flag(CHG_DISPLAY)) == 0) return true;
 	if (access(plat_flag(CHG_TEST_BOOT), F_OK) == 0) {
 		remove(plat_flag(CHG_TEST_BOOT));
 		return true;

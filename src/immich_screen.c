@@ -1025,6 +1025,7 @@ static void pages_run(app *a, page_no at)
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
 		/* From the search for the server to the last choice an account is being
 		 * connected, and its key is not kept yet; not so for what one that is

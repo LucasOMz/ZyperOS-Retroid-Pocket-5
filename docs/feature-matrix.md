@@ -76,7 +76,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Album | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Recording the whole screen | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Clock screensaver | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
+| Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
 | Russian language | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 ## Sound
@@ -849,7 +849,6 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 ### Picture on a TV
 
 - **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X** (No (hardware)): it has no video output.
-- **Anbernic RG35XX SP** (Not built yet): it has a mini HDMI port, and ZyperOS shows nothing on it yet. ([Board #101](https://zyperos.com/board/101)) ([pull request #955](https://github.com/tarikbc/ZyperOS/pull/955))
 - **TrimUI Smart Pro S** (Not built yet): its USB-C port can carry a picture, and ZyperOS does not use it yet.
 - **TrimUI Brick Pro** (Not built yet): its back USB-C port can carry a picture, and ZyperOS does not use it yet. ([Board #88](https://zyperos.com/board/88))
 
@@ -857,7 +856,7 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 
 Yes where its device file moves the picture to a display that is plugged in (`plat_display_changed`).
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: its device file moves the picture to no other display (`plat_display_changed`)
+- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: its device file moves the picture to no other display (`plat_display_changed`)
 - TrimUI Smart Pro S: DisplayPort through its HUSB311 Type-C chip; its device file moves the picture to no other display (`plat_display_changed`)
 
 </details>

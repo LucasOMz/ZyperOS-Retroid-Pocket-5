@@ -44,8 +44,6 @@ SDCARD=/mnt/SDCARD
 #   HAS_USBDRIVE     Computer Connected > USB Drive (the image's usbdrive)
 #   HAS_OFF_PENDING  the marker a charger that comes during a power-off is
 #                    started for (plastron's lastoff, the power-off's last step)
-#   HAS_PORT_CLOCKS  the CPU's clock sent to its top sooner, and kept there
-#                    longer, while a port runs (port_clocks_hold)
 #
 # APP_FB=1, where the handheld's SDL asks the frame buffer for the screen's
 # size (its video driver draws through a vendor's EGL, not through KMS): an
@@ -68,6 +66,8 @@ device_late() { :; }       # once a boot, when the launcher says the start is ov
 device_boot_mount() { return 1; }  # the boot partition readable at BOOT_DIR
 device_boot_unmount() { :; }       # and let go of again
 device_resident() { :; }   # just before Diatom starts
+device_display() { :; }    # before Diatom and each launcher find their display
+DISPLAY_ROUTE=             # the route device_display last set, where there is one
 device_radios() { :; }     # in the background, once Diatom has started
 BACKLIGHT=
 WIFI_DOWN="it did not come up"
@@ -785,35 +785,6 @@ port_still() {
 		still=$!
 	fi
 }
-# A port's CPU clock, on a handheld whose device.sh asks (HAS_PORT_CLOCKS).
-# The system's ondemand goes to the top clock above 80% load and else to the
-# clock the load asks for (plastron's S01governor), which suits a launcher
-# and is no matter to Diatom, which holds a heavy game's clocks itself
-# (diatom/port/port_power.h). A port has nobody to hold them. One that keeps
-# the CPU and the GPU busy in turn shows the CPU half a load at the top, so
-# ondemand takes it down to three quarters of it, where the load reads just
-# under 80%, and there it stays: every frame's CPU half takes a third longer.
-#
-# So for the port's run it goes to the top above 50%, and once there looks
-# again after 100 looks, 5 s, and not after one (sampling_down_factor, made
-# for this). A light port, a fifth of the top clock or less, stays off it. One
-# that turns light, or is stopped under the in-game menu, is off it within
-# 5 s, by the governor itself; and the heat's ceiling stands above all of it,
-# as ondemand's top is the policy's highest. cpu_back writes both values back
-# once the port has ended, however it ended, with the CPU's other settings.
-# Set for each start of the port: one that goes to performance and back makes
-# ondemand's settings the kernel's own again. The path in a variable, so a
-# check can put it elsewhere.
-PORT_ONDEMAND=/sys/devices/system/cpu/cpufreq/ondemand
-port_clocks_hold() {
-	local w f held=
-	[ "$HAS_PORT_CLOCKS" = 1 ] || return 0
-	for w in up_threshold=50 sampling_down_factor=100; do
-		f=$PORT_ONDEMAND/${w%=*}
-		[ -f "$f" ] && cpu_put "$f" "${w#*=}" && held=1
-	done
-	[ -z "$held" ] || echo "port: the CPU's clock goes up sooner while it runs" >> "$LOG"
-}
 # The port's ALSA config (eq-port.sh): its PCMs into $1, and the hook file
 # $2 for its ALSA_CONFIG_PATH that loads them
 port_chain() {
@@ -887,7 +858,7 @@ cpu_back() {
 # Each works on its caller's own variables (still, turn, keys, rc), which a
 # function it calls sees, as port_still does.
 #
-# Diatom stopped, for the memory and the display. Only a pid that is still a
+# Diatom stopped, for the memory and the display, or for another display. Only a pid that is still a
 # Diatom's: the file names the one that crashed until something starts
 # another, and its number may be another process's by then
 resident_stop() {
@@ -1236,7 +1207,6 @@ run_port() {
 	local began=
 	rm -f /tmp/zyperos_port_ran
 	while :; do
-		port_clocks_hold
 		PORT_BY_PLAYER=
 		now_s
 		began=$NOW
@@ -2090,13 +2060,16 @@ if [ -x /usr/lib/zyperos/usb-bt ] && [ -f "$ZYPEROS_DIR/bt-alsa.sh" ]; then
 	mkdir -p -m 700 /run/usb-bt && touch "$ZYPEROS_BT_PCM" ||
 		echo "bt: could not prepare the playback configuration" >> "$LOG"
 fi
+display_restart=0
+device_display || display_restart=1
 device_resident
-start_resident
+[ "$display_restart" = 1 ] || start_resident
 # A launcher that is there already may have been asked for one by now, and
 # /tmp was empty when it began
 if [ -z "$EARLY" ]; then
 	[ -e /tmp/zyperos_poweroff ] && rm -f /tmp/zyperos_poweroff
 	[ -e /tmp/zyperos_reboot ] && rm -f /tmp/zyperos_reboot
+	[ -e /tmp/zyperos_display ] && rm -f /tmp/zyperos_display
 fi
 
 # The radios (device.sh's): each handheld's own way of bringing them up
@@ -2219,6 +2192,16 @@ apps_ask
 cd "$ZYPEROS_DIR"
 FAILS=0
 while : ; do
+	# A TV can change while no launcher is running. Settle the connectors
+	# before every start, and replace a resident on the previous output.
+	old_route=$DISPLAY_ROUTE
+	display_ok=1
+	device_display || display_ok=0
+	if [ "$display_ok" = 1 ] && { [ "$old_route" != "$DISPLAY_ROUTE" ] || [ "$display_restart" = 1 ]; }; then
+		resident_stop
+		start_resident
+		display_restart=0
+	fi
 	# The panel lit, where a system tool lights it (BACKLIGHT, device.sh's):
 	# the launcher turns it off on its way out (a power-off, Auto Off), and
 	# the next pass needs it back on
@@ -2226,11 +2209,13 @@ while : ; do
 	now_s; START=$NOW
 	if [ -n "$EARLY" ]; then
 		early_wait
+		launcher_rc=0
 		EARLY=
 	else
 		# Not after the first launcher, which may have written it by now
 		rm -f /run/zyperos-ending
 		./zyperos.elf >> "$LOG" 2>&1
+		launcher_rc=$?
 	fi
 	if late_home; then DREW=1; else DREW=0; fi
 	# Its heartbeat for the system's watchdog petter (src/wdog.h, plastron's
@@ -2268,6 +2253,30 @@ while : ; do
 		FAILS=0
 		start_resident
 		continue
+	fi
+	# A TV came or went (src/platform.h, ZYPEROS_DISPLAY_FLAG). Diatom keeps
+	# the display it found at its start, so it ends too; device_display
+	# points the outputs at the display there is now, and both start again
+	# on it, the launcher where it was and a game it left continued, as
+	# after a power-off
+	if [ -f /tmp/zyperos_display ]; then
+		rm -f /tmp/zyperos_display
+		# A changed display is an ordinary handover. A connector the
+		# kernel refused to set is outside the launcher's crash loop.
+		if [ "$display_ok" = 1 ]; then
+			resident_stop
+			display_restart=1
+			FAILS=0
+			continue
+		fi
+		echo "display: could not settle the connector; ending this boot" >> "$LOG"
+		FAILS=0
+		break
+	fi
+	if [ "$display_ok" = 0 ] && [ "$launcher_rc" != 0 ]; then
+		echo "display: the launcher could not start on the unsettled connector" >> "$LOG"
+		FAILS=0
+		break
 	fi
 	if [ -f "$APP_REQUEST" ]; then
 		# The id and the Display word, a tab between them (launch_app). A
