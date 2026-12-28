@@ -264,7 +264,7 @@ The Powkiddy RGB20S is the R36S's board design, the RK3326 and the same keys on 
 - **Install it with ZyperOS Installer.** Pick **Powkiddy RGB20S**: its card is the R36S's, and the installer writes two lines in the card's `r36s-boot.txt`: `zy_panel=rgb20s` for its screen, which also tells ZyperOS it is an RGB20S, and `zy_board=rgb20s` for its motor (without it the motor runs from the start). It needs no closed files. Put the card in the slot marked **TF1-OS**, on its right side. A second card with games goes in **TF2-GAME**, on its left, with the handheld off.
 - **Its keys and sticks.** The R36S's: FN, the crescent under SELECT and START, is ZyperOS's **MENU**, and FN with VOL+ or VOL- sets the brightness. Its sticks are under the screen; both reach your games, with L3 and R3, and the left one moves through the menus. Its four shoulder keys stand side by side on the ridge across its back, L1 and R1 outside.
 - **Rumble.** Its motor is the pad's rumble: a game that rumbles makes it buzz ([Rumble](#rumble)).
-- **The rest is the R36S's:** Wi-Fi from a USB adapter in its OTG port, File Transfer over Wi-Fi or over the USB cable (open **USB File Transfer** first), its one light in **MENU > LED Lights**, and charging from its DC port.
+- **The rest is the R36S's:** Wi-Fi from a USB adapter in its OTG port, File Transfer over Wi-Fi or over the USB cable, its one light in **MENU > LED Lights**, and charging from its DC port.
 - **Also on it:** headphones, a second card in TF2, a phone's USB tethering and the Link Cable. Some units have a Wi-Fi switch on the right side; no device tree for it names a radio, so ZyperOS takes its Wi-Fi from an adapter.
 
 [Its notes for developers](devices/r36s.md#the-powkiddy-rgb20s) say how its screen and its motor work on the R36S's card.
@@ -2352,12 +2352,14 @@ Transfer, and that screen asks once the computer is there (below).
 
 **On the Smart Pro,** plug the computer into the port that charges it. Its USB link and its charger's input are on the same USB power supply in its device tree.
 
-**The R36S has no message.** Its OTG port powers whatever is plugged into it
-from the start (it charges from its other port), and its hardware cannot
-tell a computer on it then ([its page](devices/r36s.md#what-the-port-can-tell)
-says why). So open **USB File Transfer** first, with nothing in the port, and
-then plug the computer in with a USB-A to USB-C cable (a USB-C to USB-C one
-leaves the computer waiting for power); leaving the screen gives the port
+**The R36S has the message too.** Plug the computer into its OTG port with a
+USB-A to USB-C cable (a USB-C to USB-C one leaves the computer waiting for
+power), and **Computer Connected** comes within about two seconds, with the
+screen on. A computer does not charge the R36S, which charges from its other
+port: its **USB Cable** says **Off** in place of **Charge Only**. The OTG port
+gives no power while the computer is there, and powers an adapter again once
+the cable is out. You can also open **USB File Transfer** first and then plug
+the computer in; leaving the screen gives the port
 back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
 on the computer, a USB-A to USB-C adapter into it, and a USB-C to USB-C
 cable from there to the R36S, in that order (that reached my Mac).
