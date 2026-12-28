@@ -284,6 +284,7 @@ ra_flush_watch
 ra_news_watch
 ra_sent_news
 ram_idle_set
+record_shot a flag of --shot: --recording, the time its pill says
 recsign_share_shot a flag of --shot
 recsign_shot a flag of --shot
 redraw_now
