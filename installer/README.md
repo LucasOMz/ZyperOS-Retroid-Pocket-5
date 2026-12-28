@@ -469,8 +469,10 @@ one is kept in one place: Lexend from `design/fonts` (`ui/fonts`), the
 lettering from `res/web` (`ui/mark*.svg`), and the
 handhelds' 3D models, the site's own files, so the page and zyperos.com show
 the same handhelds: the renderer `site/pixel2.js`, the list that frames and
-lights each one (`site/devices.json`), each one's model and poster (WebP) in
-`design/handhelds/models`, and the ZyperOS screen the site puts on it
+lights each one (`site/devices.json`), each one's poster (WebP) in
+`design/handhelds/models` and its model in `design/handhelds/packed` (packed
+from the same folder's by `tools/pack-models.py`, which a changed model needs
+run again), and the ZyperOS screen the site puts on it
 (`res/readme/<captures>/systems.png`), in `ui/3d` with the site's layout, for
 the handhelds `ui/app.js` knows. `tools/design-files.py` copies them into
 `ui/` before every build: Tauri runs it before `tauri dev` and `tauri build`
