@@ -234,7 +234,10 @@ in for with what `wlan0` is; and udev called the pad a mouse for its `BTN_BACK`,
 which `90-retroid-pad.rules` puts right. BACK is the Steam button. With them the
 unit showed its network and address, then the internet. Its
 sign-in page was the one of Valve's headset, with no QR code, so `-deckard` waits
-for a sign-in (`steam-session`). A game is not tried yet.
+for a sign-in (`steam-session`). HOME
+stopped it with no menu to be seen: gamescope shows on another plane than the
+menu, above it, and `tools/pkplanes.h` now takes that out of the way. That and a
+game are not tried yet.
 
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks

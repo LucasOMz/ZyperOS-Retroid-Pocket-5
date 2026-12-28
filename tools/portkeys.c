@@ -189,6 +189,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "device/evown.h"
 #include "pkdev.h"
 #include "pkfb.h"
+#include "pkplanes.h"
 #include "pklayer.h"
 #include "thermal.h"
 #include "pkhot.h"
@@ -2855,7 +2856,8 @@ static bool batt_now(int *pct, bool *charging, int *mv)
  *   2. That frame is saved, as the panel shows it, for the menu's backdrop
  *      (still_save), and the port's display is let go of: DROP_MASTER on the
  *      borrowed copy of its file, which root may do for a file it did not
- *      open, as the bar's borrow is (see the top of this file).
+ *      open, as the bar's borrow is (see the top of this file). A port that
+ *      shows on other planes than the menu's has them off first (pkplanes.h).
  *   3. The launcher starts with --port-menu, takes the display as it takes it
  *      from the boot splash, shows the in-game menu over the saved frame and
  *      exits with what was chosen. It reads the keys itself meanwhile, the
@@ -2864,11 +2866,10 @@ static bool batt_now(int *pct, bool *charging, int *mv)
  *      over (your PICO-8), MP4's follower is stopped meanwhile (--follow,
  *      follow_hold), as SELECT there opens MP4 in the menu.
  *   4. The display goes back to the port (SET_MASTER on the same copy), its
- *      frame is put back on the panel if the launcher left another, what was
- *      pressed for the menu is emptied out of the input queues of every
- *      process in the group (port_input_flush), and it goes on (SIGCONT).
- *      The levels are
- *      read again, and the keys here resynced (in the loop).
+ *      frame is put back on the panel if the launcher left another, and its
+ *      planes, what was pressed for the menu is emptied out of the input
+ *      queues of every process in the group (port_input_flush), and it goes
+ *      on (SIGCONT). The levels are read again, and the keys here resynced (in the loop).
  *   5. Quit: launch.sh ends the port, as it ends one for POWER but without
  *      powering off (SIGUSR2), and the shelf comes back. POWER in the menu,
  *      or the battery run flat there: SIGUSR1, as POWER over the port.
@@ -4018,6 +4019,8 @@ static int menu_show_as(const char *extra)
 	screenshare_sees();
 	struct drm_mode_crtc c;
 	uint32_t conn;
+	pkplanes planes;
+	int own;
 	pid_t pg, child;
 	long t0 = now_ms();
 	int pid, status = 0, how = PORT_MENU_CONTINUE, i;
@@ -4067,11 +4070,21 @@ static int menu_show_as(const char *extra)
 	memset(&c, 0, sizeof c);
 	c.crtc_id = G.crtc;
 	if (ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) < 0) c.fb_id = 0;
+	conn = crtc_connector();
+	/* A compositor's frame may be on planes the menu's does not replace, and
+	 * would cover it (pkplanes.h) */
+	memset(&planes, 0, sizeof planes);
+	if ((own = open(CARD, O_RDWR | O_CLOEXEC)) >= 0) {
+		if (pkplanes_out(&planes, own, G.fd, &c, conn))
+			fprintf(stderr, "portkeys: %u of the port's planes off for the menu%s\n", planes.n,
+			        planes.lent ? ", its frame on the CRTC's own" : "");
+		close(own);
+	}
 	unlink(PORT_MENU_STILL);
 	if (c.fb_id) still_save(c.fb_id);
-	conn = crtc_connector();
 	if (ioctl(G.fd, DRM_IOCTL_DROP_MASTER, 0) < 0) {
 		fprintf(stderr, "portkeys: cannot let go of the port's display (%s); no menu\n", strerror(errno));
+		pkplanes_back(&planes, G.fd, G.crtc);
 		kill(-pg, SIGCONT);
 		release(false);
 		return 0;
@@ -4116,6 +4129,8 @@ static int menu_show_as(const char *extra)
 				fprintf(stderr, "portkeys: cannot put the port's frame back (%s)\n", strerror(errno));
 		}
 	}
+	if (G.fd >= 0 && i < 150 && !pkplanes_back(&planes, G.fd, G.crtc))
+		fprintf(stderr, "portkeys: not every plane of the port's is back (%s)\n", strerror(errno));
 	/* The menu's last picture is off the panel */
 	if (i < 150) capsay_again();
 	/* Nothing held as the game goes on: the A that chose Continue, the B or

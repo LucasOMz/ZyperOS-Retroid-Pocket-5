@@ -1747,6 +1747,17 @@ build-native/pkfb-check: tools/pkfb-check.c tools/pkfb.c tools/pkfb.h src/portme
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -Itools \
 	      -o $@ tools/pkfb-check.c tools/pkfb.c
 
+# A port's planes out of the in-game menu's way, where it shows on others than
+# the CRTC's primary as gamescope does, and back as they were
+# (tools/pkplanes.h). A card made of a table; no device.
+check-pkplanes: build-native/pkplanes-check
+	@./build-native/pkplanes-check
+
+build-native/pkplanes-check: tools/pkplanes-check.c tools/pkplanes.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Itools \
+	      -o $@ tools/pkplanes-check.c
+
 check-portkeys: build-native/portkeys-check
 	@./build-native/portkeys-check
 
