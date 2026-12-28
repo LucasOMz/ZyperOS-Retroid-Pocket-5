@@ -215,13 +215,6 @@ class SceneCanvas {
     this.canvas.scene = this;
     this.svg.after(this.canvas);
     el.classList.add("canvas");
-    if (!document.getElementById("scene-canvas-probe")) {
-      const st = document.createElement("style");
-      st.id = "scene-canvas-probe";
-      st.textContent = "svg[data-probe] { display: block !important; visibility: hidden !important; position: absolute !important; }"
-        + " svg[data-probe], svg[data-probe] * { animation: none !important; transition: none !important; }";
-      document.head.append(st);
-    }
     this.ctx = this.canvas.getContext("2d");
     this.nodes = new WeakMap();
     this.scripted = new Set(); this.targets = new Set(); this.live = []; this.layout = null;

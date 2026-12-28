@@ -208,7 +208,7 @@
 		const files = M.plan.items.filter(isPic).map((it) => it.from);
 		if (!files.length) { mine.wait = false; return; }
 		invoke("import_art_shares", { source: M.from.split || M.from.src, files }).then((r) => Object.assign(mine, r), () => {})
-			.then(() => { mine.wait = false; if (shares === mine) render(); });
+			.then(() => { mine.wait = false; if (shares === mine) renderSoon(); });
 	}
 	const artLevel = () => state.games.media.coverShrink ? state.games.media.coverLevel : "original";
 	const shareOf = (jpeg) => { const s = shares && shares.of === M.plan && shares[jpeg ? "jpeg" : "png"], v = s && s[artLevel()]; return v == null ? 1 : v; };
@@ -740,7 +740,7 @@
 	const FL_BACK = 30, FL_PULL = 14;
 	// (gets there with just the speed that takes it FL_BACK past, then a spring: a limit on the way over held it still in the air)
 	const flArr = (t, ms, far) => { const T = .34, W = 13, Z = .42, D = W * Math.sqrt(1 - Z * Z), s = t * ms, B = Math.min(FL_BACK, far * .25) / far, v = B * W / .588; if (s < T) { const u = s / T, m = v * T; return u * u * (3 - 2 * u) + u * u * (u - 1) * m; } const b = s - T; return 1 + Math.exp(-Z * W * b) * v / D * Math.sin(D * b); };
-	const flOn = new Map(), flAir = { from: null, to: null };
+	const flOn = new Map(), flAgain = new Map(), flAir = { from: null, to: null };
 	// pic(): the picture it becomes, looked for on every frame (the page may be sliding in, or drawn again)
 	// (k: one of the two. Where it is once it's there is kept, for its way back; one sent back before that starts where it is
 	// in the air, and the first flight ends)
@@ -749,25 +749,17 @@
 		const lay = h("div", { class: "fly " + (el.closest(".two") ? "two" : "imp-from"), "aria-hidden": "true" }), c = own || el.cloneNode(true), id = {}; c.style.margin = "0"; c.style.visibility = "";
 		lay.append(c); document.body.append(lay);
 		let t0 = 0, held = null; const MS = window.zFlyMS || 1200, hold = (e) => { if (held === e) return; if (held) held.style.visibility = ""; held = e; if (e && !own && e.matches(FL_PIC)) e.style.visibility = "hidden"; };
-		const done = () => { hold(null); flOn.delete(id); lay.remove(); if (k && flAir[k] && flAir[k].c === c) { flAir[k] = null; const at = boxOf(pic()); if (at) flSpot[k] = at; } };
+		const done = () => { hold(null); flOn.delete(id); flAgain.delete(id); lay.remove(); if (k && flAir[k] && flAir[k].c === c) { flAir[k] = null; const at = boxOf(pic()); if (at) flSpot[k] = at; } };
 		const old = k && flAir[k]; if (k) flAir[k] = { c, done }; if (old) old.done();
 		flOn.set(id, done); hold(el);
 		const step = (now) => {
 			if (!flOn.has(id)) return;
 			const e = pic(), r = boxOf(e); if (!r) return done();
 			hold(e); if (!t0) t0 = now + (delay || 0);
-			if (!e.closest("#bottom") && from.y - r.y > 60) {
-				const w = c.offsetWidth || r.w, hh = c.offsetHeight || r.h, pic1 = !own && e.matches(FL_PIC), s1 = pic1 ? r.h / hh : .4, s0 = Math.min(1.6, from.h / hh), slow = (window.zFlyMS || 1200) / 1200, t = Math.max(0, (now - t0) / 1000 / slow);
-				const x0 = from.x + from.w / 2, y0 = from.y + from.h / 2, x1 = r.x + r.w / 2, y1 = r.y + r.h / 2, P = FL_PULL ? .24 : 0, low = y0 + Math.max(0, Math.min(FL_PULL, innerHeight - 1 - y0 - from.h / 2)), G = 4600;
-				const over = Math.min(FL_BACK * 1.3, (low - y1) * .25), v0 = Math.sqrt(2 * G * (low - y1 + over)), T = (v0 + Math.sqrt(2 * G * over)) / G, H = []; for (let n = over * .3; n > .5; n *= .45) H.push(n);
-				const L = H.map((n) => 2 * Math.sqrt(2 * n / G)), all = T + L.reduce((n, x) => n + x, 0), b = t - P, wind = P ? Math.min(1, t / P) : 1, in1 = 1 - (1 - wind) ** 2, u = Math.max(0, Math.min(1, b / T));
-				let h = b - T, n = 0; while (h > 0 && n < L.length && h > L[n]) h -= L[n++];
-				const cy = b < 0 ? y0 + (low - y0) * in1 : b < T ? low - v0 * b + G * b * b / 2 : n < H.length ? y1 - Math.sqrt(2 * G * H[n]) * h + G * h * h / 2 : y1;
-				// (its lower edge stays put while it's squashed; as long as it's fast, it's long; landing gives it a small squash)
-				const k = Math.min(1, FL_PULL / 14), sq = b < 0 ? in1 : b < T ? Math.max(0, 1 - b / .04) : n < H.length ? .35 * .5 ** n * Math.max(0, 1 - h / .05) : 0, st = b < 0 || b > T ? 0 : Math.min(1, b / .04) * Math.abs(v0 - G * b) / v0, sy = 1 - .26 * k * sq + .2 * k * st, sx = 1 + .16 * k * sq - .1 * k * st, s = s0 + (s1 - s0) * u;
-				c.style.transform = `translate(${x0 + (x1 - x0) * u - w / 2}px, ${cy + (sy < 1 ? hh * s * (1 - sy) / 2 : 0) - hh / 2}px) scale(${s * sx}, ${s * sy})`; if (!pic1) c.style.opacity = String(Math.max(0, Math.min(1, 1 - (b - T) * 4)));
-				if (b > all) return done(); return void requestAnimationFrame(step);
-			}
+			// (up from the footer to the page's top: worked out once, and played with no page work between its frames, so
+			// a page drawn while it's in the air never holds it up. It goes to where the picture will stand, the page
+			// still sliding in or not)
+			if (!e.closest("#bottom") && from.y - r.y > 60) return up(e);
 			if (e.closest("#bottom")) {
 				const w = c.offsetWidth || r.w, hh = c.offsetHeight || r.h, pic1 = !own && e.matches(FL_PIC), s1 = pic1 ? r.h / hh : .4, s0 = Math.min(1.6, from.h / hh), slow = (window.zFlyMS || 1200) / 1200, G = 4600;
 				const x0 = from.x + from.w / 2, y0 = from.y + from.h / 2, x1 = r.x + r.w / 2, y1 = r.y + r.h / 2, T = .3 + .14 * Math.min(1, Math.max(0, y1 - y0) / 500), t = Math.max(0, (now - t0) / 1000 / slow);
@@ -786,6 +778,34 @@
 			c.style.transform = `translate(${cx - w / 2}px, ${cy - hh / 2}px) scale(${s})`; if (own || !e.matches(FL_PIC)) c.style.opacity = String(Math.min(1, (1 - t) * 4));
 			if (t >= 1) done(); else requestAnimationFrame(step);
 		};
+		// where it stands with nothing moving: its place in the layout
+		function rest(e) {
+			let x = 0, y = 0; for (let n = e; n; n = n.offsetParent) { x += n.offsetLeft + (n === e ? 0 : n.clientLeft); y += n.offsetTop + (n === e ? 0 : n.clientTop); }
+			for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) { x -= n.scrollLeft; y -= n.scrollTop; }
+			const tr = getComputedStyle(e).transform, s = tr && tr !== "none" ? new DOMMatrix(tr).a : 1; return { x: x + e.offsetWidth / 2, y: y + e.offsetHeight / 2, h: e.offsetHeight * s };
+		}
+		function up(e) {
+			const to = rest(e), w = c.offsetWidth, hh = c.offsetHeight, pic1 = !own && e.matches(FL_PIC), s1 = pic1 ? to.h / hh : .4, s0 = Math.min(1.6, from.h / hh), slow = (window.zFlyMS || 1200) / 1200;
+			const x0 = from.x + from.w / 2, y0 = from.y + from.h / 2, x1 = to.x, y1 = to.y, P = FL_PULL ? .24 : 0, low = y0 + Math.max(0, Math.min(FL_PULL, innerHeight - 1 - y0 - from.h / 2)), G = 4600;
+			const over = Math.min(FL_BACK * 1.3, (low - y1) * .25), v0 = Math.sqrt(2 * G * (low - y1 + over)), T = (v0 + Math.sqrt(2 * G * over)) / G, H = []; for (let n = over * .3; n > .5; n *= .45) H.push(n);
+			const L = H.map((n) => 2 * Math.sqrt(2 * n / G)), all = P + T + L.reduce((n, x) => n + x, 0), N = Math.ceil(all * 120), kf = [];
+			for (let q = 0; q <= N; q++) {
+				const t = all * q / N, b = t - P, wind = P ? Math.min(1, t / P) : 1, in1 = 1 - (1 - wind) ** 2, u = Math.max(0, Math.min(1, b / T));
+				let h = b - T, n = 0; while (h > 0 && n < L.length && h > L[n]) h -= L[n++];
+				const cy = b < 0 ? y0 + (low - y0) * in1 : b < T ? low - v0 * b + G * b * b / 2 : n < H.length ? y1 - Math.sqrt(2 * G * H[n]) * h + G * h * h / 2 : y1;
+				// (its lower edge stays put while it's squashed; as long as it's fast, it's long; landing gives it a small squash)
+				const k = Math.min(1, FL_PULL / 14), sq = b < 0 ? in1 : b < T ? Math.max(0, 1 - b / .04) : n < H.length ? .35 * .5 ** n * Math.max(0, 1 - h / .05) : 0, st = b < 0 || b > T ? 0 : Math.min(1, b / .04) * Math.abs(v0 - G * b) / v0, sy = 1 - .26 * k * sq + .2 * k * st, sx = 1 + .16 * k * sq - .1 * k * st, s = s0 + (s1 - s0) * u;
+				const f = { transform: `translate(${x0 + (x1 - x0) * u - w / 2}px, ${cy + (sy < 1 ? hh * s * (1 - sy) / 2 : 0) - hh / 2}px) scale(${s * sx}, ${s * sy})` }; if (!pic1) f.opacity = Math.max(0, Math.min(1, 1 - (b - T) * 4)); kf.push(f);
+			}
+			let off = { x: 0, y: 0 };
+			c.animate(kf, { duration: all * 1000 * slow, delay: delay || 0, fill: "both" }).onfinish = () => { if (flOn.has(id)) done(); };
+			// (after every draw: the picture there now kept hidden, and one whose place is another gone to that)
+			flAgain.set(id, () => {
+				const e = pic(); if (!boxOf(e)) return done();
+				hold(e); const now = rest(e), n = { x: now.x - x1, y: now.y - y1 }; if (Math.abs(n.x - off.x) < 1 && Math.abs(n.y - off.y) < 1) return;
+				lay.animate([{ translate: `${off.x}px ${off.y}px` }, { translate: `${n.x}px ${n.y}px` }], { duration: 300, easing: "ease-out", fill: "forwards" }); off = n;
+			});
+		}
 		step(performance.now());
 	}
 	// the buttons beside them are other widths on every page: they glide to their new places, followed on every frame
@@ -814,6 +834,7 @@
 	const flGo = {}, flSeen = { from: -1e4, to: -1e4 };
 	// after every draw: a picture somewhere new came from where it was, or from where it was just chosen
 	function landed() {
+		for (const again of [...flAgain.values()]) again();
 		for (const k of ["from", "to"]) {
 			const pg = real(pageEnd(k)), ft = real(footEnd(k)), at = pg ? "page" : ft ? "foot" : "";
 			const now = performance.now(), go = flGo[k]; if (at && at !== flLast[k] && !(k === "from" && !M.picked) && !(go && go.at === at && now - go.t < 1000)) {
@@ -987,7 +1008,8 @@
 	const endRoom = new ResizeObserver(endFit); endRoom.observe($("bottom")); endRoom.observe($("next"));
 	// drawn with the page: sums change as files are found or taken off; another page closes it
 	function endDraw() {
-		endFit();
+		// (once the whole page is drawn: Next gets its last words after this, and its width says what fits)
+		queueMicrotask(endFit);
 		for (const [i, x] of [...document.querySelectorAll('.step[data-step="imp-sum"] .imp-from')].flatMap((f) => { const l = [...f.querySelectorAll(".imp-end")]; return l.length > 1 ? [[0, l[0]], [1, l[l.length - 1]]] : []; })) if (!x.dataset.end) { x.dataset.end = i ? "to" : "from"; x.setAttribute("role", "button"); x.tabIndex = 0; x.setAttribute("aria-haspopup", "dialog"); x.setAttribute("aria-expanded", "false"); x.dataset.tip = i ? "See the free space, or change the card" : "See the files, or change the source"; }
 		if (!EP.e || EP.hold) return;
 		if (EP.at !== epAt() || !epBtn()) return endClose();
@@ -1042,11 +1064,37 @@
 		look(e, state.screen === "main" && ["games", "compress"].includes(at) ? "from" : "");
 		footTwo(e);
 	}
+	// One row, kept: indexing draws the page some twelve times a second, and made anew each time its pictures started over
+	// in the air and mid-pulse. An end is drawn again only when what it says is another; then what was there fades into
+	// it, and what stands beside it glides to its new place, never jumps
+	let lineRow = null;
 	function srcLineRow() {
-		const c = selected(), two = M.from && M.from.os === "ZyperOS" && c && c.os, hh = (x) => two && x ? handheldOf(x) : "", end = (os, t, d, sub) => h("span", { class: "imp-end" }, t === "From" ? fromPic(sub) : sdPic(os, "", sub), h("span", { class: "imp-end-t" }, h("small", { text: t }), h("b", { text: d[0] }), h("span", { text: d[1], title: d[1] })));
-		return h("div", { class: "imp-from" }, end(M.from ? srcName(M.from) : "", "From", M.from ? [srcName(M.from) + (M.from.folder || M.from.backedUp ? " backup" : " card"), fromSub(hh(M.from.card))] : ["Not chosen", "Choose below"], shortOf(hh(M.from && M.from.card))),
-			goDots(), goInto(end("ZyperOS", "To", [M.install ? "New ZyperOS card" : "ZyperOS card", toSub(c, hh(c))], shortOf(hh(c)))),
-			M.from && !M.error && M.plan ? spotEl() : null);
+		const c = selected(), two = M.from && M.from.os === "ZyperOS" && c && c.os, hh = (x) => two && x ? handheldOf(x) : "";
+		const ends = [["From", M.from ? [srcName(M.from) + (M.from.folder || M.from.backedUp ? " backup" : " card"), fromSub(hh(M.from.card))] : ["Not chosen", "Choose below"], shortOf(hh(M.from && M.from.card))],
+			["To", [M.install ? "New ZyperOS card" : "ZyperOS card", toSub(c, hh(c))], shortOf(hh(c))]];
+		// (not on the page before: made whole, so the dots and the card they go into keep the same time)
+		const seen1 = !!lineRow && !!lineRow.offsetParent;
+		if (!seen1) lineRow = h("div", { class: "imp-from" }, h("span", { class: "imp-end" }), goDots(), h("span", { class: "imp-end" }));
+		const row = lineRow, at = [row.children[0], row.children[2]], dots = row.children[1], move = seen1 && !still1(), was = move ? [dots, at[1]].map((e) => e.getBoundingClientRect().left) : null; let drawn = false;
+		ends.forEach(([t, d, sub], i) => {
+			const e = at[i], from = i === 0, key = JSON.stringify([t, d, sub, from && M.from && [srcName(M.from), !!(M.from.folder || M.from.backedUp)]]); if (e.dataset.key === key) return;
+			e.dataset.key = key; drawn = true;
+			const old = e.querySelector(FL_PIC), oldWords = e.querySelector(".imp-end-t"), pic = from ? fromPic(sub) : sdPic("ZyperOS", "", sub), same = old && old.outerHTML.replace(/ go-in|style="[^"]*"/g, "") === pic.outerHTML.replace(/style="[^"]*"/g, "");
+			const words = h("span", { class: "imp-end-t" }, h("small", { text: t }), h("b", { text: d[0] }), h("span", { text: d[1], title: d[1] }));
+			if (oldWords) oldWords.replaceWith(words); else e.append(words);
+			if (move) words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+			if (same) return;
+			if (old) old.replaceWith(pic); else e.prepend(pic);
+			if (!from) goInto(e);
+			if (!move || !old || old.style.visibility === "hidden") return;
+			// (the one that was there, over the new one's middle, fades as that comes up)
+			e.style.position = "relative"; old.classList.add("end-was"); e.append(old);
+			pic.animate([{ opacity: 0, scale: .8 }, { opacity: 1, scale: 1 }], { duration: 520, easing: REF_SPRING });
+			old.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .8 }], { duration: 220, easing: "ease-in", fill: "forwards" }).onfinish = () => old.remove();
+		});
+		putIn(row, [at[0], dots, at[1], M.from && !M.error && M.plan ? spotEl() : null]);
+		if (move && drawn) [dots, at[1]].forEach((e, i) => { const by = was[i] - e.getBoundingClientRect().left; if (Math.abs(by) > 1) e.animate([{ translate: by + "px 0" }, { translate: "0 0" }], { duration: 640, easing: REF_SPRING }); });
+		return row;
 	}
 	// a name too long for the label's one line breaks where its words do: Unofficial OS, Amber ELEC. A family of three
 	// ("ROCKNIX, AURKNIX or UnofficialOS") has no room on it: the words beside the picture name it
@@ -1876,7 +1924,7 @@
 	function drawSum() {
 		const s = S["imp-sum"];
 		const b = busyLine(), ask = srcAsk() ? srcWays() : "";
-		if (b || !M.plan) return s.replaceChildren(srcLineRow(), ask, b && !M.error ? b : "");
+		if (b || !M.plan) return putIn(s, [srcLineRow(), ask, b && !M.error ? b : ""]);
 		putIn(s, [srcLineRow(), ask,
 			h("div", { class: "sum-table" }, ...sumRows()),
 			h("h2", { class: "cant-h", text: "Not copied" }),

@@ -37,6 +37,10 @@
 /* Drawn into a canvas (scene-canvas.js): the SVG and these styles are the
    scene, read, not shown */
 .bee-scene.canvas svg { display: none; }
+/* (while its parts are read, for every scene drawn into a canvas. Here and not put in by the script: the app's policy
+   blocks a style made by one, and the parts' places were never read) */
+svg[data-probe] { display: block !important; visibility: hidden !important; position: absolute !important; }
+svg[data-probe], svg[data-probe] * { animation: none !important; transition: none !important; }
 .bee-scene .scene-canvas { display: block; width: 240px; height: 64px; }
 .bee-scene.leaving { opacity: 0; }
 .bee-scene .dusk-only { display: none; }

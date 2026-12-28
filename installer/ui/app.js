@@ -1971,9 +1971,20 @@ function stale() {
 	if (memo) memo = {};
 }
 // Each redraw works the game lists out once (memo)
+// What the background finds drawn once for the next frame, however many come in before it: a backup's games, music,
+// menu music, audiobooks and videos are looked through at once, and the page drawn for each start and each end held up
+// everything moving on it (five draws in one frame, 87 ms, the cards in midair). A draw before then has it all in it
+let soon = 0;
+function renderSoon() {
+	if (soon) return;
+	const mine = soon = ++renderSoon.n, run = () => { if (soon === mine) render(); };
+	// (a window not shown has no frames)
+	if (document.hidden) setTimeout(run); else requestAnimationFrame(run);
+}
+renderSoon.n = 0;
 function render() {
 	const outer = !memo;
-	if (outer) memo = {};
+	if (outer) { memo = {}; soon = 0; }
 	// (the redraw's last parts read the same lists, so inside it too)
 	try {
 		renderNow();
@@ -2285,6 +2296,11 @@ function renderStatus() {
 	const line = $("status-line"), jobs = statusJobs();
 	renderIndexNote();
 	$("status-idle").hidden = jobs.length > 0;
+	// (three at once, a backup's: each keeps its name and how far it is, and the rest is on hover. All of it ran off the window)
+	if (jobs.length > 2) for (const j of jobs) {
+		if (j.key === "index") j.pct = j.pct.replace(/ · .*/, "");
+		if (j.key === "image") j.label = j.label.replace(/ZyperOS \S+ ·$/, "ZyperOS ·");
+	}
 	for (const e of line.querySelectorAll(".st-job")) if (!jobs.some((j) => j.key === e.dataset.key)) e.remove();
 	for (const j of jobs) {
 		let e = line.querySelector('.st-job[data-key="' + j.key + '"]');
@@ -2310,7 +2326,7 @@ function renderStatus() {
 		set(".pct", j.pct);
 		// ("9 of 276" in a slot as wide as "276 of 276": the count moves nothing after it, and never runs into the next ring)
 		// (and so for one that says how long is left)
-		const of = /^\S+ of (\S+)( · .*)?$/.exec(j.pct), slot = of ? 2 * of[1].length + 3 + (j.key === "index" ? 21 : 0) + "ch" : "", pe = e.querySelector(".pct");
+		const of = /^\S+ of (\S+)( · .*)?$/.exec(j.pct), slot = of ? 2 * of[1].length + 3 + (j.key === "index" && jobs.length < 3 ? 21 : 0) + "ch" : "", pe = e.querySelector(".pct");
 		pe.classList.toggle("of", !!of); if (pe.style.width !== slot) pe.style.width = slot;
 		const off = (50.27 * (1 - j.frac)).toFixed(2), fill = e.querySelector(".f");
 		if (fill.style.strokeDashoffset !== off) fill.style.strokeDashoffset = off;
@@ -4467,7 +4483,7 @@ async function scanGames() {
 	g.indexLong = g.mediaAlone = false;
 	g.scanCard = card ? card.id : null;
 	const asked = (scanGames.asked = (scanGames.asked || 0) + 1);
-	render();
+	renderSoon();
 	// The games first, with no covers or videos: the table comes as soon as
 	// they're read, and those are looked for after (scanMedia)
 	try {
@@ -4482,7 +4498,7 @@ async function scanGames() {
 	// (a look that kept every folder's earlier look counts none: the files
 	// the games came from)
 	if (!g.indexFiles && g.scan) g.indexFiles = (g.scan.games || []).reduce((n, x) => n + ((x.files && x.files.length) || 1), 0);
-	render();
+	renderSoon();
 	if (!g.error) scanMedia(asked, true);
 }
 
@@ -4502,7 +4518,7 @@ async function scanMedia(asked, on) {
 	if (!on) { g.indexFrac = 0; g.indexLong = false; g.mediaAlone = true; }
 	g.pace = null;
 	g.progress = null;
-	render();
+	renderSoon();
 	try {
 		const scan = await invoke("scan_games", { paths: g.paths, card: g.scanCard, media: want });
 		if (asked !== scanGames.asked) return;
@@ -4517,7 +4533,7 @@ async function scanMedia(asked, on) {
 		g.mediaError = String(e);
 	}
 	g.mediaLooking = false;
-	render();
+	renderSoon();
 }
 
 // A look's games put in the table
@@ -5217,7 +5233,7 @@ async function avScan(k) {
 	const my = seq[k] = (seq[k] || 0) + 1;
 	const card = gamesCard();
 	a.looking[k] = true;
-	render();
+	renderSoon();
 	try {
 		const items = a.paths[k].length ? await invoke("scan_audio", { kind: k, paths: a.paths[k], card: card ? card.id : null }) : [];
 		if (seq[k] === my) a.items[k] = avLoose(items);
@@ -5226,7 +5242,7 @@ async function avScan(k) {
 	}
 	if (seq[k] !== my) return;
 	a.looking[k] = false;
-	render();
+	renderSoon();
 }
 // A pick closes the pane it came from; Cancel leaves it open
 function avAdd(k, paths) {
@@ -8744,7 +8760,7 @@ function gamesRoom(card) {
 			if (g.roomKey !== key || r == null) return;
 			g.room = { key, bytes: r };
 			try { localStorage.setItem(SYSTEM_BYTES + state.device, String(card.size_bytes - r)); } catch (_) {}
-			render();
+			renderSoon();
 		}, () => {});
 	}
 	if (g.room && g.room.key === key) return { bytes: g.room.bytes, exact: true };
@@ -13094,7 +13110,7 @@ function demo() {
 			switch (cmd) {
 			// (window.demoIn: the ids of the cards that are in, for one reader's swap)
 			// (each look its own, as from the app: one changed since is seen as changed)
-			case "list_cards": return Promise.resolve((window.demoIn ? cards.filter((c) => window.demoIn.includes(c.id)) : q.has("all") ? cards : cards.filter((c) => c.id === "disk29" || c.name === "ROMS")).map((c) => ({ key: c.id, ...c })));
+			case "list_cards": return Promise.resolve((window.demoIn ? cards.filter((c) => window.demoIn.includes(c.id)) : q.has("all") ? cards : cards.filter((c) => ["disk29", "disk28"].includes(c.id))).map((c) => ({ key: c.id, ...c })));
 			// ?release for a release to download, with every handheld's image, as
 			// ZyperOS's releases have; ?images=pixel2,brick for one with only
 			// those (release.rs's devices: each handheld whose image it has)
