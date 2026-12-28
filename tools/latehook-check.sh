@@ -56,7 +56,9 @@ sleep 0.5; ck "$(ran "$D")" 1 "2: a launcher that dies after the word does not r
 # 2b. A launcher there before the script: its home's mark is this start's, and stays
 boot "$T/2b"; EARLY=1; : > "$LATE.home"; late_wait
 late_home; ck $? 0 "2b: the home of the launcher that was there first counts"
-echo 1 1<> "$LATE"; settle "$D" 1
+# Opened for writing alone, which waits for the job: a word written and closed before the job
+# has opened the FIFO is lost
+echo 1 > "$LATE"; settle "$D" 1
 
 # 3. This script run again in the same boot (after USB Drive)
 late_wait; sleep 0.5
