@@ -17479,7 +17479,8 @@ A switch at work (Wi-Fi turning on) steps its mark every 400 ms; a
 press on it plays *deny* and the cursor stays free.
 
 **The cursor** is the tile filled with the **accent**, its words in
-**on-accent**; a switch under it has its own drawing. It glides in **quick**; a press dips the tile in
+**on-accent**; a switch under it has its own drawing. It glides in **quick**, seen in the tiles
+it crosses and never on the ground between them; a press dips the tile in
 **press**. The d-pad moves by place (a row's neighbor, the nearest tile above
 and below); at a page's side it goes on to the next page's nearest tile.
 

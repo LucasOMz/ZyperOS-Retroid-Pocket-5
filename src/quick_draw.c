@@ -1079,7 +1079,7 @@ void quick_draw_frame(quick_view *v, unsigned now)
 	const quick_place *cur = v->cur >= 0 && v->cur < v->plan.n ? &v->plan.at[v->cur] : NULL;
 	SDL_FRect f = { 0, 0, 0, 0 };
 	float px;
-	int first, p, i, n;
+	int first, p, i, at;
 
 	D.now = now;
 	scale_read(r);
@@ -1111,29 +1111,20 @@ void quick_draw_frame(quick_view *v, unsigned now)
 		}
 	}
 
-	/* the cursor: its fill where it is on its way, and each tile it covers
-	 * as that tile is under it, as far as it covers it */
+	/* the cursor: each tile it covers as that tile is under it, as far as it
+	 * covers it. On its way it is drawn in the tiles alone: the ground
+	 * between two of them keeps its color as the cursor crosses it. */
 	if (cur) {
 		px = ((float)cur->page - turn) * (float)W;
 		f = (SDL_FRect){ px + tween_at(&v->fx, now), sy + tween_at(&v->fy, now), tween_at(&v->fw, now),
 		                 tween_at(&v->fh, now) };
-		if (gliding) {
-			const SDL_Rect q = { (int)lroundf(f.x), (int)lroundf(f.y), (int)lroundf(f.w), (int)lroundf(f.h) };
-
-			ui_round_rect(r, &q, DS_RADIUS_CARD, ui_col(th->accent, 255));
-		} else if (cur->form == QUICK_FORM_PILL) {
-			pill_box(r, snap(f.x), snap(f.y), snap(f.w), snap(f.h), ui_col(th->accent, 255));
-		}
-		for (n = 0; n < 2; n++) {
-			const int at = n ? v->cur : v->was;
-			const quick_place *pl;
+		for (at = 0; at < v->plan.n; at++) {
+			const quick_place *pl = &v->plan.at[at];
 			SDL_Texture *t;
 			SDL_Rect clip;
 			float tx, ty, x0, y0, x1, y1;
 
-			if (at < 0 || at >= v->plan.n || (!n && (at == v->cur || !gliding))) continue;
-			pl = &v->plan.at[at];
-			if (pl->page != cur->page) continue;
+			if (pl->page != cur->page || (at != v->cur && !gliding)) continue;
 			tx = px + (float)pl->x;
 			ty = sy + (float)pl->y;
 			x0 = fmaxf(tx, f.x);
@@ -1145,11 +1136,12 @@ void quick_draw_frame(quick_view *v, unsigned now)
 			                   (int)ceilf(y1) - (int)floorf(y0) };
 			SDL_RenderSetClipRect(r, gliding ? &clip : NULL);
 			if (pl->form == QUICK_FORM_PILL) {
+				pill_box(r, snap(tx), snap(ty), snap((float)pl->w), snap((float)pl->h), ui_col(th->accent, 255));
 				pill_copy(r, D.pill[pill_of(pl->id)][1], tx + (float)PILL_MARK_X, ty);
 			} else if ((t = D.lit[at])) {
 				Uint8 light = 255;
 
-				if (n && v->dip_at && now - v->dip_at < DS_MS_PRESS)
+				if (at == v->cur && v->dip_at && now - v->dip_at < DS_MS_PRESS)
 					light = (Uint8)lroundf(255.0f * (DIP + (1.0f - DIP) * ds_out((float)(now - v->dip_at) / DS_MS_PRESS)));
 				SDL_SetTextureColorMod(t, light, light, light);
 				copy_at(r, t, tx, ty);

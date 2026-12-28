@@ -1399,6 +1399,9 @@ int shot_quick_down;
 static int shot_quick_level, shot_quick_boost;   /* level=volume:3: that level at its top, the cursor on it, 3 boost cells filled */
 static int shot_quick_turning;   /* turning=on, turning=off: both radios on their way */
 
+static char shot_quick_from[24], shot_quick_to[24];
+static int shot_quick_way;       /* glide=wifi:bluetooth:50: the cursor half way from one to the other */
+
 bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
@@ -1407,6 +1410,7 @@ bool shot_quick_word(const char *w)
 	else if (!strcmp(w, "turning=on")) shot_quick_turning = 1;
 	else if (!strcmp(w, "turning=off")) shot_quick_turning = -1;
 	else if (!strncmp(w, "down=", 5)) shot_quick_down = atoi(w + 5);
+	else if (!strncmp(w, "glide=", 6)) return sscanf(w + 6, "%23[a-z-]:%23[a-z-]:%d", shot_quick_from, shot_quick_to, &shot_quick_way) == 3;
 	else if (!strncmp(w, "level=volume:", 13)) shot_quick_level = OSDBAR_VOLUME, shot_quick_boost = atoi(w + 13);
 	else if (!strncmp(w, "level=brightness:", 17)) shot_quick_level = OSDBAR_BRIGHT, shot_quick_boost = atoi(w + 17);
 	else return false;
@@ -1458,11 +1462,12 @@ static void quick_shot_draw(app *a)
 		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
 		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
+		.from = shot_quick_from, .to = shot_quick_to[0] ? shot_quick_to : NULL, .way = shot_quick_way,
 	};
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level || shot_quick_turning ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm
