@@ -86,17 +86,17 @@ static codepage support_page(int page)
 		{ CODEPAGE_ADDRESS, T(page ? S_ABOUT_SUPPORT_TIP : S_ABOUT_SUPPORT_DISCORD), page ? SUPPORT_TIP : SUPPORT_DISCORD, NULL } } };
 }
 
-/* The tile and the panel's height under its heading, for a content width `w`
- * and the `room` under the heading; once a width. The tile is as large as the
- * panel is tall and as leaves both pages' columns whole in **meta**, no larger
- * than its two codes need, each a whole number of units a module. */
-static int support_layout(int w, int room)
+/* The tile, for a content width `w` and the `room` under the heading; once a
+ * width. It is as large as the panel is tall and as leaves both pages' columns
+ * whole in **meta**, no larger than its two codes need, each a whole number of
+ * units a module. */
+static void support_layout(int w, int room)
 {
 	const int need[2] = { hotpanel_code_modules(SUPPORT_DISCORD_QR) + 2 * SUPPORT_QUIET,
 	                      hotpanel_code_modules(SUPPORT_TIP_QR) + 2 * SUPPORT_QUIET };
 	int most = w - SUPPORT_GAP - SUPPORT_COLUMN, k;
 
-	if (w == g_sup.w) return g_sup.side;
+	if (w == g_sup.w) return;
 	g_sup.w = w;
 	g_sup.tall = room;
 	if (most > room + SUPPORT_OVER) most = room + SUPPORT_OVER;
@@ -114,7 +114,6 @@ static int support_layout(int w, int room)
 		}
 		if (fits || g_sup.side < SUPPORT_LEAST) break;
 	}
-	return g_sup.side;
 }
 
 static void support_header(app *a, const SDL_Rect *r)
@@ -302,8 +301,8 @@ void about_draw(app *a, const about_view *v)
 		/* as tall as the pages with rows, which are whole rows, so the
 		 * panel holds still as the tabs turn */
 		room = room / menu_row_h() * menu_row_h();
-		g_menu_header_h = support_layout(w, room);
-		if (g_menu_header_h < room) g_menu_header_h = room;
+		support_layout(w, room);
+		g_menu_header_h = room;
 		g_menu_header = support_header;
 		g_sup_page = page - 4;
 		g_sup_dx = turn_dx;

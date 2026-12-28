@@ -274,7 +274,7 @@ void codepage_show(app *a, const codepage *p)
 	char say[48], kind[CODEPAGE_PARTS][8];
 	int i, n = CP_PART;
 
-	snprintf(say, sizeof say, "%d %d %d %d", (int)p->state, p->step_now, p->dim, p->percent);
+	snprintf(say, sizeof say, "%d %d %d %d %d %d", (int)p->state, p->step_now, p->dim, p->percent, p->warn, p->quiet);
 	rows[CP_TOP] = (menu_row){ p->sub ? p->sub : "", p->qr ? p->qr : "", p->open };
 	rows[CP_KEYS] = (menu_row){ p->legend, say, false };
 	for (i = 0; i < p->n; i++) {
@@ -295,7 +295,7 @@ void codepage_panel(app *a, const char *heading, const menu_row *rows, int n, mm
 	if (n < CP_PART) return;
 	p = (codepage){ .title = heading, .sub = rows[CP_TOP].label, .qr = rows[CP_TOP].value, .open = rows[CP_TOP].live,
 	                .legend = rows[CP_KEYS].label };
-	if (rows[CP_KEYS].value) sscanf(rows[CP_KEYS].value, "%d %d %d %d", &state, &p.step_now, &dim, &p.percent);
+	if (rows[CP_KEYS].value) sscanf(rows[CP_KEYS].value, "%d %d %d %d %d %d", &state, &p.step_now, &dim, &p.percent, &p.warn, &p.quiet);
 	p.state = (codepage_state)state;
 	p.dim = dim != 0;
 	for (i = CP_PART; i + 1 < n && p.n < CODEPAGE_PARTS; i += 2)
