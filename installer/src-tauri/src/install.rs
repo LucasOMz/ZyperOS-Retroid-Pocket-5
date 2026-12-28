@@ -111,7 +111,7 @@ pub fn write_here(
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    write_on(&Reader, card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, verify, progress, cancel)
+    write_on(&Reader::default(), card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, verify, progress, cancel)
 }
 
 /// How the write reaches the card: this computer's own disks (Reader), or a
@@ -126,25 +126,50 @@ trait Reach {
     fn close(&self, card: Self::Card, id: &str);
 }
 
-struct Reader;
+#[derive(Default)]
+struct Reader {
+    /// The media's number (device::media_id) when the list was read and had
+    /// the card chosen (writable), before the password was asked for
+    #[cfg(target_os = "macos")]
+    listed: std::cell::Cell<Option<u64>>,
+}
 
-/// Reader's last check, for the tests: the system's list, then the card open
+/// Reader's last check, for the tests: the system's list, then the card open.
+/// `listed` is the media's number when the card was listed (macOS)
 #[cfg(all(test, unix))]
-pub(crate) fn reader_still(card: &mut crate::device::DeviceCard, id: &str, size: u64, key: &str) -> Result<(), String> {
-    Reader.still(card, id, size, key)
+pub(crate) fn reader_still(card: &mut crate::device::DeviceCard, listed: Option<u64>, id: &str, size: u64, key: &str) -> Result<(), String> {
+    let reader = Reader::default();
+    #[cfg(target_os = "macos")]
+    reader.listed.set(listed);
+    #[cfg(not(target_os = "macos"))]
+    let _ = listed;
+    reader.still(card, id, size, key)
 }
 
 impl Reach for Reader {
     type Card = crate::device::DeviceCard;
     fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String> {
+        // Its number first: a card changed while the list is read has another
+        #[cfg(target_os = "macos")]
+        self.listed.set(crate::device::media_id(id));
         crate::cards::writable(id, size, key)
     }
     fn open(&self, id: &str) -> Result<Self::Card, String> {
         crate::device::open(id)
     }
     fn still(&self, card: &mut Self::Card, id: &str, size: u64, key: &str) -> Result<(), String> {
-        crate::cards::still(id, size, key)?;
-        crate::cards::still_on(card, size, key)
+        #[cfg(target_os = "macos")]
+        {
+            let (listed, now) = (self.listed.get(), crate::device::media_id(id));
+            crate::cards::still(id, size, key).inspect_err(|_| log_line!("{id} refused: its size or the ids listed are not the chosen card's"))?;
+            crate::cards::same_media(listed, now).inspect_err(|_| log_line!("{id} refused: the media in the reader was {listed:?} and is {now:?}"))?;
+            crate::cards::still_on(card, size, key).inspect_err(|_| log_line!("{id} refused: the table and ids read on it are not the chosen card's"))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            crate::cards::still(id, size, key)?;
+            crate::cards::still_on(card, size, key)
+        }
     }
     fn close(&self, card: Self::Card, id: &str) {
         crate::device::close(card, id)

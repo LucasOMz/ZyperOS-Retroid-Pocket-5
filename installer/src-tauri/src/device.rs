@@ -31,6 +31,38 @@ pub struct DeviceCard {
     disk: u32,
 }
 
+/// The number macOS's registry gives the media in a reader when it goes in:
+/// the same whatever is mounted, open or closed, never used again, so another
+/// card in the same reader has another, though its disk's name be the same.
+/// None when the disk isn't there or can't be asked about
+#[cfg(target_os = "macos")]
+pub fn media_id(disk: &str) -> Option<u64> {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IOBSDNameMatching(port: u32, options: u32, name: *const c_char) -> *mut c_void;
+        // It releases the matching it is given
+        fn IOServiceGetMatchingService(port: u32, matching: *mut c_void) -> u32;
+        fn IORegistryEntryGetRegistryEntryID(entry: u32, id: *mut u64) -> i32;
+        fn IOObjectRelease(object: u32) -> i32;
+    }
+    let name = std::ffi::CString::new(disk).ok()?;
+    unsafe {
+        let matching = IOBSDNameMatching(0, 0, name.as_ptr());
+        if matching.is_null() {
+            return None;
+        }
+        let media = IOServiceGetMatchingService(0, matching);
+        if media == 0 {
+            return None;
+        }
+        let mut id = 0;
+        let got = IORegistryEntryGetRegistryEntryID(media, &mut id);
+        IOObjectRelease(media);
+        (got == 0 && id != 0).then_some(id)
+    }
+}
+
 /// A card of a file, for the tests of the checks that read the card open
 #[cfg(all(test, unix))]
 impl DeviceCard {

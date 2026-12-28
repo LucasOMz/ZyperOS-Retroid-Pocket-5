@@ -1588,7 +1588,32 @@ pub const CHANGED: &str = "The card in that reader changed. Choose it again.";
 /// and the card in the reader be changed meanwhile. From then on a card taken
 /// out ends the write
 pub fn still(id: &str, size: u64, key: &str) -> Result<(), String> {
-    still_after(udev_settled, || system::identity(id), size, key)
+    still_after(udev_settled, || while_open(system::identity(id), key), size, key)
+}
+
+/// What the system says of the disk while the write has it open. macOS takes
+/// every partition of a disk off its list as soon as the whole disk is open
+/// for writing, and puts them back when it is closed: a list with none says
+/// nothing of which card it is, and only the size counts. The media's number
+/// (same_media) and the card's own table and volumes, read through the disk
+/// open (still_on), tell it then
+fn while_open(now: Option<(u64, String)>, key: &str) -> Option<(u64, String)> {
+    #[cfg(target_os = "macos")]
+    let now = now.map(|(size, listed)| (size, if listed.is_empty() { key.to_string() } else { listed }));
+    #[cfg(not(target_os = "macos"))]
+    let _ = key;
+    now
+}
+
+/// Whether the media in the reader is still the one listed as the card
+/// chosen, by its number before and after the disk was opened
+/// (device::media_id). A number not known is not the same
+#[cfg(target_os = "macos")]
+pub(crate) fn same_media(listed: Option<u64>, now: Option<u64>) -> Result<(), String> {
+    match (listed, now) {
+        (Some(a), Some(b)) if a == b => Ok(()),
+        _ => Err(format!("{CHANGED} Nothing was written.")),
+    }
 }
 
 /// What a check waits for before it asks the system: on Linux, udev to have
@@ -2307,7 +2332,7 @@ mod tests {
         fake::card(dir, one, false, false);
         std::fs::write(dir.join("other.img"), &listed_cards()[0].1).unwrap();
         let mut other = crate::device::DeviceCard::of_file(std::fs::File::open(dir.join("other.img")).unwrap());
-        let read = crate::install::reader_still(&mut other, fake::ID, size, &key);
+        let read = crate::install::reader_still(&mut other, None, fake::ID, size, &key);
         #[cfg(target_os = "macos")]
         assert_eq!(read, Err(changed.clone()));
         #[cfg(target_os = "linux")]
@@ -2325,6 +2350,92 @@ mod tests {
             assert_eq!(asked("lsblk").lines().count(), lsblk, "lsblk was asked before udev settled");
             assert!(asked("udevadm").lines().all(|l| l == "settle --timeout=10"));
         }
+    }
+
+    /// macOS lists a disk open for writing with no partitions: its size
+    /// counts then, and the card itself is read. An id it does list counts
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_list_with_no_partitions_says_nothing() {
+        let is = |now: Option<(u64, &str)>| still_in(while_open(now.map(|(s, k)| (s, k.to_string())), "mine"), 64, "mine").is_ok();
+        assert!(is(Some((64, ""))) && is(Some((64, "mine"))));
+        assert!(!is(Some((64, "another's"))) && !is(Some((128, ""))) && !is(None));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn other_media_is_not_the_card_chosen() {
+        assert!(same_media(Some(7), Some(7)).is_ok());
+        for (listed, now) in [(Some(7), Some(8)), (Some(7), None), (None, Some(7)), (None, None)] {
+            assert_eq!(same_media(listed, now), Err(format!("{CHANGED} Nothing was written.")));
+        }
+    }
+
+    /// The last check as it runs on a Mac, with a real disk open for writing:
+    /// a card's image attached as one. Its key is the one listed before it is
+    /// opened. The card chosen passes, and another card's key does not
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_disk_open_for_writing_is_the_card_chosen() {
+        struct Attached(String);
+        impl Drop for Attached {
+            fn drop(&mut self) {
+                let _ = std::process::Command::new("hdiutil").args(["detach", "-force", &self.0]).output();
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("zyperos-open-disk-{}", std::process::id()));
+        create_dir_all(&dir).unwrap();
+        let changed = Err(format!("{CHANGED} Nothing was written."));
+        // An extended partition of a kind whose list on macOS isn't known
+        let mut odd = base_mbr();
+        put_mbr(&mut odd, 0, &[(0, 0x0C, 64, 960), (0, 0x0F, 1024, 3072)]);
+        put_mbr(&mut odd, 1024, &[(0, 0x83, 1, 511)]);
+        let mut cards: Vec<(&str, &[u8], Option<&str>)> =
+            listed_cards().iter().filter(|c| c.0 != "whole").map(|c| (c.0, &c.1[..], Some(c.2))).collect();
+        cards.push(("odd", &odd, None));
+        let mut media_ids = Vec::new();
+        for (name, bytes, mac) in cards {
+            let image = dir.join(format!("{name}.img"));
+            write(&image, bytes).unwrap();
+            let out = std::process::Command::new("hdiutil")
+                .args(["attach", "-imagekey", "diskimage-class=CRawDiskImage", "-nomount"])
+                .arg(&image)
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stdout).into_owned();
+            let dev = said.split_whitespace().next().unwrap_or_else(|| panic!("{name} not attached: {out:?}")).to_string();
+            let disk = Attached(dev.clone());
+            let id = dev.trim_start_matches("/dev/");
+            let (size, key) = system::identity(id).unwrap();
+            assert_eq!(size, bytes.len() as u64, "{name}");
+            assert!(!key.is_empty() && mac.is_none_or(|mac| mac == key), "{name}, before it is opened: {key}");
+            let media = crate::device::media_id(id);
+            assert!(media.is_some());
+            let file = fs::OpenOptions::new().read(true).write(true).open(format!("/dev/r{id}")).unwrap();
+            let mut card = crate::device::DeviceCard::of_file(file);
+            assert_eq!(system::identity(id).unwrap(), (size, String::new()), "{name}, macOS lists its partitions while it is open");
+            assert_eq!(crate::device::media_id(id), media, "{name}, its number while it is open");
+            let want = if name == "odd" { Verdict::Unsure } else { Verdict::Same };
+            assert_eq!(verdict(&mut card, Lister::Diskutil, size, &key), want, "{name}");
+            assert_eq!(crate::install::reader_still(&mut card, media, id, size, &key), Ok(()), "{name}, the card chosen");
+            for another in [None, media.map(|m| m + 1)] {
+                assert_eq!(crate::install::reader_still(&mut card, another, id, size, &key), changed, "{name}, other media");
+            }
+            media_ids.push(media);
+            let other = LISTED.iter().find(|l| l.0 != name && l.0 != "whole").unwrap().2;
+            if name != "odd" {
+                assert_eq!(crate::install::reader_still(&mut card, media, id, size, other), changed, "{name}, another card's key");
+            }
+            assert_eq!(crate::install::reader_still(&mut card, media, id, size + 512, &key), changed, "{name}, another size");
+            drop(card);
+            drop(disk);
+        }
+        let all = media_ids.len();
+        media_ids.sort();
+        media_ids.dedup();
+        assert_eq!(media_ids.len(), all, "each disk put in has a number of its own");
+        assert_eq!(crate::device::media_id("disk9999"), None);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// the_checks_ask_the_system's diskutil, and the card it lists
