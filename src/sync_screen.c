@@ -10,6 +10,7 @@
 #include "app.h"
 #include "aout_route.h"
 #include "card2_shelf.h"
+#include "clock.h"
 #include "confirmq.h"
 #include "device.h"
 #include "device/profile.h"
@@ -1187,6 +1188,10 @@ static int conflict_build(void *ctx, menu_row *rows, int max, const char **headi
 		pg->sound[n] = 0;
 		rows[n++] = (menu_row){ pg->label[i], pg->when[i], true };
 	}
+	/* Both by one handheld, two hours of one day, say: the same words twice.
+	 * Then the day and the time of each */
+	if (!strcmp(pg->label[0], pg->label[1]) && !strcmp(pg->when[0], pg->when[1]))
+		for (i = 0; i < 2; i++) clock_label(pg->c[i].f.mtime, g_clock24, pg->when[i], sizeof pg->when[i]);
 	rows[n++] = MENU_RULE;
 	/* What A on the cursor's does: goes on where it was left, or starts
 	 * from that save */
@@ -1568,7 +1573,8 @@ bool sync_shot(app *a, const char *k)
 		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
 		return true;
 	}
-	if (!strcmp(k, "conflict") || !strcmp(k, "conflict-save-only") || !strcmp(k, "conflict-unknown")) {
+	if (!strcmp(k, "conflict") || !strcmp(k, "conflict-save-only") || !strcmp(k, "conflict-unknown") ||
+	    !strcmp(k, "conflict-one-hand")) {
 		static conflict_page pg;
 
 		memset(&pg, 0, sizeof pg);
@@ -1590,6 +1596,13 @@ bool sync_shot(app *a, const char *k)
 		if (strcmp(k, "conflict-save-only")) {
 			snprintf(pg.c[1].state, sizeof pg.c[1].state, "x");
 			pg.c[1].resumes = true;
+		}
+		/* Two by one handheld, both two days old */
+		if (!strcmp(k, "conflict-one-hand")) {
+			snprintf(pg.c[0].where, sizeof pg.c[0].where, "%s", pg.c[1].where);
+			pg.c[0].mine = true;
+			pg.c[0].f.mtime = pg.now - 2 * 86400 - 600;
+			pg.c[1].f.mtime = pg.now - 2 * 86400 - 5 * 3600;
 		}
 		pg.pic[0] = shot_picture(a, 0);
 		if (pg.c[1].state[0]) pg.pic[1] = shot_picture(a, 1);

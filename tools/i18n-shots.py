@@ -1054,7 +1054,7 @@ for _k in ("page", "off", "page-starting", "page-failed", "page-card-full", "pag
            "handheld-waiting", "handheld-paired", "handheld-no", "incoming", "incoming-waiting",
            "computer-starting", "computer-looking", "computer-wifi-off", "computer-list", "computer-long",
            "computer-on", "computer-connected", "computer-sharing", "computer-linked", "computer-failed", "away-qr", "away-text", "away-asks",
-           "away-adding", "conflict", "conflict-save-only", "conflict-unknown", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-begin", "loading-wifi",
+           "away-adding", "conflict", "conflict-save-only", "conflict-unknown", "conflict-one-hand", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-begin", "loading-wifi",
            "loading-bios", "loading-copying", "what-bios", "needs-net", "turn-on"):
     EXTRA.setdefault("sync-" + _k, ("demo", "PS1", ["--sync", _k]))
 for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi", "starting", "failed",
