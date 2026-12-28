@@ -126,7 +126,7 @@ static void handheld(const device_profile *p)
 		      LIGHTS_BOARD_MAX - 1);
 	}
 	CHECK(text[0], "%s: no gauge file at %s", p->id, path);
-	CHECK(lights_default(text, "FRAME", v, sizeof v), "%s: %s writes no frame (FRAME): its lights are not RGB",
+	CHECK(lights_default(text, "FRAME", v, sizeof v) || lights_default(text, "FRAME_CLASS", v, sizeof v), "%s: %s writes no frame (FRAME): its lights are not RGB",
 	      p->id, path);
 	{
 		char leds[16], level[16];

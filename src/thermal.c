@@ -9,10 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The zones looked at, as the Pixel 2's own scan always did: its device tree
- * has two, the Brick's three. A number with no zone is passed over rather
+/* The zones looked at: the Pixel 2's device tree has two, the Brick's three,
+ * the Retroid Pocket 5's 26 and its PMICs' over them. A number with no zone is passed over rather
  * than taken as the end, so a gap in the numbering hides nothing after it. */
-#define THERMAL_ZONES_SEEN 8
+#define THERMAL_ZONES_SEEN 48
+#define THERMAL_TRIPS_SEEN 16
 
 static bool named(const char *const *types, const char *type)
 {
@@ -101,6 +102,31 @@ int thermal_trip_set(const char *const *types, int trip, int mc, const char *sys
 	}
 	if (written) *written = wrote;
 	return bad || !held ? -1 : held;
+}
+
+int thermal_fan_set(const char *zone, const int *mc, int n, const char *sysroot)
+{
+	const char *const types[] = { zone, NULL };
+	int i, t, k = 0;
+
+	if (!zone) return -1;
+	if (!sysroot) sysroot = "";
+	for (i = 0; i < THERMAL_ZONES_SEEN; i++)
+		if (zone_named(sysroot, i, types) > 0) break;
+	if (i == THERMAL_ZONES_SEEN) return -1;
+	/* The fan's trips are the zone's active ones, in their order; its
+	 * others (passive, critical) are the kernel's and stay */
+	for (t = 0; t < THERMAL_TRIPS_SEEN && k < n; t++) {
+		char path[256], type[16];
+
+		snprintf(path, sizeof path, "%s/sys/class/thermal/thermal_zone%d/trip_point_%d_type", sysroot, i, t);
+		if (file_head(path, type, sizeof type) <= 0) break;
+		type[strcspn(type, "\n")] = '\0';
+		if (strcmp(type, "active")) continue;
+		if (thermal_trip_set(types, t, mc[k], sysroot, NULL) < 0) return -1;
+		k++;
+	}
+	return k;
 }
 
 int thermal_trip_c(const char *const *types, int trip, const char *sysroot)

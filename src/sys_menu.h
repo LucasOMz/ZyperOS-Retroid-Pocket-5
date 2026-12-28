@@ -76,6 +76,8 @@
  * opening the three with a note under them (src/throttle.h, DESIGN.md
  * 11.23). Only where the profile has such a trip (no_throttle): the RK3326
  * handhelds. */
+/* PM_FAN is Fan, under Slow Down At, on a handheld whose profile has a fan's
+ * curves (its fan): Quiet, Balanced or Strong, stepped round (sys_ui.no_fan, fan). */
 /* PM_LIGHTS is Side Lights, under Auto Off and Charge Limit: what the battery
  * lights show (src/sidelights.h), the other row about the battery, a page of
  * switches since the side lights lab (2026-11-06). Only where the device has
@@ -207,7 +209,7 @@ typedef enum {
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SHARE, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
-	PM_LIGHTS, PM_THROTTLE,
+	PM_LIGHTS, PM_THROTTLE, PM_FAN,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL, PM_ABOUT,
 	/* and the developer's two, last: Developer Mode (in System, with no value
 	 * on a release image, where it only opens its page) and its tools */
@@ -521,6 +523,8 @@ typedef struct {
 	/* No slow-down trip a row can move (the profile's throttle), so no Slow
 	 * Down At row, as no_lights is for Side Lights */
 	bool        no_throttle;
+	/* No fan a player sets (the profile's fan), so no Fan row */
+	bool        no_fan;
 	/* The Pixel 2's USB port powers an accessory only when told (plastron's
 	 * usbrole, src/usbpower.h): USB Accessories, Ask or Automatic, under
 	 * File Transfer; no row where nothing decides that (the Brick). And
@@ -604,6 +608,8 @@ typedef struct {
 	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
 	 * for no value, which the launcher never leaves where the row is */
 	int         throttle;
+	/* Fan's choice, a label. NULL reads Balanced, the default */
+	const char *fan;
 	/* Side Lights: side_lights_value's, "All on", "3 on" or "Off". NULL
 	 * reads All on, the default. A label, for the reason appearance is one. */
 	const char *lights;

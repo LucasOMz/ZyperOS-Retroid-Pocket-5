@@ -41,6 +41,15 @@ CARD=${CARD:-/dev/mmcblk0}
 				tr '\n' ' ' < "$d/registers"
 				echo
 			done
+			echo "=== heat, fan and lights"
+			for z in /sys/class/thermal/thermal_zone*; do
+				echo "$(cat $z/type) $(cat $z/temp)"
+				[ "$(cat $z/type)" = cluster1-thermal ] && cat $z/trip_point_*_temp $z/cdev*/type | tr '\n' ' '
+			done
+			grep -H . /sys/class/hwmon/hwmon*/pwm1 /sys/class/hwmon/hwmon*/fan1_input
+			grep -H . /sys/class/leds/rgb:*/multi_index /sys/class/leds/rgb:*/multi_intensity /sys/class/leds/rgb:*/brightness
+			echo "=== sleep"
+			grep -H . /sys/power/state /sys/power/mem_sleep /sys/power/suspend_stats/* /sys/kernel/debug/qcom_stats/*
 			echo "=== cable"
 			grep . /sys/class/usb_role/*/role /sys/class/udc/*/state /sys/kernel/config/usb_gadget/*/UDC /run/usbrole/*
 			cat /sys/class/power_supply/pm8150b-charger/uevent

@@ -2,6 +2,9 @@
 /* See powerhold.h. */
 #include "powerhold.h"
 
+#include <fcntl.h>
+#include <unistd.h>
+
 static bool g_hold;
 
 void powerhold_set_mode(bool hold) { g_hold = hold; }
@@ -15,6 +18,8 @@ bool powerhold_key_music(powerhold *p, bool down, unsigned now, bool music)
 	if (!down) {
 		/* Let go before its hold was done, with music: the click */
 		if (p->down && p->music && !p->fired) p->clicked = true;
+		/* ...and without, in Hold mode: a tap */
+		if (p->down && g_hold && !p->music && !p->fired) p->tapped = true;
 		p->down = false;
 		p->fired = false;
 		return false;
@@ -23,7 +28,7 @@ bool powerhold_key_music(powerhold *p, bool down, unsigned now, bool music)
 	p->down = true;
 	p->since = now;
 	p->music = music;
-	p->clicked = false;
+	p->clicked = p->tapped = false;
 	p->fired = !held(p);          /* Press: this is the turn-off, once */
 	return !held(p);
 }
@@ -39,6 +44,27 @@ bool powerhold_clicked(powerhold *p)
 
 	p->clicked = false;
 	return c;
+}
+
+bool powerhold_tapped(powerhold *p)
+{
+	bool t = p->tapped;
+
+	p->tapped = false;
+	return t;
+}
+
+bool powerhold_sleep_here(void) { return access(POWERHOLD_SLEEP_FIFO, W_OK) == 0; }
+
+bool powerhold_sleep_ask(void)
+{
+	int fd = open(POWERHOLD_SLEEP_FIFO, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+	bool ok;
+
+	if (fd < 0) return false;
+	ok = write(fd, "sleep\n", 6) == 6;
+	close(fd);
+	return ok;
 }
 
 bool powerhold_due(powerhold *p, unsigned now)

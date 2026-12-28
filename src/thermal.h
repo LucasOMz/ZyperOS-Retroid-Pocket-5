@@ -32,4 +32,9 @@ int thermal_trip_set(const char *const *types, int trip, int mc, const char *sys
  * them has one to read. `sysroot` as thermal_max_c's. */
 int thermal_trip_c(const char *const *types, int trip, const char *sysroot);
 
+/* The temperatures a fan's steps start at, mC, lowest first: `n` of them into
+ * the active trips of the zone of this type, which are the ones its kernel
+ * runs the fan by. How many were set, or -1. */
+int thermal_fan_set(const char *zone, const int *mc, int n, const char *sysroot);
+
 #endif

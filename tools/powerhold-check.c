@@ -158,6 +158,30 @@ int main(void)
 	ck(!powerhold_clicked(&p), "No music, Hold: let go early is nothing, as before");
 	ck(!powerhold_due(&p, t0 + 49000 + POWERHOLD_MS * 2), "No music, Hold: and turns nothing off");
 
+	/* A tap: Hold mode's early let-go with no music, once (sleep) */
+	powerhold_key_music(&p, false, t0 + 60000, false);
+	powerhold_tapped(&p);
+	powerhold_key_music(&p, true, t0 + 60100, false);
+	ck(!powerhold_tapped(&p), "Tap: not while it is down");
+	powerhold_key_music(&p, false, t0 + 60300, false);
+	ck(powerhold_tapped(&p) && !powerhold_tapped(&p), "Tap: let go early, once");
+	powerhold_key_music(&p, true, t0 + 61000, true);
+	powerhold_key_music(&p, false, t0 + 61200, false);
+	ck(!powerhold_tapped(&p), "Tap: with music it is the lock's click");
+	powerhold_key_music(&p, true, t0 + 62000, false);
+	powerhold_due(&p, t0 + 62000 + POWERHOLD_MS);
+	powerhold_key_music(&p, false, t0 + 62100 + POWERHOLD_MS, false);
+	ck(!powerhold_tapped(&p), "Tap: a hold done is none");
+	powerhold_key_music(&p, true, t0 + 64000, false);
+	powerhold_consume(&p);
+	powerhold_key_music(&p, false, t0 + 64100, false);
+	ck(!powerhold_tapped(&p), "Tap: a press taken for something else is none");
+	powerhold_set_mode(false);
+	powerhold_key_music(&p, true, t0 + 65000, false);
+	powerhold_key_music(&p, false, t0 + 65100, false);
+	ck(!powerhold_tapped(&p), "Tap: Press mode has none");
+	powerhold_set_mode(true);
+
 	/* Across the clock's wrap */
 	powerhold_key(&p, false, 0);
 	powerhold_key(&p, true, 0xFFFFFF00u);

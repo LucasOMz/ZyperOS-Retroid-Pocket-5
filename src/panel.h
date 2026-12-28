@@ -836,6 +836,7 @@ void saver_shows_set(saver_shows s);   /* and saved */
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern int g_throttle_c;
+extern int g_fan;   /* a dev_fan */
 extern bool g_usb_auto;
 extern bool g_usb_host;
 extern bool g_up_test;

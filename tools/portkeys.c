@@ -6238,6 +6238,8 @@ static void power_read(void)
 					fprintf(stderr, "portkeys: POWER clicked with MP4 playing, the lock\n");
 					pw_lock = true;
 				}
+				if (powerhold_tapped(&PW) && powerhold_sleep_ask())
+					fprintf(stderr, "portkeys: POWER tapped, to sleep\n");
 				continue;
 			}
 			fprintf(stderr, "portkeys: POWER, the port ends\n");

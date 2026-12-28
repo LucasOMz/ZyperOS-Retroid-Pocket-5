@@ -2356,6 +2356,12 @@ check-gauge:
 		-o build-native/gauge-check plastron/buildroot/package/gauge/src/check.c \
 		plastron/buildroot/package/gauge/src/lights.c && build-native/gauge-check
 
+# The Retroid Pocket 5's sleep and its lights, run against stand-in files
+# (tools/rp5-sleeper-check.sh)
+.PHONY: check-rp5-sleeper
+check-rp5-sleeper:
+	@sh tools/rp5-sleeper-check.sh
+
 # The same gauge run as the R36S runs it, its own board file with each path
 # moved to stand-in files, its light a plain file for red:status's
 # brightness beside a stand-in of the LED's tree node (tools/gauge-run-check.sh).

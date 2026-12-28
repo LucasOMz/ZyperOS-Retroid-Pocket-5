@@ -4380,7 +4380,7 @@ static void throttle_row(void)
 	int n, k, i, found = 0;
 
 	printf("the Slow Down At row:\n");
-	ck(sys_menu_tab_of(PM_THROTTLE) == PT_SYSTEM && PM_THROTTLE == PM_LIGHTS + 1 && PM_STORAGE == PM_THROTTLE + 1,
+	ck(sys_menu_tab_of(PM_THROTTLE) == PT_SYSTEM && PM_THROTTLE == PM_LIGHTS + 1 && PM_FAN == PM_THROTTLE + 1 && PM_STORAGE == PM_FAN + 1,
 	   "on System, under LED Lights and over Storage");
 	/* The R36S: no radio, no Charge Limit, its one light */
 	memset(&u, 0, sizeof u);
@@ -4388,6 +4388,7 @@ static void throttle_row(void)
 	u.no_bt = true;
 	u.cable_xfer = true;
 	u.no_charge_limit = true;
+	u.no_fan = true;
 	u.throttle = 85;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	for (i = 0; i < n; i++)
@@ -4430,6 +4431,19 @@ static void throttle_row(void)
 
 		for (i = 0; i < m; i++) ck(in[i] != PM_THROTTLE, "nor any tab");
 	}
+
+	u.no_fan = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	/* Fan, where the profile has a fan's curves: over Storage */
+	printf("the Fan row:\n");
+	ck(!has_label(rows, n, "Fan"), "a handheld with no fan to set has no row");
+	u.no_fan = false;
+	u.fan = "Quiet";
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Fan"), "Quiet"), "with one, its choice is its value");
+	for (i = 0; i < n && strcmp(lbl(&rows[i]), "Fan"); i++) ;
+	ck(i + 1 < n && !strcmp(lbl(&rows[i + 1]), "Storage") && menu_sound_at(b.sound, n, i) == MENU_SND_RING,
+	   "directly over Storage, stepping round");
 }
 
 /* MENU > LED Lights (src/sidelights.h): on a device with lights of its own,

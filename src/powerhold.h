@@ -62,6 +62,8 @@ typedef struct {
 	                     * playing: a hold whatever the mode, a click locks */
 	bool     clicked;   /* ...and it was let go before its hold was done: a
 	                     * click, until powerhold_clicked takes it */
+	bool     tapped;    /* let go before its hold was done in Hold mode, with
+	                     * no music: a tap, until powerhold_tapped takes it */
 	unsigned since;     /* when it went down */
 } powerhold;
 
@@ -80,6 +82,20 @@ bool powerhold_key_music(powerhold *p, bool down, unsigned now, bool music);
 /* True once for a click of a press with music playing: the lock's, for the
  * one that reads it. A new press forgets one nobody took. */
 bool powerhold_clicked(powerhold *p);
+
+/* True once for a tap in Hold mode with no music playing: what puts the
+ * handheld to sleep, where its system can (powerhold_sleep_here). Forgotten
+ * as a click is. */
+bool powerhold_tapped(powerhold *p);
+
+/* SLEEP. A handheld whose system suspends has a FIFO that takes one word,
+ * "sleep" (the Retroid Pocket 5's /usr/sbin/sleeper), and makes it only when
+ * the kernel can. It stops the programs, sleeps, and drops what is asked in
+ * the moment after a wake, which is the press that woke it. Never waits;
+ * nothing where there is none. */
+#define POWERHOLD_SLEEP_FIFO "/run/sleeper"
+bool powerhold_sleep_here(void);
+bool powerhold_sleep_ask(void);
 
 /* True once per time down, when a hold in Hold mode reaches POWERHOLD_MS */
 bool powerhold_due(powerhold *p, unsigned now);

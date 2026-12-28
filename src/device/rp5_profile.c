@@ -5,11 +5,31 @@
  *
  * What it says is the first card's report from a unit (2026-12-28, that
  * board's README.md) unless a line says otherwise. A feature is on when
- * ZyperOS has what runs it on this board: Bluetooth, the motor and
- * the lights have no system part yet, so they are off. */
+ * ZyperOS has what runs it on this board: Bluetooth and the motor
+ * have no system part yet, so they are off. */
 #include "profile.h"
 #include "rp5_buttons.h"
 #include "rp5_input.h"
+#include "../sidelights.h"   /* LIGHTS_ALL */
+#include "../i18n_ids.h"    /* S_LIGHTS_ZONE_LEFT ... */
+
+/* Its fan, which the kernel runs by the big cores' sensor (the device tree's
+ * sm8250-pwm-fan-cooling.dtsi, ROCKNIX's): where its six steps, 20% to 100%,
+ * start. ROCKNIX's three profiles for this chip (its fancontrol: quiet,
+ * moderate, which is the tree's own, and aggressive). */
+static const int rp5_fan[DEV_FANS][DEV_FAN_STEPS] = {
+	[DEV_FAN_QUIET]    = { 52000, 62000, 69000, 75000, 80000, 85000 },
+	[DEV_FAN_BALANCED] = { 45000, 55000, 62000, 68000, 73000, 78000 },
+	[DEV_FAN_STRONG]   = { 40000, 48000, 55000, 61000, 66000, 71000 },
+};
+
+/* LED Lights' zones: the ring of four round each stick, in the words of its
+ * gauge's board file (board/rp5, etc/default/gauge) */
+static const dev_light_zone rp5_lights[] = {
+	{ "left",  S_LIGHTS_ZONE_LEFT },
+	{ "right", S_LIGHTS_ZONE_RIGHT },
+	{ NULL, 0 },
+};
 
 /* Its sensors, as sm8250.dtsi names their zones: a little core's, a big
  * one's, the biggest one's and the GPU's */
@@ -33,8 +53,8 @@ const device_profile device_profile_rp5 = {
 		.aspect_w = 16, .aspect_h = 9,
 		.still = false,
 	},
-	/* No brightness keys: HOME, which is MENU here, with a volume key. No
-	 * lights that show the battery, so L2 and R2 are plain buttons */
+	/* No brightness keys: HOME, which is MENU here, with a volume key. L2 and
+	 * R2 are plain buttons, so no chord shows the battery on the lights */
 	.chords = {
 		.bright = DEV_BRIGHT_MENU_VOL,
 		.menu_on_release = true,
@@ -56,6 +76,11 @@ const device_profile device_profile_rp5 = {
 	/* The QCA6390, on PCIe. No hostapd in its image, so no hotspot */
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = rp5_zones,
+	.fan = { "cluster1-thermal", rp5_fan },
+	/* The sticks' rings, eight RGB LEDs */
+	.side_lights = LIGHTS_ALL,
+	.rgb_lights = true,
+	.light_zones = rp5_lights,
 	/* No Slow Down At row (throttle.tree_c 0): its trips are not read on a
 	 * unit yet */
 };

@@ -1,7 +1,7 @@
 # ZyperOS's inittab (board/zyperos/rootfs-overlay/etc/inittab, whose comments
 # say why each line is there) for the Retroid Pocket 5, with the programs its
-# image has: no boot animation, and no hwdog or gauge,
-# whose parts of the board are not written yet (board/rp5/README.md). Keep the
+# image has: no boot animation, and no hwdog,
+# whose part of the board is not written yet (board/rp5/README.md). Keep the
 # rest in step with it.
 ::sysinit:/bin/mount -t proc proc /proc
 ::sysinit:/bin/mkdir -p /dev/pts /dev/shm
@@ -23,6 +23,11 @@ null::sysinit:/bin/ln -sf /proc/self/fd/2 /dev/stderr
 ::respawn:/usr/sbin/usbrole
 # The sound to the headphones while a plug is in (package/rp5-jack)
 ::respawn:/usr/sbin/rp5-jack
+# The battery on the sticks' lights, and what ZyperOS asks of them
+# (package/gauge, /etc/default/gauge)
+::respawn:/usr/sbin/gauge
+# Sleep, at a tap of POWER
+::respawn:/usr/sbin/sleeper
 
 ::shutdown:/etc/init.d/zyperos stop
 ::shutdown:/etc/init.d/rcK

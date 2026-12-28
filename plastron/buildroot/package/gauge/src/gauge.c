@@ -117,6 +117,11 @@ static int one_red_ok, one_off_ok; /* the rests its tree lets it have (one_colou
 static int one_alone;              /* its tree names no red one (lights_one_leds) */
 static int one_off;                /* the setting's: dark at rest */
 static int frame_fd = -1;          /* the Brick's: all its LEDs in one write */
+/* The Retroid Pocket 5's: the same frame on LEDs with a file each, the
+ * kernel's multicolor class (FRAME_CLASS): each one's multi_intensity, and
+ * where its red, green and blue are in it, as its multi_index says */
+static int class_fd[FRAME_LEDS_MAX], class_n;
+static unsigned char class_at[FRAME_LEDS_MAX][3];
 static struct lights_map frame_map;
 static unsigned frame_unlit;       /* the zones the setting leaves dark at rest */
 static int shown = -1;   /* what the lights show now, as bits */
@@ -289,6 +294,9 @@ static void board_of_handheld(void)
 	log_to_kernel(line);
 }
 
+static int class_open(char *names);
+static int frame_on(void);
+
 /* The board's file, its values over the Pixel 2's paths; the lights it
  * names opened. False when it names lights it cannot have (no frame file,
  * or groups lights_map_parse refuses). */
@@ -327,17 +335,25 @@ static int read_board(void)
 			one_low_fd = open(v, O_WRONLY | O_CLOEXEC);
 		return 1;
 	}
-	if (!lights_default(text, "FRAME", v, sizeof v))
+	if (lights_default(text, "FRAME_CLASS", v, sizeof v)) {
+		if (!class_open(v)) {
+			class_n = 0;
+			log_to_kernel("gauge: the board's FRAME_CLASS lights would not open\n");
+			return 0;
+		}
+	} else if (lights_default(text, "FRAME", v, sizeof v)) {
+		frame_fd = open(v, O_WRONLY | O_CLOEXEC);
+	} else {
 		return 1;
-	frame_fd = open(v, O_WRONLY | O_CLOEXEC);
-	count = lights_default(text, "FRAME_LEDS", v, sizeof v) ? atoi(v) : 0;
+	}
+	count = class_n ? class_n : lights_default(text, "FRAME_LEDS", v, sizeof v) ? atoi(v) : 0;
 	level = lights_default(text, "FRAME_LEVEL", v, sizeof v) ? atoi(v) : 0;
 	lights_default(text, "FRAME_LIGHTS", v, sizeof v);
-	if (frame_fd < 0 || !lights_map_parse(&frame_map, v, count, level)) {
+	if (!frame_on() || !lights_map_parse(&frame_map, v, count, level)) {
 		char line[384];   /* the file's name and a value of 127 */
 
 		snprintf(line, sizeof line, "gauge: %s's frame does not work (%s, FRAME_LIGHTS \"%s\")\n", board_file,
-		         frame_fd < 0 ? "its file would not open" : "its LEDs are not four lights", v);
+		         !frame_on() ? "its file would not open" : "its LEDs are not four lights", v);
 		log_to_kernel(line);
 		return 0;
 	}
@@ -358,13 +374,69 @@ static int read_board(void)
 	return 1;
 }
 
+static int frame_on(void) { return frame_fd >= 0 || class_n > 0; }
+
+/* The board's FRAME_CLASS, names in /sys/class/leds in the frame's order, a
+ * space between: each opened, and its own brightness put at its top, as the
+ * colour alone says how bright it is. False when one is not there. */
+static int class_open(char *names)
+{
+	char *save = NULL;
+
+	for (char *w = strtok_r(names, " ", &save); w; w = strtok_r(NULL, " ", &save)) {
+		static const char *const COLOUR[3] = { "red", "green", "blue" };
+		char path[128], text[64], *s2 = NULL;
+		int fd, at_n = 0, seen = 0;
+
+		if (class_n == FRAME_LEDS_MAX) return 0;
+		snprintf(path, sizeof path, "/sys/class/leds/%s/multi_index", w);
+		read_text(at(path), text, sizeof text);
+		for (char *c = strtok_r(text, " \n", &s2); c; c = strtok_r(NULL, " \n", &s2), at_n++)
+			for (int k = 0; k < 3; k++)
+				if (!strcmp(c, COLOUR[k])) {
+					class_at[class_n][k] = (unsigned char)at_n;
+					seen |= 1 << k;
+				}
+		if (seen != 7 || at_n != 3) return 0;
+		snprintf(path, sizeof path, "/sys/class/leds/%s/multi_intensity", w);
+		if ((class_fd[class_n] = open(at(path), O_WRONLY | O_CLOEXEC)) < 0) return 0;
+		class_n++;
+		if (pwrite(class_fd[class_n - 1], "0 0 0", 5, 0) < 0) return 0;
+		snprintf(path, sizeof path, "/sys/class/leds/%s/max_brightness", w);
+		read_text(at(path), text, sizeof text);
+		text[strcspn(text, "\n")] = '\0';
+		snprintf(path, sizeof path, "/sys/class/leds/%s/brightness", w);
+		if ((fd = open(at(path), O_WRONLY | O_CLOEXEC)) < 0) return 0;
+		if (pwrite(fd, text, strlen(text), 0) < 0) { close(fd); return 0; }
+		close(fd);
+	}
+	return class_n > 0;
+}
+
+/* The LEDs of a frame's text whose word is not the one they show */
+static void class_show(const char *text)
+{
+	for (int i = 0; i < class_n; i++) {
+		const char *w = text + 7 * i;
+		unsigned rgb, v[3];
+		char out[16];
+		int n;
+
+		if (frame_shown[0] && !strncmp(w, frame_shown + 7 * i, 6)) continue;
+		rgb = (unsigned)strtoul(w, NULL, 16);
+		for (int k = 0; k < 3; k++) v[class_at[i][k]] = rgb >> (16 - 8 * k) & 0xff;
+		n = snprintf(out, sizeof out, "%u %u %u", v[0], v[1], v[2]);
+		if (pwrite(class_fd[i], out, (size_t)n, 0) < 0) { /* it stays as it was */ }
+	}
+}
+
 /* Written only when it changes: a write is a GPIO toggle, or a frame's
  * transfer, and most wakes change nothing */
 static void show(int bits, const struct lights_state *st)
 {
 	/* A frame board's text, written only when it changes: the rest
 	 * colour's breath and brightness change it with the bits alike */
-	if (frame_fd >= 0) {
+	if (frame_on()) {
 		char text[FRAME_LEDS_MAX * 7 + 1];
 		struct lights_look look;
 		unsigned long len;
@@ -372,7 +444,8 @@ static void show(int bits, const struct lights_state *st)
 		lights_look_of(st, frame_unlit, &look);
 		len = lights_frame_text(&frame_map, bits, &look, text, sizeof text);
 		if (len && strcmp(text, frame_shown)) {
-			if (pwrite(frame_fd, text, len, 0) < 0) { /* the lights stay as they were */ }
+			if (class_n) class_show(text);
+			else if (pwrite(frame_fd, text, len, 0) < 0) { /* the lights stay as they were */ }
 			memcpy(frame_shown, text, len + 1);
 		}
 	}
@@ -443,13 +516,13 @@ int main(void)
 
 	int board = read_board();
 
-	for (int i = 0; i < 5 && frame_fd < 0 && one_fd < 0; i++) {
+	for (int i = 0; i < 5 && !frame_on() && one_fd < 0; i++) {
 		char path[64];
 
 		snprintf(path, sizeof path, "/sys/class/leds/battery%d/brightness", i);
 		led_fd[i] = open(path, O_WRONLY | O_CLOEXEC);
 	}
-	if (!board || (frame_fd < 0 && one_fd < 0 && led_fd[0] < 0 && led_fd[4] < 0)) {
+	if (!board || (!frame_on() && one_fd < 0 && led_fd[0] < 0 && led_fd[4] < 0)) {
 		/* No lights to drive: wait here rather than let init respawn us
 		 * over and over */
 		log_to_kernel("gauge: no battery lights in this device tree\n");

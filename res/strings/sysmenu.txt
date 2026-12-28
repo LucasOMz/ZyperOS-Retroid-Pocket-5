@@ -508,6 +508,90 @@ vi = Cao hơn giữ tốc độ lâu hơn, nhưng máy nóng hơn.
 ko = 높을수록 빠른 속도가 오래가지만 기기가 더 뜨거워집니다.
 ru = Выше: игры дольше на полной скорости, но сильнее нагрев.
 
+[sysmenu.fan]
+note = A MENU row in System, on the handhelds with a fan: how soon it speeds up as the chip gets warm, its value Quiet, Balanced or Strong
+en = Fan
+zh-Hans = 风扇
+es = Ventilador
+pt-BR = Ventoinha
+fr = Ventilateur
+de = Lüfter
+ja = ファン
+it = Ventola
+vi = Quạt
+ko = 팬
+ru = Вентилятор
+
+[sysmenu.fan_quiet]
+note = Fan's value: it speeds up later. Begun with a capital, short
+en = Quiet
+zh-Hans = 安静
+es = Silencioso
+pt-BR = Silencioso
+fr = Silencieux
+de = Leise
+ja = 静か
+it = Silenziosa
+vi = Êm
+ko = 조용히
+ru = Тихий
+
+[sysmenu.fan_balanced]
+note = Fan's value: the kernel's own, as it ships. Begun with a capital, short
+en = Balanced
+zh-Hans = 均衡
+es = Equilibrado
+pt-BR = Equilibrado
+fr = Équilibré
+de = Ausgewogen
+ja = 標準
+it = Bilanciata
+vi = Cân bằng
+ko = 균형
+ru = Обычный
+
+[sysmenu.fan_strong]
+note = Fan's value: it speeds up sooner. Begun with a capital, short
+en = Strong
+zh-Hans = 强力
+es = Fuerte
+pt-BR = Forte
+fr = Fort
+de = Stark
+ja = 強力
+it = Forte
+vi = Mạnh
+ko = 강하게
+ru = Сильный
+
+[sysmenu.fan_note]
+note = Under Fan's list of choices, the same under each. Two lines at most: keep it as short as English's
+en = Strong runs cooler and louder, Quiet warmer.
+zh-Hans = 强力更凉但更响，安静则更热。
+es = Fuerte enfría más y suena más; Silencioso calienta más.
+pt-BR = Forte esfria mais e faz mais ruído; Silencioso esquenta mais.
+fr = Fort refroidit plus mais s’entend ; Silencieux chauffe plus.
+de = Stark kühlt besser und ist lauter, Leise wird wärmer.
+ja = 強力はよく冷えて音が大きく、静かは熱くなります。
+it = Forte raffredda di più ma si sente; Silenziosa scalda di più.
+vi = Mạnh thì mát hơn nhưng ồn hơn, Êm thì nóng hơn.
+ko = 강하게는 더 시원하고 시끄러우며, 조용히는 더 뜨겁습니다.
+ru = Сильный холоднее и громче, тихий теплее.
+
+[sysmenu.power_sleep_note]
+note = Under Power Button's Turn Off list (sysmenu.power_turn_off), under Hold, on the handhelds that can sleep: a short press puts it to sleep, holding turns it off. Two lines at most
+en = A press puts it to sleep, a hold turns it off.
+zh-Hans = 按一下睡眠，长按关机。
+es = Pulsar lo suspende; mantener lo apaga.
+pt-BR = Apertar suspende; segurar desliga.
+fr = Appuyer met en veille, maintenir éteint.
+de = Drücken: Ruhezustand. Halten: ausschalten.
+ja = 押すとスリープ、長押しで電源オフ。
+it = Premi per sospendere, tieni premuto per spegnere.
+vi = Nhấn để ngủ, giữ để tắt máy.
+ko = 짧게 누르면 절전, 길게 누르면 꺼집니다.
+ru = Нажатие усыпляет, удержание выключает.
+
 [sysmenu.home_screen]
 note = A MENU row: the home's layout, Spotlight or Gallery
 en = Home Screen

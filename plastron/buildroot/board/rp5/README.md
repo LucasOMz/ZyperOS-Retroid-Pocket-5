@@ -174,6 +174,25 @@ and has the mix start again by an underrun, which every player recovers from.
 Tried on an emulated machine with a made-up card and plug, two programs
 playing: both went on after each of six changes.
 
+## The seventh card
+
+The fan, the lights and sleep. Not run on a unit yet.
+
+- The fan was the kernel's from the first card (`sm8250-pwm-fan-cooling.dtsi`:
+  the big cores' zone and six active trips). MENU > System > Fan now moves the
+  trips: Quiet, Balanced (the tree's own) and Strong are ROCKNIX's three
+  profiles for this chip.
+- The lights: plastron's gauge, which writes a frame of LEDs, now also takes
+  LEDs that are the kernel's multicolor class (`FRAME_CLASS`), each in its own
+  `multi_index` order. Which LED of a ring is where is not known
+  (`etc/default/gauge`).
+- Sleep: with MENU > System > Power Button > Turn Off on Hold, a tap of POWER
+  asks `usr/sbin/sleeper` to suspend, and a hold turns the handheld off. It
+  does before a suspend what ROCKNIX does on this chip, and writes each one's
+  battery and deep-sleep counts to `.userdata/rp5/logs/sleep.txt`. Press is
+  still the default. `make check-rp5-sleeper` runs it, and the lights, on
+  stand-in files; no emulator here has this chip's suspend.
+
 ## How it starts
 
 OpenABL (github.com/OpenHandheldCollective/OpenABL), which ROCKNIX's install
@@ -205,7 +224,6 @@ fewer. Neither has been tried.
    and the watchdog (`package/hwdog`) are not.
 2. The kernel's modules in the image: Wi-Fi's alone today.
 3. A USB accessory on the port, which is a computer's device for good now.
-4. The battery, the charger, the fan and sleep. No value of these is written
-   before it was read on a unit.
+4. The charger's values: none is written before it was read on a unit.
 5. Bluetooth (QCA6390) and the hotspot, then the drawing, the page and the
    installer (`docs/porting.md`).

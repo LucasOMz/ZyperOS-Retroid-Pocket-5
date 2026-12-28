@@ -287,6 +287,7 @@ bool plat_power_event(bool down)
 	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	if (g_capture && !down) powerhold_clicked(&g_power);
 	power_pill();
+	if (powerhold_tapped(&g_power) && powerhold_sleep_ask()) fprintf(stderr, "power: tapped, to sleep\n");
 	return off;
 }
 

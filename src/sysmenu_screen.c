@@ -868,7 +868,7 @@ static void menu_choices(app *a, int sys, bool games)
 {
 	/* A system's menu and MENU each their own words: the shelf under MENU
 	 * builds a system's rows too, and must not write over MENU's */
-	static ch_pool PS[PS_SLOTS], PM[16];
+	static ch_pool PS[PS_SLOTS], PM[17];
 	ch_pool *P = games ? PS : PM;
 	int i, n, cur;
 
@@ -1112,6 +1112,16 @@ static void menu_choices(app *a, int sys, bool games)
 		g_pm_choice[PM_THROTTLE] = ch_make(&P[15], throttle_count(n), cur, false);
 		g_pm_choice[PM_THROTTLE].notes = tnotes;
 	}
+	if (fan_offered()) {
+		static const char *fnotes[DEV_FANS];
+
+		for (i = 0; i < DEV_FANS; i++) {
+			P[16].lab[i] = fan_name(i);
+			fnotes[i] = T(S_SYSMENU_FAN_NOTE);
+		}
+		g_pm_choice[PM_FAN] = ch_make(&P[16], DEV_FANS, g_fan, false);
+		g_pm_choice[PM_FAN].notes = fnotes;
+	}
 	{
 		/* The screens' shaders, in screen_shader_step's order, the note
 		 * the same under each: what the row is for */
@@ -1294,6 +1304,7 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.fnswitch = fns_job_name(fns_job_get());
 	u.charge_limit = g_charge_limit;
 	u.throttle = g_throttle_c;
+	u.fan = fan_name(g_fan);
 	u.usb_auto = g_usb_auto;
 	u.tab = g_tabs.at;
 	u.test_build = u.no_test_build ? NULL : testbuild_name();
@@ -1783,7 +1794,7 @@ static const char *pwron_label(unsigned ms)
 
 static int power_page_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
-	static const char *on_lab[PWRON_TIMES], *off_lab[2];
+	static const char *on_lab[PWRON_TIMES], *off_lab[2], *off_note[2];
 	const int times = plat_pwron_count();
 	const int at = g_pw_at >= 0 && g_pw_at < times ? g_pw_at : 0;
 	int i, n = 0;
@@ -1799,6 +1810,12 @@ static int power_page_build(void *ctx, menu_row *rows, int max, const char **hea
 		rows[n++] = (menu_row){ T(S_SYSMENU_POWER_TURN_ON), on_lab[at], true };
 	}
 	g_pw_choice[n] = (menu_choice){ .n = 2, .cur = (unsigned char)powerhold_mode(), .labels = off_lab };
+	/* Where the system sleeps (src/powerhold.h), what each does */
+	if (powerhold_sleep_here()) {
+		off_note[0] = "";
+		off_note[1] = T(S_SYSMENU_POWER_SLEEP_NOTE);
+		g_pw_choice[n].notes = off_note;
+	}
 	g_pw_row[n] = PW_OFF;
 	rows[n++] = (menu_row){ T(S_SYSMENU_POWER_TURN_OFF), off_lab[powerhold_mode()], true };
 	g_pw_n = n;
@@ -2664,6 +2681,7 @@ static sys_ui menu_dev(void)
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
 	                 .no_throttle = !throttle_offered(),
+	                 .no_fan = !fan_offered(),
 	                 .no_usb_power = !usb_power_offered(),
 	                 .usb_demand = plat_usb_port()->host_demand,
 	                 .usb_host = g_usb_host,
@@ -3236,6 +3254,14 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		                             plat_profile()->throttle.choices, g_throttle_c, d ? d : 1);
 		db_set_int(db_dev(), THROTTLE_KEY, g_throttle_c);
 		throttle_apply();
+		redraw_now();
+		return MENU_CHANGED;
+	}
+	/* Fan, round its three: saved, and the kernel told at once */
+	if (sel == PM_FAN && (d || key == IN_ACCEPT)) {
+		g_fan = (g_fan + (d ? d : 1) + DEV_FANS) % DEV_FANS;
+		db_set_int(db_dev(), FAN_KEY, g_fan);
+		fan_apply();
 		redraw_now();
 		return MENU_CHANGED;
 	}

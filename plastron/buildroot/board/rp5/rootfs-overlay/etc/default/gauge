@@ -1,0 +1,24 @@
+# plastron's gauge on the Retroid Pocket 5 (package/gauge): its battery and
+# charger are the PM8150B's, its MENU > LED Lights setting is in its own card
+# folder, and its lights are the two rings round the sticks, four RGB LEDs
+# each on two HTR3212s, which the kernel shows as multicolor LEDs (the device
+# tree's multi-led*): FRAME_CLASS, a frame's LEDs in this order.
+#
+# Which LED of a ring is where nobody has seen yet, so the four lights the
+# gauge draws are both rings' first, second, third and fourth: a photo of the
+# charging bar at a known level says the order, and FRAME_LIGHTS changes,
+# nothing else. FRAME_ZONES are the rings themselves, by the names the kernel
+# has for them, which are the sides.
+#
+# FRAME_LEVELS are Low, Medium and High: a quarter, half and all of the
+# channel's 255, the whole of which ROCKNIX lights on this handheld.
+BATTERY=/sys/class/power_supply/battery/capacity
+STATUS=/sys/class/power_supply/battery/status
+CHARGER=/sys/class/power_supply/pm8150b-charger/online
+MODE=/mnt/SDCARD/.userdata/rp5/side-lights
+FRAME_CLASS="rgb:l1 rgb:l2 rgb:l3 rgb:l4 rgb:r1 rgb:r2 rgb:r3 rgb:r4"
+FRAME_LEDS=8
+FRAME_LIGHTS="0,4 1,5 2,6 3,7"
+FRAME_LEVEL=128
+FRAME_LEVELS="64 128 255"
+FRAME_ZONES="left:0-3 right:4-7"

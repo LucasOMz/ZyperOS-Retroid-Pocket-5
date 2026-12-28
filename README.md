@@ -26,7 +26,11 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Botões de volume | ✅ Funcionam |
 | Volume e brilho dentro dos jogos, com a barra | ✅ Funciona |
 | Pasta Ports e PortMaster | ✅ Funcionam |
-| Bluetooth, suspensão, ventoinha | ⏳ Ainda não |
+| Bateria | ✅ Funciona |
+| Ventoinha com três perfis | 🧪 Feito, falta confirmar no aparelho |
+| Luzes dos analógicos | 🧪 Feito, falta confirmar no aparelho |
+| Suspensão pelo botão power | 🧪 Feito, falta confirmar no aparelho |
+| Bluetooth | ⏳ Ainda não |
 | PlayStation 2 e GameCube | 💡 Ideia para depois do port básico |
 
 ## O aparelho

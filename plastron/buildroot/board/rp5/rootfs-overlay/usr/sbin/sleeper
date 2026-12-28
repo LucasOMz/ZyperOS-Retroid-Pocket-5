@@ -1,0 +1,90 @@
+#!/bin/sh
+# The Retroid Pocket 5's sleep. ZyperOS (src/powerhold.h) writes "sleep" into
+# /run/sleeper when POWER is tapped with MENU > Power Button on Hold; the FIFO
+# is there only when the kernel can suspend, which is how ZyperOS knows.
+#
+# What goes before a suspend is ROCKNIX's on this chip (its sleep.sh and the
+# SM8250's sleep.d): the programs stopped, the Wi-Fi off, the LEDs dark. The
+# kernel does the rest: the screen, the sound, the fan and the card's writes.
+# POWER wakes it; VOL- is no wake source (pm8941-pwrkey.c).
+#
+# Each sleep is told in .userdata/rp5/logs/sleep.txt: before it, so a sleep it
+# did not wake from is there too, and after, with the battery at both ends and
+# whether the chip slept deep (qcom_stats' cxsd and aosd counts).
+#
+# SLEEPER_ROOT is for tools/rp5-sleeper-check.sh.
+R=$SLEEPER_ROOT
+FIFO=$R/run/sleeper
+STATE=$R/sys/power/state
+LOG=$R/mnt/SDCARD/.userdata/rp5/logs/sleep.txt
+LIGHT=$R/sys/class/backlight/ae94000.dsi.0/brightness
+WIFI=${SLEEPER_WIFI:-/etc/init.d/wpa_supplicant}
+
+say() {
+	echo "sleeper: $*" > $R/dev/kmsg
+	echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"
+}
+
+facts() {
+	echo "battery $(cat $R/sys/class/power_supply/battery/capacity)%" \
+		"$(cat $R/sys/class/power_supply/battery/voltage_now) uV;" \
+		"$(cat $R/sys/power/mem_sleep);" \
+		"deep $(for s in aosd cxsd ddr; do
+			sed -n "s/^Count: */$s /p" $R/sys/kernel/debug/qcom_stats/$s
+		done 2> /dev/null | tr '\n' ' ')"
+}
+
+# The programs that draw or play: the launcher, a game, a port. Stopped before
+# the Wi-Fi goes, which takes a second, so no game goes on behind a dark screen
+players() {
+	for p in $R/proc/[0-9]*; do
+		ls -l "$p/fd" 2> /dev/null | grep -qE '/dev/(dri/card|snd/pcm)' && echo "${p##*/}"
+	done
+}
+
+nap() {
+	# On a computer's cable the card or the files may be in its hands
+	if grep -qx configured $R/sys/class/udc/*/state 2> /dev/null; then
+		say "not while a computer is on the cable"
+		return
+	fi
+	[ -n "$R" ] || mount -t debugfs debugfs /sys/kernel/debug 2> /dev/null
+	who=$(players)
+	[ -n "$who" ] && kill -STOP $who
+	bright=$(cat $LIGHT)
+	echo 0 > $LIGHT
+	[ -p $R/run/gauge ] && echo "dark on" 1<> $R/run/gauge
+	wifi=
+	if [ -e $R/var/run/wpa_supplicant/wlan0 ]; then
+		wifi=1
+		timeout 15 $WIFI stop
+	fi
+	say "to sleep: $(facts)"
+	sync
+	if echo mem 2> /dev/null > $STATE; then
+		say "awake: $(facts)"
+	else
+		say "the kernel would not sleep:"
+		dmesg | tail -n 30 >> "$LOG"
+	fi
+	echo "$bright" > $LIGHT
+	[ -p $R/run/gauge ] && echo "dark off" 1<> $R/run/gauge
+	[ -n "$who" ] && kill -CONT $who
+	[ -n "$wifi" ] && $WIFI start 3>&- &
+}
+
+grep -qw mem $STATE || {
+	echo "sleeper: this kernel does not suspend" > $R/dev/kmsg
+	while :; do sleep 86400; done
+}
+rm -f $FIFO
+mkfifo -m 600 $FIFO
+exec 3<> $FIFO
+while read -r word <&3; do
+	[ "$word" = sleep ] || continue
+	mkdir -p "${LOG%/*}"
+	nap
+	# The press that woke it is a tap too, and ZyperOS asks for it: what is
+	# asked until two seconds have gone by with nothing asked is dropped
+	while read -r -t 2 word <&3; do :; done
+done

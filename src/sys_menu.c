@@ -73,6 +73,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
 		/* Slow Down At where the kernel has a slow-down trip it moves */
 		if (u->no_throttle && r == PM_THROTTLE) continue;
+		if (u->no_fan && r == PM_FAN) continue;
 		if (u->no_usb_power && r == PM_USB) continue;
 		if ((u->no_usb_power || u->no_usb_wait) && r == PM_USB_WAIT) continue;
 		/* The screens' Shader where the device draws an old screen, and
@@ -110,7 +111,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
-	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
+	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_FAN: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
 	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_NEWS: case PM_REPORT: case PM_IDEA:
@@ -431,6 +432,7 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	[PM_CHARGE]     = MENU_SND_RING,
 	/* Its three degrees round, as Charge Limit's; A opens their list */
 	[PM_THROTTLE]   = MENU_SND_RING,
+	[PM_FAN]        = MENU_SND_RING,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
@@ -882,6 +884,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * writes its temperature ("85°C"), stepped round like Charge Limit */
 	if (u->throttle > 0) snprintf(b->th, sizeof b->th, "%d\xc2\xb0" "C", u->throttle);
 	full[PM_THROTTLE]     = (menu_row){ T(S_SYSMENU_SLOW_DOWN_AT), u->throttle > 0 ? b->th : NULL, true };
+	full[PM_FAN]          = (menu_row){ T(S_SYSMENU_FAN), u->fan ? u->fan : T(S_SYSMENU_FAN_BALANCED), true };
 	/* The screensaver's delay, or off (src/saver.h); A opens its page, as
 	 * Auto Off's does (src/putdown_page.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);

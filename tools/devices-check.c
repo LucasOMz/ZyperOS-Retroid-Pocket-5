@@ -351,9 +351,11 @@ static void rp5(void)
 	ck(p->input.trigger[0].present && p->input.trigger[1].present && p->input.trigger[0].b == IN_L2 &&
 	   p->input.trigger[1].b == IN_R2, "rp5: L2 and R2 read from their axes");
 	ck(p->gpu_shaders && p->gpu_frames, "rp5: the GPU path, on Mesa's Freedreno");
-	ck(!p->model && p->wifi == DEV_WIFI_BUILTIN && !p->bluetooth && !p->rumble && !p->side_lights && !p->rgb_lights &&
+	ck(!p->model && p->wifi == DEV_WIFI_BUILTIN && !p->bluetooth && !p->rumble &&
 	   !p->player2 && !p->link_wifi && !p->link_cable,
-	   "rp5: its own Wi-Fi; no drawing, Bluetooth, motor or lights until the system has them");
+	   "rp5: its own Wi-Fi; no drawing, Bluetooth or motor until the system has them");
+	ck(p->side_lights && p->rgb_lights && p->light_zones && p->fan.trips && !strcmp(p->fan.zone, "cluster1-thermal"),
+	   "rp5: its lights are the sticks' RGB rings, two zones; its fan has three curves");
 	ck(menu && dev_button_of(p, IN_L3) && dev_button_of(p, IN_R3), "rp5: a MENU button, and the sticks' clicks");
 }
 
@@ -1524,6 +1526,37 @@ static void throttle_trips(void)
 	}
 	trip_file(root, 2, 1, "63000\n");
 	for (i = 0; i < 2; i++) trip_age(root, i, 1, old);
+
+	{
+		/* A fan's curve into its zone's active trips alone, past number 8:
+		 * the Retroid Pocket 5's, its hot and critical trips left */
+		static const char *const type[4] = { "hot\n", "critical\n", "active\n", "active\n" };
+		const int mc[2] = { 52000, 62000 };
+		char path[256];
+		FILE *f;
+
+		zone(root, 11, "cluster1-thermal\n", "40000\n");
+		for (i = 0; i < 4; i++) {
+			trip_file(root, 11, i, "90000\n");
+			snprintf(path, sizeof path, "%s/sys/class/thermal/thermal_zone11/trip_point_%d_type", root, i);
+			if ((f = fopen(path, "w"))) { fputs(type[i], f); fclose(f); }
+		}
+		ck(thermal_fan_set("cluster1-thermal", mc, 2, root) == 2 && trip_read(root, 11, 2) == 52000 &&
+		   trip_read(root, 11, 3) == 62000, "a fan's steps go into its zone's active trips");
+		ck(trip_read(root, 11, 0) == 90000 && trip_read(root, 11, 1) == 90000, "and its other trips stay");
+		ck(thermal_fan_set("no-such-zone", mc, 2, root) == -1, "no such zone: said");
+		{
+			const device_profile *p = &device_profile_rp5;
+
+			for (int k = 0; k < DEV_FANS; k++)
+				for (int t = 0; t < DEV_FAN_STEPS; t++)
+					if (p->fan.trips[k][t] < 35000 || p->fan.trips[k][t] > 85000 ||
+					    (t && p->fan.trips[k][t] <= p->fan.trips[k][t - 1]) ||
+					    (k && p->fan.trips[k][t] >= p->fan.trips[k - 1][t])) {
+						ck(0, "a fan's steps rise, each choice sooner than the quieter one");
+					}
+		}
+	}
 
 	ck(thermal_trip_set(px, 1, 85000, root, &w) == 2, "the tree's own 85 C: both zones hold it");
 	ck(w == 0 && trip_mtime(root, 0, 1) == old && trip_mtime(root, 1, 1) == old,

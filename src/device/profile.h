@@ -34,6 +34,10 @@
  * MENU with a volume key, on a device that has none (the Pixel 2) */
 typedef enum { DEV_BRIGHT_KEYS, DEV_BRIGHT_MENU_VOL } dev_bright;
 
+/* MENU > System > Fan: the choices, and the steps a fan's curve has */
+typedef enum { DEV_FAN_QUIET, DEV_FAN_BALANCED, DEV_FAN_STRONG, DEV_FANS } dev_fan;
+#define DEV_FAN_STEPS 6
+
 /* What a missing or doubled button makes the player press instead. */
 typedef struct {
 	dev_bright bright;
@@ -278,6 +282,14 @@ typedef struct device_profile {
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */
 	const char *const *thermal_zones;
+	/* A fan its kernel runs by a thermal zone's active trips, and MENU >
+	 * System > Fan's three choices of where each of its steps starts, mC,
+	 * lowest first (src/thermal.h, thermal_fan_set). NULL: no fan, or none
+	 * a player sets, and no row. */
+	struct {
+		const char *zone;
+		const int (*trips)[DEV_FAN_STEPS];   /* [DEV_FANS] */
+	} fan;
 	/* Where its kernel starts to slow the chip down: the trip of each of
 	 * thermal_zones that the tree's cooling maps hang on, by its number in
 	 * the zones' trip_point_<n>_temp, and its degrees C in the tree. On

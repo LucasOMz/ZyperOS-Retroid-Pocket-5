@@ -214,6 +214,7 @@
 #include "zyperrig.h"
 #include "songpop.h"
 #include "heat.h"
+#include "thermal.h"
 #include "throttle.h"
 #include "lowbatt.h"
 #include "charging.h"
@@ -3852,6 +3853,30 @@ void throttle_apply(void)
 	 * they do not follow it (the TrimUI handhelds' 85 C) */
 	heat_set_trip(&g_heat, (unsigned)(warn > 0 ? warn : g_throttle_c) * 1000u);
 	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
+}
+
+/* MENU > System > Fan: where each step of the fan starts (the profile's fan),
+ * Balanced until the player picks. The kernel runs the fan, and forgets the
+ * choice at a power-off, so it is given at every start. */
+int g_fan = DEV_FAN_BALANCED;
+
+bool fan_offered(void) { return plat_profile()->fan.trips != NULL; }
+
+const char *fan_name(int k)
+{
+	return k == DEV_FAN_QUIET ? T(S_SYSMENU_FAN_QUIET) :
+	       k == DEV_FAN_STRONG ? T(S_SYSMENU_FAN_STRONG) : T(S_SYSMENU_FAN_BALANCED);
+}
+
+void fan_apply(void)
+{
+	const device_profile *p = plat_profile();
+	int n;
+
+	if (!fan_offered()) return;
+	n = thermal_fan_set(p->fan.zone, p->fan.trips[g_fan], DEV_FAN_STEPS, NULL);
+	fprintf(stderr, n == DEV_FAN_STEPS ? "heat: the fan's choice is %d, its %d steps set\n"
+	                                   : "heat: the fan did not take choice %d (%d steps)\n", g_fan, n);
 }
 
 /* The pop-ups over a game, further down */
@@ -8894,6 +8919,9 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 	 * (plat_profile_panel) and so its default */
 	g_throttle_c = throttle_load();
 	throttle_apply();
+	g_fan = db_get_int(db_dev(), FAN_KEY, DEV_FAN_BALANCED);
+	if (g_fan < 0 || g_fan >= DEV_FANS) g_fan = DEV_FAN_BALANCED;
+	fan_apply();
 	a->r = plat_renderer();
 	tour_hint_draw_set(keyhints_width, tour_hint);
 	t_mark("renderer");

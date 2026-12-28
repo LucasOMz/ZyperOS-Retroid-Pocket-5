@@ -446,6 +446,12 @@ void heat_tick(void);
  * trip; the degrees in force given to the kernel and "Getting hot" */
 bool throttle_offered(void);
 void throttle_apply(void);
+/* Fan: offered where the profile has a fan's curves; a choice's name; the one
+ * in force given to the kernel */
+#define FAN_KEY "fan"
+bool fan_offered(void);
+const char *fan_name(int k);
+void fan_apply(void);
 
 /* The status corner's clock, `t` as it shows it */
 bool status_clock(time_t t, char *out, size_t n);
