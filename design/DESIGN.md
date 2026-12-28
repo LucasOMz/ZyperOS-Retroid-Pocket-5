@@ -3853,10 +3853,10 @@ Tip**, says "If you'd like to help me keep it going, a one-time tip is
 welcome. It's optional and unlocks nothing." (as zyperos.com/tip says)
 beside the tip page's code, named **Leave a Tip** over `zyperos.com/tip`.
 On both the tile and the column beside it are every code's (11.16): the
-tile as large as the panel leaves beside the longer address, in whole units a
-module from the longer address's code, the same in the same place on both
-pages; the words in **meta** **text-soft** from its top, and the name over the
-address on its foot. No colon in their words, in any language.
+tile as large as the panel is tall and as leaves both pages' words whole in
+**meta**, with three modules of light, in whole units a module, the same in the
+same place on both pages; the words in **text-soft** and the name over the
+address one group in its middle. No colon in their words, in any language.
 `check-about-shots` reads exactly one code a page with zbarimg on every
 handheld.
 Every page uses the standard menu panel and one measured width. The pages are
@@ -4399,17 +4399,24 @@ the left and from the right.
   light, with **radius.row** corners and the 3-unit **edge** frame. The tile is
   the same size whatever the code, and stands empty before there is one, so
   nothing moves when it comes.
-- **The column** is 64 to its right and ends at the right margin. Its parts go
-  from the tile's top to its foot with the same air between each two:
+- **The column** is 64 to its right and ends at the right margin. One that
+  begins with an address or a name (File Transfer, Share Screen) goes from the
+  tile's top to its foot with the same air between each two parts. One that
+  begins with steps or words is one tight group in the middle of the tile, 16
+  between two parts (12 at the least), and no air is shared out in it. A
+  group's words are in **menu** where that holds them on three lines each at
+  most, else in **meta**; it may pass the tile by 16 at each end before they
+  are smaller. *(2026-12-28: steps spread to the tile's foot had more air
+  than words.)* The parts:
 
 | Part | What it is |
 |---|---|
 | A name over a value | **meta** **text-dim** over **menu** **text**: a network, a password. One too long slides |
-| An address | the same, whole and still: on one line, else broken after the host, `192.168.1.45` over `:81`. In **meta** only where the host alone is wider, or, on one line, where the column is too full. The other way there is under it in **meta** **text-soft** |
+| An address | the same, whole and still: on one line, else broken after the host, `192.168.1.45` over `:81`. In **meta** only where the host alone is wider, or, on one line, where the column is too full. One with no port, `zyperos.com/board`, is on one line in **menu**, else in **meta**, else broken after its slash. 24 over it in a group, where there is room. The other way there is under it in **meta** **text-soft** |
 | A PIN | its name over four cells across the column, 96 tall and 16 apart, **raised** in an **edge** frame with **radius.key**, a digit each in **title**. Empty before there is one. Only a PIN has cells |
 | A step | its number on a **raised** disc of 40, and its words. Where one is to do now (Test This Build), that one's disc is **accent** and its words **text**; one done an **edge** ring with a tick, **text-soft**; one to come a ring with its number, **text-dim** |
-| Words | **meta** **text-soft**, on as many lines as they need |
-| A link | words, and under them the address of a page, broken after a slash; both left out where it is too long for anybody to type |
+| Words | **text-soft**, on as many lines as they need; in **warning** where they say what went wrong |
+| A link | words, and under them the address of a page: smaller, in **support**, where that alone keeps it on one line or the rest whole, else broken after a slash; both left out where it is too long for anybody to type |
 | A row | **text-soft** at the left, its value **text-dim** at the right margin; rows one after another stand close, as a list |
 
 - **It is whole.** Steps, words and links are in **support** where in **meta**
@@ -4426,7 +4433,7 @@ the left and from the right.
 - **In a panel** the tile and the column are the same two parts
   (`codepage_tile`, `codepage_column`), as large as the panel has room for:
   Player 2 (11.43), with its choices where Zyper would be, and About's Discord
-  and Leave a Tip (11.13). Where the column is too full (three friends and a
+  and Leave a Tip (11.13), whose low tile keeps three modules of light. Where the column is too full (three friends and a
   PIN) its first name and value stand on one line.
 - **The keys** are centered at the foot (720, DS_FOOT_Y).
 
@@ -4442,9 +4449,11 @@ stop" while files move (11.23).
 the address with the handheld's name under it, or the address for the player's
 other networks while Private Network is up; the PIN; and "Scan the code on the
 same Wi-Fi." With the Wi-Fi gone the tile is empty, the line under the title
-says so, and the words are "Connect to Wi-Fi first." Through a phone's USB
+says so, the address is "Waiting" and the words are "Connect to Wi-Fi first."
+Once a browser has the page the line is "PIN · Waiting". Through a phone's USB
 tethering it is this page too: the address with "in the phone's browser"
-under it, the PIN, and "Scan the code with your phone." Over the cable there is no code: a computer has no camera, and
+under it, the PIN, and "Scan the code with your phone."; with the cable out,
+"Cable unplugged" under the title, no code and nothing to scan. Over the cable there is no code: a computer has no camera, and
 what to type stays in the panel (11.35).
 
 - **The Wi-Fi's code** is the camera's form,
@@ -15868,7 +15877,7 @@ From Away's ask shows the asking device's ID the same way. **Pair From
 Away** stays for a phone's camera on another network: the page with a code
 (11.16), "Waiting" under its title, with this handheld's device ID as the code
 and the two steps beside it, or on Y the ID as text in their place, two of its
-groups a line, which a phone or computer adds with Add Remote Device; hidden
+groups a line, and what comes next under it, which a phone or computer adds with Add Remote Device; hidden
 whole from a recording. It asks here once it reaches this one over global discovery or a relay
 (Accept, "Adding Den PC" with the dots, then Linked). A computer or phone
 is the handhelds' introducer: every other handheld it syncs the folders
@@ -16170,9 +16179,9 @@ logs" with the dots going round; **Logs sent**, or **Logs saved on the card.**
 standing still; and in **warning** **Logs not sent** where the Board did not
 take them, **Logs not saved**, or **Too many reports. Try again later.** where
 it answered 429 (its five an hour from one network). With nothing to say the
-title stands alone. The column: "Scan it with your phone.", and on the tile's
-foot "On a computer:" over `zyperos.com/board`, to type where a camera cannot
-read. The hints: **Y** while the logs are on the card (below), **X** What It
+title stands alone. The column: "Scan it with your phone.", and under it "On
+a computer:" over `zyperos.com/board`, as an address is, to type where a camera
+cannot read. The hints: **Y** while the logs are on the card (below), **X** What It
 Sends and **B** Back. The code is anybody's until the logs' ticket is in it,
 and hidden from a recording from then on. The tile is the same whatever the link says, the
 code 33 squares, or 37 with a ticket.
@@ -16275,7 +16284,8 @@ tests on the handheld, one screen, three steps; the logs after the tests,
 so they hold everything.)*
 
 **The screen** is the page with a code (11.16), the build's version under its
-title, and beside the code three steps, the one to do now lit.
+title, and beside the code three steps, one group in the middle, the one to do now lit;
+their words are as large on the Last Step as before it.
 
 1. **Scan: your tests open.** The code is the Board's tests of this
    version, `zyperos.com/board/t?h=<handheld>&v=<version>&b=<board>`: the
