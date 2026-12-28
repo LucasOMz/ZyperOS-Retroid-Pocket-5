@@ -108,7 +108,9 @@ fn bios_copies(tree: &[Node]) -> Vec<(Node, Option<usize>)> {
         map.push((s(&["ZyperOS", "ppsspp"]), s(&["Bios", "PPSSPP"])));
     }
     if has(&s(&["ZyperOS", "freej2me", ".pin"])) {
-        for x in ["freej2me_plus-lr.jar", "freej2me_plus_runtime_linux-arm64.tar.gz"] {
+        // (the runtime as the image has it, .tar.gz or the smaller .tar.xz:
+        // a name the tree doesn't have gives nothing)
+        for x in ["freej2me_plus-lr.jar", "freej2me_plus_runtime_linux-arm64.tar.gz", "freej2me_plus_runtime_linux-arm64.tar.xz"] {
             map.push((s(&["ZyperOS", "freej2me", x]), s(&["Bios", x])));
         }
         map.push((s(&["ZyperOS", "freej2me", ".pin"]), s(&["Bios", "freej2me_plus.pin"])));
@@ -288,6 +290,19 @@ mod tests {
                 Node::Dir(_) => assert!(from.is_none()),
             }
         }
+        // The runtime packed as .tar.xz goes to Bios/ under its own name
+        let xz: Vec<Node> = tree
+            .iter()
+            .map(|n| match n {
+                Node::File(p, l) if p.last().is_some_and(|x| x.ends_with(".tar.gz")) => {
+                    f("ZyperOS/freej2me/freej2me_plus_runtime_linux-arm64.tar.xz", *l)
+                }
+                n => n.clone(),
+            })
+            .collect();
+        let got: Vec<String> = bios_copies(&xz).iter().map(|(n, _)| show(n)).collect();
+        assert!(got.contains(&"Bios/freej2me_plus_runtime_linux-arm64.tar.xz 20".to_string()), "{got:?}");
+        assert!(!got.iter().any(|x| x.contains(".tar.gz")), "{got:?}");
         // A set with no .pin: launch.sh copies none of it, and neither does this
         let bare: Vec<Node> = tree.iter().filter(|n| !show(n).contains(".pin")).cloned().collect();
         let got: Vec<String> = bios_copies(&bare).iter().map(|(n, _)| show(n)).collect();
