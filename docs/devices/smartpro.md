@@ -201,6 +201,15 @@ it (`arch/arm/mach-sunxi/dram_sun50i_a133_dxrec.h` in the patch, which
    it back. A sector that is neither empty nor a record is never written. A
    partial scan is never saved, so the next start scans again.
 
+The card driver allocates its state, and SPL has no memory for that at this
+point: with `SPL_STACK_R` and `SPL_SYS_MALLOC_SIMPLE`, `spl_init()` leaves the
+early pool's size (`gd->malloc_limit`) at 0 until SPL moves its stack into
+DRAM, after all of the above. `dxrec_card()` gives the pool the 8 KiB SPL
+keeps for it in SRAM. The boot loaders up to 1.1.3-rc.1's did not: the card
+was never found, no record was ever read or saved, and every start scanned
+(their packs say 2.37 to 2.49 s before the kernel). Those need ZyperOS
+Installer's Update to change, as System Update does not write the boot loader.
+
 So a new card, a card written again, a new boot loader, or a card moved to
 another Smart Pro scans once, on its first start.
 
