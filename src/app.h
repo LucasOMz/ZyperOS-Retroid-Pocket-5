@@ -606,6 +606,10 @@ void boot_theme_changed(void);
 void boot_theme_begin(void);
 void boot_theme_last(void);
 bool net_internet(bool *metered);
+/* A number that changes each time a link's lease is written, 0 while
+ * there is none: whoever failed with no network asks again when it is another
+ * (stm_again, src/store_model.h) */
+unsigned long long net_lease(void);
 bool net_via_phone(void);
 bool net_beside_wifi(void);
 extern bool g_clock24;
