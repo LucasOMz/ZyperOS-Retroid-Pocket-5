@@ -41,8 +41,7 @@ CHECKS += check-sync
 #| and scanned only when Sync asks, a file judged by its firmware line's size, what a held file or one
 #| of a wrong size becomes (rule 1 sent, rule 2 the good one, rule 3 the shared one stays), the
 #| ignore lines held and read back, Syncthing's blocksHash (Python's vectors), the folder's files
-#| without Syncthing's own, a conflict copy's name, and a file set aside into .stversions by its path,
-#| a Dreamcast's memory card, its settings and a conflict copy left where they are and never sent;
+#| without Syncthing's own, a conflict copy's name, and a file set aside into .stversions by its path;
 #| a game spelled in two cases (`src/synccase.c`): the clash found on both cards, one rule from either
 #| side, one renames, both then at 100%, a write keeping the card's spelling, Two Saves across cases,
 #| and the engine stuck at Syncing 99% until it renames; Auto Off held while Sync works, and no

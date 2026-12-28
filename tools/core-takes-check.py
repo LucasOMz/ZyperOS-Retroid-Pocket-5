@@ -6,7 +6,7 @@
 
 A shelf with more than one core can have a core that opens fewer kinds of
 file than the shelf lists: the standalone Flycast, the Dreamcast's second
-core, opens no .m3u, which flycast27 does, and Beetle PCE Fast, the PC
+core, opens no .m3u, which flycast2021 does, and Beetle PCE Fast, the PC
 Engine's first, has no SuperGrafx, which Beetle SuperGrafx has, and
 neither opens a Beehive pack (.hive), which Beetle SuperGrafx Beehive, the
 third, does; the stock cores of the SNES, the Genesis and the Sega CD open no
@@ -30,11 +30,11 @@ and a stand-in Diatom that writes what it was given (it answers nothing): each
 game started by ZYPEROS_AUTOLAUNCH, and the core read from the launcher's own
 "launch: <folder>/<file> on <core>" line.
 
-- Dreamcast, the shelf on flycast27: the .cdi and the .m3u on flycast27.
+- Dreamcast, the shelf on flycast2021: the .cdi and the .m3u on flycast2021.
 - The shelf on the standalone Flycast: the .cdi on it, the .m3u on
-  flycast27, whose discs the .m3u names stay off the shelf.
-- The .m3u set to the standalone Flycast for itself: still flycast27; the
-  .cdi set so for itself, with the shelf on flycast27: the standalone.
+  flycast2021, whose discs the .m3u names stay off the shelf.
+- The .m3u set to the standalone Flycast for itself: still flycast2021; the
+  .cdi set so for itself, with the shelf on flycast2021: the standalone.
 - PC Engine, the shelf on Beetle PCE Fast: a .pce and a zip of one on it,
   a SuperGrafx .sgx and a zip of one on Beetle SuperGrafx; the shelf on
   Beetle SuperGrafx: the .pce on it too. A .hive on Beetle SuperGrafx
@@ -125,7 +125,7 @@ def card():
     (OUT / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     (OUT / 'root/diatom').write_text(DIATOM)
     (OUT / 'root/diatom').chmod(0o755)
-    for core in ('flycast27', 'mednafen_pce_fast', 'mednafen_supergrafx', 'mednafen_supergrafx_beehive',
+    for core in ('flycast2021', 'mednafen_pce_fast', 'mednafen_supergrafx', 'mednafen_supergrafx_beehive',
                  'yabasanshiro', 'yabasanshiro_beehive', 'snes9x2010', 'snes9x', 'snes9x_beehive',
                  'genesis_plus_gx', 'genesis_plus_gx_beehive', 'picodrive', 'takes_one', 'takes_two'):
         (OUT / f'root/cores/{core}_libretro.so').write_bytes(b'\0' * 64)
@@ -233,19 +233,19 @@ if not BIN.exists():
 env = card()
 cdi, m3u = 'Crazy Taxi 2 (USA).cdi', 'Skies of Arcadia (USA).m3u'
 
-on(env, 'DC', 'Dreamcast', cdi, 'flycast27', 'the shelf on flycast27')
-on(env, 'DC', 'Dreamcast', m3u, 'flycast27', 'the shelf on flycast27')
+on(env, 'DC', 'Dreamcast', cdi, 'flycast2021', 'the shelf on flycast2021')
+on(env, 'DC', 'Dreamcast', m3u, 'flycast2021', 'the shelf on flycast2021')
 got, log = start(env, 'DC', 'Skies of Arcadia (USA) (Disc 1).cdi', 'Dreamcast')
 check('a disc the .m3u names is not on the shelf', got is None and 'no DC / Skies' in log, got)
 
 setting('core.DC', FLYCAST)
 on(env, 'DC', 'Dreamcast', cdi, FLYCAST, 'the shelf on the standalone Flycast')
-on(env, 'DC', 'Dreamcast', m3u, 'flycast27', 'the shelf on the standalone Flycast, which opens no .m3u')
+on(env, 'DC', 'Dreamcast', m3u, 'flycast2021', 'the shelf on the standalone Flycast, which opens no .m3u')
 
 setting('core.DC', None)
 setting(f'core.DC.{m3u}', FLYCAST)
 setting(f'core.DC.{cdi}', FLYCAST)
-on(env, 'DC', 'Dreamcast', m3u, 'flycast27', 'the .m3u set to the standalone Flycast for itself')
+on(env, 'DC', 'Dreamcast', m3u, 'flycast2021', 'the .m3u set to the standalone Flycast for itself')
 on(env, 'DC', 'Dreamcast', cdi, FLYCAST, 'the .cdi set to the standalone Flycast for itself')
 setting(f'core.DC.{m3u}', None)
 setting(f'core.DC.{cdi}', None)

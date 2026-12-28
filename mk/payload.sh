@@ -331,7 +331,7 @@ if [ -n "$missing" ]; then
 	echo "payload: systems.cfg needs cores that vendor/ does not have:$missing" >&2
 	echo "payload: run mk/fetch-vendor.sh, then the builds vendor/ does not yet have:" >&2
 	echo "payload: mk/build-mgba-bridge.sh, mk/build-dsperate.sh, mk/build-fake08.sh," >&2
-	echo "payload: mk/build-flycast.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
+	echo "payload: mk/build-flycast2021.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
 	echo "payload: mk/build-small-cores.sh, mk/build-ppsspp.sh, mk/build-tic80.sh," >&2
 	echo "payload: mk/build-pcsx-rearmed.sh, mk/build-mupen64plus-next.sh, mk/build-parallel-n64.sh," >&2
 	echo "payload: mk/build-arq-n64.sh (the Pixel 2's)," >&2

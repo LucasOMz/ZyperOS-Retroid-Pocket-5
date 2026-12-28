@@ -17,9 +17,10 @@
 # resolution, the N64's own. The aarch64 dynarec comes from the machine the
 # image runs on (uname -m).
 #
-# In mk/flycast2021.Dockerfile's image: Debian bullseye's GCC 10 and libGLESv2.
+# In the image mk/build-flycast2021.sh builds the Dreamcast core in
+# (mk/flycast2021.Dockerfile): Debian bullseye's GCC 10 and libGLESv2.
 #
-# The result is checked before it is installed, as build-flycast.sh does:
+# The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
 # Seven patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the

@@ -99,7 +99,7 @@
 # of its own, mk/<core>-check.sh, is run through it before it is installed.
 #
 # Each from a pinned commit of its libretro repository, in the image
-# mk/flycast2021.Dockerfile makes (Debian bullseye's GCC
+# mk/build-flycast2021.sh builds the Dreamcast core in (Debian bullseye's GCC
 # 10), checked for undefined symbols as that script checks its core, and then
 # against the sha256 here, so a changed toolchain or source cannot slip a
 # different binary into vendor/cores.

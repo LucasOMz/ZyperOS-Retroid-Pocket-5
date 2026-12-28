@@ -8,7 +8,7 @@
 #include "profile.h"
 
 const dev_default dev_coreopts_pixel2[] = {
-	/* flycast27, the Dreamcast's core (config/systems.cfg), at 320x240,
+	/* flycast2021, the Dreamcast's core (config/systems.cfg), at 320x240,
 	 * not 640x480: on the Pixel 2's Mali-G31 under Panfrost 640x480 held
 	 * Crazy Taxi 2's attract mode to 65-75% of its speed, 320x240 ran it at
 	 * full speed, 25 to 28 new frames a second on the panel (2026-11-04). */

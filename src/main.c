@@ -835,7 +835,7 @@ const char *strength_row_label(const app *a, int sys)
 /* ---------- per-system core ----------------------------------------------- */
 
 /* A shelf whose core field lists more than one core, the first the default -
- * the Dreamcast: flycast27, a libretro core run in Diatom with ZyperOS's own
+ * the Dreamcast: flycast2021, a libretro core run in Diatom with ZyperOS's own
  * in-game menu, and the standalone Flycast, a program run through a
  * script. The shelf's Core row chooses (core_step, from the system menu), and
  * the choice is kept per system under core.<TAG>, beside display.<TAG>.
@@ -844,7 +844,7 @@ const char *strength_row_label(const app *a, int sys)
  * a fact rather than a choice: it names the core.
  *
  * A core that is not on the card is passed over when there is no choice on
- * record: a card without flycast27 plays its Dreamcast games on the
+ * record: a card without flycast2021 plays its Dreamcast games on the
  * standalone Flycast, if that is there, without anyone visiting a menu, and the row offers
  * both. A choice on record is kept even if its core has gone, so taking
  * the standalone Flycast off for a while does not lose it. A choice on record of a core
@@ -1282,13 +1282,14 @@ bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,
  * game starts on now, so it starts fresh instead of having Diatom refuse the
  * state without a word. The N64's: a game left on Mupen64Plus-Next, before
  * ParallelN64 was the default, or on whichever the Core row chose then. And
- * the Dreamcast's: a game left on the Flycast of 2021, before 1.1.3. */
+ * the Dreamcast's: a game left on Flycast 2.7, which a test image before
+ * 1.1.3-rc.1 had. */
 bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 {
 	char who[96];
 
 	if (cst_replaced_core(st, s->core)) {
-		fprintf(stderr, "corestate: %s: its auto state was left by the core before %s: "
+		fprintf(stderr, "corestate: %s: its auto state was left by another core than %s: "
 		        "starting it fresh\n", romfile, s->core);
 		return true;
 	}

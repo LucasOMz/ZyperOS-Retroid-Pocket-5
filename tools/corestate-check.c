@@ -103,7 +103,7 @@ int main(void)
 	CHECK(cst_other_core("arqN64", "parallel_n64", N64) && cst_other_core("ParaLLEl N64", "arq_n64", N64) &&
 	      !cst_other_core("arqN64", "arq_n64", N64),
 	      "a game left on arqN64, started on ParallelN64, and the other way: fresh; on its own: a resume");
-	CHECK(!cst_library("flycast27") && !cst_library(NULL), "a core not listed has none");
+	CHECK(!cst_library("flycast2021") && !cst_library(NULL), "a core not listed has none");
 	/* The Game Boy shelves' two (1.0.7) */
 	CHECK(!strcmp(cst_library("mgba"), "mGBA") && !strcmp(cst_library("gambatte"), "Gambatte"),
 	      "mGBA and Gambatte by their own names");
@@ -168,15 +168,16 @@ int main(void)
 		CHECK(n >= 5, "config/systems.cfg read: the GB, GBC, SNES, N64 and GBA shelves have two cores");
 	}
 
-	/* The Dreamcast's core until 1.1.3 has the name of the one after it */
+	/* The Dreamcast's core of the test images before 1.1.3-rc.1 has the name
+	 * of the one that runs */
 	snprintf(p, sizeof p, "%s/flycast.state", D);
-	state_of(p, "DIATOMST", 2, "Flycast", "0.1603814c");
-	CHECK(cst_replaced_core(p, "flycast27"), "left on the Flycast of 2021, started on Flycast 2.7: fresh");
-	CHECK(!cst_replaced_core(p, "mgba") && !cst_replaced_core(p, NULL), "on another core: not by this rule");
 	state_of(p, "DIATOMST", 2, "Flycast", "v2.7");
-	CHECK(!cst_replaced_core(p, "flycast27"), "left on Flycast 2.7: a resume");
+	CHECK(cst_replaced_core(p, "flycast2021"), "left on Flycast 2.7, started on the Flycast of 2021: fresh");
+	CHECK(!cst_replaced_core(p, "mgba") && !cst_replaced_core(p, NULL), "on another core: not by this rule");
+	state_of(p, "DIATOMST", 2, "Flycast", "0.1603814c");
+	CHECK(!cst_replaced_core(p, "flycast2021"), "left on the Flycast of 2021, 1.1.2's too: a resume");
 	snprintf(p, sizeof p, "%s/none.state", D);
-	CHECK(!cst_replaced_core(p, "flycast27") && !cst_replaced_core(NULL, "flycast27"), "no state: nothing to say");
+	CHECK(!cst_replaced_core(p, "flycast2021") && !cst_replaced_core(NULL, "flycast2021"), "no state: nothing to say");
 
 	snprintf(p, sizeof p, "%s/mupen.state", D);
 	state(p, "DIATOMST", 1, "Mupen64Plus-Next");

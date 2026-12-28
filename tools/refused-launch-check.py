@@ -49,7 +49,7 @@ GAMES = {'NDS': ('Nintendo DS', 'Mario Kart DS (USA).nds'),
          'MSX2': ('MSX2', 'Aleste (Japan).rom')}
 ASKED = 'before its first frame with'        # the question about the core's settings
 SAID = 'launch: said of '                    # a word with no reason in it
-NAMED = 'flycast27 refused the game, and there is no Bios/dc/awbios.zip\n'
+NAMED = 'flycast2021 refused the game, and there is no Bios/dc/awbios.zip\n'
 fails = []
 
 
