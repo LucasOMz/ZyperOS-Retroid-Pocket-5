@@ -98,6 +98,7 @@ def main():
         run('asks', 'small-front', same)
         for kept, dist in ((8, 28), (2, 32), (24, 12), (20, 20), (0, 60), (24, 100)):
             run(f'apart{kept},{dist}', 'large-front', r'settled, (2[2-9]|[3-9]\d|1\d\d) blocks before each, short 0', lambda r: len(ASKED) <= 12)
+        run('jumps', 'large-front', r'each came, the longest after [012]\.\d+ s', lambda r: len(ASKED) <= 60)
         run('stop', 'large-front', r'ended after 0\.\d+ s', rate=400_000)
         run('close', 'large-front', r'ended after [012]\.\d+ s', rate=400_000)
         run('refused', 'small-front', r'ended, state 3, after 0\.\d+ s', no=404)

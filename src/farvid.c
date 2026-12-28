@@ -127,7 +127,10 @@ static int ahead_of(const far_head *h)
 }
 
 /* What is to come next: what a reader waits for, else what the nearest to its
- * end will want; -1 for nothing now. `on` is where the request under way goes
+ * end will want; -1 for nothing now. One that only stands at a block that is
+ * not here (it paused, and the video jumped) is after one that waits: the
+ * request for its block is let go for that one (elsewhere), and was asked for
+ * again and again. `on` is where the request under way goes
  * on, -1 for none: another costs a new one, so two readers that are apart take
  * turns of many blocks. */
 static int64_t next_block(far_video *v, int64_t on)
@@ -147,7 +150,9 @@ static int64_t next_block(far_video *v, int64_t on)
 		if (on >= b && on < b + ahead && on - b < mine) mine = on - b;
 		m = missing(h, b, b + ahead < all ? b + ahead : all);
 		if (m < 0) continue;
-		if (m - b < gap) { gap = m - b; best = m; }
+		m -= b;
+		if (!m && FAR_GET(h->reader[i].waits)) m = -1;
+		if (m < gap) { gap = m; best = m < 0 ? b : b + m; }
 	}
 	return mine != INT64_MAX && (gap >= NEAR || mine <= FED) ? on : best;
 }

@@ -181,6 +181,47 @@ int main(int argc, char **argv)
 			if (n < least) least = n;
 		}
 		printf("%s, %d blocks before each, short %d\n", was == farvid_came() ? "settled" : "goes on", least, farvid_short(30, true));
+	} else if (!strcmp(mode, "jumps")) {
+		/* A paused video that jumps: one reader stands at a block that is
+		 * not here and asks for nothing, and the other waits for one near
+		 * it. What it waits for comes, the window full or not: forward,
+		 * near the end, back, a little on, and twice at once */
+		const int fd = open(FAR_PATH, O_RDWR);
+		far_head *h = mmap(NULL, FAR_HEAD, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		int64_t all, to[7];
+		double most = 0;
+
+		if (h == MAP_FAILED) return 1;
+		FAR_SET(h->reader[0].live, (uint32_t)FAR_READING);
+		FAR_SET(h->reader[1].live, (uint32_t)FAR_READING);
+		for (t = now(); far_slot(h, 90) < 0 && now() - t < 20;) usleep(1000);
+		all = (int64_t)(FAR_GET(h->size) / FAR_BLOCK);
+		to[0] = 150, to[1] = all - 3, to[2] = 0, to[3] = 100, to[4] = 20, to[5] = 170, to[6] = 60;
+		for (int i = 0; i < 14; i++) {
+			const int64_t b = to[i / 2];
+			const int waits = i % 2;     /* the first place or the second: neither is before the other */
+
+			for (int k = 0; k < FAR_SLOTS; k++) {
+				/* As after minutes elsewhere: nothing is here of where it goes */
+				const uint64_t at = FAR_GET(h->tag[k]);
+
+				if (at && at >= (uint64_t)b && at <= (uint64_t)b + 4) FAR_SET(h->tag[k], (uint64_t)0);
+			}
+			if (i > 9) {
+				FAR_SET(h->reader[waits].at, (uint64_t)120 * FAR_BLOCK);      /* the first of two jumps, given up */
+				FAR_SET(h->reader[waits].waits, 1u);
+				usleep(30000);
+			}
+			FAR_SET(h->reader[!waits].at, (uint64_t)b * FAR_BLOCK);
+			FAR_SET(h->reader[waits].at, (uint64_t)(b + 1) * FAR_BLOCK);
+			FAR_SET(h->reader[waits].waits, 1u);
+			for (t = now(); far_slot(h, (uint64_t)b + 1) < 0 && now() - t < 5;) usleep(1000);
+			FAR_SET(h->reader[waits].waits, 0u);
+			if (far_slot(h, (uint64_t)b + 1) < 0) { printf("nothing came for %s that waits at block %lld of %lld\n", waits ? "the second reader" : "the first", (long long)b + 1, (long long)all); return 1; }
+			if (now() - t > most) most = now() - t;
+			usleep(i % 4 ? 0 : 300000);   /* some with the window full, some at once */
+		}
+		printf("each came, the longest after %.2f s\n", most);
 	} else if (!strcmp(mode, "short")) {
 		/* A reader that plays: held while little is here, and let go */
 		job j = { path, AVMEDIA_TYPE_VIDEO, 0, 0, 0, 0, 0, 0 };
