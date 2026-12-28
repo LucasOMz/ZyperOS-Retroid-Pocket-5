@@ -77,7 +77,7 @@ describe("the report that carries the ticket", () => {
     const page = await (await call("/board/r?h=pixel2&v=1.1.1", {})).headers.get("location");
     const html = await (await call(page)).text();
     expect(html).not.toContain("Your logs come with it");
-    expect(html).toContain("add <code>zyperos-logs.tar.gz</code> once you have sent this");
+    expect(html).toContain("add <code>zyperos-logs.tar.gz</code> below");
   });
 });
 

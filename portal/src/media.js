@@ -286,6 +286,8 @@ const DTB = /\.dtbo?$/i;
 const TEXT = /\.(txt|log)$/i;
 // What a file picker offers for logs
 export const LOG_ACCEPT = ".gz,.tgz,.zip,.txt,.log,.dtb,.dtbo,application/gzip,application/zip,text/plain";
+// And where pictures and a video go too: a comment, a new post
+export const PICK_ACCEPT = `image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,${LOG_ACCEPT}`;
 const LOG_NAME = /\.(zip|t?gz|txt|log|dtbo?)$/i;
 // U-Boot and some tools fill a log's last block with zero bytes: they are not
 // of the log, and are not kept

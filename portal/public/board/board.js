@@ -188,12 +188,12 @@
     const kind = form.elements.kind.value;
     const sel = n => form.elements[n];
     const val = n => (sel(n) ? sel(n).value : "");
-    const fields = () => ({ title: val("title"), body: val("body"), handheld: val("handheld"), handheld_other: val("handheld_other"), board: val("board"), found_on: val("found_on") });
+    const fields = () => ({ title: val("title"), body: val("body"), handheld: val("handheld"), handheld_other: val("handheld_other"), board: val("board"), found_on: val("found_on"), installed: val("installed") });
     const kept = ZB.loadDraft(store, kind);
     if (kept && !sel("title").value && !sel("body").value) {
       sel("title").value = kept.title || ""; sel("body").value = kept.body || "";
       if (sel("handheld_other")) sel("handheld_other").value = kept.handheld_other || "";
-      for (const n of ["handheld", "found_on", "board"]) if (sel(n) && kept[n] && [...sel(n).options].some(o => o.value === kept[n])) sel(n).value = kept[n];
+      for (const n of ["handheld", "found_on", "board", "installed"]) if (sel(n) && kept[n] && [...sel(n).options].some(o => o.value === kept[n])) sel(n).value = kept[n];
     }
     form.addEventListener("input", () => ZB.saveDraft(store, kind, fields()));
     form.addEventListener("change", () => ZB.saveDraft(store, kind, fields()));
@@ -787,30 +787,33 @@
     }
   }
 
-  // The comment box: each chosen picture as a thumbnail you can take off,
-  // the video made smaller first. The file input itself holds what is kept,
-  // so the form sends it; a second choice adds to the first.
-  const pics = document.getElementById("cpics");
-  const thumbs = document.querySelector("[data-thumbs]"), pcount = document.querySelector("[data-pcount]");
-  if (pics && thumbs && pcount && typeof DataTransfer === "function") {
-    const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]"), fnote = form.querySelector("[data-fnote]");
+  // The files of a comment or a new post: each chosen picture as a thumbnail
+  // you can take off, a log by its name, the video made smaller first. The file
+  // input itself holds what is kept; a second choice adds to the first.
+  // names: a picture and a video by their names too, one to a row.
+  function picker(pics, oneVideo, names) {
+    const form = pics && pics.form, thumbs = form && form.querySelector("[data-thumbs]"), pcount = form && form.querySelector("[data-pcount]");
+    if (!thumbs || !pcount || typeof DataTransfer !== "function") return;
+    const cancelBtn = form.querySelector("[data-vcancel]"), fnote = form.querySelector("[data-fnote]");
     const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
     let urls = [], kept = [], note = "", busy = false;
     const set = list => { kept = list; const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
     // Each thumbnail is made of nodes, so a file's name is only ever text
     const part = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
     const off = (i, label) => { const b = part("button", "x", "\u00d7"); b.type = "button"; b.dataset.drop = i; b.setAttribute("aria-label", label); return b; };
+    // A thumbnail, with its file's name and size beside it on a new post
+    const shown = (cls, f, el, x) => names ? part("span", "logf", part("span", cls, el), part("span", "", `${f.name} · ${kb(f.size)}`), x) : part("span", cls, el, x);
     const draw = () => {
       urls.forEach(u => u && URL.revokeObjectURL(u));
       urls = kept.map(f => ZB.isLogFile(f) ? "" : URL.createObjectURL(f));
       thumbs.hidden = !kept.length;
       thumbs.replaceChildren(...kept.map((f, i) => {
         if (ZB.isLogFile(f)) return part("span", "logf", part("span", "", `${f.name} · ${kb(f.size)}`), off(i, T("Take {file} off", { file: f.name })));
-        if (!ZB.isVideoFile(f)) return part("span", "thumb", Object.assign(new Image(), { src: urls[i], alt: T("Picture {n}", { n: i + 1 }) }), off(i, T("Take picture {n} off", { n: i + 1 })));
+        if (!ZB.isVideoFile(f)) return shown("thumb", f, Object.assign(new Image(), { src: urls[i], alt: T("Picture {n}", { n: i + 1 }) }), off(i, T("Take picture {n} off", { n: i + 1 })));
         const vid = document.createElement("video");
         vid.muted = true; vid.preload = "metadata"; vid.src = urls[i];
         vid.setAttribute("aria-label", T("Your video"));
-        return part("span", "thumb vid", vid, off(i, T("Take the video off")));
+        return shown("thumb vid", f, vid, off(i, T("Take the video off")));
       }));
       const v = kept.filter(ZB.isVideoFile).length, l = kept.filter(ZB.isLogFile).length;
       pcount.textContent = [ZB.picCount(kept.length - v - l, v, l), note].filter(Boolean).join(". ");
@@ -819,9 +822,9 @@
       const all = [...pics.files], bad = all.find(ZB.whyNot), chosen = all.filter(f => !ZB.whyNot(f));
       if (fnote) { fnote.hidden = !bad; fnote.textContent = bad ? T("{file}: {why}", { file: bad.name, why: ZB.whyNot(bad) }) : ""; }
       const vids = chosen.filter(ZB.isVideoFile), shots = chosen.filter(f => !ZB.isVideoFile(f));
-      // One video a comment, and one being made smaller at a time
+      // One video, and one being made smaller at a time
       const hasVideo = busy || kept.some(ZB.isVideoFile);
-      note = vids.length && (hasVideo || vids.length > 1) ? T("A comment can have 1 video.") : "";
+      note = vids.length && (hasVideo || vids.length > 1) ? oneVideo : "";
       set(ZB.keepPics([...kept, ...shots], -1));
       if (busy) { pcount.textContent = T("Making the video smaller…"); return; }
       if (!vids.length || hasVideo || !cancelBtn) return;
@@ -832,6 +835,86 @@
       set(ZB.keepPics(r.file ? [...kept, r.file] : kept, -1));
     });
     thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { note = ""; if (fnote) fnote.hidden = true; set(ZB.keepPics(kept, Number(b.dataset.drop))); } });
+  }
+  picker(document.getElementById("cpics"), T("A comment can have 1 video."));
+
+  // A new post with files: the post goes first, then each file to the item it
+  // made, as the item's own page sends it. Until all is there this page stays,
+  // with the files: a refusal, "Is it one of these?" and a lost sign-in are
+  // answered here. What the item did not take is said by name.
+  const filesBox = document.querySelector("form[data-draft] [data-files]"), npics = document.getElementById("npics");
+  if (filesBox && typeof DataTransfer === "function") {
+    const post = filesBox.closest("form"), main = post.closest("main"), line = post.querySelector("[data-sending]"), err = document.createElement("p");
+    filesBox.hidden = false;
+    post.querySelector("[data-nofiles]").hidden = true;
+    picker(npics, T("A request can have 1 video."), true);
+    err.className = "err"; err.setAttribute("role", "alert");
+    const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
+    const parse = async r => new DOMParser().parseFromString(await r.text(), "text/html");
+    const send = async (data, near) => {
+      const buttons = [...main.querySelectorAll("button")].filter(b => !b.disabled), files = [...npics.files];
+      const wait = near === post ? line : el("p", "hint");
+      const stop = (...why) => { wait.hidden = true; err.replaceChildren(...why); near.after(err); if (near === post) line.before(err); err.scrollIntoView({ block: "center" }); };
+      if (near !== post) near.after(wait);
+      wait.hidden = false; wait.textContent = T("Sending…");
+      err.remove();
+      buttons.forEach(b => { b.disabled = true; });
+      try {
+        const r = await fetch("/board/new", { method: "POST", body: data, headers: { "x-zb-async": "1" } });
+        if (!(r.headers.get("content-type") || "").includes("json")) {
+          const doc = await parse(r), said = doc.querySelector("p.err") || doc.querySelector("main .sub") || doc.querySelector("main h1");
+          if (doc.querySelector(".simc")) return similar(doc);
+          return stop(said ? said.textContent : T("That did not arrive. Try again."));
+        }
+        // Where it would go: the post, the one it joined with its own number, or the sign-in
+        const { to } = await r.json(), at = new URL(to, location.href);
+        const id = at.searchParams.get("joined") || (at.pathname.match(/^\/board\/(\d+)$/) || [])[1];
+        if (!id) {
+          const a = el("a", "", T("Sign in"));
+          a.href = "/board/signin"; a.target = "_blank"; a.rel = "noopener";
+          return stop(T("You are signed out. Sign in in another tab, then press Send again here."), " ", a);
+        }
+        const bad = [];
+        let hid = false;
+        for (const [i, f] of files.entries()) {
+          wait.textContent = T("Sending file {i} of {total}…", { i: i + 1, total: files.length });
+          const one = new FormData();
+          one.append("file", f);
+          let why = "";
+          try {
+            const a = await fetch(`/board/${id}/${ZB.isLogFile(f) ? "logs" : "media"}`, { method: "POST", body: one, headers: { "x-zb-async": "1" } });
+            // Kept: the answer has the step's word; with none, as when the sign-in ended, it is not there
+            if ((a.headers.get("content-type") || "").includes("json")) {
+              const { ok } = await a.json();
+              hid = hid || ok === "logs-hidden";
+              if (!ok) why = T("That did not arrive. Try again.");
+            }
+            else { const h = (await parse(a)).querySelector("main h1"); why = h ? h.textContent : T("That did not arrive. Try again."); }
+          } catch { why = T("That did not arrive. Try again."); }
+          if (why) bad.push([f.name, why]);
+        }
+        // The item's page says that a log's passwords were hidden, as after its own form
+        if (hid) document.cookie = "zb_ok=logs-hidden; Path=/board; Max-Age=600; Secure; SameSite=Lax";
+        if (!bad.length) { location.href = to; return; }
+        const go = el("a", "btn pri", T("Open your post"));
+        go.href = to;
+        main.replaceChildren(el("h1", "", T("Your post is sent")), el("p", "sub", T("These files were not added. You can add them on its page.")),
+          el("ul", "notadded", ...bad.map(([name, why]) => el("li", "", el("b", "", name), " ", why))), el("p", "", go));
+        scrollTo(0, 0);
+      } catch { stop(T("That did not arrive. Try again.")); }
+      finally { buttons.forEach(b => { b.disabled = false; }); }
+    };
+    // "Is it one of these?" in this page's place, its answers sent from here
+    const similar = doc => {
+      const was = [...main.childNodes];
+      line.hidden = true;
+      main.replaceChildren(...doc.querySelector("main").childNodes);
+      main.querySelectorAll('form[action="/board/new"]').forEach(f => f.addEventListener("submit", e => { e.preventDefault(); send(new FormData(f), f); }));
+      const back = main.querySelector("a.back");
+      if (back) back.addEventListener("click", e => { e.preventDefault(); main.replaceChildren(...was); scrollTo(0, 0); });
+      scrollTo(0, 0);
+    };
+    post.addEventListener("submit", e => { if (npics && npics.files.length) { e.preventDefault(); send(new FormData(post), post); } });
   }
 
   // The Control Room (src/pages/control-room.js): a station opens beside the
