@@ -1004,9 +1004,11 @@ there "$PICS/app-aa/icon.png" && there "$PICS/app-bb/icon.png" && there "$PICS/a
 	ok "three apps in one run: every icon is in place while no picture has come" ||
 	bad "three apps in one run: an icon waits for the pictures: $(cd "$PICS" && echo app-*/*)"
 asks 7
-expect "  ...the first app's pictures are asked for next, four files at once at the most" \
-	"$(grep -c . "$REQ"):$(sed 1,3d "$REQ" | cut -d' ' -f2 | sort | tr '\n' ' ')" "7:/art/aa-1.png /art/aa-2.png /art/bb-1.png /art/bb-2.png "
-expect "  ...after the icons of all three" "$(sed -n 1,3p "$REQ" | cut -d' ' -f2 | sort | tr '\n' ' ')" "/art/aa-icon.png /art/bb-icon.png /art/cc-icon.png "
+# Four connections beside each other: which of them the catalog writes down
+# first is chance, so what was asked is held without its order. That the icons
+# go first is held above: four pictures that are held back would take every place
+expect "  ...the first apps' pictures are asked for next, four files at once at the most" \
+	"$(grep -c . "$REQ"):$(cut -d' ' -f2 "$REQ" | sort | tr '\n' ' ')" "7:/art/aa-1.png /art/aa-2.png /art/aa-icon.png /art/bb-1.png /art/bb-2.png /art/bb-icon.png /art/cc-icon.png "
 expect "  ...and the status counts each as it comes" "$(state):$(field files):$(field id)" "fetching:3 9:app-aa"
 rm "$T/cut.hold/aa-2.png"
 there "$PICS/app-aa/2.png" && [ ! -e "$PICS/app-aa/1.png" ] && ok "a picture that came is in place, and one that is slow holds up no other" ||

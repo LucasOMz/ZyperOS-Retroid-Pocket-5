@@ -519,6 +519,16 @@ static void by_itself(void)
 	check(stm_auto_due(&a, true, false, a.started + 301) && !a.due, "and goes once 5 minutes are past");
 	a.due = true;
 	check(!stm_auto_due(&a, true, true, a.started + 100000), "never over a phone's mobile data");
+	{
+		stm_auto o = { .started = 5000, .reached = 5000 };
+
+		o.started = 900000;
+		check(stm_auto_ended(&o, true) == 5000, "a look that found no network: the one before it is kept");
+		o.started = 900400;
+		check(stm_auto_ended(&o, true) == 5000, "a second one after it: still the last that found one");
+		o.started = 900800;
+		check(stm_auto_ended(&o, false) == 900800, "a look that found the network is kept");
+	}
 
 	/* A look that had no network, by the network and never by the clock */
 	stm_again_start(&g, 7);
