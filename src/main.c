@@ -9419,6 +9419,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--collect-delete")) shot_collect_delete = 1;
 		else if (!strcmp(argv[i], "--collect-said") && i + 1 < argc) shot_collect_said = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
+		else if (!strcmp(argv[i], "--shot-still") && i + 1 < argc) shot_still = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
 		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
 		else if (!strcmp(argv[i], "--game-stopped")) shot_zip_said = 3;

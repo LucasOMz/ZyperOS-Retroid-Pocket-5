@@ -277,6 +277,9 @@ int ui_fill_lines(TTF_Font *f, const char *text, int maxw, int cap,
  * box). Called wherever a face the main thread measures with is closed: a new
  * face opened at the same address must not be answered for the old one. */
 void ui_text_memo_clear(void);
+/* Counts up each time they are forgotten: for words laid out and kept
+ * somewhere else, which are laid out afresh when it is another number */
+unsigned ui_text_memo_age(void);
 
 /* A new frame starts: the rects and lines the host's overflow check kept of
  * the last are forgotten (src/ui.c, "the box a string must stay inside") */

@@ -395,11 +395,10 @@ static inline void hotfit_column_of(const codepage_part *q, int n, int room, int
 	}
 }
 
-/* A panel's column that is too full: its first name and value stand on one
+/* A panel's column `c` that is too full: its first name and value stand on one
  * line, as a row, where that is what makes it whole */
-static inline void hotfit_close_up(codepage_part *q, int n, int room, int tall, const hotfit_face *f, hotfit_column *c)
+static inline void hotfit_close_up(codepage_part *q, int n, const hotfit_column *c)
 {
-	hotfit_column_of(q, n, room, tall, f, c);
 	if (n > 0 && !c->whole && q[0].kind == CODEPAGE_NAME) q[0].kind = CODEPAGE_ROW;
 }
 

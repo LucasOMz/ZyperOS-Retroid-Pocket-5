@@ -282,8 +282,11 @@ static unsigned   memo_clock;
 static SDL_threadID memo_thread;
 static bool       memo_thread_set;
 
+static unsigned memo_age;
+
 static void memo_clear(void)
 {
+	memo_age++;
 	memset(memo, 0, sizeof memo);
 }
 
@@ -2711,6 +2714,11 @@ int ui_fill_lines(TTF_Font *f, const char *text, int maxw, int cap,
 void ui_text_memo_clear(void)
 {
 	memo_clear();
+}
+
+unsigned ui_text_memo_age(void)
+{
+	return memo_age;
 }
 
 /* The glow texture stretched over `rect` times `spread`, in `rgb`, by `mode`.
