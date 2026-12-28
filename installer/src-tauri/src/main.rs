@@ -4916,15 +4916,22 @@ async fn eject_card(card: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || device::eject(&card)).await.map_err(|e| e.to_string())?
 }
 
-/// Stops the job at the next chunk; a compressing paused wakes to stop.
-#[tauri::command]
-fn cancel(running: State<Running>, prefetched: State<prefetch::Prefetch>) {
+/// Stops the job at the next chunk; a compressing paused wakes to stop, and
+/// on Linux the helper that writes the card as root hears it too.
+fn stop_job(running: &Running) {
     if let Some(c) = running.0.lock().unwrap().as_ref() {
         // Under the pause's lock, so a pause about to wait sees it
         let _held = PAUSED.lock().unwrap();
         c.store(true, Ordering::Relaxed);
         RESUME.notify_all();
     }
+    install::stop_helper();
+}
+
+/// The page's Stop and Cancel
+#[tauri::command]
+fn cancel(running: State<Running>, prefetched: State<prefetch::Prefetch>) {
+    stop_job(&running);
     // a write waiting for the download begun while the player chose
     prefetched.wake();
     prefetch::PORTMASTER.wake();
@@ -5024,7 +5031,6 @@ fn pause_point(cancel: &AtomicBool) {
     while *paused && !cancel.load(Ordering::Relaxed) {
         paused = RESUME.wait(paused).unwrap();
     }
-    install::stop_helper();
 }
 
 fn main() {

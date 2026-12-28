@@ -1011,13 +1011,21 @@ mod tests {
             let closed = crate::closed::Fetched::default();
             run_helper("/dev/sdc", Action::Fresh, Path::new("/tmp/ZyperOS.img.xz"), 64, "", &closed, None, None, None, &[], false, progress, cancel)
         }
-        // Cancel while it writes: its stdin was kept, and closing it stops it
+        // Cancel while it writes: its stdin was kept, and closing it stops it.
+        // The write's pause point, asked at every line of progress, closes
+        // nothing: 1.1.3-rc.1 did there, and every write on Linux stopped at
+        // its first line
         let mut lines = 0;
-        let result = run(&AtomicBool::new(false), &mut |p| {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let running = crate::Running(std::sync::Mutex::new(Some(stop.clone())));
+        let result = run(&stop, &mut |p| {
             assert!(matches!(p, Progress::Writing { done: 1, total: 4 }));
             assert!(HELPER_STDIN.lock().unwrap().is_some(), "the helper's stdin was not kept for Cancel");
+            crate::pause_point(&stop);
+            assert!(HELPER_STDIN.lock().unwrap().is_some(), "a line of progress stopped the helper");
             lines += 1;
-            stop_helper();
+            crate::stop_job(&running);
+            assert!(stop.load(Ordering::Relaxed), "Cancel did not reach the job");
         });
         assert_eq!((result, lines), (Err("cancelled".to_string()), 1));
         let asked = std::fs::read_to_string(dir.join("asked")).unwrap();
