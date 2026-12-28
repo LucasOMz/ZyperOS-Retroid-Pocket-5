@@ -24,12 +24,16 @@ MESA3D_PX2_PROVIDES = libgbm $(if $(BR2_PACKAGE_LIBGLVND),,libegl libgles)
 MESA3D_PX2_DEPENDENCIES = \
 	host-bison \
 	host-flex \
-	host-mesa3d-px2 \
+	$(if $(BR2_PACKAGE_MESA3D_PX2_FREEDRENO),,host-mesa3d-px2) \
 	host-python-mako \
 	host-python-pyyaml \
 	expat \
 	libdrm \
 	zlib
+
+# Freedreno instead of Panfrost where the image asks for it (Config.in), with
+# Turnip where it asks for that: the Retroid Pocket 5's Adreno 650.
+MESA3D_PX2_GPU = $(if $(BR2_PACKAGE_MESA3D_PX2_FREEDRENO),freedreno,panfrost)
 
 # Panfrost only (kmsro, which pairs it with the Rockchip display, comes with
 # it), and llvmpipe beside it in QEMU's image (Config.in); PanVK, Mesa's
@@ -48,8 +52,8 @@ MESA3D_PX2_DEPENDENCIES = \
 # it, and so does the Brick's PowerVR one (package/pvr-ge8300).
 MESA3D_PX2_CONF_OPTS = \
 	-Dplatforms= \
-	-Dgallium-drivers=panfrost$(if $(BR2_PACKAGE_MESA3D_PX2_LLVMPIPE),$(comma)llvmpipe) \
-	-Dvulkan-drivers=$(if $(BR2_PACKAGE_MESA3D_PX2_PANVK),panfrost) \
+	-Dgallium-drivers=$(MESA3D_PX2_GPU)$(if $(BR2_PACKAGE_MESA3D_PX2_LLVMPIPE),$(comma)llvmpipe) \
+	-Dvulkan-drivers=$(if $(BR2_PACKAGE_MESA3D_PX2_PANVK)$(BR2_PACKAGE_MESA3D_PX2_TURNIP),$(MESA3D_PX2_GPU)) \
 	-Degl=enabled \
 	-Dgbm=enabled \
 	-Dgles1=enabled \
@@ -68,8 +72,7 @@ MESA3D_PX2_CONF_OPTS = \
 	-Dgallium-va=disabled \
 	-Dgallium-rusticl=false \
 	-Dmicrosoft-clc=disabled \
-	-Dmesa-clc=system \
-	-Dprecomp-compiler=system \
+	$(if $(BR2_PACKAGE_MESA3D_PX2_FREEDRENO),,-Dmesa-clc=system -Dprecomp-compiler=system) \
 	-Dspirv-tools=disabled \
 	-Dperfetto=false \
 	-Dteflon=false \

@@ -55,6 +55,24 @@ config BR2_PACKAGE_MESA3D_PX2_LLVMPIPE
 	  frames a second on softpipe, which runs every shader one
 	  pixel at a time on one core (2026-11-05).
 
+config BR2_PACKAGE_MESA3D_PX2_FREEDRENO
+	bool "Freedreno in Panfrost's place, for Qualcomm's Adreno"
+	depends on !BR2_PACKAGE_MESA3D_PX2_PANVK
+	help
+	  Mesa's OpenGL driver for Qualcomm's Adreno GPUs, on the msm
+	  kernel driver, and no Panfrost. It has no GPU programs written
+	  in OpenCL C, so nothing is built for the build machine first
+	  (no host-mesa3d-px2, no LLVM and no clang there).
+
+config BR2_PACKAGE_MESA3D_PX2_TURNIP
+	bool "Turnip, Mesa's Vulkan for the Adreno"
+	depends on BR2_PACKAGE_MESA3D_PX2_FREEDRENO
+	select BR2_PACKAGE_VULKAN_LOADER
+	help
+	  Mesa's Vulkan driver for the same GPUs:
+	  libvulkan_freedreno.so and its ICD file, and the Vulkan
+	  loader that finds it.
+
 config BR2_PACKAGE_MESA3D_PX2_PANVK
 	bool "PanVK, Mesa's Vulkan for the Mali-G31"
 	select BR2_PACKAGE_VULKAN_LOADER
