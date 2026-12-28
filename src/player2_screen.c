@@ -547,7 +547,7 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 
 			p2_view_now(&v, q, can, false, false, cur);
 			p2_rows(&v, rows, &b, plat_usb_port()->cable_hint);
-			desk_note_focus(T(S_PLAYER2_ROW), cur, rows[P2R_CHOICE + cur].label);
+			desk_note_focus(T(S_PLAYER2_ROW), at, rows[P2R_CHOICE + at].label);
 		}
 #endif
 		plat_present();
