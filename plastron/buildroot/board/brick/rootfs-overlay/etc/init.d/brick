@@ -33,6 +33,50 @@ dram_values() {
 	echo "$(printf %d "0x$(cell "$1/dram_clk")") MHz, dram_tpr11 0x$(cell "$1/dram_tpr11"), dram_tpr12 0x$(cell "$1/dram_tpr12")"
 }
 
+# U-Boot's own times, which it leaves in the kernel's device tree
+# (CONFIG_BOOTSTAGE_FDT): each record's name and its time from reset, in
+# microseconds on the timer that counts from power-on, as "uboot <name>
+# <seconds>" lines; nothing when it left none. board_init_f is where U-Boot
+# starts, so SPL, the DRAM's set up and any scan of it, is what comes before.
+# The Smart Pro S's script has this one too
+bootstage() {
+	d=${1:-/proc/device-tree/bootstage}
+	[ -d "$d" ] || return 0
+	for r in "$d"/*; do
+		[ -r "$r/name" ] && [ -r "$r/mark" ] || continue
+		# One big-endian cell: its four bytes, in order, as one number
+		hex=$(od -An -tx1 "$r/mark" 2> /dev/null | tr -d ' \n')
+		[ -n "$hex" ] || continue
+		us=$((0x$hex))
+		printf 'uboot %s %d.%06d\n' "$(tr -d '\0' < "$r/name")" $((us / 1000000)) $((us % 1000000))
+	done
+}
+
+# The Smart Pro's saved DX delays (board/smartpro/u-boot/patches/0003): what
+# sector 8191 of the card holds, beside the values this start runs with
+# (dram_values's node) and the boot loader on the card, whose eGON checksum
+# the record carries. No record means this start scanned, as each one does
+# until a record is saved; the values of a record in use mean it was read, or
+# that this start scanned and saved it. Its arguments: the card, the node
+dram_record() {
+	word() { dd if="$1" bs=4 skip="$2" count=1 2> /dev/null | od -An -tx1 | awk '{ print $4 $3 $2 $1 }'; }
+	at=$((8191 * 128))
+	magic=$(word "$1" $at)
+	case $magic in
+	5844595a) ;;
+	00000000) echo "dram record: none, this start scanned"; return ;;
+	"") echo "dram record: the card did not read"; return ;;
+	*) echo "dram record: the sector is not a record ($magic)"; return ;;
+	esac
+	by="this boot loader"
+	[ "$(word "$1" $((at + 6)))" = "$(word "$1" $((131072 / 4 + 3)))" ] || by="another boot loader"
+	saved="dram_tpr11 0x$(word "$1" $((at + 9))), dram_tpr12 0x$(word "$1" $((at + 10)))"
+	case $(dram_values "$2") in
+	*"$saved") echo "dram record: $by's, in use" ;;
+	*) echo "dram record: $by's, not in use ($saved)" ;;
+	esac
+}
+
 # The Brick's closed files on the card, each the size its list says: the
 # PowerVR driver and the XR829 firmware, the player's own copy, which the
 # ZyperOS Installer puts in the boot partition's closed/ (and System Update,
@@ -201,6 +245,11 @@ start() {
 		echo 50000 > $O/sampling_rate
 		echo 80 > $O/up_threshold
 		mark "governor: ondemand"
+		# What the boot loader did, for the log pack: here, as nothing
+		# waits for it once ZyperOS has drawn. Only the Smart Pro's boot
+		# loader scans, and only it gives /dram's values
+		[ -n "$dram" ] && dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times
+		bootstage >> /tmp/boot-times
 	) &
 
 	# The GPU's own driver, then its display half (dc_sunxi), which waits
