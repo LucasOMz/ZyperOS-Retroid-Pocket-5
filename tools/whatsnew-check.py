@@ -112,7 +112,6 @@ ROWS = {
     "shows": (None, ["Shows and films in MP4"], None),
     "album": (None, ["Album"], None),
     "psp": ("psp_has", ["PSP on Vulkan"], coreopt("coreopt.PSP.ppsspp_backend", "vulkan")),
-    "dreamcast": (None, ["GPU consoles (N64, Dreamcast, PSP, Saturn)"], None),
     "cover": (None, ["A screenshot as a game's cover"], None),
     "pads": ("usb_has", ["USB pads and keyboards"], field("pads", "true")),
     "phonenet": ("usb_has", ["A phone's internet over USB"], field("pads", "true")),
@@ -142,7 +141,7 @@ def table(root, more):
 
 # What lives in a game or in a list, so that A has nowhere to go; and what has
 # no row of MENU by its own name: the rows that A goes to
-INSIDE = ("psp", "player2", "dreamcast", "cover", "pads")
+INSIDE = ("psp", "player2", "cover", "pads")
 UNDER = {"phonenet": ("PM_USB", "PM_WIFI")}
 
 
@@ -172,8 +171,6 @@ SAYS = {
                 ("Meshnet", "src/meshsvc.c", r"&meshsvc_meshnet\b")],
     "shows": [("Series by season", "src/*.c", r"\bS_MP4_VID_SHOWS\b"),
               ("Open MP4 on the home", "src/panel.h", r"\bmp4_open\(")],
-    "dreamcast": [("newer emulator", "src/corestate.c", r'"flycast27"'),
-                  ("save states do not open", "src/corestate.c", r'"0\.1603814c"')],
     "cover": [("screenshots as a game's cover", "src/*.c", r"\bS_MEDIA_SHOTS_ROW\b")],
     "pads": [("controller or a keyboard", "src/usbport.c", r"\busb_port\.pads\b")],
     "phonenet": [("Android", "src/phonelink.c", r'"rndis_host"')],

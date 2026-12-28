@@ -94,11 +94,11 @@ const char *cst_library(const char *core)
 	return NULL;
 }
 
-/* The Dreamcast's, NAOMI's and Atomiswave's core until 1.1.3, the Flycast of
- * 2021 (metallic77/flycast 603814c), names itself as Flycast 2.7 does; its
+/* The Dreamcast's, NAOMI's and Atomiswave's core on the test images before
+ * 1.1.3-rc.1, Flycast 2.7, names itself as the Flycast of 2021 does; its
  * library_version tells them apart */
 static const struct { const char *core, *library, *version; } REPLACED[] = {
-	{ "flycast27", "Flycast", "0.1603814c" },
+	{ "flycast2021", "Flycast", "v2.7" },
 };
 
 bool cst_replaced_core(const char *state_path, const char *running)

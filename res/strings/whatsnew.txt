@@ -184,20 +184,6 @@ vi = Mọi trò chơi trong một danh sách. Bật trong MENU > %s > %s.
 ko = 모든 게임을 한 목록에서 볼 수 있어요. MENU > %s > %s에서 켜세요.
 ru = Все игры на одной полке. Включить: MENU > %s > %s.
 
-[whatsnew.dreamcast_line]
-note = Under Dreamcast, the console: it runs on a newer emulator, which cannot open the save states an older ZyperOS left. The save inside the game, on the console's memory card, still works. At most three lines, beside its picture.
-en = A newer emulator. Older save states do not open in it: continue from your game's save.
-zh-Hans = 换用了新版模拟器，旧的即时存档无法打开。请从游戏内存档继续。
-es = Emulador nuevo: los estados antiguos no abren. Sigue desde la partida guardada del juego.
-pt-BR = Emulador mais novo. Save states antigos não abrem nele, então continue pelo save do jogo.
-fr = Nouvel émulateur : les anciens états ne s'ouvrent pas. Reprenez la sauvegarde du jeu.
-de = Neuer Emulator: Alte Speicherstände gehen nicht. Nutze den Spielstand im Spiel.
-ja = 新しいエミュレーターでは以前のステートセーブを開けません。ゲーム内のセーブから続けてください。
-it = Emulatore più nuovo: i vecchi stati salvati non si aprono. Continua dal salvataggio del gioco.
-vi = Trình giả lập mới không mở được điểm lưu cũ. Hãy chơi tiếp từ bản lưu trong trò chơi.
-ko = 새 에뮬레이터에서는 예전 상태 저장이 열리지 않아요. 게임 내 저장에서 이어 하세요.
-ru = Новый эмулятор: старые состояния не открываются. Продолжайте с сохранения в игре.
-
 [whatsnew.search_line]
 note = Under Search Games (sysmenu.search): %s is MENU's tab, Games (sysmenu.tab_games). At most three lines of 600 units, beside its picture.
 en = Results now have covers and details. In MENU > %s.

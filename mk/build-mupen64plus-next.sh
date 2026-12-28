@@ -28,11 +28,12 @@
 # and a game's round-toward-zero now and then (Super Mario 64, Mario Kart
 # 64). mk/core-stamp.sh stamps the core with the patch too.
 #
-# In mk/flycast2021.Dockerfile's image: Debian bullseye's GCC 10, libGLESv2 to link
+# In the image mk/build-flycast2021.sh builds the Dreamcast core in
+# (mk/flycast2021.Dockerfile): Debian bullseye's GCC 10, libGLESv2 to link
 # against and zlib, which is all this core needs too.
 #
 # The result is checked before it is installed: what it leaves on the heap
-# (mk/core-init-leak-check.sh), and, as build-flycast.sh does,
+# (mk/core-init-leak-check.sh), and, as build-flycast2021.sh does,
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's and
 # EGL's own.
 #

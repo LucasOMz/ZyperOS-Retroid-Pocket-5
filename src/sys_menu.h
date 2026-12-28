@@ -654,8 +654,8 @@ typedef struct {
 	/* The system menu */
 	const char *sys_name;
 	const char *sys_core;
-	/* The shelf lists more than one core (the Dreamcast: flycast27 and
-	 * the standalone Flycast), so its Core row is a choice rather than a
+	/* The shelf lists more than one core (the Dreamcast: flycast2021 and
+	 * the standalone Flycast 2.7), so its Core row is a choice rather than a
 	 * fact. */
 	bool        core_choice;
 	/* Game Language, under Core, on the Nintendo DS shelf (src/dslang.h):

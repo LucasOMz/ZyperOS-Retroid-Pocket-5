@@ -375,7 +375,6 @@ EXTRA = {
     "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
     "whatsnew-mp4-empty": ("demo", "PS1", ["--whatsnew", "mp4:empty"]),
     "whatsnew-shows": ("demo", "PS1", ["--whatsnew", "shows"]),
-    "whatsnew-dreamcast": ("demo", "PS1", ["--whatsnew", "dreamcast"]),
     "whatsnew-cover": ("demo", "PS1", ["--whatsnew", "cover"]),
     "whatsnew-pads": ("demo", "PS1", ["--whatsnew", "pads"]),
     "whatsnew-phonenet": ("demo", "PS1", ["--whatsnew", "phonenet"]),

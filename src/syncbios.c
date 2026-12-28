@@ -48,15 +48,6 @@ bool syncbios_conflict_of(const char *rel, char *out, size_t n)
 	return true;
 }
 
-bool syncbios_stays(const char *rel)
-{
-	size_t l = strlen(rel);
-
-	if (!strncasecmp(rel, "dc/vulkan_pipeline.", 19) && l >= 24) return !strcasecmp(rel + l - 5, "cache");
-	return ((!strncasecmp(rel, "dc/vmu_save_", 12) && l > 16) || (!strncasecmp(rel, "dc/dc_nvmem.", 12) && l >= 15)) &&
-	       !strcasecmp(rel + l - 4, ".bin");
-}
-
 /* Syncthing's own (at the root), and Sync's and Syncthing's temporary files
  * anywhere */
 static bool skipped(const char *name, int depth)
@@ -114,7 +105,6 @@ static void walk(const char *root, const char *sub, int depth, syncbios_file *ou
 
 		if (skipped(e->d_name, depth)) continue;
 		if (snprintf(rel, sizeof rel, "%s%s%s", sub, *sub ? "/" : "", e->d_name) >= (int)sizeof rel) continue;
-		if (syncbios_stays(rel)) continue;
 		snprintf(path, sizeof path, "%s/%s", root, rel);
 		if (lstat(path, &st) || S_ISLNK(st.st_mode)) continue;
 		if (S_ISDIR(st.st_mode)) {
@@ -187,9 +177,6 @@ size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nhe
 	PUT(SYNCFOLDERS_IGNORE_KEPT);
 	PUT(SYNCFOLDERS_IGNORE_PART);
 	PUT(SYNCFOLDERS_IGNORE_CHK);
-	PUT("(?i)/dc/vmu_save_*.bin");
-	PUT("(?i)/dc/dc_nvmem.*bin");
-	PUT("(?i)/dc/vulkan_pipeline.*cache");
 	if (nheld) PUT(HELD_MARK);
 	for (i = 0; i < nheld; i++) {
 		if (!one_line(held[i])) continue;

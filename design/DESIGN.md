@@ -12166,10 +12166,10 @@ fewer kinds of file than its shelf lists has a `takes` line in
 config/systems.cfg, the core's own list (a libretro core's
 valid_extensions, a program's loaders), as RetroArch's core info lists a
 core's supported extensions to pick a core for a file: the standalone
-Flycast opens no `.m3u`, which flycast27 does. A game whose kind the core
+Flycast opens no `.m3u`, which flycast2021 does. A game whose kind the core
 chosen for it does not open, the shelf's choice or its own (11.72), starts
 on the first of the shelf's cores that does, with nothing asked: an `.m3u`
-on a Dreamcast shelf set to Flycast starts on flycast27. Its details
+on a Dreamcast shelf set to Flycast starts on flycast2021. Its details
 page's Core row offers only the cores that open it, the shelf's ("...
 (Shelf's)") only where the shelf's core does; with one such core the row is
 a fact, that core's name. A zipped game's kind is the game inside, the
@@ -12530,7 +12530,7 @@ game)*. The same Reset two more ways, neither one asking a core:
   pick is added, changed or forgotten.
 
 Which picks are a core's: on a shelf with one core that has options (the
-Dreamcast's flycast27; the standalone Flycast is a program of its own and has none),
+Dreamcast's flycast2021; Flycast 2.7 is a program of its own and has none),
 every row of the system's (`coreopt.<TAG>.<key>`); on a shelf of two (11.62),
 the ones that core declared the last time Core Settings opened on it (kept
 as `coreopts.keys.<core>`, every option it declared, before
@@ -15837,9 +15837,6 @@ another device's list of the folder is in; then each is sent, or set aside
 for the shared one, by its size and its bytes (Syncthing's blocksHash). Sync
 scans the folder itself, its ignore lines right first, and looks at it
 again as the library is read, as a game ends and as a file comes in.
-The Dreamcast's memory card, every game's saves in one file, and its clock
-and language are in Bios/dc too and are no BIOS: Sync leaves them and their
-conflict copies where they are, and each handheld keeps its own.
 
 **A resume made with other BIOS files.** A DS game whose auto state was
 made with another BIOS than the one this card gives DSperate (its dumps,

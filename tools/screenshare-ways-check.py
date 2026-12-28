@@ -439,8 +439,10 @@ check(starts == [("shareview_screen.c", "browsers_start"), ("shareview_screen.c"
       "a share is started by browsers_start and tv_start alone (%s)" % ", ".join("%s, %s" % x for x in starts))
 where = body("shareview_screen.c", "where_page")
 check(-1 < at(where, "recording_first()") < at(where, "tv_start(a,"), "a place in the list asks after a recording before it starts a share")
-row = body("shareview_screen.c", "screenshare_row_open_over")
+row = body("shareview_screen.c", "row_open")
 check(-1 < at(row, "recording_first()") < at(row, "return screenshare_screen(a"), "and so does the row")
+for fn in ("screenshare_row_open_over", "screenshare_open_sheet"):
+    check(at(body("shareview_screen.c", fn), "return row_open(a, ") > -1, "which %s opens by the same way" % fn)
 page = body("shareview_screen.c", "screenshare_screen")
 check(-1 < at(page, "|| !recording_first())) {") < at(page, "at = CODE_STARTS;"), "and the page's own Share")
 

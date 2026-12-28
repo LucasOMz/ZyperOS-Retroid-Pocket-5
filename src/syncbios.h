@@ -47,14 +47,6 @@
  * copies, or takes the name when it is good and the file under the name is
  * not. The older copies keep the folder's paths (.stversions/dc/...).
  *
- * Three files in Bios/ are no BIOS: the Dreamcast's memory card, every game's
- * saves in one (dc/vmu_save_A1.bin and its three others, where the core
- * keeps it), the console's clock and language (dc/dc_nvmem.bin), and what
- * this handheld's Vulkan driver made of the core's shaders
- * (dc/vulkan_pipeline.cache), which no other GPU can use. Sync
- * leaves them alone: never sent, taken or set aside, nor a conflict copy of
- * one moved. Each handheld keeps its own.
- *
  * POSIX only, no SDL: tools/sync-check.c holds it on scratch folders. */
 
 #include <stdbool.h>
@@ -85,12 +77,9 @@ typedef struct {
 	bool conflict;          /* a Syncthing conflict copy ("x.sync-conflict-...bin") */
 } syncbios_file;
 
-/* A Dreamcast's memory card or its settings, or a conflict copy of one */
-bool syncbios_stays(const char *rel);
-
 /* The files in `root` (its folders too, four deep), not Syncthing's own
- * (.stfolder, .stversions, .stignore), Sync's (*.zyperos-new), the card
- * check's (FILE*.CHK) or a Dreamcast's own (syncbios_stays); how many */
+ * (.stfolder, .stversions, .stignore), Sync's (*.zyperos-new) or the card
+ * check's (FILE*.CHK); how many */
 int syncbios_list(const char *root, syncbios_file *out, int max);
 
 /* A conflict copy's name without its mark: "firmware.sync-conflict-
@@ -99,9 +88,9 @@ int syncbios_list(const char *root, syncbios_file *out, int max);
 bool syncbios_conflict_of(const char *rel, char *out, size_t n);
 
 /* The ignore lines Sync writes as Bios/.stignore: its own temporary files',
- * the Dreamcast's own files, then the held names under "// held", then
- * the ones of a wrong size under "// wrong size" (a name in both, once).
- * Each a path from the folder's root, its pattern characters escaped. */
+ * then the held names under "// held", then the ones of a wrong size under
+ * "// wrong size" (a name in both, once). Each a path from the folder's
+ * root, its pattern characters escaped. */
 size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nheld,
                         char (*bad)[SYNCBIOS_REL], int nbad);
 /* The held names in such a text; how many (at most `max`) */

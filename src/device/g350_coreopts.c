@@ -11,7 +11,7 @@
 #include "profile.h"
 
 const dev_default dev_coreopts_g350[] = {
-	/* flycast27, the Dreamcast's, at 320x240 */
+	/* flycast2021, the Dreamcast's, at 320x240 */
 	{ "coreopt..reicast_internal_resolution", "320x240" },
 	/* Mupen64Plus-Next, the Nintendo 64's second core: GLideN64 at 320x240,
 	 * no framebuffer emulation (Panfrost on the Mali-G31), Rumble Pak in */

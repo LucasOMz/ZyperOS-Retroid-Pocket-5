@@ -576,9 +576,7 @@ int main(int argc, char **argv)
 		          * another firmware.bin, a good scph5501.bin */
 		         " \"bios_global\": {\"bios9.bin\": {\"size\": 4096, \"blocksHash\":"
 		         " \"OjnmNwRXxB8b6IpJ9i4ZgBp1cObBdlBGydPSHGm1dP0=\"}, \"firmware.bin\": {\"size\": 262144,"
-		         " \"blocksHash\": \"another\"}, \"scph5501.bin\": {\"size\": 524288, \"blocksHash\": \"x\"},"
-		         /* and its Dreamcast's memory card */
-		         " \"dc/vmu_save_A1.bin\": {\"size\": 131072, \"blocksHash\": \"another card\"}}}",
+		         " \"blocksHash\": \"another\"}, \"scph5501.bin\": {\"size\": 524288, \"blocksHash\": \"x\"}}}",
 		         shared);
 		world(w);
 	}
@@ -701,14 +699,6 @@ int main(int argc, char **argv)
 		if ((o = fopen(p, "wb"))) { for (k = 0; k < 16384; k++) fputc(k & 0xFF, o); fclose(o); }
 		snprintf(p, sizeof p, "%s/Bios/scph5501.bin", card);
 		if ((o = fopen(p, "wb"))) fclose(o);
-		/* Two handhelds' Dreamcast memory cards: this one's own, other
-		 * games on it than on the one shared, and a conflict copy */
-		snprintf(p, sizeof p, "%s/Bios/dc", card);
-		mkdir(p, 0755);
-		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.bin", card);
-		if ((o = fopen(p, "wb"))) { for (k = 0; k < 131072; k++) fputc((k * 7) & 0xFF, o); fclose(o); }
-		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.sync-conflict-20261212-185630-C4QU6PM.bin", card);
-		if ((o = fopen(p, "wb"))) { for (k = 0; k < 131072; k++) fputc((k * 11) & 0xFF, o); fclose(o); }
 	}
 #endif
 	TIMED("Sync turned on", syncd_set_on(true));
@@ -845,10 +835,6 @@ int main(int argc, char **argv)
 		snprintf(p, sizeof p, "%s/Bios/bios9.bin", card);
 		snprintf(q, sizeof q, "%s/Bios/bios7.bin", card);
 		CHECK(!stat(p, &st) && !stat(q, &st), "the same bios9.bin and the bios7.bin only this one has: shared, in place");
-		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.bin", card);
-		snprintf(q, sizeof q, "%s/Bios/dc/vmu_save_A1.sync-conflict-20261212-185630-C4QU6PM.bin", card);
-		CHECK(!stat(p, &st) && st.st_size == 131072, "this handheld's Dreamcast memory card stays, another one shared");
-		CHECK(!stat(q, &st), "and a conflict copy of one stays beside it");
 		snprintf(p, sizeof p, "%s/Bios/.stversions", card);
 		CHECK(conflicts_in(p) == 0 && dir_has(p, "firmware~") && dir_has(p, "scph5501~"),
 		      "both in the older copies, no conflict copy");

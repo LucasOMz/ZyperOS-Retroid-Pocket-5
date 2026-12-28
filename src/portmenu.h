@@ -31,7 +31,7 @@
 
 /* Which games get the menu, by the core that runs them: every game a shelf
  * hands to a program of its own. A "run:" script's: OpenBOR, which ZyperOS
- * ships, and the standalone Flycast, which a card can add
+ * ships, and the standalone Flycast 2.7, which a card can add
  * for the Dreamcast shelf's Core row. And the Ports
  * shelf's ("port"): every PortMaster port, and PortMaster's own app. The
  * launcher names the system's tag in the port request for these
@@ -138,9 +138,9 @@ static inline bool port_menu_overlays(const char *tag)
 #define PORT_MENU_OOM "1000"
 
 /* Of those, the programs whose buttons the Controls pages know, by tag:
- * OpenBOR, whose layout ships with it (src/controls.c), and your PICO-8. The standalone Flycast keeps
+ * OpenBOR, whose layout ships with it (src/controls.c), and your PICO-8. Flycast 2.7 keeps
  * its own in its settings, which ZyperOS does not read, so over it Controls
- * is In a game alone; and the Dreamcast's page of buttons is flycast27's.
+ * is In a game alone; and the Dreamcast's page of buttons is flycast2021's.
  * A port's pages are its own files' instead (src/portdoc.h: its README,
  * its gptokeyb keymap, its port.json), and PortMaster's are its window's.
  * tools/controls-check.c holds this to the table. */

@@ -1,5 +1,4 @@
-# The image both Nintendo 64 cores, YabaSanshiro, FreeJ2ME-Plus and the
-# small cores are built in, named for the Dreamcast core of 1.1.2 and before. Debian's own
+# The image mk/build-flycast2021.sh builds the Dreamcast core in. Debian's own
 # g++ on arm64, run as a linux/arm64 container, so the core is built natively
 # for the devices' architecture (an Apple Silicon Mac natively, an x86 host
 # through binfmt/QEMU, slower).

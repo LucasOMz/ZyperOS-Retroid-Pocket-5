@@ -6,7 +6,7 @@
 //! of blocks; a game's saves are named for it (SONICADV_INT), so two cards are merged save by save: the one card
 //! lacks is added, and of two of one name the newer (the entry's BCD time) is kept.
 //!
-//! ZyperOS keeps one card (Bios/dc/vmu_save_A1.bin, flycast27; Saves/flycast/vmu_save_A1.bin, the standalone
+//! ZyperOS keeps one card (Bios/dc/vmu_save_A1.bin, flycast2021; Saves/flycast/vmu_save_A1.bin, the standalone
 //! Flycast: config/systems.cfg); Knulli keeps one a controller port (bios/vmu_save_A1.bin to D1), each merged in.
 
 pub const BLOCK: usize = 512;

@@ -142,10 +142,10 @@ fi
 	mv "$SHARED_USERDATA_PATH/.tortos" "$SHARED_USERDATA_PATH/.zyperos"
 [ -e "$LOGS_PATH/tortos.log" ] && rm -f "$LOGS_PATH"/tortos.log*
 
-# The Dreamcast's two cores keep their VMUs apart: flycast27, the default,
+# The Dreamcast's two cores keep their VMUs apart: flycast2021, the default,
 # in Bios/dc as ROGUE OS did, and the standalone Flycast in Saves/flycast. A
 # card set up for Flycast first (a ROGUE VMU copied there) gets that VMU for
-# flycast27 too, once; the two go their own ways after that
+# flycast2021 too, once; the two go their own ways after that
 # Saves is a folder an app with the card permission writes, and Bios one it
 # does not: only a file of a VMU's own size (128 KB of flash) is taken, and
 # put in whole or not at all.

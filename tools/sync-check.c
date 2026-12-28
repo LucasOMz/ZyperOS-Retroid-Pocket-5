@@ -823,9 +823,6 @@ static void check_bios(void)
 	snprintf(bad[0], SYNCBIOS_REL, "firmware.bin");
 	snprintf(bad[1], SYNCBIOS_REL, "bios7.bin");
 	syncbios_ignores(text, sizeof text, held, 3, bad, 2);
-	CHECK(strstr(text, "\n(?i)/dc/vmu_save_*.bin\n"), "the Dreamcast's memory cards never shared: %s", text);
-	CHECK(strstr(text, "\n(?i)/dc/dc_nvmem.*bin\n"), "nor its settings: %s", text);
-	CHECK(strstr(text, "\n(?i)/dc/vulkan_pipeline.*cache\n"), "nor its Vulkan driver's shaders: %s", text);
 	CHECK(strstr(text, ".*.zyperos-kept*\n") && strstr(text, ".files-part-*\n") && strstr(text, "\nFILE*.CHK\n") &&
 	      strstr(text, "*.zyperos-new\n") && strstr(text, "\n/bios9.bin\n") && strstr(text, "\n/dc/a\\[1\\]\\*.bin\n") &&
 	      strstr(text, "\n/bios7.bin\n") && strstr(text, "/firmware.bin") &&
@@ -893,19 +890,6 @@ static void check_bios(void)
 	write_bytes(p, 1, 1, 1797000000);
 	snprintf(p, sizeof p, "%s/firmware.sync-conflict-20261212-185630-C4QU6PM.bin", root);
 	write_bytes(p, 262144, 5, 1797003000);
-	/* A Dreamcast's memory card and its conflict copy: no BIOS, not listed */
-	snprintf(p, sizeof p, "%s/dc/vmu_save_A1.bin", root);
-	write_bytes(p, 131072, 5, 1797003000);
-	snprintf(p, sizeof p, "%s/dc/vmu_save_A1.sync-conflict-20261212-185630-C4QU6PM.bin", root);
-	write_bytes(p, 131072, 6, 1797003000);
-	CHECK(syncbios_stays("dc/vmu_save_A1.bin") && syncbios_stays("DC/VMU_SAVE_B1.BIN") &&
-	      !syncbios_stays("dc/dc_boot.bin") && !syncbios_stays("vmu_save_A1.bin"), "a memory card by its name");
-	snprintf(p, sizeof p, "%s/dc/dc_nvmem.bin", root);
-	write_bytes(p, 131072, 7, 1797003000);
-	CHECK(syncbios_stays("dc/dc_nvmem.bin") && syncbios_stays("dc/dc_nvmem.sync-conflict-20261212-185630-C4QU6PM.bin") &&
-	      !syncbios_stays("dc/dc_flash.bin"), "and the console's settings, its flash's own file not");
-	CHECK(syncbios_stays("dc/vulkan_pipeline.cache") && syncbios_stays("dc/vulkan_pipeline.sync-conflict-20261212-185630-C4QU6PM.cache") &&
-	      !syncbios_stays("vulkan_pipeline.cache") && !syncbios_stays("dc/vulkan_pipeline.bin"), "and the Vulkan driver's shaders");
 	n = syncbios_list(root, files, 16);
 	for (i = 0; i < n; i++) conflicts += files[i].conflict;
 	CHECK(n == 5 && conflicts == 1, "big, bios9, empty, dc/dc_boot.bin and the conflict copy: %d (%d)", n, conflicts);

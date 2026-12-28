@@ -37,7 +37,7 @@ others=$(awk -F'|' -v d="$DEVICE" '/^[a-z0-9_]+\|/ { if (index("," $2 ",", "," d
 if [ -n "$NEEDS" ]; then
 	# "port" and "run:<script>" are not cores: those shelves hand their games
 	# to launch.sh, which runs a script instead of Diatom. A shelf can list
-	# several cores, comma separated (the Dreamcast: flycast27 and the
+	# several cores, comma separated (the Dreamcast: flycast2021 and the
 	# standalone Flycast's script).
 	for core in $(awk -F'|' '$1=="sys"{n=split($4, c, ","); for (i = 1; i <= n; i++) {
 	                  gsub(/^[ \t]+|[ \t]+$/,"",c[i]); if (c[i] != "port" && c[i] !~ /^run:/) print c[i] } }' \

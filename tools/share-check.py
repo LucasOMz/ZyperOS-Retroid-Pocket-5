@@ -1432,7 +1432,9 @@ def rules_cases(base):
     if not other:
         print('     (this machine has no address but loopback: not shown here)')
     else:
-        a, b, serve, send = pair(base, 'moved', ['big', 'moss'], slow=20)
+        # Slow enough that the cut, seven requests later, is still on its way on a
+        # busy computer: at 20 ms a chunk the whole send took ten seconds
+        a, b, serve, send = pair(base, 'moved', ['big', 'moss'], slow=100)
         asked(serve)
         serve.say('take')
         moving(serve, send)

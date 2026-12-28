@@ -221,17 +221,6 @@ static bool psp_has(void)
 	return v && !strcmp(v, "vulkan");
 }
 
-/* dreamcast: another core, which opens no state of the one before it
- * (src/corestate.h). In the games, so there is nothing to open from here */
-static void dreamcast_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_DREAMCAST_LINE)); }
-
-static void dreamcast_art(app *a, const SDL_Rect *r)
-{
-	static SDL_Texture *t;
-
-	still_art(a, &t, "DC", r);
-}
-
 /* allgames: the shelf is off until the player turns it on, so A opens the
  * page that does */
 static void allgames_say(char *out, size_t n)
@@ -376,8 +365,6 @@ static const news NEWS[] = {
 	{ "album", S_ALBUM_NAME, NULL, album_say, album_art, NULL, album_screen, 0 },
 	/* psp */
 	{ "psp", S_WHATSNEW_PSP, NULL, psp_say, psp_art, psp_has, NULL, 0 },
-	/* dreamcast */
-	{ "dreamcast", 0, "Dreamcast", dreamcast_say, dreamcast_art, NULL, NULL, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
 	/* share */
