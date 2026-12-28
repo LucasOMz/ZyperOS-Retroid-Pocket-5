@@ -6,7 +6,9 @@ armazenamento interno do aparelho (Android) nunca e montado nem gravado.
 Nao apague o arquivo rp5-probe.txt: o programa procura por ele antes de gravar.
 
 1. Grave rp5-first-card.img em um microSD reserva. TUDO no cartao e apagado.
-2. Com o aparelho desligado, coloque o cartao. Segure VOLUME - e ligue: abre
+2. Com o U-Boot da Retroid: coloque o cartao, reinicie segurando VOLUME + e va
+   para o passo 3 (o menu aparece pequeno e de lado).
+   Nos outros casos: com o aparelho desligado, coloque o cartao. Segure VOLUME - e ligue: abre
    um menu. No da Retroid, coloque Boot mode em Loader e escolha Start. No do
    OpenABL, coloque Boot mode em Linux e Boot source em SD card, e escolha
    Start. Um menu so com Android e UEFI nao inicia este cartao: pare ali.

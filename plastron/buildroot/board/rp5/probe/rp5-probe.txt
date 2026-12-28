@@ -6,7 +6,9 @@ handheld's own storage. Leave this file here: the program looks for it before
 it writes anything.
 
 1. Write rp5-first-card.img to a spare SD card. The whole card is replaced.
-2. With the handheld off, put the card in. Hold VOLUME DOWN and turn it on: a
+2. With Retroid's U-Boot: put the card in, restart holding VOLUME UP and go to
+   step 3 (the menu is small and sideways).
+   Otherwise: with the handheld off, put the card in. Hold VOLUME DOWN and turn it on: a
    menu opens. In Retroid's own, set Boot mode to Loader, then Start. In
    OpenABL's, set Boot mode to Linux and Boot source to SD card, then Start.
    A menu with only Android and UEFI does not start this card: stop there.
