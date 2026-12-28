@@ -159,6 +159,11 @@ int main(void)
 	look(); CHECK(!sharefront_name() && N.stops == 1 && sharefront_open());
 	f.name_off = false; N.none = true;
 	look(); CHECK(!sharefront_name() && sharefront_open());
+	/* ...and what cannot be had is not tried at every pass */
+	N.starts = 0;
+	for (int i = 0; i < 50; i++) sharefront_look(&f, now);
+	CHECK(N.starts == 0);
+	look(); CHECK(N.starts == 1);
 	N.none = false;
 	/* Another port of zystream's: the door leads there */
 	f.port = 82; look();

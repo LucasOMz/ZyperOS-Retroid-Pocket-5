@@ -34,6 +34,7 @@ typedef struct {
 
 static struct {
 	bool     name_mine, name_held, any;
+	bool     name_no;       /* the last try for the name failed: the next waits for LOOK_MS */
 	unsigned at;
 	int      door;
 	char     addr[48];
@@ -148,10 +149,16 @@ void sharefront_look(const sharefront_facts *f, unsigned now)
 	F.name_held = f->name_held;
 
 	if (f->addr && !f->name_held && !f->name_off) {
-		if ((!F.name_mine || due) && mdns_start("wlan0", f->addr, true)) F.name_mine = true;
-	} else if (F.name_mine && !f->name_held) {
-		mdns_stop();
-		F.name_mine = false;
+		if (due || (!F.name_mine && !F.name_no)) {
+			F.name_no = !mdns_start("wlan0", f->addr, true);
+			if (!F.name_no) F.name_mine = true;
+		}
+	} else {
+		if (F.name_mine && !f->name_held) {
+			mdns_stop();
+			F.name_mine = false;
+		}
+		F.name_no = false;
 	}
 	if (!f->addr) {
 		F.any = false;      /* the next share is not kept waiting */
