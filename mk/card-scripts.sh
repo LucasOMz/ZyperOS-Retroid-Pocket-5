@@ -35,6 +35,8 @@ cp "$ROOT/sd/zyperos/eq-port.sh" "$P/eq-port.sh"
 # (src/portstates.h)
 cp "$ROOT/sd/zyperos/portstates.txt" "$P/portstates.txt"
 cp "$DEVICE_SH" "$P/device.sh"
+# A device's own words to alsa-lib, which its device.sh names (the RP5's)
+if [ -f "$ROOT/sd/$DEVICE/alsa.conf" ]; then cp "$ROOT/sd/$DEVICE/alsa.conf" "$P/alsa.conf"; fi
 chmod +x "$P/launch.sh"
 # The headsets' ALSA config: the Brick's device.sh sources it at boot, and
 # ZyperOS runs it after a pair or a forget

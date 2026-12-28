@@ -202,6 +202,14 @@ port and after it, and ZyperOS itself was silent on it until then: its
 It does now (`mk/card-scripts.sh` asks for it), and on the unit the headset is heard from its first connection.
 No pad was tried.
 
+The same day, on this card with the GameCube's files put over it: a GameCube
+game runs. Games' and PortMaster's sound crackles, the menu's does not. Both go
+through one mix; the menu's music held 2400 frames in it, 50 ms, and SDL, which
+the others use, 960 (measured with the image's own libraries on an emulated
+machine). Every program holds the 2400 now (`etc/asound.conf`, and
+`sd/rp5/alsa.conf` for a card already written). The crackle itself was not
+heard or made to happen off the unit, and the change not yet heard on it.
+
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
   for `qca/htbtfw20.tlv` and `qca/htnv20.bin`, the files ROCKNIX's image has for

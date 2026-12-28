@@ -14,7 +14,8 @@ export SDL_VIDEODRIVER=kmsdrm SDL_RENDER_DRIVER=opengles2
 # (sd/brick/device.sh says why): without it a headset paired, or its bond read,
 # after ZyperOS had started was `Unknown PCM` to it, and silent, until a port
 # started ZyperOS again (a unit, 2026-12-28)
-export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
+# Before it alsa.conf, beside this file: how far ahead a game's sound is held
+export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$ZYPEROS_DIR/alsa.conf:$USERDATA_PATH/.asoundrc
 
 HAS_PORTS=1        # bash and the rest in its image (plastron's board/zyperos/ports.config)
 HAS_PORTMASTER=1   # its files in this payload (ZyperOS/portmaster)
