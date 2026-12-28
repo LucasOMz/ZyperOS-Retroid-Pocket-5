@@ -466,7 +466,8 @@ mod tests {
 //
 // By ffmpeg with x264, the same on every computer: the installer carries
 // its own (installer/tools/ffmpeg.sh, put inside the program by build.rs and
-// unpacked once to the cache). A level asks x264 for a quality (its crf, as
+// unpacked once to the cache; on Windows to a folder of the administrators',
+// as it runs as one: ffmpeg()). A level asks x264 for a quality (its crf, as
 // the player's own script did), not a size, so a snap that is small already
 // stays small; and never for more bits a second than the original has, its
 // picture's (x264's -maxrate) or its sound's (the player, 2026-12-18: "never
@@ -547,29 +548,96 @@ pub fn film_reads(src: &Path) -> bool {
 }
 
 /// The installer's ffmpeg, unpacked to `cache` once (named by its own hash,
-/// so a new installer's is a new file)
-#[cfg(not(target_os = "android"))]
+/// so a new installer's is a new file), in a folder only this user can open.
+/// One that is not the same to the byte is unpacked anew
+#[cfg(all(unix, not(target_os = "android")))]
 fn ffmpeg(cache: &Path) -> Result<PathBuf, String> {
+    use std::os::unix::fs::PermissionsExt;
     // (one thread at a time: the copy's threads each make videos)
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().map_err(|_| "ffmpeg's unpacking stopped halfway")?;
     let hex: String = Sha256::digest(FFMPEG)[..8].iter().map(|b| format!("{b:02x}")).collect();
-    let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
-    let to = cache.join("ffmpeg").join(hex).join(name);
-    if to.is_file() && len(&to)? == FFMPEG.len() as u64 {
+    let dir = cache.join("ffmpeg").join(hex);
+    let to = dir.join("ffmpeg");
+    let mode = |p: &Path, m: u32| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).map_err(|e| format!("Setting who can open {}: {e}", p.display()));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Making {}: {e}", dir.display()))?;
+    mode(&dir, 0o700)?;
+    if std::fs::read(&to).is_ok_and(|b| b == FFMPEG) {
         return Ok(to);
     }
-    let dir = to.parent().ok_or("no folder")?;
-    std::fs::create_dir_all(dir).map_err(|e| format!("Making {}: {e}", dir.display()))?;
-    let part = dir.join(format!("{name}.part"));
+    let part = dir.join("ffmpeg.part");
     std::fs::write(&part, FFMPEG).map_err(|e| format!("Writing {}: {e}", part.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755)).map_err(|e| format!("Making {} runnable: {e}", part.display()))?;
-    }
+    mode(&part, 0o700)?;
     std::fs::rename(&part, &to).map_err(|e| format!("Writing {}: {e}", to.display()))?;
     Ok(to)
+}
+
+/// The installer's ffmpeg, unpacked once each time the installer runs, to a
+/// new folder of the administrators', as the installer runs as one here. It
+/// is read back, and held open until the installer ends
+#[cfg(windows)]
+fn ffmpeg(_cache: &Path) -> Result<PathBuf, String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    static READY: std::sync::Mutex<Option<(PathBuf, std::fs::File)>> = std::sync::Mutex::new(None);
+    let mut ready = READY.lock().map_err(|_| "ffmpeg's unpacking stopped halfway")?;
+    if let Some((at, _)) = &*ready {
+        return Ok(at.clone());
+    }
+    let to = admins_folder()?.join("ffmpeg.exe");
+    std::fs::write(&to, FFMPEG).map_err(|e| format!("Writing {}: {e}", to.display()))?;
+    let (mut held, mut got) = (std::fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(&to).map_err(|e| format!("Opening {}: {e}", to.display()))?, Vec::new());
+    held.read_to_end(&mut got).map_err(|e| format!("Reading {}: {e}", to.display()))?;
+    if got != FFMPEG {
+        return Err(format!("{} is not what was written to it", to.display()));
+    }
+    *ready = Some((to.clone(), held));
+    Ok(to)
+}
+
+/// A new folder in ProgramData that only administrators and Windows itself
+/// can open, and those of installers that ended deleted: one still running
+/// holds its ffmpeg, so its folder stays
+#[cfg(windows)]
+fn admins_folder() -> Result<PathBuf, String> {
+    use std::hash::{BuildHasher, Hasher};
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::{LocalFree, HANDLE, HLOCAL};
+    use windows::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
+    use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
+    use windows::Win32::Storage::FileSystem::CreateDirectoryW;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_ProgramData, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    const NAME: &str = "ZyperOS Installer ffmpeg ";
+    // (asked of Windows, not of the environment, which the person's own programs can set for this one)
+    // SAFETY: the text it gives is read, then freed once
+    let base = unsafe {
+        let p = SHGetKnownFolderPath(&FOLDERID_ProgramData, KF_FLAG_DEFAULT, HANDLE::default()).map_err(|e| format!("Finding ProgramData: {e}"))?;
+        let text = p.to_string();
+        CoTaskMemFree(Some(p.0 as *const _));
+        PathBuf::from(text.map_err(|e| format!("Finding ProgramData: {e}"))?)
+    };
+    for old in std::fs::read_dir(&base).map_err(|e| format!("Reading {}: {e}", base.display()))?.flatten() {
+        if old.file_name().to_string_lossy().starts_with(NAME) {
+            let _ = std::fs::remove_dir_all(old.path());
+        }
+    }
+    let dir = base.join(format!("{NAME}{:016x}", std::hash::RandomState::new().build_hasher().finish()));
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    // Owned by the administrators (an owner may always change who can open it), nothing taken from ProgramData,
+    // all to the administrators (BA) and to Windows (SY), in it too. A name that is there already is an error
+    // SAFETY: the descriptor lives until the folder is made, then is freed once
+    unsafe {
+        let mut who = PSECURITY_DESCRIPTOR::default();
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(w!("O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)"), SDDL_REVISION_1, &mut who, None)
+            .map_err(|e| format!("Making {}: {e}", dir.display()))?;
+        let with = SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: who.0, bInheritHandle: false.into() };
+        let made = CreateDirectoryW(PCWSTR(wide.as_ptr()), Some(&with));
+        LocalFree(HLOCAL(who.0));
+        made.map_err(|e| format!("Making {}: {e}", dir.display()))?;
+    }
+    Ok(dir)
 }
 
 #[cfg(target_os = "android")]
@@ -860,7 +928,37 @@ mod video_tests {
         let o = command(&ff).args(["-hide_banner", "-encoders"]).output().unwrap();
         let text = String::from_utf8_lossy(&o.stdout);
         assert!(text.contains("libx264") && text.contains(" aac "), "{text}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    /// Another program in ffmpeg's place, of its length, is never run
+    #[cfg(all(unix, not(target_os = "android")))]
+    #[test]
+    fn an_ffmpeg_changed_in_the_cache_is_unpacked_anew() {
+        use std::os::unix::fs::PermissionsExt;
+        let cache = std::env::temp_dir().join(format!("zyperos-ffmpeg-changed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let ff = ffmpeg(&cache).unwrap();
+        std::fs::write(&ff, vec![b'x'; FFMPEG.len()]).unwrap();
+        assert_eq!(ffmpeg(&cache).unwrap(), ff);
+        assert!(std::fs::read(&ff).unwrap() == FFMPEG);
+        assert_eq!(std::fs::metadata(ff.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
         std::fs::remove_dir_all(&cache).unwrap();
+    }
+
+    /// The ffmpeg that runs as administrator: nobody can write, rename or
+    /// delete it while the installer runs, nor is it in the person's folders.
+    /// Run as administrator, as the installer is
+    #[cfg(windows)]
+    #[test]
+    fn the_administrators_ffmpeg_is_held() {
+        let cache = std::env::temp_dir().join("zyperos-ffmpeg-held");
+        let ff = ffmpeg(&cache).unwrap();
+        assert!(!ff.starts_with(&cache) && std::fs::read(&ff).unwrap() == FFMPEG);
+        assert!(std::fs::OpenOptions::new().write(true).open(&ff).is_err());
+        assert!(std::fs::rename(&ff, ff.with_extension("old")).is_err());
+        assert!(std::fs::remove_file(&ff).is_err());
+        assert!(command(&ff).arg("-version").output().unwrap().status.success());
     }
 
     /// film.mp4 in the folder ZYPEROS_TEST_VIDEOS names, made to fit: told
