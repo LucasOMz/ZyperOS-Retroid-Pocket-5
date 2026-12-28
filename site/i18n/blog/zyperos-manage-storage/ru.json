@@ -47,5 +47,6 @@
  "<strong>Use for Games</strong> says whether its games are in the library, beside the system card's.": "<strong>Использовать для игр</strong> указывает, находятся ли игры на этой карте в библиотеке, рядом с системной картой.",
  "<strong>Eject</strong> stops reading the card, so it can come out safely.": "<strong>Извлечь</strong> останавливает чтение карты, поэтому ее можно безопасно извлечь.",
  "<strong>Games on Both Cards</strong> deletes the second card's copies of games the system card also has.": "<strong>Игры на обеих картах</strong> удаляет копии игр, которые также есть на системной карте, со второй карты.",
- "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>Восстановить</strong> появляется, когда на карте есть ошибки и ее папки не читаются. Сначала запрашивается подтверждение."
+ "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>Восстановить</strong> появляется, когда на карте есть ошибки и ее папки не читаются. Сначала запрашивается подтверждение.",
+ "The button shown under the list changes its order.": "Кнопка, показанная под списком, меняет его порядок."
 }
