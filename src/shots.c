@@ -1838,7 +1838,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 static void controls_fit_report(app *a)
 {
 	static systems_cfg all;
-	char path[CFG_STR * 2], where[96], head[80], count[CTL_COUNT_MAX];
+	char path[CFG_STR * 2], where[96], count[CTL_COUNT_MAX];
 	menu_row rows[CTL_MAX_ROWS];
 	bool home = strcmp(shot_controls_fit, "game") != 0;
 	bool game = strcmp(shot_controls_fit, "home") != 0;
@@ -1863,11 +1863,16 @@ static void controls_fit_report(app *a)
 			/* measured as drawn, the buttons as glyphs */
 			ctl_glyph_rows(rows, n, keys);
 
-			snprintf(head, sizeof head, "Controls: %s", ctl_page_name((ctl_page)p));
-			snprintf(count, sizeof count, "%d / %d", p + 1, CTL_PAGES);
 			snprintf(where, sizeof where, "%s, the home's %s", pd->name,
 			         ctl_page_name((ctl_page)p));
-			bad += controls_fit_one(a, where, head, count, rows, n);
+			/* the page's name, whole between the L1 and R1 of the tab row
+			 * (ds_tabs_draw: glyphs of 40, 12 clear of them) */
+			if (ui_text_width(ui_font(UI_F_LABEL), ctl_page_name((ctl_page)p)) >
+			    menu_std_width(a) - ui_button_width("L1", 40) - ui_button_width("R1", 40) - 24) {
+				fprintf(stderr, "CONTROLS-FIT: %s: its name is wider than the tab row\n", where);
+				bad++;
+			}
+			bad += controls_fit_one(a, where, ctl_page_name((ctl_page)p), NULL, rows, n);
 			pages++;
 		}
 		for (i = 0; game && i < all.count; i++) {
@@ -2785,25 +2790,14 @@ static void shot_compose_once(app *a)
 	}
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
-		menu_row rows[CTL_MAX_ROWS];
-		char head[80], count[16];
-		ctl_page p = (ctl_page)(shot_controls % CTL_PAGES);
+		ds_tabs tabs = controls_tabs(shot_controls % CTL_PAGES);
 		float k = 1.0f;
-		int n;
-
-		char keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
 
 		ctl_set_chords(&plat_profile()->chords);
-		n = ctl_rows(p, rows);
-		ctl_glyph_rows(rows, n, keys);
-
-		snprintf(head, sizeof head, T(S_CONTROLS_HEADING), ctl_page_name(p));
-		snprintf(count, sizeof count, "%d / %d", (int)p + 1, CTL_PAGES);
 		/* --swap's page, arriving over the menu that gave way to it */
 		if (shot_press == SHOT_SWAP && shot_lv) panel_frame(a, shot_lv, &k);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw_caption(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS, NULL, false,
-		                  0, count);
+		controls_draw(a, &tabs);
 	}
 	/* MENU > System > Sticks: the calibration over the shelf */
 	if (shot_stickcal >= 0 && !shot_gamemenu) {

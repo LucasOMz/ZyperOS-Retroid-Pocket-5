@@ -2288,6 +2288,8 @@ void add_page(app *a, bool after)
 			 * out, and games of the player's own are what this was for */
 			g_add_up = false;
 			eh_start(a, w);
+			if (share_picking()) break;  /* the shelf is wanted from its sheet, as above */
+			g_menu_closing = false;      /* MENU hid File Transfer: this page is under no menu */
 			if (!a->running || want_quit || add_page_done(a)) break;
 			g_add_up = true;
 		}

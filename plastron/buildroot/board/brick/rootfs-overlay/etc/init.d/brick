@@ -244,9 +244,10 @@ closed_read() {
 	done
 	rm -f "$CLOSED_ASK"
 	"$CLOSED_ZYPEROS" stop
-	while pidof zyperos.elf diatom > /dev/null; do sleep 0.1; done
-	# Again, for a card that was a computer's (USB Drive) the first time
+	# Again, for a card that was a computer's (USB Drive) the first time, and
+	# before the wait, which a power-off may end
 	"$CLOSED_ZYPEROS" note
+	while pidof zyperos.elf diatom > /dev/null; do sleep 0.1; done
 	echo "$missing" > "$CLOSED_NOTE"
 	"$@" &
 	return 1

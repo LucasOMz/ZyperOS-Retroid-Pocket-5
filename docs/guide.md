@@ -645,11 +645,11 @@ keyboard. There **B** deletes, and with nothing left to delete it closes the
 search, as in every search. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
-**MENU > Controls** lists the buttons on six pages, each drawn as your
+**MENU > Controls** lists the buttons in six tabs, each drawn as your
 handheld prints it (the Pixel 2's round SE and ST keys, the Brick's square and
 play keys), with "+" for buttons held together and "," for one press after the
 other.
-Left and right change the page, and the top right of each says which it is, "2 / 6". The pages cover movement, the shelf, games, hotkeys, MP4, and common controls.
+**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, and common controls.
 The shelf always runs horizontally.
 
 **Changing a button.** The in-game menu's **Controls** tab (MENU in a game, then
@@ -1431,10 +1431,10 @@ started from.
 ### Free games
 
 From 1.1.3, a new card comes with a few free games, each on its console's shelf, so there is something to play at the first start.
+The home of a new card starts on the SNES once, right after the tutorial, where ZyperOS's own game, Fetch, is; after that it starts where you left it.
 Each was made by its author and is shared under an open license; a game's Details says who made it, and A on its **License** row shows the license and where the source is. The whole texts are on the card, in `Licenses/Free Games/`.
 
 While they are the only games on the card, the home's last card is **Add your games**: A shows the two ways to add your own, from a computer or a phone.
-The home starts on it once, right after the tutorial.
 The same page comes once after the first free game you play.
 The card goes when your first game arrives.
 

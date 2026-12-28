@@ -469,6 +469,7 @@ const quick_tile quick_tile_transfer = {
 static struct {
 	unsigned at;
 	bool     unlocked, on, wifi;   /* Developer Mode, its SSH either way, over Wi-Fi */
+	bool     usb;                  /* A turns SSH over USB on (dev_ssh_usb_waits) */
 } g_ssh;
 
 static void ssh_read(void)
@@ -477,6 +478,7 @@ static void ssh_read(void)
 	g_ssh.unlocked = devmode_unlocked(db_dev());
 	g_ssh.on = dev_ssh_any();
 	g_ssh.wifi = devmode_wifi(db_dev());
+	g_ssh.usb = dev_ssh_usb_waits();
 }
 
 /* Not over a port: its SSH is portkeys' (dev_ssh_tick), which this one
@@ -489,12 +491,21 @@ static bool ssh_has(app *a, quick_where where)
 	return g_ssh.unlocked && where != QUICK_OVER_PORT && !usblink_dev_image();
 }
 
+static const char *ssh_name(app *a)
+{
+	(void)a;
+	ssh_read();
+	return g_ssh.usb ? T(S_DEVMODE_USB) : NULL;
+}
+
 static void ssh_state(app *a, quick_where where, quick_state *out)
 {
 	(void)a; (void)where;
 	ssh_read();
-	out->phase = g_ssh.on ? QUICK_ON : QUICK_OFF;
-	if (!g_ssh.on) {
+	/* On over Wi-Fi with no Wi-Fi, and A turns SSH over USB on: an off
+	 * switch, under the name of what it turns on (ssh_name) */
+	out->phase = g_ssh.on && !g_ssh.usb ? QUICK_ON : QUICK_OFF;
+	if (out->phase == QUICK_OFF) {
 		out->line = T(S_MENU_OFF_TITLE);
 	} else if (g_dv.up && g_dv.ip[0]) {
 		char way[sizeof out->buf];
@@ -515,11 +526,19 @@ static void ssh_state(app *a, quick_where where, quick_state *out)
 
 static quick_result ssh_press(app *a, quick_where where)
 {
-	(void)a; (void)where;
+	bool all = true;
+
+	(void)where;
 	if (!devmode_unlocked(db_dev())) return QUICK_DENIED;
-	dev_ssh_set_all(!dev_ssh_any());         /* both ways, off is off */
+	if (dev_ssh_usb_waits()) dev_usb_set(true);
+	else all = dev_ssh_set_all(!dev_ssh_any());   /* both ways, off is off */
 	g_ssh.at = 0;
-	return QUICK_DONE;
+	if (all) return QUICK_DONE;
+	/* What is in the port keeps SSH over USB off: said now, or a computer's
+	 * cable put in its place finds no SSH and no reason */
+	uisound_play(DS_SOUND_ACCEPT);
+	result_message_over(a, T(S_DEVMODE_USB), T(S_DEVMODE_USB_LATER), quick_over(), NULL);
+	return QUICK_PANEL;
 }
 
 static void ssh_details(app *a, quick_where where)
@@ -530,7 +549,7 @@ static void ssh_details(app *a, quick_where where)
 }
 
 const quick_tile quick_tile_ssh = {
-	.id = QUICK_SSH, .kind = QUICK_KIND_SWITCH, .name = S_QUICKRADIO_SSH, .mark = "ssh",
+	.id = QUICK_SSH, .kind = QUICK_KIND_SWITCH, .name = S_QUICKRADIO_SSH, .name_now = ssh_name, .mark = "ssh",
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NO_KEY, S_QUICKRADIO_NOT_CONNECTED,
 	                          S_QUICKRADIO_COULD_NOT_START, S_COUNT },
 	.has = ssh_has, .state = ssh_state, .press = ssh_press, .details = ssh_details,
