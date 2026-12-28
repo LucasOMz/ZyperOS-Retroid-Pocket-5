@@ -749,6 +749,8 @@ int shot_flip;
  * two wrong pictures cannot see is one it must not pass. */
 int shot_failed;
 bool shot_unread;
+int shot_still;
+unsigned shot_still_step;
 
 /* The frame into --shot's file; an empty one with --shot-unread */
 static void shot_save(SDL_Surface *out)
@@ -4223,6 +4225,28 @@ static void shot_lowbatt_draw(app *a)
 	lowbatt_draw(a, now, &g_lb.pose, 0.0f, 1.0f, bar_k);
 }
 
+/* --shot-still's frames, after the shot */
+static void shot_stand_still(app *a)
+{
+#ifdef ZYPEROS_DESK
+	enum { SETTLE = 20 };
+	unsigned was = 0;
+
+	if (!g_clock_held) g_clock_at = plat_now_ms();
+	g_clock_held = true;
+	for (int i = 0; i < SETTLE + shot_still; i++) {
+		if (i == SETTLE) was = ui_text_work();
+		g_clock_at += 1000 / 60;
+		shot_still_step = (unsigned)i / 16;
+		shot_compose(a);
+		plat_present();
+	}
+	fprintf(stderr, "still: %u texts made in %d frames\n", ui_text_work() - was, shot_still);
+#else
+	(void)a;
+#endif
+}
+
 void take_shot(app *a)
 {
 	SDL_Surface *out = SDL_CreateRGBSurfaceWithFormat(0, ZYPEROS_SCREEN_W,
@@ -4322,4 +4346,5 @@ void take_shot(app *a)
 			}
 		}
 	}
+	if (shot_still > 0) shot_stand_still(a);
 }

@@ -274,34 +274,34 @@ static const struct { unsigned char ring; short at, span; bool dark; } MARK[] = 
 
 static SDL_Color tint(pc c) { return (SDL_Color){ (Uint8)c.r, (Uint8)c.g, (Uint8)c.b, 255 }; }
 
-/* The grooves' cells ring by ring, each with its angle and what a mark
- * makes of its tone there, in the light or out of it: a mark goes through
- * the light, which stays. A gap between two songs takes no mark. */
+/* The grooves' cells, each with its angle and what a mark makes of its tone
+ * there, in the light or out of it: a mark goes through the light, which
+ * stays. A gap between two songs takes no mark. One pass over the stage,
+ * from its end, so that each ring's cells follow one another from its top. */
 static bool groove_cells(pv_tex *t)
 {
 	const face_ctx f = { hex(t->vinyl), t->tracks };
 	const SDL_Color gap = tint(mixc(f.vinyl, BLACK, 0.30f));
-	int ring, i, j, n = 0;
+	int i, j, n = 0;
 
 	if (!(t->groove = malloc((size_t)PV_W * PV_H * sizeof *t->groove))) return false;
-	for (ring = 0; ring < PV_RINGS; ring++) {
-		t->ring[ring] = n;
-		for (j = 0; j < PV_H; j++)
-			for (i = 0; i < PV_W; i++) {
-				const float dx = (float)i + 0.5f - PV_CX, dy = (float)j + 0.5f - PV_CY, d = hypotf(dx, dy);
-				const float a = atan2f(dy, dx);
-				pc c;
-				SDL_Color s;
+	for (i = 0; i < PV_RINGS; i++) t->ring[i] = -1;
+	for (j = PV_H - 1; j >= 0; j--)
+		for (i = PV_W - 1; i >= 0; i--) {
+			const float dx = (float)i + 0.5f - PV_CX, dy = (float)j + 0.5f - PV_CY, d = hypotf(dx, dy);
+			float a;
+			pc c;
+			SDL_Color s;
 
-				if ((int)d != ring || d > VIN_GROOVE_OUT / PV_CELL - 0.6f || d < VIN_GROOVE_IN / PV_CELL) continue;
-				c = face_tone((void *)&f, d, a, i, j);
-				s = tint(c);
-				if (s.r == gap.r && s.g == gap.g && s.b == gap.b) continue;
-				t->groove[n++] = (pv_cell){ (short)i, (short)j, a * 180.0f / (float)M_PI, tint(mixc(c, WHITE, 0.34f)),
-				                            tint(mixc(c, BLACK, 0.30f)) };
-			}
-	}
-	t->ring[PV_RINGS] = n;
+			if (d > VIN_GROOVE_OUT / PV_CELL - 0.6f || d < VIN_GROOVE_IN / PV_CELL || d >= PV_RINGS) continue;
+			a = atan2f(dy, dx);
+			c = face_tone((void *)&f, d, a, i, j);
+			s = tint(c);
+			if (s.r == gap.r && s.g == gap.g && s.b == gap.b) continue;
+			t->groove[n] = (pv_cell){ (short)i, (short)j, t->ring[(int)d], a * 180.0f / (float)M_PI,
+			                          tint(mixc(c, WHITE, 0.34f)), tint(mixc(c, BLACK, 0.30f)) };
+			t->ring[(int)d] = n++;
+		}
 	return true;
 }
 
@@ -312,7 +312,7 @@ static void marks(SDL_Renderer *r, const pv_tex *t, float ang)
 	int idx[MARK_CELLS * 6], n = 0, m, k, q;
 
 	for (m = 0; m < MARKS; m++)
-		for (k = t->ring[MARK[m].ring]; k < t->ring[MARK[m].ring + 1] && n < MARK_CELLS; k++) {
+		for (k = t->ring[MARK[m].ring]; k >= 0 && n < MARK_CELLS; k = t->groove[k].next) {
 			const pv_cell *c = &t->groove[k];
 			const SDL_Color col = MARK[m].dark ? c->dark : c->light;
 
