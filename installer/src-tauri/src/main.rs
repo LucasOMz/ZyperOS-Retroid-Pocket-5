@@ -5061,7 +5061,13 @@ fn main() {
     // For checking on a new system (and in CI) that no fixed or system disk
     // is ever offered; on Linux one that looks fixed may be there as "fixed".
     if args.get(1).map(String::as_str) == Some("--list") {
-        println!("{}", serde_json::to_string_pretty(&cards::look()).unwrap_or_default());
+        match cards::look() {
+            Ok(disks) => println!("{}", serde_json::to_string_pretty(&disks).unwrap_or_default()),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
         return;
     }
     // Every panic in the log, with where it happened (applog.rs)
