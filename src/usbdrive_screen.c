@@ -1419,11 +1419,11 @@ void replug_draw_at(SDL_Renderer *r)
 	 * computer (up to two lines); for a phone asked to share its network,
 	 * what one with no USB tethering does and that Flash Drive needs an
 	 * adapter, the phone being the device here (up to three); for an iPhone
-	 * asked for its trust, the way to the files, the words an iPhone gets
-	 * alone where it cannot share its network (no smaller line under those) */
+	 * asked for its trust, the way to the files in the same few words;
+	 * one that cannot share its network has no smaller line */
 	int tip_id = g_replug.say == USBPOWER_SAY_COMPUTER ? S_XFER_REPLUG_TIP
 	           : g_replug.say == USBPOWER_SAY_PHONE ? S_XFER_PHONE_TIP
-	           : g_replug.say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_SAID : -1;
+	           : g_replug.say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_NET_TIP : -1;
 	char lines[LB_MAX_LINES][LB_LINE], tip[3][LB_LINE];
 	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META), *fb;
 	const int lm = ui_font_line(UI_F_MENU), ls = ui_font_line(UI_F_META);

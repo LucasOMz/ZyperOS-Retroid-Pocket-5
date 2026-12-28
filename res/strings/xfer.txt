@@ -354,7 +354,7 @@ ko = USB 테더링이 없다면 Wi-Fi 파일 전송이나 휴대폰의 USB-C–U
 ru = Нет USB-модема? Используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на телефоне для режима флешки.
 
 [xfer.iphone_net_said]
-note = After the player answers Phone, when the phone on the cable is an iPhone and the handheld can share its internet (DESIGN.md 11.36): what to do on the iPhone. "Trust" is the button of iOS's "Trust This Computer?" alert and "Personal Hotspot" its setting: use iOS's own words in each language. Under it, smaller, stands xfer.iphone_said, the way to the files. Over any screen but a game, under the heading xfer.tile_phone, until the iPhone's network has its address or the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
+note = After the player answers Phone, when the phone on the cable is an iPhone and the handheld can share its internet (DESIGN.md 11.36): what to do on the iPhone. "Trust" is the button of iOS's "Trust This Computer?" alert and "Personal Hotspot" its setting: use iOS's own words in each language. Under it, smaller, stands xfer.iphone_net_tip, the way to the files. Over any screen but a game, under the heading xfer.tile_phone, until the iPhone's network has its address or the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
 en = On the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld then goes online through it. The iPhone asks again each time the handheld starts.
 zh-Hans = 请在 iPhone 上轻点“信任”，然后在“设置”中打开“个人热点”。之后掌机会通过它上网。掌机每次启动，iPhone 都会再次询问。
 es = En el iPhone, toca «Confiar» y activa «Compartir Internet» en Configuración. Después la consola se conecta a internet a través de él. El iPhone vuelve a preguntar cada vez que la consola se enciende.
@@ -366,6 +366,20 @@ it = Sull'iPhone, tocca «Autorizza», poi attiva «Hotspot personale» in Impos
 vi = Trên iPhone, hãy chạm vào “Tin cậy”, rồi bật Điểm truy cập cá nhân trong Cài đặt. Máy sẽ vào mạng qua iPhone. Mỗi lần máy khởi động, iPhone sẽ hỏi lại.
 ko = iPhone에서 “신뢰”를 탭한 다음 설정에서 개인용 핫스팟을 켜세요. iPhone을 통해 인터넷에 연결됩니다. 기기를 켤 때마다 iPhone에서 다시 묻습니다.
 ru = На iPhone нажмите «Доверять», затем включите «Режим модема» в Настройках. После этого консоль выйдет в сеть через него. iPhone спрашивает снова при каждом запуске консоли.
+
+[xfer.iphone_net_tip]
+note = Under xfer.iphone_net_said, smaller and dimmer: the way to the files, as xfer.phone_tip says it for a phone: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone, which makes it the side that gives power and opens Flash Drive. Never say "power" here. Up to three balanced lines at the smaller size.
+en = For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone for Flash Drive.
+zh-Hans = 传文件请使用 Wi-Fi 文件传输，或在 iPhone 上接 USB-C 转 USB-A 转接头用作 U 盘。
+es = Para archivos, usa Transferir Wi-Fi, o un adaptador USB-C a USB-A en el iPhone para Memoria USB.
+pt-BR = Para arquivos, use o Transferir Wi-Fi, ou um adaptador USB-C para USB-A no iPhone para o Pen drive.
+fr = Pour les fichiers, utilisez le Transfert Wi-Fi, ou un adaptateur USB-C vers USB-A sur l'iPhone pour Clé USB.
+de = Für Dateien nimm den WLAN-Transfer, oder für USB-Stick einen Adapter von USB-C auf USB-A am iPhone.
+ja = ファイルのやり取りには、Wi-Fi ファイル転送を使うか、iPhone に USB-C - USB-A アダプタを付けて USBメモリにします。
+it = Per i file, usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone per Chiavetta USB.
+vi = Để chuyển tệp, hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone để dùng Ổ USB.
+ko = 파일을 옮기려면 Wi-Fi 파일 전송이나 iPhone의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
+ru = Для копирования используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на iPhone для режима флешки.
 
 [xfer.iphone_said]
 note = After the player answers Phone, when the phone on the cable is an iPhone (Apple's, on the handheld's USB bus): an iPhone shares its network over USB only with a computer it trusts (paired), which the handheld cannot be, so its files do not open this way. What works: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone and a USB-A to USB-C cable to the handheld, which makes the iPhone the side that gives power, and then Flash Drive. Say "the handheld" as the other strings do. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
