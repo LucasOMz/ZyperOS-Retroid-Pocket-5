@@ -17,6 +17,7 @@ what a stranger on the network gets, and what a viewer who was let in gets.
 
 The handshake and the pictures need a browser: tools/zystream-test/."""
 import hashlib, hmac, os, re, select, signal, socket, struct, subprocess, sys, tempfile, time, urllib.error, urllib.request, zlib
+from http import client
 
 import scratch
 
@@ -43,6 +44,13 @@ def http(port, method, path, body=None):
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")
+
+def by_name(port, method, path, name):
+    c = client.HTTPConnection("127.0.0.1", port, timeout=3)
+    c.request(method, path, headers={"Host": "%s:%d" % (name, port)})
+    r = c.getresponse()
+    c.close()
+    return r.status, r.getheader("Location")
 
 def attr(t, v):
     return struct.pack(">HH", t, len(v)) + v + b"\0" * (-len(v) % 4)
@@ -129,6 +137,12 @@ def main():
         # the page, and nothing else
         st, body = http(port, "GET", "/w/")
         check(st == 200 and "<video" in body, "the page")
+        # by the handheld's name, as the screen gives it while port 80 is somebody else's: led to the address, and nothing else is had by it
+        for name in ("zyperos.local", "zyperos-2.local", "ZyperOS.local"):
+            check(by_name(port, "GET", "/w/", name) == (302, "http://127.0.0.1:%d/w/" % port), "%s is led to the address" % name)
+        check(by_name(port, "POST", "/w/offer?k=" + KEY, "zyperos.local")[0] == 403, "no offer by the name")
+        for name in ("zyperos.local.example.com", "zyperos.example.com", "zyperos-2x.local", "nas.local", "xzyperos.local"):
+            check(by_name(port, "GET", "/w/", name)[0] == 403, "%s is not the handheld's name" % name)
         for path in ["/w/../main.c", "/w/.hidden", "/w/%2e%2e/x", "/etc/passwd", "/w/offer", "/w/sub/x.html", "/play/index.html"]:
             check(http(port, "GET", path)[0] in (403, 404, 405), "GET %s is refused" % path)
         check(http(port, "PUT", "/w/index.html", b"x")[0] in (403, 404, 405), "PUT is refused")

@@ -15,14 +15,19 @@
 #include "aout_route.h"
 #include "capshare.h"
 #include "db.h"
+#include "devmode_screen.h"
 #include "device/profile.h"
+#include "hare.h"
 #include "hotspot.h"
+#include "httpd.h"
 #include "i18n.h"
 #include "keyhints.h"
 #include "levels.h"
+#include "link.h"
 #include "look.h"
 #include "menukeys_screen.h"
 #include "mp4c.h"
+#include "p2.h"
 #include "panel.h"
 #include "platform.h"
 #include "posename.h"
@@ -32,6 +37,8 @@
 #include "record.h"
 #include "recsign.h"
 #include "screenshare.h"
+#include "share_screen.h"
+#include "sharefront.h"
 #include "shareidle.h"
 #include "sharepanel.h"
 #define SHARESIGN_TV_HERE screenshare_tv_here()
@@ -323,6 +330,7 @@ void screenshare_setup(void)
 	snprintf(g_bin, sizeof g_bin, "%s/zystream", P_ROOT);
 	at = (screenshare_places){ g_bin, P_WEB, sock, plat_profile()->name, lang_code(i18n_lang()), WEBTHEME_FILE };
 	screenshare_use(&g_ops, &at);
+	hare_before_start(sharefront_let_go);
 	/* With no zycast the TV's engine is not set up, and does nothing at all */
 	if (!screenshare_tv_here()) return;
 	snprintf(g_tv_bin, sizeof g_tv_bin, "%s/zycast", P_ROOT);
@@ -427,6 +435,23 @@ static void alone_look(unsigned now, unsigned unused_ms)
 	}
 }
 
+/* The address a person types: zyperos.local, and port 80 leading to the page
+ * (src/sharefront.h). Both are only borrowed. File Transfer and every other
+ * page of the launcher's own server (hare_start), and Player 2's, come before
+ * a share on port 80; and they and SSH keep the name for themselves. */
+static void address_look(unsigned now)
+{
+	const p2_state p2 = p2_state_now();
+	const bool with_p2 = p2 == P2_WAITING || p2 == P2_CONNECTED;
+
+	sharefront_look(&(sharefront_facts){
+		.addr = screenshare_on() && !g_port_menu ? screenshare_host() : NULL, .port = screenshare_port(),
+		.name_held = g_xs.on || with_p2 || dev_ssh_has_name(),
+		.name_off = link_holds_radio() || share_holds_radio(),
+		.door_held = g_xs.on || with_p2 || httpd_running() }, now);
+	screenshare_known_as(sharefront_name(), sharefront_open());
+}
+
 /* While somebody watches, the handheld does not turn itself off for being
  * idle: a film, or a game that plays itself, is watched with no button
  * pressed (src/taskhold.h, as a browser on File Transfer). An hour of that
@@ -442,6 +467,7 @@ static void poll_at(unsigned now, unsigned unused_ms)
 	if (screenshare_tv_here()) sharetv_tick(now);
 	if (recsign_refused()) screenshare_leave(SCREENSHARE_WAY_NO_SIGN);
 	alone_look(now, unused_ms);
+	address_look(now);
 	sound_follow();
 	if (screenshare_watched()) task_note(TASK_SCREENSHARE, now);
 }
@@ -548,6 +574,7 @@ void screenshare_leave(screenshare_way way)
 		end_both();
 		break;
 	}
+	sharefront_end();
 	sound_follow();                 /* the speaker back, where it was quiet for a TV */
 	if (!on) return;
 	fprintf(stderr, "share: ends, as %s\n", name[way]);
@@ -570,6 +597,7 @@ void screenshare_leave_finish(void)
 		else screenshare_stop_now();
 	}
 	g_into_port = false;
+	sharefront_end();
 	screenshare_settle();
 	if (screenshare_tv_here()) sharetv_settle();
 }
@@ -1233,10 +1261,10 @@ void screenshare_shot_draw(app *a)
 			.name = private_name(SHOT_TV), .slow = shot_is("tv-slow"), .headset = shot_is("tv-headset"), .no_sound = shot_is("tv-nosound"), .no_wifi = shot_is("tv-wifi"), .tv_only = true });
 		return;
 	}
-	/* code-long: the longest address there is; and each page with no code */
+	/* code-long: the longest address there is, with no name and port 80 taken; and each page with no code */
 	code_show(a, shot_is("starts") ? CODE_STARTS : shot_is("no-wifi") ? CODE_NO_WIFI : shot_is("wifi-gone") ? CODE_WIFI_GONE
 	          : shot_is("no-start") ? CODE_NO_START : shot_is("no-picture") ? CODE_NO_PICTURE : shot_is("stopped") ? CODE_STOPPED : CODE_ON,
 	          pose_name(shot_is("code-long") ? "http://255.255.255.255:8098/w/#Zr8kQ2mXv7Lp4TnB" : "http://192.168.1.45:8096/w/#Zr8kQ2mXv7Lp4TnB"),
-	          pose_name(shot_is("code-long") ? "255.255.255.255:8098/w" : "192.168.1.45:8096/w"), shot_is("nopin") ? "" : pose_code("4071"),
+	          pose_name(shot_is("code-long") ? "255.255.255.255:8098/w" : "zyperos.local"), shot_is("nopin") ? "" : pose_code("4071"),
 	          shot_is("watching") || shot_is("smaller") || shot_is("nopin") ? 2 : 0, shot_is("smaller"));
 }

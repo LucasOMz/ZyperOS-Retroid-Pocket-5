@@ -491,6 +491,20 @@ static bool ours(const char *said, const char *scheme)
 	return said && !strcmp(said, want);
 }
 
+/* Whether `host` is the handheld's name on the network with this port,
+ * "zyperos.local:8096", or "zyperos-2.local:8096" where two are on it
+ * (src/mdns.h). No site on the internet has a name that ends in .local. */
+static bool by_name(const char *host)
+{
+	char tail[24];
+
+	if (!host || strncasecmp(host, "zyperos", 7)) return false;
+	host += 7;
+	if (*host == '-') host += 1 + strspn(host + 1, "0123456789");
+	snprintf(tail, sizeof tail, ".local:%d", g_port);
+	return !strcasecmp(host, tail);
+}
+
 static void on_request(httpd_req *r, bool done, void *ctx)
 {
 	const char *m = httpd_method(r), *p = httpd_path(r);
@@ -498,6 +512,15 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	char path[600];
 
 	(void)ctx;
+	/* By the name, as the screen gives it while port 80 is somebody else's:
+	 * led to the address, which goes on when the name does not. Nothing else
+	 * is answered by it. */
+	if (by_name(httpd_header(r, "Host")) && !strcmp(m, "GET")) {
+		snprintf(path, sizeof path, "Location: http://%s:%d/w/\r\nCache-Control: no-store\r\n", g_addr, g_port);
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply(r, 302, "text/plain", "", 0, path);
+		return;
+	}
 	/* The page is asked for by the handheld's own address, as the QR code and
 	 * the screen give it, and its offer comes from that page. A site on the
 	 * internet that a browser on this network has open can do neither: not

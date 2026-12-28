@@ -137,6 +137,8 @@ static struct {
 	unsigned at, started;
 } g_dimg;
 
+bool dev_ssh_has_name(void) { return g_dv.run || g_dimg.run; }
+
 static void dev_image_name(unsigned now)
 {
 	char ifn[16], wip[64];

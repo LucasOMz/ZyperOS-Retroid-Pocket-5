@@ -17200,6 +17200,11 @@ and down to its foot **PIN** over the four digits, a key each, as File
 Transfer's way in has them (80 by 96, **raised** in an **edge** frame, the
 digit in **title**). A line under the code says what to do, "Scan to watch, or
 type the address.", or that the picture is smaller for a game. The address is
+the handheld's name, `zyperos.local`, or `zyperos-2.local` where two are on the
+network, with no port: port 80 leads to the page (src/sharefront.h). While File
+Transfer or Player 2 has port 80 it is `zyperos.local:8096/w`, and the number
+stands in the name's place where there is none. The code always holds the
+number, as some phones open no .local name. The address is
 never cut or slides (src/hotfit.h): on one line in **menu**, else on two broken
 after the host, `192.168.1.45` over `:8096/w`, and in **meta** only where the
 host alone is wider than the column. `make check-hotfit` holds every text of

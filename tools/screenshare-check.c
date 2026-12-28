@@ -289,6 +289,18 @@ int main(void)
 		snprintf(want, sizeof want, "http://192.168.1.45:8096/w/#%s", key);
 		CHECK(!strcmp(screenshare_code(), want) && !strcmp(screenshare_address(), "192.168.1.45:8096/w") && !strcmp(screenshare_pin(), pin));
 	}
+	/* By the name and port 80, each when it is there; the QR code is the same through all of it */
+	CHECK(!strcmp(screenshare_host(), "192.168.1.45") && screenshare_port() == 8096);
+	{
+		char was[96];
+
+		snprintf(was, sizeof was, "%s", screenshare_code());
+		screenshare_known_as("zyperos.local", true);    CHECK(!strcmp(screenshare_address(), "zyperos.local"));
+		screenshare_known_as("zyperos-2.local", false); CHECK(!strcmp(screenshare_address(), "zyperos-2.local:8096/w"));
+		screenshare_known_as(NULL, true);               CHECK(!strcmp(screenshare_address(), "192.168.1.45"));
+		screenshare_known_as(NULL, false);              CHECK(!strcmp(screenshare_address(), "192.168.1.45:8096/w"));
+		CHECK(!strcmp(was, screenshare_code()));
+	}
 	CHECK(screenshare_start(false) == SCREENSHARE_OK && !strstr(g_log + 25, "spawn"));          /* on already: not twice */
 
 	/* Viewers come and go; the look is four times a second at most. The first
