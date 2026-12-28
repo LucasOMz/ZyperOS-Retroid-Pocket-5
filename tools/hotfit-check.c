@@ -185,7 +185,8 @@ static int beside(const face *f, const char *page, codepage_part *q, int n, int 
 	const char *l = lang_code(i18n_lang());
 	hotfit_column c;
 
-	hotfit_close_up(q, n, room, tall, &at, &c);
+	hotfit_column_of(q, n, room, tall, &at, &c);
+	hotfit_close_up(q, n, &c);
 	hotfit_column_of(q, n, room, tall, &at, &c);
 	check(c.whole && c.n == n, "%s, %s: a part is cut, left out or too close to the next", l, page);
 	check(c.part[n - 1].y + c.part[n - 1].h <= tall + DS_GRID, "%s, %s: the column ends under the tile", l, page);

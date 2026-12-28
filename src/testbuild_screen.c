@@ -15,6 +15,7 @@
 #include "posename.h"
 #include "reportlink.h"
 #include "reportsend.h"
+#include "shots.h"
 #include "ui.h"
 #include "uisound.h"
 #include "xfer_screen.h" /* g_logs_app: about.txt's shelves */
@@ -360,7 +361,7 @@ bool testbuild_shot(app *a, const char *state)
 	if (!strcmp(state, "start")) {
 	} else if (!strcmp(state, "sending")) {
 		g_tb.sending = true;
-		reportsend_pose(RS_SENDING, 0, NULL, TB_SHOT_PERCENT);
+		reportsend_pose(RS_SENDING, 0, NULL, TB_SHOT_PERCENT + (int)shot_still_step);
 	} else if (!strcmp(state, "failed")) {
 		g_tb.err = RS_FAILED;
 	} else if (!strcmp(state, "limit")) {

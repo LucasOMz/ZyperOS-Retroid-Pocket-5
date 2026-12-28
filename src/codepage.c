@@ -136,31 +136,82 @@ static SDL_Color step_draw(SDL_Renderer *r, int x, int y, int lh, int step, int 
 
 static const hotfit_face FACE = { address_width, words_width, words_lines, NULL };
 
+/* ---- the column, kept ----
+ *
+ * Its words are tried in up to three sizes and broken into lines in each,
+ * which measures hundreds of texts (ui.c keeps breaks of three lines at the
+ * most), and nothing of that changes from one frame to the next. So a column
+ * is laid out once and kept until its parts, its room or the faces are others
+ * (ui_text_memo_age: the language's too): what moves on a page, the dots, the
+ * percent, a step ticked, is none of these. Four are kept, for About's two
+ * pages as one turns to the other, in the room each was tried in. The main
+ * thread's alone, as every page is. */
+#define KEPT 4
+static struct {
+	unsigned long long of;
+	unsigned used;
+	hotfit_column c;
+} kept[KEPT];
+
+static unsigned long long hash_more(unsigned long long h, const void *p, size_t n)
+{
+	for (const unsigned char *b = p; n--; b++) h = (h ^ *b) * 1099511628211ull;
+	return h;
+}
+
+static unsigned long long hash_text(unsigned long long h, const char *s)
+{
+	/* none and "" are two, and a text ends where the next begins */
+	return s ? hash_more(h, s, strlen(s) + 1) : hash_more(h, "\1", 1);
+}
+
+static const hotfit_column *column_kept(const codepage *p, int room, int tall)
+{
+	static unsigned clock;
+	const int at[] = { p->n, room, tall, (int)ui_text_memo_age() };
+	unsigned long long of = hash_more(14695981039346656037ull, at, sizeof at);
+	int i, k = 0;
+
+	for (i = 0; i < p->n; i++) {
+		const codepage_part *q = &p->part[i];
+		const int kind = (int)q->kind;
+
+		of = hash_text(hash_text(hash_text(hash_more(of, &kind, sizeof kind), q->name), q->value), q->more);
+	}
+	for (i = 0; i < KEPT; i++) {
+		if (kept[i].used && kept[i].of == of) {
+			kept[i].used = ++clock;
+			return &kept[i].c;
+		}
+		if (kept[i].used < kept[k].used) k = i;
+	}
+	hotfit_column_of(p->part, p->n, room, tall, &FACE, &kept[k].c);
+	kept[k].of = of;
+	kept[k].used = ++clock;
+	return &kept[k].c;
+}
+
 void codepage_close_up(codepage *p, int room, int tall)
 {
-	static hotfit_column c;
-
-	hotfit_close_up(p->part, p->n, room, tall, &FACE, &c);
+	hotfit_close_up(p->part, p->n, column_kept(p, room, tall));
 }
 
 void codepage_column_of(const codepage *p, int room, int tall, hotfit_column *c)
 {
-	hotfit_column_of(p->part, p->n, room, tall, &FACE, c);
+	*c = *column_kept(p, room, tall);
 }
 
 /* The parts, beside the tile */
 void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int room, int tall, unsigned now)
 {
-	static hotfit_column c;
-	TTF_Font *fm = ui_font(UI_F_META), *fv = ui_font(UI_F_MENU), *fw;
+	const hotfit_column *c = column_kept(p, room, tall);
+	TTF_Font *fm = ui_font(UI_F_META), *fv = ui_font(UI_F_MENU), *fw = words_font(c->size);
 	int i, k, step = 0, lh, y;
 
-	codepage_column_of(p, room, tall, &c);
-	fw = words_font(c.size);
-	lh = hotfit_line(c.size);
-	for (i = 0; i < c.n; i++) {
+	lh = hotfit_line(c->size);
+	for (i = 0; i < c->n; i++) {
 		const codepage_part *q = &p->part[i];
-		const hotfit_part *f = &c.part[i];
+		const hotfit_part *f = &c->part[i];
 		SDL_Color ink = i + 1 == p->warn ? ui_col(theme()->warning, 255) : UI_TEXT_SOFT;
 
 		y = top + f->y;
@@ -171,7 +222,7 @@ void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int roo
 			ui_text(r, fm, q->name, x, ui_line_y(UI_F_META, y), -1, UI_TEXT_DIM);
 			if (q->kind == CODEPAGE_NAME) value_draw(r, fv, q->value, x, ui_line_y(UI_F_MENU, y + DS_LINE_META), room, -1, now, UI_TEXT);
 			else if (q->kind == CODEPAGE_ADDRESS) address_draw(r, x, y + DS_LINE_META, &f->at);
-			else cells_draw(r, x, y + DS_LINE_META + HOT_CELL_TOP, room, c.cell, q->value);
+			else cells_draw(r, x, y + DS_LINE_META + HOT_CELL_TOP, room, c->cell, q->value);
 			break;
 		case CODEPAGE_STEP:
 			ink = step_draw(r, x, y, lh, ++step, p->step_now);

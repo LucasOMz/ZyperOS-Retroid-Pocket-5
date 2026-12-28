@@ -78,6 +78,11 @@ extern int shot_collect_said;
  * shots and the picture of few, and packing one into a PNG was a fifth of a
  * shot's CPU */
 extern bool shot_unread;
+/* --shot-still N: after the shot, the same screen for N frames more, its clock
+ * going on, and "still: M texts made in N frames" (ui_text_work); a send's
+ * percent goes up one every 16 frames (tools/codepage-still-check.py) */
+extern int shot_still;
+extern unsigned shot_still_step;
 /* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
  * --zip-damaged, 2: for one that is damaged (src/startfail.h);
  * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
