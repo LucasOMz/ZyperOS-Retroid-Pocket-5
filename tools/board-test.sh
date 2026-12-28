@@ -154,10 +154,19 @@ show) [ $# = 2 ] || usage ;;
 esac
 TMP=$(mktemp -d)
 part=
-trap 'rm -rf "$TMP"; [ -z "$part" ] || rm -f "$part"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$TMP"
+	[ -z "$part" ] || rm -f "$part"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 # A signal ends through the trap above, which dash would not run by itself
 trap 'exit 1' HUP INT TERM
 case $1 in
 sign) sign "$2" "$3" "$4" "${5:-}" ;;
 show) show "$2" ;;
 esac
+DONE=1
