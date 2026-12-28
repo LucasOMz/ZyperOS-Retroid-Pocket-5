@@ -54,9 +54,12 @@ fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 # instead. device.sh names the card only through launch.sh's SDCARD.
 # /tmp/ first: sed runs each -e on what the ones before it wrote, and $D is
 # itself under /tmp where TMPDIR is not set (Linux), so a /tmp/ edit after
-# the others moved their scratch paths too, and nothing ran
+# the others moved their scratch paths too, and nothing ran.
+# /sys/ too, all of it, as a scratch folder that is not there: a computer that
+# has an HDMI connector showed it to the RG35XX SP's device_display, which
+# tried to set that computer's own panel and ended the start as it could not
 edit() {
-	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
+	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/sys/#$D/sys/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
 	    -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
 	    -e "s#/dev/early#$D/early/early#g" \
 	    -e "s#/etc/init.d/wpa_supplicant#$D/wpa_supplicant#g" \
