@@ -283,6 +283,44 @@ static void picked_whole(void)
 	CHECK(pick(&two[1]) && !strcmp(word(core, "sf2.hi"), "b.hi") && starts(&two[1]), "and the older one picked");
 }
 
+/* A battery save and its state there only as conflict copies: with none under
+ * the game's own names there is one answer, and it is taken unasked */
+static char saves[500];
+static bool lone_as(const char *in, bool on)
+{
+	if (on) folder = "Genesis", tag = "MD";
+	else folder = "Arcade", tag = "ARCADE";
+	snprintf(saves, sizeof saves, "%s/Saves/Genesis", card);
+	snprintf(states, sizeof states, "%s/.zyperos/%s", shared, folder);
+	return !in || (!strcmp(word(saves, "sf2.srm"), "alone") && !strcmp(word(states, "sf2.zip.auto.state"), "alone.state") &&
+	               !strcmp(word(states, "sf2.zip.auto.bmp"), "alone.bmp") && !count(saves, NULL, in) && !count(states, NULL, in));
+}
+static void lone(void)
+{
+	unsigned char b[160] = { 0 };
+	char p[1300];
+	struct stat st;
+	FILE *f;
+	int i;
+
+	lone_as(NULL, true);
+	fresh("sf2.zip");
+	put(saves, "sf2" X(B) ".srm", "alone", B_AGO);
+	put(states, "sf2.zip.auto" X(B) ".bmp", "alone.bmp", B_AGO);
+	put(states, "sf2.zip.auto" X(B) ".state", "x", B_AGO);
+	path_in(p, sizeof p, saves, "sf2" X(B) ".srm");
+	if (stat(p, &st)) { perror(p); exit(2); }
+	snprintf((char *)b, 100, "alone.state");
+	memcpy(b + sizeof b - 24, "DSRM\3", 5);
+	for (i = 0; i < 8; i++) {
+		b[sizeof b - 16 + i] = (unsigned char)((unsigned long long)st.st_size >> (8 * i));
+		b[sizeof b - 8 + i] = (unsigned char)((unsigned long long)st.st_mtime >> (8 * i));
+	}
+	path_in(p, sizeof p, states, "sf2.zip.auto" X(B) ".state");
+	if (!(f = fopen(p, "wb")) || fwrite(b, 1, sizeof b, f) != sizeof b || fclose(f)) { perror(p); exit(2); }
+	aged(p, B_AGO);
+}
+
 /* The pick of a process of its own (SQLite is not the forked child's to use),
  * ended before step `at` */
 static int pick_ended(const char *v, int at)
@@ -290,6 +328,13 @@ static int pick_ended(const char *v, int at)
 	syncd_conflict two[2];
 	int k;
 
+	if (*v == 'l') {
+		lone_as(NULL, true);
+		if (ask(two) != 1) return 3;
+		step = 0;
+		end_at = at;
+		return pick(&two[0]) ? 0 : 4;
+	}
 	if (ask(two) != 2 || (k = of(two, *v == 'a' ? A : B)) < 0) return 3;
 	step = 0;
 	end_at = at;
@@ -344,6 +389,48 @@ static void cuts(void)
 					if (WEXITSTATUS(st) != ENDED) break;
 				}
 	CHECK(ends >= 20 && again >= 8, "ended %d times, asked again %d times", ends, again);
+}
+
+/* The same for the one there is: after each end the next start has the save
+ * and its state, or takes them once more. Its picture alone starts nothing */
+static void lone_cuts(void)
+{
+	int at, st, n, ends = 0, again = 0;
+	char n_at[16];
+	pid_t pid;
+
+	for (at = 0; at < 400; at++) {
+		syncd_conflict two[2];
+
+		lone();
+		fflush(stdout);
+		snprintf(n_at, sizeof n_at, "%d", at);
+		if (!(pid = fork())) {
+			execl(self, self, scratch, "l", n_at, (char *)NULL);
+			_exit(5);
+		}
+		waitpid(pid, &st, 0);
+		if (!WIFEXITED(st) || (WEXITSTATUS(st) && WEXITSTATUS(st) != ENDED)) {
+			CHECK(false, "the only one, end %d: status %x", at, st);
+			break;
+		}
+		ends += WEXITSTATUS(st) == ENDED;
+		CHECK(count(saves, "alone", "") >= 1, "the only one, end %d: it is on the card", at);
+		n = ask(two);
+		CHECK(n == 0 || n == 1, "the only one, end %d: taken or there (%d)", at, n);
+		again += n == 1;
+		if (n == 1)
+			CHECK(pick(&two[0]) && syncd_conflict_starts(folder, "sf2", "sf2.zip", 1, &two[0]) && !ask(two),
+			      "the only one, end %d: it starts", at);
+		CHECK(!strcmp(word(saves, "sf2.srm"), "alone") && !strcmp(word(states, "sf2.zip.auto.state"), "alone.state"),
+		      "the only one, end %d: the game has %s and %s", at, word(saves, "sf2.srm"), word(states, "sf2.zip.auto.state"));
+		if (WEXITSTATUS(st) != ENDED) {
+			CHECK(lone_as(".sync-conflict-", true), "the only one, whole in every file");
+			break;
+		}
+	}
+	CHECK(ends >= 10 && again >= 5, "ended %d times, taken again %d times", ends, again);
+	lone_as(NULL, false);
 }
 
 /* What is not known is not moved */
@@ -535,6 +622,7 @@ int main(int argc, char **argv)
 	if (argc == 4) return pick_ended(argv[2], atoi(argv[3]));
 	picked_whole();
 	cuts();
+	lone_cuts();
 	not_known();
 	no_copy();
 	two_cases();

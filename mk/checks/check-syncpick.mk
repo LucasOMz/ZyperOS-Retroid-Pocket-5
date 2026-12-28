@@ -5,7 +5,8 @@ CHECKS += check-syncpick
 #| stays whoever wrote it last; the pick ended before each of its steps, and the next start asks again, of two versions that
 #| are each still whole, or has the pick whole; a third handheld, other handhelds than the page's or a state
 #| nobody is known to have played: none of them moved; a file Sync holds stays held by its name; and a
-#| pick that can't be ended stops its own game alone
+#| pick that can't be ended stops its own game alone. A save that is there only as a conflict copy is the
+#| game's at its start, with its state, also after an end before each step of that
 check-syncpick: build-native/syncpick-check
 	@./build-native/syncpick-check
 

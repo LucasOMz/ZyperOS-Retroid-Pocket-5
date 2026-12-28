@@ -4918,6 +4918,50 @@ static bool pick_into(const char *dir, const char *vdir, const char *file, const
 	return syncconfl_resolve_into(dir, vdir, file, keep);
 }
 
+/* Whether `dir` has no file named `file`; false too when it can't say */
+static bool none_there(const char *dir, const char *file)
+{
+	char p[1400];
+	struct stat st;
+
+	return snprintf(p, sizeof p, "%s/%s", dir, file) < (int)sizeof p && lstat(p, &st) && errno == ENOENT;
+}
+
+/* The one version there is of a game with a conflict copy: 1 when its save or
+ * its auto state is there only as such a copy, with nothing under the game's
+ * own name. A device deleted the file as another one changed it, or the power
+ * went between a pick's save and its state. There is one answer, so nothing is
+ * asked: it is to be the game's before the start, which would have nothing.
+ * 0: the game starts as always, also from beside a copy that can't be read,
+ * which stays; a state that can't be read keeps no save back */
+static int only_one(const char *sdir, const char *sfile, const char *tdir, const char *tfile, syncconfl_version *v, char *key)
+{
+	char tmp[SYNCCONFL_NAME + 8];
+	/* A save Diatom wrote whole that has not got its name is the game's, and
+	 * its start takes it (diatom/src/save.c) */
+	const bool lone = v->save[0] && strcmp(v->save, sfile) && none_there(sdir, sfile) &&
+	                  snprintf(tmp, sizeof tmp, "%s.tmp", sfile) < (int)sizeof tmp && none_there(sdir, tmp);
+	const bool left = tfile && v->state[0] && strcmp(v->state, tfile) && v->resumes && none_there(tdir, tfile);
+
+	if (!lone && (!left || (v->save[0] && strcmp(v->save, sfile)))) return 0;
+	if (lone && !syncolder_reads(sdir, v->save)) {
+		fprintf(stderr, "sync: %s is all there is, and can't be read: it stays\n", v->save);
+		syncconfl_unread(sdir, sfile, known, key);
+		return 0;
+	}
+	if (tfile && v->state[0] && !syncolder_reads(tdir, v->state)) {
+		fprintf(stderr, "sync: %s can't be read: the save goes alone\n", v->state);
+		if (!lone) {
+			syncconfl_unread(tdir, tfile, known, key);
+			return 0;
+		}
+		v->state[0] = v->bmp[0] = '\0';
+		v->state_is = (syncconfl_mark){ -1, 0 };
+		v->resumes = false;
+	}
+	return 1;
+}
+
 int syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
                         const char *file, syncd_conflict out[2])
 {
@@ -4966,9 +5010,9 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 		return 2;
 	}
 	free(ss);
-	if (n < 2) return n < 0 || cores < 0 ? -1 : 0;
-	if (cores < 0) return -1;
-	for (i = 0; i < 2; i++) {
+	if (n < 0 || cores < 0) return -1;
+	if (n == 1) n = only_one(sdir, sfile, tdir, has_state ? tfile : NULL, &v[0], key);
+	for (i = 0; i < n; i++) {
 		memset(&out[i], 0, sizeof out[i]);
 		/* The same sizes both sides (SYNCCONFL_NAME), each ended */
 		out[i].f.mtime = v[i].when;
@@ -4983,8 +5027,8 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 		out[i].mine = v[i].by[0] && !strcmp(v[i].by, me);
 		name_of(v[i].by, out[i].where, sizeof out[i].where);
 	}
-	if (cores == 2) core_join(stem, cv, out);
-	return 2;
+	if (n == 2 && cores == 2) core_join(stem, cv, out);
+	return n;
 }
 
 void syncd_conflict_picture(const char *folder, const syncd_conflict *c, char *out, size_t n)

@@ -311,8 +311,11 @@ typedef struct {
 	coresave core;                  /* and the files its core keeps itself, where two versions of them are there */
 } syncd_conflict;
 /* The game's save is in its system's folder first (syncd_save_dir).
- * 2: a question, both in `out`. 0: none, or none known where a folder can't be
- * read: the game starts as always. -1: there is one, and it can't be asked */
+ * 2: a question, both in `out`. 1: no question, but the game's save or its auto
+ * state is there only as a conflict copy, with nothing under its own name:
+ * `out`[0] is to be picked before the start. 0: none, or none known where a
+ * folder can't be read: the game starts as always. -1: there is one, and it
+ * can't be asked */
 int syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
                         const char *file, syncd_conflict out[2]);
 /* Whether syncd_conflict_find may first end a pick the power cut off, which

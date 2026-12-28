@@ -1377,7 +1377,12 @@ bool sync_before_game(app *a, int sys, int cursor)
 		if (ends) sync_copy_over();
 		syncd_fetch_done();
 		if (ends && !copy_keys(a)) return false;
-		if (found > 0) {
+		if (found == 1) {
+			/* One answer, so nothing is asked: it goes the pick's way */
+			pg.pick = 0;
+			fprintf(stderr, "sync: of %s only %s is there: it is to be the game's\n", stem,
+			        pg.c[0].save[0] ? pg.c[0].save : pg.c[0].state);
+		} else if (found > 1) {
 			snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
 			pg.now = time(NULL);
 			/* Each version's picture, as Continue's card shows it */
@@ -1405,11 +1410,13 @@ bool sync_before_game(app *a, int sys, int cursor)
 			}
 			fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
 			        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
+		}
+		if (found > 0) {
 			/* No room for the copies: said, both saves as they are, and the
 			 * question comes again at the next start */
 			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0 ||
 			    (lacks = syncd_conflict_core_short(folder, stem, base, &pg.c[pg.pick])) > 0) {
-				fprintf(stderr, "sync: two saves of %s: %ld MB more are needed for the pick\n", stem, lacks);
+				fprintf(stderr, "sync: %s: %ld MB more are needed for the pick\n", stem, lacks);
 				snprintf(line, sizeof line, T(S_SYNC_CARD_FULL_FREE_NOTE), lacks);
 				say_unstarted(a, T(S_SCRAPER_NO_ROOM), line);
 				return false;
