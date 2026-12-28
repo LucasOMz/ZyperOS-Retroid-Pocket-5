@@ -669,6 +669,7 @@ its own says why beside it.
 | **bottom-more-up** | 1 | ...the more mark's top under the rule |
 | **bottom-more-down** | 3 | ...and the other's under the last row |
 | **bottom-value-gap** | 24 | ...between a row's words and its value, at the least |
+| **bottom-bar-in** | 9 | ...an app's scroll bar (as wide as the rail) from the panel's right side, clear of the fill |
 | **bottom-rise** | 90 | ...how far under its place it starts as it opens |
 | **badge** | 40 | a disc with a mark on a cover: its source, a video |
 | **badge-small** | 30 | the same on a small cover |
@@ -2104,35 +2105,13 @@ from the screen's foot, over the thing itself. It is one drawer,
 - **The page under it** is the page's own, drawn first each frame: what moves
   on it goes on moving.
 
-`check-bottom-menu` holds its places: the foot on the screen's, nothing
-over anything else, the value clear of its words, and the cursor's row
-always among the six in sight.
-
-
-**The bottom menu.** What can be done with the thing on the screen - a
-picture in Album's viewer - without leaving it: **X** (Details) raises a panel
-from the screen's foot, over the thing itself. It is one drawer,
-`src/ds/bottom_menu.h`, for every page that has one.
-
-- **The panel** is **bottom-side** from the screen's sides, as a shelf's row,
-  and its foot is the screen's, so its lower corners are never seen. It is
-  as high as what it holds. **scrim** is over the page.
-- **Words.** A title of one line, 37 semibold, then up to three lines of
-  facts in **meta** **text-dim**, then a rule and the rows, 37 and
-  **bottom-row** apart, all on **bottom-pad**. A title too long is cut with an
-  ellipsis: the thing itself is on the screen over it.
-- **Rows.** The one under the cursor has the **accent** fill,
-  **bottom-fill-in** from the panel's sides. One that does nothing here is
-  **text-dim** and the cursor still stops on it. A row that is set to
-  something says what at its right end, **text-dim**, on **bottom-pad**, and
-  **on-accent** under the cursor; its words stop **bottom-value-gap** short of
-  it. Left and Right turn it with the menu still up.
-- **More rows** than **bottom-rows** (6) are gone through in a window of six,
-  so the panel never reaches a page's top line; the more marks (as a menu's)
-  say where there are others: under the rule, and under the last row.
-- **Motion.** It rises **bottom-rise** in **move**.
-- **The page under it** is the page's own, drawn first each frame: what moves
-  on it goes on moving.
+**In an app** it is libzyper's `zy_sheet_draw` (`sdk/src/sheet.c`), drawn from
+the same tokens: Books' Text over the page it sets. Where an app's sheet has
+more than six rows, a scroll bar is beside them too: **bar** wide and as high
+as the six rows, **bottom-bar-in** from the panel's right side, between it and
+the fill, **track** with its thumb in **text-dim**, as much of it as is in
+sight. Words too long for their place slide under the cursor there.
+`check-sdk` holds it.
 
 `check-bottom-menu` holds its places: the foot on the screen's, nothing
 over anything else, the value clear of its words, and the cursor's row
@@ -12501,7 +12480,9 @@ running and its bars moving. Left and Right step it round. Kept as
   and the record in their outlines, 56 and 53 cells across; the grooves
   rings of two tones a cell wide, a gap between two songs the darkest; the
   light on them two wedges of a lighter tone in the dither; the label the
-  cover a cell a texel, turning; the spindle four cells of steel; the
+  cover a cell a texel, turning, or with no cover a print of its own in the
+  vinyl's lighter tones; on the grooves dust and three scuffs, a cell wide,
+  which go round with the record and through the light; the spindle four cells of steel; the
   tonearm blocks of cells with no outline, turned on its pivot. A frame is
   drawn into a stage of cells and the stage copied to the screen a cell a
   block (nearest), so what turns lands on the grid as the rest does.
@@ -12526,8 +12507,10 @@ running and its bars moving. Left and Right step it round. Kept as
 - **The record's motion**: it turns clockwise at 33 1/3 a minute, 200
   degrees a second, up over **spin-up** and down over **spin-down** as the
   cassette's reels do; the label turns with it (the cover drawn as a disc
-  of triangles whose picture turns, into the stage of cells), the
-  grooves and the light do not need to. The needle is on the song's place:
+  of triangles whose picture turns, into the stage of cells, under the
+  record's own round hole) and so do the dust and the scuffs, so the turn is
+  seen all over the record; the grooves and the light stand still.
+  `check-pixvinyl` holds a whole turn. The needle is on the song's place:
   the song's own ring, moving in as it plays (about 15 units a song on an
   album of eight, 9 pixels on the Pixel 2), gliding to a new song's ring or
   a seek's place on follow (tau **arm-glide**). The platter, the face, the

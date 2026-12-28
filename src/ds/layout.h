@@ -118,6 +118,7 @@
 #define DS_BOTTOM_MORE_UP       1
 #define DS_BOTTOM_MORE_DOWN     3
 #define DS_BOTTOM_VALUE_GAP     24
+#define DS_BOTTOM_BAR_IN        9
 #define DS_BOTTOM_RISE          90
 #define DS_BADGE                40
 #define DS_BADGE_SMALL          30
