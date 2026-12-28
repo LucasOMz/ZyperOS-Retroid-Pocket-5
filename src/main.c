@@ -8894,7 +8894,7 @@ static void soft_first(void)
 	home_layout layout;
 	app *s;
 
-	if (access("/dev/early.pic", F_OK) != 0 || access(FIRST_FONT, R_OK) != 0 ||
+	if (!start_early_pic() || access(FIRST_FONT, R_OK) != 0 ||
 	    !home_first_read(&rows, &n, &text, &cursor) || !home_pack_open(start_state_open()) ||
 	    !db_first_begin(rows, n)) return;
 	start_early_mark("first-read");
@@ -10898,7 +10898,7 @@ int main(int argc, char *argv[])
 			if (!g_sums) sums_thread(NULL);
 		}
 		if (early) IMG_Init(IMG_INIT_PNG);
-		if (early && !g_first_on && access("/dev/early.pic", F_OK) == 0) {
+		if (early && !g_first_on && start_early_pic()) {
 			/* Not drawn before the card was there */
 			home_pack_open(start_state_open());
 		}
@@ -11254,7 +11254,7 @@ int main(int argc, char *argv[])
 	if (early) {
 		/* A picture of the last place is on the screen: the home comes over
 		 * it as soon as its shelves are there (soft_home) */
-		bar = access("/dev/early.pic", F_OK) == 0;
+		bar = start_early_pic();
 		if (bar) {
 			clock24_load();
 			batt_icon_load();

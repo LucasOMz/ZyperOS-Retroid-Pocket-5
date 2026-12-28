@@ -17375,7 +17375,8 @@ because ZyperOS's own game, Fetch, is there *(mine, 2026-12-28; it started on
 Add your games before)*. Only once: a later start is where the player left
 (`.last`). New is a card with no place kept, on a handheld whose tutorial is
 still to come (11.10), so a card in use is never one, nor one that System
-Update changed; POWER in the tutorial leaves the next start on the SNES too.
+Update changed. The place is kept as the tutorial ends, so a power cut right
+after it, as POWER in it, leaves the next start on the SNES too.
 With no SNES on the home, or the SNES turned off in Home Systems (11.48), it
 starts on its first system. A `startup_system` that somebody set wins, not the
 `NES` every card is seeded with. `restore_place` (src/place.c) is the one rule

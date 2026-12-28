@@ -16,6 +16,10 @@ the home's cursor is comes from desk's `state`:
   film alone, and MP4's Library on one with a song;
 - the tutorial cut off by POWER, or with no word of where it was: the SNES
   again, as the home was not seen yet;
+- a power cut as the tutorial ends, or on the home right after it, before the
+  player did anything: the next start is on the SNES still, and in an early
+  start (src/startearly.h) the home that is drawn before the card is there,
+  from the record in the system's partition, stands on the same shelf;
 - the next start is where the player left, and with no place kept it is not
   the SNES again;
 - a place kept wins over it (a card used in another handheld), and so does a
@@ -25,9 +29,13 @@ the home's cursor is comes from desk's `state`:
 """
 import importlib.util
 import os
+import re
+import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,14 +115,30 @@ def page(sock, key, what, shown):
           f'B comes back to the page ({st.get("screen")}, {st.get("focus")})')
 
 
-def start(base, env, tour, walk=False, song=False, cut=None):
+def first_home(state):
+    """What an early start draws its first home from (src/startword.h's
+    room_home, written by src/shelf_draw.c): the shelf it stands on, None when
+    the next start is to draw none"""
+    room = int(re.search(r'#define ROOM_HOME (\d+)', (ROOT / 'src/startword.h').read_text()).group(1)) * 4096
+    with open(state, 'rb') as f:
+        f.seek(room)
+        head = f.read(65536)
+    magic, _sum, rows, text, plain, cursor = struct.unpack_from('<4I2i', head)
+    if magic != 0x3248595a or not plain:
+        return None
+    shelves = head[96 + rows:96 + rows + text - 1].decode().splitlines()[1:]
+    return shelves[cursor].split('\t')[0]
+
+
+def start(base, env, tour, walk=False, song=False, cut=None, early=False):
     """The home's focus as the launcher comes to it, and after Right from Add
     your games. `cut`: the launcher ends in the tutorial instead, by POWER or
-    killed as a power cut is"""
+    killed as a power cut is, or killed as the tutorial `ends` or on the `home`
+    after it. `early`: the handheld's early start"""
     sock = Path(tempfile.gettempdir()) / f'zyperos-sthome-{os.getpid()}.sock'
     log = base / 'log'
     with open(log, 'w') as f:
-        p = subprocess.Popen([str(BIN), '--device', 'pixel2'], env=env | {'ZYPEROS_DESK_SOCK': str(sock)},
+        p = subprocess.Popen([str(BIN)] + ([] if early else ['--device', 'pixel2']), env=env | {'ZYPEROS_DESK_SOCK': str(sock)},
                              stdout=f, stderr=subprocess.STDOUT)
     try:
         until(lambda: sock.exists() or p.poll() is not None, bool, 20)
@@ -122,15 +146,24 @@ def start(base, env, tour, walk=False, song=False, cut=None):
         check(('tour: the ' in log.read_text()) == tour, 'the tutorial comes first' if tour else 'no tutorial')
         if tour:
             settle(sock)
-            if cut:
+            if cut in ('power', 'kill'):
                 if cut == 'power':
                     tap(sock, 'power')
                     p.wait(timeout=30)
                 return None, None
             tap(sock, 'start')
+            if cut == 'ends':
+                def done():
+                    with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db:
+                        return db.execute("SELECT value FROM settings WHERE key = 'tour.done'").fetchone()[0]
+                check(until(done, lambda v: v == '1') == '1', 'the tutorial is over, and the power goes')
+                return None, None
         state = until(lambda: ask(sock, 'state'), lambda s: s.get('screen') == 'systems', 20)
         settle(sock)
         first = state.get('focus')
+        if cut == 'home' and early:
+            state = until(lambda: first_home(env['ZYPEROS_DESK_STATE']), bool, 10)
+            check(state == 'SFC', f'the next first home is kept, on the SNES ({state})')
         if not walk:
             return first, None
         for _ in range(12):
@@ -178,6 +211,23 @@ def main():
         first, right = start(new, env, True, walk=True)
         check(first == 'SFC', f'the home is on the SNES ({first})')
         check(right == 'GBA', f'Right from Add your games goes round to the first console ({right})')
+        for cut, says in (('ends', 'as the tutorial ends'), ('home', 'on the home after it')):
+            print(f'a power cut {says}:')
+            cutenv = card(d / cut)
+            start(d / cut, cutenv, True, cut=cut)
+            first, _ = start(d / cut, cutenv, False)
+            check(first == 'SFC', f'the next start is on the SNES ({first})')
+            print('...and in an early start:')
+            cutenv = card(d / f'{cut}-early')
+            state = d / f'{cut}-early.img'
+            with open(state, 'wb') as f:
+                f.truncate(512 << 20)
+            cutenv['ZYPEROS_DESK_STATE'] = str(state)
+            start(d / f'{cut}-early', cutenv, True, cut=cut, early=True)
+            drawn = first_home(state)
+            first, _ = start(d / f'{cut}-early', cutenv, False, early=True)
+            check(drawn in (None, first) and first == 'SFC',
+                  f'the next start is on the SNES ({first}), its first picture too ({drawn or "none"})')
         print('the next start, with no place kept:')
         (new / 'ZyperOS/.last').unlink(missing_ok=True)
         media(new, 'Music/Somebody/An Album/01 A Song.mp3')

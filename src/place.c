@@ -415,6 +415,13 @@ void restore_place(app *a, bool first)
 	         a->sys.count > 0 ? a->sys.systems[a->sys_cursor].tag : "");
 }
 
+void keep_first_place(app *a)
+{
+	char tag[64], file[LIB_PATH], dir[LIB_PATH];
+
+	if (!place_read(tag, file, dir)) remember_place(a);
+}
+
 bool place_restore_pending(app *a)
 {
 	if (!g_pending.on) return false;

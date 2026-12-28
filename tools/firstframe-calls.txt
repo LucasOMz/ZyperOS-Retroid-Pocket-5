@@ -349,6 +349,7 @@ sshlink_stop
 start_early the start before the scripts, its gate
 start_early_mark the log's times and the home's word
 start_early_on whether it is such a start
+start_early_pic whether a first picture is on the panel, for the home to be drawn over: a look at a file in memory
 start_early_thread the scan's thread, with an early start's priority
 start_early_threads_end their priority given back
 start_early_video the display's thread, joined
