@@ -4,13 +4,17 @@ _take_up, messages 16 and 17 to the app.
 
 At let go the game pauses and the app closes what a saved process cannot
 hold. The sound device: SoundRelay stands between Java Sound and the device
-as its default output, plays out and closes the real lines, and opens them
-again after, so no player has to know. Its log: the next start deletes the
-file, and a process that had it open would not load. At go on the game's
-clocks continue from where they were, whatever time went by, and so do its
-timers: java.util.Timer keeps to the time of day and ran every tick a
-fixed-rate task had missed at once, so games get MIDletTimer, which does the
-same on a clock that can stand still.
+as its default output, stops and closes the real lines, and opens them again
+after with the sound they had not played yet, so no player has to know. It
+does not wait for the device to play: a game keeps five lines and more open,
+and played out one after the other they held a save up for 3 to 4 s on a slow
+device. For the same reason the MP3 player asks whether there is a line for
+sound, where it played 100 ms of silence before a game's first MP3. Its log:
+the next start deletes the file, and a process that had it open would not
+load. At go on the game's clocks continue from where they were, whatever time
+went by, and so do its timers: java.util.Timer keeps to the time of day and
+ran every tick a fixed-rate task had missed at once, so games get
+MIDletTimer, which does the same on a clock that can stand still.
 
 take_up gives the core a loaded app in the place of the one that runs: its
 process and the two pipes to it. Keys held at the save are let go, once the
@@ -39,6 +43,36 @@ index 0000000..f8e68df
 +++ b/META-INF/services/javax.sound.sampled.spi.MixerProvider
 @@ -0,0 +1 @@
 +org.recompile.mobile.SoundRelay
+diff --git a/src/javazoom/jl/player/JavaSoundAudioDevice.java b/src/javazoom/jl/player/JavaSoundAudioDevice.java
+index 02f26aa..afa2ee8 100644
+--- a/src/javazoom/jl/player/JavaSoundAudioDevice.java
++++ b/src/javazoom/jl/player/JavaSoundAudioDevice.java
+@@ -197,18 +197,19 @@ public class JavaSoundAudioDevice extends AudioDeviceBase
+ 	}
+ 
+ 	/**
+-	 * Runs a short test by playing a short silent sound.
++	 * Asks whether there is a line for sound. It used to play 100 ms of
++	 * silence, and the first MP3 of a game waited for the device to play it,
++	 * for ever on one that stands still.
+ 	 */
+ 	public void test()
+ 		throws JavaLayerException
+ 	{
+ 		try
+ 		{
+-			open(new AudioFormat(22050, 16, 1, true, false));
+-			short[] data = new short[22050/10];
+-			write(data, 0, data.length);
+-			flush();
+-			close();
++			setAudioFormat(new AudioFormat(22050, 16, 1, true, false));
++			boolean supported = AudioSystem.isLineSupported(getSourceLineInfo());
++			setAudioFormat(null);
++			if (!supported) { throw new JavaLayerException("No line for sound"); }
+ 		}
+ 		catch (RuntimeException ex)
+ 		{
 diff --git a/src/libretro/freej2me_libretro.c b/src/libretro/freej2me_libretro.c
 index da38d0f..46b78ae 100644
 --- a/src/libretro/freej2me_libretro.c
@@ -710,10 +744,10 @@ index 3f30d2b..1b8a204 100644
  					catch (Exception e) { }
 diff --git a/src/org/recompile/mobile/SoundRelay.java b/src/org/recompile/mobile/SoundRelay.java
 new file mode 100644
-index 0000000..3135f85
+index 0000000..7c0d90c
 --- /dev/null
 +++ b/src/org/recompile/mobile/SoundRelay.java
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,582 @@
 +/*
 +	This file is part of FreeJ2ME.
 +
@@ -759,11 +793,14 @@ index 0000000..3135f85
 + * process, and taken up again after, or in the loaded process.
 + *
 + * install() makes it Java Sound's default for output lines. A line it gives
-+ * out keeps the real line behind it. letGo() plays out what the real lines
-+ * hold and closes them; who writes meanwhile waits in write(), so a
-+ * synthesizer stops where it is with all its state. goOn() opens them again,
-+ * with the same format, position and volume, and the writers go on with the
-+ * next byte. No player knows about any of it.
++ * out keeps the real line behind it. letGo() stops the real lines, keeps what
++ * they had not played yet and closes them; who writes meanwhile waits in
++ * write(), so a synthesizer stops where it is with all its state. goOn() opens
++ * them again, with the same format, position and volume, gives them the sound
++ * they still had, and the writers go on with the next byte. No player knows
++ * about any of it. It never waits for the device to play: a game keeps five
++ * lines and more open, and a device that is slow or stands still would hold up
++ * the save for each one of them.
 + */
 +public final class SoundRelay extends MixerProvider
 +{
@@ -788,14 +825,16 @@ index 0000000..3135f85
 +		catch (Exception e) { Mobile.log(Mobile.LOG_WARNING, SoundRelay.class.getName() + ": no preferences: " + e.getMessage()); }
 +	}
 +
-+	/* Every real line played out and closed. Stop the players first: a clip
-+	 * that plays on is closed where it is. */
++	/* Every real line stopped and closed. All stop before the first one
++	 * closes: Java closes a clip with its mixer held and waits up to 2 s for
++	 * the clip's thread, which at the clip's end needs that mixer to stop. */
 +	public static void letGo()
 +	{
 +		synchronized (lock)
 +		{
 +			if (held) { return; }
 +			held = true;
++			for (int i = 0; i < open.size(); i++) { open.get(i).halt(); }
 +			for (int i = 0; i < open.size(); i++) { open.get(i).detach(); }
 +		}
 +	}
@@ -940,7 +979,10 @@ index 0000000..3135f85
 +		protected abstract void keepPosition(DataLine line);
 +		protected abstract void openAgain(DataLine line) throws LineUnavailableException;
 +
-+		void detach()
++		// What openAgain() leaves to be done once the volume is set
++		protected void giveBack(DataLine line) { }
++
++		void halt()
 +		{
 +			DataLine line = real;
 +
@@ -950,10 +992,13 @@ index 0000000..3135f85
 +			hadGain = line.isControlSupported(FloatControl.Type.MASTER_GAIN);
 +			if (hadGain) { gain = ((FloatControl) line.getControl(FloatControl.Type.MASTER_GAIN)).getValue(); }
 +			line.removeLineListener(forward);
-+			if (started && line instanceof SourceDataLine) { line.drain(); }
-+			else { line.stop(); }
-+			keepPosition(line);
-+			line.close();
++			line.stop();
++		}
++
++		void detach()
++		{
++			keepPosition(real);
++			real.close();
 +		}
 +
 +		void attach()
@@ -968,6 +1013,7 @@ index 0000000..3135f85
 +				{
 +					((FloatControl) real.getControl(FloatControl.Type.MASTER_GAIN)).setValue(gain);
 +				}
++				giveBack(real);
 +				if (wasStarted) { real.start(); }
 +			}
 +			catch (Exception e)
@@ -988,8 +1034,13 @@ index 0000000..3135f85
 +		{
 +			DataLine line;
 +
-+			synchronized (lock) { awaitGoOn(); line = real; }
-+			line.drain();
++			while (true)
++			{
++				synchronized (lock) { awaitGoOn(); line = real; if (lost) { return; } }
++				line.drain();
++				// A line stopped for a save has not played it all: the next one does
++				synchronized (lock) { if (!held && line == real) { return; } }
++			}
 +		}
 +
 +		public void close() { synchronized (lock) { awaitGoOn(); started = false; open.remove(this); real.close(); } }
@@ -1023,6 +1074,34 @@ index 0000000..3135f85
 +		private int bufferSize = AudioSystem.NOT_SPECIFIED;
 +		private long before = 0; // frames played on the real lines before this one
 +
++		// Guards the last bytes the real line took, as many as it can hold,
++		// how many it took in all, and how many threads are writing to it now
++		private final Object taken = new Object();
++		private byte[] last = new byte[0];
++		private long count = 0;
++		private int writing = 0;
++		private byte[] unplayed = new byte[0];
++
++		// The real line is open: nothing in it yet
++		private void empty(DataLine line)
++		{
++			synchronized (taken) { last = new byte[line.getBufferSize()]; count = 0; }
++		}
++
++		// Under taken
++		private void took(byte[] b, int off, int n)
++		{
++			for (int i = Math.max(0, n - last.length); i < n; )
++			{
++				int at = (int) ((count + i) % last.length);
++				int part = Math.min(n - i, last.length - at);
++
++				System.arraycopy(b, off + i, last, at, part);
++				i += part;
++			}
++			count += n;
++		}
++
 +		RelayedOut(Line.Info info) throws LineUnavailableException { super(info); }
 +
 +		@Override
@@ -1035,6 +1114,7 @@ index 0000000..3135f85
 +				format = real.getFormat();
 +				bufferSize = real.getBufferSize();
 +				before = 0;
++				empty(real);
 +				opened();
 +			}
 +		}
@@ -1050,15 +1130,57 @@ index 0000000..3135f85
 +				this.format = format;
 +				this.bufferSize = bufferSize;
 +				before = 0;
++				empty(real);
 +				opened();
 +			}
 +		}
 +
++		// Java has stopped the line, so who writes to it comes back at once,
++		// with what it took; the position says how much of that was not
++		// played. ALSA's dmix cannot stop, it plays on until the close, so
++		// the position is read right before it. It can be past what was
++		// written, when the line ran empty while Java looked
 +		@Override
-+		protected void keepPosition(DataLine line) { before += line.getLongFramePosition(); }
++		protected void keepPosition(DataLine line)
++		{
++			boolean interrupted = false;
++			long frames;
++
++			synchronized (taken)
++			{
++				while (writing > 0)
++				{
++					try { taken.wait(); }
++					catch (InterruptedException e) { interrupted = true; }
++				}
++				frames = Math.min(line.getLongFramePosition(), count / format.getFrameSize());
++				int left = (int) Math.max(0, Math.min(last.length, count - frames * format.getFrameSize()));
++				left -= left % format.getFrameSize();
++				unplayed = new byte[left];
++				for (int i = 0; i < left; i++) { unplayed[i] = last[(int) ((count - left + i) % last.length)]; }
++				count = 0;
++			}
++			before += frames;
++			if (interrupted) { Thread.currentThread().interrupt(); }
++		}
 +
 +		@Override
-+		protected void openAgain(DataLine line) throws LineUnavailableException { ((SourceDataLine) line).open(format, bufferSize); }
++		protected void openAgain(DataLine line) throws LineUnavailableException
++		{
++			((SourceDataLine) line).open(format, bufferSize);
++			empty(line);
++		}
++
++		// Before it starts, so it takes what fits and does not wait: it is as
++		// large as the one the bytes were in
++		@Override
++		protected void giveBack(DataLine line)
++		{
++			int n = unplayed.length == 0 ? 0 : ((SourceDataLine) line).write(unplayed, 0, unplayed.length);
++
++			synchronized (taken) { if (n > 0) { took(unplayed, 0, n); } }
++			unplayed = new byte[0];
++		}
 +
 +		public long getLongFramePosition() { synchronized (lock) { return held ? before : before + real.getLongFramePosition(); } }
 +
@@ -1075,6 +1197,7 @@ index 0000000..3135f85
 +					awaitGoOn();
 +					line = (SourceDataLine) real;
 +					if (lost) { line = null; }
++					else { synchronized (taken) { writing++; } }
 +				}
 +				// Nowhere to play: as long as it would have played, so its
 +				// writer keeps its pace
@@ -1084,7 +1207,19 @@ index 0000000..3135f85
 +					catch (InterruptedException e) { Thread.currentThread().interrupt(); }
 +					return len;
 +				}
-+				done += line.write(b, off + done, len - done);
++				int n = 0;
++
++				try { n = line.write(b, off + done, len - done); }
++				finally
++				{
++					synchronized (taken)
++					{
++						if (n > 0) { took(b, off + done, n); }
++						writing--;
++						taken.notifyAll();
++					}
++				}
++				done += n;
 +				// A short write is a line stopped, flushed or closed, and the
 +				// writer's to know, unless it was closed for a save
 +				if (done < len)

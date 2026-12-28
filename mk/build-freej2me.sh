@@ -72,8 +72,8 @@ ANT_SHA=71334d7e5d98cfe53d6c429a648a5021137a967378667306c5f613dff5180506   # its
 DEJAVU=dejavu-fonts-ttf-2.37.tar.bz2
 DEJAVU_URL=https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/$DEJAVU
 DEJAVU_SHA=fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7
-SHA=b728844285d2b33ea3f633dd25f8d10d3e4edb3f23128d01bdc26ba4cd6b1727
-JAR_SHA=3d181b1957ad7f5ae58d69cb59cc2beb54d9462630915711c5aad8c9c320f856
+SHA=89837d0138d2b6d84f5a93a7ff85623a8219983055b4c1c0db5a38428f5bd3f0
+JAR_SHA=f7cbdd3263c227c98b919a7216b0abed3d18c62cb781685ad8beccaa47b8b994
 RT_SHA=73dc97a543d942b4ad40f569e41d82e2bbb85011c459ae9f51a46fab172b4e23
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
