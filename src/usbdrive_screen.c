@@ -11,15 +11,18 @@
 #include "ds/layout.h"
 #include "ds/mark.h"
 #include "ds/page.h"
+#include "hometoast.h"
 #include "look.h"
 #include "osdbar.h"
 #include "panel.h"
 #include "phonelink.h"
 #include "place.h"
 #include "shareview_screen.h"
+#include "sheetdoor.h"
 #include "startwrites.h"
 #include "sysrec_screen.h"
 #include "uisound.h"
+#include "usbcable_screen.h"
 #include "usblink.h"
 #include "usblog.h"
 #include "usbport.h"
@@ -49,22 +52,11 @@
 #include <time.h>
 #include <unistd.h>
 
-/* A computer on the cable, asked once per plug over the shelf (usblink.h):
- * Charge Only, File Transfer, or on a development image Developer (SSH), as
- * three tiles side by side (DESIGN.md 11.18; my pick in the USB lab,
- * 2026-11-05), starting on Charge Only, my pick too, so a quick A keeps it
- * charging. Left/Right move, A chooses; B, MENU or the cable coming out
- * keep charging only. */
-/* The tiles of that question: two, and on a development image a third */
-/* What a tile of Computer Connected does */
-enum { UA_CHARGE, UA_XFER, UA_DEV, UA_DRIVE };
-
 /* USB Drive is offered by an image that has usbdrive (plastron), whose
- * kernel exports the card (f_mass_storage); --usb-ask's shots say so */
-bool shot_usb_drive;
+ * kernel exports the card (f_mass_storage) */
 bool usb_drive_offered(void)
 {
-	return shot_usb_drive || plat_system_has("usbdrive");
+	return plat_system_has("usbdrive");
 }
 
 /* File Transfer over the cable asks Web Portal or Flash Drive
@@ -81,33 +73,9 @@ bool usb_xfer_ask(bool cable, bool met, bool configured)
 	return usbport_xfer_ask(has == 1, cable, met, configured);
 }
 
-int usb_ask_tiles(menu_row tiles[4], int what[4], int marks[4], bool dev)
-{
-	int n = 0;
-
-	what[n] = UA_CHARGE; marks[n] = UI_GLYPH_CHARGE;
-	tiles[n++] = (menu_row){ T(S_XFER_TILE_CHARGE_ONLY), NULL, true };
-	/* Web Portal, the File Transfer page in the computer's browser, by the
-	 * name and the globe MENU > USB File Transfer's question gives it (my
-	 * pick in the USB SSH lab, 2026-12-19: one name everywhere) */
-	what[n] = UA_XFER; marks[n] = UI_GLYPH_GLOBE;
-	tiles[n++] = (menu_row){ T(S_XFER_MODE_PORTAL), NULL, true };
-	/* Two to a row (tiles_panel's grid): Charge Only and File Transfer,
-	 * then Flash Drive and, on a development image, Developer (SSH) */
-	if (usb_drive_offered()) {
-		what[n] = UA_DRIVE; marks[n] = UI_GLYPH_USB;
-		tiles[n++] = (menu_row){ T(S_XFER_TILE_USB_DRIVE), NULL, true };
-	}
-	if (dev) {
-		what[n] = UA_DEV; marks[n] = UI_GLYPH_TERMINAL;
-		tiles[n++] = (menu_row){ T(S_XFER_TILE_DEVELOPER), NULL, true };
-	}
-	return n;
-}
-
 /* ---------- USB Drive (plastron's usbdrive, DESIGN.md 11.18) -----------
  *
- * Computer Connected > USB Drive: the card as a USB drive, which any
+ * The USB cable's list > Flash Drive: the card as a USB drive, which any
  * computer opens with no driver (a Windows 10 player met File Transfer's
  * "no driver" hint, 2026-11-11). The card is where ZyperOS itself lives, so
  * ZyperOS leaves: it draws the pictures the image's usbdrive shows (it has
@@ -716,117 +684,6 @@ void usb_drive(app *a)
 }
 static void ulog_note(const char *what);
 
-/* The tiles' rows and, while Developer Mode's SSH runs on the cable, the
- * line under them with what to type (DESIGN.md 11.18; my pick in the USB SSH
- * lab, 2026-12-19): the tiles, no line under the rule, that line, the
- * legend. How many rows there are. */
-int usb_ask_rows(menu_row rows[7], int n, const char *ssh_host, char *line, size_t ln)
-{
-	if (!ssh_host || !ssh_host[0]) return n;
-	snprintf(line, ln, T(S_XFER_SSH_ON), ssh_host);
-	rows[n] = MENU_NOTE(NULL);
-	rows[n + 1] = MENU_NOTE(line);
-	rows[n + 2] = MENU_NOTE(tiles_hints(T(S_KEYHINT_CHARGE_ONLY)));
-	return n + 3;
-}
-
-void usb_ask(app *a)
-{
-	menu_row tiles[7];
-	char line[128];
-	int what[4], marks[4];
-	int n, sel = 0, choice = -1, lv;
-	usbpower_guard guard;
-	float k;
-
-	n = usb_ask_tiles(tiles, what, marks, usblink_dev_image());
-	lv = panel_open();
-	ask_guard_start(a, &guard);
-	while (choice < 0) {
-		plat_input_poll(&a->in);
-		ask_settle(a, &guard);
-		ui_sounds_follow();
-		if (a->in.quit_requested) { a->running = false; break; }
-		if (a->in.pressed[IN_POWER] || idle_due(a)) { panel_close(a, lv, true); power_off(a); return; }
-		if (menu_leaving(a)) choice = 0;
-		if (plat_usb_peer() != USB_PEER_COMPUTER) choice = 0;   /* unplugged */
-		/* each button read once a frame: a second read of a held Left
-		 * was false and turned it Right (in_repeat_axis) */
-		int lr = in_repeat_axis(&a->in, IN_LEFT, IN_RIGHT);
-
-		if (lr) {
-			in_button b = lr < 0 ? IN_LEFT : IN_RIGHT;
-
-			moved_sound(a, b);
-			sel = (sel + lr + n) % n;
-		}
-		/* Up and down between the grid's two rows, at the one pace: a grid,
-		 * not a list (in_repeat_even) */
-		int ud = in_repeat_axis_even(&a->in, IN_UP, IN_DOWN);
-
-		if (ud && n > 2) {
-			in_button b = ud < 0 ? IN_UP : IN_DOWN;
-			int to = sel >= 2 ? sel - 2 : sel + 2;
-
-			if (to >= n) to = n - 1;
-			if (to != sel) { moved_sound(a, b); sel = to; }
-		}
-		if (a->in.pressed[IN_ACCEPT]) {
-			uisound_play(DS_SOUND_ACCEPT);
-			choice = sel;
-			/* Flash Drive takes the card, and SSH with it: asked first,
-			 * the cursor on Cancel, which comes back here */
-			if (what[sel] == UA_DRIVE && dev_ssh_cable_host()) {
-				char q[512];
-
-				cq_text(CQ_DRIVE_SSH, q, sizeof q);
-				if (!confirm_ask(a, CQ_DRIVE_SSH, q)) {
-					choice = -1;
-					plat_input_flush();
-					memset(&a->in, 0, sizeof a->in);
-					if (!a->running) break;
-					continue;
-				}
-			}
-		}
-		if (!panel_frame(a, lv, &k)) continue;
-		tick_tint(a);
-		tick_theme(a);
-		draw_shelf(a);
-		ui_scrim_k(a->r, 0, k);
-		tiles_show(a, PANEL_TILES_GRID, T(S_XFER_COMPUTER_CONNECTED), tiles,
-		           usb_ask_rows(tiles, n, dev_ssh_cable_host(), line, sizeof line), marks, n, sel);
-#ifdef ZYPEROS_DESK
-		/* For a check's walk: the question up and taking buttons (its hints
-		 * shown, ask_settle), the tile under the cursor */
-		if (g_tiles_hints) desk_note_focus(T(S_XFER_COMPUTER_CONNECTED), sel, tiles[sel].label);
-#endif
-		plat_draw_osd(a->r);
-		plat_present();
-		ui_frame_rest(8);
-	}
-	g_tiles_hints = true;
-	panel_close(a, lv, !a->running);
-	plat_input_flush();
-	memset(&a->in, 0, sizeof a->in);
-	choice = choice >= 0 && choice < n ? what[choice] : UA_CHARGE;
-	ulog_note(choice == UA_XFER ? "Computer Connected: File Transfer"
-	          : choice == UA_DEV ? "Computer Connected: Developer"
-	          : choice == UA_DRIVE ? "Computer Connected: Flash Drive" : "Computer Connected: Charge Only");
-	if (choice == UA_DRIVE) {
-		usb_drive(a);
-	} else if (choice == UA_XFER) {
-		xfer_screen(a);
-	} else if (choice == UA_DEV) {
-		menu_row row = { T(S_XFER_DEV_LINK_ON), NULL, false };
-
-		usblink_hold(true);
-		timed_message(a, T(S_XFER_DEV_HEADING), &row, 1, 0, MENU_ZYPEROS);
-	} else {
-		usblink_hold(false);
-	}
-}
-
 const int UP_MARK[UP_TILES] = { UI_GLYPH_HEADPHONES, UI_GLYPH_LAPTOP, UI_GLYPH_PHONE };
 
 int usb_power_rows(menu_row rows[UP_TILES + 1])
@@ -1221,18 +1078,67 @@ void phone_link_follow(void)
 		replug_off();
 }
 
+/* How long the word on a computer waits for Developer Mode's SSH to run on
+ * the cable, whose address it then has: SSH starts once the link has its
+ * address, a moment after the computer took it (dev_ssh_tick) */
+#define COMPUTER_SSH_MS 5000u
+
+static bool     g_computer_due;     /* a computer's plug nobody was told of yet */
+static unsigned g_computer_at;
+
+void usb_computer_look(void)
+{
+	const unsigned now = plat_now_ms();
+
+	/* File Transfer's page has the cable: its link is not this look's to
+	 * let go, and a plug that comes meanwhile is told of once it is left */
+	if (xs_page_open()) return;
+	if (usblink_charge(db_dev(), now)) {
+		ulog_note("Computer Connected: Charge Only");
+		g_computer_due = true;
+		g_computer_at = now;
+	} else if (g_computer_due && plat_usb_peer() != USB_PEER_COMPUTER) {
+		g_computer_due = false;
+	}
+}
+
+void usb_computer_say(app *a, bool key)
+{
+	const char *ssh;
+	char line[128];
+
+	usb_computer_look();
+	if (!g_computer_due) return;
+	ssh = dev_ssh_cable_host();
+	if (!ssh && usblink_developer(db_dev()) && plat_now_ms() - g_computer_at < COMPUTER_SSH_MS) return;
+	g_computer_due = false;
+	saver_stop(a, "a computer was plugged in");
+	putdown_home_light("a computer was plugged in");
+	/* What to type, alone: with words before it, it is cut in five languages */
+	if (ssh) snprintf(line, sizeof line, "ssh root@%s", ssh);
+	else snprintf(line, sizeof line, "%s", T(S_XFER_TOAST_CHARGE_ONLY));
+	/* Its button where a press of it finds the USB Cable tile: not on a page
+	 * the sheet itself opened, nor while File Transfer over Wi-Fi has the
+	 * tile's place */
+	key = key && page_depth() == 0 && sheet_place() == SHEET_HOME && sheet_opens(SHEET_HOME) && usb_cable_here();
+	usb_computer_toast(line, key);
+	fprintf(stderr, "usb: told of a computer: %s%s\n", ssh ? "SSH on" : "Charge Only", key ? ", with its button" : "");
+}
+
+void usb_computer_toast(const char *line, bool key)
+{
+	const notice n = { .head = T(S_XFER_COMPUTER_CONNECTED), .body = line, .art = TOASTART_CABLE };
+
+	hometoast_show(&n, key ? "SELECT" : NULL, T(S_XFER_TOAST_FILES), DS_MS_HOLD_LONG);
+	toast_sound(&n, false);
+}
+
 bool usb_questions(app *a)
 {
 	bool asked = false;
 
-	/* USB charges only until asked: a computer plugged in gets its
-	 * question, once per plug (usblink.h) */
-	if (usblink_follow(db_dev(), plat_now_ms())) {
-		saver_stop(a, "a computer was plugged in");
-		putdown_home_light("a computer was plugged in");
-		usb_ask(a);
-		asked = true;
-	}
+	/* A computer plugged in is told of, and nothing opens for it */
+	usb_computer_say(a, true);
 	/* Something on the port wants power: asked too, once per plug; the
 	 * replug message is the overlay's, over any screen */
 	power_follow();

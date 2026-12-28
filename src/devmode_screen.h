@@ -51,7 +51,7 @@ bool dev_usb_keeps_wifi_off(void);
 extern bool g_dev_port_kept_shot;
 /* What to give ssh, zyperos.local or the cable's address while there is no
  * name, while Developer Mode's SSH runs on the cable, for
- * Computer Connected's line and its Flash Drive question; NULL otherwise */
+ * the plug's toast, the USB cable's list and its Flash Drive question; NULL otherwise */
 const char *dev_ssh_cable_host(void);
 
 #endif

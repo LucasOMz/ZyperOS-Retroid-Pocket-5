@@ -17,8 +17,8 @@
 #define KEY        "developer"     /* the device database: -1 image's default, 0, 1 */
 
 static int      g_peer = -2;       /* what the port had at the last look */
-static bool     g_asked;           /* this plug has had its question */
-static bool     g_want;            /* the last look: a computer on the cable, not asked yet */
+static bool     g_said;           /* this plug's computer was told of, or needs no word */
+static bool     g_want;            /* the last look: a computer on the cable, not told of yet */
 static bool     g_held;            /* the link is on for this plug */
 static bool     g_dev_answer;      /* ... because of Developer (SSH) */
 static bool     g_fed_said;        /* this plug's wait for its configuration said in the log */
@@ -36,11 +36,11 @@ static int      g_xw_peer = -2;
 static unsigned g_xw_at;
 static bool     g_xw_spent;
 /* The setting as the database has it (-1 its default, 0, 1), or -2 before it
- * is read: usblink_follow asks five times a second, and only
+ * is read: look asks five times a second, and only
  * usblink_set_developer writes it */
 static int      g_dev_value = -2;
 /* Developer Mode on a release image (devmode.h), which the launcher says is
- * on: the link is kept like a development image's, with no question */
+ * on: the link is kept like a development image's, with no word of a computer */
 static bool     g_release_dev;
 
 bool usblink_dev_image(void)
@@ -96,7 +96,7 @@ void usblink_set_developer(db *dev, const char *userdata, bool on)
 	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
 	if (on) {
 		plat_usb_link(1);
-		g_asked = true;                   /* nothing left to ask this plug */
+		g_said = true;                   /* nothing left to say of this plug */
 		g_want = false;
 	} else if (!g_held) {
 		plat_usb_link(0);
@@ -112,7 +112,7 @@ void usblink_release_dev(bool on)
 	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
 	if (on) {
 		plat_usb_link(1);
-		g_asked = true;                   /* nothing left to ask this plug */
+		g_said = true;                   /* nothing left to say of this plug */
 		g_want = false;
 	} else if (!g_held && !g_xw_on) {         /* File Transfer's while it runs, let go after it */
 		plat_usb_link(0);
@@ -121,36 +121,36 @@ void usblink_release_dev(bool on)
 
 void usblink_skip_ask(void)
 {
-	g_asked = true;
+	g_said = true;
 	g_want = false;
 	g_peer = USB_PEER_COMPUTER;
 }
 
-/* Whether a data port's plug may have its question yet. To the PHY, another
+/* Whether a data port's plug may be told of yet. To the PHY, another
  * ZyperOS handheld's port is a computer's (SDP), so where usbrole says
- * (usbpower.h, fed=) the question waits until the host on the cable has
+ * (usbpower.h, fed=) the word waits until the host on the cable has
  * configured the gadget: a computer takes the first configuration, and
- * this plug is asked about; a ZyperOS handheld that feeds this one has its
- * kernel set "Fed by a handheld" at once, and the plug is answered with no
- * question, as no computer is there (the Link Cable). Where usbrole does
- * not say (no usbrole, a board without the gadget, an older usbrole), asked
- * as ever. A host that never configures the gadget (a computer asleep) gets
- * its question when it does; MENU > USB File Transfer is there meanwhile. */
-static bool fed_lets_ask(void)
+ * this plug is told of; a ZyperOS handheld that feeds this one has its
+ * kernel set "Fed by a handheld" at once, and the plug has no
+ * word, as no computer is there (the Link Cable). Where usbrole does
+ * not say (no usbrole, a board without the gadget, an older usbrole), told
+ * of at once. A host that never configures the gadget (a computer asleep) has
+ * its word when it does; MENU > USB File Transfer is there meanwhile. */
+static bool fed_lets_say(void)
 {
 	usb_power p;
 
 	if (!plat_usb_power(&p) || !p.known || p.fed == USBPOWER_FED_UNTOLD) return true;
 	if (p.fed == USBPOWER_FED_COMPUTER) return true;
 	if (p.fed == USBPOWER_FED_HANDHELD) {
-		g_asked = true;
+		g_said = true;
 		fprintf(stderr, "usb: fed by another ZyperOS handheld (its configuration for that): "
-		        "no computer, nothing asked\n");
+		        "no computer, nothing said\n");
 		return false;
 	}
 	if (!g_fed_said) {
 		g_fed_said = true;
-		fprintf(stderr, "usb: asked once the host configures the link (fed=%s)\n",
+		fprintf(stderr, "usb: told of once the host configures the link (fed=%s)\n",
 		        p.fed == USBPOWER_FED_WAIT ? "wait" : "no");
 	}
 	return false;
@@ -189,7 +189,7 @@ static bool settle_follow(bool computer, unsigned now_ms)
 
 /* One look at the cable (five a second at most; between, the last look
  * stands): binds or lets go as Developer Mode says, ends a plug that went,
- * and says whether a computer waits for its question; `take` asks it */
+ * and says whether a computer waits to be told of; `take` takes the word */
 static bool look(db *dev, unsigned now_ms, bool take)
 {
 	usb_peer peer;
@@ -236,59 +236,47 @@ static bool look(db *dev, unsigned now_ms, bool take)
 				plat_usb_link(1);
 			}
 			if (!g_xw_on) settle_follow(peer == USB_PEER_COMPUTER, now_ms);
-			/* A development image asks nothing: its link is the
-			 * developer's. Developer Mode on a release image asks
-			 * Computer Connected at each plug of a computer as it is
-			 * asked with it off, its link and SSH kept beside the
-			 * question whatever the answer (Charge Only keeps them,
-			 * usblink_hold). A computer already on the cable as the
+			/* A development image says nothing: its link is the
+			 * developer's. Developer Mode on a release image says it
+			 * at each plug of a computer as it is said with it off,
+			 * its link and SSH kept (usblink_hold). A computer already on the cable as the
 			 * launcher starts (a restart, a deploy over SSH) is no plug:
-			 * not asked. */
+			 * not told of. */
 			if (usblink_dev_image() || peer != USB_PEER_COMPUTER || g_peer == -2 || g_xw_on) {
 				if (peer != USB_PEER_COMPUTER) g_fed_said = false;
-				g_asked = peer == USB_PEER_COMPUTER;
+				g_said = peer == USB_PEER_COMPUTER;
 				g_peer = peer;
 				g_want = false;
 				return false;
 			}
 			if (g_peer != USB_PEER_COMPUTER) {
-				g_asked = false;
-				fprintf(stderr, "usb: a computer is on the cable (Developer Mode: asked, SSH beside it)\n");
+				g_said = false;
+				fprintf(stderr, "usb: a computer is on the cable (Developer Mode: its link and SSH kept)\n");
 			}
 			g_peer = peer;
-			g_want = !g_asked && fed_lets_ask();
-			goto asked;
+			g_want = !g_said && fed_lets_say();
+			goto said;
 		}
 		if (peer != USB_PEER_COMPUTER) {
 			/* Out, or only a charger: whatever this plug had ends */
 			if (g_held || plat_usb_link(-1)) plat_usb_link(0);
 			if (g_peer == USB_PEER_COMPUTER) fprintf(stderr, "usb: the computer went away\n");
-			g_held = g_dev_answer = g_asked = g_fed_said = false;
+			g_held = g_dev_answer = g_said = g_fed_said = false;
 			g_peer = peer;
 			g_want = false;
 			return false;
 		}
 		if (g_peer != USB_PEER_COMPUTER) fprintf(stderr, "usb: a computer is on the cable\n");
 		g_peer = peer;
-		g_want = !g_asked && fed_lets_ask();
+		g_want = !g_said && fed_lets_say();
 	}
-asked:
+said:
 	if (!g_want) return false;
 	if (take) {
-		g_asked = true;
+		g_said = true;
 		g_want = false;
 	}
 	return true;
-}
-
-bool usblink_follow(db *dev, unsigned now_ms)
-{
-	return look(dev, now_ms, true);
-}
-
-bool usblink_wants_ask(db *dev, unsigned now_ms)
-{
-	return look(dev, now_ms, false);
 }
 
 bool usblink_charge(db *dev, unsigned now_ms)
@@ -305,12 +293,12 @@ void usblink_first_look(db *dev, unsigned now_ms)
 
 void usblink_hold(bool on)
 {
-	g_asked = true;
+	g_said = true;
 	g_want = false;
 	g_held = on;
 	g_dev_answer = on;
 	/* Charge Only with Developer Mode on a release image: its link (and the
-	 * SSH on it) stays, as the question says */
+	 * SSH on it) stays */
 	if (!on && g_release_dev && !usblink_dev_image()) return;
 	plat_usb_link(on ? 1 : 0);
 }
@@ -322,7 +310,7 @@ bool usblink_dev_answer(void)
 
 void usblink_for_transfer(void)
 {
-	g_asked = true;
+	g_said = true;
 	g_want = false;
 	/* A port that is a host by default held for the computer first: usbrole
 	 * makes it a device, its 5 V off first, and the link is asked for once

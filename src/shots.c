@@ -438,7 +438,6 @@ int shot_wifi_band;       /* --wifi-page's: 1 on a radio with both bands, 2 not 
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
 int shot_hare;
-int shot_usb = -1;   /* --usb-ask [N]: the question, tile N focused */
 /* --datetime [N]: Date & Time's page, Time Zone on Auto with nothing found
  * yet (0), on Auto with the zone it found (1), with a long city (2), on a
  * zone of the list (3), or Auto's message as it is chosen (4); Time Zone's
@@ -451,8 +450,7 @@ int shot_dev = -1;   /* --dev-page [N]: Developer Mode's page on the cable with 
                       * the page's last switch (8); with SSH over USB's row where the port is a host by default
                       * (--device r36s; 9 draws it on any): on, the cursor on it (9); its message as it is turned on (10);
                       * the message About's hold leaves as it turns Developer Mode off (11) */
-bool shot_usb_dev = true;   /* --usb-ask N plain: without the development image's tile */
-bool shot_usb_ssh;          /* --usb-ask N ssh: Developer Mode's SSH on the cable, its line under the tiles */
+bool shot_usb_ssh;          /* --usb-cable N ssh: Developer Mode's SSH on the cable */
 /* --usb-power [N]: What did you plug in?, row N focused (1, Computer,
  * where it starts; 2, Phone); --usb-power said: the message after
  * Computer; --usb-power phone: the message after Phone; --usb-power
@@ -2802,9 +2800,7 @@ static void shot_compose_once(app *a)
 	if (shot_menu_lock >= 0) mk_lock_shot(a, shot_menu_lock);
 	if (shot_menu_notice) mk_notice_shot(a);
 	if (shot_cable_toast) {
-		hometoast_show(&(notice){ .head = T(S_XFER_COMPUTER_CONNECTED), .body = T(S_XFER_TOAST_CHARGE_ONLY),
-		                          .art = TOASTART_CABLE },
-		               shot_cable_toast == 1 ? "SELECT" : NULL, T(S_XFER_TOAST_FILES), DS_MS_HOLD_LONG);
+		usb_computer_toast(shot_cable_toast == 3 ? "ssh root@zyperos.local" : T(S_XFER_TOAST_CHARGE_ONLY), shot_cable_toast != 2);
 		draw_shelf(a);          /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 	}
@@ -2863,20 +2859,6 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_np >= 0 && shot_quick < 0) np_shot(a);   /* --quick has the song on its tile */
 	if (shot_music) music_shot(a, shot_music, shot_music_arg, shot_music_row);
-	if (shot_usb >= 0) {
-		/* The question a computer gets, at rest, as usb_ask asks it: all three tiles,
-		 * or with --usb-ask N plain the two a card without the development image has. In the language that is on, since the
-		 * overflow is in the translation */
-		menu_row tiles[7];
-		char line[128];
-		int what[4], marks[4];
-		int nt = usb_ask_tiles(tiles, what, marks, shot_usb_dev);
-		int nr = usb_ask_rows(tiles, nt, shot_usb_ssh ? "zyperos.local" : NULL, line, sizeof line);
-
-		ui_scrim(a->r, 0);
-		tiles_panel(a, PANEL_TILES_GRID, T(S_XFER_COMPUTER_CONNECTED), tiles, marks, nr, shot_usb % nt,
-		            PANEL_REST.panel);
-	}
 	if (shot_scraper_page >= 0) {
 		scraper_page_shot(a);
 		return;

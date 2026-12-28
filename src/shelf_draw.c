@@ -66,6 +66,8 @@
 #include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
+#include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "usbport.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
@@ -2189,6 +2191,15 @@ static void empty_cheer(app *a)
 	redraw_now();
 }
 
+/* The way chosen on the empty home. With a computer on the cable that Flash
+ * Drive can take, the cable's list first, on Web Portal, as MENU's USB File
+ * Transfer has it */
+static void eh_start(app *a, int w)
+{
+	if (w == EH_USB && usb_mode_offered()) usb_cable_ask(a, NULL);
+	else xfer_screen_way(a, w == EH_USB ? 1 : 0);
+}
+
 /* A and Y on the empty home: the way, if it can start; deny if not */
 void empty_keys(app *a)
 {
@@ -2204,7 +2215,7 @@ void empty_keys(app *a)
 	uisound_play(DS_SOUND_ACCEPT);
 	/* The screen rescans the card on its way out when anything changed, and
 	 * the home is then the games' (draw_shelf asks no_games every frame) */
-	xfer_screen_way(a, w == EH_USB ? 1 : 0);
+	eh_start(a, w);
 	if (a->running && !no_games(a)) {
 		empty_arrived(a);
 		empty_cheer(a);
@@ -2270,7 +2281,7 @@ void add_page(app *a, bool after)
 			/* As from the empty home: the card is read again on the way
 			 * out, and games of the player's own are what this was for */
 			g_add_up = false;
-			xfer_screen_way(a, w == EH_USB ? 1 : 0);
+			eh_start(a, w);
 			if (!a->running || want_quit || add_page_done(a)) break;
 			g_add_up = true;
 		}
