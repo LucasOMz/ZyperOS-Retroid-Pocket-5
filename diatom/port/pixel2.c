@@ -148,6 +148,7 @@
 #include "port_power.h"
 #include "rumble_evdev.h"
 #include "speakerquiet.h"
+#include "bar_theme.h"
 #include "themefile.h"
 #include "usbpad.h"
 #include "xrunburst.h"
@@ -655,7 +656,7 @@ static void osd_show(int kind, int level, int max)
 	 * the render thread is never kept waiting on the filesystem, and again
 	 * on every press, so a change while the bar is up shows on the next one. */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 
 	pthread_mutex_lock(&g_mx);
 	if (theme != g_osd_theme || memcmp(&colors.ground, &g_osd_colors.ground,
@@ -755,7 +756,7 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -781,7 +782,7 @@ void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
 	(void)mark;   /* MENU's three lines whatever the key (osdbar.h) */
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	int theme = on ? bar_theme(&colors) : 0;
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -801,7 +802,7 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 {
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	int theme = on ? bar_theme(&colors) : 0;
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);

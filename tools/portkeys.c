@@ -334,6 +334,7 @@ static void look_load_db(sqlite3 *d)
 	look_set(&l);
 	for (t = 0; t < DS_THEMES; t++)
 		osdbar_colors(t, look_is_default(&l) ? NULL : theme_at(t));
+	osdbar_square(look_square());
 	/* Auto's hours are the Night Hours (src/theme.h): light from
 	 * night.until, dark from night.from, as the launcher's night_theme_hours
 	 * hands them in. The launcher migrated 1.0.5's auto.light and auto.dark
@@ -1115,12 +1116,14 @@ static void bar_show(int kind, int level, int max)
 	B.theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL),
 	                          THEME_FILE);
 	/* With no database, the look's colors are the file's too, as the
-	 * launcher last wrote them (themefile_read_bar); with one, they were
+	 * launcher last wrote them (themefile_read_look); with one, they were
 	 * set at start (look_load_db) */
 	if (!appearance_read) {
 		ds_theme c;
+		bool square;
 
-		if (themefile_read_bar(THEME_FILE, &c) == B.theme) osdbar_colors(B.theme, &c);
+		if (themefile_read_look(THEME_FILE, &c, &square) == B.theme) osdbar_colors(B.theme, &c);
+		osdbar_square(square);
 	}
 	if (!B.live || !osdbar_envelope((uint32_t)(now - B.shown), (uint32_t)(now - B.changed), &a, &rise))
 		B.shown = now;

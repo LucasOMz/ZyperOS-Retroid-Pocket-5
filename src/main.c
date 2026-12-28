@@ -14,6 +14,7 @@
 #include "startearly.h"
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
+#include "crashcode.h"  /* ...and whether the code was still the card's */
 #include "jumppop.h"
 #include "lastboot.h"
 #include "latework.h"
@@ -4178,7 +4179,8 @@ notice notice_of(const nq_item *it)
 {
 	notice n = { .head = it->head, .body = it->body, .art = (toastart_id)it->art,
 	             .tone = (toast_tone)it->tone, .picture = it->badge[0] ? it->badge : NULL,
-	             .square = true, .value = it->value, .target = it->target };
+	             .square = true, .key = it->key[0] ? it->key : NULL,
+	             .value = it->value, .target = it->target };
 
 	if (it->kind == NQ_UNLOCK || it->kind == NQ_PROGRESS) n.art = TOASTART_TROPHY;
 	/* The achievement's name is the news, over what it was worth */
@@ -4503,7 +4505,8 @@ static void on_disk(const char *state, int disk, char side)
 	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(TOASTART_DISK, TOAST_PLAIN, head, body);
 }
 
-/* The game that ended left a save the card did not take: said on the shelf
+/* The game that ended left a save, its own or the state it goes on from,
+ * that the card did not take: said on the shelf
  * once it is up (launch_screen.c), taken there */
 static bool g_srm_lost;
 
@@ -4523,7 +4526,7 @@ bool srm_lost_take(void)
  * said at once, with no LOAD: the strip says "Empty" for the same file. */
 static void on_quick(int what, const char *path)
 {
-	char slot[32];
+	char slot[48];
 
 	/* The game's own save, which the card did not take: over the game, or on
 	 * the shelf the game has ended to */
@@ -9084,6 +9087,9 @@ int main(int argc, char *argv[])
 	bool hand_back = false;
 	const bool asks = argc > 1 && cli_asks(argv[1]);
 
+	/* A crash's code beside the card's (src/crashcode.h): before the handler
+	 * below, whose record it is still reading */
+	if (argc > 1 && !strcmp(argv[1], CRASHCODE_ARG)) return crashcode_main(argc, argv);
 	/* A crash says where it was, in the log and in a record the next start
 	 * makes a report of (src/crashrec.h), in every one of this binary's
 	 * modes */
@@ -9115,10 +9121,15 @@ int main(int argc, char *argv[])
 	/* The launcher before this one crashed: its record made a report, as a
 	 * kernel panic's is, by plastron's crashlog (the Pixel 2's) */
 	if (crashrec_waiting(crashrec_path())) {
+		char code[CFG_STR];
+
 		/* ...and Zyper says it on the home, with its code (lastboot_watch);
 		 * read before crashlog takes the record away */
 		lastboot_crash_seen(crashrec_path());
-		if (access(CRASHLOG, X_OK) == 0) {
+		snprintf(code, sizeof code, "%s%s", crashrec_path(), CRASHCODE_END);
+		if (crashcode_start(code, crashrec_path())) {
+			fprintf(stderr, "crash: the launcher before this one crashed: its code is compared with the card's\n");
+		} else if (access(CRASHLOG, X_OK) == 0) {
 			char *cl[] = { CRASHLOG, "--launcher", (char *)crashrec_path(), NULL };
 
 			fprintf(stderr, "crash: the launcher before this one crashed: %s\n",
@@ -9634,6 +9645,7 @@ int main(int argc, char *argv[])
 		 * WxH[@ASPECT]: the core's picture the in-game menu's frame stands
 		 * for, which the Display list's picture draws with */
 		else if (!strcmp(argv[i], "--pick-at") && i + 1 < argc) shot_pick_at = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--pick-demo") && i + 1 < argc) shot_pick_demo = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--pick-en") && i + 1 < argc) shot_pick_en = argv[++i];
 		else if (!strcmp(argv[i], "--expect-en") && i + 1 < argc) shot_expect_en = argv[++i];
 		else if (!strcmp(argv[i], "--gm-source") && i + 1 < argc) {
@@ -9709,6 +9721,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--tour-music")) shot_tour_music = true;
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
+		else if (!strcmp(argv[i], "--tour-demo") && i + 1 < argc) shot_tour_demo = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-short") && i + 1 < argc) shot_tour_short = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
@@ -9902,7 +9915,8 @@ int main(int argc, char *argv[])
 			if (g_shot_snap_k > 1) g_shot_snap_k = 1;
 		}
 		/* --saver [cover]: the screensaver, over a test picture; --saver-alpha F
-		 * how far the clip has faded up, 0 to 1 */
+		 * how far the clip has faded up, 0 to 1, and --saver-tell F how far in what
+		 * is said over it is */
 		else if (!strcmp(argv[i], "--saver")) {
 			g_shot_saver = i + 1 < argc && !strcmp(argv[i + 1], "cover") ? (i++, 1) : 0;
 			/* --saver clock HH:MM */
@@ -9919,6 +9933,8 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--saver-alpha") && i + 1 < argc) {
 			g_shot_saver_alpha = (float)atof(argv[++i]);
+		} else if (!strcmp(argv[i], "--saver-tell") && i + 1 < argc) {
+			g_shot_saver_tell = (float)atof(argv[++i]);
 		}
 		/* --sheen T: the games shelf with the light T of the way across its
 		 * focused card with no art; --sharp K its frame of play K of the
@@ -10103,12 +10119,15 @@ int main(int argc, char *argv[])
 			shot_usb_mode = 0;
 			if (i + 1 < argc && (argv[i + 1][0] == '0' || argv[i + 1][0] == '1')) shot_usb_mode = atoi(argv[++i]);
 		}
-		/* --usb-cable [N] [ssh]: the USB cable's list, row N; with "ssh",
-		 * Developer Mode's SSH on the cable */
+		/* --usb-cable [N] [ssh] [portal] [dev]: the USB cable's list, row N;
+		 * with "ssh", Developer Mode's SSH on the cable; "portal", Web
+		 * Portal is what is on; "dev", a development image's */
 		else if (!strcmp(argv[i], "--usb-cable")) {
 			shot_usb_cable = 1;
-			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '2' && !argv[i + 1][1]) shot_usb_cable = atoi(argv[++i]);
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '3' && !argv[i + 1][1]) shot_usb_cable = atoi(argv[++i]);
 			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
+			if (i + 1 < argc && !strcmp(argv[i + 1], "portal")) { shot_usb_portal = true; i++; }
+			if (i + 1 < argc && !strcmp(argv[i + 1], "dev")) { shot_usb_cable_dev = true; i++; }
 		}
 		else if (!strcmp(argv[i], "--usb-power")) {
 			shot_power = UP_COMPUTER;
@@ -10156,6 +10175,10 @@ int main(int argc, char *argv[])
 			/* The phone's states with the cursor on the phone; the kinds
 			 * below move it to Off or Same Buttons */
 			v->phone = true;
+			/* Controller among the choices where this handheld's port takes
+			 * one: its profile's, as a computer's own port says nothing
+			 * without desk mode's cable (plat_usb_port) */
+			v->usb_can = plat_profile()->usb_port.pads;
 			v->cur = P2_CHOICE_PHONE;
 			v->other = P2_NO_LINK;          /* no Y: only the network's kinds have one */
 			v->players = 2;
@@ -10190,11 +10213,20 @@ int main(int argc, char *argv[])
 			else if (!strcmp(kind, "same-off"))  { v->st = P2_OFF; v->same = true; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "same-phone")) { v->st = P2_OFF; v->same = true; }
 			else if (!strcmp(kind, "taken"))     v->cur = P2_CHOICE_SAME;
+			/* The USB pad, on a handheld that reads one: under the cursor
+			 * before A, once on, with none plugged in, on and pulled out,
+			 * with a friend's phone on, and Off's page with a pad in */
+			else if (!strcmp(kind, "pick-usb"))  { v->st = P2_OFF; v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb"))       { v->st = P2_OFF; v->usb = v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "no-usb"))    { v->st = P2_OFF; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb-out"))   { v->st = P2_OFF; v->usb = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb-phone")) { v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "off-usb"))   { v->st = P2_OFF; v->usb_in = true; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "off-stops")) v->cur = P2_CHOICE_OFF;
-			else if (!strcmp(kind, "nophone"))   { v->st = P2_OFF; v->phone = false; v->cur = P2_CHOICE_OFF; }
+			else if (!strcmp(kind, "nophone"))   { v->st = P2_OFF; v->phone = v->usb_can = false; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "nophone-same")) {
 				v->st = P2_OFF;
-				v->phone = false;
+				v->phone = v->usb_can = false;
 				v->same = true;
 				v->cur = P2_CHOICE_SAME;
 			}

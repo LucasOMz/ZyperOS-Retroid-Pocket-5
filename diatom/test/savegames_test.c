@@ -53,7 +53,7 @@ static ssize_t card_write(int fd, const void *d, size_t n)
 #include "savealone.h"
 
 /* What each game's file has to be */
-static struct { const char *name; uint8_t b[RAM_MAX]; size_t n; bool there; } card[8];
+static struct { const char *name; uint8_t b[RAM_MAX]; size_t n; bool there; } card[16];
 static int ncard;
 
 static int slot(const char *name)
@@ -288,7 +288,7 @@ int main(void)
 		memcpy(card[d].b, ram, 0x2000);
 		pthread_mutex_lock(&g_mx);
 		memcpy(g_shadow, g_sram, g_sram_size);
-		g_unwritten = true;
+		__atomic_store_n(&g_refused, 1, __ATOMIC_RELEASE);
 		pthread_mutex_unlock(&g_mx);
 		check(diatom_save_flush_force() && file_is(d), "one the card had refused: written now");
 		diatom_save_shutdown();

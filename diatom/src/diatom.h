@@ -842,6 +842,9 @@ bool diatom_state_has_records(const diatom_core *c);
  * not take it. */
 bool diatom_save_flush_force(void);
 bool diatom_state_save(diatom_core *c, const char *path);
+/* Whether that one came to nothing for the card's sake, full or at fault: the
+ * file from before is there as it was. False for a core that keeps no state. */
+bool diatom_state_failed(void);
 bool diatom_state_load(diatom_core *c, const char *path);
 
 /* A state saved or loaded while the game runs (SAVE and LOAD outside the

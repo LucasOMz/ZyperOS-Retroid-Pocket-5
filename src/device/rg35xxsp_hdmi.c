@@ -6,7 +6,9 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#ifdef __linux__
 #include <linux/netlink.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -86,6 +88,7 @@ bool rg35xxsp_hdmi_open(rg35xxsp_hdmi *h)
 		return false;
 	}
 	snprintf(h->card, sizeof h->card, "/dev/dri/%s", card_of_hdmi);
+#ifdef __linux__
 	{
 		struct sockaddr_nl a;
 		int fd = socket(AF_NETLINK, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC,
@@ -102,6 +105,7 @@ bool rg35xxsp_hdmi_open(rg35xxsp_hdmi *h)
 			if (fd >= 0) close(fd);
 		}
 	}
+#endif
 	fprintf(stderr, "hdmi: %s, panel %s\n", h->hdmi, h->panel[0] ? h->panel : "none");
 	return true;
 }

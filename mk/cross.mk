@@ -191,13 +191,23 @@ $(BUILD)/zyrec: $(ZYREC_SRC) $(wildcard src/zyrec/*.h) src/recproto.h src/capsha
 
 # zycap, the whole system's picture and sound for a recording or a stream
 # (src/zycap/zycap.c, src/capshare.h): the panel by the GPU, the sound from
-# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c).
+# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c). On the
+# A133 handhelds the panel is a framebuffer and no DRM one: fb/fbdev.c reads
+# it by the CPU, in place of the four files of the DRM one, and no GPU library
+# is linked.
+ZYCAP_DRM_SRC := $(addprefix src/zycap/,handheld.c panel.c gpu.c cpuread.c)
+ifeq ($(ZYDEV_BACKEND),brick)
+ZYCAP_SRC := $(filter-out $(ZYCAP_DRM_SRC),$(wildcard src/zycap/*.c)) src/zycap/fb/fbdev.c
+ZYCAP_LIBS :=
+else
 ZYCAP_SRC := $(wildcard src/zycap/*.c)
-$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h) src/capshare.h src/recplane.h
+ZYCAP_LIBS := -lEGL -lGLESv2 -lgbm
+endif
+$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h src/zycap/fb/*.h) src/capshare.h src/recplane.h src/sunxi_layer.h
 	mkdir -p $(BUILD)
 	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE \
 	      -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/libdrm $(LDFLAGS) -o $@ $(ZYCAP_SRC) \
-	      -lEGL -lGLESv2 -lgbm -lasound -lpthread -lm
+	      $(ZYCAP_LIBS) -lasound -lpthread -lm
 
 # p2d, NES player 2's server (src/p2d/main.c): a program of its own beside
 # the launcher, started by it for a game with a guest, so the network is on

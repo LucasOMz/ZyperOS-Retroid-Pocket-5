@@ -451,12 +451,12 @@ HARE_GAME_MEDIA = src/esmedia.c src/library.c src/snaps.c src/db.c
 HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src/gamedel.c \
                  src/portinfo.c src/favorites.c src/stats.c src/mediafile.c src/artsrc.c
 
-build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DHARE_RENAME_WAIT_MS=500 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
-	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c \
+	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
 
 # The File Transfer page on the host, over a scratch card: the same routes and
@@ -590,7 +590,8 @@ build-native/powerask-check: tools/powerask-check.c src/powerask.c src/powerask.
                              src/app.h src/panel.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
-	      -o $@ tools/powerask-check.c src/powerask.c src/confirmq.c src/usbpower.c $(I18N_SRC)
+	      -o $@ tools/powerask-check.c src/powerask.c src/confirmq.c src/usbpower.c src/atomic.c src/strength.c src/db.c \
+	      $(I18N_SRC) -lsqlite3 -lpthread
 
 build-native/powerhold-check: tools/powerhold-check.c src/powerhold.c src/powerhold.h src/osdbar.h \
                               src/design.h FORCE
@@ -700,7 +701,7 @@ build-native/clockscene-check: tools/clockscene-check.c src/clockscene.c src/clo
 check-recsys: build-native/recsys-check
 	@./build-native/recsys-check config/systems.cfg
 	@for f in $$(grep -lE '^ZYDEV_HELPERS.*[ =]zycap' config/device/*.mk); do \
-		grep -qE '^bool plat_sign_room|^#include "pixel2.c"' src/device/$$(basename $$f .mk).c || \
+		grep -qE '^bool plat_sign_room|^#include "pixel2.c"' src/device/$$(sed -n 's/^ZYDEV_BACKEND *= *//p' $$f).c || \
 			{ echo "check-recsys: $$f has zycap, and its handheld shows no pill (plat_sign_room)"; exit 1; }; \
 	done
 
@@ -1043,13 +1044,13 @@ build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h sr
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
                             src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
                             src/appshelf.c src/appstate.c src/zypack.c \
-                            src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
+                            src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
 	      src/appshelf.c src/appstate.c src/zypack.c \
-	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
 # passes, and a core built before a patch changed, a core changed after its
@@ -1628,6 +1629,14 @@ check-quick-fit:
 	fi
 	@python3 tools/quick-fit-check.py
 
+# Corners: Square on Quick Settings' two levels and the keys' bar, in the host
+# launcher's pictures
+check-quick-square:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/quick-square-check.py
+
 # Night Mode (src/nightmode.h): its warmth in the table, the file's nights
 # and the clock against them, the nights in two zones across summer time's
 # ends, and the migration from Appearance's Auto on a scratch database
@@ -1794,6 +1803,16 @@ build-native/zyhome-check: tools/zyhome-check.c tools/zychord.h src/device/devin
                            $(DEVICE_BUILDS)
 	@mkdir -p build-native
 	@$(CC) -Wall -Wextra -Werror -std=gnu11 -Isrc -o $@ tools/zyhome-check.c $(DEVICE_PROFILES) $(DEVICE_BUILDS)
+
+# And the program itself on a stand-in pad and clock, the pad taken by
+# another program (EVIOCGRAB) and let go of again
+check-zyhome-grab: build-native/zyhome-grab-check
+	@./build-native/zyhome-grab-check
+
+build-native/zyhome-grab-check: tools/zyhome-grab-check.c tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h \
+                                src/homehold.h src/device/devinput.h src/device/evcode.h src/device/pixel2_input.h
+	@mkdir -p build-native
+	@$(CC) -Wall -Wextra -Werror -Wno-format-truncation -std=gnu11 -D_GNU_SOURCE -Isrc -o $@ tools/zyhome-grab-check.c src/ctl.c
 
 # The launcher's canvas on a panel (src/canvasfit.h) as the launcher, its
 # copy onto the panel, Diatom and portkeys take it: each profile's canvas the
@@ -2581,6 +2600,12 @@ check-stickcal-skip: native
 check-accounts-redirect: native
 	@python3 tools/accounts-redirect-check.py
 
+# The AXP2202 gauge's counter word in the log on the TrimUI Brick, the Brick
+# Pro and the Smart Pro (plastron's kernel patch 0074), as plastron's own
+# `make gauge-word-check` holds it. Host compiler only, no device.
+check-gauge-word:
+	@$(MAKE) --no-print-directory -C plastron gauge-word-check
+
 # The GKD Pixel 2's battery level at a start (plastron's kernel patch
 # 9-px2-rk817-start-soc.patch): the voltage at rest, with the current's drop
 # taken out, and where a start's level comes from, as plastron's own `make
@@ -3030,6 +3055,7 @@ LZMA_LIBS := $(shell pkg-config --libs liblzma 2>/dev/null || echo -llzma)
 check-strings:
 	@python3 tools/i18n.py --check
 	@sh tools/i18n-rule-check.sh
+	@python3 tools/i18n-fit.py
 
 # The launcher's main screens in each language and the pseudo-locale, from the
 # host build, as the Pixel 2, the Brick and the Smart Pro (tools/i18n-shots.py,
@@ -4526,7 +4552,8 @@ build-native/coreopts-vulkan-check: tools/coreopts-vulkan-check.c src/coreopts_p
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' -O1 -g -Isrc \
 	      $(shell sdl2-config --cflags) -o $@ tools/coreopts-vulkan-check.c src/vkstart.c src/coreopts.c \
-	      src/coreopt_defs.c src/db.c src/atomic.c src/strength.c src/device/pixel2_coreopts.c -lsqlite3 -lpthread
+	      src/coreopt_defs.c src/db.c src/atomic.c src/strength.c src/menubutton.c src/menu_pick.c \
+	      src/device/pixel2_coreopts.c -lsqlite3 -lpthread
 
 # The sticks' calibration (src/stickcal.h) on the R36S's stick reader
 # (src/device/rocknix_sticks.c): the gains from the reaches, the device
@@ -4682,11 +4709,11 @@ build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/ga
                            src/synclists.c src/syncfile.c \
                            src/gamedel.c src/sheet.c src/gamedel.h \
                            src/esmedia.c src/esmedia.h src/library.c src/db.c src/favorites.c src/stats.c \
-                           src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
+                           src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/synchold.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Dfsync=check_fsync \
 	      -o $@ tools/gamern-check.c src/gamern.c src/gamern_ask.c src/collect.c src/synclists.c src/syncfile.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
-	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/synchold.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # A second card's games in the library as one with the system card's
 # (src/card2lib.h, DESIGN.md "A second card"): its tree read as it is, each
@@ -5216,7 +5243,7 @@ build-native/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h s
 build-native/p2d-feed: tools/p2d-feed.c src/p2share.h
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
-	      -o $@ tools/p2d-feed.c
+	      -o $@ tools/p2d-feed.c -lm
 
 # p2d against a feed, over real sockets (tools/p2d-check.py): the page and
 # the captive redirect, frames only as fast as they are acked, the pad into

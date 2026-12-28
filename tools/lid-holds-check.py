@@ -7,7 +7,7 @@ long_task_busy (src/zyperdraw.c) names a job. A job that is a loop of the
 launcher says so with task_note (src/taskhold.h), for two seconds; so its loop
 has to turn while the lid is shut over a paused game, in game_lid, or the
 handheld sleeps in the middle of it. The loops that go on over a game are
-tick_theme's.
+tick_theme's, and tick_behind's, which it calls.
 
 So every task_id is in one of two lists here: TICKED, with the function
 tick_theme calls that notes it, or ELSEWHERE, with why a game never runs beside
@@ -23,6 +23,8 @@ TICKED = {
     "TASK_TRANSFER": "xs_tick_behind",
     "TASK_SSH": "dev_ssh_tick",
     "TASK_SYNC": "sync_tick",
+    "TASK_IMMICH": "immich_tick",
+    "TASK_SCREENSHARE": "screenshare_poll",
 }
 ELSEWHERE = {
     "TASK_COVERS": "MP4's own screen looks for them, and stops as it closes",
@@ -56,6 +58,8 @@ ids = re.search(r"typedef enum \{(.*?)TASK_COUNT", source("taskhold.h"), re.S)
 ids = re.findall(r"\bTASK_[A-Z0-9_]+", ids.group(1)) if ids else []
 check(len(ids) >= 6, "src/taskhold.h names its tasks (%d)" % len(ids))
 tick = body("shelf_draw.c", "bool tick_theme(app *a)")
+if "tick_behind(a)" in tick:
+    tick += body("shelf_draw.c", "void tick_behind(app *a)")
 for t in ids:
     if t in TICKED:
         check(TICKED[t] + "(" in tick, "%s: tick_theme calls %s, which notes it" % (t, TICKED[t]))

@@ -1035,6 +1035,7 @@ static Uint32 osd_done_at = 0;
 static int    osd_tapped = 0;
 static bool   osd_dirty = true;
 static int    osd_theme = -1; /* what osd_tex was painted in; -1 nothing yet */
+static unsigned osd_gen;      /* and the look (osdbar_gen) */
 
 void plat_osd_show(int kind, int val, int max)
 {
@@ -1343,8 +1344,9 @@ void plat_draw_osd(SDL_Renderer *r)
 	 * volume press, or the Appearance row itself - repaints it. osdbar_render
 	 * would paint the new theme anyway, its own canvas being keyed on it; but
 	 * the texture is only uploaded when something is dirty, and without this
-	 * the bar would hold the old theme until the level next moved. */
-	if (theme_index() != osd_theme) osd_dirty = true;
+	 * the bar would hold the old theme until the level next moved.
+	 * The look's colors and corners the same (osdbar_gen). */
+	if (theme_index() != osd_theme || osd_gen != osdbar_gen()) osd_dirty = true;
 	/* The level's bar as the boost has it now (src/levels.c), moving while
 	 * it charges or opens; POWER's as it was */
 	if (osd_kind == OSDBAR_MENU) {
@@ -1365,6 +1367,7 @@ void plat_draw_osd(SDL_Renderer *r)
 	if (memcmp(&look, &drawn, sizeof look)) osd_dirty = true;
 	if (osd_dirty) {
 		osd_theme = theme_index();
+		osd_gen = osdbar_gen();
 		osdbar_render_look(px, bw, bh, bw, k, osd_theme, &look, 1.0f, false);
 		SDL_UpdateTexture(osd_tex, NULL, px, bw * 4);
 		drawn = look;

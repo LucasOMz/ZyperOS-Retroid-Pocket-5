@@ -25,6 +25,7 @@
 #include "biosfile.h"
 #include "gamefile.h"
 #include "gbabios.h"
+#include "crashcode.h"
 #include "ctl.h"
 #include "hkstore.h"
 #include "ctl_channel.h"
@@ -1642,6 +1643,15 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	    strlen(keys) + 14 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sframerate=30",
 		         keys[0] ? "\t" : "");
+	/* Who a pad on the USB port plays as from the start (src/outpad.h's
+	 * OUTPAD_PLAYER, src/p2.h's p2_usb_run_key) */
+	{
+		const char *up = p2_usb_run_key(s->tag);
+
+		if (up[0] && strlen(keys) + strlen(up) + 2 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
+			         keys[0] ? "\t" : "", up);
+	}
 	/* Super Game Boy, the shelf's (src/sgbmode.h): Diatom reads the
 	 * game's header for it. Off sends nothing, as before. */
 	if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF &&
@@ -2210,6 +2220,13 @@ static void launch_on_run(app *a)
 		snprintf(it.body, sizeof it.body, "%s", chv_game_title());
 		nq_push(&g_nq, &it);
 	}
+	{
+		char dir[sizeof rom];
+
+		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		         game_folder(s, sv_game(v, v->cursor)));
+		player2_hint(s, dir, romfile);
+	}
 
 	/* What this game writes, noted by Sync while the rest of the start goes
 	 * on (src/synchold.h); syncd_game_begin waits for it. No way back to the
@@ -2622,6 +2639,8 @@ static void launch_on_run(app *a)
 		 * would answer, and respawn_resident would start none */
 		if (!plat_resident_wait_gone(2000))
 			fprintf(stderr, "resident emulator crashed and is still running after 2 s\n");
+		/* Whether its code was still the card's, in the log (crashcode.h) */
+		else crashcode_start(CRASHCODE_DIATOM, NULL);
 		respawn_resident(a);
 	}
 

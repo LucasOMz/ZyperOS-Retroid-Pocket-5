@@ -262,6 +262,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 		if (state != drawn_state) { drawn_state = state; dirty = true; }
 
 		mp4_input(a);
+		if (!a->running || mp4_display_changed(a)) { how = MP4_CLOSE; break; }
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (usb_questions(a)) {
 			plat_input_flush();
@@ -460,6 +461,7 @@ int bottom_menu_run(app *a, bottom_run *b, bool rise)
 
 		mp4_screen_poll();
 		mp4_input(a);
+		if (!a->running || mp4_display_changed(a)) { picked = BOTTOM_GONE; break; }
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (usb_questions(a)) {
 			plat_input_flush();
