@@ -303,7 +303,9 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 - **Wi-Fi is built in,** for Wi-Fi File Transfer, box art, System Update, [Player 2](#player-2) on a phone and the [Link Cable](#link-cable), with no adapter.
 - **A second card for games** goes in **TF2/EXT**, with the handheld off, from 1.1.3: its games join the library ([Storage](#storage)). ZyperOS stays on the card in **TF1/INT**.
 - **New, and nobody has tried them on an RG35XX SP yet:** Player 2, the Link Cable, [Screen Colors and Night Mode](#screen-colors-and-night-mode), [rumble](#rumble) and [Flash Drive](#plugging-into-a-computer). Tell us [on the Board](https://zyperos.com/board) how they do on yours.
-- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, the Charge Limit, the Link Cable over a USB cable and Bluetooth. Closing the lid does not put it to sleep yet.
+- **PortMaster and its ports, and OpenBOR,** from 1.1.3 ([PortMaster](#portmaster)). By cocaodev, who tried ports on one unit.
+- **A TV on the mini HDMI port,** from 1.1.3, shows the picture, and the sound stays on the handheld's speaker. A TV plugged in during a download or a File Transfer waits until that is done. One that you unplug while a port runs leaves the handheld's screen dark until the port ends.
+- **Not on it yet:** your own PICO-8, the Charge Limit, the Link Cable over a USB cable and Bluetooth.
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
 
@@ -398,7 +400,7 @@ From 1.1.3, a J2ME game has save states as other games do: **Save**, **Load** an
 
 <img align="right" width="320" src="../res/readme/openbor.png" alt="The in-game menu over a paused OpenBOR game: the Game tab, with Continue and Quit">
 
-OpenBOR games are modules, one `.pak` file each, run by OpenBOR itself rather than a libretro core. A module that came as a folder has to be packed into a `.pak` first. On every handheld but the Anbernic RG35XX SP. Its buttons, and the in-game menu over it, are under [Controls and menus](#controls-and-menus).
+OpenBOR games are modules, one `.pak` file each, run by OpenBOR itself rather than a libretro core. A module that came as a folder has to be packed into a `.pak` first. On every handheld; on the Anbernic RG35XX SP from 1.1.3. Its buttons, and the in-game menu over it, are under [Controls and menus](#controls-and-menus).
 
 <br clear="right">
 
@@ -2142,8 +2144,12 @@ If the phone and your Wi-Fi use the same addresses (both `192.168.1.x`, for
 example), the handheld cannot tell their devices apart: Sync may then not
 reach your other device until you unplug the phone.
 
-An iPhone shares its network over USB only with a computer it trusts, which the handheld cannot be, so use Wi-Fi File Transfer
-with an iPhone. Some Android devices have no USB tethering at all (the AYN
+An iPhone shares its internet over the cable too, from 1.1.3: tap **Trust**
+on the iPhone and turn on **Personal Hotspot** in its Settings. It asks again
+each time the handheld starts. On the GKD Pixel 2, the R36S and the handhelds
+on its card, the BatleXP G350, the TrimUI Brick and the Brick Pro; nobody has
+tried one yet, so please tell us how yours does. An iPhone's browser cannot
+open the handheld's files over that cable: use Wi-Fi File Transfer. Some Android devices have no USB tethering at all (the AYN
 Thor, an Android gaming handheld, offers it neither in Settings nor in its
 USB notification): with one of those, use Wi-Fi File Transfer too, or
 **Flash Drive** with a USB-C to USB-A adapter on the phone and a USB-A to
@@ -2393,7 +2399,7 @@ for (Up and Down move, **A** chooses):
 |---|---|
 | **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works (the adapter brings Wi-Fi, the headphones the sound, a pad or a keyboard [the buttons](#a-usb-pad-or-keyboard)). While the on-screen keyboard is open, a keyboard's letters, digits and symbols type there: Enter is done, Backspace deletes, Escape cancels, Tab shows a password or hides it, Left and Right move the cursor |
 | **Computer** | where it starts, and what B and MENU mean: no power, and a message says your computer didn't connect: unplug the cable and plug it back in. It can take a few tries: at each plug, the computer's USB-C port and the handheld's settle which side gives power, and only one way round makes the link. Some computers' USB-C ports take the waiting side every time, as a phone's does, and then plugging in again never helps. Under the message, a smaller line names the way that always works: a USB-A to USB-C cable, with USB-A at the computer, whose port always gives power. A computer with only USB-C ports can use a USB-C to USB-A adapter, or a USB-C hub, with that cable |
-| **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > Connections > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
+| **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > Connections > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. With an iPhone, the message says to tap **Trust** on it and to turn on **Personal Hotspot**. For your files with an iPhone, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
 
 The question goes by itself when the thing is unplugged or the computer
 connects. Every plug is asked about on its own, however soon after the last
@@ -3998,7 +4004,7 @@ over the loading screen. After a minute, the screen says that a first start
 can install for hours, and how to leave: hold **MENU** and **START**. **MENU**
 opens the port's menu over the loading screen, with **Keep Waiting** and
 **Quit** on its Game tab. Everything a port prints is also in File Transfer's
-**Download logs**. Ports are on every handheld but the Anbernic RG35XX SP. The
+**Download logs**. Ports are on every handheld, the Anbernic RG35XX SP from 1.1.3. The
 line at the foot and the screen after a minute are on the GKD Pixel 2, the R36S
 (and the handhelds on its card), the BatleXP G350 and the TrimUI Smart Pro S;
 the TrimUI Brick and the TrimUI Smart Pro do not have them yet.
