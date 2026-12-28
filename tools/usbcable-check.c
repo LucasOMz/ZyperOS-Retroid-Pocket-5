@@ -21,7 +21,7 @@ static void ck(bool ok, const char *what, unsigned bits)
 
 static usbcable_facts of(unsigned b)
 {
-	return (usbcable_facts){ b & 1, b & 2, b & 4, b & 8, b & 16, b & 32, b & 64, b & 128, b & 256, b & 512 };
+	return (usbcable_facts){ b & 1, b & 2, b & 4, b & 8, b & 16, b & 32, b & 64, b & 128 };
 }
 
 static int row(const usbcable_choice *l, int n, usbcable_choice c)
@@ -37,7 +37,7 @@ int main(void)
 {
 	unsigned b;
 
-	for (b = 0; b < 1024; b++) {
+	for (b = 0; b < 256; b++) {
 		const usbcable_facts f = of(b);
 		usbcable_choice l[USBCABLE_CHOICES];
 		const int n = usbcable_list(&f, l);
@@ -48,7 +48,6 @@ int main(void)
 		if (usbcable_here(&f)) {
 			ck(f.computer, "a list with no computer", b);
 			ck(!f.handheld, "a list for another handheld that feeds this one", b);
-			ck(!f.host_default || f.kept, "a list on a host's port that nothing keeps", b);
 			ck(!f.xfer_on || f.xfer_cable, "a list over File Transfer on the air", b);
 		}
 		ck(n >= 1 && n <= USBCABLE_CHOICES, "the number of rows", b);
@@ -77,10 +76,6 @@ int main(void)
 		ck(usbcable_here(&f) && usbcable_now(&f) == USBCABLE_PORTAL, "File Transfer on the cable: Web Portal", 0);
 		f.xfer_cable = false;
 		ck(!usbcable_here(&f), "File Transfer on the air: its own tile", 0);
-		f = (usbcable_facts){ .computer = true, .host_default = true };
-		ck(!usbcable_here(&f), "a host's port, File Transfer's hold: no list", 0);
-		f.kept = true;
-		ck(usbcable_here(&f), "a host's port kept for SSH over USB: the list", 0);
 	}
 	printf("usbcable: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

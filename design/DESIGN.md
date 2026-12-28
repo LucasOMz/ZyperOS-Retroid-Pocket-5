@@ -4710,9 +4710,12 @@ two` as the R36S (`--device r36s`), with a stand-in state file
 (ZYPEROS_CARDSLOT_STATE): a card with a label, and one with none.
 
 **On a port that is a host from the start** (src/usbport.h: the R36S's,
-2026-12-04) no plug is told of, and MENU's row cannot ask
-first (below): nothing sees a computer on the port before File Transfer
-holds it. So a free port is the cable's only while Wi-Fi has no network:
+2026-12-04) a computer's plug is told of by the same toast as anywhere
+else *(2026-12-28)*: at rest usbrole reads it off the data lines (`there=`,
+docs/devices/r36s.md, "What the port can tell"), the port stays a host with
+its 5 V on, and SELECT's list is there. A wall charger and an adapter say
+nothing. MENU's row does not ask first (below), as File Transfer asks once
+it has the computer. A free port is the cable's only while Wi-Fi has no network:
 with Wi-Fi of the board's own beside the port (the R36 Ultra's RK915) and a
 network, MENU's row is **Wi-Fi File Transfer** (`usbport_cable_first`); a
 port File Transfer holds stays the cable's. File Transfer over the cable does: once the computer has
@@ -4784,7 +4787,7 @@ it ships: on, the port is kept for a computer while the
 handheld is on (usbport_keep: launch.sh's id holds it, through a port, a
 restart and a power-off, the setting kept in the card's database), so
 Developer Mode's SSH is on the cable with no File Transfer open and a plug
-is told of as on the Pixel 2; the port powers nothing
+is told of as with it off; the port powers nothing
 meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
 "While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
 Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
@@ -4792,7 +4795,9 @@ Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
 turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
 keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
 this page with the cursor on SSH over USB, and B comes back to the row, which
-is Wi-Fi's own again once an adapter is up, or gone with none in the port; a rule; then up to three
+is Wi-Fi's own again once an adapter is up, or gone with none in the port.
+Quick Settings' Wi-Fi tile says the same words then, sliding under the
+cursor, and A opens the same place; a rule; then up to three
 full-width **text-dim** lines, left-aligned: what to type (over Wi-Fi
 `ssh root@<address>`, then `ssh root@zyperos.local`, as Wi-Fi File Transfer
 orders them; on the cable `ssh root@zyperos.local`, then "Password:

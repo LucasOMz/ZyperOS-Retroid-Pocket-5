@@ -277,6 +277,16 @@ static void computer_takes(void)
 	if (!strcmp(b, "1") && !strcmp(role, "device")) put(g_state, "configured\n");
 }
 
+/* usbrole's state line, as it writes it (usbpower.h) */
+static void there(const char *role, const char *word)
+{
+	char path[200], line[160];
+
+	snprintf(path, sizeof path, "%s/state", g_run);
+	snprintf(line, sizeof line, "plug=0 ask=0 pin=0 vbus=0 computer=0 role=%s auto=0 paused=0 fed=- there=%s\n", role, word);
+	put(path, line);
+}
+
 static bool role_is(const char *want, unsigned within_ms)
 {
 	char role[16];
@@ -507,6 +517,32 @@ int main(void)
 	CHECK(a >= 0 && b > a && c > b && at("5V on", from) > c,
 	      "not unbind, host, 5 V on in that order (%d %d %d)", a, b, c);
 	CHECK(!usblink_charge(NULL, 9000), "the let-go port was asked about");
+
+	printf("  the port at rest: usbrole's word off the lines, a computer told of once a plug, and nothing done for it:\n");
+	from = log_end();
+	CHECK(plat_usb_peer() == USB_PEER_UNKNOWN, "a port with no word from usbrole told as something");
+	there("host", "computer");
+	CHECK(plat_usb_peer() == USB_PEER_COMPUTER, "usbrole's computer not read");
+	CHECK(!usblink_charge(NULL, 20000), "the computer File Transfer had is told of as a new plug");
+	there("host", "nothing");
+	CHECK(!usblink_charge(NULL, 21000), "an empty port told of");
+	there("host", "computer");
+	CHECK(usblink_charge(NULL, 22000), "a computer's plug on the resting port not told of");
+	CHECK(!usblink_charge(NULL, 23000), "one plug told of twice");
+	there("host", "-");
+	CHECK(!usblink_charge(NULL, 24000), "a port usbrole cannot tell of told of");
+	there("host", "computer");
+	CHECK(!usblink_charge(NULL, 25000), "a moment with no word made a new plug");
+	there("host", "charger");
+	CHECK(!usblink_charge(NULL, 26000) && plat_usb_peer() == USB_PEER_CHARGER, "a charger told of as a computer");
+	there("host", "nothing");             /* a Wi-Fi adapter, or an empty port */
+	CHECK(!usblink_charge(NULL, 27000), "a device of the port's own told of");
+	there("device", "computer");
+	CHECK(plat_usb_peer() == USB_PEER_UNKNOWN, "a line from while the port was a device read for the host it is now");
+	plat_usb_peer();
+	ms(40);
+	CHECK(log_end() == from && access(g_hold, F_OK) != 0, "the port's role, its 5 V or its link moved for a computer at rest");
+	there("host", "-");
 
 	printf("  a crash with no computer: a host again at once:\n");
 	{

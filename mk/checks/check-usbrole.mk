@@ -32,4 +32,7 @@ CHECKS += check-usbrole
 #| ended, the gadget let go, the port's own power no plug and a request for a plug failed until it
 #| is a device again; the state line, the request file read once and deleted, one from before the
 #| start answered and not run, and every request taken however it falls against a look (renamed
-#| aside first: 3000 back to back from a thread, each answered)
+#| aside first: 3000 back to back from a thread, each answered); and a computer on a port that is a host
+#| (`src/contact.c`, the R36S's), on a stand-in of the RK3326's PHY and the cable's far end: a computer, a
+#| wall charger and open lines told apart, a plug that bounces left for the next look, no look with a
+#| device on the port, every register put back

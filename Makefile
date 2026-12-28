@@ -2650,6 +2650,10 @@ check-usbrole:
 		-o build-native/usbrole-link-check plastron/buildroot/package/usbrole/tests/link-check.c \
 		plastron/buildroot/package/usbrole/src/link.c plastron/buildroot/package/usbrole/src/linkio.c -lpthread && \
 		build-native/usbrole-link-check
+	@cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
+		-o build-native/usbrole-contact-check plastron/buildroot/package/usbrole/tests/contact-check.c \
+		plastron/buildroot/package/usbrole/src/contact.c plastron/buildroot/package/usbrole/src/rule.c && \
+		build-native/usbrole-contact-check
 
 # USB Device Connected, the launcher's half of usbrole (src/usbpower.h):
 # usbrole's state lines, a request written whole and never through a link,
@@ -3656,7 +3660,7 @@ build-native/usblink-check: tools/usblink-check.c src/usblink.c src/usblink.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -DDEV_SCRIPT='"$(CURDIR)/build-native/usblink-check-S50dropbear"' \
 	      -DUSBLINK_CHECK_SCRIPT='"$(CURDIR)/build-native/usblink-check-S50dropbear"' \
-	      -o $@ tools/usblink-check.c src/usblink.c src/usbport.c src/udcpeer.c src/db.c src/atomic.c -lsqlite3
+	      -o $@ tools/usblink-check.c src/usblink.c src/usbport.c src/usbpower.c src/udcpeer.c src/db.c src/atomic.c -lsqlite3
 
 # A port that is a USB host by default, held for a computer by File Transfer
 # (src/usbport.h): the launcher's code and usbrole's rule together, usbrole's
@@ -3670,7 +3674,7 @@ build-native/usbhold-check: tools/usbhold-check.c src/usblink.c src/usblink.h sr
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -DDEV_SCRIPT='"$(CURDIR)/build-native/usbhold-check-no-dropbear"' \
-	      -o $@ tools/usbhold-check.c src/usblink.c src/usbport.c src/udcpeer.c \
+	      -o $@ tools/usbhold-check.c src/usblink.c src/usbport.c src/usbpower.c src/udcpeer.c src/atomic.c \
 	      plastron/buildroot/package/usbrole/src/rule.c plastron/buildroot/package/usbdrive/src/hostport.c
 
 # The device profiles (src/device/profile.h): each one whole, today's answers

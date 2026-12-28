@@ -682,6 +682,9 @@ void xs_tick_behind(app *a);
 void tick_behind(app *a);
 void xs_end(void);
 void xfer_screen_way(app *a, int way);
+/* A way of its: over the cable, Web Portal chosen already (the cable's list),
+ * so it is not asked for again once the computer has the link */
+#define XFER_WAY_PORTAL 3
 
 /* ---- what src/mp4_screen.c calls of the launcher's; each is described where it
  * is defined ---- */

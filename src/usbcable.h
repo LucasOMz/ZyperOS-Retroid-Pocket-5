@@ -20,8 +20,6 @@ typedef enum {
 typedef struct {
 	bool computer;       /* plat_usb_peer says a computer */
 	bool handheld;       /* ...and usbrole that it is another ZyperOS handheld, which feeds this one */
-	bool host_default;   /* a port that is a host until it is held (usbport.h, the R36S's) */
-	bool kept;           /* ...held all the time for SSH over USB (usbport_kept) */
 	bool xfer_on;        /* File Transfer runs, on its page or behind the shelf */
 	bool xfer_cable;     /* ...over the cable */
 	bool drive;          /* the image can give the card to a computer */
@@ -31,10 +29,7 @@ typedef struct {
 } usbcable_facts;
 
 /* Whether the cable is there to choose about. Not while File Transfer runs
- * over the air: its own tile and row say so then. Not on a port that is a
- * host by default, where a computer is seen only while File Transfer holds
- * the port and asks by itself (usbport_xfer_ask), unless SSH over USB keeps
- * the port for a computer. */
+ * over the air: its own tile and row say so then. */
 bool usbcable_here(const usbcable_facts *f);
 /* What it does now. Never USBCABLE_DRIVE: the launcher is not there then. */
 usbcable_choice usbcable_now(const usbcable_facts *f);

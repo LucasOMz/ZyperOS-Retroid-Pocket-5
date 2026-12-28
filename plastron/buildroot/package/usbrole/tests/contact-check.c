@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * A computer on a port that is a host (src/contact.h), on a stand-in of the
+ * RK3326's PHY and of what the cable's far end does to the lines: open lines,
+ * a computer's pull-downs, a charger that ties D+ to D-, a charger that holds
+ * both lines up, and a device's own pull-up. The answers for a computer are
+ * what an R36S-V21 read with a Mac on its cable (2026-12-28). After every
+ * look the registers are as they were, no bit outside the detection's was
+ * written, and the looks take no longer than they say.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "../src/contact.h"
+#include "../src/rule.h"
+
+static int fails;
+
+#define CHECK(cond, ...) do { \
+	if (!(cond)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); \
+	               fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } \
+} while (0)
+
+enum { OPEN, COMPUTER, TIED, HELD_UP, DEVICE };
+
+typedef struct {
+	int end;                 /* what is on the cable */
+	int goes_after;          /* the computer is pulled out after so many us, 0 never */
+	int bounces;             /* ...or its contacts are open once, at that time */
+	unsigned control, detect, us, charger_asks, outside;
+} phy;
+
+#define CONTROL 0x0452u          /* as the R36S's reads, the port a host */
+
+static int end_now(const phy *p)
+{
+	if (p->goes_after && p->us >= (unsigned)p->goes_after &&
+	    (!p->bounces || p->us < (unsigned)p->goes_after + 1000u))
+		return OPEN;
+	return p->end;
+}
+
+static unsigned rd(void *ctx, unsigned off)
+{
+	phy *p = ctx;
+	const int end = end_now(p), free_ = (p->control & 0xfu) == 7u;
+	const int dcd = (p->detect & 0x600u) == 0x600u, sec = (p->detect & 0x1080u) == 0x1080u;
+	unsigned st = 0x00080808u;
+
+	if (off == 0x100u) return p->control;
+	if (off == 0x108u) return p->detect;
+	/* D+ stays low against a pull-down: a computer's, the PHY's own on D-
+	 * through a charger's tie, or the port's own while they are not off */
+	if (dcd && (!free_ || end == COMPUTER || end == TIED)) st |= 1u << 25;
+	else if (dcd || end == HELD_UP || end == DEVICE) st |= 1u << 4;
+	if (sec) st |= 1u << 5;
+	if (sec && free_ && end == TIED) st |= 1u << 23;
+	return st;
+}
+
+static void wr(void *ctx, unsigned off, unsigned mask, unsigned val)
+{
+	phy *p = ctx;
+	unsigned *r = off == 0x100u ? &p->control : off == 0x108u ? &p->detect : NULL;
+
+	if (!r || (val & ~mask) || (off == 0x100u && mask != 0xfu) || (off == 0x108u && (mask & ~0x1f80u))) {
+		p->outside++;
+		return;
+	}
+	*r = (*r & ~mask) | val;
+	if (off == 0x108u && (val & 0x1000u)) p->charger_asks++;
+}
+
+static void wait_us(void *ctx, unsigned us) { ((phy *)ctx)->us += us; }
+
+static int look(phy *p, int was)
+{
+	const uc_io io = { p, rd, wr, wait_us };
+	int got;
+
+	p->control = CONTROL;
+	p->detect = 0x10u;            /* a bit that is not the detection's (the PHY's clock) */
+	p->us = p->charger_asks = p->outside = 0;
+	got = uc_look(&io, was);
+	CHECK(p->control == CONTROL && p->detect == 0x10u, "the registers are not as before: 0x%x 0x%x", p->control, p->detect);
+	CHECK(!p->outside, "%u writes outside the detection's bits", p->outside);
+	return got;
+}
+
+int main(void)
+{
+	static const int was_all[] = { UC_UNTOLD, UC_NOTHING, UC_CONTACT, UC_COMPUTER, UC_CHARGER };
+	phy p;
+	int i;
+
+	for (i = 0; i < 5; i++) {
+		const int was = was_all[i];
+
+		p = (phy){ .end = OPEN };
+		CHECK(look(&p, was) == UC_NOTHING, "open lines after %s", uc_word(was));
+		CHECK(p.us <= UC_RISE_US && !p.charger_asks, "open lines held for %u us", p.us);
+		p = (phy){ .end = HELD_UP };
+		CHECK(look(&p, was) == UC_NOTHING, "a charger that holds its lines up after %s", uc_word(was));
+		p = (phy){ .end = DEVICE };
+		CHECK(look(&p, was) == UC_NOTHING, "a device's pull-up after %s", uc_word(was));
+	}
+	/* A computer's plug: held for two looks, as an accessory's own detection
+	 * is over by the second; asked once whether it is a charger, and then
+	 * only whether it is there */
+	p = (phy){ .end = COMPUTER };
+	CHECK(look(&p, UC_NOTHING) == UC_CONTACT && !p.charger_asks, "one look at a contact said more than that");
+	CHECK(look(&p, UC_UNTOLD) == UC_CONTACT, "the first look of all at a contact said more than that");
+	CHECK(look(&p, UC_CONTACT) == UC_COMPUTER && p.charger_asks == 1, "a computer's plug");
+	CHECK(look(&p, UC_COMPUTER) == UC_COMPUTER && !p.charger_asks, "a computer that stays");
+	CHECK(p.us >= UC_CONTACT_US && p.us <= UC_CONTACT_US + UC_RISE_US, "its look took %u us", p.us);
+	p = (phy){ .end = TIED };
+	CHECK(look(&p, UC_CONTACT) == UC_CHARGER, "a wall charger is no computer");
+	CHECK(look(&p, UC_CHARGER) == UC_CHARGER && !p.charger_asks, "a charger that stays");
+	/* In the middle of a plug or a pull the contact does not hold */
+	p = (phy){ .end = COMPUTER, .goes_after = 3000 };
+	CHECK(look(&p, UC_CONTACT) == UC_NOTHING, "a cable pulled out during the look");
+	p = (phy){ .end = COMPUTER, .goes_after = 5000, .bounces = 1 };
+	CHECK(look(&p, UC_CONTACT) == UC_NOTHING, "a plug that still bounces: the next look says it");
+
+	/* Never a look with a device there, or one about to be */
+	CHECK(uc_may(1, 0x1000, 0x00080888), "an empty host port, as the R36S's reads");
+	CHECK(!uc_may(0, 0x1000, 0x00080808), "a look in the device role");
+	CHECK(!uc_may(1, 0x0000, 0x00080888), "a look with the port not powered");
+	CHECK(!uc_may(1, 0x1001, 0x00080808) && !uc_may(1, 0x1405, 0x00080808), "a look with a device connected");
+	CHECK(!uc_may(1, 0x1000, 0x00080898), "a look with D+ pulled up by a device");
+	CHECK(!uc_may(1, 0x1000, 0x000808a8), "a look with D- pulled up by a device");
+
+	/* The launcher's words, and the board that has it: the R36S's image and
+	 * no other, whose ports tell a computer by their own means */
+	CHECK(!strcmp(uc_word(UC_UNTOLD), "-") && !strcmp(uc_word(UC_CONTACT), "nothing") && !strcmp(uc_word(UC_NOTHING), "nothing") &&
+	      !strcmp(uc_word(UC_COMPUTER), "computer") && !strcmp(uc_word(UC_CHARGER), "charger"), "the words");
+	for (i = 0; i < 6; i++) {
+		static const char *const boards[] = { "r36s", "px2", "g350", "brick", "rg35xxsp", "smartpros" };
+		char path[200], text[8192], v[64];
+		size_t n;
+		FILE *f;
+
+		snprintf(path, sizeof path, "plastron/buildroot/board/%s/rootfs-overlay/etc/default/usbrole", boards[i]);
+		f = fopen(path, "r");
+		CHECK(f != NULL, "%s is there (run from the repository's top)", path);
+		if (!f) continue;
+		n = fread(text, 1, sizeof text - 1, f);
+		text[n] = '\0';
+		fclose(f);
+		CHECK(ur_default(text, "CONTACT_PX30_USB2PHY", v, sizeof v) == (i == 0), "%s's detection", boards[i]);
+		if (i == 0) CHECK(!strcmp(v, "0xff2c0000") && ur_default(text, "FACTS_DWC2", v, sizeof v), "the R36S's registers");
+	}
+	if (fails) return 1;
+	printf("usbrole's look at a host port: a computer, a charger and nothing told apart, a device never disturbed\n");
+	return 0;
+}

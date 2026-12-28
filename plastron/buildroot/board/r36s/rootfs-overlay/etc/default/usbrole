@@ -2,11 +2,10 @@
 # dArkOSRE-R36 and ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no
 # Wi-Fi of its own) works on a plain USB-C to USB-A adapter with no question
 # and no setting (pads and drives would need USB HID and usb-storage, which
-# its kernel, the Pixel 2's, leaves out). It charges from its DC port, and nothing
-# can tell a computer on this port while it is a host: its PHY's otg-port
-# (ID pin, B-valid) is disabled in ROCKNIX's tree and in the stock trees,
-# and its CC lines say "source" (test.2, 2026-11-27, fed a Mac that took
-# the sink side).
+# its kernel, the Pixel 2's, leaves out). It charges from its DC port. No
+# pin, power reading or Type-C controller tells a computer on this port (its
+# CC lines say "source": test.2, 2026-11-27, fed a Mac that took the sink
+# side), only the data lines do (CONTACT_PX30_USB2PHY, below).
 #
 # A computer gets the port while the launcher holds it (/run/usbrole/device,
 # src/usbport.h): File Transfer over the cable, the Link Cable. usbrole makes
@@ -55,3 +54,7 @@ FACTS_PX30_USB2PHY=0xff2c0000
 # kernel's log: 289 in 7 ms each second, more than the log holds, so a
 # plug's lines were gone a second later (2026-12-02).
 FACTS_DWC2=0xff300000
+
+# A computer on the port at rest (package/usbrole, contact.h): the same PHY's
+# charging detection, written here, the role and the 5 V left as they are.
+CONTACT_PX30_USB2PHY=0xff2c0000

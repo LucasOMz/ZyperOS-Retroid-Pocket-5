@@ -35,13 +35,11 @@ static void facts_now(usbcable_facts *f)
 	f->computer = plat_usb_peer() == USB_PEER_COMPUTER;
 	if (!f->computer) return;
 	f->handheld = plat_usb_power(&p) && p.known && p.fed == USBPOWER_FED_HANDHELD;
-	f->host_default = plat_usb_port()->host_default;
-	f->kept = usbport_kept();
 	f->xfer_on = xs_row_value() != NULL;
 	f->xfer_cable = xs_row_cable();
 	/* On a port that is a host by default the card goes only to an image
 	 * whose usbdrive holds the port after the launcher (usb_xfer_ask) */
-	f->drive = f->host_default ? plat_system_has("usbdrive-hold") : usb_drive_offered();
+	f->drive = plat_usb_port()->host_default ? plat_system_has("usbdrive-hold") : usb_drive_offered();
 	f->dev_image = usblink_dev_image();
 	f->dev_mode = f->dev_image && usblink_developer(db_dev());
 	f->dev_answer = usblink_dev_answer();
@@ -124,7 +122,7 @@ static bool done(app *a, usbcable_choice c)
 
 	/* The page over the cable, or the one that is open or behind the shelf */
 	if (c == USBCABLE_PORTAL) {
-		xfer_screen_way(a, 1);
+		xfer_screen_way(a, XFER_WAY_PORTAL);
 		return true;
 	}
 	if (now == USBCABLE_PORTAL) {

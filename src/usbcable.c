@@ -4,7 +4,6 @@
 bool usbcable_here(const usbcable_facts *f)
 {
 	if (!f->computer || f->handheld) return false;
-	if (f->host_default && !f->kept) return false;
 	return !f->xfer_on || f->xfer_cable;
 }
 

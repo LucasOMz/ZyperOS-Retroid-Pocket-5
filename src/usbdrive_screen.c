@@ -653,9 +653,13 @@ void usb_drive(app *a)
 	/* What it was doing comes back after, as from a power-off. From File
 	 * Transfer over the cable on a port that is a host by default, its
 	 * close hands the port's hold on to launch.sh, which becomes usbdrive,
-	 * so the port stays the computer's device (usbport_hand_over) */
+	 * so the port stays the computer's device (usbport_hand_over).
+	 * From the cable's list, with File Transfer not on, such a port rests as
+	 * a host: held first, and then handed on the same way */
+	if (usbport_rests()) usbport_hold(true);
 	usbport_hand_over();
 	xs_end();
+	usbport_hold(false);
 	/* What of the launcher still uses the second card lets go of it, so
 	 * cardslot can lend it to usbdrive (card2.h) */
 	if (plat_card_slots() > 1) card2_let_go();

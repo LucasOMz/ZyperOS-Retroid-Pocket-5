@@ -342,11 +342,28 @@ bool usbport_reset(void)
 	return was;
 }
 
+bool usbport_rests(void)
+{
+	return plat_usb_port()->host_default && !g_held;
+}
+
+/* usbrole's word for what is on a port that rests (usbpower.h, there=). A
+ * line from while it was a device says nothing of the host it is now */
+static usb_peer rest_peer(void)
+{
+	usb_power p;
+
+	if (!usbpower_read(g_run, &p) || !p.host) return USB_PEER_UNKNOWN;
+	return p.there == USBPOWER_THERE_COMPUTER ? USB_PEER_COMPUTER
+	     : p.there == USBPOWER_THERE_CHARGER ? USB_PEER_CHARGER
+	     : p.there == USBPOWER_THERE_NOTHING ? USB_PEER_NONE : USB_PEER_UNKNOWN;
+}
+
 usb_peer usbport_peer(void)
 {
 	const usb_port *p = plat_usb_port();
 
-	if (p->host_default && !g_held) return USB_PEER_UNKNOWN;
+	if (usbport_rests()) return rest_peer();
 	return p->peer ? p->peer() : USB_PEER_UNKNOWN;
 }
 

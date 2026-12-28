@@ -113,7 +113,8 @@ class Beside(threading.Thread):
     launcher's request is there and "host" once it is gone; and the
     computer, which configures the link the launcher binds (the gadget
     controller's state) while `computer` is set, and leaves it "not
-    attached" otherwise or unbound. Its network comes up with `network`.
+    attached" otherwise or unbound; `at_rest` is what usbrole reads off
+    the lines while the port is a host (there=). Its network comes up with `network`.
     It answers the files each 20 ms, as the kernel and usbrole answer them
     at once; the walk waits for what the launcher does with it."""
 
@@ -121,6 +122,7 @@ class Beside(threading.Thread):
         super().__init__(daemon=True)
         self.root = root
         self.computer = False
+        self.at_rest = 'nothing'
         self.network = False
         self.done = False
 
@@ -133,6 +135,13 @@ class Beside(threading.Thread):
                 want = 'device' if held else 'host'
                 if role.read_text().strip() != want:
                     role.write_text(want + '\n')
+                line = (f'plug=0 ask=0 pin=0 vbus=0 computer=0 role={want} auto=0 paused=0 fed=- '
+                        f"there={'-' if held else self.at_rest}\n")
+                told = self.root / 'usbrole/state'
+                if not told.exists() or told.read_text() != line:
+                    beside = told.with_name('state.new')
+                    beside.write_text(line)
+                    beside.rename(told)
                 bound = (self.root / 'gadget/UDC').read_text().strip() == 'fake.udc'
                 st = 'configured' if bound and held and self.computer else 'not attached'
                 if state.read_text().strip() != st:
@@ -366,7 +375,18 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
     try:
         w = s.walk
         check(w.up() and dw.until(lambda: shelf(w)) and not s.said(r'usb: told of a computer'),
-              f'{name}: the shelf, nothing asked at the plug (the port a host, no computer seen)')
+              f'{name}: the shelf, nothing told of with an empty port')
+        m = s.mark()
+        by.at_rest = 'charger'
+        time.sleep(1.5)
+        check(not dw.cable_told(w, m), f'{name}: a wall charger: nothing told of')
+        by.at_rest = 'nothing'
+        time.sleep(0.6)
+        by.at_rest = 'computer'
+        check(dw.until(lambda: dw.cable_told(w, m)) and dw.until(lambda: dw.TOLD in w.drawn()),
+              f'{name}: a computer on the port at rest: the toast, as on every handheld')
+        check(not request.exists() and not (s.root / 'gadget/UDC').read_text().strip(),
+              f'{name}: only told of: the port not held, a host still, no link bound')
         m = s.mark()
         check(opened(m), f'{name}: MENU > Connections > {HEADING}, A: File Transfer opens, MENU\'s row asks nothing')
         check(dw.until(lambda: s.said(r'usb: the port held for a computer: a device in \d+ ms', m)) and

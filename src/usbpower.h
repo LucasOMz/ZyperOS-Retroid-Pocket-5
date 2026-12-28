@@ -23,8 +23,8 @@
 #include <stdbool.h>
 
 /* usbrole's state line:
- * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0 fed=-"
- * (paused= is read as 0, and fed= as USBPOWER_FED_UNTOLD, when a usbrole
+ * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0 fed=- there=-"
+ * (paused= is read as 0, and fed= and there= as untold, when a usbrole
  * from before them leaves them out) */
 
 /* fed=: whether another ZyperOS handheld feeds this one over the cable
@@ -42,6 +42,17 @@ enum {
 	USBPOWER_FED_HANDHELD   /* "handheld": configured "Fed by a handheld" */
 };
 
+/* there=: what is at the far end of a port that is a host, where no device
+ * answers on it (plastron's usbrole, contact.h: the R36S's OTG port at rest,
+ * read off the data lines). A port that is a device says "-": its gadget
+ * controller tells (udcpeer.h). */
+enum {
+	USBPOWER_THERE_UNTOLD,    /* "-", or an older usbrole */
+	USBPOWER_THERE_NOTHING,   /* "nothing", or a device of the port's own */
+	USBPOWER_THERE_COMPUTER,  /* "computer" */
+	USBPOWER_THERE_CHARGER    /* "charger" */
+};
+
 typedef struct {
 	bool     known;       /* read and whole */
 	unsigned plug;        /* the plug that wants power, 0 none yet */
@@ -53,6 +64,7 @@ typedef struct {
 	bool     paused;      /* ...but not now: a computer was just on the port,
 	                       * so a plug is asked about (rule.h) */
 	int      fed;         /* USBPOWER_FED_* */
+	int      there;       /* USBPOWER_THERE_* */
 } usb_power;
 
 bool usbpower_parse(const char *text, usb_power *out);

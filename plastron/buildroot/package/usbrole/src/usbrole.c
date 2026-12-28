@@ -61,6 +61,11 @@
  * which can wait on the USB stack, is a child's, never waited for, so the
  * role is never held up behind it.
  *
+ * And a computer on a port that is a host for good, which no pin and no
+ * power reading tells there: asked of the lines by the PHY's charging
+ * detection where the board's DEFAULTS name it (CONTACT_PX30_USB2PHY, the
+ * R36S's; contact.h), and said in the state line (there=).
+ *
  * And it loads the driver for anything plugged in that has one as a module,
  * by the alias the kernel gives the device, as udev would: a USB Wi-Fi
  * adapter's, whose driver and wireless stack are modules so a boot without
@@ -111,6 +116,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "contact.h"
 #include "linkio.h"
 #include "rule.h"
 
@@ -317,6 +323,8 @@ static ur_state rule;
 static void read_mode(void);
 /* fed= in the state line (rule.h, ur_fed_word): fed_look keeps it */
 static const char *fed_word = "-";
+/* there= in the state line (contact.h): there_look keeps it */
+static int there = UC_UNTOLD;
 
 /* RUN_DIR made, or found, and checked to be root's own directory and no
  * link: else nothing is written or read there, and no plug can be powered */
@@ -344,15 +352,15 @@ static void run_dir(void)
  * so it is read whole */
 static void write_state(const ur_sense *in, const char *role)
 {
-	static char last[128];
-	char line[128];
+	static char last[160];
+	char line[160];
 	int fd, n;
 
 	if (!run_ok)
 		return;
-	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s\n",
+	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s there=%s\n",
 	             rule.plug, rule.can_ask, in->pin, in->vbus, rule.computer, role, rule.auto_mode, rule.paused,
-	             fed_word);
+	             fed_word, uc_word(there));
 	if (n <= 0 || !strcmp(line, last))
 		return;
 	fd = open(STATE_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -511,10 +519,9 @@ static void read_flat(const char *path, char *out, size_t n)
 }
 
 /* One page of registers at the base a board's DEFAULTS key names, mapped
- * through /dev/mem read-only; NULL when the key is not there, or with why
+ * through /dev/mem, read-only but for the port's detection (there_look); NULL when the key is not there, or with why
  * said (base_out, when given, the base) */
-static const volatile unsigned *map_named_page(const char *key, unsigned long *base_out,
-                                               char *why, size_t n)
+static volatile unsigned *map_page(const char *key, int write_too, unsigned long *base_out, char *why, size_t n)
 {
 	char v[32];
 	unsigned long base;
@@ -530,17 +537,23 @@ static const volatile unsigned *map_named_page(const char *key, unsigned long *b
 		snprintf(why, n, "unread (%.32s is not a page's start)", v);
 		return NULL;
 	}
-	if ((fd = open("/dev/mem", O_RDONLY | O_SYNC | O_CLOEXEC)) < 0) {
+	if ((fd = open("/dev/mem", (write_too ? O_RDWR : O_RDONLY) | O_SYNC | O_CLOEXEC)) < 0) {
 		snprintf(why, n, "unread (/dev/mem: %s)", strerror(errno));
 		return NULL;
 	}
-	m = mmap(NULL, (size_t)page, PROT_READ, MAP_SHARED, fd, (off_t)base);
+	m = mmap(NULL, (size_t)page, PROT_READ | (write_too ? PROT_WRITE : 0), MAP_SHARED, fd, (off_t)base);
 	close(fd);
 	if (m == MAP_FAILED) {
 		snprintf(why, n, "unread (its mapping: %s)", strerror(errno));
 		return NULL;
 	}
 	return m;
+}
+
+static const volatile unsigned *map_named_page(const char *key, unsigned long *base_out,
+                                               char *why, size_t n)
+{
+	return map_page(key, 0, base_out, why, n);
 }
 
 /* The DWC2 controller's registers in words (rule.c, ur_dwc2_line), read
@@ -574,16 +587,20 @@ static int dwc2_bound(unsigned long base)
 	return found;
 }
 
+static void dwc2_map(void)
+{
+	if (dwc2_tried) return;
+	dwc2_tried = 1;
+	dwc2_regs = map_named_page("FACTS_DWC2", &dwc2_base, dwc2_why, sizeof dwc2_why);
+}
+
 static int dwc2_line(char *out, size_t n, char *lines, size_t ln)
 {
 	char regs[220];
 	unsigned gintsts, hfnum = 0;
 	int k;
 
-	if (!dwc2_tried) {
-		dwc2_tried = 1;
-		dwc2_regs = map_named_page("FACTS_DWC2", &dwc2_base, dwc2_why, sizeof dwc2_why);
-	}
+	dwc2_map();
 	if (ln) snprintf(lines, ln, "-");
 	if (!dwc2_regs && !dwc2_why[0])
 		return 0;
@@ -1052,6 +1069,78 @@ static int device_asked(void)
 	return 0;
 }
 
+/* ---- a computer on the port while it is a host (contact.h) -------------- */
+
+static unsigned contact_rd(void *ctx, unsigned off)
+{
+	return ((volatile unsigned *)ctx)[off / 4];
+}
+
+static void contact_wr(void *ctx, unsigned off, unsigned mask, unsigned val)
+{
+	((volatile unsigned *)ctx)[off / 4] = mask << 16 | val;
+}
+
+static void contact_wait(void *ctx, unsigned us)
+{
+	(void)ctx;
+	usleep(us);
+}
+
+/* What is on the port, where the board names the PHY that can tell
+ * (CONTACT_PX30_USB2PHY) and the controller whose port it is (FACTS_DWC2), at
+ * the look this makes at the port each second (FACTS_MS; an event between two
+ * makes none, UC_AGAIN_MS): asked of the lines only while no device is on
+ * them (uc_may), and not told while the port is a device, whose far end the
+ * gadget controller's state says. Each change is said in the log, and is in
+ * the state line at once. */
+static void there_look(const char *role)
+{
+	static volatile unsigned *phy;
+	static int tried;
+	static char why[96];
+	static unsigned at;
+	const int was = there;
+	unsigned gintsts;
+
+	if (!tried) {
+		char line[160];
+
+		tried = 1;
+		phy = map_page("CONTACT_PX30_USB2PHY", 1, NULL, why, sizeof why);
+		if (!phy && why[0]) {
+			snprintf(line, sizeof line, "usbrole: a computer cannot be told while the port is a host: %s\n", why);
+			log_to_kernel(line);
+		}
+	}
+	if (!phy)
+		return;
+	dwc2_map();
+	if (strcmp(role, "host") || !dwc2_regs || !dwc2_bound(dwc2_base)) {
+		there = UC_UNTOLD;
+		return;
+	}
+	if (there != UC_UNTOLD && now_ms() - at < UC_AGAIN_MS)
+		return;
+	at = now_ms();
+	gintsts = dwc2_regs[0x014 / 4];
+	if (!(gintsts & 1)) {                    /* the role's switch still under way */
+		there = UC_UNTOLD;
+		return;
+	}
+	if (uc_may(gintsts, dwc2_regs[0x440 / 4], phy[0x120 / 4])) {
+		const uc_io io = { (void *)phy, contact_rd, contact_wr, contact_wait };
+
+		there = uc_look(&io, was);
+	} else {
+		there = UC_NOTHING;
+	}
+	if (strcmp(uc_word(there), uc_word(was)) && (there == UC_COMPUTER || there == UC_CHARGER || was != UC_UNTOLD))
+		log_to_kernel(there == UC_COMPUTER ? "usbrole: a computer on the port, a host still, its 5 V on\n"
+		              : there == UC_CHARGER ? "usbrole: a charger on the port, no computer\n"
+		              : "usbrole: the computer or the charger is off the port\n");
+}
+
 /* Demand-driven host mode (ROLE=demand): cold device default, sticky host for
  * requested USB accessories until unplugged, external 5 V, Mac host, or Off. */
 static unsigned follow_demand(char *role, size_t role_n)
@@ -1149,6 +1238,8 @@ static unsigned follow_pin(void)
 		if (!probed && !strcmp(role, "device") && !strncmp(udc, "not attached", 12))
 			probed = line_probe();
 		log_facts();
+		there_look(role);
+		write_state(&in, strcmp(want, "host") ? "device" : "host");
 		return FACTS_MS;
 	}
 	in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
