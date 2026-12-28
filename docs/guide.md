@@ -2759,8 +2759,8 @@ keyboard counts as one; two plugged in are one player.
 
 On every handheld, a friend can play an NES or a Super Nintendo game with you
 as player 2, on their phone or on a computer, with nothing to install. The
-handheld's own buttons stay player 1, and the sound stays on
-the handheld.
+handheld's own buttons stay player 1. The game's sound plays on both, and
+**Sound** on the phone's page switches it off there.
 
 <div align="center">
 
