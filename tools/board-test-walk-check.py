@@ -98,7 +98,8 @@ def main():
     starts = []
 
     def start(name, binary=BINARY, **more):
-        sock = Path(tempfile.gettempdir()) / f'zybt-{os.getpid()}-{name}.sock'
+        # by its number: a socket's path holds 103 characters on a Mac
+        sock = Path(tempfile.gettempdir()) / f'zybt-{os.getpid()}-{len(starts)}.sock'
         sock.unlink(missing_ok=True)
         out = tmp / f'{name}.log'
         proc = subprocess.Popen([str(binary), '--device', 'r36s'], env=dict(env, ZYPEROS_DESK_SOCK=str(sock), **more),
