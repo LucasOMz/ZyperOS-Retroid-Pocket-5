@@ -121,6 +121,8 @@ const device_profile device_profile_pixel2 = {
 	/* AV1 at 1920x1080, 60 a second: 53 to 91 pictures of each 2 s dropped,
 	 * where 30 a second drops none (src/mp4d/vidtry.h) */
 	.video_big = "av1 124416000",
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = PIXEL2_GPIO,
 	.n_gpio = (int)(sizeof PIXEL2_GPIO / sizeof PIXEL2_GPIO[0]),
 	/* The port's 5 V: its rk817's OTG_SWITCH, the controller's vbus-supply (rk3326s-gkd-pixel2.dts) */

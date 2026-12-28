@@ -25,7 +25,6 @@
 #include "biosfile.h"
 #include "gamefile.h"
 #include "gbabios.h"
-#include "crashcode.h"
 #include "ctl.h"
 #include "hkstore.h"
 #include "ctl_channel.h"
@@ -97,6 +96,7 @@
 #include "update_screen.h"
 #include "zyperdraw.h"
 #include "levels.h"
+#include "lidrun.h"
 #include "wdog.h"
 
 #include <SDL.h>
@@ -1382,6 +1382,48 @@ void core_return(app *a, const core_loan *l)
 		snprintf(a->sys.systems[i].core, sizeof a->sys.systems[i].core, "%s", l->was);
 }
 
+/* The game made safe as the lid shuts over it (lid_on_save), paused: its save
+ * on the card, and its state where its end would write it, with the Auto
+ * card's picture beside it as its end has it. A sleep that never wakes, the
+ * battery run flat in a bag, then starts again from here. */
+typedef struct {
+	const char       *state;
+	app              *a;
+	int               sys;
+	const game_entry *g;
+	const char       *lang;     /* a DS game's language; "" for none */
+} lid_game;
+
+#define LID_FLUSH_MS 3000u
+#define LID_STATE_MS 20000u   /* a large state on a slow card; the watchdog's dark time is 60 s */
+
+/* Whether both are on the card. A core that keeps no state answers false: the
+ * lid must not turn the handheld off over a game that would start afresh. */
+static bool lid_save(void *ctx)
+{
+	const lid_game *lg = ctx;
+	unsigned t0 = plat_now_ms(), flushed;
+	bool save, state;
+	char card[LIB_PATH * 2];
+
+	/* Still loading, or over: nothing of it to keep yet */
+	if (!plat_resident_started()) return true;
+	save = plat_resident_flush(LID_FLUSH_MS);
+	flushed = plat_now_ms() - t0;
+	state = plat_resident_save(lg->state, LID_STATE_MS);
+	if (state) {
+		preview_path(lg->a, lg->sys, lg->g, card, sizeof card);
+		copy_file(plat_resident_last_preview(), card);
+		/* As the game's end does: a state with no language beside it is
+		 * judged by an older one's */
+		ds_resume_record(lg->state, lg->lang, NULL, false);
+	}
+	fprintf(stderr, "lid: the game's save %s in %u ms, its state %s in %u ms\n",
+	        save ? "on the card" : "NOT on the card", flushed,
+	        state ? "written" : "NOT written", plat_now_ms() - t0 - flushed);
+	return save && state;
+}
+
 void launch(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
@@ -1591,15 +1633,6 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	    strlen(keys) + 14 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sframerate=30",
 		         keys[0] ? "\t" : "");
-	/* Who a pad on the USB port plays as from the start (src/outpad.h's
-	 * OUTPAD_PLAYER, src/p2.h's p2_usb_run_key) */
-	{
-		const char *up = p2_usb_run_key(s->tag);
-
-		if (up[0] && strlen(keys) + strlen(up) + 2 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
-			         keys[0] ? "\t" : "", up);
-	}
 	/* Super Game Boy, the shelf's (src/sgbmode.h): Diatom reads the
 	 * game's header for it. Off sends nothing, as before. */
 	if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF &&
@@ -2165,13 +2198,6 @@ static void launch_on_run(app *a)
 		snprintf(it.body, sizeof it.body, "%s", chv_game_title());
 		nq_push(&g_nq, &it);
 	}
-	{
-		char dir[sizeof rom];
-
-		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
-		         game_folder(s, sv_game(v, v->cursor)));
-		player2_hint(s, dir, romfile);
-	}
 
 	/* What this game writes, noted by Sync while the rest of the start goes
 	 * on (src/synchold.h); syncd_game_begin waits for it. No way back to the
@@ -2367,6 +2393,7 @@ static void launch_on_run(app *a)
 			/* The downloads behind the screens wait while the game runs
 			 * (src/dlq.h): no frame of it is spent on them */
 			dlq_game(true);
+			lid_on_save(lid_save, &(lid_game){ st, a, o, sv_game(v, v->cursor), ds_lang });
 			for (;;) {
 				r = plat_resident_wait();
 				if (r == RES_PAUSED) {
@@ -2386,6 +2413,8 @@ static void launch_on_run(app *a)
 					else if (!strcmp(why, "quick")) game_sheet(a);
 					/* POWER clicked with music playing: the same lock */
 					else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
+					/* The lid shut over it: held until it opens */
+					else if (!strcmp(why, "lid")) game_lid(a);
 					/* The other linked handheld's menu: this game is
 					 * held until it goes on (DESIGN.md 11.72) */
 					else if (!strcmp(why, "link")) game_link_held(a);
@@ -2400,6 +2429,7 @@ static void launch_on_run(app *a)
 				}
 				break;
 			}
+			lid_on_save(NULL, NULL);
 			dlq_game(false);
 			record_game_over();
 			g_ctl_game.on = false;
@@ -2573,8 +2603,6 @@ static void launch_on_run(app *a)
 		 * would answer, and respawn_resident would start none */
 		if (!plat_resident_wait_gone(2000))
 			fprintf(stderr, "resident emulator crashed and is still running after 2 s\n");
-		/* Whether its code was still the card's, in the log (crashcode.h) */
-		else crashcode_start(CRASHCODE_DIATOM, NULL);
 		respawn_resident(a);
 	}
 

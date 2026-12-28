@@ -72,6 +72,7 @@
 #include "sharepanel.h"
 #include "syncd.h"
 #include "coverflow.h"
+#include "lidrun.h"
 #include "library.h"
 #include "nightkeep.h"
 #include "platform.h"
@@ -3996,6 +3997,9 @@ static void on_game_tick(void)
 	 * can draw nothing while a game runs, blinking when critical. Sent only
 	 * on a change; the level is read every five seconds. */
 	plat_resident_low_battery(battery_level());
+
+	/* The lid shut over the game: it is asked to pause (src/lidrun.h) */
+	lid_game_tick();
 
 	/* Play time. Writes at most one unsynced row and usually nothing, and
 	 * never an fsync: measured on the card, an fsync is 1.56 ms median but
@@ -8984,6 +8988,7 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(a);
+	lid_init(a);
 #ifdef ZYPEROS_DESK
 	desk_asks(quick_ask, mk_lock_now);
 #endif

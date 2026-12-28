@@ -124,6 +124,7 @@ static uint64_t        g_first_sum;
 static pthread_t       g_writer;
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_cv = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t  g_written_cv = PTHREAD_COND_INITIALIZER;
 static bool            g_pending, g_stop, g_running;
 /* The last write in play failed, so the shadow is not what the card has: the
  * writer says it, and the save is written again though the game changed
@@ -134,9 +135,7 @@ static int             g_refused;
  * end for one it never took. Atomic, as g_refused is. */
 static bool            g_told;
 static int             g_failed;
-/* The last state asked for was built and the card did not take it
- * (diatom_state_failed) */
-static bool            g_state_failed;
+static bool            g_busy;   /* the writer has a copy between its hands and the card */
 
 static uint64_t now_us(void)
 {
@@ -634,6 +633,7 @@ static void *writer(void *arg)
 		give = g_staging;
 		g_staging = g_writing;
 		g_writing = give;
+		g_busy = true;
 		pthread_mutex_unlock(&g_mx);
 
 		/* A full card's refusal said once, not at every try after it */
@@ -645,6 +645,8 @@ static void *writer(void *arg)
 		else tell();
 
 		pthread_mutex_lock(&g_mx);
+		g_busy = false;
+		pthread_cond_broadcast(&g_written_cv);
 	}
 	pthread_mutex_unlock(&g_mx);
 	return arg;
@@ -1192,6 +1194,30 @@ static bool srm_flush(void)
 	return true;
 }
 
+/* The lid's `FLUSH`: everything the game has saved on the card now, and true
+ * once it is. A game that saved in the second before the lid shut may have its
+ * bytes in the battery RAM with the shadow still to follow, and the writer may
+ * be in the middle of an older copy, or have one still to write. So the writer
+ * is let finish, a copy that waits is dropped, and what is not on the card is
+ * written here: the kernel is about to freeze the process.
+ *
+ * With nothing new the file is left as it is: a new date on the same bytes is
+ * a newer save to Sync. */
+bool diatom_save_flush_force(void)
+{
+	if (g_late_core) late_look();
+	rtc_flush();
+	if (g_sram_size && g_running) {
+		pthread_mutex_lock(&g_mx);
+		while (g_busy) pthread_cond_wait(&g_written_cv, &g_mx);
+		/* Its copy never goes to the card, so what it had is owed */
+		if (g_pending) __atomic_store_n(&g_refused, 1, __ATOMIC_RELEASE);
+		g_pending = false;
+		pthread_mutex_unlock(&g_mx);
+	}
+	return srm_flush();
+}
+
 void diatom_save_shutdown(void)
 {
 	if (g_running) {
@@ -1409,7 +1435,6 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	uint64_t t0;
 	bool     ok;
 
-	g_state_failed = false;
 	if (!path) return false;
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
 	t0 = now_us();
@@ -1420,7 +1445,6 @@ bool diatom_state_save(diatom_core *c, const char *path)
 		t.core = now_us() - t0;
 		ok = proc_write(c, path, work, &core_n, &t);
 		if (ok) log_proc_saved(path, core_n, &t);
-		g_state_failed = !ok;
 		return ok;
 	}
 	if (!(buf = state_build(c, &len, &core_n))) return false;
@@ -1431,11 +1455,8 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	t.card = now_us() - t0;
 	free(buf);
 	if (ok) log_saved(path, len, core_n, &t);
-	g_state_failed = !ok;
 	return ok;
 }
-
-bool diatom_state_failed(void) { return g_state_failed; }
 
 /* ============================================================================
  * DELETE THIS THE DAY LIBRETRO SYNCS ITS mGBA FORK.
@@ -1450,11 +1471,11 @@ bool diatom_state_failed(void) { return g_state_failed; }
  * upstream the same day in 543a1975. That fix is in no downloadable core:
  * libretro builds from its own fork, unsynced since 2026-08-06. ZyperOS
  * therefore ships a bridge build - libretro's tree at the pinned commit plus
- * upstream's own fixes and one patch of ours - and it reports `0.11.0` rather than
+ * upstream's own fixes - and it reports `0.11.0` rather than
  * `0.11-219-e31759b` only because there is no git in the build container.
  *
  * WHY IT IS SAFE, which is a claim about these two binaries and not a general
- * one. They are the same commit, and no fix or patch changes what a state holds.
+ * one. They are the same commit, and no fix changes what a state holds.
  * 543a1975 touches GBMBCSwitchSramBank, which is mapper code; mGBA's state
  * stores sramCurrentBank as an integer and re-derives the pointer on load, so
  * the fix makes loading MORE correct rather than incompatible. 685023e

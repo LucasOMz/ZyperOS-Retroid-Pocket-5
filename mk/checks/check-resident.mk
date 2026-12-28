@@ -4,12 +4,13 @@ CHECKS += check-resident
 #| made-up Diatom on a socket of its own: SETPLAYER2's answer read while paused with the picture on
 #| the way noted, a resume the core refused (REFUSED) on the way kept for the launcher, once, in a
 #| reader or the wait loop, and said over the running game once, the game's first frame on the panel (SHOWN) the same but never past a pause, a game's EXIT before the answer left for the wait loop (which then ends the game)
-#| rather than eaten, and no answer after the time given (needs SDL2); MP4 behind a running game
+#| rather than eaten, and no answer after the time given (needs SDL2); the lid's
+#| save flush answered (FLUSH / FLUSHED, so a close can sleep knowing the SRAM is on the card); MP4 behind a running game
 #| told each step of its volume boost as its LEVEL line is read, before the pause or the end, and
 #| never a line from before Diatom took the launcher's cells; two screenshots in a running game
 #| each heard as it is taken (HOTKEY key=shot, for its shutter, once a shot) and the first again as
 #| its file is said (SHOT path=); the game's own save that the card did not take
-#| (ERROR code=srm_failed) heard in play and as the game ends, apart from a state's, and the state it could not leave (code=state_failed) as it ends; a load's ERROR after its LOADING stopping the loading picture's
+#| (ERROR code=srm_failed) heard in play and as the game ends, apart from a state's; a load's ERROR after its LOADING stopping the loading picture's
 #| drawing (`plat_resident_load_over`) as a RUNNING does, before it begins or at its next step; and
 #| the pid file a resident the launcher started again goes in
 #| (`plat_resident_note_pid`): launch.sh's own format, written over the crashed one's through a

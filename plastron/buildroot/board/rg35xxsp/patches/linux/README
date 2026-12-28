@@ -68,6 +68,13 @@ Two of our own, not from that stack
       (board/px2/patches/linux/1-upstream-v7.4-0003-*).
   0051-rndis_host-add-overflow-check-in-rndis_rx_fixup.patch  Linux's own
       965a251f23ff (v7.3), as mainline has it.
+  0054-watchdog-sunxi-stop-the-watchdog-across-a-system-sleep.patch  written
+      here, for the lid's sleep. 7.2's sunxi_wdt has no suspend callbacks, and
+      hwdog, which pets it, is frozen with the rest of userspace: the chip
+      would reset the handheld at most 16 s into every sleep. The watchdog is
+      stopped last on the way down and started first on the way up, so a
+      driver that hangs in either still ends in a reset. Applies to 7.2.0
+      with patch -F0; not run on a unit yet.
   0164-drm-sun4i-the-lcd-tcon-gamma-table.patch  written here, for Screen
       Colors and Night Mode: the LCD timing controller's 256-entry table as
       the CRTC's GAMMA_LUT, loaded at the vblank. Its place, its entries and

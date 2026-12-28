@@ -125,6 +125,7 @@ void game_lock(app *a);
 /* MENU+SELECT's (PAUSED for=quick, src/sheetdoor.h): Quick Settings over it,
  * and the game goes on as the sheet closes */
 void game_sheet(app *a);
+void game_lid(app *a);   /* the lid shut over the game (src/lidrun.h) */
 /* Next Shader (`shader`) or Next Display, the hotkeys, while the game runs:
  * stepped, kept and sent; the name now on into out, for the pop-up */
 void gm_hotkey_step(app *a, bool shader, char *out, size_t n);

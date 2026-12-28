@@ -56,8 +56,6 @@ void mk_overlay(SDL_Renderer *r);
  * screen (popup_say and notice_queue_art then). False with no display to show
  * it on. */
 bool mk_say(toastart_id art, toast_tone tone, const char *head, const char *body);
-/* That a setting was not kept, as the card is full */
-void mk_card_full(void);
 /* The newest toast, if its time is not over, drawn whole at the top of the
  * frame being made and let go of: for a page that stays on the panel when the
  * launcher is gone (a port's loading page, whose foot is taken). False for
@@ -172,6 +170,10 @@ bool mk_lock_now(void);
  * now (mk_lock_game, mk_lock_port): what a paused game's way back and a
  * program's ask first. False with none. */
 bool mk_lock_take(void);
+/* The lid shut with music playing (src/lidrun.c): the lock over whatever
+ * screen `st` is read for, which opens as the lid does; nothing under a lock
+ * already */
+void mk_lock_by_lid(in_state *st);
 /* How many times the lock has been opened again since the start */
 unsigned mk_unlocks(void);
 /* Locked now: the lock is over the screen that was up */

@@ -526,11 +526,6 @@ bool mk_say_into(SDL_Renderer *r)
 	return hometoast_into(r);
 }
 
-void mk_card_full(void)
-{
-	hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_MESH_CARD_FULL), false);
-}
-
 void mk_overlay(SDL_Renderer *r)
 {
 	Uint32 now = plat_now_ms();
@@ -550,9 +545,6 @@ void mk_overlay(SDL_Renderer *r)
 			redraw_at(now + 100);    /* looked at again until it is written */
 		}
 	}
-	/* A setting the player changed is not kept: the page it was changed on
-	 * shows the old one again, with no word of why */
-	if (db_full_said(plat_presses() > 0)) mk_card_full();
 	hometoast_draw(r);
 }
 
@@ -589,6 +581,10 @@ static const char *const LOCK_BY_TILE[] = {
 static const char *const *g_lock_by = LOCK_BY;
 
 void mk_lock_by_power(void) { g_lock_by = LOCK_BY_POWER; }
+
+/* ...or the lid shut with music playing (src/lid.h): the lock opens as the
+ * lid does */
+static bool g_by_lid;
 
 /* Music playing, as POWER's rule has it (src/powerhold.h): MP4 playing a song,
  * a book or a video, not paused. A video is no exception: the lock keeps its
@@ -767,12 +763,14 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	SDL_Texture *still = NULL;
 	bool idle = false, dark = false, panel_was = false, first = true, pill = false;
 	const bool game = over == LOCK_GAME || over == LOCK_PORT;
+	const bool by_lid = g_by_lid;
 	int drawn_k = -1, seg = -1;
 	Uint32 osd_due = UINT32_MAX;
 
 	g_locked = true;
-	fprintf(stderr, "lock: locked (%s)\n", g_lock_by[over]);
+	fprintf(stderr, "lock: locked (%s)\n", by_lid ? "the lid shut with music playing" : g_lock_by[over]);
 	g_lock_by = LOCK_BY;
+	g_by_lid = false;
 	if (live) {
 		fprintf(stderr, "lock: over MP4, drawn live\n");
 		live->hold(true);
@@ -813,6 +811,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		 * steps it as a screen draws, never comes. The downloads' step is
 		 * in the waits below (dlq_wait). A game has them wait. */
 		if (!game) tick_behind(a);
+		if (by_lid && !plat_lid_shut()) break;
 		/* Auto Off as on MP4's lock: no button, so the lock is not in its
 		 * way; and POWER held with music playing, the press music's as it
 		 * went down (src/powerhold.h), which gets through it as Auto Off
@@ -827,6 +826,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		 * music as POWER's rule reads it in this process (MP4's state, or
 		 * over your PICO-8 the shared file's cut) */
 		l.music = plat_music_plays();
+		if (plat_lid_opened()) mp4lock_wake(&l, plat_now_ms());
 		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) {
 			/* Opened: the pill full, the padlock opening and the motor's
 			 * tap, held and faded over what comes back */
@@ -838,6 +838,12 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
 		lit = mp4lock_lit(&l);
 		awake = mp4lock_awake(&l);
+		/* Inside a shut lid all of it is dark, a video too, until POWER
+		 * lights the panel (src/lid.h) */
+		if (plat_lid_shut()) {
+			lit = awake = !plat_lid_dark();
+			moving = false;
+		}
 		panel = moving ? lit : awake;
 		if (live) changed = live->changed(a, moving || awake);
 		if (!moving && !awake) {
@@ -1078,6 +1084,13 @@ static void power_click(in_state *st)
 {
 	if (g_locked || !g_app) return;
 	mk_lock_by_power();
+	lock_ask(st);
+}
+
+void mk_lock_by_lid(in_state *st)
+{
+	if (g_locked || !g_app) return;
+	g_by_lid = true;
 	lock_ask(st);
 }
 

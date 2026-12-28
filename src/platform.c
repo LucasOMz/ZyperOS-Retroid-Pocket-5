@@ -270,6 +270,30 @@ static void (*g_power_click)(in_state *st);
 static bool g_capture;
 static void (*g_watch)(int type, int code, int value);
 
+/* The lid (platform.h): its frame, and what the frame last said */
+static void (*g_lid_frame)(in_state *st);
+static bool g_lid_shut, g_lid_dark, g_lid_opened;
+
+void plat_on_lid(void (*frame)(in_state *st)) { g_lid_frame = frame; }
+
+void plat_lid_set(bool shut, bool dark)
+{
+	if (g_lid_shut && !shut) g_lid_opened = true;
+	g_lid_shut = shut;
+	g_lid_dark = dark;
+}
+
+bool plat_lid_shut(void) { return g_lid_shut; }
+bool plat_lid_dark(void) { return g_lid_dark; }
+
+bool plat_lid_opened(void)
+{
+	bool was = g_lid_opened;
+
+	g_lid_opened = false;
+	return was;
+}
+
 void plat_power_on_music(bool (*playing)(void), void (*click)(in_state *st))
 {
 	g_power_music = playing;
@@ -281,8 +305,9 @@ bool plat_power_event(bool down)
 	/* Asked only as it goes down, and not again for a repeat */
 	const bool music = down && !g_power.down && g_power_music && g_power_music();
 	/* The button test: a hold whatever the mode, as with music playing,
-	 * and its click locks nothing (forgotten below) */
-	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture);
+	 * and its click locks nothing (forgotten below). A shut lid's POWER is
+	 * a hold too, and its click the lid's (src/lid.h) */
+	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture || g_lid_shut);
 
 	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	if (g_capture && !down) powerhold_clicked(&g_power);
@@ -298,6 +323,12 @@ bool plat_power_clicked(void)
 }
 
 bool plat_power_by_music(void) { return g_power.music; }
+
+void plat_power_turn_off(in_state *st)
+{
+	g_power.music = true;
+	st->pressed[IN_POWER] = true;
+}
 
 bool plat_music_plays(void) { return g_power_music && g_power_music(); }
 
@@ -598,6 +629,8 @@ void plat_menu_after(in_state *st)
 	menu_pill();
 	home_pill();
 	if (g_each_poll) g_each_poll();
+	/* The lid before anything a button asks for: shut, none does */
+	if (g_lid_frame) g_lid_frame(st);
 	/* POWER clicked with music playing: the lock, on any screen */
 	if (plat_power_clicked() && g_power_click) g_power_click(st);
 	b = ie_due(engine());
@@ -997,7 +1030,6 @@ static Uint32 osd_done_at = 0;
 static int    osd_tapped = 0;
 static bool   osd_dirty = true;
 static int    osd_theme = -1; /* what osd_tex was painted in; -1 nothing yet */
-static unsigned osd_gen;      /* and the look (osdbar_gen) */
 
 void plat_osd_show(int kind, int val, int max)
 {
@@ -1306,9 +1338,8 @@ void plat_draw_osd(SDL_Renderer *r)
 	 * volume press, or the Appearance row itself - repaints it. osdbar_render
 	 * would paint the new theme anyway, its own canvas being keyed on it; but
 	 * the texture is only uploaded when something is dirty, and without this
-	 * the bar would hold the old theme until the level next moved.
-	 * The look's colors and corners the same (osdbar_gen). */
-	if (theme_index() != osd_theme || osd_gen != osdbar_gen()) osd_dirty = true;
+	 * the bar would hold the old theme until the level next moved. */
+	if (theme_index() != osd_theme) osd_dirty = true;
 	/* The level's bar as the boost has it now (src/levels.c), moving while
 	 * it charges or opens; POWER's as it was */
 	if (osd_kind == OSDBAR_MENU) {
@@ -1329,7 +1360,6 @@ void plat_draw_osd(SDL_Renderer *r)
 	if (memcmp(&look, &drawn, sizeof look)) osd_dirty = true;
 	if (osd_dirty) {
 		osd_theme = theme_index();
-		osd_gen = osdbar_gen();
 		osdbar_render_look(px, bw, bh, bw, k, osd_theme, &look, 1.0f, false);
 		SDL_UpdateTexture(osd_tex, NULL, px, bw * 4);
 		drawn = look;
