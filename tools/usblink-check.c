@@ -310,6 +310,23 @@ int main(void)
 		CHECK(!step() && g_bound, "File Transfer's link let go under it");
 		usblink_after_transfer(db_dev());
 		CHECK(!step() && !g_bound, "File Transfer closed: the link stayed, or said again");
+		/* Behind the shelf, the page open with no computer yet: the link is
+		 * its own through a plug, a pull and a plug again */
+		g_port = USB_PEER_NONE;
+		CHECK(!step(), "nothing on the port was said");
+		usblink_for_transfer();
+		for (i = 0; i < 3; i++) {
+			g_port = USB_PEER_NONE;
+			xwatch_ex(1000, XW_SHELF);
+			CHECK(g_bound, "File Transfer behind the shelf lost its link with the cable out");
+			g_port = USB_PEER_COMPUTER;
+			usblink_transfer_watch(t += 200);
+			CHECK(!step() && g_bound, "a plug let go of the link of File Transfer behind the shelf");
+			xwatch_ex(1000, XW_SHELF);
+			CHECK(g_bound, "File Transfer behind the shelf lost its link after the plug");
+		}
+		usblink_after_transfer(db_dev());
+		CHECK(!step() && !g_bound, "File Transfer closed: the link stayed, or the plug it had was said");
 		usblink_hold(true);
 		CHECK(!step() && g_bound, "Developer (SSH)'s link let go under it");
 		g_port = USB_PEER_NONE;

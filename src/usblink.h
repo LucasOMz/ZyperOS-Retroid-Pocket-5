@@ -16,8 +16,8 @@
  * image nothing is said; on a release image the toast says it at each plug,
  * with SSH's address, and the link and SSH stay (Charge Only keeps them). It
  * is on by default in a development image (one that starts dropbear at boot:
- * /etc/init.d/S50dropbear) and does not exist in a release image. It is kept in the device database and mirrored to a file on the
- * card, .userdata/<device>/developer ("1" or "0"), which a development
+ * /etc/init.d/S50dropbear) and does not exist in a release image. It is kept
+ * in the device database and mirrored to a file on the card, .userdata/<device>/developer ("1" or "0"), which a development
  * image's S40usbgadget reads at boot, before the launcher can, so the link
  * comes up without it. A release image binds nothing at boot, never reads
  * the file, and never writes it or the setting: the card can go back into a

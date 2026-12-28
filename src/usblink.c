@@ -281,6 +281,11 @@ said:
 
 bool usblink_charge(db *dev, unsigned now_ms)
 {
+	/* File Transfer over the cable, its page up or behind the shelf: the
+	 * link is its own, and no plug that comes meanwhile may let it go. Its
+	 * watch follows the cable (usblink_transfer_watch). Developer Mode's
+	 * look knows of it, and says nothing either */
+	if (g_xw_on && !usblink_developer(dev)) return false;
 	if (!look(dev, now_ms, true)) return false;
 	usblink_hold(false);
 	return true;
