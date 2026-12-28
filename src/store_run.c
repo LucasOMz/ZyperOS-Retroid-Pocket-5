@@ -448,7 +448,6 @@ bool stq_alive(void)
 
 static stm_auto g_auto;
 static bool g_auto_loaded;
-static long long g_auto_was;      /* the start before the last, should that one find no network */
 
 static void auto_save(long long started)
 {
@@ -484,7 +483,7 @@ static void ended(void)
 		}
 		stm_again_end(&g_again, g_look.st.state == STM_ST_OFFLINE);
 		/* No look of the day either, for the launcher's next start */
-		if (j.cmd == STM_CMD_AUTO && g_look.st.state == STM_ST_OFFLINE) auto_save(g_auto_was);
+		if (j.cmd == STM_CMD_AUTO) auto_save(stm_auto_ended(&g_auto, g_look.st.state == STM_ST_OFFLINE));
 		g_gen_list++;
 		g_gen_apps++;
 		break;
@@ -660,7 +659,6 @@ void stq_auto_tick(void)
 	/* Whether the card was asked for a copy from before this launcher */
 	static bool looked;
 	bool metered = false, net;
-	long long was;
 	char v[32];
 
 	/* The clock first: a start pays nothing here, not even the question
@@ -683,18 +681,16 @@ void stq_auto_tick(void)
 	if (!g_auto_loaded) {
 		g_auto_loaded = true;
 		db_get_str(db_dev(), "store.auto_at", v, sizeof v, "0");
-		g_auto.started = atoll(v);
+		g_auto.started = g_auto.reached = atoll(v);
 	}
 	/* By itself is work that can wait: not in the seconds after the first
 	 * frame, not around a game */
 	if (!late_work_may()) return;
 	net = net_internet(&metered);
-	was = g_auto.started;
 	if (!stm_auto_due(&g_auto, net, metered, (long long)time(NULL))) {
 		if (metered || !stq_look_again()) return;
 		g_auto.started = (long long)time(NULL);
 	}
-	g_auto_was = was;
 	auto_save(g_auto.started);
 	if (stq_there()) stq_ask(STM_CMD_AUTO, NULL, 0);
 }

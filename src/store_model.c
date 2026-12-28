@@ -554,6 +554,12 @@ bool stm_auto_due(stm_auto *a, bool net, bool metered, long long now_s)
 	return true;
 }
 
+long long stm_auto_ended(stm_auto *a, bool offline)
+{
+	if (!offline) a->reached = a->started;
+	return a->reached;
+}
+
 void stm_again_start(stm_again *a, unsigned long long lease)
 {
 	a->missed = a->down = false;

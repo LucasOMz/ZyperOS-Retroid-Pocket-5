@@ -290,10 +290,14 @@ bool stm_resume_due(stm_resume *r, bool net, bool metered, unsigned now_ms);
 typedef struct {
 	bool net_was;
 	long long started;         /* unix seconds of the last start, 0 for never */
+	long long reached;         /* ...of the last one that did not end with no network */
 	bool due;                  /* the store was left with updates waiting */
 } stm_auto;
 
 bool stm_auto_due(stm_auto *a, bool net, bool metered, long long now_s);
+/* How the last start ended: the start to keep for the launcher's next one. A
+ * look with no network is no look of the day, however many follow each other. */
+long long stm_auto_ended(stm_auto *a, bool offline);
 
 /* A look for the list that ended with no network is made again when one
  * comes, and not before: the network it failed with is no reason to ask
