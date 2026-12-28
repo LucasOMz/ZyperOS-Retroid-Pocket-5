@@ -4243,6 +4243,9 @@ function renderCompress() {
 	$("compress-opts").hidden = false;
 	$("compress-opts").classList.toggle("cz-dim", !g.compress);
 	$("compress-opts").inert = !g.compress;
+	// A tab with nothing to make smaller says so, in place of its slider and an empty list (the user, 2026-12-28)
+	{ const tab = window.czTabNow || "games", some = tab !== "av" || Object.values(avCzGroups()).some((l) => l.length), none = some && window.zCanShrink(tab) === false && !(tab === "games" && g.compressIds.length);
+		$("cz-panes").classList.toggle("nothing", none); $("cz-nothing").hidden = !none; if (none) $("cz-nothing").textContent = { games: "No games here can be made smaller.", av: "No audio or video here can be made smaller.", art: "No box art or videos here can be made smaller." }[tab] + " They are copied as they are."; }
 	// Off: the table goes, and a line says what happens instead
 	const before = list.reduce((n, x) => n + x.game.bytes, 0);
 	$("compress-off").hidden = g.compress;
@@ -4824,7 +4827,7 @@ function renderSummary(card) {
 	if (asked && g.thereDo === "overwrite") row("card", "On the card", gamesN(asked), "Replaced", "", "menu:there");
 	else if (asked + there) row("card", "On the card", gamesN(asked + there), "Skipped", "", asked ? "menu:there" : "");
 	const comp = window.zCompSaid();
-	if (!state.basic && (on.length || avPicks().length)) row("compress", "Compression", comp ? comp[0] : window.zCompressOn() ? "Nothing to compress" : "Off", "", comp ? comp[1] : "", pickedConvertible().length || avPicks().length ? "compress" : "");
+	if (!state.basic && (on.length || avPicks().length)) row("compress", "Compression", comp ? comp[0] : window.zCompressOn() ? "Nothing can be made smaller" : "Off", "", comp ? comp[1] : "", pickedConvertible().length || avPicks().length ? "compress" : "");
 	else if (comp) row("compress", "Compression", comp[0], "", comp[1], "tab:games");
 	if (!state.basic && rows.length) row("verify", "Verify", g.checkCopies ? "On (slower)" : "Off", "", "", "menu:verify");
 	// (the games' folders, as Restore last session filled them in: a Restored tag, until they're changed)

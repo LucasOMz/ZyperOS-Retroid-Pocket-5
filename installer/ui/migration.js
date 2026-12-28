@@ -1753,26 +1753,54 @@
 		return [s[0].toUpperCase() + s.slice(1) + " compressed. " + (step < 2 ? "No quality lost." : step < 4 ? "Hard to notice on the handheld." : "Made for a small screen and speaker."), hive];
 	}
 	window.zSlide = () => (M.picked ? M.slide && ["imp-sum", "imp-swap"].includes(state.step) : EZ.slide && state.screen === "main" && ["games", "summary"].includes(state.step)) && !slBusy();
-	let slEl = null, slAnim = false;
+	// ---- what Compress files does here, in words, and whether its slider is worth showing (the user, 2026-12-28: a row
+	// that named files that cannot get smaller, over a slider that changed next to nothing)
+	const NOTHING = "Nothing here can be made smaller", SMALL = 5e5, WORTH = .05;
+	const slCan = () => slAll() > SMALL;
+	// the slider: where all of it makes a real difference to the size, where the files do not fit without it, or where
+	// what it starts at saves nothing and it is the only way to more. Kept as it was while the sizes are worked out again
+	function slShown() {
+		const z = slOf();
+		if (slReady()) { const p = slPlan(), f = slFree(); z.slideShow = slCan() && (slAll() >= p.base * WORTH || f != null && p.base > f || p.sum[slStart()] <= SMALL || slCustom()); }
+		return !!z.slideShow;
+	}
+	const andList = (l) => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "", upper = (t) => t && t[0].toUpperCase() + t.slice(1);
+	const AV_SAID = { music: "music", menu: "menu music", books: "audiobooks", videos: "videos" };
+	// what is made smaller as it is set now, and what could be
+	const slNow = () => { const { now, was } = spaceOf(), av = {}; for (const x of avPicks()) av[x.kind] = (av[x.kind] || 0) + x.bytes - x.after;
+		return [was.games - now.games > SMALL && "games", ...Object.keys(AV_SAID).map((k) => av[k] > SMALL && AV_SAID[k]), was.art - now.art > SMALL && "box art"].filter(Boolean); };
+	const slCould = () => { const w = new Set(slPlan().acts.map((a) => a.what === "game" ? "games" : a.what === "art" ? "box art" : { lossless: "music", lossy: "music", books: "audiobooks", menu: "menu music", video: "videos" }[a.kind])); return ["games", "music", "menu music", "audiobooks", "videos", "box art"].filter((x) => w.has(x)); };
+	// { text, can }: can is null until it is known
+	function slWhat(on) {
+		if (!slReady()) return on || slBusy() ? { text: slWait(), can: null } : { text: canComp() ? "Optional. Makes files smaller." : NOTHING, can: canComp() };
+		if (!slCan()) return { text: NOTHING, can: false };
+		if (!on) return { text: upper(andList(slCould())) + " can be made smaller", can: true };
+		const p = slPlan(), saved = p.base - slNeed();
+		return { text: saved > SMALL ? upper(andList(slNow())) + ": about " + gb(saved) + " smaller" : "Original size", can: true };
+	}
+	// for Compression Settings (app.js): whether a tab has anything to make smaller, null until it is known
+	window.zCanShrink = (tab) => slBusy() ? null : tab === "games" ? pickedConvertible().length > 0 : slPlan().acts.some((a) => a.what === tab && a.save > SMALL);
+	let slEl = null, slWrap = null, slAnim = false;
 	function slTurn(stay) {
 		sfx("tap");
 		const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 		if (M.slide) {
 			const end = () => { M.slide = false; if (!slBusy()) slApply(0); for (const [id, o] of Object.entries(state.games.own)) if (o.auto) delete state.games.own[id]; compOff(); window.zArt(0); M.slideN = null; render(); };
-			if (still || !slEl || !slEl.isConnected) return end();
+			if (still || !slEl || !slEl.isConnected || !M.slideShow) return end();
 			S["imp-sum"].querySelector("[data-one-comp]").setAttribute("aria-checked", "false");
 			slEl.animate([{ height: slEl.offsetHeight + "px", opacity: 1, overflow: "clip" }, { height: "0px", opacity: 0, overflow: "clip" }], { duration: 240, easing: "ease-out", fill: "forwards" }).onfinish = end;
 			return;
 		}
-		M.slide = true; M.slideN = null; M.slideV = null; slEl = null; slAnim = !still;
+		M.slide = true; M.slideN = null; M.slideV = null; M.slideShow = false; slEl = slWrap = null; slAnim = !still;
 		M.adv = true; state.basic = false; fillFromOld(); render();
-		if (slEl && !stay) slEl.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+		if (slEl && !stay && M.slideShow) slEl.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
 	}
 	function slRow() {
-		return h("div", { class: "sum-row imp-row" },
-			h("span", { class: "sum-k" }, h("button", { type: "button", class: "sw", role: "switch", "aria-checked": String(!!M.slide), "aria-label": "Compress files", "data-one-comp": "1" }), icon("compress"), "Compress files"),
-			h("span", { class: "sum-v" }, h("span", { class: "sl-what", text: "Games, music, audiobooks, artwork" }), rowButton("compress", "Compression Settings…", "Compression Settings")),
-			h("span", { class: "sum-s" }));
+		const w = slWhat(M.slide), no = w.can === false;
+		return h("div", { class: "sum-row imp-row sl-line" + (no ? " no" : "") },
+			h("span", { class: "sum-k" }, h("button", { type: "button", class: "sw", role: "switch", "aria-checked": String(!!M.slide && !no), "aria-label": "Compress files", "data-one-comp": "1", disabled: no }), icon("compress"), "Compress files"),
+			h("span", { class: "sum-v" }, h("span", { class: "sl-what", text: w.text })),
+			no ? h("span") : rowButton("compress", "Compression Settings…", "Compression Settings"));
 	}
 	function slMake() {
 		const r = h("input", { type: "range", id: "sl-r", min: "0", max: "100", step: "1", "aria-label": "Size of the files, compressed" });
@@ -1788,17 +1816,21 @@
 		return el;
 	}
 	function slPanel() {
-		if (slEl) return slEl;
-		slEl = slMake();
-		if (slAnim) { slAnim = false; const el = slEl; requestAnimationFrame(() => { const hh = el.offsetHeight; if (hh) el.animate([{ height: "0px", opacity: 0, overflow: "clip" }, { height: hh + "px", opacity: 1, overflow: "clip" }], { duration: 420, easing: SPRING }); }); }
-		return slEl;
+		if (slWrap) return slWrap;
+		slEl = slMake(); slWrap = h("div", { class: "pb-w sl-w" }, h("div", {}, slEl));
+		// (one it had already comes with the page; turned on here, or once the sizes are known, it opens)
+		if (!slAnim && slShown()) slWrap.classList.add("on");
+		slAnim = false;
+		return slWrap;
 	}
 	// what changes as it slides, written in place: the slider itself is never drawn again under the pointer
 	function slDraw() {
 		if (!slEl || !slEl.isConnected) return;
 		const sec = S["imp-sum"], say = (el, t) => { if (el.textContent !== t) el.textContent = t; }, { ready, p, t, f } = slWrite(slEl);
 		if (ready) for (const [k, , , total] of kinds()) { const e = sec.querySelector(`[data-imp-on="${k}"]`); if (e) say(e.closest(".sum-row").querySelector(".sum-s"), M.install ? total : columns([k, "", "", total]).size); }
-		const saved = p ? p.base - t : 0; say(sec.querySelector("[data-one-comp]").closest(".sum-row").querySelector(".sum-s"), saved > 5e5 ? "↓ " + gb(saved) : "");
+		const show = slShown(), row = sec.querySelector(".sl-line"), wh = slWhat(true);
+		say(row.querySelector(".sl-what"), wh.text); if (row.classList.contains("no") !== (wh.can === false)) queueMicrotask(render);
+		if (slWrap.classList.contains("on") !== show) requestAnimationFrame(() => slWrap.classList.toggle("on", show)); slWrap.inert = !show;
 		if (ready && fitDone) { const done = fitDone; fitDone = null; done(f == null || t <= f); }
 	}
 	// at first, and whenever what's copied or its size changes: just enough again, or as much as was asked for
@@ -1897,15 +1929,16 @@
 		if (row) { if (ezAdv.parentElement !== row) row.prepend(ezAdv); row.classList.toggle("co-on", adv); }
 		if (!here) return;
 		const on = EZ.slide && (can || wait), w = on ? slWrite(ezSl) : null, saved = w && w.p ? w.p.base - w.t : 0;
-		const text = !can && !wait || w && w.ready && !w.all ? "Nothing to compress" : !on ? "" : !w.ready ? slWait() : saved > 5e5 ? "↓ " + gb(saved) : "Original size";
+		// (with nothing added yet, there is nothing to say about it)
+		const some = picked().length || avPicks().length, say = on ? slWhat(true) : { text: !can && !wait && some ? NOTHING : "", can }, text = say.text, show = on && slShown();
 		for (const [e, off] of [[ezEasy, "Optional. Makes files smaller."], [ezAdv, "Optional"]]) {
 			const sw = e.querySelector(".sw"), s = e.querySelector(".co-say"), t = text || off;
-			sw.setAttribute("aria-checked", String(on)); sw.disabled = !can && !wait;
+			sw.setAttribute("aria-checked", String(on && say.can !== false)); sw.disabled = !can && !wait || say.can === false;
 			if (s.textContent !== t) s.textContent = t;
 			s.classList.toggle("saved", saved > 5e5);
 			e.querySelector(".co-set").hidden = !can;
 		}
-		ezMore.classList.toggle("on", on); ezMore.inert = !on;
+		ezMore.classList.toggle("on", show); ezMore.inert = !show;
 	}
 	// for Easy's Review and its footer: what is compressed and how much smaller it all is, null when nothing is
 	window.zCompSaid = () => { if (M.picked || !compOn()) return null; const saved = compSaved() + (M.adv ? 0 : mediaBytesFull() - mediaBytes()); return saved > 5e5 ? [compWhat(), "↓ " + gb(saved)] : null; };
