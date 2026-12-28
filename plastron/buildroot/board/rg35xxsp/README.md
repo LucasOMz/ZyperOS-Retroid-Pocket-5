@@ -159,7 +159,7 @@ U-Boot built around it, from
   all GPL-2.0-or-later as U-Boot is.
 
 The committed blob is 639521 bytes, sha256
-`72acd0ca79bf66352060c713274ce7ec1b97a3e25d59775be5fcbf582eaf524e`.
+`3170f054b46c7e8adef764f828e9908895c86e5b4f5ed58c063063bd17e53eac`.
 `scripts/build-rg35xxsp-bootloader.sh` builds it with both commits and their
 sha256 sums pinned; `THIRD-PARTY.md` credits them. `make rg35xxsp-bootloader`
 rebuilds it.
