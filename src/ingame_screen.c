@@ -2722,13 +2722,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 	 * 2026-12-10), deny while a friend's phone has player 2; A opens its
 	 * page, the choice of who plays player 2 */
 	if (sel == GM_PLAYER2 && (key == IN_LEFT || key == IN_RIGHT)) {
-		const unsigned joins = p2_joins();
-
 		player2_row_step();
-		if (p2_joins() != joins) {
-			c->resume = true;
-			return MENU_DONE;
-		}
 		return MENU_STAY;
 	}
 	/* Its strength, on left and right alone */
