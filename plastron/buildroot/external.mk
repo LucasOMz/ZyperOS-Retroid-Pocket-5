@@ -306,6 +306,18 @@ endef
 TARGET_FINALIZE_HOOKS += PLASTRON_NO_VULKAN_REGISTRY
 endif
 
+# ICU is here for the .NET ports, which open libicuuc, libicui18n and
+# libicudata (board/zyperos/ports.config). Its two programs that pack data for
+# a build, and the libraries of its tools and of its own tests, are nothing's
+# on a handheld.
+ifeq ($(BR2_PACKAGE_ICU),y)
+define PLASTRON_NO_ICU_TOOLS
+	rm -f $(TARGET_DIR)/usr/bin/icuexportdata $(TARGET_DIR)/usr/bin/pkgdata
+	rm -f $(TARGET_DIR)/usr/lib/libicutu.so* $(TARGET_DIR)/usr/lib/libicutest.so*
+endef
+TARGET_FINALIZE_HOOKS += PLASTRON_NO_ICU_TOOLS
+endif
+
 # The 32-bit ARM (armhf) libraries of an aarch64 system (configs/
 # lib32_defconfig): package/lib32 puts them in that system's /usr/lib32,
 # beside its own 64-bit ones in /lib and /usr/lib, and the 32-bit loader
