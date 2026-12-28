@@ -124,8 +124,8 @@ int main(int argc, char **argv)
 	 * H616 codec's route. */
 	contains(launch, "ctl_write(\"DAC Playback Switch\", 1)",
 	         "sp-features: the launcher's route closes the DAC switch");
-	contains(launch, "ctl_write(\"Line Out Playback Volume\", 18)",
-	         "sp-features: the launcher's route keeps the unit's line out");
+	contains(launch, "ctl_write(\"Line Out Playback Volume\", 31)",
+	         "sp-features: the launcher's route sets the line out to 0 dB");
 	contains(launch, "ctl_write(\"Speaker Switch\", 1)",
 	         "sp-features: the launcher's route connects the speaker");
 
@@ -138,10 +138,15 @@ int main(int argc, char **argv)
 	ck(RG35XXSP_SPK_ATT_TOP == 0 && RG35XXSP_SPK_ATT_BOTTOM > 0 &&
 	   RG35XXSP_SPK_ATT_BOTTOM <= RG35XXSP_GAIN_RAW_MAX,
 	   "sp-features: the speaker window is inside the DAC's range");
+	/* Both ends as walked by ear on a unit with the line out at 31: a new
+	 * walk changes the header and this line together. */
+	ck(RG35XXSP_SPK_ATT_BOTTOM == 39 && RG35XXSP_HP_ATT_TOP == RG35XXSP_SPK_ATT_TOP &&
+	   RG35XXSP_HP_ATT_BOTTOM == RG35XXSP_SPK_ATT_BOTTOM,
+	   "sp-features: the speaker's and the headphones' window is the one walked on a unit");
 	ck(RG35XXSP_DAC_SWITCH_EN == 1,
 	   "sp-features: the DAC mixer switch is written on");
-	ck(RG35XXSP_LINEOUT_VOL == 18,
-	   "sp-features: the line out keeps the unit's -19.5 dB (18), not 0 dB");
+	ck(RG35XXSP_LINEOUT_VOL == 31,
+	   "sp-features: the line out is at 0 dB (31), as the board's own firmware has it");
 	ck(RG35XXSP_LINEOUT_EN == 1 && RG35XXSP_SPEAKER_EN == 1,
 	   "sp-features: the line out and speaker switches are on");
 	ck(RG35XXSP_VOL_DEFAULT > 0 && RG35XXSP_VOL_DEFAULT <= 20,
