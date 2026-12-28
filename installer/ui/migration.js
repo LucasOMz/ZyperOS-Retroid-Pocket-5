@@ -270,11 +270,19 @@
 		for (const a of all.values()) { a.b = bytesOf(a.items); for (const id of a.ids) { if (!byGame.has(id)) byGame.set(id, []); byGame.get(id).push(a); } }
 		return out = { all: [...all.values()], byGame };
 	}; })();
-	const artGoes = () => { const g = state.games, l = artLinks().all.filter((a) => !g.artOff.has(a.shelf)); return M.adv && g.scan ? l.filter((a) => !a.with.length || a.with.some((id) => g.on.has(id))) : l; };
+	// (and a game the new card has with no picture there gets its own: artLacking; one it has is left by the copy, migcopy.rs)
+	let lackOf = null, lackSet = new Set();
+	const lackIds = () => { const l = M.install ? [] : artLacking(selected()); if (l !== lackOf) { lackOf = l; lackSet = new Set(l.map((a) => a.x.id)); } return lackSet; };
+	const artGoes = () => { const g = state.games, l = artLinks().all.filter((a) => !g.artOff.has(a.shelf)); return M.adv && g.scan ? l.filter((a) => !a.with.length || a.with.some((id) => g.on.has(id)) || a.ids.some((id) => lackIds().has(id))) : l; };
+	// Add Files' box art for games the new card has already with none there (app.js, artLacking): each system's switch, or null
+	// where none is brought
+	window.zMigArt = () => M.picked && !M.install && M.adv && M.on.art !== false ? M.sys : null;
+	const lacking = () => { const g = state.games, on = g.on; return M.adv && g.scan && !M.install ? artLacking(selected()).map((l) => l.x).filter((x) => !on.has(x.id) && x.media && x.media.covers) : []; };
+	const lackBytes = () => lacking().reduce((t, x) => t + x.media.covers, 0) * coversNow();
 	const artOwn = (f) => artGoes().reduce((t, a) => t + f(a.b), 0), whole = (b) => b.as + b.jpeg + b.png;
 	// what the lists send of the box art and videos: until it's read, after the games (app.js, scanMedia), as it is in the plan
 	const listArt = once(() => bytesOf(kept().filter((it) => it.kind === "art" && viaAddFiles(it))));
-	const artSent = () => !M.adv || !state.games.scan ? 0 : state.games.media.covers && !mediaLooked().covers ? est(listArt()) : mediaBytes();
+	const artSent = () => !M.adv || !state.games.scan ? 0 : state.games.media.covers && !mediaLooked().covers ? est(listArt()) : mediaBytes() + lackBytes();
 	// what Add Files sends, as it is in the plan: until the games are looked through, its lists hold none of them
 	const listAll = once(() => bytesOf(kept().filter(viaAddFiles)));
 	const need = () => est(own().bytes) + artOwn(est)
@@ -292,7 +300,7 @@
 		const [p, v] = split(artGoes().flatMap((a) => a.items));
 		const sent = !mediaLooked().covers || !mediaLooked().videos ? split(all().filter(viaAddFiles))
 			: picked().reduce((t, x) => { const m = x.game.media; return !m || g.artOff.has(shelfOf(x)) ? t : [t[0] + (w.covers && m.covers > 0), t[1] + (w.videos && m.videos > 0)]; }, [0, 0]);
-		return [sent[0] + p, sent[1] + v];
+		return [sent[0] + p + (mediaLooked().covers ? lacking().length : 0), sent[1] + v];
 	};
 	// (both: "files", which the row has room for in the smallest window)
 	const artSaid = ([p, v]) => p && v ? many(p + v, "file") : p ? many(p, "picture") : v ? many(v, "video") : "";
@@ -400,7 +408,17 @@
 	// What isn't copied, by reason, each with every path. With games gone through Add Files' lists, those lists say what is
 	// copied: a folder of no system's name whose games were known by what's in them is not here, and a game file that
 	// couldn't be added is
-	const NO_SYSTEM = "ZyperOS has no system for these", UNUSED = "Folders ZyperOS does not use";
+	const NO_SYSTEM = "Systems ZyperOS does not support", UNUSED = "Folders ZyperOS does not use", PROBLEM = "Files with a problem";
+	// (the smaller line under a reason: migplan.rs has the reasons)
+	const NOT_NOTE = {
+		"Extra box art and videos": () => "Their games are not in the backup, or a copy is already included",
+		"High scores from other versions of MAME": () => "ZyperOS cannot use them",
+		"Ports": () => "Add them again with PortMaster",
+		"Older copies of the same save": () => "The newest one is copied",
+		"Second copies of the same file": () => "The first one found is copied",
+		"Save states": () => "Save states from " + (M.from && M.from.os || "another system") + " do not work in ZyperOS. Normal saves are copied.",
+		[PROBLEM]: () => "Open the list to see what is wrong with each one",
+	};
 	let notAt = [], notIs = [], notSaid = "";
 	function notList() {
 		if (!M.plan) return [];
@@ -421,10 +439,10 @@
 		}
 		if (scan) for (const l of [...scan.left_out, ...scan.games.filter((x) => !x.tag).map((x) => ({ path: x.path, why: "Its system is unknown" })), ...scan.games.filter((x) => x.tag && g.refused.has(x.id)).map((x) => ({ path: x.path, why: g.refused.get(x.id) }))]) {
 			const p = rel(l.path);
-			if (p && !stay.some((d) => p.startsWith(d))) add("Files that cannot be added", { path: p, note: l.why, files: 0 });
+			if (p && !stay.some((d) => p.startsWith(d))) add(PROBLEM, { path: p, note: l.why, files: 0 });
 		}
 		if (scan) for (const f of scan.foreign || []) { const p = rel(f.dir); if (p != null && !stay.some((d) => (p + "/").startsWith(d))) add(NO_SYSTEM, { path: p, note: f.system, files: f.files }); }
-		notIs = [...by].map(([why, items]) => ({ why, items, files: items.reduce((t, x) => t + x.files, 0) || (why === "Files that cannot be added" ? items.length : 0) }));
+		notIs = [...by].map(([why, items]) => ({ why, items, files: items.reduce((t, x) => t + x.files, 0) || (why === PROBLEM ? items.length : 0) }));
 		notLog();
 		return notIs;
 	}
@@ -456,7 +474,7 @@
 			if (open) notFill(box, items);
 			const names = items.slice(0, 3).map((x) => x.path).join(", ") + (items.length > 3 ? " and " + (items.length - 3).toLocaleString() + " more" : "");
 			const line = h("button", { type: "button", class: "sum-row imp-not-row", "aria-expanded": String(open), "aria-controls": id },
-				h("span", { class: "sum-k" }, icon("skip"), h("span", { text: why })), h("span", { class: "sum-v", text: names }),
+				h("span", { class: "sum-k" }, icon("skip"), h("span", {}, why, NOT_NOTE[why] ? h("small", { class: "imp-not-why", text: NOT_NOTE[why]() }) : null)), h("span", { class: "sum-v", text: names }),
 				h("span", { class: "sum-s", text: files ? many(files, "file") : items.length > 1 ? many(items.length, "folder") : "" }), h("span", { class: "imp-chev" }, icon("chev")));
 			line.addEventListener("click", () => {
 				const on = line.getAttribute("aria-expanded") !== "true";

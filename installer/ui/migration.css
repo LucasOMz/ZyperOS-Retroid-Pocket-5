@@ -12,6 +12,7 @@
 .imp-not .sum-s { text-align: right; }
 .imp-not .sum-k { min-width: 0; } .imp-not .sum-k svg { flex: none; }
 .imp-not .sum-k > span { min-width: 0; overflow-wrap: anywhere; }
+.imp-not-why { display: block; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--text-dim); }
 .imp-not .imp-not-row .sum-v { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .imp-not-row[aria-expanded="true"] .imp-chev svg { transform: rotate(90deg); }
 .imp-nx { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .4s var(--spring, ease), visibility .4s; }

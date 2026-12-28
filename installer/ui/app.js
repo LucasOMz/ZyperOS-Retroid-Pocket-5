@@ -12796,14 +12796,43 @@ function sessionFresh() {
 	render();
 }
 
+// The games on the card that have no box art there, where the card migrated from has some: a migration brings that too, and
+// leaves a picture the card has as it is (the user, 2026-12-28). Each with what it is made into there, as its file on the
+// card says. Worked out once for a look at each and what is turned on
+const LACK = { key: [], out: [] };
+function artLacking(card) {
+	const g = state.games, on = window.zMigArt && window.zMigArt();
+	if (!on || !g.scan || !card || !g.media.covers || state.action === "fresh") return [];
+	cardGamesFor(card);
+	const key = [g.scan, g.cardGames, g.refused.size, JSON.stringify([on, [...g.artOff], g.shelf])];
+	if (key.every((k, i) => k === LACK.key[i])) return LACK.out;
+	const base = (p) => p.split(/[\\/]/).pop(), stem = (n) => n.replace(/\.[^.]*$/, "").toLowerCase(), type = (n) => (/\.([^.]*)$/.exec(n) || ["", ""])[1].toLowerCase();
+	const lacks = new Map();
+	for (const c of g.cardGames || []) if (!c.art && on[c.folder] !== false) lacks.set(c.tag + "\n" + stem(base(c.file)), type(c.file));
+	const out = !lacks.size ? [] : addable().map((x) => {
+		if (x.card === "new" || g.artOff.has(shelfOf(x))) return null;
+		const is = [stem(base(x.path)), x.name.toLowerCase()].map((n) => lacks.get(shelfOf(x) + "\n" + n)).find((t) => t != null);
+		if (is == null) return null;
+		const makes = makesOf(x), make = makes.includes(is) ? is : makes.includes("same") ? "same" : null;
+		return make && { x, make };
+	}).filter(Boolean);
+	Object.assign(LACK, { key, out });
+	return out;
+}
+
 // The games on the card from a copy that stopped before their covers and videos went (main.rs, Sent::bare), as picks
 // of the copy after it: only those go. `picks`: that copy's own, a game replaced there not among them
+// (and, in a migration, those the card has with no box art: artLacking)
 function barePicks(card, picks) {
-	const g = state.games, b = g.bare;
-	if (!b || !g.scan || !card || b.card !== card.id) return [];
+	const g = state.games, b = g.bare && card && g.bare.card === card.id ? g.bare : null;
+	if (!g.scan || !card) return [];
+	const lack = artLacking(card).filter((l) => l.x.media && l.x.media.covers).map(({ x, make }) => ({ path: x.path, pick: { tag: shelfOf(x), make, preset: presetOf(x), scummvm: null, no_video: true } }));
+	const all = b ? [...b.all, ...lack.filter((l) => !b.all.some((y) => y.path === l.path))] : lack, goes = new Set(picks.map((p) => p.id));
+	if (!all.length) return [];
 	const at = new Map(g.scan.games.map((x) => [x.path, x])), whole = new Set(picks.filter((p) => p.overwrite).map((p) => p.id));
-	return b.all.map(({ path, pick }) => {
+	return all.map(({ path, pick }) => {
 		const x = at.get(path);
+		if (x && goes.has(x.id) && !(b && b.all.some((y) => y.path === path))) return null;
 		return !x || !x.tag && !pick || whole.has(x.id) ? null : { ...(pick || { tag: shelfOf(x), make: makeOf(x), preset: presetOf(x), scummvm: null, ...artFor(x), ...mineFor(x) }), id: x.id, overwrite: false, reuse: false, bare: true };
 	}).filter(Boolean);
 }
@@ -13585,11 +13614,12 @@ function demo() {
 					for (const [, ts] of DEMO_AV_TREE["/Volumes/ROMS/" + dir]) for (const [rel, bytes] of ts) add(kind, dir + "/" + rel, dir + "/" + rel, bytes);
 				if (!rock) add("collection", "Collections/RPGs.txt", "Collections/RPGs.txt", 900);
 				const skipped = rock ? [{ path: "roms/ports", reason: "Ports run only on ROCKNIX", files: 31 }, { path: "roms/imageviewer", reason: "Not a games folder", files: 12 }]
-					: [{ path: ".system", reason: "NextUI's own files", files: 812 }, { path: "Roms/Pico-8 (P8)", reason: "Not a system ZyperOS has", files: 9 }];
+					: [{ path: ".system", reason: "NextUI's own files", files: 812 }, { path: "Roms/Pico-8 (P8)", reason: "Systems ZyperOS does not support", files: 9 }];
 				// (?more: a long list, and every kind of reason migplan.rs gives)
 				if (q.has("more")) {
 					for (let i = 1; i <= 60; i++) skipped.push({ path: "roms/x68000/Game " + i + " (Japan) (Disk " + i + " of 60).zip", reason: "No game for this save", files: 1 });
-					for (const [a, b] of [["snesh", "SNES"], ["gbah", "Game Boy Advance"], ["mame", "Arcade"]]) skipped.push({ path: "roms/" + a, reason: "The same names are already there", files: 12, to: "Roms/" + b });
+					for (const [a, b] of [["snesh", "SNES"], ["gbah", "Game Boy Advance"], ["mame", "Arcade"]]) skipped.push({ path: "roms/" + a, reason: "Older copies of the same save", files: 12, to: "Roms/" + b });
+					for (const [path, reason, files] of [["nes/images", "Extra box art and videos", 41], ["mame/saves", "High scores from other versions of MAME", 7], ["Roms/Ports", "Ports", 0], ["gba/states", "Save states", 23], ["Music/Mix", "Second copies of the same file", 3], ["Homework", "Folders ZyperOS does not use", 0]]) skipped.push({ path, reason, files });
 					skipped.push({ path: "Collections", reason: "ArkOS keeps its collections on its system partition, which cannot be read", files: 0 });
 				}
 				return new Promise((ok) => setTimeout(() => ok({ items, skipped, rows, notes: [] }), 400));
