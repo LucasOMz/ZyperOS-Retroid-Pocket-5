@@ -140,11 +140,26 @@ mkdir -p "$T/disk/mmcblk0p3"
 echo 2433024 > "$T/disk/mmcblk0p3/start"
 echo 32768 > "$T/disk/mmcblk0p3/size"
 case "$(makes gpt 5)" in
-*"sfdisk --quiet -N 5 --no-reread /dev/mmcblk0 < start=2465792, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+*"sfdisk --quiet --append --no-reread /dev/mmcblk0 < 5 : start=2465792, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
 partx --add --nr 5 /dev/mmcblk0
 "*"/dev/mmcblk0p5") ok "px2: DATA_NR's partition, after the third" ;;
 *) bad "px2: DATA_NR: $(makes gpt 5)" ;;
 esac
+# And with the real sfdisk, on a card's file, where there is one: the table it
+# leaves has a fifth and no fourth
+rm "$T/bin/sfdisk"
+if command -v sfdisk > /dev/null; then
+	truncate -s 2G "$T/card"
+	printf 'label: gpt\nstart=8192, size=327680\nstart=335872, size=2097152\nstart=2433024, size=32768\n' |
+		sfdisk --quiet "$T/card"
+	(PATH=$T/bin:$PATH DATAPART_TEST=1; export T PATH
+	 . "$ROOT/plastron/buildroot/board/px2/rootfs-overlay/etc/init.d/datapart"
+	 CARD=$T/card PART=/dev/mmcblk0p DATA_NR=5 DATA=/dev/mmcblk0p5 DISK=$T/disk DATA_LABEL=ZYPEROS CARD_TABLE=gpt
+	 create) > /dev/null 2>&1
+	got=$(sfdisk -d "$T/card" | sed -n 's|^.*card\([0-9]\) : start= *\([0-9]*\),.*|\1:\2|p' | tr '\n' ' ')
+	[ "$got" = "1:8192 2:335872 3:2433024 5:2465792 " ] &&
+		ok "px2: the real sfdisk makes it the fifth" || bad "px2: the real sfdisk: $got"
+fi
 rm -r "$T/disk/mmcblk0p3"
 
 # Then ZyperOS's own start (package/zyperos/zyperos.init) on such a card, the

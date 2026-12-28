@@ -69,7 +69,7 @@ create() {
 	# has to be given: left to itself, sfdisk takes the first free gap,
 	# which is the bootloader's, between sector 64 and boot at 16 MiB. Type
 	# 7 is exFAT in an MBR table; the size is the rest of the card. Its own
-	# entry (-N), the third, which a card with slots leaves free for it, or
+	# entry, the third (-N 3), which a card with slots leaves free for it, or
 	# DATA_NR's, on a card whose third is the system's (the Retroid Pocket 5's).
 	start=0
 	for n in 2 3 4; do
@@ -88,7 +88,14 @@ create() {
 		type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
 		sfdisk --quiet --relocate gpt-bak-std $CARD || return 1
 	fi
-	echo "start=$start, type=$type" | sfdisk --quiet -N $DATA_NR --no-reread $CARD || return 1
+	if [ $DATA_NR = 3 ]; then
+		echo "start=$start, type=$type" | sfdisk --quiet -N 3 --no-reread $CARD || return 1
+	else
+		# -N makes a partition that is not there the first free one,
+		# whatever number it was given; a line that names it does not
+		echo "$DATA_NR : start=$start, type=$type" |
+			sfdisk --quiet --append --no-reread $CARD || return 1
+	fi
 	# Root is mounted, so the kernel won't re-read the whole table; add the
 	# one partition instead
 	partx --add --nr $DATA_NR $CARD || return 1
