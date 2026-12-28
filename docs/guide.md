@@ -1851,8 +1851,7 @@ with the Controller Pak: choose the Rumble Pak in the same row.
 which keeps Super Mario 64 and Mario Kart 64 at full speed on the Pixel 2.
 For a game it draws badly, pick Mupen64Plus-Next in the N64 shelf's menu,
 on the **Core** row; the shelf keeps the choice. On the GKD Pixel 2 the row
-has a third, arq_n64: arqN64, which draws with Vulkan and keeps heavy games
-such as Majora's Mask closer to full speed. All read the same battery
+has a third, arq_n64: arqN64, which draws with Vulkan. All read the same battery
 saves, and the buttons work the same on all: A and B are the N64's A and
 B, L2 is Z, the d-pad is the stick, SELECT with X, A, B or Y is a C button,
 and the Pak row is there too. A
