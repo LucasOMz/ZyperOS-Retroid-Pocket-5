@@ -635,6 +635,11 @@ moves many items and each asks GitHub, so the work is not done in the webhook's 
 4. Then each person who follows some of the items hears of the release **once**, with
    all of them in one Discord message or email. On the bell each item has its line at once.
 
+A release has a pull request when its tag has the merge, or the pull request's own last
+commit as GitHub kept it at the merge (`has` in `src/github.js`): a release candidate's tag
+can be on that commit, with the merge into `main` beside it. One that is not merged never
+counts.
+
 An item that GitHub does not answer for is tried on 3 ticks, after the others. Then it is
 left to a person, and the Release station names it. Redeliver, on GitHub, has those tried
 again, and changes nothing else: the same event twice, a tick cut short anywhere, two

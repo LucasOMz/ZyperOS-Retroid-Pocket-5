@@ -102,12 +102,35 @@ async function contains(env, sha, tag, cache) {
   return cache[k];
 }
 
+// The last commit of a merged pull request: GitHub keeps it as it was at the merge.
+// Null when GitHub says that it is not merged, or merged as another commit than ours
+async function headOf(env, n, sha, cache) {
+  const k = "head of " + n;
+  if (!(k in cache)) {
+    const r = await gh(env, `/pulls/${n}`, { signal: inTime(env) });
+    if (!r.ok && r.status !== 404) throw new Error("GitHub pull request: " + r.status);
+    const p = r.ok ? await r.json() : null;
+    cache[k] = p && p.merged === true && p.merge_commit_sha === sha && p.head && p.head.sha || null;
+  }
+  return cache[k];
+}
+
+// A release has a merged pull request when its tag has the merge, or the pull
+// request's own last commit: a tag can be on that commit, and the merge into main
+// is then beside it (1.1.3-rc.1). GitHub is asked for that commit only when the
+// merge is not in the tag. After a squash it is in no tag, so the merge alone counts
+async function has(env, f, tag, cache) {
+  if (await contains(env, f.sha, tag, cache)) return true;
+  const head = await headOf(env, f.number, f.sha, cache);
+  return !!head && contains(env, head, tag, cache);
+}
+
 // The merged "Fixes" PRs of a request and when the last one merged, or null
 // while any is not merged. One that was closed is no link any more (onPull)
 async function fixes(db, id) {
-  const rows = (await db.prepare("SELECT state, merge_sha, merged_at FROM prs WHERE request_id = ? AND rel = 'fixes' AND state != 'closed'").bind(id).all()).results;
+  const rows = (await db.prepare("SELECT number, state, merge_sha, merged_at FROM prs WHERE request_id = ? AND rel = 'fixes' AND state != 'closed'").bind(id).all()).results;
   if (!rows.length || rows.some(x => x.state !== "merged" || !x.merge_sha)) return null;
-  return { shas: rows.map(x => x.merge_sha), mergedAt: Math.max(...rows.map(x => x.merged_at || 0)) };
+  return { merges: rows.map(x => ({ number: x.number, sha: x.merge_sha })), mergedAt: Math.max(...rows.map(x => x.merged_at || 0)) };
 }
 
 // Move a request only from where it is expected to be, so two deliveries at
@@ -149,7 +172,7 @@ export async function advance(env, ctx, id, rels, cache, work = null, since = 0)
   for (const x of rels) {
     if ((x.pre ? rc : fin) || (f.mergedAt && x.at && x.at < f.mergedAt)) continue;
     let all = true;
-    for (const s of f.shas) if (!(await contains(env, s, x.tag, cache))) { all = false; break; }
+    for (const m of f.merges) if (!(await has(env, m, x.tag, cache))) { all = false; break; }
     if (all) { if (x.pre) rc = x.tag; else fin = x.tag; }
   }
   if (!fin && !rc) return;
