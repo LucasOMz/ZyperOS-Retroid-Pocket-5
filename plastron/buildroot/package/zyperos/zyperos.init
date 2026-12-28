@@ -201,6 +201,70 @@ starter_copy() {
 	echo "zyperos: starter games copied onto the card" > "${KMSG:-/dev/kmsg}"
 }
 
+# A card the Installer made has ZyperOS on it already, so seed never runs
+# there and starter_copy never brings its games. The Installer asks for them
+# with the word "installer" in STARTER_DUE; seed's own file is empty, so one
+# a cut copy left asks for nothing here. One test on a start without it.
+starter_asked() {
+	local who=
+	[ -f "$STARTER_DUE" ] || return 1
+	read -r who < "$STARTER_DUE"
+	[ "${who%%[!a-z]*}" = installer ]
+}
+
+# The games onto a card that is whole, before ZyperOS starts. The Installer
+# may have put the player's own files there: a file that is there stays as it
+# is, and none is ever taken away. All of them first into STARTER_NEW and
+# synced, then each renamed into its place, the list last. So a power cut
+# leaves a folder of whole files or none, the next start does the rest, and
+# STARTER_DUE goes only once the list is there. With the list there the copy
+# was whole, whatever a cut did to STARTER_DUE, and deleted games stay
+# deleted. No room, or a card that takes no write: ZyperOS starts without
+# them, and the next start looks again.
+STARTER_NEW=$CARD/.plastron/starter-new
+starter_late() {
+	# No SEED for the splash's bar, which adds STARTER by itself
+	local SEED=- list=/tmp/zyperos-starter.list has=$CARD/.userdata/shared/starter.txt f ok= clus
+	rm -rf "${STARTER_NEW:?}"
+	if [ ! -f "$has" ]; then
+		starter_find || return 0
+		# In whole clusters, as room_for; and 4 MB for the settings
+		clus=$(kb_of "$CARD/ZyperOS/VERSION")
+		[ "$clus" -gt 0 ] && [ "$clus" -le 1024 ] || clus=32
+		ROOM_NEED=$(sizes "$STARTER" | awk -v c="$clus" '{ n += int(($1 + c * 1024 - 1) / (c * 1024)) * c + c } END { print n + 4096 }')
+		ROOM_HAS=$(df -k "$CARD" | awk 'END { print $(NF - 2) }')
+		if [ "$ROOM_HAS" -lt "$ROOM_NEED" ]; then
+			umount "$STARTER" 2> /dev/null
+			echo "zyperos: no room for the starter games ($ROOM_NEED KB needed, $ROOM_HAS KB free)" > "${KMSG:-/dev/kmsg}"
+			return 0
+		fi
+		hung_panic_off
+		splash_copy setup
+		setup_begin setup
+		setup_mark "copying the starter games"
+		mkdir -p "$STARTER_NEW" "$CARD/.userdata/shared" &&
+			cp -R "$STARTER/Licenses" "$STARTER/Roms" "$STARTER/starter.txt" "$STARTER_NEW/" && sync &&
+			( cd "$STARTER_NEW" && find Licenses Roms -type f ) > "$list" && ok=1
+		umount "$STARTER" 2> /dev/null
+		[ -z "$ok" ] || while read -r f; do
+			[ -e "$CARD/$f" ] && continue
+			mkdir -p "$CARD/${f%/*}" && mv "$STARTER_NEW/$f" "$CARD/$f" || { ok=; break; }
+		done < "$list"
+		[ -n "$ok" ] && sync && mv "$STARTER_NEW/starter.txt" "$has" && sync || ok=
+		rm -rf "${STARTER_NEW:?}"
+		rm -f "$list"
+		if [ -z "$ok" ]; then
+			echo "zyperos: couldn't copy the starter games" > "${KMSG:-/dev/kmsg}"
+			setup_end "the starter games' copy failed"
+			return 0
+		fi
+		echo "zyperos: starter games copied onto the card" > "${KMSG:-/dev/kmsg}"
+		setup_end "done, the starter games are on the card"
+	fi
+	rm -f "$STARTER_DUE"
+	sync
+}
+
 # A new card's copy, or one cut short: there is no launch.sh to keep. Only
 # ever adds: ZyperOS keeps its own state in ZyperOS/ (where it was, what
 # was playing), and the Roms, Bios and Saves folders may already hold the
@@ -211,7 +275,8 @@ starter_copy() {
 # launch.sh has its device.sh too.
 seed() {
 	local starter=
-	[ "${1:-setup}" = setup ] && starter_find && starter=1
+	# Asked for by the Installer: starter_late's, after this
+	[ "${1:-setup}" = setup ] && ! starter_asked && starter_find && starter=1
 	splash_copy "${1:-setup}"
 	mkdir -p "$CARD/ZyperOS" || return 1
 	setup_mark "copying ZyperOS/"
@@ -651,6 +716,7 @@ start() {
 			fi
 		fi
 	fi
+	starter_asked && card_whole && starter_late
 	hung_panic_off
 	groups_mount
 	if card_whole; then
