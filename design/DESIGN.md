@@ -2221,8 +2221,11 @@ showed over a headset that connected.)*
 A row added to MENU goes into `pm_row` where its tab's rows are and into
 `sys_menu_tab_of`, whose switch the compiler holds to every row.
 
-**A panel of pages** (Left/Right turns them: About ZyperOS, MENU > Controls,
-a game's Controls) says which page it shows at the heading's right, in
+**About ZyperOS's and MENU > Controls' pages are tabs**: MENU's tab row in the
+heading's place, L1 and R1 round it, and Left and Right too, as no row there
+has a use for them. The panel is as tall on every page.
+
+**A panel of pages** (Left/Right turns them: a game's Controls) says which page it shows at the heading's right, in
 **meta** **text-dim**, "2 / 5", with the same room kept free on the
 heading's left so the centered title never meets it; and has no footer
 saying so ("Left/Right: more" is gone). 2026-11-06, for every panel of
