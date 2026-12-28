@@ -316,6 +316,11 @@ static void fail(const char *why)
  * what does not play yet says nothing. Read with no lock: a word late is the
  * next look, five milliseconds on. */
 static bool g_cut, g_first;              /* player thread only */
+/* A PLAY whose sound waits for its picture (vid_ready). The sound opened first
+ * and went on alone, and the picture began behind it: a file this CPU just
+ * keeps up with, 1080p, showed a few pictures a second until it had caught up,
+ * seconds later. A seek does not wait: it has the pictures on its way. */
+static bool g_await;                     /* player thread only */
 static bool cut_now(void *ctx)
 {
 	const int n = __atomic_load_n(&q_len, __ATOMIC_RELAXED);
@@ -414,6 +419,7 @@ static void handle(const qcmd *q)
 		g_first = true;
 		if (reopen(q->at)) {
 			g_first = false;
+			g_await = true;
 			snapshot();
 			S.at_place = q->at > 0;
 			/* Held where it opened, nothing written to the device: a
@@ -444,6 +450,7 @@ static void handle(const qcmd *q)
 	case C_SEEK:
 		if (S.state == ST_STOPPED) break;
 		S.at_place = false;
+		g_await = false;
 		drop();
 		if (!reopen(q->at)) break;
 		wake();
@@ -560,6 +567,15 @@ static void *player(void *arg)
 		/* A command ended a read, and it still plays */
 		if (g_cut && S.state == ST_PLAYING) { drop(); reopen(S.heard); continue; }
 		if (S.state != ST_PLAYING || !g_dec) continue;
+		if (g_await && !vid_ready()) {
+			struct timespec ts = { 0, 5 * 1000000L };
+
+			pthread_mutex_unlock(&S.mu);
+			nanosleep(&ts, NULL);
+			pthread_mutex_lock(&S.mu);
+			continue;
+		}
+		g_await = false;
 
 		/* Decode and write WITHOUT the lock: the write blocks for as long as
 		 * the device takes to drain, and a command arriving meanwhile must

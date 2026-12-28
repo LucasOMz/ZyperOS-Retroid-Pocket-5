@@ -369,7 +369,7 @@ static void show_scaled(void)
 				SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
 		SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
 		SDL_RenderFillRect(ren, &bg);
-		if (under.tex) SDL_RenderCopyF(ren, under.tex, under.has_src ? &under.src : NULL, &r);
+		if (under.tex) plat_copy_turned(ren, under.tex, under.has_src ? &under.src : NULL, r, 0);
 		SDL_SetTextureBlendMode(screen_tex, premul);
 		under.on = false;
 	} else {
@@ -466,7 +466,8 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 	if (!screen_tex || bending()) {
 		SDL_SetRenderDrawColor(ren, bg.r, bg.g, bg.b, 255);
 		SDL_RenderClear(ren);
-		if (tex) SDL_RenderCopy(ren, tex, src, dst);
+		if (tex) plat_copy_turned(ren, tex, src, dst ? (SDL_FRect){ (float)dst->x, (float)dst->y, (float)dst->w, (float)dst->h }
+		                                             : (SDL_FRect){ 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, 0);
 		return;
 	}
 	under.on = true;

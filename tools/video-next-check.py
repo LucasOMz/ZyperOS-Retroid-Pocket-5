@@ -191,6 +191,9 @@ def run(desk, tmp, card):
                 key('a')
                 ok = waited(sent(2, ONE), 'A on the first')
             check(ok and last()[1] == '0.0', f'the first has no place, and plays from its start ({last()})')
+            shows = [l for l in list(daemon.got) if l.startswith(('VIDEO\t', 'PLAY\t'))]
+            shows = shows[:max(i for i, l in enumerate(shows) if l.startswith('PLAY\t'))]
+            check(shows[-1] == 'VIDEO\tshow=1', f'its picture is asked for before it plays: the sound waits for it ({shows[-3:]})')
             if ok:
                 goes_to(daemon.len - 12)
                 ok = waited(lambda: drawn('Next in 12 s'), 'the card with the second')

@@ -196,6 +196,19 @@ bool plat_screen_shader_in_frame(void);   /* required */
  * frame drawn over it showed those old frames again, a menu closed a moment
  * ago among them, flickering on the still home (a Brick tester, 2026-11-21). */
 bool plat_screen_kept(void);   /* required */
+/* `src` of `tex` in `dst`, upright: a video's picture that lies on its side (a
+ * phone held upright films so) has the quarter turns clockwise that put it
+ * right as its texture's user data (src/mp4video.c), none for any other
+ * texture. `turn` is the panel's own, in degrees clockwise. */
+static inline int plat_copy_turned(SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src, SDL_FRect dst, double turn)
+{
+	const int q = (int)((uintptr_t)SDL_GetTextureUserData(tex) & 3);
+
+	/* Turned about its middle: as wide before it as it is high after */
+	if (q & 1) dst = (SDL_FRect){ dst.x + (dst.w - dst.h) / 2, dst.y + (dst.h - dst.w) / 2, dst.h, dst.w };
+	return q || turn != 0 ? SDL_RenderCopyExF(r, tex, src, &dst, turn + 90 * q, NULL, SDL_FLIP_NONE)
+	                      : SDL_RenderCopyF(r, tex, src, &dst);
+}
 /* A video picture UNDER the screen, for the next plat_present only: MP4's
  * player, called at the start of a frame in place of clearing it. The frame
  * is `bg` everywhere, then the `src` part of `tex` (which may be NULL; `src`

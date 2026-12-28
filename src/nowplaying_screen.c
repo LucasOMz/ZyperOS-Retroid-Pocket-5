@@ -1316,8 +1316,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * what is under this, which says what is next */
 		if (mp4c_take_over()) { vplay_ended(); break; }
 		over = video && vplay_step(plat_now_ms());
-		/* Pictures are decoded only while somebody looks at them. */
-		mp4c_video_show(video);
+		/* Pictures are decoded only while somebody looks at them. A video
+		 * that is not open yet has none said, and its sound waits for them. */
+		mp4c_video_show(video || (mp4c_is_videos() && mp4c_waiting()));
 		mp4_input(a);
 		if (!a->running || mp4_display_changed(a)) { how = MP4_CLOSE; break; }
 		if (a->in.quit_requested) { a->running = false; how = MP4_CLOSE; break; }

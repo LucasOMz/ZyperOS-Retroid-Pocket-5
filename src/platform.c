@@ -678,7 +678,9 @@ static SDL_Texture *grab_under(SDL_Renderer *r, SDL_Texture *frame, int w, int h
 	}
 	SDL_SetRenderDrawColor(r, u->bg.r, u->bg.g, u->bg.b, 255);
 	SDL_RenderClear(r);
-	if (u->tex) SDL_RenderCopy(r, u->tex, u->src.w > 0 ? &u->src : NULL, &u->dst);
+	if (u->tex)
+		plat_copy_turned(r, u->tex, u->src.w > 0 ? &u->src : NULL,
+		                 (SDL_FRect){ (float)u->dst.x, (float)u->dst.y, (float)u->dst.w, (float)u->dst.h }, 0);
 	ok = SDL_SetTextureBlendMode(frame, premul) == 0 && SDL_RenderCopy(r, frame, NULL, NULL) == 0;
 	SDL_SetTextureBlendMode(frame, was);
 	if (!ok) {
