@@ -7125,15 +7125,15 @@ there, phonelink_is_iphone: no other Apple accessory is taken for one): "On
 the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld
 then goes online through it. The iPhone asks again each time the handheld
 starts.", and under it, where Phone's smaller line goes, the way to its files:
-"An iPhone can't open the handheld's files on a USB-C to USB-C cable. Use Wi-Fi File
-Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C
-cable." An address counts only while the iPhone shares (ipheth's
+"For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone
+for Flash Drive." An address counts only while the iPhone shares (ipheth's
 carrier, phoneclient_linked). What the pairing leaves is a
 key to more of the iPhone than its internet: it stays in memory, in a folder
 only root opens (/run/iphone), and never goes on the card, so the iPhone asks
 again after the handheld was off, and both texts say so. An
-image that cannot pair says the second of the two alone, as the message
-(no smaller line: it names the adapter). The phone's
+image that cannot pair says this alone, with no smaller line: "An iPhone can't
+open the handheld's files on a USB-C to USB-C cable. Use Wi-Fi File Transfer,
+or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable." The phone's
 messages stay while the port powers the phone, whose power reading is then
 the port's own, and go with the cable out, another plug, power in while the
 port is no host (usbpower_said_ends), or the phone's network having its
