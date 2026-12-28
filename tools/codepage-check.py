@@ -15,8 +15,8 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent / "src"
 # Who may do each: what makes a code's modules, what puts them on a tile, and
 # the page with its tile and column
-MAKES = {"qr.c", "hotpanel.c"}
-DRAWS = {"hotpanel.c", "codepage.c"}
+MAKES = {"qr.c", "qr.h", "hotpanel.c"}
+DRAWS = {"hotpanel.c", "hotpanel.h", "codepage.c"}
 # hotpanel.c's that draw nothing: how large a code is
 MEASURES = {"hotpanel_code_side", "hotpanel_code_modules"}
 # The code is shown by one of these
@@ -58,7 +58,8 @@ def look(src):
 
 
 def read(d):
-    return {p.name: p.read_text() for p in d.glob("*.c")}
+    """Every source and header, by its path in src: src/ds and src/device too"""
+    return {p.relative_to(d).as_posix(): p.read_text() for p in d.rglob("*.[ch]")}
 
 
 def prove(src):
@@ -66,6 +67,9 @@ def prove(src):
     planted = {
         "a tile of a screen's own": ("about_screen.c", "\nvoid x(void) { hotpanel_code_in_open(r, 0, 0, 9, 1, q); }\n"),
         "a code's modules on a screen": ("sync_screen.c", "\nvoid x(void) { qr_encode(t, m); }\n"),
+        "a code's modules in the kit": ("ds/new.c", "\nvoid x(void) { qr_encode(t, m); }\n"),
+        "a code drawn in a handheld's file": ("device/new.c", "\nvoid x(void) { hotpanel_code_in_open(r, 0, 0, 9, 1, q); }\n"),
+        "a code drawn in a header": ("new.h", "\nstatic void x(void) { hotpanel_code_in_open(r, 0, 0, 9, 1, q); }\n"),
         "a new screen that shows none": ("new_screen.c", "\nvoid x(void) { p.qr = link; }\n"),
     }
     missed = 0
