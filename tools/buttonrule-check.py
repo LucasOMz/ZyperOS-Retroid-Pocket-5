@@ -36,6 +36,7 @@ EXCEPT = {
     # Quit, from any row and page of the menu over a game, and MP4's MENU
     "quit": {
         "src/ingame_screen.c:gm_key",           # the in-game menu, every tab
+        "src/ingame_screen.c:gm_player2_take",  # a join leaves X its Quit
         "src/cheats_screen.c:on_key",           # its Cheats
         "src/coreopts_page.c:cop_key",          # its Core Settings
         "src/player2_screen.c:player2_page",    # its Player 2
@@ -81,6 +82,7 @@ READS = {
     "src/dl_screen.c:systems_keys": {"X": "details", "Y": "second"},          # the system's games
     "src/gameinfo_screen.c:info_key": {"X": "close"},
     "src/ingame_screen.c:gm_key": {"X": "quit"},
+    "src/ingame_screen.c:gm_player2_take": {"X": "quit"},   # a join leaves X its Quit
     "src/ingame_screen.c:synopsis_screen": {"X": "close"},
     "src/keyboard.c:kb_prompt_digits": {"X": "types", "Y": "types"},
     "src/keyboard.c:kb_prompt_fields": {"X": "types", "Y": "types"},
