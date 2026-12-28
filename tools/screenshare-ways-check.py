@@ -79,6 +79,8 @@ WAYS = {
 }
 ELSEWHERE = {
     ("powerscreens.c", "charge_instead", "a power-off", ""): "power_off alone calls it, and ends the share first",
+    ("powerscreens.c", "charge_instead", "a restart", ""): "the same: power_off ended the share before the charging screen",
+    ("powerscreens.c", "charge_instead", "dark", "restart after a test"): "the same",
     ("powerscreens.c", "charging_run", "dark", "charging screen dark"): "the handheld is off: power_off ended it, or none was started yet",
     ("powerscreens.c", "chg_send_off", "dark", "charging power off"): "the handheld is off already, as above",
     ("lidrun.c", "lid_run", "dark", "lid shut"): "dark again after POWER's light: lid_shut ended it as the lid shut",
@@ -92,6 +94,7 @@ FORKS = {"bt.c", "crashcode.c", "hotspot.c", "logpack.c", "net.c", "platform.c",
 # programs is a way out: the launcher stays on the screen beside each
 STARTS = {
     "albummend.c": "the encoder that makes a cut recording whole, with no screen",
+    "boardtest_screen.c": "a Board Test's helper, which asks through the launcher's own page and draws nothing",
     "bt.c": "bluetoothctl's connect to the last USB audio device, with no screen",
     "btjob.c": "bluetoothctl, asked and told, with no screen",
     "crashcode.c": "a crash's code held beside the card's, once the crashed program is gone, with no screen",
