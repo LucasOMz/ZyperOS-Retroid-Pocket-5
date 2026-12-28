@@ -518,7 +518,19 @@ fn run_helper(
     }
     stop_helper();
     let status = child.wait().map_err(|e| format!("The helper: {e}"))?;
-    match (last, status.code()) {
+    helper_ended(last, status.code(), cancel.load(Ordering::Relaxed))
+}
+
+/// A write that stopped as Stop makes it, with Stop not pressed: a fault of the installer's own, said as one, never as
+/// the player's doing
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const NOT_ASKED: &str = "Writing the card stopped by itself. Stop was not pressed.";
+
+/// How the helper's write ended: its last word, or why there is none, by the code pkexec ended with. `asked`: Stop was pressed
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn helper_ended(last: Option<Result<(), String>>, code: Option<i32>, asked: bool) -> Result<(), String> {
+    match (last, code) {
+        (Some(Err(e)), _) if e == "cancelled" && !asked => Err(NOT_ASKED.into()),
         (Some(r), _) => r,
         // pkexec's own: 126 the password was dismissed, 127 not authorized
         (None, Some(126)) | (None, Some(127)) => {
@@ -953,6 +965,17 @@ mod tests {
         std::fs::remove_file(&source).unwrap();
         assert_eq!(result, Err("cancelled".to_string()));
         assert!(reach.card.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
+    }
+
+    /// A stop is the player's only when they pressed Stop: one nobody asked for says so, on the page and in the log
+    #[test]
+    fn a_stop_nobody_asked_for_says_so() {
+        let stopped = || Some(Err("cancelled".to_string()));
+        assert_eq!(helper_ended(stopped(), Some(1), true), Err("cancelled".into()));
+        assert_eq!(helper_ended(stopped(), Some(1), false), Err(NOT_ASKED.into()));
+        assert_eq!(helper_ended(Some(Ok(())), Some(0), false), Ok(()));
+        assert_eq!(helper_ended(Some(Err("Card gone".into())), Some(1), false), Err("Card gone".into()));
+        assert!(helper_ended(None, Some(126), false).unwrap_err().contains("password"));
     }
 
     /// Cancel reaches the helper: its stdin is kept, and Cancel closes it,
