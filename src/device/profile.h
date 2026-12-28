@@ -173,6 +173,12 @@ typedef struct device_profile {
 	/* Diatom gives a core that asks for one a GPU to draw its frames on
 	 * (SET_HW_RENDER): the Dreamcast's, the N64's, the PSP's, Saturn's */
 	bool gpu_frames;
+	/* The FNA ports that start with Vulkan here, by their scripts' names, "|"
+	 * between (src/portgfx.h), or NULL for none: each measured faster with it
+	 * on this handheld, same scene and picture checked. The same GPU does not
+	 * say it: Celeste's title screen is 38.7 fps with Vulkan and 28.2 with
+	 * OpenGL ES on the Pixel 2, and 30.6 and 44.0 on the R36S (2026-12-28) */
+	const char *vulkan_ports;
 	bool speaker_mono;       /* one built-in speaker */
 	/* What can be silent while a TV plays the handheld's sound
 	 * (plat_speaker_quiet, src/speakerquiet.h). Set once it was heard on

@@ -16,13 +16,6 @@
 #define FNA3D_LIB "libFNA3D.so.0"
 #define FNA3D_SYSTEM "/usr/lib/fna3d"
 
-/* A port goes here with a measure, same scene and picture checked:
- * - Celeste.sh: title screen 38.7 fps, 28.2 with OpenGL ES (GKD Pixel 2,
- *   2026-12-22)
- * TMNT: Shredder's Revenge stays out: 56.7 and 59.4 fps in two runs, 59.4
- * with OpenGL ES, and about 170 MB less memory free. */
-static const char *const MEASURED[] = { "Celeste.sh" };
-
 static void system_lib(char *path, size_t n)
 {
 	const char *dir = getenv("ZYPEROS_FNA3D");
@@ -180,20 +173,24 @@ bool portgfx_fna(const char *dir, const char *script, char *lib, size_t n)
 	return found;
 }
 
-bool portgfx_measured(const char *script)
+bool portgfx_measured(const char *faster, const char *script)
 {
-	size_t i;
+	size_t len = strlen(script);
 
-	for (i = 0; i < sizeof MEASURED / sizeof MEASURED[0]; i++)
-		if (!strcmp(script, MEASURED[i])) return true;
+	while (faster && *faster) {
+		size_t one = strcspn(faster, "|");
+
+		if (len && one == len && !strncmp(faster, script, len)) return true;
+		faster += one + (faster[one] == '|');
+	}
 	return false;
 }
 
-const char *portgfx_word(const char *kept, const char *script)
+const char *portgfx_word(const char *kept, const char *faster, const char *script)
 {
 	if (kept && !strcmp(kept, PORTGFX_VULKAN)) return PORTGFX_VULKAN;
 	if (kept && !strcmp(kept, PORTGFX_OPENGL)) return PORTGFX_OPENGL;
-	return portgfx_measured(script) ? PORTGFX_VULKAN : PORTGFX_OPENGL;
+	return portgfx_measured(faster, script) ? PORTGFX_VULKAN : PORTGFX_OPENGL;
 }
 
 const char *portgfx_other(const char *word)

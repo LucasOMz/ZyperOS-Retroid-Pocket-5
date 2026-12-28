@@ -94,6 +94,10 @@ const device_profile device_profile_pixel2 = {
 	.tile_switches = { .wifi = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
+	/* Celeste's title screen: 38.7 fps with Vulkan, 28.2 with OpenGL ES
+	 * (2026-12-22). TMNT: Shredder's Revenge stays out: 56.7 and 59.4 fps in
+	 * two runs, 59.4 with OpenGL ES, and about 170 MB less memory free */
+	.vulkan_ports = "Celeste.sh",
 	.coreopts = dev_coreopts_pixel2,
 	.rate30 = RK3326_RATE30,
 	.speaker_mono = true,

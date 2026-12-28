@@ -188,7 +188,7 @@ static const char *port_graphics_lib(const system_cfg *s, const char *root, cons
 	if (!portgfx_fna(dir, file, lib, n) || !portgfx_fits(lib)) return "";
 	portgfx_key(s->tag, file, key, sizeof key);
 	db_get_str(db_dev(), key, kept, sizeof kept, "");
-	return portgfx_word(kept, file);
+	return portgfx_word(kept, plat_profile()->vulkan_ports, file);
 }
 
 const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file)
@@ -204,7 +204,7 @@ void port_graphics_step(const system_cfg *s, const char *root, const char *folde
 	if (!now[0]) return;
 	to = portgfx_other(now);
 	portgfx_key(s->tag, file, key, sizeof key);
-	if (!strcmp(to, portgfx_word(NULL, file))) db_del(db_dev(), key);
+	if (!strcmp(to, portgfx_word(NULL, plat_profile()->vulkan_ports, file))) db_del(db_dev(), key);
 	else db_set_str(db_dev(), key, to);
 	fprintf(stderr, "port: %s/%s draws with %s\n", s->folder, file, portgfx_name(to));
 }
