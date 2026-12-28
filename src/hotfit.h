@@ -21,7 +21,7 @@
  * its line beside him (their middles), the code's tile under them, and the
  * column from the tile's right to the page's edge, as tall as the tile */
 #define HOT_LEFT     (6 * DS_GRID)
-#define HOT_ZYPER_H  100                 /* draw_zyper's; his cells are 14 grid steps tall */
+#define HOT_ZYPER_H  (25 * DS_GRID / 2)  /* 100, draw_zyper's; his cells are 14 grid steps tall */
 #define HOT_ZYPER_Y  (14 * DS_GRID)
 #define HOT_TITLE_Y  (10 * DS_GRID + DS_GRID / 2)
 #define HOT_SUB_Y    (19 * DS_GRID)
@@ -43,7 +43,7 @@
 #define HOT_CELL_TOP DS_GRID
 /* A step's number on its disc, and the air after it */
 #define HOT_DISC     DS_LINE_META
-#define HOT_DISC_GAP 12
+#define HOT_DISC_GAP (3 * DS_GRID / 2)
 #define HOT_ROW_GAP   (2 * DS_GRID)  /* a row's name to its value, at the least */
 
 /* The tile, its side the same whatever its code is and before there is one:
