@@ -106,6 +106,12 @@ int main(void)
 	for (int i = 0; i < GUESTS; i++) CHECK(F.g[i].fd < 0);
 	close(fd);
 
+	/* Somebody else needs port 80, or has it: the door shuts at the next look, with who stands in it */
+	fd = dial(); CHECK(!told(fd)[0]);
+	f.door_held = true; look(); CHECK(!sharefront_open() && !strcmp(told(fd), "gone") && dial() < 0);
+	close(fd);
+	f.door_held = false; look(); CHECK(sharefront_open());
+
 	/* File Transfer opens (hare_start says so first): port 80 is free at that
 	 * moment, its server gets it, and the share does not come back for it
 	 * while it runs. Its name is not stopped under it either. */
