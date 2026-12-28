@@ -99,6 +99,8 @@ void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 #define GI_MAX 17         /* nine facts at most, Favorite, Add to Collection, Buttons and five actions;
                            * PortMaster's page, with no scraped fact, has its own two in their room */
 
+#define GI_FOOT 2         /* the page's rows end in a rule and its key line (gi_foot) */
+
 /* The genre line, from the scrape. Sized from the card rather than guessed:
  * measured 2026-09-17 over 1,704 rows, the whole comma-separated value has a
  * median of 15 characters, a 90th percentile of 36 and a longest of 63 - one
@@ -157,7 +159,7 @@ typedef struct {
 	/* Rename is offered (src/gamern.h): not for an arcade set, a BIOS set
 	 * or a port, whose names are what runs them */
 	bool  can_rename;
-	/* The Favorite row: A on it marks it, since
+	/* The Favorite row, and Y on the page: they mark it, since
 	 * Y on the shelf starts a game fresh (2026-11-08) */
 	bool  can_favorite;
 	bool  favorite;
@@ -208,6 +210,11 @@ typedef struct {
 /* `net` is whether there is a network, asked by the caller and passed in: the
  * two rows that need one say so instead of quietly doing nothing. */
 int gi_rows(menu_row *out, const game_info *gi, bool net);
+
+/* The foot of a game's details and of an app's, after their `n` rows: Y and
+ * the Favorite row's word, where there is that row (DESIGN.md 11.31).
+ * GI_FOOT rows, none of them a stop; the count with them. */
+int gi_foot(menu_row *out, int n, bool can_favorite);
 
 /* ---------- the in-game menu ---------------------------------------------- */
 

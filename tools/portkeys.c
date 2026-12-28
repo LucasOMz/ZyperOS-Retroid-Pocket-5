@@ -3552,6 +3552,19 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
  * reached its display meanwhile would find the menu's master in its way.
  * MENU's lock the same way (`lock`, PORT_MENU_LOCK_ARG), over the loading
  * screen. 1 when the menu was up. */
+/* For rec_tick: a menu was up since it looked last, where one can have begun by
+ * the hold; and its Quick Settings asked for one */
+static bool menu_was, menu_rec;
+
+/* How the menu ended, less what it asked of a recording (PORT_MENU_RECORD) */
+static int menu_ended(int how)
+{
+	menu_was = true;
+	if (how != PORT_MENU_RECORD) return how;
+	menu_rec = true;
+	return PORT_MENU_CONTINUE;
+}
+
 static int menu_waiting(bool lock)
 {
 	struct drm_mode_crtc c;
@@ -3604,8 +3617,9 @@ static int menu_waiting(bool lock)
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
-	     WEXITSTATUS(status) == PORT_MENU_RESTART))
+	     WEXITSTATUS(status) == PORT_MENU_RESTART || WEXITSTATUS(status) == PORT_MENU_RECORD))
 		how = WEXITSTATUS(status);
+	how = menu_ended(how);
 
 	/* The loading screen back on the panel: the launcher's picture went
 	 * with it. Set even when the panel still shows the splash's buffer (the
@@ -4042,11 +4056,12 @@ static int menu_show_fb(const char *extra)
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
-	     WEXITSTATUS(status) == PORT_MENU_RESTART ||
+	     WEXITSTATUS(status) == PORT_MENU_RESTART || WEXITSTATUS(status) == PORT_MENU_RECORD ||
 	     (draws && WEXITSTATUS(status) == PORT_MENU_RESET)))
 		how = WEXITSTATUS(status);
 	else if (child > 0 && !send_n && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
 		fprintf(stderr, "portkeys: the menu ended with status %d; the game goes on\n", status);
+	how = menu_ended(how);
 
 	/* The port's frame back on every page and the pan where it was: the
 	 * menu drew over the pages its display context shares with the port's */
@@ -4162,10 +4177,12 @@ static int menu_show_as(const char *extra)
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
-	     WEXITSTATUS(status) == PORT_MENU_RESET || WEXITSTATUS(status) == PORT_MENU_RESTART))
+	     WEXITSTATUS(status) == PORT_MENU_RESET || WEXITSTATUS(status) == PORT_MENU_RESTART ||
+	     WEXITSTATUS(status) == PORT_MENU_RECORD))
 		how = WEXITSTATUS(status);
 	else if (child > 0 && !send_n && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
 		fprintf(stderr, "portkeys: the menu ended with status %d; the game goes on\n", status);
+	how = menu_ended(how);
 
 	/* The display back to the port, and its frame on the panel. The
 	 * launcher's SDL puts back the frame it found as it closes its window;
@@ -4948,6 +4965,12 @@ static int rec_tick(long now, int64_t keys_ms)
 {
 	int wait = -1;
 
+	/* The menu that was up can have begun one, or ended this one */
+	if (menu_was && RC.programs[0]) {
+		RC.runs = true;
+		RC.due = now;
+	}
+	menu_was = false;
 	if (RC.waits) {
 		const int held = pkkeys_shot_hold(&K, keys_ms);
 
@@ -4984,6 +5007,15 @@ static int rec_tick(long now, int64_t keys_ms)
 			}
 		}
 		if (RC.runs && (wait < 0 || wait > RC.due - now)) wait = RC.due > now ? (int)(RC.due - now) : 0;
+	}
+	/* Asked for in the menu, which has gone; the program is on the panel */
+	if (menu_rec) {
+		menu_rec = false;
+		if (RC.programs[0] && !RC.runs) {
+			RC.read = false;
+			rec_held();
+			wait = 0;
+		}
 	}
 	if (RC.late) {
 		if (rec_popup_show(RC.late)) {

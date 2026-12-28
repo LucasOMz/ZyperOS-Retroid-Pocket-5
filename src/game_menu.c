@@ -5,6 +5,7 @@
 
 #include "game_menu.h"
 #include "i18n.h"
+#include "keyhints.h"
 
 int gi_rows(menu_row *out, const game_info *gi, bool net)
 {
@@ -77,7 +78,8 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	out[n++] = (menu_row){ T(S_SYSMENU_CHEEVOS), gi->cheevos,
 	                       gi->has_cheevos || gi->cheevos_unchecked };
 	/* Favorite is back here, on 2026-11-08: Y on the shelf now starts a game
-	 * fresh, so marking one moved to this page, A on the row */
+	 * fresh, so marking one moved to this page: A on the row, or Y from any
+	 * row of it (gi_foot names it) */
 	if (gi->can_favorite)
 		out[n++] = (menu_row){ T(S_CONTROLS_FAVORITE), T(gi->favorite ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
 	/* Add to Collection (DESIGN.md 11.56) beside it, the other list of the
@@ -164,6 +166,14 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	 * whole. */
 	if (gi->can_delete)
 		out[n++] = (menu_row){ T(S_GAMEMENU_DELETE), NULL, true };
+	return n;
+}
+
+int gi_foot(menu_row *out, int n, bool can_favorite)
+{
+	if (!can_favorite) return n;
+	out[n++] = MENU_RULE;
+	out[n++] = MENU_NOTE(keyhints_legend((key_hint[]){ { "Y", T(S_CONTROLS_FAVORITE) } }, 1));
 	return n;
 }
 

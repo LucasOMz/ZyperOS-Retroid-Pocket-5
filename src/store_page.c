@@ -1267,7 +1267,12 @@ void store_page_run(app *a, const char *id, bool update)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (page_select(a, NULL) || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		{
+			const select_end end = page_select(a, NULL);
+
+			if (end == SELECT_RESUME) { g_left_by_menu = true; break; }    /* the shelf is wanted (sheet_shelf) */
+			if (end || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		}
 		if (!a->running) break;             /* POWER there */
 		levels_keys(&a->in, BOOST_HIDE);
 		now = anim_now();

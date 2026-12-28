@@ -11,7 +11,15 @@
 #include <stddef.h>
 
 void remember_place(app *a);
-void restore_place(app *a);
+/* The shelf a start stands on, for every way a start has: where the player
+ * left it (`.last`), else the one the setting startup_system names, else the
+ * first. `first`: the tutorial is still to come, so with no place left the
+ * card is new, and its home starts on the SNES when that is on it. */
+void restore_place(app *a, bool first);
+/* ...and the place of a new card, kept as its tutorial ends, before that is
+ * said to be over: a power cut from there on is no first start again, and
+ * would have no place to go back to. One kept already stays. */
+void keep_first_place(app *a);
 /* The start's place again once the second card's games are on the shelves
  * (src/card2_shelf.c), when its shelf was not on the home at the start (a
  * system the second card alone has games for) and the player is still on

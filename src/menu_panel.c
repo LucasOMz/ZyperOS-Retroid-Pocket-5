@@ -152,6 +152,7 @@ int menu_list_fit(int fixed, int rules, int notes)
  * the height of the rule between its rows and a sentence */
 #define MENU_CLOSE_GAP  (DS_MORE_H + 8)
 #define MENU_CLOSE_RULE (8 + DS_RULE)
+#define MENU_CLOSE_ART  52      /* a row's picture, in 64 high rows */
 
 /* How many rows a close panel shows at once under a header `header_h` high,
  * with a footer of its key line alone */
@@ -1437,10 +1438,14 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			const char *label = menu_art_words(rows[i].label);
 
 			if (menu_art_is(rows[i].label)) {
+				/* smaller in a close panel's rows, so two of them
+				 * never touch on any panel's whole pixels */
+				const int art = row_h < DS_CONFIRM_ASK_ART ? MENU_CLOSE_ART : DS_CONFIRM_ASK_ART;
+
 				ds_pixel_draw(a->r, (ds_pixel)menu_art_of(rows[i].label), content_x,
-				              y + ROW_H(rows[i]) / 2, DS_CONFIRM_ASK_ART, lc.a);
-				content_x += DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP;
-				content_w -= DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP;
+				              y + ROW_H(rows[i]) / 2, art, lc.a);
+				content_x += art + DS_CONFIRM_ASK_GAP;
+				content_w -= art + DS_CONFIRM_ASK_GAP;
 			}
 			int lw = ui_text_width(fm, label);
 			int vw = menu_value_w(fm, rows[i].value);
@@ -1644,9 +1649,13 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		const int off = 8;
 		const SDL_Color dim = ui_col(thm->text_dim, 255);
 
+		/* over the first row, in a close panel halfway to the heading's
+		 * rule: 8 clear of the row it was on that rule */
+		const int up = close && heading ? (MENU_CLOSE_GAP - DS_RULE - DS_MORE_H) / 2 : off;
+
 		/* a list that goes round carries on both ways, always */
 		if (first > 0 || loop)
-			ds_more(a->r, (float)cx, (float)(content_y - off - DS_MORE_H), true, dim);
+			ds_more(a->r, (float)cx, (float)(content_y - up - DS_MORE_H), true, dim);
 		/* Under the window's rows as drawn: over a pinned footer, its
 		 * window's height (shorter than its slots when a note is among
 		 * them), so the mark never lands on the footer's first row */

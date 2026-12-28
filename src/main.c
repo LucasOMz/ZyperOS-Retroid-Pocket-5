@@ -371,6 +371,7 @@ static void t_mark(const char *what)
  * put before `game`, `held` and `drawn` and read after them, so nobody sees
  * the first frame, or a game's or a recording's end, with the time before it. */
 #define LATE_HOOK "/run/zyperos-late"
+#define STOP_HOOK LATE_HOOK ".stop"
 static latework g_late;
 /* The wait, ten seconds; a check on the host names a shorter one in
  * ZYPEROS_LATE_WORK_MS, so that it need not stand ten real seconds. Read at
@@ -466,6 +467,26 @@ bool late_work_start_over(void)
 	g_late.over = latework_start_over_after(&l, plat_now_ms(), g_late_after);
 	return g_late.over;
 }
+/* That work may find that ZyperOS cannot go on (plastron's init.d/brick,
+ * closed_read) and asks on STOP_HOOK whether it may stop it: answered from the
+ * home with nothing at work (latework_stop_may). The launcher ends with its
+ * answer, as by the stop's own TERM, so no game or port begins between the
+ * two. One look at a name in memory a second where nobody asks. */
+static void stop_tick(void)
+{
+	static unsigned looked;
+	const unsigned now = plat_now_ms();
+	const latework l = late_get();
+
+	if (now - looked < LATEWORK_STOP_MS) return;
+	looked = now;
+	if (access(STOP_HOOK, F_OK) != 0) return;
+	if (!latework_stop_may(&l, now, g_late_after, g_ctl_shelf_pass,
+	                       long_task_busy() || dlq_busy() || stq_alive() || xs_moving())) return;
+	if (latework_hook_start(STOP_HOOK) <= 0) return;
+	fprintf(stderr, "start: the device's late work stops ZyperOS; nothing runs\n");
+	raise(SIGTERM);
+}
 /* A device's own work that can wait (the card's launch.sh, device_late): a
  * job of the script waits on LATE_HOOK, and this starts it, once, the first
  * time such work may run (src/latework.h, latework_hook_start). So it begins
@@ -476,7 +497,8 @@ void late_work_tick(void)
 	static bool told;
 	int r;
 
-	if (told || !late_work_may()) return;
+	if (!late_work_may()) return;
+	if (told) { stop_tick(); return; }
 	told = true;
 	r = latework_hook_start(LATE_HOOK);
 	if (r > 0) fprintf(stderr, "start: the device's work that can wait begins\n");
@@ -524,12 +546,12 @@ const char *b_legend(str_id word)
 	return keyhints_legend((key_hint[]){ { "B", T(word) } }, 1);
 }
 
-/* The tutorial's START hint, as every hint (tour_hint_draw_set) */
-static void tour_hint(SDL_Renderer *r, const char *key, const char *label, int x, int cy)
+/* The tutorial's hints, as every hint (tour_hint_draw_set) */
+static void tour_hint(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha)
 {
 	key_hint h = { key, label };
 
-	keyhints_draw(r, &h, 1, x, x + keyhints_width(key, label), cy, KEYHINTS_CENTER, false, 255);
+	keyhints_draw(r, &h, 1, x, x + keyhints_width(key, label), cy, KEYHINTS_CENTER, false, alpha);
 }
 
 unsigned g_frame_no;
@@ -3387,7 +3409,8 @@ void evict_grid(sysview *v, int cols, bool in_sight)
 	}
 }
 
-#define PRIME_HALF_MAX (CF_HALF_WINDOW + 2)
+#define PRIME_HALF_MAX TEX_KEEP_NEAR
+_Static_assert(ROW_HALF_MAX <= PRIME_HALF_MAX, "a row shows covers the shelf does not keep");
 
 /* Ask for the cards on shelf `s` around `center`, out to `half` either side.
  *
@@ -3440,7 +3463,7 @@ static void prime_around(app *a, int s, int center, int half)
  * neighbors already there instead of sliding in blank. */
 void prime_window(app *a, int s)
 {
-	prime_around(a, s, a->view[s].cursor, PRIME_HALF_MAX);
+	prime_around(a, s, a->view[s].cursor, games_half(a->view[s].video) + 2);
 }
 
 /* Ask for the whole window around `center`.
@@ -3452,7 +3475,7 @@ void prime_window(app *a, int s)
  * nothing and dribbling it out a frame at a time only made it land later. */
 void prime_toward(app *a, int s, int center)
 {
-	prime_around(a, s, center, CF_HALF_WINDOW);
+	prime_around(a, s, center, games_half(a->view[s].video));
 }
 
 
@@ -8214,7 +8237,7 @@ static int port_rec_main(const char *folder)
 static void port_menu_poll(void)
 {
 	capjoin_poll();
-	if (sysrec_can()) recsign_poll();
+	sysrec_poll_port();
 }
 
 /* What this menu draws over every screen of it. There is one overlay
@@ -8480,11 +8503,12 @@ static int port_menu_main(int argc, char **argv)
 		unsaved = true;
 	} else
 		how = port_menu(&a);
+	if (how == PORT_MENU_CONTINUE && record_port_asked()) how = PORT_MENU_RECORD;
 	if (!unsaved && (how == PORT_MENU_QUIT || how == PORT_MENU_POWER)) how = port_end_save(&a, how);
 	levels_game_paused(false);
 	fprintf(stderr, "port menu: %s\n", how == PORT_MENU_QUIT ? "Quit" :
 	        how == PORT_MENU_POWER ? "POWER" : how == PORT_MENU_RESTART ? "start again" :
-	        how == PORT_MENU_RESET ? "Reset" : "Continue");
+	        how == PORT_MENU_RESET ? "Reset" : how == PORT_MENU_RECORD ? "Continue, and record" : "Continue");
 	/* Over your PICO-8, what portkeys reads again as the menu ends: the
 	 * hotkeys in force, which its Controls may have changed; the shot's
 	 * folder stays the one the hand-over named (src/portmenu.h) */
@@ -8857,7 +8881,7 @@ static void soft_show(app *s, home_layout layout)
 }
 
 /* The home as it was last, while the library is still being read: only for
- * a plain start to the home */
+ * a plain start to the home, so never a new card's (restore_place's `first`) */
 static void soft_saved(home_layout layout)
 {
 	char p[CFG_STR * 2], last[64] = "", startup[CFG_STR];
@@ -8888,7 +8912,7 @@ static void soft_first(void)
 	home_layout layout;
 	app *s;
 
-	if (access("/dev/early.pic", F_OK) != 0 || access(FIRST_FONT, R_OK) != 0 ||
+	if (!start_early_pic() || access(FIRST_FONT, R_OK) != 0 ||
 	    !home_first_read(&rows, &n, &text, &cursor) || !home_pack_open(start_state_open()) ||
 	    !db_first_begin(rows, n)) return;
 	start_early_mark("first-read");
@@ -9119,7 +9143,6 @@ int main(int argc, char *argv[])
 {
 	app a = { 0 };
 	char path[CFG_STR * 2];
-	char startup[CFG_STR];
 	bool hand_back = false;
 	const bool asks = argc > 1 && cli_asks(argv[1]);
 
@@ -9566,7 +9589,12 @@ int main(int argc, char *argv[])
 		/* --recording MS: the frame while the screen has been recorded for
 		 * that long, its top bar with room for the pill; --popup rec_bar or
 		 * rec_bar_closed, at 1200 and 83400, draws the pill in it */
-		else if (!strcmp(argv[i], "--recording") && i + 1 < argc) recsign_shot((unsigned)atoi(argv[++i]));
+		else if (!strcmp(argv[i], "--recording") && i + 1 < argc) {
+			const char *ms = argv[++i];
+
+			record_shot(strcmp(ms, "off") ? atoi(ms) : -1);
+			if (strcmp(ms, "off")) recsign_shot((unsigned)atoi(ms));
+		}
 		/* --sharing 1 to 4, or tv: the same while that many browsers, or a
 		 * TV, watch the screen; --popup share_bar_ and the same word draws it */
 		else if (!strcmp(argv[i], "--sharing") && i + 1 < argc) recsign_share_shot(share_shot_parse(argv[++i]));
@@ -10890,7 +10918,7 @@ int main(int argc, char *argv[])
 			if (!g_sums) sums_thread(NULL);
 		}
 		if (early) IMG_Init(IMG_INIT_PNG);
-		if (early && !g_first_on && access("/dev/early.pic", F_OK) == 0) {
+		if (early && !g_first_on && start_early_pic()) {
 			/* Not drawn before the card was there */
 			home_pack_open(start_state_open());
 		}
@@ -11246,7 +11274,7 @@ int main(int argc, char *argv[])
 	if (early) {
 		/* A picture of the last place is on the screen: the home comes over
 		 * it as soon as its shelves are there (soft_home) */
-		bar = access("/dev/early.pic", F_OK) == 0;
+		bar = start_early_pic();
 		if (bar) {
 			clock24_load();
 			batt_icon_load();
@@ -11255,6 +11283,8 @@ int main(int argc, char *argv[])
 			if (g_saved_cursor < 0) soft_saved(a.home_layout);
 		}
 	}
+	/* The tutorial is still to come; never in a shot */
+	const bool tour_due = !shot_path && tour_wanted(db_dev());
 	/* The library, read meanwhile (scan_thread): what follows needs it */
 	if (scanner) SDL_WaitThread(scanner, NULL);
 	scanner = NULL;
@@ -11270,10 +11300,7 @@ int main(int argc, char *argv[])
 		 * are in their order. */
 		clock24_load();
 		batt_icon_load();
-		db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
-		for (int i = 0; startup[0] && i < a.sys.count; i++)
-			if (strcasecmp(a.sys.systems[i].name, startup) == 0) { a.sys_cursor = i; break; }
-		restore_place(&a);
+		restore_place(&a, tour_due);
 		home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 		a.tint = a.sys.systems[a.sys_cursor].accent;
 		/* A start back into its game: said here, since what follows
@@ -11287,7 +11314,7 @@ int main(int argc, char *argv[])
 			bar = false;
 		}
 		if (!bar && !game && a.screen == SCREEN_SYSTEMS && access(plat_flag(PORT_RETURN), F_OK) != 0 &&
-		    !tour_wanted(db_dev()) && !charge_boot() && access(plat_flag(MP4HAND_PATH), F_OK) != 0)
+		    !tour_due && !charge_boot() && access(plat_flag(MP4HAND_PATH), F_OK) != 0)
 			first_picture(&a);
 		t_mark("first picture");
 		/* What it did not need, in the order it has without one */
@@ -11330,17 +11357,8 @@ int main(int argc, char *argv[])
 	t_step("the update channel");
 	if (shot_path && shot_st.h24 >= 0) g_clock24 = shot_st.h24;
 	if (shot_path && shot_st.icon >= 0) g_batt_mode = shot_st.icon;
-	a.sys_cursor = 0;
-	db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
-	if (startup[0])
-		for (int i = 0; i < a.sys.count; i++)
-			if (strcasecmp(a.sys.systems[i].name, startup) == 0) {
-				a.sys_cursor = i;
-				break;
-			}
-	t_step("the startup system");
-	restore_place(&a);
-	t_step("the place on the shelf (.last)");
+	restore_place(&a, tour_due);
+	t_step("the place on the shelf (.last, the startup system)");
 	/* After restore_place, so it wins: `.last` says where the shelf was and
 	 * this says what was actually being played. Before the card priming
 	 * below, because that loads textures for whatever the cursor is on, and
@@ -11353,13 +11371,7 @@ int main(int argc, char *argv[])
 	 * for again among them */
 	if (!shot_path) card2_shelf_first(&a);
 	t_step("the second card's kept list");
-	/* A new card's home, after the tutorial, starts on Add your games
-	 * (DESIGN.md 11.97): with free games alone on it, how the player's own
-	 * get there comes first. This start only; the next is where they left. */
-	const bool tour_first = !a.resume_menu && tour_wanted(db_dev());   /* one read: asked again below */
-	if (tour_first && !shot_path)
-		for (int i = 0; i < a.sys.count; i++)
-			if (is_add(&a.sys.systems[i])) a.sys_cursor = i;
+	const bool tour_first = !a.resume_menu && tour_due;
 	/* Back from a port: on its game list, as a Diatom game comes back. Not
 	 * onto Apps where the start before this one found that the handheld
 	 * starts none: that is the home, with the cursor on Apps, as it has no
@@ -11911,6 +11923,7 @@ int main(int argc, char *argv[])
 		g_ctl_shelf_pass = true;
 		tick_theme(&a);
 		g_ctl_shelf_pass = false;
+		if (want_quit) break;   /* stop_tick's: a press of this pass starts nothing */
 		/* A Scraper run that ended behind the screens may have named games
 		 * and brought covers and snaps: the shelves take them here, on the
 		 * shelf's own pass, as the page's close does (scraper_screen.c) */

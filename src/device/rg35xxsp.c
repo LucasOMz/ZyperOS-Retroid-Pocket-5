@@ -42,6 +42,7 @@
  * tree's, not pressed under ZyperOS yet. docs/devices/rg35xxsp.md, "For a tester
  * with an RG35XX SP", says how. */
 #include "portpad.h"
+#include "startmarks.h"
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"
 /* The board's cable facts and this device's plat_cable_link, in their own
@@ -345,6 +346,7 @@ static void take_from_splash(void)
 			if (hz)
 				fprintf(stderr, "start: first frame %.3f s after the chip's counter began, %.3f s "
 				        "after the kernel's\n", (double)ticks / (double)hz, now.tv_sec + now.tv_nsec / 1e9);
+			startmarks_write("/tmp/boot-times", ticks, hz, now.tv_sec + now.tv_nsec / 1e9);
 		}
 #endif
 	}

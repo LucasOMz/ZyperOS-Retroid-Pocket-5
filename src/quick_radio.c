@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles for the radios and what runs over them (quick.h has
- * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Share Screen. Each reads and writes what its
- * row in MENU does.
+ * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Private
+ * Network, Share Games, Share Screen. Each reads and writes what its row in MENU does.
  *
  * Each lists every word its line can say (`says`), and each word is short
  * enough for a wide tile's room beside the longest name in any language: a
@@ -20,8 +20,12 @@
 #include "db.h"
 #include "devmode.h"
 #include "devmode_screen.h"
+#include "mesh_screen.h"
+#include "meshd.h"
 #include "panel.h"
 #include "platform.h"
+#include "share_screen.h"
+#include "sheetdoor.h"
 #include "shareview_screen.h"
 #include "sshlink.h"
 #include "usblink.h"
@@ -437,6 +441,7 @@ const quick_tile quick_tile_transfer = {
 static struct {
 	unsigned at;
 	bool     unlocked, on, wifi;   /* Developer Mode, its SSH either way, over Wi-Fi */
+	bool     usb;                  /* A turns SSH over USB on (dev_ssh_usb_waits) */
 } g_ssh;
 
 static void ssh_read(void)
@@ -445,6 +450,7 @@ static void ssh_read(void)
 	g_ssh.unlocked = devmode_unlocked(db_dev());
 	g_ssh.on = dev_ssh_any();
 	g_ssh.wifi = devmode_wifi(db_dev());
+	g_ssh.usb = dev_ssh_usb_waits();
 }
 
 /* Not over a port: its SSH is portkeys' (dev_ssh_tick), which this one
@@ -457,12 +463,21 @@ static bool ssh_has(app *a, quick_where where)
 	return g_ssh.unlocked && where != QUICK_OVER_PORT && !usblink_dev_image();
 }
 
+static const char *ssh_name(app *a)
+{
+	(void)a;
+	ssh_read();
+	return g_ssh.usb ? T(S_DEVMODE_USB) : NULL;
+}
+
 static void ssh_state(app *a, quick_where where, quick_state *out)
 {
 	(void)a; (void)where;
 	ssh_read();
-	out->phase = g_ssh.on ? QUICK_ON : QUICK_OFF;
-	if (!g_ssh.on) {
+	/* On over Wi-Fi with no Wi-Fi, and A turns SSH over USB on: an off
+	 * switch, under the name of what it turns on (ssh_name) */
+	out->phase = g_ssh.on && !g_ssh.usb ? QUICK_ON : QUICK_OFF;
+	if (out->phase == QUICK_OFF) {
 		out->line = T(S_MENU_OFF_TITLE);
 	} else if (g_dv.up && g_dv.ip[0]) {
 		char way[sizeof out->buf];
@@ -483,11 +498,19 @@ static void ssh_state(app *a, quick_where where, quick_state *out)
 
 static quick_result ssh_press(app *a, quick_where where)
 {
-	(void)a; (void)where;
+	bool all = true;
+
+	(void)where;
 	if (!devmode_unlocked(db_dev())) return QUICK_DENIED;
-	dev_ssh_set_all(!dev_ssh_any());         /* both ways, off is off */
+	if (dev_ssh_usb_waits()) dev_usb_set(true);
+	else all = dev_ssh_set_all(!dev_ssh_any());   /* both ways, off is off */
 	g_ssh.at = 0;
-	return QUICK_DONE;
+	if (all) return QUICK_DONE;
+	/* What is in the port keeps SSH over USB off: said now, or a computer's
+	 * cable put in its place finds no SSH and no reason */
+	uisound_play(DS_SOUND_ACCEPT);
+	result_message_over(a, T(S_DEVMODE_USB), T(S_DEVMODE_USB_LATER), quick_over(), NULL);
+	return QUICK_PANEL;
 }
 
 static void ssh_details(app *a, quick_where where)
@@ -498,10 +521,134 @@ static void ssh_details(app *a, quick_where where)
 }
 
 const quick_tile quick_tile_ssh = {
-	.id = QUICK_SSH, .kind = QUICK_KIND_SWITCH, .name = S_QUICKRADIO_SSH, .mark = "ssh",
+	.id = QUICK_SSH, .kind = QUICK_KIND_SWITCH, .name = S_QUICKRADIO_SSH, .name_now = ssh_name, .mark = "ssh",
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NO_KEY, S_QUICKRADIO_NOT_CONNECTED,
 	                          S_QUICKRADIO_COULD_NOT_START, S_COUNT },
 	.has = ssh_has, .state = ssh_state, .press = ssh_press, .details = ssh_details,
+};
+
+/* ---- Private Network ------------------------------------------------- */
+
+static struct {
+	unsigned   at;
+	mesh_run   run;
+	mesh_state state;
+} g_mesh;
+
+static void mesh_read(void)
+{
+	static mesh_status st;
+
+	if (!due(&g_mesh.at, 200)) return;
+	g_mesh.run = meshd_run();
+	meshd_status(&st);
+	g_mesh.state = st.state;
+}
+
+/* Only signed in: before that its page is where to begin. Not over a game or
+ * a port, where it rests (meshd_game_begin). */
+static bool mesh_has(app *a, quick_where where)
+{
+	(void)a;
+	mesh_read();
+	return where == QUICK_AT_HOME && g_mesh.run != MR_NO_ENGINE && g_mesh.run != MR_SIGNED_OUT;
+}
+
+/* The sign-in ended: on and off do nothing, its page signs in again */
+static bool mesh_again(void)
+{
+	return g_mesh.run == MR_RUN && (g_mesh.state == MS_KNOWN_ONLY || g_mesh.state == MS_ENDED ||
+	                                g_mesh.state == MS_NEED_TOKEN || g_mesh.state == MS_LINK);
+}
+
+static void mesh_tile_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a; (void)where;
+	mesh_read();
+	out->phase = QUICK_ON;
+	/* What holds it back (another Wi-Fi, the battery, the heat) its page says */
+	out->line = T(S_QUICKRADIO_NOT_CONNECTED);
+	if (g_mesh.run == MR_OFF) {
+		out->phase = QUICK_OFF;
+		out->line = T(S_MENU_OFF_TITLE);
+	} else if (g_mesh.run == MR_NO_NETWORK) {
+		out->line = T(S_MENU_NEEDS_WIFI);
+	} else if (mesh_again()) {
+		out->phase = QUICK_UNSET;
+		out->line = T(S_SYSMENU_SIGN_IN);
+	} else if (g_mesh.run == MR_RUN && g_mesh.state == MS_FAILED) {
+		out->phase = QUICK_FAILED;
+	} else if (g_mesh.run == MR_RUN || g_mesh.run == MR_GAME) {
+		out->line = T(g_mesh.run == MR_RUN && g_mesh.state == MS_UP ? S_SYNC_CONNECTED : S_SYSMENU_WIFI_CONNECTING);
+	}
+}
+
+static quick_result mesh_press(app *a, quick_where where)
+{
+	(void)where;
+	g_mesh.at = 0;
+	mesh_read();
+	g_mesh.at = 0;
+	if (mesh_again()) {
+		uisound_play(DS_SOUND_ACCEPT);
+		mesh_row_open(a);
+		return QUICK_PAGE;
+	}
+	meshd_set_on(!meshd_on());
+	return QUICK_DONE;
+}
+
+static void mesh_details(app *a, quick_where where)
+{
+	(void)where;
+	mesh_row_open(a);
+	g_mesh.at = 0;
+}
+
+const quick_tile quick_tile_network = {
+	.id = QUICK_NETWORK, .kind = QUICK_KIND_SWITCH, .name = S_MESH_ROW, .mark = "network",
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NOT_CONNECTED, S_SYSMENU_WIFI_CONNECTING,
+	                          S_SYNC_CONNECTED, S_SYSMENU_SIGN_IN, S_COUNT },
+	.has = mesh_has, .state = mesh_tile_state, .press = mesh_press, .details = mesh_details,
+};
+
+/* ---- Share Games ----------------------------------------------------- */
+
+/* Where its page can do something: a radio or a network, or a port that two
+ * handhelds' cable works on (share_row_live). Not over a game: nothing is
+ * sent or taken there, and its page is the home's. */
+static bool games_has(app *a, quick_where where)
+{
+	(void)a;
+	return where == QUICK_AT_HOME && share_row_live();
+}
+
+static void games_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a; (void)where;
+	out->line = share_tile_value();
+	out->phase = out->line ? QUICK_ON : QUICK_OFF;
+}
+
+static quick_result games_press(app *a, quick_where where)
+{
+	(void)a; (void)where;
+	return QUICK_LEAVE;
+}
+
+/* The row's own page, after the sheet has gone, as MENU opens it over the
+ * shelf. Send picks games on the shelf, so what the sheet was over closes,
+ * as MENU does for its row. */
+static void games_after(app *a, quick_where where)
+{
+	(void)where;
+	if (share_row_open(a)) sheet_shelf();
+}
+
+const quick_tile quick_tile_share_games = {
+	.id = QUICK_SHARE_GAMES, .kind = QUICK_KIND_ACTION, .name = S_SHARE_ROW, .mark = "share-games",
+	.says = (const str_id[]){ S_XFER_ROW_SENDING, S_XFER_ROW_RECEIVING, S_SHARE_VALUE_WAITING, S_COUNT },
+	.has = games_has, .state = games_state, .press = games_press, .after = games_after,
 };
 
 /* ---- Share Screen ---------------------------------------------------- */
@@ -520,7 +667,7 @@ static void share_state(app *a, quick_where where, quick_state *out)
 
 	(void)a; (void)where;
 	out->phase = tv || screenshare_running() ? QUICK_ON : QUICK_OFF;
-	/* A TV's name is no word of the tile's: cut to its room, and never in a
+	/* A TV's name is no word of the tile's: it slides in its room, and is never in a
 	 * recording's or a share's picture */
 	if (tv) quick_line_who(out, tv);
 	else out->line = screenshare_row_value();

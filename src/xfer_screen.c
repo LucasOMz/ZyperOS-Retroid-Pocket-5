@@ -626,7 +626,7 @@ struct xfer_logs_kit {
 	int          n;
 	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
 	char         folder[64], name[96];
-	char         about[8192 + HWREPORT_KIT_ROOM];
+	char         about[5120 + HWREPORT_ROOM];
 	char         slog[1 << 16];
 };
 
@@ -641,7 +641,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	syncd_device *sd;
 	int         nsd;
 	char       *now_ssid, *logs, *update, *ports, *folder, *about;
-	char       stamp[32], sysver[64] = "-", hw[3072 + HWREPORT_KIT_ROOM];
+	char       stamp[32], sysver[64] = "-", hw[HWREPORT_ROOM];
 	hw_facts   facts;
 	int        n = 0, saved, nb, i;
 	size_t     at = 0;

@@ -1393,23 +1393,29 @@ bool shot_confirm_fit;
 int shot_quick_fit;
 int shot_quick = -1;
 bool shot_quick_game;
+static bool shot_quick_no_wifi;   /* no-wifi: a handheld whose adapter is out */
 const char *shot_quick_net;
 const char *shot_quick_headset;
 int shot_quick_down;
 static int shot_quick_level, shot_quick_boost;   /* level=volume:3: that level at its top, the cursor on it, 3 boost cells filled */
 static int shot_quick_turning;   /* turning=on, turning=off: both radios on their way */
 
+static const char *shot_quick_on;   /* on=wifi: the cursor on that tile */
+static bool shot_quick_paced;       /* paced: how often it is drawn, said */
 static char shot_quick_from[24], shot_quick_to[24];
 static int shot_quick_way;       /* glide=wifi:bluetooth:50: the cursor half way from one to the other */
 
 bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
+	else if (!strcmp(w, "no-wifi")) shot_quick_no_wifi = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
 	else if (!strcmp(w, "turning=on")) shot_quick_turning = 1;
 	else if (!strcmp(w, "turning=off")) shot_quick_turning = -1;
 	else if (!strncmp(w, "down=", 5)) shot_quick_down = atoi(w + 5);
+	else if (!strncmp(w, "on=", 3)) shot_quick_on = w + 3;
+	else if (!strcmp(w, "paced")) shot_quick_paced = true;
 	else if (!strncmp(w, "glide=", 6)) return sscanf(w + 6, "%23[a-z-]:%23[a-z-]:%d", shot_quick_from, shot_quick_to, &shot_quick_way) == 3;
 	else if (!strncmp(w, "level=volume:", 13)) shot_quick_level = OSDBAR_VOLUME, shot_quick_boost = atoi(w + 13);
 	else if (!strncmp(w, "level=brightness:", 17)) shot_quick_level = OSDBAR_BRIGHT, shot_quick_boost = atoi(w + 17);
@@ -1459,15 +1465,16 @@ static void quick_shot_draw(app *a)
 {
 	const bool said = shot_st.set && (shot_st.m.wifi >= 0 || shot_st.m.bt);
 	const quick_made made = {
-		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .bt = shot_st.set && shot_st.m.bt,
+		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .no_wifi = shot_quick_no_wifi, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
 		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
 		.from = shot_quick_from, .to = shot_quick_to[0] ? shot_quick_to : NULL, .way = shot_quick_way,
+		.on = shot_quick_on, .paced = shot_quick_paced,
 	};
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] || shot_quick_on ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -1831,7 +1838,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 static void controls_fit_report(app *a)
 {
 	static systems_cfg all;
-	char path[CFG_STR * 2], where[96], head[80], count[CTL_COUNT_MAX];
+	char path[CFG_STR * 2], where[96], count[CTL_COUNT_MAX];
 	menu_row rows[CTL_MAX_ROWS];
 	bool home = strcmp(shot_controls_fit, "game") != 0;
 	bool game = strcmp(shot_controls_fit, "home") != 0;
@@ -1856,11 +1863,16 @@ static void controls_fit_report(app *a)
 			/* measured as drawn, the buttons as glyphs */
 			ctl_glyph_rows(rows, n, keys);
 
-			snprintf(head, sizeof head, "Controls: %s", ctl_page_name((ctl_page)p));
-			snprintf(count, sizeof count, "%d / %d", p + 1, CTL_PAGES);
 			snprintf(where, sizeof where, "%s, the home's %s", pd->name,
 			         ctl_page_name((ctl_page)p));
-			bad += controls_fit_one(a, where, head, count, rows, n);
+			/* the page's name, whole between the L1 and R1 of the tab row
+			 * (ds_tabs_draw: glyphs of 40, 12 clear of them) */
+			if (ui_text_width(ui_font(UI_F_LABEL), ctl_page_name((ctl_page)p)) >
+			    menu_std_width(a) - ui_button_width("L1", 40) - ui_button_width("R1", 40) - 24) {
+				fprintf(stderr, "CONTROLS-FIT: %s: its name is wider than the tab row\n", where);
+				bad++;
+			}
+			bad += controls_fit_one(a, where, ctl_page_name((ctl_page)p), NULL, rows, n);
 			pages++;
 		}
 		for (i = 0; game && i < all.count; i++) {
@@ -2647,7 +2659,7 @@ static void shot_compose_once(app *a)
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);
 	if (shot_gamemenu && a->sys.count > 0 && !shot_look_over_game(a)) shot_draw_gamemenu(a);
-	else if (g_shot_p2 && a->sys.count > 0) shot_draw_player2(a);
+	else if (g_shot_p2 && a->sys.count > 0 && shot_quick < 0) shot_draw_player2(a);
 	else if (g_shot_link && a->sys.count > 0) shot_draw_link(a);
 	if (shot_gamecontrols >= 0 && a->sys.count > 0) shot_draw_gamecontrols(a);
 	if (shot_controls_fit) controls_fit_report(a);
@@ -2778,25 +2790,14 @@ static void shot_compose_once(app *a)
 	}
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
-		menu_row rows[CTL_MAX_ROWS];
-		char head[80], count[16];
-		ctl_page p = (ctl_page)(shot_controls % CTL_PAGES);
+		ds_tabs tabs = controls_tabs(shot_controls % CTL_PAGES);
 		float k = 1.0f;
-		int n;
-
-		char keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
 
 		ctl_set_chords(&plat_profile()->chords);
-		n = ctl_rows(p, rows);
-		ctl_glyph_rows(rows, n, keys);
-
-		snprintf(head, sizeof head, T(S_CONTROLS_HEADING), ctl_page_name(p));
-		snprintf(count, sizeof count, "%d / %d", (int)p + 1, CTL_PAGES);
 		/* --swap's page, arriving over the menu that gave way to it */
 		if (shot_press == SHOT_SWAP && shot_lv) panel_frame(a, shot_lv, &k);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw_caption(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS, NULL, false,
-		                  0, count);
+		controls_draw(a, &tabs);
 	}
 	/* MENU > System > Sticks: the calibration over the shelf */
 	if (shot_stickcal >= 0 && !shot_gamemenu) {
@@ -3878,14 +3879,14 @@ static void shot_flip_theme(app *a)
 	g_loads_held = true;
 	shot_compose(a);
 	g_loads_held = false;
-	/* The games in view: the cursor's and CF_HALF_WINDOW either side,
+	/* The games in view: the cursor's and the row's seats either side,
 	 * wrapping as prime_around does. Every one was read before the turn, by
 	 * prime_window at the start and the frame drawn then, so an empty one is
 	 * one the turn emptied. */
 	if (a->screen != SCREEN_GAMES || shot_np >= 0 || v->list.count <= 0 ||
 	    is_mp4(&a->sys.systems[a->sys_cursor]))
 		return;
-	for (k = -CF_HALF_WINDOW; k <= CF_HALF_WINDOW; k++) {
+	for (k = -games_half(v->video); k <= games_half(v->video); k++) {
 		n = v->list.count;
 		i = n >= 2 ? ((v->cursor + k) % n + n) % n : 0;
 		if (!v->tex[i]) {

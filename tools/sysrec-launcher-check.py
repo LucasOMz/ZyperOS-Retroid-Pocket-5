@@ -25,6 +25,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import deskwalk as dw  # noqa: E402
 spec = importlib.util.spec_from_file_location('menukeys_check', ROOT / 'tools/menukeys-check.py')
 mk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mk)
@@ -162,6 +164,22 @@ def main():
         check(said('zyrec: 320x240') == 2 and len(files('png')) == 1, 'and no third begins, nor is there a screenshot')
         chord(0.05)
         check(len(until(lambda: files('png'), lambda f: len(f) == 2, 8.0)) == 2, 'with none running, a press is a screenshot again')
+        # Quick Settings' tile, with no hold. The sheet has left the screen
+        # before the capture starts: the home has the keys by then
+        w = dw.Walk(sock, p, logfile)
+        dw.until(lambda: w.at('systems'))
+        ok = w.step('select', dw.SHEET)
+        dw.sheet_tiles(w, 'Record Screen')
+        check(ok and w.state().get('focus') == 'Record Screen', "Quick Settings: the cursor on Record Screen")
+        ask(sock, 'tap a 40')
+        check(until(lambda: said('zyrec: 320x240'), lambda n: n == 3, 10.0) == 3 and w.at('systems'),
+              'A: the sheet has gone, and a recording runs')
+        time.sleep(1.0)
+        ok = w.step('select', dw.SHEET)
+        dw.sheet_tiles(w, 'Record Screen')
+        ask(sock, 'tap a 40')
+        check(ok and len(until(lambda: files('mp4'), lambda f: len(f) == 3, 10.0)) == 3 and w.at(dw.SHEET),
+              'A again ends it, saved, and the sheet stays')
         ask(sock, 'quit')
         try:
             p.wait(10)
