@@ -251,6 +251,18 @@ static void page_put(const grid *g, const quick_item *items, int from, int to, i
 	rows_put(g, lng, nl, g->n_wide, hs, pg, &row, &y, out);
 }
 
+/* Every page fits with the pair of heights `size`. Asked of each page: one of
+ * many small rows wants the wide ones tall and one of many wide rows the small
+ * ones, so what one page fits with at its tallest is not what the others do */
+static bool pages_fit(const grid *g, const quick_item *items, const int *breaks, int pages, int size)
+{
+	for (int k = 0, from = 0; k < pages; from = breaks[k++]) {
+		page p = page_of(g, items, from, breaks[k]);
+		if (page_height(g, &p, size) > g->view_h) return false;
+	}
+	return true;
+}
+
 /* Lay `items` out; the pages, 0 if it cannot be done */
 static int lay(const grid *g, const quick_item *items, int n, quick_plan *out)
 {
@@ -258,11 +270,7 @@ static int lay(const grid *g, const quick_item *items, int n, quick_plan *out)
 	int pages = split_pages(g, items, n, breaks, &uneven);
 	if (!pages) return 0;
 	int size = 0, used = 0;
-	for (int k = 0, from = 0; k < pages; from = breaks[k++]) {
-		page p = page_of(g, items, from, breaks[k]);
-		int s = page_size(g, &p);
-		if (s > size) size = s;
-	}
+	while (size < SIZE_LEAST && !pages_fit(g, items, breaks, pages, size)) size++;
 	for (int k = 0, from = 0; k < pages; from = breaks[k++]) {
 		page p = page_of(g, items, from, breaks[k]);
 		int h = page_height(g, &p, size);

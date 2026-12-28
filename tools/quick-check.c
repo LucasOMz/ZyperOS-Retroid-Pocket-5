@@ -29,8 +29,10 @@ static void ck(int ok, const char *what)
 }
 
 /* The canvases there are (src/canvasfit.h): 4:3, the square one, 16:9 at
- * the least height and a larger 16:9 */
-static const int CANVAS[][2] = { { 1024, 768 }, { 1056, 1056 }, { 1368, 768 }, { 1624, 912 } };
+ * the least height and a larger 16:9, and 4:3 on the larger glass of the
+ * Brick Pro, the R36H Pro Max and the R36 Ultra X */
+static const int CANVAS[][2] = { { 1024, 768 }, { 1056, 1056 }, { 1368, 768 }, { 1624, 912 }, { 1184, 888 },
+                                  { 1256, 944 }, { 1344, 1008 } };
 #define CANVASES (int)(sizeof CANVAS / sizeof CANVAS[0])
 
 #define SHORT_W 150   /* "Rumble": fits a small tile on every canvas */
