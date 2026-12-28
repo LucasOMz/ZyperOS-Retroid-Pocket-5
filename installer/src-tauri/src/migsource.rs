@@ -100,6 +100,9 @@ fn plain(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\0']) && !(cfg!(windows) && name.contains(['\\', ':']))
 }
 
+/// Why a file was left out that can be read: its name (plain)
+pub const NO_NAME: &str = "no file on this computer can have its name";
+
 /// Why a folder found a moment ago gave nothing: the card or the drive was taken out
 pub const GONE: &str = "it is not there anymore";
 
@@ -265,7 +268,7 @@ impl Reader {
             .filter(|e| {
                 let ok = plain(&e.name);
                 if !ok {
-                    unread(&within(dir, &e.name), "no file on this computer can have its name");
+                    unread(&within(dir, &e.name), NO_NAME);
                 }
                 ok
             })

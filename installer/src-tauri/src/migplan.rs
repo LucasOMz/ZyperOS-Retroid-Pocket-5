@@ -139,7 +139,7 @@ const SAME_NAMES: &str = "The same names are already there";
 /// (the page knows it too: with it and nothing that comes over, it says the card could not be read and not that it is
 /// empty, which would have the person erase it: migration.js, readSource)
 const UNREAD: &str = "Folders and files that could not be read";
-const LINKS: &str = "Links to other files, left out of the backup";
+const LEFT: &str = "Links, and names this computer cannot have, left out of the backup";
 
 /// A system's folder with no game in it: Knulli and Batocera make one for every system they have, with a note
 /// in it. Only its own list is read, none of its folders'
@@ -601,7 +601,7 @@ pub fn plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
     });
     let skip = |path: String, reason: &str| Skip { path, reason: reason.into(), files: 0, to: None };
     plan.skipped.splice(0..0, missed.into_iter().map(|u| skip(u.path, UNREAD)));
-    plan.skipped.extend(crate::migbackup::links_of(r).into_iter().map(|l| Skip { files: 1, ..skip(l, LINKS) }));
+    plan.skipped.extend(crate::migbackup::left_out_of(r).into_iter().map(|l| Skip { files: 1, ..skip(l, LEFT) }));
     plan
 }
 

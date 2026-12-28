@@ -14,13 +14,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::migsource::{dated, noting, unread, Entry, Reader, Source, GONE};
+use crate::migsource::{dated, noting, unread, Entry, Reader, Source, Unread, GONE, NO_NAME};
 
 /// The note a backup folder holds: a line saying what it is, then the card's
-/// links, one a line (LINK), which are not in the backup
+/// links and the files no file here can be named as, one a line (LEFT),
+/// which are not in the backup
 pub const NOTE: &str = ".zyperos-card-backup";
-const LINK: &str = "link: ";
-/// The most bytes of a note read: some ten thousand links. A larger file under its name is not a note
+const LEFT: &str = "left out: ";
+/// The most bytes of a note read: some ten thousand lines. A larger file under its name is not a note
 const NOTE_MOST: u64 = 1 << 20;
 
 #[derive(Serialize, Clone, Debug)]
@@ -30,9 +31,13 @@ pub struct Backup {
     pub bytes: u64,
 }
 
-/// The links a backup's note names, by their paths on the card; none for a
+fn left_in(note: &str) -> Vec<String> {
+    note.lines().filter_map(|l| l.strip_prefix(LEFT)).map(str::to_string).collect()
+}
+
+/// What a backup's note says was left out, by its path on the card; none for a
 /// source that is no backup, or a backup from before they were named
-pub fn links_of(r: &Reader) -> Vec<String> {
+pub fn left_out_of(r: &Reader) -> Vec<String> {
     if !r.entries("").unwrap_or_default().iter().any(|(e, link)| e.name == NOTE && !e.dir && !link && e.bytes <= NOTE_MOST) {
         return Vec::new();
     }
@@ -40,7 +45,7 @@ pub fn links_of(r: &Reader) -> Vec<String> {
         log_line!("the backup's note: {e}");
         Vec::new()
     });
-    String::from_utf8_lossy(&note).lines().filter_map(|l| l.strip_prefix(LINK)).map(str::to_string).collect()
+    left_in(&String::from_utf8_lossy(&note))
 }
 
 /// Every file in the source, from its top, by its path: folders to 32
@@ -73,6 +78,16 @@ fn all_files(r: &Reader) -> (Vec<(String, Entry)>, Vec<String>) {
     out.sort_by(|a, b| a.0.cmp(&b.0));
     links.sort();
     (out, links)
+}
+
+/// What a backup leaves out and lists: the links, and each file or folder whose name nothing here can have (on
+/// Windows a paired controller's folder, named by its address with colons in it, is one). The rest of what was
+/// missed stops it
+fn to_leave(mut links: Vec<String>, missed: Vec<Unread>) -> (Vec<String>, Vec<Unread>) {
+    let (names, missed): (Vec<_>, Vec<_>) = missed.into_iter().partition(|m| m.why == NO_NAME);
+    links.extend(names.into_iter().map(|m| m.path));
+    links.sort();
+    (links, missed)
 }
 
 /// The free bytes there would be in folder `dir`, whether it's there yet or
@@ -182,6 +197,7 @@ pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(
     }
     let r = Reader::open(src)?;
     let ((files, links), missed) = noting(|| all_files(&r));
+    let (left, missed) = to_leave(links, missed);
     if card_gone(src) {
         return Err(CARD_GONE.into());
     }
@@ -209,11 +225,11 @@ pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(
         .expect("a free name");
     std::fs::create_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
     let mut note = String::from("A card's files, copied by the ZyperOS Installer's Migration Assistant.\n");
-    for l in &links {
-        note.push_str(&format!("{LINK}{}\n", l.replace(['\n', '\r'], " ")));
+    for l in &left {
+        note.push_str(&format!("{LEFT}{}\n", l.replace(['\n', '\r'], " ")));
     }
-    if !links.is_empty() {
-        log_line!("backup: {} links left out, named in {NOTE}; the first is {}", links.len(), links[0]);
+    if !left.is_empty() {
+        log_line!("backup: {} links and names left out, listed in {NOTE}; the first is {}", left.len(), left[0]);
     }
     std::fs::write(dest.join(NOTE), note)
         .map_err(|e| format!("{}: {e}", dest.display()))?;
@@ -392,6 +408,15 @@ mod tests {
         std::fs::remove_dir_all(&base).unwrap();
     }
 
+    /// A name nothing here can have is left out and listed; a folder that can't be read still stops the backup
+    #[test]
+    fn a_name_not_allowed_stops_no_backup() {
+        let m = |path: &str, why: &str| Unread { path: path.into(), why: why.into() };
+        let (left, missed) = to_leave(vec!["b".into()], vec![m(".cache/bluetooth/AA:BB", NO_NAME), m("saves", "Permission denied")]);
+        assert_eq!(left, [".cache/bluetooth/AA:BB", "b"]);
+        assert_eq!(missed, [m("saves", "Permission denied")]);
+    }
+
     /// Links, as ROCKNIX's .config has: to a file, a folder and nothing here.
     /// The rest is backed up, and a migration from it names them
     #[cfg(unix)]
@@ -412,7 +437,7 @@ mod tests {
         assert_eq!(b.files, 3);
         let r = Reader::open(&Source::Folder { path: b.path }).unwrap();
         let links = [".config/b.cfg", ".config/kickstarts", ".config/locale"];
-        assert_eq!(links_of(&r), links);
+        assert_eq!(left_out_of(&r), links);
         let p = crate::migplan::plan(&r, None, "roms");
         for l in links {
             assert!(p.skipped.iter().any(|s| s.path == l), "{l}: {:?}", p.skipped);

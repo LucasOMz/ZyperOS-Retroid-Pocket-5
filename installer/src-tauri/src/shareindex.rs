@@ -290,7 +290,8 @@ fn unchanged(share: &Mutex<Share>, dir: &Path, rel: &str) -> io::Result<Option<V
     let mut out = Vec::with_capacity(k.e.len());
     for (name, what, bytes, modified) in k.e {
         if what == FILE && live(rel, &name) {
-            let m = std::fs::symlink_metadata(dir.join(&name))?;
+            // (one that can't be looked at says nothing of its folder, which is read anew)
+            let Ok(m) = std::fs::symlink_metadata(dir.join(&name)) else { return Ok(None) };
             out.push(named(name, &m));
         } else {
             out.push((Entry { name, dir: what == DIR, bytes, modified }, what == LINK));
