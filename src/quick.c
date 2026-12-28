@@ -22,6 +22,7 @@
 #include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "quick_draw.h"
 #include "sheetdoor.h"
+#include "shelf_draw.h"   /* shot_phase */
 #include "ui.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
@@ -143,16 +144,24 @@ static int listed_w(app *a, const quick_tile *t)
 		if ((w = quick_word_w(T(S_MENU_ON_TITLE))) > most) most = w;
 		if ((w = quick_word_w(T(S_MENU_OFF_TITLE))) > most) most = w;
 	}
+	/* a line that slides has a wide place, and none wider than that */
+	if (t->slides_w) {
+		const int room = quick_wide_say(canvas_w);
+
+		if ((w = t->slides_w(a)) > room) w = room;
+		if (w > most) most = w;
+	}
 	return most;
 }
 
 /* A line that the tile's lists do not hold, as it is now: its width, 0 for
  * none, for a listed one and for a name of a network or a headset, which
- * is no word (it is cut to its room, as a game's name is) */
+ * is no word (it slides in its room, as a game's name does) */
 static int unlisted_w(app *a, const quick_tile *t, const quick_state *st)
 {
 	const int w = st->line && !st->line_private ? quick_word_w(st->line) : 0;
 
+	if (t->slides_w && w <= t->slides_w(a)) return 0;
 	return w > listed_w(a, t) ? w : 0;
 }
 
@@ -641,6 +650,30 @@ static int place_of(const char *w)
 	return -1;
 }
 
+/* How many frames the sheet at rest is drawn in over eight seconds with the
+ * cursor where it is, by the loop's own rule: a line that slides, or another
+ * picture. `rest` of them come in the first second, before anything slides. */
+static void paced_say(void)
+{
+	const int was = shot_phase;
+	unsigned key = 0;
+	int ms, frames = 0, rest = 0;
+
+	for (ms = 0; ms < 8000; ms += 16) {
+		unsigned k;
+
+		shot_phase = ms;
+		k = quick_draw_picture(&V, 0);
+		if (ms && (k != key || quick_draw_slides(&V))) {
+			frames++;
+			rest += ms < 1000;
+		}
+		key = k;
+	}
+	shot_phase = was;
+	fprintf(stderr, "quick-pace: on %s frames=%d rest=%d\n", quick_id_word(V.plan.at[V.cur].id), frames, rest);
+}
+
 static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a), int down)
 {
 	unsigned now = anim_now();
@@ -665,6 +698,12 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 		cursor_to(to, now);
 		now += (unsigned)(DS_MS_QUICK * g_made->way / 100);
 	}
+	if (g_made && g_made->on) {
+		if ((at = place_of(g_made->on)) < 0) return false;
+		V.cur = at;
+		fill_snap();
+		tween_snap(&V.turn, (float)V.plan.at[at].page);
+	}
 	states_now(a, where);
 	g_look = theme_index();
 	if (!quick_draw_open(&V, under ? under : sheet_under)) return false;
@@ -673,6 +712,7 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 	(void)quick_draw_ready(&V, 0, QUICK_MAKE_ALL);
 	quick_draw_frame(&V, now);
 	quick_draw_close();
+	if (g_made && g_made->paced) paced_say();
 	return true;
 }
 
@@ -790,6 +830,7 @@ bool quick_open(app *a, quick_where where)
 	ram_idle_set(false);
 	V.dip_at = 0;
 	V.down = 0.0f;
+	mq_reset(MQ_QUICK);
 	/* The opening press is spent. The queue is read, not thrown away: POWER
 	 * or a quit that came meanwhile must still act. */
 	memset(&a->in, 0, sizeof a->in);
@@ -837,6 +878,7 @@ bool quick_open(app *a, quick_where where)
 					break;
 				}
 				g_fresh = true;
+				mq_reset(MQ_QUICK);
 				now = last = has_at = anim_now();
 			}
 			if (go == GO_UP) {
@@ -885,7 +927,7 @@ bool quick_open(app *a, quick_where where)
 		 * (src/pace.h): a sheet left open costs what an open menu does */
 		moving = up_at || V.down < 1.0f || !ready || owed || levels_moving() || tween_moving(&V.turn, now) ||
 		         tween_moving(&V.fx, now) || tween_moving(&V.fy, now) || tween_moving(&V.fw, now) ||
-		         tween_moving(&V.fh, now);
+		         tween_moving(&V.fh, now) || quick_draw_slides(&V);
 		/* what the next pass makes is in no frame yet: one more follows it */
 		owed = !ready;
 		key = quick_draw_picture(&V, now);

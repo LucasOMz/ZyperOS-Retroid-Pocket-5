@@ -62,6 +62,11 @@ static grid grid_of(int canvas_w, int canvas_h)
 	return g;
 }
 
+int quick_wide_say(int canvas_w)
+{
+	return grid_of(canvas_w, 0).wide_w - QUICK_WIDE_PAD;
+}
+
 /* Column `i` of `n` in the row: the columns share the width to the unit */
 static int col_x(const grid *g, int i, int n)
 {

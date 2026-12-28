@@ -25,7 +25,9 @@
  *   word does not fit so takes a wide place at the page's end: there the
  *   name stands beside the mark, on two lines if one is too short, with
  *   the state's word under it; and where even that is too narrow it is
- *   drawn as the small tile is, on the place's whole width. Nothing a
+ *   drawn as the small tile is, on the place's whole width. A name (a
+ *   network, a song) and a line of two things have no such place: they
+ *   slide while the cursor is on their tile (src/quick_draw.c). Nothing a
  *   player reads is under QUICK_TEXT.
  * - Nothing appears for a part the handheld lacks: the caller gives only
  *   the tiles that exist now, and the others close up. */
@@ -125,6 +127,10 @@ typedef struct {
  * the rules (a tile that fits no page, a name too long for any place: the
  * check's red row); the plan is then the nearest there is. */
 bool quick_layout(int canvas_w, int canvas_h, const quick_item *items, int n, quick_plan *out);
+
+/* The room a state's line has at the least in a wide place, on a canvas
+ * `canvas_w` wide */
+int quick_wide_say(int canvas_w);
 
 /* The cursor's next tile from `from` (an index of plan->at) on a d-pad step
  * (dx, dy of -1, 0, 1), within its page; -1 at an edge (left and right at

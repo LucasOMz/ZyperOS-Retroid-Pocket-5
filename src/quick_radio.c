@@ -648,7 +648,7 @@ static void share_state(app *a, quick_where where, quick_state *out)
 
 	(void)a; (void)where;
 	out->phase = tv || screenshare_running() ? QUICK_ON : QUICK_OFF;
-	/* A TV's name is no word of the tile's: cut to its room, and never in a
+	/* A TV's name is no word of the tile's: it slides in its room, and is never in a
 	 * recording's or a share's picture */
 	if (tv) quick_line_who(out, tv);
 	else out->line = screenshare_row_value();

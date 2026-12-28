@@ -9430,7 +9430,8 @@ for the program, the images' parts), `check-menus` (the row), and
   2026-11-07)*: a narrow place gets a short form of its own that still says
   the thing, in every language (*Transferir USB* on the empty home's card
   and in MENU). A UI string that slides in a marquee is cut too, only
-  slowly: a marquee is for names, which are data.
+  slowly: a marquee is for names, which are data (and for the one line of a
+  Quick Settings tile that says two things, 11.99).
 - A menu row is sized with a row's height of air between its label and its
   value, and may close it to half before anything is cut: the Pixel 2's
   fonts measure a little wider than the host's ("auto (alto-falante)", 3
@@ -17544,8 +17545,18 @@ does not fit so (Auto Off in Portuguese, Never in Vietnamese) takes a wide
 place at its page's end: the name beside the mark, on two lines where one
 is too short, the state's word under it. A place is made for the longest
 word the tile's state can say, so a tile does not move when its state
-changes. A network's or a headset's name is no word: it is cut to its room,
-as a game's name is. No text is under **meta**.
+changes. No text is under **meta**.
+
+**A long line slides** *(my wish, 2026-12-28)*. A name (a network's, a
+headset's, a TV's, a song's and its artist's) is no word and may be longer than
+its tile, and so may a line that says two things at once (Player 2's "Phone ·
+Connected"). With the cursor on the tile it slides as every long name does:
+still for **slide-hold**, on at 70 units a second, still for **slide-end**, and
+back, its ends faded (`ui_text_marquee`). On every other tile it is cut with
+its ellipsis. It begins again each time the cursor comes to the tile, and when
+the words change. A line of two things has a wide place, so it slides only
+where that is still too narrow. The other words of a state and a tile's name
+have a place that holds them, and never slide.
 
 **What has a tile.** Only what works now on this handheld: no tile for a part
 that is not there (no Wi-Fi tile until the adapter is in, no Rumble without
@@ -17576,8 +17587,8 @@ long reason is the page's. Where the sign-in has ended there is no switch,
 and A opens the page, which signs in again. **X** is that page.
 
 **Player 2** stands last, only over a paused game whose menu has that row, with
-the row's line, a phone's short: Waiting or Connected. **A** opens the row's page over the game: B there is the sheet
-again, and X is Quit, as from the menu.
+the row's own line, "Phone · Connected" among them. **A** opens the row's page
+over the game: B there is the sheet again, and X is Quit, as from the menu.
 
 **Share Games** (11.101) stands after File Transfer: both move files. It is
 there where its page can do something: with a radio or a network, and with no
@@ -17626,7 +17637,8 @@ screen shows its card and not the name.
 **Speed.** What stands still is made before the frame it is first in (the
 sheet's ground with its top line, each page, the tile under the cursor, the
 levels' steps) and a frame is copies of those, the cursor's fill, a busy
-mark's step and the dots; a frame comes only when the picture changed.
+mark's step, a sliding line and the dots; a frame comes only when the picture
+changed. A line that rests at either end of its slide draws none.
 Once SELECT is the sheet's door, the still home makes the first frame's
 pictures ahead.
 
@@ -17634,7 +17646,9 @@ pictures ahead.
 short and long names and words (no hole, no cut name or word, no tile off
 its page, the cursor reaches every tile); then the launcher lays the real
 tiles out in each of the ten languages on every handheld
-(`--quick-fit`), and no name and no state's word is cut.
+(`--quick-fit`), and no name and no state's word is cut. `check-quick-slide`: a
+long line slides under the cursor and nowhere else, and no frame is drawn while
+nothing slides.
 
 ### 11.100 Save states of a port
 

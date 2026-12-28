@@ -137,7 +137,7 @@ typedef struct quick_tile {
 	/* The mark: a sprite of design/pixel/marks without its step ("wifi",
 	 * "sun", "night", "lights") */
 	const char *mark;
-	/* The words its state's line can be, as string ids ending with
+	/* The words its state's line can be, whole in every language, as string ids ending with
 	 * S_COUNT: its place is made for the longest of them, so the tile
 	 * stands where it is when its state changes. NULL: the line is
 	 * measured as it is now. A name (`line_private`) is never listed. */
@@ -145,6 +145,11 @@ typedef struct quick_tile {
 	/* ...and where they are made and not strings (Auto Off's times): the
 	 * longest of them in units, measured with quick_word_w. NULL none. */
 	int (*says_w)(app *a);
+	/* A line of its state that says two things at once ("Phone ·
+	 * Connected"), at its longest, in units. Its tile has a wide place for
+	 * it, and where that is still too narrow the line slides while the
+	 * cursor is on the tile, as a name does. NULL none. */
+	int (*slides_w)(app *a);
 	bool hidden_first;   /* not on a new card: Edit shows it */
 
 	/* Whether this handheld has it NOW, where the sheet is open: the part
@@ -245,6 +250,8 @@ typedef struct {
 	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
 	const char *from, *to;  /* the cursor on its way from one tile of the page to another, by quick_id_word; NULL at rest */
+	const char *on;         /* the cursor at rest on this tile, on whatever page it is; NULL as above */
+	bool paced;             /* and say on stderr how often the sheet is drawn while it stands (tools/quick-slide-check.py) */
 	int  way;               /* ...and how far on it, in hundredths of its time */
 } quick_made;
 /* --quick N: the sheet at rest on its page N (the last one for a larger N),

@@ -492,11 +492,22 @@ static void player2_state(app *a, quick_where where, quick_state *out)
 	(void)a;
 	(void)where;
 	out->phase = who == P2_CHOICE_OFF ? QUICK_OFF : QUICK_ON;
-	/* The row's words, but for the phone's, which are too long for a tile
-	 * with "Phone" before them */
-	if (who == P2_CHOICE_PHONE && (st == P2_WAITING || st == P2_CONNECTED))
-		out->line = T(st == P2_CONNECTED ? S_PLAYER2_CONNECTED : S_PLAYER2_WAITING);
-	else out->line = gm_player2_value(who, st, p2_row_link());
+	out->line = gm_player2_value(who, st, p2_row_link());
+}
+
+/* The longest that the row says of a friend's phone or of the cable, with
+ * the state after it */
+static int player2_slides(app *a)
+{
+	static const p2_link LINK[] = { P2_NETWORK, P2_CABLE };
+	static const p2_state STATE[] = { P2_WAITING, P2_CONNECTED };
+	int l, s, w, most = 0;
+
+	(void)a;
+	for (l = 0; l < 2; l++)
+		for (s = 0; s < 2; s++)
+			if ((w = quick_word_w(gm_player2_value(P2_CHOICE_PHONE, STATE[s], LINK[l]))) > most) most = w;
+	return most;
 }
 
 /* The row's page over the game. X on it is Quit, as from the menu's row; left
@@ -513,7 +524,7 @@ static quick_result player2_press(app *a, quick_where where)
 
 const quick_tile quick_tile_player2 = {
 	.id = QUICK_PLAYER2, .kind = QUICK_KIND_ACTION, .name = S_PLAYER2_ROW, .mark = "pad",
-	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_PLAYER2_SAME, S_PLAYER2_USB, S_PLAYER2_WAITING,
-	                          S_PLAYER2_CONNECTED, S_COUNT },
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_PLAYER2_SAME, S_PLAYER2_USB, S_COUNT },
+	.slides_w = player2_slides,
 	.has = player2_has, .state = player2_state, .press = player2_press,
 };
