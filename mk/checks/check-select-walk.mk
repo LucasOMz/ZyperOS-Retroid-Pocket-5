@@ -9,4 +9,6 @@ CHECKS += check-select-walk
 #| tile; with music and no games it has. On the home's sheet Right held on Brightness opens the boost,
 #| and Night Mode By Hours, turned off, is By Hours again as it is turned on, a start between. Over a paused game X on a tile opens no page, and Auto Off
 #| changed there is told to the game.
+#| And Y in a game's details, on a system's shelf, Favorites, Recents and All Games, marks the game a
+#| favorite and takes the mark off, as A on the Favorite row does.
 #| Sync's pairing pages, where SELECT does nothing, are `check-buttonrule`'s

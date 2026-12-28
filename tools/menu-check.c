@@ -2895,7 +2895,19 @@ static void info_rows(void)
 		fn = gi_rows(fr, &fg, true);
 		for (j = 0; j < fn; j++) if (!strcmp(fr[j].label, "Favorite")) at = j;
 		ck(fn == INFO_FULL && at >= 0 && fr[at].live && !strcmp(val(&fr[at]), "On"),
-		   "a game that can be a favorite has the Favorite row, live, On and no button of its own");
+		   "a game that can be a favorite has the Favorite row, live and On");
+		{
+			menu_row ft[GI_MAX + GI_FOOT];
+			int all;
+
+			gi_rows(ft, &fg, true);
+			all = gi_foot(ft, fn, &fg);
+			ck(all == fn + GI_FOOT && !ft[fn].label && ROW_IS_NOTE(ft[fn + 1]) && !ft[fn].live && !ft[fn + 1].live &&
+			   !strcmp(legend_text(ft[fn + 1].label), "Y: Favorite"),
+			   "and its foot names Y with the row's word, under a rule, nothing to stop on");
+			fg.can_favorite = false;
+			ck(gi_foot(ft, fn, &fg) == fn, "no foot where there is no Favorite row");
+		}
 	}
 	ck(!strcmp(rows[0].label, "Synopsis"), "what the game IS leads");
 	ck(rows[0].live, "and opens, because the prose does not fit on a row");
