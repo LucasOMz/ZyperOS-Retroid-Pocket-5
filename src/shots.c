@@ -510,6 +510,7 @@ int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
+int shot_tour_short = -1;    /* --tour-short MS: Record a Game let go too soon, MS ago */
 int shot_tour_other = -1;    /* 1 the stick's press, 0 SELECT held */
 int shot_tour_demo = -1;
 bool shot_tour_music;
@@ -4129,6 +4130,7 @@ static void shot_tour_draw(app *a)
 		if (shot_tour_wrong >= 0)
 			tour_pose_wrong(&t, (tour_key)shot_tour_wrong, now, shot_tour_wrong_ms);
 		if (shot_tour_held >= 0) tour_pose_held(&t, now, shot_tour_held);
+		if (shot_tour_short >= 0) tour_pose_short(&t, now, shot_tour_short);
 		tour_set_demos(&t, (1u << SAVER_SHOWS) - 1);
 		if (shot_tour_demo >= 0 && t.step == TOUR_SAVER) {
 			tour_pose_demo(&t, now, shot_tour_demo);

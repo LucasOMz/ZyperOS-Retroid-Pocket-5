@@ -48,6 +48,9 @@ audio.mono_right
 # bgm: no shot draws it yet
 bgm.now_playing
 
+# boardtest: no shot draws it yet
+boardtest.lines.one  # a plural's one form: the stand-in test's script has 11 lines
+
 # books: no shot draws it yet
 books.finished
 

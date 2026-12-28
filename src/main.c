@@ -9710,6 +9710,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--tour-music")) shot_tour_music = true;
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--tour-short") && i + 1 < argc) shot_tour_short = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
 		/* --port-waiting: with --gamemenu N port, the menu over a program
 		 * still starting (Keep Waiting) */
@@ -9769,6 +9770,12 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--album")) {
 			shot_album = "library";
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_album = argv[++i];
+		}
+		else if (!strcmp(argv[i], "--album-day") && i + 1 < argc) {
+			if (sscanf(argv[++i], "%4d-%2d-%2d", &shot_album_day[0], &shot_album_day[1], &shot_album_day[2]) != 3) {
+				fprintf(stderr, "--album-day: %s is no day\n", argv[i]);
+				return 2;
+			}
 		}
 		/* --search QUERY [CURSOR]: what Search Games finds, as its page */
 		else if (!strcmp(argv[i], "--search") && i + 1 < argc) {

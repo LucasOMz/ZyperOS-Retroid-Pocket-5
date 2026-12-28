@@ -663,6 +663,8 @@ void tour_pose_demo(tour *t, uint32_t now, int ms);
 /* And the player's first half `ms` ago: Leave a Game's MENU pressed (its
  * check on, the menu open), Unlock the Screen's SELECT and START held. */
 void tour_pose_held(tour *t, uint32_t now, int ms);
+/* And Record a Game's buttons let go too soon, `ms` ago. */
+void tour_pose_short(tour *t, uint32_t now, int ms);
 /* And Settings landed by another button than MENU: SELECT held, or, `stick`,
  * the stick's press it offers (SELECT where the handheld has no stick). */
 void tour_pose_other(tour *t, bool stick);

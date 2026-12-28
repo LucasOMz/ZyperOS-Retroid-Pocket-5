@@ -611,9 +611,10 @@ EXTRA = {
     # Take a Screenshot: the saved picture's pop-up on the stage; L1 alone
     "tour-shot": ("demo", "PS1", ["--tour", "shot", "2400"]),
     "tour-shot-wrong": ("demo", "PS1", ["--tour", "shot", "3000", "--tour-wrong", "l1", "420"]),
-    # Record a Game: the recording's pill with its words on the stage; let go
-    # too soon is its own answer, which tour-check reads
+    # Record a Game: the recording's pill with its words on the stage; and the
+    # buttons let go too soon
     "tour-record": ("demo", "PS1", ["--tour", "record", "2800"]),
+    "tour-record-short": ("demo", "PS1", ["--tour", "record", "3000", "--tour-short", "420"]),
     # Lock the Screen: the lock's panel on the dark stage; L2 alone (hold
     # MENU too) and MENU alone (how the chord goes)
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),
@@ -2019,11 +2020,14 @@ SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
 # Album (src/album_screen.h, DESIGN.md 11.68): the card's pictures on a page
 # of their own. The screenshots above, and more of them taken today, the day
 # before and in the days before that, so the Library has its headings (their
-# days are counted back from the day the shots are made), and two files of
+# days are counted back from _ALBUM_DAY, a Sunday, which the launcher is told
+# with --album-day: from today, the one named weekday changed each midnight),
+# and two files of
 # the player's own in Pictures/. The Library at its top and scrolled to its
 # end, the Albums, a game's album, Recently Deleted with a picture and with
 # none, and an album with none.
 import datetime as _dt
+_ALBUM_DAY = _dt.date(2026, 12, 27)
 _ALBUM = dict(_SHOTS)
 for (_folder, _game, _ago, _clock, _wh, _sky, _ground, _hue) in (
         ("SNES", "Super Metroid (USA)", 0, "21.40.05", (256, 224), (40, 30, 90), (110, 70, 50), (220, 80, 60)),
@@ -2039,7 +2043,7 @@ for (_folder, _game, _ago, _clock, _wh, _sky, _ground, _hue) in (
         ("PlayStation", "Metal Gear Solid (USA)", 3, "11.30.00", (320, 240), (80, 60, 90), (70, 60, 70), (120, 200, 210)),
         ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 12, "09.15.00", (240, 160),
          (100, 180, 120), (60, 110, 60), (240, 120, 60))):
-    _day = (_dt.date.today() - _dt.timedelta(days=_ago)).isoformat()
+    _day = (_ALBUM_DAY - _dt.timedelta(days=_ago)).isoformat()
     _ALBUM["Screenshots/%s/%s %s %s.png" % (_folder, _game, _day, _clock)] = scene_png(*_wh, _sky, _ground, _hue)
 # Super Metroid's own cover, small in its album's corner
 _ALBUM["Roms/SNES/.media/Super Metroid (USA).png"] = scene_png(300, 420, (120, 30, 40), (30, 20, 40), (250, 200, 60))
@@ -2126,7 +2130,7 @@ def rec_mp4(png, ms, w, h):
     return box(b"ftyp", b"isom", bytes(4)) + box(b"mdat", bytes(64)) + box(b"moov", mvhd, box(b"trak", tkhd), udta)
 
 
-_today, _before = _dt.date.today().isoformat(), (_dt.date.today() - _dt.timedelta(days=1)).isoformat()
+_today, _before = _ALBUM_DAY.isoformat(), (_ALBUM_DAY - _dt.timedelta(days=1)).isoformat()
 _ALBUM_VIDEOS = dict(_ALBUM)
 _ALBUM_VIDEOS["Screenshots/SNES/Super Metroid (USA) %s 21.39.02.mp4" % _today] = \
     rec_mp4(scene_png(256, 224, (30, 60, 40), (100, 60, 50), (240, 160, 60)), 34200, 299, 224)
@@ -3742,7 +3746,8 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             unread = [] if keep or measured else ["--shot-unread"]
             command = [str(binary), "--shot", str(target), *unread, "--theme", theme, "--lang", code,
                        "--screen", "systems", "--phase", "3200", *status,
-                       "--device", device, *[f.replace("{card}", str(card)) for f in flags]]
+                       "--device", device, *(["--album-day", _ALBUM_DAY.isoformat()] if "--album" in flags else []),
+                       *[f.replace("{card}", str(card)) for f in flags]]
             # errors=replace: a log line may end mid-character (a cut name)
             env = R.pm_env(R.env_for(card), name, tmp)
             if name in PM_STATES:

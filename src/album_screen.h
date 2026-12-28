@@ -43,6 +43,7 @@ void album_when_words(long when, char *out, size_t n);
  * viewer, viewer-bars-off, viewer-photo, viewer-broken, sheet,
  * sheet-deleted; the shot itself */
 extern const char *shot_album;
+extern int shot_album_day[3];     /* --album-day: year, month, day; 0 for today */
 void album_shot(app *a);
 
 #endif

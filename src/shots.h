@@ -174,6 +174,7 @@ extern int shot_tour_pick_ms;
 extern int shot_tour_pick;
 extern int shot_tour_other;  /* --tour-other stick|select: Settings landed by that button, not MENU */
 extern int shot_tour_demo;   /* --tour-demo MS: the screensaver step, the focused one shown MS ago */
+extern int shot_tour_short;  /* --tour-short MS: Record a Game let go too soon */
 extern int shot_tour_held;   /* --tour-held MS: Leave a Game's MENU, the unlock's hold */
 extern bool shot_tour_music;
 extern bool shot_tour_ids;   /* --tour-ids: each key in its own color (td_ids) */
