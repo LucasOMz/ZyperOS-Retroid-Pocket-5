@@ -24,7 +24,10 @@ CARD=${CARD:-/dev/mmcblk0}
 			echo "=== sound"
 			cat /proc/asound/cards /proc/asound/pcm
 			grep -H . /proc/asound/card0/pcm*p/sub0/status /proc/asound/card0/pcm*p/sub0/hw_params
-			amixer -c 0 contents 2>&1 | grep -A2 -E "WSA|Spkr|MultiMedia2'"
+			amixer -c 0 contents 2>&1 | grep -A2 -E "WSA_RX[01] Digital|Spkr|WSA_CODEC_DMA_RX_0.*MultiMedia2'"
+			for c in 'WSA RX0 MUX' 'WSA RX1 MUX' 'WSA_RX0 INP0' 'WSA_RX1 INP0'; do
+				amixer -c 0 cget "name=$c" 2>&1 | grep -E 'numid|: values'
+			done
 			echo "=== cable"
 			grep . /sys/class/usb_role/*/role /sys/class/udc/*/state /sys/kernel/config/usb_gadget/*/UDC /run/usbrole/*
 			cat /sys/class/power_supply/pm8150b-charger/uevent

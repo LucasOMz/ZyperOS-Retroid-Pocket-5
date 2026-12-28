@@ -8,7 +8,9 @@
  * speaker channels, a control each (lpass-wsa-macro.c: 0 to 124, 1 dB a step,
  * 84 at 0 dB, 0 the cut). Level 20 is 120, where ROCKNIX's start leaves them
  * for this handheld's speakers (its RetroidPocket.conf): with 84 at the top,
- * a unit's owner heard nothing at half (2026-12-28). Level 0's place is 48 dB
+ * a unit's owner heard nothing at half (2026-12-28), though its amplifiers
+ * were on: "PA Volume" read 8, what wsa881x.c writes as playback powers one
+ * up, whatever init.d/sound set. Level 0's place is 48 dB
  * under it, a window wider than the Pixel 2's 36 dB, so the lowest levels are
  * still quiet should the top be loud; not tuned by ear yet. The amplifiers'
  * own gain is the board's init.d/sound's. The headphones have no route yet,

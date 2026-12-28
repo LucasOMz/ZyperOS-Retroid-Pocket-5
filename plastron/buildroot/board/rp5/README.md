@@ -121,8 +121,12 @@ on a headset's cord, and the launcher's search took it for the handheld's key
 
 - VOL+ the handheld's own;
 - the volume's top where ROCKNIX leaves the same amplifiers, 36 dB up
-  (`src/device/rp5_levels.h`). Whether that was the silence is not known until
-  a unit plays it: `dmesg.txt` has the card's streams and controls;
+  (`src/device/rp5_levels.h`). The third card's `dmesg.txt` has the route
+  as set and "PA Volume" at 8, which `wsa881x.c` writes (0x41) as playback
+  powers an amplifier up, so the speakers were on and the level is what was
+  left to be wrong. Not heard on a unit yet;
+- the `curl` program, which the third card lacked: libcurl was built before
+  the config asked for it, so nothing the launcher downloads came;
 - ports: `board/zyperos/ports.config`, the 32-bit libraries (FLAVOR=lib32fd,
   `lib32_defconfig` with Freedreno), portkeys
   (`tools/pkdev_rp5.c`) and PortMaster's facts (`sd/rp5/portmaster.txt`). No
