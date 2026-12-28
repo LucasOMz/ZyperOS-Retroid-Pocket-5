@@ -150,7 +150,7 @@ async function readCapped(req) {
 // The code on the handheld's screen is the claim: whoever scans it within the
 // hour, once. 10 characters (about 50 bits) cannot be guessed; the logs'
 // names of networks and accounts are already masked on the handheld.
-export async function claimTicket(env, ticket, requestId, person) {
+export async function claimTicket(env, ticket, requestId, person, installer = false) {
   if (!TICKET.test(String(ticket || ""))) return false;
   const personId = person.id;
   const take = () => env.DB.prepare("UPDATE tickets SET request_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ? RETURNING key, size")
@@ -168,7 +168,7 @@ export async function claimTicket(env, ticket, requestId, person) {
     .bind(key, requestId, personId, row.size, now(), ...dayBinds(person, row.size)).run();
   if (!took.meta.changes) { await env.MEDIA.delete(key); await undo(); return false; }
   await env.MEDIA.delete(row.key);
-  await addEvent(env.DB, requestId, en("Logs came from the handheld"), personId);
+  await addEvent(env.DB, requestId, installer ? en("Logs came from the Installer") : en("Logs came from the handheld"), personId);
   return true;
 }
 

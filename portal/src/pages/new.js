@@ -5,7 +5,7 @@ import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { tr, tk, en } from "../i18n.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { postRequest, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
 import { TICKET } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
@@ -19,28 +19,46 @@ const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs", "t", "app"];
 // /board/r?h=r36s&v=1.1.2-rc.3&b=v21&r=K1W: the form's link with one-letter keys
 // a: the app a report is about, by its id (src/apps.js)
 const SHORT = { h: "hh", v: "v", b: "b", c: "c", p: "p", r: "rs", t: "t", a: "app" };
+// from=installer: the link is ZyperOS Installer's Report a Bug (or Suggest an
+// Idea); title, body: words to start the form with, which the person can change
+const FROM = ["hh", "installer"];
+// Words out of an address: text only, no longer than the form takes
+const linkTitle = v => [...cleanText(v).replace(/\s+/g, " ").trimStart()].slice(0, TITLE_MAX).join("");
+const linkBody = v => cleanText(v).slice(0, BODY_MAX);
+const cleanText = v => String(v || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufffd]/g, "").toWellFormed();
 export function shortReport(url) {
   // k=i: Suggest an Idea (the handheld and its version only; no logs, no restart code)
   const idea = url.searchParams.get("k") === "i";
-  const out = new URLSearchParams({ kind: idea ? "idea" : "bug", from: "hh" });
+  const out = new URLSearchParams({ kind: idea ? "idea" : "bug", from: url.searchParams.get("from") === "installer" ? "installer" : "hh" });
   for (const [k, to] of Object.entries(SHORT)) {
     if (idea && !["h", "v", "b", "c", "p"].includes(k)) continue;
     const v = url.searchParams.get(k); if (v && /^[\w.-]{1,32}$/.test(v)) out.set(to, v);
   }
+  const title = linkTitle(url.searchParams.get("title")), body = linkBody(url.searchParams.get("body"));
+  if (title) out.set("title", title);
+  if (body) out.set("body", body);
   return new Response(null, { status: 302, headers: { location: "/board/new?" + out.toString() } });
 }
-function fromHandheld(url) {
+// The page's own address, as Sign in and the language switch come back to it
+export function pathOf(url) {
+  if (url.pathname !== "/board/new" || !(url.searchParams.has("title") || url.searchParams.has("body"))) return url.pathname + url.search;
+  const q = new URLSearchParams(url.search); q.delete("title"); q.delete("body");
+  return `${url.pathname}?${q}`;
+}
+function fromLink(url) {
   const q = url.searchParams;
-  if (q.get("from") !== "hh") return null;
+  if (!FROM.includes(q.get("from"))) return null;
   const hh = HANDHELD_IDS[q.get("hh")] || "";
   const v = String(q.get("v") || "");
   const panel = String(q.get("p") || "");
   const exact = BOARD_IDS[q.get("b")] || BOARD_BY_CLONE[q.get("c")] || (BOARD_BY_PANEL[panel] && BOARD_BY_PANEL[panel].length === 1 ? BOARD_BY_PANEL[panel][0] : "");
   const fits = !exact && BOARD_BY_PANEL[panel] ? { label: tr("Boards with panel {panel}", { panel }), names: BOARD_BY_PANEL[panel] } : null;
-  // The link itself, its checked keys only, to come back to after signing in
+  // The link itself, its checked keys only, to come back to after signing in.
+  // Its words stay out, as in pathOf: a sign-in keeps the address in a cookie,
+  // which holds 4 KB, and the browser has them as the person left them (board.js)
   const keep = new URLSearchParams(); for (const k of HH_KEYS) if (q.get(k)) keep.set(k, String(q.get(k)).slice(0, 40));
   return { handheld: hh, found_on: TEST_VERSION.test(v) ? v : "", board: BOARD_HANDHELDS.includes(hh) ? exact : "", fits: BOARD_HANDHELDS.includes(hh) ? fits : null,
-    restart: cleanRestart(q.get("rs")) || "", t: TICKET.test(String(q.get("t") || "")) ? String(q.get("t")) : "", hhq: keep.toString() };
+    restart: cleanRestart(q.get("rs")) || "", t: TICKET.test(String(q.get("t") || "")) ? String(q.get("t")) : "", title: linkTitle(q.get("title")), body: linkBody(q.get("body")), hhq: keep.toString() };
 }
 import { page } from "./layout.js";
 import { STATUS, hhName } from "./parts.js";
@@ -59,10 +77,10 @@ const val = (v, label) => label !== v ? html` value="${v}"` : "";
 const INSTALL_WORDS = { "Installer: Erase and install": tk("Installer: Erase and install"), "Installer: Update card": tk("Installer: Update card"),
   "Installer: Update over Flash Drive": tk("Installer: Update over Flash Drive"), "System Update on the handheld": tk("System Update on the handheld") };
 
-// Where the form is after a sign-in, with the handheld's link if it came from one
+// Where the form is after a sign-in, with the handheld's or the Installer's link if it came from one
 function formUrl(kind, hhq, app) {
   const q = kind === "bug" || kind === "idea" ? new URLSearchParams(String(hhq || "")) : new URLSearchParams();
-  const back = q.get("from") === "hh" ? `&${new URLSearchParams([...q].filter(([k]) => HH_KEYS.includes(k))).toString()}` : "";
+  const back = FROM.includes(q.get("from")) ? `&${new URLSearchParams([...q].filter(([k]) => HH_KEYS.includes(k))).toString()}` : "";
   return `/board/new?kind=${kind}${back}${app && !back.includes("app=") ? `&app=${app}` : ""}`;
 }
 
@@ -85,7 +103,7 @@ ${form}<p class="what">${logs ? tr("Adds your vote, your details and your logs")
 
 export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
-  const hhd = (kind === "bug" || kind === "idea") && !draft.kind ? fromHandheld(url) : null;
+  const hhd = (kind === "bug" || kind === "idea") && !draft.kind ? fromLink(url) : null;
   if (hhd) draft = { ...hhd, ...Object.fromEntries(Object.entries(draft).filter(([, v]) => v)) };
   const p = await currentPerson(req, env);
   // "Report this app" (src/apps.js): a bug named for an app, which a maintainer then looks at
@@ -98,6 +116,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <a class="tile" href="/board/new?kind=idea">${px("idea", "big")}<b>${tr("An idea")}</b><span>${tr("Something you want ZyperOS to do.")}</span></a></div>` });
   }
   const vs = await versions(env);
+  const installer = byInstaller(draft.hhq);
   const c = COPY[kind];
   const other = kind === "bug" ? "idea" : "bug";
   const sel = (id, name, prompt, opts, value, required) => html`<select id="${id}" name="${name}"${required ? " required" : ""}>
@@ -109,7 +128,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="told" value="1">
 ${about ? html`<input type="hidden" name="app" value="${about.id}">` : ""}${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
-${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} below.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${tr("Check it, then say what happened.")}</span></p></div>` : ""}
+${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${installer ? tr("Filled in from the Installer.") : tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" && installer ? tr("{menu} in the Installer makes a .zip of its logs. Add it below.", { menu: html`<b>Help &gt; Save Logs…</b>` }) : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} below.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${kind === "idea" && installer ? tr("Check it, then say what you want.") : tr("Check it, then say what happened.")}</span></p></div>` : ""}
 ${about ? html`<div class="fromhh">${zyper("", "small")}<p><b>${tr("A report about the app {name}.", { name: about.name || about.id })}</b> <span>${tr("A maintainer looks at it. A version on its way to the store waits until then.")}</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${tr(c.title)}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? tr("The screen stays black after sleep") : tr("Hide games I finished")}">
