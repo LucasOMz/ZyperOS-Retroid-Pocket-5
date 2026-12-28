@@ -332,6 +332,11 @@ int main(void)
 	h = address(&lexend, "255.255.255.255:8098/w", CANVAS_W);
 	check(!strcmp(h.line[0], h.lines == 1 ? "255.255.255.255:8098/w" : "255.255.255.255"), "the longest address: %d lines, \"%s\"", h.lines, h.line[0]);
 	h = address(&lexend, "10.0.0.2:8096/w", CANVAS_W);
+	/* The names: alone while port 80 leads to the page, and with the port */
+	h = address(&lexend, "zyperos.local", CANVAS_W);
+	check(h.lines == 1 && !h.small, "the name is on %d lines, small %d", h.lines, h.small);
+	h = address(&lexend, "zyperos-99.local:8098/w", CANVAS_W);
+	check(!strcmp(h.line[0], h.lines == 1 ? "zyperos-99.local:8098/w" : "zyperos-99.local"), "the longest name: %d lines, \"%s\"", h.lines, h.line[0]);
 	h = address(&lexend, "255.255.255.255:8098/w", 1368);
 	check(h.lines == 1 && !h.small, "a 16:9 canvas has the longest on one line: %d", h.lines);
 	drawn_whole();

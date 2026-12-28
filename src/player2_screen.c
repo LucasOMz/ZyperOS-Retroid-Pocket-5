@@ -15,6 +15,7 @@
 #include "p2panel.h"
 #include "p2share.h"
 #include "panel.h"
+#include "sharefront.h"
 #include "spawn.h"
 #include "sshlink.h"
 #include "uisound.h"
@@ -626,7 +627,12 @@ static void p2op_mdns_poll(unsigned now) { mdns_poll(now); }
  * keeps it for as long as the cable is in; on Wi-Fi as long as it is on */
 static void p2op_mdns_stop(void)     { if (!g_dv.run) mdns_stop(); }
 
-static long p2op_spawn(char *const argv[])     { return spawn_child(argv); }
+/* p2d takes port 80 and no other: Share Screen's door on it shuts first */
+static long p2op_spawn(char *const argv[])
+{
+	sharefront_let_go();
+	return spawn_child(argv);
+}
 static void p2op_signal(long pid, int sig)     { kill((pid_t)pid, sig); }
 static bool p2op_ended(long pid, int *status)  { return spawn_ended(pid, status); }
 static unsigned p2op_now(void)                 { return plat_now_ms(); }

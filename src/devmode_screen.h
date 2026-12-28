@@ -53,5 +53,8 @@ extern bool g_dev_port_kept_shot;
  * name, while Developer Mode's SSH runs on the cable, for
  * the plug's toast, the USB cable's list and its Flash Drive question; NULL otherwise */
 const char *dev_ssh_cable_host(void);
+/* SSH here has zyperos.local, Developer Mode's or a development image's: its
+ * to start and stop, on its own link */
+bool dev_ssh_has_name(void);
 
 #endif

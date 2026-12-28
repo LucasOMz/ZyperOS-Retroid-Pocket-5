@@ -58,6 +58,9 @@ char *hj_done(hj *o, size_t *len, char *why, size_t wn);
 bool hare_start(const char *roms_dir, const char *card_dir,
                 const char *shared_dir, const char *web_dir);
 void hare_stop(void);
+/* Called by each hare_start, before it takes its port: whoever listens on 80
+ * until then (src/sharefront.h) lets go of it. NULL for nobody. */
+void hare_before_start(void (*fn)(void));
 
 /* Download logs: how the launcher packs them, which this file cannot do by
  * itself - the masking needs names only the launcher knows (see logpack.h).

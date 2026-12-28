@@ -3200,7 +3200,11 @@ in **MENU > Display > Share Screen**, or from its tile in
 
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**
-into a browser, then the four digits of the **Code**. Tap **Sound** on the
+into a browser, `zyperos.local`, then the four digits of the **Code**. With
+two handhelds on one Wi-Fi the second one is `zyperos-2.local`: type what its
+screen shows. The browser then goes on to a number, and that is right. Some
+Android phones do not open a name that ends in `.local`; the code they scan
+has the number. Tap **Sound** on the
 page to hear it. Up to four screens can watch at once.
 
 **On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI

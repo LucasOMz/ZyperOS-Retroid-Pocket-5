@@ -5091,13 +5091,20 @@ build-native/zycast-check: tools/zycast-check.c $(ZYCAST_CORE) $(wildcard src/zy
 # The launcher's side of Share Screen (src/screenshare.c) on a pretend handheld,
 # of a share to a TV (src/sharetv.c), which TVs are listed (src/tvfind.c), and
 # when a share left alone ends (src/shareidle.h)
-check-screenshare: build-native/screenshare-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
+check-screenshare: build-native/screenshare-check build-native/sharefront-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
 	@./build-native/screenshare-check
+	@./build-native/sharefront-check
 	@./build-native/sharetv-check
 	@./build-native/tvfind-check
 	@./build-native/shareidle-check
 	@./build-native/sharetie-check
 	@./build-native/sharebeside-check
+
+# Its address: the name, and port 80 leading to the page (src/sharefront.c)
+build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/mdns.h src/httpd.c src/httpd.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/sharefront-check.c src/httpd.c -lz
 
 # A share to a TV beside one to browsers: a TV that fails touches nothing of the other
 build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE
@@ -5120,7 +5127,7 @@ build-native/shareidle-check: tools/shareidle-check.c src/shareidle.h src/screen
 build-native/tvfind-check: tools/tvfind-check.c src/tvfind.c src/tvfind.h src/zycast/castfind.c src/zycast/castfind.h src/mdns.c src/mdns.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-	      -o $@ tools/tvfind-check.c src/tvfind.c src/zycast/castfind.c src/mdns.c
+	      -o $@ tools/tvfind-check.c src/tvfind.c src/zycast/castfind.c
 
 build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h src/screenshare.h FORCE
 	@mkdir -p build-native
