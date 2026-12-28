@@ -8,3 +8,6 @@
 CONFIG_FEATURE_SEAMLESS_GZ=y
 CONFIG_TIMEOUT=y
 CONFIG_FEATURE_SWAPON_PRI=y
+# pgrep, which /etc/init.d/zyperos stops the launcher with, and pkill
+CONFIG_PGREP=y
+CONFIG_PKILL=y

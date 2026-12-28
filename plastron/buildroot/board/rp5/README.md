@@ -84,6 +84,16 @@ Buttons (by the name printed on each)
 These are the pad's unless named otherwise. `src/device/rp5_input.h` is written
 from them.
 
+## The second card
+
+The system built from `configs/rp5_defconfig` with the two fragments of
+`rp5.flavor`, its shelves cut to the cores `mk/fetch-vendor.sh` fetches (22 of
+them). In QEMU, with a kernel that has its drivers: GRUB's menu starts it, the
+first start adds the games partition, copies ZyperOS onto it and starts the
+launcher, which reads the library and stops where it opens the screen, as this
+image's Mesa has the Adreno's driver alone. Not run on a unit yet: the
+picture, the brightness and the buttons in the launcher are what it is to show.
+
 ## How it starts
 
 OpenABL (github.com/OpenHandheldCollective/OpenABL), which ROCKNIX's install
