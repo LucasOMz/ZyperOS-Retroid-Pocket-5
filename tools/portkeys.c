@@ -1954,7 +1954,7 @@ static uint32_t pill_frame(void)
  * master now, so this file is not and never keeps it from being. */
 static void pill_remember(uint32_t crtc_bit)
 {
-	if (P.fd < 0 && (P.fd = open(G.card, O_RDWR | O_CLOEXEC)) >= 0) {
+	if (P.fd < 0 && (P.fd = open(G.card[0] ? G.card : CARD, O_RDWR | O_CLOEXEC)) >= 0) {
 		struct drm_set_client_cap all = { DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1 };
 
 		ioctl(P.fd, DRM_IOCTL_DROP_MASTER, 0);
@@ -2155,7 +2155,8 @@ static bool layer_put(const osdbar_look *look, float a, float rise, bool disc)
 		}
 	}
 	scene_fill(&sc, lw, lh, look, a, rise, disc);
-	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w);
+	/* The capture gives a share no picture without it (src/sunxi_layer.h) */
+	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w, sc.layer[PK_LAYER_REC].px && P.share);
 }
 
 /* Everything up into one frame on the cursor window (tools/pkover.h), or on
@@ -5124,7 +5125,8 @@ static int hot_do(unsigned acts)
  * before (it has it open all along, merged with this one into its player 1:
  * merge_joysticks 2, sd/zyperos/PICO-8.sh). While it holds the joypad,
  * zyhome, which reads it, hears nothing, so MENU+START held is this
- * process's then: zyhome's way out for a port (CTL_HOME_FLAG, USR2). An
+ * process's then: zyhome's way out for a port (CTL_HOME_FLAG, USR2), and so
+ * is START+SELECT held (pad_rescue). An
  * injected press (px2-input) still comes here: a write to the joypad's node
  * reaches the one holding it.
  *
@@ -5144,7 +5146,8 @@ static uint32_t vpad_sent;                /* what the pad PICO-8 reads shows */
 static long vpad_looked, vpad_since;      /* PICO-8's files last looked at; the pad made */
 static int64_t vpad_grab_ms;              /* when the joypad was taken, on the devices' clock */
 static pid_t vpad_reader;                 /* the process of PICO-8's that has it open */
-static zychord ZC;
+static zychord ZC;                        /* MENU+START, and START+SELECT: judged here while the joypad is held */
+static zyrescue RESCUE;
 static int vpad_wait = -1;                /* vpad_poll's last answer, for the loop's poll */
 static bool vpad_stick;                   /* the pad has the left stick's axes */
 static struct input_absinfo vpad_abs[2];  /* the joypad's left stick, x and y, as it was taken */
@@ -5302,8 +5305,57 @@ static void pad_home(void)
 	if (parent > 1) kill(parent, SIGUSR2);
 }
 
+/* START+SELECT held ten seconds while the joypad is held: SELECT held is the
+ * MENU Button (zyperos.com/board/298), here at once, so it opens this
+ * program's menu, and for the launcher that starts next. The program has both
+ * buttons all along, as it does where zyhome judges the hold. */
+static void pad_rescue(void)
+{
+	/* Written already, but not known here: zyhome judged a hold before the
+	 * joypad was held */
+	if (!ctl_menu_select(ctl_dir(), CTL_MENU_FLAG) && K.menu_as == IN_SELECT) return;
+	fprintf(stderr, "portkeys: START+SELECT held: SELECT held is MENU, for the next launcher\n");
+	mk_keys_load();
+	/* The two still down are no MENU+START: it begins at the next press */
+	zychord_init(&ZC);
+}
+
+/* The two holds zyhome cannot hear while the joypad is held: from nothing
+ * held (a zychord never set is due); a button that went down or up; and once
+ * a pass, how long until one can be due, -1 for no limit */
+static void pad_holds_init(void)
+{
+	zychord_init(&ZC);
+	zyrescue_init(&RESCUE);
+}
+
+static void pad_holds_key(uint16_t code, bool down)
+{
+	/* As zyhome's own: the MENU Button too, and HOME where there is one */
+	switch (zychord_btn_of_as(&DEV.input, code, K.menu_as)) {
+	case ZC_MENU:   zychord_key(&ZC, true, down, now_ms()); break;
+	case ZC_START:  zychord_key(&ZC, false, down, now_ms()); break;
+	case ZC_SELECT: zychord_select(&ZC, down, now_ms()); break;
+	case ZC_OTHER:  if (down) zychord_other(&ZC); break;
+	case ZC_HOME:   zychord_home(&ZC, down); break;
+	case ZC_NONE:   break;
+	}
+	zyrescue_key(&RESCUE, dev_button_of_code(&DEV.input, code), down, now_ms());
+}
+
+static int pad_holds_poll(long now)
+{
+	int w, r;
+
+	if (zychord_due(&ZC, now)) pad_home();
+	if (zyrescue_due(&RESCUE, now)) pad_rescue();
+	w = zychord_wait(&ZC, now);
+	r = zyrescue_wait(&RESCUE, now);
+	return w < 0 || (r >= 0 && r < w) ? r : w;
+}
+
 /* A joypad event, after pkhot_key took it (key_seen), `ms` its time on the
- * devices' clock: forwarded, and MENU and START for MENU+START, while the
+ * devices' clock: forwarded, and to the holds judged here, while the
  * joypad is held. A press stamped before the joypad was taken may have
  * reached PICO-8 through it too, its let-go not: the joypad is let go of
  * again, PICO-8 has it whole, and it is taken at a later look. */
@@ -5316,8 +5368,7 @@ static void vpad_event(uint16_t code, int32_t value, int64_t ms)
 		return;
 	}
 	vpad_forward();
-	if (code == menu_code || code == PKHOT_BTN_START)
-		zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+	pad_holds_key(code, value != 0);
 }
 
 /* After a resync of the joypad (resync_devices): the pad PICO-8 reads as
@@ -5325,6 +5376,7 @@ static void vpad_event(uint16_t code, int32_t value, int64_t ms)
 static void vpad_resync(void)
 {
 	vpad_forward();
+	pad_holds_init();   /* a let-go may be among the events lost */
 }
 
 /* The joypad gone (drop_device): its grab went with its file */
@@ -5340,7 +5392,7 @@ static void vpad_pad_gone(void)
 }
 
 /* Once a pass: chord.h's turn between events (`chord_ms` on the devices'
- * clock), MENU+START's hold, and the joypad held or let go of as PICO-8
+ * clock), the holds judged here, and the joypad held or let go of as PICO-8
  * reads the pad or not. `pad` is the joypad's file, -1 for none; `clk` the
  * devices' clock. How long until it has more to do, -1 for nothing. */
 static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
@@ -5351,9 +5403,8 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 	if (vpad_held) {
 		pkhot_tick(&HOT, (uint64_t)chord_ms);
 		vpad_forward();
-		if (zychord_due(&ZC, now)) pad_home();
 		if ((w = pkhot_wait(&HOT, (uint64_t)chord_ms)) >= 0) wait = w;
-		if ((w = zychord_wait(&ZC, now)) >= 0 && (wait < 0 || w < wait)) wait = w;
+		if ((w = pad_holds_poll(now)) >= 0 && (wait < 0 || w < wait)) wait = w;
 	}
 	/* Held: PICO-8 still reads the pad, every 2 s. Not yet: five looks a
 	 * second for its first 10 s, as PICO-8 starts, then every 2 s */
@@ -5372,7 +5423,7 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 			vpad_pad = pad;
 			vpad_sent = 0;
 			pkhot_resync(&HOT, 0);
-			zychord_init(&ZC);
+			pad_holds_init();
 			fprintf(stderr, "portkeys: the joypad held; PICO-8 (pid %d) reads its pad through portkeys\n",
 			        (int)vpad_reader);
 		} else if (vpad_held && !reads) {
@@ -5397,8 +5448,9 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
  * copy at the joypad's node (tools/portroot.c). The joypad's own readers
  * that are not the port get it back while the launcher is up over the port
  * (its in-game menu, MENU's lock: pc_let_go), and it is held again after.
- * While it is held, zyhome, which reads the joypad, cannot: MENU+START is
- * done here (pad_home), as over your PICO-8's pad. Your PICO-8 has that pad
+ * While it is held, zyhome, which reads the joypad, cannot: MENU+START and
+ * START+SELECT held are done here (pad_home, pad_rescue), as over your
+ * PICO-8's pad. Your PICO-8 has that pad
  * of its own and no copy. The copy goes when portkeys ends, after the port. */
 static pkcopy PC = { .fd = -1, .ff = -1 };
 static bool pc_held;
@@ -5465,8 +5517,7 @@ static void pc_start(const char *out, int pad, const char *path)
 		} else {
 			pc_held = true;
 			pc_pad = pad;
-			/* MENU+START from nothing held (a zychord never set is due) */
-			zychord_init(&ZC);
+			pad_holds_init();
 			pkcopy_js_of(path, js, sizeof js);
 			if (!pkcopy_line(line, 255, path, PC.node, js, PC.js) || !line[0]) {
 				fprintf(stderr, "portkeys: the copy's node not found; the port reads the joypad\n");
@@ -5491,15 +5542,14 @@ static void pc_start(const char *out, int pad, const char *path)
 }
 
 /* An event of the joypad, read: on to the copy while the joypad is held,
- * and MENU and START for MENU+START, which zyhome cannot see then */
+ * and to the holds judged here, which zyhome cannot see then */
 static void pc_event(uint16_t type, uint16_t code, int32_t value)
 {
 	if (!pc_held || !pkcopy_passes(type, code)) return;
 	if (type == EV_KEY) {
 		if (value == 2 && !HAS(pc_down, code)) return;
 		pc_key_note(code, value);
-		if (value != 2 && (code == menu_code || code == PKHOT_BTN_START))
-			zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+		if (value != 2) pad_holds_key(code, value != 0);
 	}
 	pkcopy_put(&PC, type, code, value);
 }
@@ -5527,7 +5577,7 @@ static void pc_resync(int pad, const unsigned long *down)
 		}
 	}
 	if (any) pkcopy_put(&PC, EV_SYN, SYN_REPORT, 0);
-	zychord_init(&ZC);
+	pad_holds_init();
 }
 
 /* The joypad the launcher's while it is up over the port (menu_show_as):
@@ -5562,7 +5612,7 @@ static int pc_poll(long now, int pad)
 	if (!pc_held && pad >= 0 && pad == pc_pad) {
 		if (ioctl(pad, EVIOCGRAB, 1) == 0) {
 			pc_held = true;
-			zychord_init(&ZC);
+			pad_holds_init();
 			/* The launcher was up over the port: MENU > Sound > Rumble
 			 * may have changed */
 			pkcopy_rumble(&PC, pk_rumble_pct(db));
@@ -5570,8 +5620,7 @@ static int pc_poll(long now, int pad)
 		}
 	}
 	if (!pc_held) return -1;
-	if (zychord_due(&ZC, now)) pad_home();
-	return zychord_wait(&ZC, now);
+	return pad_holds_poll(now);
 }
 
 /* The copy's file, for the port's rumble (pkcopy_ff), -1 for none */
