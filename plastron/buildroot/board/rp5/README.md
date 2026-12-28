@@ -149,7 +149,10 @@ Its `dmesg.txt`, from the same unit, says why:
 
 ## The fifth card
 
-On a unit, 2026-12-28: sound from the speakers. The rest was not reported:
+On a unit, 2026-12-28: sound from the speakers, and the bar over a game. With
+the bar to see it by, VOL- did nothing there, nor MENU with it, where the menu
+has both: portkeys opened the devices with a VOL+, and this handheld's VOL-
+is on one of its own (`pm8941_resin`). The sixth card's reads it. In the card:
 
 - the kernel's own patch 05-0002 queues such a buffer round and round, and
   05-0003 lets a 32-bit program be the one that starts it;

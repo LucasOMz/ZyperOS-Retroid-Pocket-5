@@ -6773,7 +6773,8 @@ int main(int argc, char **argv)
 	 * and the launcher's units on it, the notices at them (layer_start) */
 	layer_start();
 
-	/* Every event device with a volume key, MENU or a brightness key (by
+	/* Every event device with a volume key (VOL- can have a node of its own,
+	 * as the RP5's pm8941_resin), MENU or a brightness key (by
 	 * the handheld's table: MENU is BTN_TRIGGER_HAPPY1 on the Pixel 2's
 	 * joypad, BTN_MODE on the Brick's pad, which has its F1 and F2 too), and
 	 * the headphone switch: found by what they report rather than by number,
@@ -6811,7 +6812,7 @@ int main(int argc, char **argv)
 		/* The power key, on a file of its own (power_read) */
 		if (powfd < 0 && HAS(keys, KEY_POWER))
 			powfd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-		if (HAS(keys, KEY_VOLUMEUP) || (menu_code >= 0 && HAS(keys, menu_code)) ||
+		if (HAS(keys, KEY_VOLUMEUP) || HAS(keys, KEY_VOLUMEDOWN) || (menu_code >= 0 && HAS(keys, menu_code)) ||
 		    (bright_code >= 0 && HAS(keys, bright_code)) ||
 		    (jack < 0 && HAS(sw, SW_HEADPHONE_INSERT))) {
 			if (jack < 0 && HAS(sw, SW_HEADPHONE_INSERT)) jack = fd;

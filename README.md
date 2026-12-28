@@ -24,7 +24,8 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Som nos alto-falantes | ✅ Funciona |
 | Som no fone (P2) | 🧪 Feito, falta confirmar no aparelho |
 | Botões de volume | ✅ Funcionam |
-| Barra de volume e brilho dentro de ports e jogos | 🧪 Correção feita, falta confirmar no aparelho |
+| Barra de volume e brilho dentro dos jogos | ✅ Aparece |
+| Diminuir volume e brilho dentro dos ports | 🧪 Correção feita, falta confirmar no aparelho |
 | Pasta Ports e PortMaster | ✅ Funcionam |
 | Bluetooth, suspensão, ventoinha | ⏳ Ainda não |
 | PlayStation 2 e GameCube | 💡 Ideia para depois do port básico |
