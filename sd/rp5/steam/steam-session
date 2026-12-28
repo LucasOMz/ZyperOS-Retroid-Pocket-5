@@ -31,6 +31,8 @@ end() {
 	# their log is inside the games' disk
 	echo "steam: the interface's log, its end:"
 	tail -n 80 "$STEAM/logs/steamwebhelper.log"
+	echo "steam: the pads' log, its end:"
+	tail -n 60 "$STEAM/logs/controller.txt"
 	echo "$maps" > /proc/sys/vm/max_map_count
 	sync
 	exit 0
@@ -47,7 +49,11 @@ udevadm settle --timeout=5
 # One machine to Steam at every start, though its system is made anew each time
 [ -s "$HOME/.machine-id" ] || dbus-uuidgen > "$HOME/.machine-id"
 cat "$HOME/.machine-id" > /etc/machine-id
-dbus-daemon --system --nofork --nopidfile &
+# (--fork: it comes back once it listens, for steam-net)
+dbus-daemon --system --fork --nopidfile
+# ZyperOS's Wi-Fi, as Steam asks for it (steam-net.c); on the bus before the
+# client starts
+read -r _ < <(/usr/lib/zyperos-steam/steam-net /run/zyperos/wpa_supplicant/wlan0)
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 dbus-daemon --session --nofork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" &
 # The display without a seat daemon: libseat's own, for root

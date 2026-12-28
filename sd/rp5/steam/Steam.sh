@@ -68,6 +68,10 @@ mount -t proc proc "$R/proc"
 mount --rbind /sys "$R/sys"
 mount -t tmpfs -o mode=755 run "$R/run"
 mount -t tmpfs -o mode=1777 tmp "$R/tmp"
+# Where wpa_supplicant's socket is, for steam-net (the folder over it: the
+# supplicant makes its own anew each time it starts)
+mkdir "$R/run/zyperos"
+mount --bind "$(readlink -f /var/run)" "$R/run/zyperos"
 mkdir "$R/run/card"
 mount --bind "$DIR" "$R/run/card"
 
@@ -142,6 +146,12 @@ if [ ! -f "$R/home/steam/.installed" ]; then
 fi
 [ -z "$UI_PID" ] || say 100 "Starting Steam"
 ui_end
+
+# The pad's line for SDL, PortMaster's (sd/rp5/portmaster.txt), and BACK, which
+# no part of ZyperOS uses, as the Steam button: the handheld has none, and HOME
+# is ZyperOS's menu
+pad=$(sed -n 's/^PM_SDL_LINE="\(.*\)"$/\1/p' /mnt/SDCARD/ZyperOS/portmaster/device.txt)
+[ -z "$pad" ] || export SDL_GAMECONTROLLERCONFIG="${pad}guide:b15,"
 
 # Wine maps memory in many pieces (ROCKNIX's 50-max-map-count.conf)
 read -r maps < /proc/sys/vm/max_map_count

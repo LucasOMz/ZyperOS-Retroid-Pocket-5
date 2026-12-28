@@ -89,7 +89,7 @@ apt-get -y install g++ meson ninja-build pkgconf glslang-tools wayland-protocols
 	libxcomposite-dev libxcursor-dev libxrender-dev libxext-dev libxfixes-dev libxxf86vm-dev \
 	libxtst-dev libxres-dev libxmu-dev libxi-dev libx11-xcb-dev libxcb1-dev libxcb-composite0-dev \
 	libxcb-ewmh-dev libxcb-icccm4-dev libxcb-res0-dev libxcb-xfixes0-dev libxcb-render0-dev \
-	libxcb-shm0-dev libxcb-errors-dev libxcb-xinput-dev libvulkan-dev libgbm-dev libegl-dev libgles-dev git
+	libxcb-shm0-dev libxcb-errors-dev libxcb-xinput-dev libvulkan-dev libgbm-dev libegl-dev libgles-dev libglib2.0-dev git
 unset APT_CONFIG
 [ -d dev/src ] || cp -a gamescope dev/src
 N="-Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=return-type"   # ROCKNIX's
@@ -106,6 +106,12 @@ cp -a rootfs image
 cp -a dev/out/. image/
 mkdir -p image/usr/lib/zyperos-steam image/usr/bin/steamos-polkit-helpers image/usr/share/doc/gamescope
 install -m 755 "$ROOT/sd/rp5/steam/steam-session" "$ROOT/sd/rp5/steam/steam-install" image/usr/lib/zyperos-steam/
+cp "$ROOT/sd/rp5/steam/steam-net.c" dev/src/
+chroot dev sh -c 'cc -O2 -Wall -Wextra -o /src/steam-net /src/steam-net.c $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0)'
+install -m 755 dev/src/steam-net image/usr/lib/zyperos-steam/
+mkdir -p image/etc/dbus-1/system.d image/etc/udev/rules.d
+install -m 644 "$ROOT/sd/rp5/steam/steam-net.conf" image/etc/dbus-1/system.d/
+install -m 644 "$ROOT/sd/rp5/steam/90-retroid-pad.rules" image/etc/udev/rules.d/
 install -m 644 "$ROOT/sd/rp5/steam/registry.vdf" image/usr/lib/zyperos-steam/
 install -m 644 "$ROOT/sd/rp5/steam/zyperos-pulse.pa" image/etc/
 install -m 755 "$ROOT/sd/rp5/steam/steamos-session-select" image/usr/bin/

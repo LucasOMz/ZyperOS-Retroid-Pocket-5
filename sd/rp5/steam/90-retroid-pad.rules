@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The pad is a joystick. It has BTN_BACK (0x116), a code of the mouse range, and
+# axes, so udev's input_id says a mouse (is_abs_mouse, systemd v259,
+# src/udev/udev-builtin-input_id.c), and SDL, which Steam reads pads with, opens
+# only what udev says is a joystick. ROCKNIX has a rule for it too
+# (99-retroid-pocket.rules, SM8250).
+SUBSYSTEM=="input", ATTRS{name}=="Retroid Pocket Gamepad", ENV{ID_INPUT_MOUSE}="", ENV{ID_INPUT_JOYSTICK}="1"

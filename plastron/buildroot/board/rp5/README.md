@@ -229,6 +229,12 @@ first start, into an ext4 image on the card (`Steam/data.img`, 32 GB unless
 x86 Linux ones need FEX on the system, which is not in it yet. Not run on the
 unit yet.
 
+On a unit (2026-12-28) its interface opens and the touchscreen works in it. Its
+network page and its sign-in code want NetworkManager, which `steam-net.c` stands
+in for with what `wlan0` is; and udev called the pad a mouse for its `BTN_BACK`,
+which `90-retroid-pad.rules` puts right. BACK is the Steam button. Both of these
+are not tried on a unit yet, nor is a game.
+
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
   for `qca/htbtfw20.tlv` and `qca/htnv20.bin`, the files ROCKNIX's image has for
