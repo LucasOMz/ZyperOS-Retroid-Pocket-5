@@ -376,7 +376,7 @@ static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
 	n = gi_rows(rows, &c->gi, net_internet(NULL));
 	if (n > max) n = max;
 	info_core_choices(c, rows, n);
-	return n + GI_FOOT <= max ? gi_foot(rows, n, &c->gi) : n;
+	return n + GI_FOOT <= max ? gi_foot(rows, n, c->gi.can_favorite) : n;
 }
 
 static menu_result info_key(app *a, void *ctx, in_button key, int sel)
@@ -594,6 +594,7 @@ static void info_run(info_ctx *c)
 	c->st.fixed_w = menu_std_width(a);
 	c->st.choices = c->choice;
 	c->st.pin_foot = true;   /* Y's hint stays under a list that scrolls */
+	c->st.close = true;      /* and takes no row's place: the panel's air goes first */
 
 	menu_run(a, &c->st, info_build, info_key, c);
 
@@ -669,14 +670,14 @@ void info_preview(app *a, bool net, const char *on_row)
 	 * label as info_key finds it */
 	for (int i = 0; on_row && i < n; i++)
 		if (!strcmp(rows[i].label, on_row)) sel = i;
-	n = gi_foot(rows, n, &gi);
+	n = gi_foot(rows, n, gi.can_favorite);
 
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	g_menu_pin_foot = true;
+	g_menu_pin_foot = g_menu_close = true;
 	menu_draw(a, sv_game(v, v->cursor)->title, rows, n, sel, menu_std_width(a),
 	          a->sys.systems[owner].accent);
-	g_menu_pin_foot = false;
+	g_menu_pin_foot = g_menu_close = false;
 }
 
 /* --info-buttons: the page the Buttons row opens, over the shelf, for the

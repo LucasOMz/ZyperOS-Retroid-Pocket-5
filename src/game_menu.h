@@ -211,10 +211,10 @@ typedef struct {
  * two rows that need one say so instead of quietly doing nothing. */
 int gi_rows(menu_row *out, const game_info *gi, bool net);
 
-/* The page's foot, after its `n` rows: Y and the Favorite row's word, for a
- * game that can be one (DESIGN.md 11.31). GI_FOOT rows, none of them a stop;
- * the count with them. */
-int gi_foot(menu_row *out, int n, const game_info *gi);
+/* The foot of a game's details and of an app's, after their `n` rows: Y and
+ * the Favorite row's word, where there is that row (DESIGN.md 11.31).
+ * GI_FOOT rows, none of them a stop; the count with them. */
+int gi_foot(menu_row *out, int n, bool can_favorite);
 
 /* ---------- the in-game menu ---------------------------------------------- */
 

@@ -2,7 +2,8 @@
 """A button is one thing on every screen (DESIGN.md 11.4, "What each button
 is, on every screen"): X is Details, Y the screen's one second action, and
 Favorite, Forget, Remove, Delete and Sign Out are rows and never a button, but
-for Y on a game's details, which is Favorite too and is named at their foot.
+for Y on a game's details and an app's, which is Favorite too and is named at
+their foot.
 
 READS lists every function of the launcher that reads X or Y, with what the
 button does there; HINT_X every word a hint by X says. A function that is not
@@ -53,15 +54,16 @@ EXCEPT = {
               "src/scraper_screen.c:scp_test"},
     # Zyper's bubble after a restart waits over the home for one key, the report
     "report": {"src/main.c:restart_said_keys"},
-    # A game's details, on every shelf, Search and Storage: Y is their Favorite row
-    "favorite": {"src/gameinfo_screen.c:info_key"},
+    # A game's details, on every shelf, Search and Storage, and an app's, on its
+    # shelf, Favorites and its store page: Y is their Favorite row
+    "favorite": {"src/gameinfo_screen.c:info_key", "src/apps_screen.c:details_key"},
     # The second answer of a question: both buttons give it
     "both": {"src/ctltab_screen.c:pick_key"},
 }
 
 READS = {
     "src/apps_screen.c:apps_keys": {"X": "details", "Y": "nothing"},          # an app has nothing to start over from
-    "src/apps_screen.c:details_key": {"X": "close"},
+    "src/apps_screen.c:details_key": {"X": "close", "Y": "favorite"},
     "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},        # X: with no picture under it
     "src/album_screen.c:picture_keys": {"X": "details"},
     "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
@@ -231,7 +233,7 @@ HINT_X = {
 }
 # ...and what no hint but A's does: these are rows
 ROWS_ONLY = re.compile(r"S_\w*(FAVORITE|FORGET|UNPAIR|DELETE|REMOVE|SIGN_OUT)\w*")
-# ...but Y's at the foot of a game's details (gi_foot), which has to be there
+# ...but Y's at the foot of a game's details and an app's (gi_foot), which has to be there
 FOOT_Y = ("src/game_menu.c", "Y", "S_CONTROLS_FAVORITE")
 
 HINT = re.compile(r'(?:\{\s*|legend2\(|,\s*|\.key\s*=\s*)"(X|Y|START|SELECT)"\s*[,;]([^{}]*)')
@@ -325,6 +327,9 @@ def hold(files, table=READS, owed=OWED):
                     bad.append("%s: %s says %s, which is a row of Details" % (path, m.group(1), i))
     if not named:
         bad.append("%s: no hint says %s is %s on a game's details" % FOOT_Y)
+    for at in sorted(EXCEPT["favorite"]):
+        if "gi_foot(" not in files[at.split(":")[0]]:
+            bad.append("%s: Y is Favorite and no foot says so (gi_foot)" % at)
     for at, keys in sorted(table.items()):
         for k in sorted(keys):
             if (at, k) not in seen:
@@ -416,8 +421,12 @@ def self_test(files, design, guide):
             "src/game_menu.c", '"Y", T(S_CONTROLS_FAVORITE)', '"Y", T(S_KEYHINT_CHANGE)'))),
         ("X that says Favorite there", any("X says S_CONTROLS_FAVORITE" in b for b in broken(
             "src/game_menu.c", '"Y", T(S_CONTROLS_FAVORITE)', '"X", T(S_CONTROLS_FAVORITE)'))),
-        ("Y on an app's details", any("details_key reads Y" in b for b in broken(
-            "src/apps_screen.c", "c->can_fav && key == IN_ACCEPT", "c->can_fav && key == IN_Y"))),
+        ("no Y on an app's details", any("details_key no longer reads Y" in b for b in hold(dict(files, **{
+            "src/apps_screen.c": files["src/apps_screen.c"].replace("key == IN_Y", "key == IN_ACCEPT")})))),
+        ("Y on an app's details with no foot", any("details_key: Y is Favorite and no foot" in b for b in broken(
+            "src/apps_screen.c", "gi_foot(", "menu_foot("))),
+        ("Y on a page that has none", any("details_key reads Y" in b for b in broken(
+            "src/share_screen.c", "if (key != IN_X) return MENU_STAY;", "if (key != IN_Y) return MENU_STAY;"))),
         ("X on a page without Details", any("rdl_page reads X" in b for b in broken(
             "src/radl_screen.c", "a->in.pressed[IN_Y]", "a->in.pressed[IN_X]"))),
         ("X that asks at once", any("systems_keys: X asks" in b for b in hold(dict(files, **{

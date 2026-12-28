@@ -169,9 +169,9 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	return n;
 }
 
-int gi_foot(menu_row *out, int n, const game_info *gi)
+int gi_foot(menu_row *out, int n, bool can_favorite)
 {
-	if (!gi->can_favorite) return n;
+	if (!can_favorite) return n;
 	out[n++] = MENU_RULE;
 	out[n++] = MENU_NOTE(keyhints_legend((key_hint[]){ { "Y", T(S_CONTROLS_FAVORITE) } }, 1));
 	return n;

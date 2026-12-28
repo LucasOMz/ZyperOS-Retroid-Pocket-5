@@ -2901,12 +2901,12 @@ static void info_rows(void)
 			int all;
 
 			gi_rows(ft, &fg, true);
-			all = gi_foot(ft, fn, &fg);
+			all = gi_foot(ft, fn, fg.can_favorite);
 			ck(all == fn + GI_FOOT && !ft[fn].label && ROW_IS_NOTE(ft[fn + 1]) && !ft[fn].live && !ft[fn + 1].live &&
 			   !strcmp(legend_text(ft[fn + 1].label), "Y: Favorite"),
 			   "and its foot names Y with the row's word, under a rule, nothing to stop on");
 			fg.can_favorite = false;
-			ck(gi_foot(ft, fn, &fg) == fn, "no foot where there is no Favorite row");
+			ck(gi_foot(ft, fn, fg.can_favorite) == fn, "no foot where there is no Favorite row");
 		}
 	}
 	ck(!strcmp(rows[0].label, "Synopsis"), "what the game IS leads");
