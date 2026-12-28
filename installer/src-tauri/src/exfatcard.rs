@@ -319,10 +319,15 @@ impl ExfatCard {
             .items_in(d.first, d.bytes, d.contiguous)?
             .into_iter()
             .filter(|it| !it.name.starts_with("._"))
-            .map(|it| Entry { name: it.name, dir: it.dir, bytes: if it.dir { 0 } else { it.bytes }, modified: it.modified })
+            .map(|it| Entry { name: it.name, dir: it.dir, bytes: if it.dir { 0 } else { it.bytes }, modified: it.modified, link: false })
             .collect();
         out.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(out)
+    }
+
+    /// Whether there is a folder at a path. An error: the card could not say
+    pub fn is_folder(&self, path: &str) -> Result<bool, String> {
+        Ok(self.find(path)?.is_some_and(|f| f.dir))
     }
 
     /// Whether a path is there

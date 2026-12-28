@@ -14,10 +14,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::migsource::{dated, Entry, Reader, Source};
+use crate::migsource::{dated, noting, unread, Entry, Reader, Source};
 
-/// The note a backup folder holds
+/// The note a backup folder holds: a line saying what it is, then the card's
+/// links, one a line (LINK), which are not in the backup
 pub const NOTE: &str = ".zyperos-card-backup";
+const LINK: &str = "link: ";
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Backup {
@@ -26,15 +28,38 @@ pub struct Backup {
     pub bytes: u64,
 }
 
+/// The links a backup's note names, by their paths on the card; none for a
+/// source that is no backup, or a backup from before they were named
+pub fn links_of(r: &Reader) -> Vec<String> {
+    if !r.exists(NOTE) {
+        return Vec::new();
+    }
+    let note = r.read(NOTE).unwrap_or_else(|e| {
+        log_line!("the backup's note: {e}");
+        Vec::new()
+    });
+    String::from_utf8_lossy(&note).lines().filter_map(|l| l.strip_prefix(LINK)).map(str::to_string).collect()
+}
+
 /// Every file in the source, from its top, by its path: folders to 32
-/// down. The ._ files macOS leaves are left out (migsource.rs)
-fn all_files(r: &Reader) -> Vec<(String, Entry)> {
+/// down. The ._ files macOS leaves are left out (migsource.rs). And its
+/// links, by their paths: a system's settings partition is full of them
+/// (ROCKNIX's .config, from its first start), to its own places, most not on
+/// the card. What one on the card points to is there under its own name
+fn all_files(r: &Reader) -> (Vec<(String, Entry)>, Vec<String>) {
     let mut out = Vec::new();
+    let mut links = Vec::new();
     let mut stack = vec![(String::new(), 0usize)];
     while let Some((dir, d)) = stack.pop() {
-        for e in r.list(&dir) {
+        let Some(names) = r.entries(&dir) else {
+            unread(&dir, "it is not there anymore");
+            continue;
+        };
+        for (e, link) in names {
             let p = if dir.is_empty() { e.name.clone() } else { format!("{dir}/{}", e.name) };
-            if e.dir {
+            if link {
+                links.push(p);
+            } else if e.dir {
                 if d < 32 {
                     stack.push((p, d + 1));
                 }
@@ -44,7 +69,8 @@ fn all_files(r: &Reader) -> Vec<(String, Entry)> {
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
-    out
+    links.sort();
+    (out, links)
 }
 
 /// The free bytes there would be in folder `dir`, whether it's there yet or
@@ -144,14 +170,23 @@ fn sha_of(p: &Path) -> Result<Vec<u8>, String> {
 
 /// The source copied into a new folder `name` in `parent`. `progress`:
 /// bytes copied and checked, of all (each counted twice: copied, then
-/// checked). Stopped: the folder is deleted, nothing half left
+/// checked). Stopped: the folder is deleted, nothing half left. A folder of
+/// the source that can't be read stops it before it begins, as what is in it
+/// would be missing from a backup that says it is whole
 pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(u64, u64), stop: &AtomicBool)
               -> Result<Backup, String> {
     if on_source(src, parent) {
         return Err(ON_SOURCE.into());
     }
     let r = Reader::open(src)?;
-    let files = all_files(&r);
+    let ((files, links), missed) = noting(|| all_files(&r));
+    if card_gone(src) {
+        return Err(CARD_GONE.into());
+    }
+    if let Some(m) = missed.first() {
+        let more = if missed.len() > 1 { format!(", nor {} more", missed.len() - 1) } else { String::new() };
+        return Err(format!("The folder \u{201c}{}\u{201d} could not be read{more}, so no backup was made: {}.", m.dir, m.why));
+    }
     if let Some((name, _)) = files.iter().find(|(_, e)| e.bytes > FAT_MOST).filter(|_| fat(parent)) {
         return Err(format!("{name} is larger than 4 GB, and that drive cannot hold a file that large. Save the backup somewhere else."));
     }
@@ -170,7 +205,14 @@ pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(
         .find(|p| !p.exists())
         .expect("a free name");
     std::fs::create_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
-    std::fs::write(dest.join(NOTE), b"A card's files, copied by the ZyperOS Installer's Migration Assistant.\n")
+    let mut note = String::from("A card's files, copied by the ZyperOS Installer's Migration Assistant.\n");
+    for l in &links {
+        note.push_str(&format!("{LINK}{}\n", l.replace(['\n', '\r'], " ")));
+    }
+    if !links.is_empty() {
+        log_line!("backup: {} links left out, named in {NOTE}; the first is {}", links.len(), links[0]);
+    }
+    std::fs::write(dest.join(NOTE), note)
         .map_err(|e| format!("{}: {e}", dest.display()))?;
     let out = copy_all(&r, &files, &dest, bytes, progress, stop).map_err(|e| why(e, src, &dest));
     if out.is_err() {
@@ -301,6 +343,77 @@ mod tests {
         let ext4 = Source::Ext4 { card: "disk4".into(), slot: 1 };
         assert_eq!((from_top(&ext4, "/roms").unwrap().as_str(), from_top(&ext4, "/").unwrap().as_str()), ("roms", ""));
         assert_eq!((from_top(&ext4, "").unwrap().as_str(), from_top(&ext4, "Music/A").unwrap().as_str()), ("", "Music/A"));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// A folder nobody may read; false where this user reads it anyway (root)
+    #[cfg(unix)]
+    fn closed(p: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0)).unwrap();
+        std::fs::read_dir(p).is_err()
+    }
+
+    #[cfg(unix)]
+    fn opened(p: &Path) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// A folder that can't be read is no empty one: the backup says which and
+    /// makes nothing. One of the computer's own (a Mac's .Trashes) stops none
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_not_read_stops_the_backup() {
+        let base = std::env::temp_dir().join(format!("zyperos-migbackup-closed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (card, parent) = (base.join("card"), base.join("backups"));
+        for at in ["roms/gba/A.gba", "saves/gba/A.srm", ".Trashes/501/x"] {
+            std::fs::create_dir_all(card.join(at).parent().unwrap()).unwrap();
+            std::fs::write(card.join(at), b"1").unwrap();
+        }
+        std::fs::create_dir_all(&parent).unwrap();
+        let (saves, trash) = (card.join("saves/gba"), card.join(".Trashes"));
+        let run = || backup(&Source::Folder { path: card.clone() }, &parent, "Card", &mut |_, _| {}, &AtomicBool::new(false));
+        if closed(&saves) && closed(&trash) {
+            let e = run().unwrap_err();
+            assert!(e.contains("saves/gba") && !e.contains("Trashes") && !e.contains("more"), "{e}");
+            assert_eq!(std::fs::read_dir(&parent).unwrap().count(), 0, "nothing made");
+            opened(&saves);
+            assert_eq!(run().unwrap().files, 2);
+        } else {
+            eprintln!("not checked: this user reads every folder");
+        }
+        opened(&saves);
+        opened(&trash);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Links, as ROCKNIX's .config has: to a file, a folder and nothing here.
+    /// The rest is backed up, and a migration from it names them
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_named_and_the_rest_backed_up() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join(format!("zyperos-migbackup-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let card = base.join("card");
+        for (at, data) in [("roms/gba/A.gba", "game"), ("roms/bios/x.bin", "bios"), (".config/a.cfg", "a longer file than its name")] {
+            std::fs::create_dir_all(card.join(at).parent().unwrap()).unwrap();
+            std::fs::write(card.join(at), data).unwrap();
+        }
+        symlink("a.cfg", card.join(".config/b.cfg")).unwrap();
+        symlink("../roms/bios", card.join(".config/kickstarts")).unwrap();
+        symlink("/storage/roms/none", card.join(".config/locale")).unwrap();
+        let b = backup(&Source::Folder { path: card }, &base, "Card backup", &mut |_, _| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!(b.files, 3);
+        let r = Reader::open(&Source::Folder { path: b.path }).unwrap();
+        let links = [".config/b.cfg", ".config/kickstarts", ".config/locale"];
+        assert_eq!(links_of(&r), links);
+        let p = crate::migplan::plan(&r, None, "roms");
+        for l in links {
+            assert!(p.skipped.iter().any(|s| s.path == l), "{l}: {:?}", p.skipped);
+        }
         std::fs::remove_dir_all(&base).unwrap();
     }
 

@@ -57,6 +57,50 @@ const LINUX_ONLY: &str = ".config";
 thread_local! {
     /// The files listed so far on this thread, and who is told (counting)
     static LISTED: RefCell<Option<Listed>> = const { RefCell::new(None) };
+    /// The folders that could not be read on this thread, while they are noted (noting)
+    static UNREAD: RefCell<Option<Vec<Unread>>> = const { RefCell::new(None) };
+}
+
+/// A folder of a source that is there and could not be read, or not every name in it, and why
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    pub dir: String,
+    pub why: String,
+}
+
+/// `work`, and the folders its readings could not read: they gave no names, which is not the same as having none
+pub fn noting<T>(work: impl FnOnce() -> T) -> (T, Vec<Unread>) {
+    let before = UNREAD.replace(Some(Vec::new()));
+    let out = work();
+    (out, UNREAD.replace(before).unwrap_or_default())
+}
+
+/// The folders a computer makes at a drive's top for itself, closed to the person using it: a Mac's, Windows's and
+/// Linux's. None is the old system's, so one that can't be read is nothing missed
+fn computers_own(dir: &str) -> bool {
+    const OWN: &[&str] = &[".spotlight-v100", ".fseventsd", ".temporaryitems", ".documentrevisions-v100",
+        "system volume information", "$recycle.bin", "recycler", "lost+found"];
+    let top = dir.trim_matches('/').split('/').next().unwrap_or_default().to_lowercase();
+    OWN.contains(&top.as_str()) || top.starts_with(".trash")
+}
+
+/// Folder `dir` could not be read: in the log, and noted where it is asked for (noting), once each
+pub fn unread(dir: &str, why: &str) {
+    if computers_own(dir) {
+        return;
+    }
+    let dir = if dir.is_empty() { "/" } else { dir };
+    let new = UNREAD.with_borrow_mut(|l| match l {
+        Some(l) if l.iter().any(|u| u.dir == dir) => false,
+        Some(l) => {
+            l.push(Unread { dir: dir.into(), why: why.into() });
+            true
+        }
+        None => true,
+    });
+    if new {
+        log_line!("could not read the folder {dir}: {why}");
+    }
 }
 type Listed = (usize, Box<dyn FnMut(usize)>);
 
@@ -131,41 +175,70 @@ impl Reader {
     }
 
     /// The names in a folder, sorted; the ._ files macOS leaves and
-    /// .DS_Store left out. A folder that isn't there has none
+    /// .DS_Store left out. A folder that isn't there has none, and so has
+    /// one that can't be read, which is noted (unread)
     pub fn list(&self, dir: &str) -> Vec<Entry> {
+        self.entries(dir).unwrap_or_default().into_iter().map(|(e, _)| e).collect()
+    }
+
+    /// The same, each with whether it is a link to another name (then its
+    /// bytes are the link's own). None where there is no such folder
+    pub fn entries(&self, dir: &str) -> Option<Vec<(Entry, bool)>> {
+        // (what a card read by the installer itself says of a folder it can't list: not there, or not to be read)
+        let failed = |there: Result<bool, String>, why: String| {
+            if there == Ok(false) {
+                return None;
+            }
+            unread(dir, &why);
+            Some(Vec::new())
+        };
         match self {
             Reader::Folder(root) => {
                 let at = root.join(dir);
                 // (a folder on a network share from what was kept of it: shareindex.rs)
-                let all = crate::shareindex::list(&at).unwrap_or_else(|| crate::shareindex::read(&at).map(|r| r.0)).unwrap_or_default();
-                let mut out: Vec<Entry> = all.into_iter().map(|(e, _)| e).filter(|e| !e.name.starts_with("._") && e.name != ".DS_Store").collect();
-                listed(out.iter().filter(|e| !e.dir).count());
-                out.sort_by(|a, b| a.name.cmp(&b.name));
-                out
+                let all = match crate::shareindex::list(&at).map_or_else(|| crate::shareindex::read(&at), |l| l.map(|l| (l, true))) {
+                    Ok((l, whole)) => {
+                        if !whole {
+                            unread(dir, "not every name in it could be read");
+                        }
+                        l
+                    }
+                    Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => return None,
+                    Err(e) => {
+                        unread(dir, &e.to_string());
+                        Vec::new()
+                    }
+                };
+                let mut out: Vec<(Entry, bool)> = all.into_iter().filter(|(e, _)| !e.name.starts_with("._") && e.name != ".DS_Store").collect();
+                listed(out.iter().filter(|(e, _)| !e.dir).count());
+                out.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+                Some(out)
             }
-            Reader::Ext4(c) => c
-                .list(&Self::abs(dir))
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|e| e.name != ".DS_Store")
-                .map(|e| Entry { name: e.name, dir: e.dir, bytes: e.bytes, modified: e.modified })
-                .collect(),
-            Reader::Exfat(c) => c
-                .list(&Self::abs(dir))
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|e| e.name != ".DS_Store")
-                .map(|e| Entry { name: e.name, dir: e.dir, bytes: e.bytes, modified: e.modified })
-                .collect(),
+            Reader::Ext4(c) => match c.list(&Self::abs(dir)) {
+                Ok(l) => Some(Self::read_here(l)),
+                Err(e) => failed(c.is_folder(&Self::abs(dir)), e),
+            },
+            Reader::Exfat(c) => match c.list(&Self::abs(dir)) {
+                Ok(l) => Some(Self::read_here(l)),
+                Err(e) => failed(c.is_folder(&Self::abs(dir)), e),
+            },
             // (its top: the games partition's names, and the Linux partition's LINUX_ONLY in place of any there)
             Reader::Split(g, l) if dir.trim_matches('/').is_empty() => {
-                let mut out: Vec<Entry> = g.list(dir).into_iter().filter(|e| e.name != LINUX_ONLY).collect();
-                out.extend(l.list(dir).into_iter().filter(|e| e.name == LINUX_ONLY));
-                out.sort_by(|a, b| a.name.cmp(&b.name));
-                out
+                let mut out: Vec<(Entry, bool)> = g.entries(dir).unwrap_or_default().into_iter().filter(|(e, _)| e.name != LINUX_ONLY).collect();
+                out.extend(l.entries(dir).unwrap_or_default().into_iter().filter(|(e, _)| e.name == LINUX_ONLY));
+                out.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+                Some(out)
             }
-            Reader::Split(g, l) => Self::side(g, l, dir).list(dir),
+            Reader::Split(g, l) => Self::side(g, l, dir).entries(dir),
         }
+    }
+
+    /// The names of a partition the installer reads itself, as every source's
+    fn read_here(l: Vec<crate::ext4card::Entry>) -> Vec<(Entry, bool)> {
+        l.into_iter()
+            .filter(|e| e.name != ".DS_Store")
+            .map(|e| (Entry { name: e.name, dir: e.dir, bytes: e.bytes, modified: e.modified }, e.link))
+            .collect()
     }
 
     /// A folder's names, lower case, each with its own name and whether it

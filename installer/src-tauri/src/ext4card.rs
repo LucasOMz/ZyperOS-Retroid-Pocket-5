@@ -13,7 +13,7 @@
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
-use ext4_view::{Ext4, Ext4Read};
+use ext4_view::{Ext4, Ext4Error, Ext4Read};
 
 use crate::writer::{table_of, HEAD, SECTOR};
 
@@ -95,6 +95,8 @@ pub struct Entry {
     pub bytes: u64,
     /// Seconds since 1970, when last changed: which of two saves is newer
     pub modified: i64,
+    /// A link to another name, its bytes and date the link's own
+    pub link: bool,
 }
 
 /// An ext4 partition opened for reading
@@ -122,10 +124,19 @@ impl Ext4Card {
                 continue;
             }
             let m = e.metadata().map_err(|e| format!("{dir}/{name}: {e}"))?;
-            out.push(Entry { name, dir: m.is_dir(), bytes: m.len(), modified: m.modified().seconds() });
+            out.push(Entry { name, dir: m.is_dir(), bytes: m.len(), modified: m.modified().seconds(), link: m.is_symlink() });
         }
         out.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(out)
+    }
+
+    /// Whether there is a folder at a path. An error: the card could not say
+    pub fn is_folder(&self, path: &str) -> Result<bool, String> {
+        match self.fs.metadata(path) {
+            Ok(m) => Ok(m.is_dir()),
+            Err(Ext4Error::NotFound | Ext4Error::NotADirectory) => Ok(false),
+            Err(e) => Err(format!("{path}: {e}")),
+        }
     }
 
     /// Whether a path is there

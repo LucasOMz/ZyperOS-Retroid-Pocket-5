@@ -136,6 +136,8 @@ const NO_SYSTEM: &str = "ZyperOS has no system for these";
 const UNUSED: &str = "Folders ZyperOS does not use";
 const NO_GAME: &str = "Box art and videos of no game here, or second copies";
 const SAME_NAMES: &str = "The same names are already there";
+const UNREAD: &str = "Folders that could not be read";
+const LINKS: &str = "Links to other files, left out of the backup";
 
 /// A system's folder with no game in it: Knulli and Batocera make one for every system they have, with a note
 /// in it. Only its own list is read, none of its folders'
@@ -583,8 +585,17 @@ fn plain(r: &Reader, dir: &str, to: &str, kind: Kind, plan: &mut Plan, flatten_t
 
 /// The plan for the source `r`, from system `os` (None: a card no system's
 /// signs name), its games in `games` (otheros.rs's Detection.games, from
-/// the source's top; "" for its top)
+/// the source's top; "" for its top). A folder that could not be read is
+/// first in what doesn't come over: it may hold games or saves
 pub fn plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
+    let (mut plan, unread) = crate::migsource::noting(|| read_plan(r, os, games));
+    let skip = |path: String, reason: &str| Skip { path, reason: reason.into(), files: 0, to: None };
+    plan.skipped.splice(0..0, unread.into_iter().map(|u| skip(u.dir, UNREAD)));
+    plan.skipped.extend(crate::migbackup::links_of(r).into_iter().map(|l| Skip { files: 1, ..skip(l, LINKS) }));
+    plan
+}
+
+fn read_plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
     r.ahead();
     let mut plan = Plan::default();
     let mut stems: BTreeMap<String, Vec<&'static str>> = BTreeMap::new();
@@ -1180,6 +1191,29 @@ mod tests {
         assert!(!p.items.iter().any(|i| i.from.starts_with("themes")));
         let row = p.rows.iter().find(|r| r.from == "gba").unwrap();
         assert_eq!((row.becomes.as_str(), row.files), ("Roms/Game Boy Advance", 1));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A folder of saves that can't be read is named, and the rest comes over
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_not_read_is_named() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tree("closed", &[("roms/gba/A.gba", b"g"), ("roms/snes/B.sfc", b"g"), ("roms/snes/B.srm", b"s")]);
+        let closed = d.join("roms/snes");
+        let mode = |m: u32| std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(m)).unwrap();
+        mode(0);
+        let holds = std::fs::read_dir(&closed).is_err();
+        let p = plan(&Reader::open(&Source::Folder { path: d.clone() }).unwrap(), None, "roms");
+        mode(0o755);
+        if holds {
+            let named: Vec<_> = p.skipped.iter().filter(|s| s.reason == UNREAD).map(|s| s.path.as_str()).collect();
+            assert_eq!(named, ["roms/snes"]);
+            assert_eq!(p.skipped[0].path, "roms/snes");
+            assert!(to_of(&p, "roms/gba/A.gba").is_some());
+        } else {
+            eprintln!("not checked: this user reads every folder");
+        }
         std::fs::remove_dir_all(&d).unwrap();
     }
 
