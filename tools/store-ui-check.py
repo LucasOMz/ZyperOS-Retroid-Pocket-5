@@ -40,6 +40,8 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     end is shown; an update that adds the card asks for it alone; a status
     that names more than the record's rows puts no question;
   - the store opens on the first tab that has something, and stays on it;
+  - a look with no network is made again when a lease is written or the
+    network is back, once each, and not while neither happens;
   - with no list and no network the page says so, and Try Again asks again;
     a system with no store says so and lists nothing; a card with no room
     leaves the button on Get;
@@ -55,7 +57,7 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     built, once; `zystore auto` is wired to the launcher's quiet clock and
     never to a game's.
 
-A part of it is run alone by its name (front, tabs, sticks, get, more, offline,
+A part of it is run alone by its name (front, tabs, network, sticks, get, more, offline,
 states, space, yes, card, shelf, wiring).
 
 No wait in the walk is a time (tools/deskwalk.py, tools/apps-shelf-check.py's
@@ -534,6 +536,45 @@ def part_tabs(tmp):
         check(st.get('screen') == 'store Apps', f'a newer list with games: the player\'s tab stays ({st.get("screen")})')
         d.tap('l1')
         check(until(lambda: tab(d), lambda t: t == 'Games', WAIT) == 'Games' and len(rows(d)) > 3, 'and they are one tab to the left')
+    d.end()
+
+
+def part_network(tmp):
+    # A look with no network is made again when one comes: by the lease that
+    # is written, once each, and never by a clock
+    base = tmp / 'network'
+    env = store_card(base, listed=False, pictures=False)
+    route = base / 'route'
+    way = 'Iface\tDestination\tGateway\nwlan0 00000000 0101A8C0 0003 0 0 0\n'
+    route.write_text(way)
+    env['ZYPEROS_DESK_ROUTE'] = str(route)
+    keep = tmp / 'list-that-came.txt'
+    keep.write_text(list_text())
+    offline = [{'state': 'offline', 'message': 'no network (Could not resolve host: github.com)'}]
+    env['ZYPEROS_ZYSTORE'] = standin(base, {'refresh': offline, 'art': [{'state': 'nothing'}]})
+
+    def asked():
+        return sum(c == 'refresh' for c in calls(base))
+    d = Desk(base, env, 'network')
+    if d.up:
+        open_store(d)
+        st = until(d.state, lambda s: s.get('screen') == 'store offline', WAIT)
+        check(st.get('screen') == 'store offline' and asked() == 1, f'an address and no name server yet: no network, and asked once ({asked()})')
+        d.frames(4)
+        check(asked() == 1, f'the same lease still: not asked again ({asked()})')
+        route.write_text(way)
+        until(asked, lambda n: n > 1, WAIT)
+        ended(d, 'refresh', 'no network')
+        d.frames(4)
+        check(asked() == 2, f'the lease is written again: asked once more ({asked()})')
+        route.write_text('')
+        d.frames(4)
+        check(asked() == 2, f'the network gone: not asked ({asked()})')
+        replan(base, {'art': [{'state': 'nothing'}], 'refresh': [
+            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+        route.write_text(way)
+        st = until(d.state, lambda s: s.get('screen') == 'store Games', WAIT)
+        check(st.get('screen') == 'store Games' and asked() == 3, f'and back: the list comes with no press ({st.get("screen")}, {asked()})')
     d.end()
 
 
@@ -1366,7 +1407,7 @@ def part_wiring(tmp):
 
 
 # Each part by its name, in the check's order
-PARTS = {'front': part_front, 'tabs': part_tabs, 'sticks': part_sticks, 'get': part_get, 'more': part_more, 'offline': part_offline, 'states': part_states, 'space': part_space, 'yes': part_yes, 'card': part_card, 'shelf': part_shelf, 'wiring': part_wiring}
+PARTS = {'front': part_front, 'tabs': part_tabs, 'network': part_network, 'sticks': part_sticks, 'get': part_get, 'more': part_more, 'offline': part_offline, 'states': part_states, 'space': part_space, 'yes': part_yes, 'card': part_card, 'shelf': part_shelf, 'wiring': part_wiring}
 
 
 def run_checks(tmp, only=()):

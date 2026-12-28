@@ -295,4 +295,22 @@ typedef struct {
 
 bool stm_auto_due(stm_auto *a, bool net, bool metered, long long now_s);
 
+/* A look for the list that ended with no network is made again when one
+ * comes, and not before: the network it failed with is no reason to ask
+ * again. `lease` is a number that changes each time a link's lease is
+ * written, 0 for none (net_lease, src/main.c). It is part of the question because an
+ * address is there before its name servers are: a look that starts between
+ * the two has a network and finds no name, and the lease being whole is what
+ * comes then. */
+typedef struct {
+	bool missed;               /* the last look ended with no network */
+	bool down;                 /* ...and there was none since */
+	unsigned long long lease;  /* the lease that look started with */
+} stm_again;
+
+void stm_again_start(stm_again *a, unsigned long long lease);
+void stm_again_end(stm_again *a, bool offline);
+/* True once for each network that came since: asked while no look runs */
+bool stm_again_due(stm_again *a, bool net, unsigned long long lease);
+
 #endif

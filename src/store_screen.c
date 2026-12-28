@@ -179,6 +179,13 @@ void store_end(app *a)
 	texts_drop();
 }
 
+static void refresh_ask(void)
+{
+	if (S.no_store) return;
+	S.refreshing = true;
+	stq_ask(STM_CMD_REFRESH, NULL, NULL);
+}
+
 bool store_pump(app *a)
 {
 	const stm_status *st;
@@ -208,6 +215,8 @@ bool store_pump(app *a)
 		list_ask();
 		changed = true;
 	}
+	/* The last look had no network, and one came: it is asked again now */
+	if (!S.refreshing && stq_look_again()) refresh_ask();
 	/* An app came or went, or the store says something new of one: the
 	 * shelf read again (it is under this screen), and the set from it */
 	if (S.gen_apps != stq_gen_apps()) {
@@ -952,13 +961,6 @@ static void front_first_tab(void)
 			F.tabs.at = F.tabs.from = t;
 			F.tab_set = true;
 		}
-}
-
-static void refresh_ask(void)
-{
-	if (S.no_store) return;
-	S.refreshing = true;
-	stq_ask(STM_CMD_REFRESH, NULL, NULL);
 }
 
 /* The front, until B */

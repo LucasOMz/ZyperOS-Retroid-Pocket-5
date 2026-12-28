@@ -1438,7 +1438,15 @@ leaves on the card, and wait for nothing in a frame:
   System Update's look runs on), never from a game's: each time the network
   comes unless one was started in the last 5 minutes, once a day, and after
   the store was left with an update waiting. The last start is kept in the
-  handheld's settings (`store.auto_at`).
+  handheld's settings (`store.auto_at`); one that ended with no network does
+  not count, and the time before it is put back.
+- **A list that no network could bring is asked for once more**, by itself,
+  when the network comes: when the launcher sees the network gone and then
+  back, or when the handheld gets a new lease (its name servers are written
+  again, `/etc/resolv.conf`). An address comes a moment before the name
+  servers do, so with no name server there it does not ask. Nothing asks
+  again by the clock. It is the store's `refresh` while the store is open,
+  and `zystore auto` elsewhere.
 - **`zystore state`** is asked for when the Apps shelf is built and
   `state.txt` is older than the kept list, once for each list. The shelf is
   read again whenever zystore ends something that changes an app or what

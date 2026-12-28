@@ -77,6 +77,10 @@ unsigned stq_gen_apps(void);
 unsigned stq_gen_art(void);
 const char *stq_art_id(void);
 
+/* A look for the list (refresh, auto) ended with no network, and one came
+ * since: true once, for whoever asks for the list again (stm_again) */
+bool stq_look_again(void);
+
 /* The shelf was built (src/apps_screen.c): state.txt is asked for again
  * when it is older than the kept list, once for each list */
 void stq_shelf_built(void);

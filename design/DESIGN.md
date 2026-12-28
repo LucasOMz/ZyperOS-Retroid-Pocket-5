@@ -18390,8 +18390,9 @@ list to show (below).
 
 **The list is the kept one, at once**, and zystore is asked for a new one as
 the store opens (`zystore refresh`); when one comes the tabs are built
-again in place. With no list to show the page says so in its middle, in
-**menu**, with what this handheld can do under it in **meta** **text-dim**,
+again in place. One that no network could bring is asked for again when the
+network comes, with no press. With no list to show the page says so in its
+middle, in **menu**, with what this handheld can do under it in **meta** **text-dim**,
 as Downloads says its own (11.53), and **each state has its picture over
 its words** *(my ask, 2026-12-23: more illustration on the store's
 states; my picks of what moves on them, 2026-12-24)*:

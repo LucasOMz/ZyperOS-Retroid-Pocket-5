@@ -124,6 +124,7 @@ static unsigned g_gen_list = 1, g_gen_apps = 1, g_gen_art = 1;
 /* A consent the thread held to the kept list (below) */
 static bool cons_take(stw_req *out);
 static char g_art_id[ZYPACK_ID_MAX + 1];
+static stm_again g_again;
 
 unsigned stq_gen_list(void) { return g_gen_list; }
 unsigned stq_gen_apps(void) { return g_gen_apps; }
@@ -314,6 +315,7 @@ static void start(const stq_job *j)
 	fprintf(stderr, "store: zystore %s%s%s%s\n", argv[1], j->id[0] ? " " : "", j->id, said);
 	g_run = *j;
 	g_told = false;
+	if (j->cmd == STM_CMD_REFRESH || j->cmd == STM_CMD_AUTO) stm_again_start(&g_again, net_lease());
 	g_pid = plat_spawn_detached_pid(argv, NULL, NULL);
 	if (g_pid <= 0) {
 		fprintf(stderr, "store: could not start %s\n", prog);
@@ -366,7 +368,12 @@ static void other_follow(void)
 		 * that ended is told as one, before anything is started here */
 		st = stq_status(true);
 		g_look.set = st->cmd == STM_CMD_REFRESH || st->cmd == STM_CMD_AUTO;
-		if (g_look.set) g_look.st = *st;
+		if (g_look.set) {
+			g_look.st = *st;
+			/* which network it had is not known: the one there is now counts as new */
+			stm_again_start(&g_again, 0);
+			stm_again_end(&g_again, st->state == STM_ST_OFFLINE);
+		}
 		g_gen_list++;
 		g_gen_apps++;
 	}
@@ -381,6 +388,18 @@ bool stq_alive(void)
 	if (stm_working(stq_status(false)->state)) other_follow();
 	else g_other = false;
 	return g_other;
+}
+
+static stm_auto g_auto;
+static bool g_auto_loaded;
+static long long g_auto_was;      /* the start before the last, should that one find no network */
+
+static void auto_save(long long started)
+{
+	char v[32];
+
+	snprintf(v, sizeof v, "%lld", started);
+	db_set_str(db_dev(), "store.auto_at", v);
 }
 
 /* The copy started here has ended: how, from the status it left */
@@ -407,6 +426,9 @@ static void ended(void)
 			memset(&g_look.st, 0, sizeof g_look.st);
 			g_look.st.cmd = j.cmd;
 		}
+		stm_again_end(&g_again, g_look.st.state == STM_ST_OFFLINE);
+		/* No look of the day either, for the launcher's next start */
+		if (j.cmd == STM_CMD_AUTO && g_look.st.state == STM_ST_OFFLINE) auto_save(g_auto_was);
 		g_gen_list++;
 		g_gen_apps++;
 		break;
@@ -523,8 +545,6 @@ void stq_tick(void)
 
 /* ---- by itself ------------------------------------------------------------------------ */
 
-static stm_auto g_auto;
-static bool g_auto_loaded;
 static long long g_state_for;     /* the list state.txt was last asked for */
 
 void stq_stand_back(void)
@@ -556,11 +576,17 @@ void stq_store_left(bool updates)
 	if (updates) g_auto.due = true;
 }
 
+bool stq_look_again(void)
+{
+	return !g_shot && !g_pid && g_again.missed && stm_again_due(&g_again, net_internet(NULL), net_lease());
+}
+
 void stq_auto_tick(void)
 {
 	/* Whether the card was asked for a copy from before this launcher */
 	static bool looked;
 	bool metered = false, net;
+	long long was;
 	char v[32];
 
 	/* The clock first: a start pays nothing here, not even the question
@@ -589,9 +615,13 @@ void stq_auto_tick(void)
 	 * frame, not around a game */
 	if (!late_work_may()) return;
 	net = net_internet(&metered);
-	if (!stm_auto_due(&g_auto, net, metered, (long long)time(NULL))) return;
-	snprintf(v, sizeof v, "%lld", g_auto.started);
-	db_set_str(db_dev(), "store.auto_at", v);
+	was = g_auto.started;
+	if (!stm_auto_due(&g_auto, net, metered, (long long)time(NULL))) {
+		if (metered || !stq_look_again()) return;
+		g_auto.started = (long long)time(NULL);
+	}
+	g_auto_was = was;
+	auto_save(g_auto.started);
 	if (stq_there()) stq_ask(STM_CMD_AUTO, NULL, 0);
 }
 
