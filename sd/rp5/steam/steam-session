@@ -90,11 +90,20 @@ touch "$GAMESCOPE_MODE_SAVE_FILE"
 # 42 is the client's own "start me again", after it has updated itself
 while :; do
 	: > /run/steam-exit
+	# -deckard says Valve's headset (libtier0_s.so, Plat_IsSteamFrame), whose
+	# sign-in is over Bluetooth, and its QR code a window in VR that never
+	# shows here (steamui's ON_FRAME). Without it the page has the code and
+	# the password. So not until somebody has signed in; then as ROCKNIX
+	# starts it, which is what games were run with there. SteamOS's own parts,
+	# the network's page among them, go by -steamos3
+	frame=
+	grep -q '"AccountName"' "$STEAM/config/loginusers.vdf" 2> /dev/null && frame=-deckard
+	echo "steam: ${frame:-nobody signed in yet, no -deckard}"
 	LD_LIBRARY_PATH=$STEAM/lib/aarch64-linux-gnu \
 		gamescope --backend drm --force-orientation left -W "$W" -H "$H" -r 60 \
 		--xwayland-count 2 -e -- \
 		/bin/bash -c '"$@"; echo $? > /run/steam-exit' _ \
-		"$STEAM/steamrtarm64/steam" -deckard -steamos3 -gamepadui -noshaders &
+		"$STEAM/steamrtarm64/steam" $frame -steamos3 -gamepadui -noshaders &
 	game=$!
 	wait "$game"
 	rc=$?

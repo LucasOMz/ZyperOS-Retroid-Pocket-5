@@ -232,8 +232,9 @@ On a unit (2026-12-28) its interface opens and the touchscreen works in it. Its
 network page and its sign-in code want NetworkManager, which `steam-net.c` stands
 in for with what `wlan0` is; and udev called the pad a mouse for its `BTN_BACK`,
 which `90-retroid-pad.rules` puts right. BACK is the Steam button. With them the
-unit showed its network and address, and Steam a warning of no internet; the pad
-and a game are not tried yet.
+unit showed its network and address, then the internet. Its
+sign-in page was the one of Valve's headset, with no QR code, so `-deckard` waits
+for a sign-in (`steam-session`). A game is not tried yet.
 
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
