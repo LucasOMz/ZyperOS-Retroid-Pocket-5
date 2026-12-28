@@ -380,7 +380,7 @@ int shelf_move(app *a, sysview *v)
 	in_button sb = IN_NONE;              /* the step's button, for its sound */
 	int dir = 0, was = v->cursor;
 	/* L1/R1's jump: a screenful of covers, or of the list's rows */
-	int page = v->listed ? gl_in_sight() : CF_WINDOW;
+	int page = v->listed ? gl_in_sight() : 1 + 2 * games_half(v->video);
 
 	/* The list (MENU > View) is the row turned: Up and Down step along it,
 	 * Left and Right jump a letter (DESIGN.md 11.39) */
@@ -460,7 +460,7 @@ int shelf_move(app *a, sysview *v)
 	 * to the end, then a press round and a held one stopping there. The
 	 * cover row and the Video view's band go round, as the home's row does;
 	 * wrapped the long way round on purpose: C's % truncates toward zero,
-	 * so on a shelf of three games the obvious `(cursor - CF_WINDOW + n*2) %
+	 * so on a shelf of three games the obvious `(cursor - page + n*2) %
 	 * n` lands on -1 and the draw walks off the front of the list. */
 	{
 		const bool pages = v->listed || v->grid;

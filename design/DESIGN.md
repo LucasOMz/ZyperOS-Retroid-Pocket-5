@@ -1439,7 +1439,9 @@ would come nearer than 32 to it (Italian's "In evidenza" by the Grid's
 "12 / 21"), it stands 32 right of START's word instead.
 
 **Spotlight:** system name and count on the left, the console art on the
-right, five nearby sprites in an unframed dock below. The selected sprite
+right, the nearby sprites in an unframed dock below, three either side of
+the selected one on a 4:3 canvas and more on a wider one (Rows on a wider
+canvas, below). The selected sprite
 has Highlight's mark (3.5): Bar's bar where the underline always was, 16
 under it, Border's ring round its 128-unit place, holding still as the dock
 slides under it, Lift's rise on its own shadow, or None's others a step
@@ -1453,6 +1455,32 @@ its mark (Highlight's, 3.5; Bar's bar where its underline was) sits a grid
 step under the whole cell, never on the art, and
 the name a little lower again, so tall art such as the Game Boy keeps its
 lower body clear.
+**Rows on a wider canvas** *(2026-12-28: on the Smart Pro and the Smart
+Pro S every row across was as short as on 4:3, with ground at both ends)*:
+a row about the canvas's middle shows as many items as reach the canvas's
+edges. Each item keeps its size and its pitch, and the focused one its
+place; more come in at both ends, and the last may be cut by the edge. The
+count is from the canvas's width, by one rule for all of them
+(`canvas_row_half`, src/canvas.h), never from a handheld's name. A 4:3 or a
+square canvas has the count the row was made with, whatever its size. A
+shelf of fewer games than the row has places shows each of them once.
+
+| Row | Pitch | 4:3, 1:1 | 1368 | 1624 |
+|---|---|---|---|---|
+| Spotlight's dock | 152 | 7 | 9 | 11 |
+| The covers (below) | 168 from the far pair | 5 | 7 | 9 |
+| The Video view's band (11.57) | 108 | 7 | 13 | 15 |
+
+Gallery, at a pitch of 328, always drew what its canvas has room for: three
+on 4:3, five on 16:9, where they reach the edges. What a grid shows across is its own rule's
+(below, 11.47). A row has seven places a side at the most (`ROW_HALF_MAX`),
+inside the eight covers a side a shelf keeps, so a wider row keeps no more
+pictures in memory. The places are asked for ahead as the others are: the
+stills of the home's first picture, and a shelf's covers, two past the row's
+end as it opens. L1 and R1 on the
+covers and the Video view's band jump as many as the row has seats.
+`check-widerow`.
+
 **Grid** *(2026-11-15, the dense layout, with the shelves' Grid, 11.47)*: the
 systems in a grid, more of them at once, each its still with its concise name
 under it, **text-soft**; the focus as Highlight marks it (3.5): the focused
@@ -1587,8 +1615,9 @@ its side cards (its coverflow, until MP4's shelf became a games shelf's in
 11.67): 0.82 radians, the near edge outward, seen through the same weak
 perspective, the far edge shorter. The near pair is at 72% and 290 out, at
 side alpha 150, the far pair at 56% and 458 out, 48%, standing partly past
-the screen's edge for the widest boxes;
-a cover sliding in comes from 560 out, unseen, its picture decoded before it
+the screen's edge for the widest boxes; a wider canvas has more pairs past
+that one, 168 apart, at its size, its turn and its 48%;
+a cover sliding in comes from 102 past the last pair (560 out on 4:3), unseen, its picture decoded before it
 shows (src/games.c's seats). A turned cover is narrower, which is what lets
 five fit with the focused one at its size, and the near pair stays clear of
 the focused cover for every shape of box. *(2026-11-18: more covers than
@@ -10884,7 +10913,8 @@ read whole; a name or a line still wider than 640 slides (8 Principles).
 
 **The band** at the foot, from y 524, on **surface** at 92% so the snap
 shows through a little: the covers in a row, a step of 108 apart, the
-focused one's in a box of 108 x 144 and the others' 90 x 120, each whole at
+focused one's in a box of 108 x 144 and the others' 90 x 120 (three either
+side of it on a 4:3 canvas, to the edges on a wider one, 11.1), each whole at
 its own shape, their feet on one line at 692, the others at 80%; the
 focused cover ringed as the shelf grid's is (11.47: **accent-ink**, a focus
 gap of the band's ground). They glide as the cover row does, in **move**
