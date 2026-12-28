@@ -5970,8 +5970,8 @@ L1 under MENU is the DS's own L.
 My picks in the same lab. The home lists the systems **A to Z** by their
 full name, as the Gallery shows them, on a new card and after an upgrade:
 case and accents do not count, numbers count as numbers (3DO before 32X,
-Atari 2600 before Atari Lynx). **Favorites** stays first; **Ports** and **MP4**
-stay last, after the consoles; the arcade shelves (Arcade, MAME, NAOMI,
+Atari 2600 before Atari Lynx). **Favorites** stays first; **Ports**, **MP4**
+and **Album** stay last, after the consoles; the arcade shelves (Arcade, MAME, NAOMI,
 Atomiswave) take their places in A to Z with the rest. Sorted once when the
 card is read (`cfg_sort_systems`), never per frame.
 
@@ -12818,8 +12818,8 @@ its own, five pictures a row cut square, A hiding the bars, and Delete into
 Recently Deleted with no question. src/album.h is the model,
 src/album_screen.h the page, src/album_view.h the viewer.)*
 
-**A group on the home**, like Favorites, Recents and Collections, after them
-(first when there are none of the three), once the card has a picture Album
+**A group on the home**, right after MP4 *(my pick, 2026-12-28; after
+Collections before)*, and at the end where there is no MP4, once the card has a picture Album
 lists, or one in its Recently Deleted: no picture, no card, as an empty
 Favorites shows none. Named **Album**
 in the language that is on, "5 pictures" under its name, A's hint **Open**.
@@ -16379,8 +16379,8 @@ feature?". My ask, the same night: "A menu option like
 favorites/recents/screenshots. Off by default". My picks in the All Games
 lab, 2026-12-16.)*
 
-**A group on the home**, like Favorites, Recents, Collections and
-Screenshots, **after them** and before the first system (first when there
+**A group on the home**, like Favorites, Recents and
+Collections, **after them** and before the first system (first when there
 is none of them): the last of the groups, where the games of many systems
 end and one system's begin. Favorites stays first. Named **All Games** in
 the language that is on, its count under it ("10312 games"), A's hint
@@ -17340,7 +17340,7 @@ start left on the card (src/starter.h), and a file of another size under the
 same name is the player's own. A System Update adds none, and one deleted
 does not come back.
 
-**Add your games** is the home's last card, after MP4, in all three layouts.
+**Add your games** is the home's last card, after MP4 and Album, in all three layouts.
 It is there while the free games are the only ones: it goes with the first
 game of the player's own, and is back when the last of those is deleted.
 The home starts on it once, right after the tutorial *(mine, after trying the
