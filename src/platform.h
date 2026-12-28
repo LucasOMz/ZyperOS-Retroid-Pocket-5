@@ -781,6 +781,9 @@ bool plat_resident_shown(void);                               /* shared: residen
  * it, beside this launcher in a folder whose copy was cut short, would answer
  * nothing */
 bool plat_resident_begins(void);                              /* shared: resident.c */
+/* How long the game's own recording had run as Diatom paused it, ms; -1 where
+ * it did not say (PAUSED recms=) */
+long plat_resident_rec_ms(void);                              /* shared: resident.c */
 /* The last game ended itself with no state to go on from: the one that is
  * there is from before the player left it (keep_refused_resume) */
 bool plat_resident_left_none(void);              /* shared: resident.c */

@@ -53,6 +53,8 @@ def lay(device, tmp, red=False):
     cmd = [str(ROOT / "build-native/zyperos"), "--shot", str(Path(tmp) / "s.png"), "--lang", "en",
            "--screen", "systems", "--status", "10:08 24h wifi=off batt=82", "--device", device,
            "--screen-share", "where",   # its helper is not on this machine: the tile is there as in an image
+           "--recording", "off",         # nor does it record
+           "--mesh", "value-off",       # signed in, as a handheld may be
            "--share", "value-waiting",  # a radio, as Share Games sees it: this machine has none of its own
            "--quick-fit-red" if red else "--quick-fit"]
     r = subprocess.run(cmd, cwd=ROOT, env=R.env_for(card), text=True, errors="replace",
@@ -122,6 +124,14 @@ def main():
                     if ("share-games" in mine) == (every == "game"):
                         fails.append("%s %s %s: Share Games' tile is %s" % (
                             device, code, every, "over a game" if every == "game" else "not there"))
+                    if "record" not in mine:
+                        fails.append("%s %s %s: no Record Screen tile" % (device, code, every))
+                    if ("network" in mine) == (every == "game"):
+                        fails.append("%s %s %s: Private Network's tile is %s" % (
+                            device, code, every, "over a game" if every == "game" else "not there"))
+                    if ("player-2" in mine) != (every in ("build", "cable-build")):
+                        fails.append("%s %s %s: Player 2's tile is %s" % (
+                            device, code, every, "there" if "player-2" in mine else "not there"))
                     for n, v in sorted(mine.items()):
                         if v["lost"]:
                             fails.append("%s %s %s: %s's state word (%d units) has no room under its name in a "

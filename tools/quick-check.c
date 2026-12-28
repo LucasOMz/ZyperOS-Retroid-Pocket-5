@@ -58,7 +58,8 @@ enum {
 	P_CABLE = 256,   /* a computer on the cable */
 	P_SHARE = 512,   /* Share Screen; over a port only while one runs */
 	P_GAMES = 1024,  /* Share Games: a radio, or a port that two handhelds' cable works on */
-	PARTS_ALL = 2047
+	P_NETWORK = 2048,  /* Private Network, signed in */
+	PARTS_ALL = 4095
 };
 
 static int card(unsigned parts, quick_item *out)
@@ -67,7 +68,7 @@ static int card(unsigned parts, quick_item *out)
 		{ QUICK_SONG, P_SONG, 0 }, { QUICK_CABLE, P_CABLE, 0 },
 		{ QUICK_WIFI, P_WIFI, 0 }, { QUICK_BRIGHTNESS, 0, 0 }, { QUICK_VOLUME, 0, 0 },
 		{ QUICK_BLUETOOTH, P_BT, 0 }, { QUICK_NIGHT, P_NIGHT, 0 }, { QUICK_RUMBLE, P_RUMBLE, 0 },
-		{ QUICK_LIGHTS, P_LIGHTS, 0 }, { QUICK_RECORD, P_RECORD, 0 }, { QUICK_NETWORK, P_WIFI, 0 },
+		{ QUICK_LIGHTS, P_LIGHTS, 0 }, { QUICK_RECORD, P_RECORD, 0 }, { QUICK_NETWORK, P_NETWORK, 0 },
 		{ QUICK_TRANSFER, 0, P_CABLE }, { QUICK_SHARE_GAMES, P_GAMES, 0 }, { QUICK_SHARE_SCREEN, P_SHARE, 0 },
 		{ QUICK_LOCK, 0, 0 }, { QUICK_POWER, 0, 0 }, { QUICK_SSH, P_WIFI | P_DEV, 0 },
 		{ QUICK_APPEARANCE, 0, 0 }, { QUICK_AUTO_OFF, 0, 0 },

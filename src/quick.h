@@ -15,14 +15,13 @@
  * own file, and no file of the sheet changes:
  *
  *     src/quick_tiles.c    the song, the levels, Night Mode, Rumble, LED
- *                          Lights, Lock Screen, Power Off, Appearance, Auto
- *                          Off
- *     src/quick_radio.c    Wi-Fi, Bluetooth, USB Cable, File Transfer, Share
- *                          Games, Share Screen, SSH
+ *                          Lights, Record Screen, Lock Screen, Power Off,
+ *                          Appearance, Auto Off, Player 2
+ *     src/quick_radio.c    Wi-Fi, Bluetooth, USB Cable, File Transfer,
+ *                          Private Network, Share Games, Share Screen, SSH
  *
- * Record Screen, Private Network, Screen Colors, Screensaver and Player 2
- * have a place of their own on the sheet (src/quick_layout.h) and no tile
- * yet.
+ * Screen Colors and Screensaver have a place of their own on the sheet
+ * (src/quick_layout.h) and no tile yet.
  *
  * NOTHING BLOCKS. `state` runs every frame the sheet is open, `has` once a
  * second and `press` on the launcher's loop, on a handheld that has 16.6 ms
@@ -191,10 +190,10 @@ extern const quick_tile *const quick_tiles[QUICK_TILES];
 /* src/quick_tiles.c */
 extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volume, quick_tile_night,
        quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
-       quick_tile_auto_off;
+       quick_tile_auto_off, quick_tile_record, quick_tile_player2;
 /* src/quick_radio.c */
 extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
-       quick_tile_share_games, quick_tile_share_screen;
+       quick_tile_network, quick_tile_share_games, quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
  * closes (B, SELECT, a tile that leaves). The caller has the screen under

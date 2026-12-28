@@ -982,10 +982,13 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
+- **Record Screen:** **A** closes Quick Settings and starts a video of the screen, as MENU+L1 held does, over a game or a port too. Its line says Off, or how long the video has run. **A** again stops it.
+- **Private Network**, once you are signed in: **A** turns it on or off, and you stay signed in. **X** opens [its page](#private-network).
+- **Player 2**, over a paused game that can have one: **A** opens [its page](#player-2).
 - **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
 - **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
-**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth, File Transfer and Share Games are not there. Every setting here is the same one as in MENU.
+**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth, File Transfer, Private Network and Share Games are not there. Every setting here is the same one as in MENU.
 
 ### A game that takes a moment to start
 

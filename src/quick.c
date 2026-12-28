@@ -39,6 +39,8 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_NIGHT]      = &quick_tile_night,
 	[QUICK_RUMBLE]     = &quick_tile_rumble,
 	[QUICK_LIGHTS]     = &quick_tile_lights,
+	[QUICK_RECORD]     = &quick_tile_record,
+	[QUICK_NETWORK]    = &quick_tile_network,
 	[QUICK_TRANSFER]   = &quick_tile_transfer,
 	[QUICK_LOCK]       = &quick_tile_lock,
 	[QUICK_POWER]      = &quick_tile_power,
@@ -47,6 +49,7 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_SSH]        = &quick_tile_ssh,
 	[QUICK_SHARE_GAMES] = &quick_tile_share_games,
 	[QUICK_SHARE_SCREEN] = &quick_tile_share_screen,
+	[QUICK_PLAYER2]    = &quick_tile_player2,
 };
 
 static quick_view V;

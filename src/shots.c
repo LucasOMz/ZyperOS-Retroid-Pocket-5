@@ -2648,7 +2648,7 @@ static void shot_compose_once(app *a)
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);
 	if (shot_gamemenu && a->sys.count > 0 && !shot_look_over_game(a)) shot_draw_gamemenu(a);
-	else if (g_shot_p2 && a->sys.count > 0) shot_draw_player2(a);
+	else if (g_shot_p2 && a->sys.count > 0 && shot_quick < 0) shot_draw_player2(a);
 	else if (g_shot_link && a->sys.count > 0) shot_draw_link(a);
 	if (shot_gamecontrols >= 0 && a->sys.count > 0) shot_draw_gamecontrols(a);
 	if (shot_controls_fit) controls_fit_report(a);

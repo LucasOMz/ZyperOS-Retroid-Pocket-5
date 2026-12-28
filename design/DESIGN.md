@@ -11871,7 +11871,7 @@ MENU+SELECT pauses it the same way for Quick Settings (`menuquick=1`,
 `PAUSED for=quick`), which comes down over the paused frame, and the game goes
 on as the sheet closes; SELECT in the in-game menu opens the same sheet over
 the menu, which is still there after it (src/sheetdoor.h). A recording begun
-from the sheet, once Record Screen has its tile there, begins with the game's first frame after the pause (SETREC
+by the sheet's Record Screen begins with the game's first frame after the pause (SETREC
 `begin=1`), so nothing of the pause is in it, and the in-game menu closes for
 it. RUN offers `menuquick` only while the sheet has its door over a game. A
 Diatom or a launcher from before sends or reads none of it, and MENU's
@@ -17422,7 +17422,7 @@ B, SELECT or MENU take it up again, back to what was there. MP4 opened from
 it is over the same screen: B out of MP4 is that screen, not the sheet. In MP4
 it opens over MP4's own screens, its menu too; its song there is Now Playing,
 never a second MP4, POWER is MP4's, and a recording of the game under them,
-once Record Screen has its tile, closes MP4 and begins as the game goes on. The
+Record Screen's, closes MP4 and begins as the game goes on. The
 screens where SELECT waits are 11.4's table. MP4 is one press further than
 when SELECT was its own key, and the cursor begins on it for that.
 
@@ -17534,6 +17534,24 @@ there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
 SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
+
+**Record Screen** makes what MENU+L1 held makes (11.61), and is there where
+that does. Its line is Off, or how long the one that runs has run; the time
+stands still over a paused game whose own recording rests with it. **A**
+starts one once the sheet has gone, so the sheet is not in the video: at once
+at home, and with the first frame of the game or the port over one, whose menu
+closes for it. **A** while one runs ends it, and the sheet stays. Private
+screens are hidden in it as in every recording.
+
+**Private Network** (11.98) is there once this handheld is signed in, at home
+alone, since it rests in a game. **A** turns it on and off, still signed in;
+its line is Off, Connecting..., Connected, Needs Wi-Fi or Not connected, and the
+long reason is the page's. Where the sign-in has ended there is no switch,
+and A opens the page, which signs in again. **X** is that page.
+
+**Player 2** stands last, only over a paused game whose menu has that row, with
+the row's line, a phone's short: Waiting or Connected. **A** opens the row's page over the game: B there is the sheet
+again, and X is Quit, as from the menu.
 
 **Share Games** (11.101) stands after File Transfer: both move files. It is
 there where its page can do something: with a radio or a network, and with no

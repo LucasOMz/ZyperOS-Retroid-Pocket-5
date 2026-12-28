@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles for the radios and what runs over them (quick.h has
- * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Share Games,
- * Share Screen. Each reads and writes what its row in MENU does.
+ * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Private
+ * Network, Share Games, Share Screen. Each reads and writes what its row in MENU does.
  *
  * Each lists every word its line can say (`says`), and each word is short
  * enough for a wide tile's room beside the longest name in any language: a
@@ -20,6 +20,8 @@
 #include "db.h"
 #include "devmode.h"
 #include "devmode_screen.h"
+#include "mesh_screen.h"
+#include "meshd.h"
 #include "panel.h"
 #include "platform.h"
 #include "share_screen.h"
@@ -504,6 +506,91 @@ const quick_tile quick_tile_ssh = {
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NO_KEY, S_QUICKRADIO_NOT_CONNECTED,
 	                          S_QUICKRADIO_COULD_NOT_START, S_COUNT },
 	.has = ssh_has, .state = ssh_state, .press = ssh_press, .details = ssh_details,
+};
+
+/* ---- Private Network ------------------------------------------------- */
+
+static struct {
+	unsigned   at;
+	mesh_run   run;
+	mesh_state state;
+} g_mesh;
+
+static void mesh_read(void)
+{
+	static mesh_status st;
+
+	if (!due(&g_mesh.at, 200)) return;
+	g_mesh.run = meshd_run();
+	meshd_status(&st);
+	g_mesh.state = st.state;
+}
+
+/* Only signed in: before that its page is where to begin. Not over a game or
+ * a port, where it rests (meshd_game_begin). */
+static bool mesh_has(app *a, quick_where where)
+{
+	(void)a;
+	mesh_read();
+	return where == QUICK_AT_HOME && g_mesh.run != MR_NO_ENGINE && g_mesh.run != MR_SIGNED_OUT;
+}
+
+/* The sign-in ended: on and off do nothing, its page signs in again */
+static bool mesh_again(void)
+{
+	return g_mesh.run == MR_RUN && (g_mesh.state == MS_KNOWN_ONLY || g_mesh.state == MS_ENDED ||
+	                                g_mesh.state == MS_NEED_TOKEN || g_mesh.state == MS_LINK);
+}
+
+static void mesh_tile_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a; (void)where;
+	mesh_read();
+	out->phase = QUICK_ON;
+	/* What holds it back (another Wi-Fi, the battery, the heat) its page says */
+	out->line = T(S_QUICKRADIO_NOT_CONNECTED);
+	if (g_mesh.run == MR_OFF) {
+		out->phase = QUICK_OFF;
+		out->line = T(S_MENU_OFF_TITLE);
+	} else if (g_mesh.run == MR_NO_NETWORK) {
+		out->line = T(S_MENU_NEEDS_WIFI);
+	} else if (mesh_again()) {
+		out->phase = QUICK_UNSET;
+		out->line = T(S_SYSMENU_SIGN_IN);
+	} else if (g_mesh.run == MR_RUN && g_mesh.state == MS_FAILED) {
+		out->phase = QUICK_FAILED;
+	} else if (g_mesh.run == MR_RUN || g_mesh.run == MR_GAME) {
+		out->line = T(g_mesh.run == MR_RUN && g_mesh.state == MS_UP ? S_SYNC_CONNECTED : S_SYSMENU_WIFI_CONNECTING);
+	}
+}
+
+static quick_result mesh_press(app *a, quick_where where)
+{
+	(void)where;
+	g_mesh.at = 0;
+	mesh_read();
+	g_mesh.at = 0;
+	if (mesh_again()) {
+		uisound_play(DS_SOUND_ACCEPT);
+		mesh_row_open(a);
+		return QUICK_PAGE;
+	}
+	meshd_set_on(!meshd_on());
+	return QUICK_DONE;
+}
+
+static void mesh_details(app *a, quick_where where)
+{
+	(void)where;
+	mesh_row_open(a);
+	g_mesh.at = 0;
+}
+
+const quick_tile quick_tile_network = {
+	.id = QUICK_NETWORK, .kind = QUICK_KIND_SWITCH, .name = S_MESH_ROW, .mark = "network",
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NOT_CONNECTED, S_SYSMENU_WIFI_CONNECTING,
+	                          S_SYNC_CONNECTED, S_SYSMENU_SIGN_IN, S_COUNT },
+	.has = mesh_has, .state = mesh_tile_state, .press = mesh_press, .details = mesh_details,
 };
 
 /* ---- Share Games ----------------------------------------------------- */

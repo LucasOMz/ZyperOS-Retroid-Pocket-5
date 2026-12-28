@@ -194,16 +194,17 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 		shelf = g_asks == SHEET_ASKS_CLOSE && w == SHEET_HOME;
 		g_asks = SHEET_ASKS_NOTHING;
 	}
-	/* A recording waits for the game that MP4 is over, or the shelf is
-	 * wanted under it */
-	if ((shelf || (rec && w == SHEET_GAME)) && mp4_up()) g_asks = SHEET_ASKS_CLOSE;
+	/* A recording waits for the game or the port that MP4 is over, or the
+	 * shelf is wanted under it */
+	rec = rec && w != SHEET_HOME;
+	if ((shelf || rec) && mp4_up()) g_asks = SHEET_ASKS_CLOSE;
 	message_back(was);
 	/* Nothing on the sheet closes the menu it was opened over, MENU pressed on
 	 * a page of it neither */
 	g_menu_closing = false;
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
-	return gone ? SELECT_GONE : now || shelf || (rec && w == SHEET_GAME) ? SELECT_RESUME : SELECT_BACK;
+	return gone ? SELECT_GONE : now || shelf || rec ? SELECT_RESUME : SELECT_BACK;
 }
 
 select_end select_open(app *a, const menu_style *over, void *ctx)

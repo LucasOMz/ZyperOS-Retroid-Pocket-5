@@ -757,6 +757,13 @@ static void menu_oom(const char *score)
 #endif
 }
 
+/* Player 2 has something to offer for a game of `q` on this handheld (a shot
+ * draws the phone's on the host) */
+static bool p2_row_offered(const system_cfg *q)
+{
+	return p2_same_offered(q->tag) || p2_offered(q->core, plat_player2() || g_shot_p2);
+}
+
 void gm_gather(app *a, gm_ui *out)
 {
 	gm_ui u;
@@ -826,7 +833,7 @@ void gm_gather(app *a, gm_ui *out)
 		 * handheld, since it needs no radio; and NES Player 2 on a phone,
 		 * on the cores the system table offers it on and on a device that
 		 * has it (a shot draws it on the host) */
-		if (p2_same_offered(q->tag) || p2_offered(q->core, plat_player2() || g_shot_p2)) {
+		if (p2_row_offered(q)) {
 			u.player2 = true;
 			u.player2_value = gm_player2_value(p2_row_choice(), p2_row_state(), p2_row_link());
 		}
@@ -1809,6 +1816,21 @@ static SDL_Texture *g_gm_frame;
 void gm_preview_frame(SDL_Texture *bg)
 {
 	g_gm_frame = bg;
+}
+
+bool gm_player2_here(app *a)
+{
+	return p2_row_offered(&a->sys.systems[shelf_owner(a, a->sys_cursor, a->view[a->sys_cursor].cursor)]);
+}
+
+bool gm_player2_page(app *a, const menu_style *over, void *ctx)
+{
+	if (player2_page(a, g_gm_frame, over, ctx)) {
+		/* Its X: Quit, and every menu over the game closes with it */
+		gm_quit();
+		g_ctl_close_menu = true;
+	}
+	return g_ctl_close_menu || !a->running || plat_run_power_pressed();
 }
 
 /* --gm-source WxH[@ASPECT]: the core's picture a shot's frame stands for */

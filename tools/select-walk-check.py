@@ -162,6 +162,14 @@ def helper(card):
     p.chmod(0o755)
 
 
+def recorder(card):
+    """The two programs that record, for the row's sake: neither runs here"""
+    for name in ('zycap', 'zyrec'):
+        p = card / 'ZyperOS' / name
+        p.write_text('#!/bin/sh\nexit 1\n')
+        p.chmod(0o755)
+
+
 def find(w, name):
     """The sheet's cursor on `name`, each page row by row: the sheet's first
     tile, R1 to the page, Down to the row and Right along it. Not along a
@@ -634,6 +642,13 @@ class Checks:
                 told = diatom.words()
                 r.there_and_back('Player 2')
                 check(diatom.words() == told and r.proc.poll() is None, 'the paused game is told nothing')
+                # The same page from Quick Settings' tile: X on it is Quit too
+                w.press('b')
+                if check(w.step('select', dw.SHEET) and find(w, 'Player 2') and w.step('a', 'Player 2'), 'its tile opens the same page'):
+                    w.press('x')
+                    check(dw.until(lambda: 'STOP' in diatom.words()) and 'RESUME' not in diatom.words(),
+                          'X there quits the game, which does not go on first')
+                    check(w.up('systems') or w.at('games'), f'and the shelf is back ({w.state().get("screen")})')
         finally:
             diatom.close()
             dsock.unlink(missing_ok=True)
@@ -648,6 +663,8 @@ class Checks:
         g.GAME_TAG, g.GAME_FOLDER, g.GAME = 'NES', 'NES', rom
         g.game_left_running(card)
         helper(card)
+        recorder(card)
+        g.Diatom.ready = b'READY\tbegins=1\n'
         dsock = Path(tempfile.gettempdir()) / f'zysw-{os.getpid()}-d2.sock'
         dsock.unlink(missing_ok=True)
         diatom = g.Diatom(dsock)
@@ -670,7 +687,17 @@ class Checks:
                 if check(find(w, 'Auto Off'), 'the cursor on Auto Off'):
                     w.press('a')
                     check(dw.until(lambda: diatom.words()[len(told):] == ['SETIDLE']), 'Auto Off changed: the game is told')
+                told = diatom.words()
+                if check(find(w, 'Player 2') and w.step('a', 'Player 2'), 'A on Player 2: its page, over the game'):
+                    check(w.step('b', dw.SHEET, 'Player 2') and diatom.words() == told, 'B: the sheet again, on its tile')
                 check(w.step('b', menu) and 'RESUME' not in diatom.words(), "B: the game's menu, the game still paused")
+                if check(w.step('select', dw.SHEET) and find(w, 'Record Screen'), 'the cursor on Record Screen'):
+                    told = diatom.words()
+                    w.press('a')
+                    check(dw.until(lambda: 'RESUME' in diatom.words()), 'A: the sheet and the menu close, the game goes on')
+                    new = diatom.lines[len(told):]
+                    check('SETREC\tbegin=1' in new and new.index('SETREC\tbegin=1') < [l.split('\t')[0] for l in new].index('RESUME'),
+                          'and records from its first frame, told before it goes on')
         finally:
             diatom.close()
             dsock.unlink(missing_ok=True)
@@ -713,6 +740,19 @@ class Checks:
             ok = r.w.up('systems') and r.menu(('Display', 'Sound', 'Connections'), 'Private Network')
             if check(ok and dw.until(lambda: r.w.at('Meshnet')), 'MENU > Connections > Private Network'):
                 r.there_and_back('Private Network')
+                w = r.w
+                w.press('b')
+
+                def on():
+                    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db:
+                        got = db.execute("SELECT value FROM settings WHERE key = 'mesh.on'").fetchone()
+                    return got is None or got[0] == '1'
+                if check(w.step('select', dw.SHEET) and find(w, 'Private Network'), 'its tile, once signed in'):
+                    w.press('a')
+                    check(dw.until(lambda: not on()), 'A turns it off')
+                    w.press('a')
+                    check(dw.until(on), 'and on again, still signed in')
+                    check(w.step('x', 'Meshnet') and w.step('b', dw.SHEET), 'X is its page, and B the sheet again')
         print("Private Network's sign-in, and File Transfer over it:")
         net = self.tmp / 'net'
         net.touch()
