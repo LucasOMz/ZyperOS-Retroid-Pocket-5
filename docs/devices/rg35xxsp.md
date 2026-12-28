@@ -205,20 +205,17 @@ launcher also checks for a cable change before SDL finds its connector.
 A TV plugged in or taken out is the kernel's hotplug uevent
 (`src/device/rg35xxsp_hdmi.h`). The launcher keeps its place and ends, a game
 saves its state and ends as at a power-off, and `launch.sh` starts both again
-on the other display. Charging comes back to the charging screen. The mode
+on the other display. A TV plugged in while File Transfer moves files or a
+download runs waits until they are done, the picture staying on the panel; one
+taken out never waits, as nothing would show the picture. If the panel cannot
+be turned off for a TV, the picture stays on the panel. Charging comes back to the charging screen. The mode
 is the TV's preferred one up to 1920x1080 at 60 Hz (`src/outmode.h`, the same
 rule on the DRM connector's modes in both programs), and the launcher's
 4:3 canvas goes in its middle.
 
-Where the panel or its light does not take what a plug asks, the port is forced
-off and the panel is on again (`device_display panel`); the next start of the
-launcher looks at the port again.
-
-Two things to know. A change of display starts the launcher again, so a File
-Transfer or a download that runs then ends, and is started again by hand. And
-nothing looks at the port while a port of a game runs: a TV unplugged then
-leaves the panel off until that game ends, and MENU + START held for a second
-ends it.
+A port is a program of its own, and nothing runs `device_display` while one is
+open: a cable plugged in or pulled then takes effect as the port ends, and
+pulled from a TV that showed the port, it leaves the panel dark until then.
 
 Sound stays on the speaker: nothing opens the HDMI sound card yet.
 

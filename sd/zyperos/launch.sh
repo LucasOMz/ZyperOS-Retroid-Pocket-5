@@ -44,6 +44,8 @@ SDCARD=/mnt/SDCARD
 #   HAS_USBDRIVE     Computer Connected > USB Drive (the image's usbdrive)
 #   HAS_OFF_PENDING  the marker a charger that comes during a power-off is
 #                    started for (plastron's lastoff, the power-off's last step)
+#   HAS_PORT_CLOCKS  the CPU's clock sent to its top sooner, and kept there
+#                    longer, while a port runs (port_clocks_hold)
 #
 # APP_FB=1, where the handheld's SDL asks the frame buffer for the screen's
 # size (its video driver draws through a vendor's EGL, not through KMS): an
@@ -785,6 +787,35 @@ port_still() {
 		still=$!
 	fi
 }
+# A port's CPU clock, on a handheld whose device.sh asks (HAS_PORT_CLOCKS).
+# The system's ondemand goes to the top clock above 80% load and else to the
+# clock the load asks for (plastron's S01governor), which suits a launcher
+# and is no matter to Diatom, which holds a heavy game's clocks itself
+# (diatom/port/port_power.h). A port has nobody to hold them. One that keeps
+# the CPU and the GPU busy in turn shows the CPU half a load at the top, so
+# ondemand takes it down to three quarters of it, where the load reads just
+# under 80%, and there it stays: every frame's CPU half takes a third longer.
+#
+# So for the port's run it goes to the top above 50%, and once there looks
+# again after 100 looks, 5 s, and not after one (sampling_down_factor, made
+# for this). A light port, a fifth of the top clock or less, stays off it. One
+# that turns light, or is stopped under the in-game menu, is off it within
+# 5 s, by the governor itself; and the heat's ceiling stands above all of it,
+# as ondemand's top is the policy's highest. cpu_back writes both values back
+# once the port has ended, however it ended, with the CPU's other settings.
+# Set for each start of the port: one that goes to performance and back makes
+# ondemand's settings the kernel's own again. The path in a variable, so a
+# check can put it elsewhere.
+PORT_ONDEMAND=/sys/devices/system/cpu/cpufreq/ondemand
+port_clocks_hold() {
+	local w f held=
+	[ "$HAS_PORT_CLOCKS" = 1 ] || return 0
+	for w in up_threshold=50 sampling_down_factor=100; do
+		f=$PORT_ONDEMAND/${w%=*}
+		[ -f "$f" ] && cpu_put "$f" "${w#*=}" && held=1
+	done
+	[ -z "$held" ] || echo "port: the CPU's clock goes up sooner while it runs" >> "$LOG"
+}
 # The port's ALSA config (eq-port.sh): its PCMs into $1, and the hook file
 # $2 for its ALSA_CONFIG_PATH that loads them
 port_chain() {
@@ -1207,6 +1238,7 @@ run_port() {
 	local began=
 	rm -f /tmp/zyperos_port_ran
 	while :; do
+		port_clocks_hold
 		PORT_BY_PLAYER=
 		now_s
 		began=$NOW
@@ -2196,9 +2228,7 @@ while : ; do
 	# before every start, and replace a resident on the previous output.
 	old_route=$DISPLAY_ROUTE
 	display_ok=1
-	# One that will not settle: the handheld's own panel, and only with
-	# neither does this boot end
-	device_display || device_display panel || display_ok=0
+	device_display || display_ok=0
 	if [ "$display_ok" = 1 ] && { [ "$old_route" != "$DISPLAY_ROUTE" ] || [ "$display_restart" = 1 ]; }; then
 		resident_stop
 		start_resident

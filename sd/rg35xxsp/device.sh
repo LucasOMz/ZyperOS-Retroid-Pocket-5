@@ -114,15 +114,39 @@ if [ -e "$SDCARD/lid-off.txt" ]; then export ZYPEROS_LID=watch; fi
 # the TV with the panel forced off, or the panel. The panel has no hotplug
 # pin: once forced off, "detect" leaves it disconnected, and "on" is what
 # gives it back. Its light goes with it.
-#
-# "device_display panel" is the way back where that could not be settled
-# (launch.sh): the port forced off, so that neither program finds the TV, and
-# the panel on. Its light is only asked for: a panel that may be dark is less
-# bad than a handheld that turns itself off. The next start looks at the port
-# again.
 BL_POWER=/sys/class/backlight/backlight/bl_power
+# The panel's connector and light set to `want` and `light`, and read back
+display_set() {	# want light panel
+	local was= power=
+	read -r was < "$3/status" || return 1
+	case $1:$was in
+	on:connected|off:disconnected) ;;
+	*)
+		echo "$1" > "$3/status" 2>> "$LOG" || return 1
+		;;
+	esac
+	read -r was < "$3/status" || return 1
+	case $1:$was in
+	on:connected|off:disconnected) ;;
+	*) echo "display: the panel did not take the requested state ($1)" >> "$LOG"; return 1 ;;
+	esac
+	# The light may be out of step even if the connector is already right.
+	if ! read -r power 2>> "$LOG" < "$BL_POWER"; then
+		echo "display: could not read the panel's light" >> "$LOG"
+		return 1
+	fi
+	[ "$power" != "$2" ] || return 0
+	if ! echo "$2" > "$BL_POWER" 2>> "$LOG"; then
+		echo "display: could not set the panel's light ($2)" >> "$LOG"
+		return 1
+	fi
+	if ! read -r power 2>> "$LOG" < "$BL_POWER" || [ "$power" != "$2" ]; then
+		echo "display: the panel's light did not take the requested state ($2)" >> "$LOG"
+		return 1
+	fi
+}
 device_display() {
-	local c hdmi= card panel= st= was= mode= want=on light=0 power=
+	local c hdmi= card panel= st= was= mode= want=on light=0
 	for c in /sys/class/drm/card[0-9]*-HDMI-A-[0-9]*; do
 		[ -e "$c/status" ] && { hdmi=$c; break; }
 	done
@@ -134,13 +158,9 @@ device_display() {
 		[ -e "$c/status" ] && { panel=$c; break; }
 	done
 	[ -n "$panel" ] || return 0
-	if [ "$1" = panel ]; then
-		echo off > "$hdmi/status" 2>> "$LOG" || return 1
-		st="left out"
-	elif ! echo detect > "$hdmi/status" 2>> "$LOG" || ! read -r st < "$hdmi/status"; then
+	if ! echo detect > "$hdmi/status" 2>> "$LOG" || ! read -r st < "$hdmi/status"; then
 		st=unknown
 	fi
-	read -r was < "$panel/status" || return 1
 	# A connected TV may have no modes. Leave the only usable display on.
 	if [ "$st" = connected ]; then
 		if IFS= read -r mode 2>/dev/null < "$hdmi/modes"; then
@@ -155,32 +175,16 @@ device_display() {
 			echo "display: HDMI connected with no modes, keeping the panel" >> "$LOG"
 		fi
 	fi
-	case $want:$was in
-	on:connected|off:disconnected) ;;
-	*)
-		echo "$want" > "$panel/status" 2>> "$LOG" || return 1
-		;;
-	esac
-	read -r was < "$panel/status" || return 1
-	case $want:$was in
-	on:connected|off:disconnected) ;;
-	*) echo "display: the panel did not take the requested state ($want)" >> "$LOG"; return 1 ;;
-	esac
-	# The light may be out of step even if the connector is already right.
-	if ! read -r power 2>> "$LOG" < "$BL_POWER"; then
-		echo "display: could not read the panel's light" >> "$LOG"
-		[ "$1" = panel ] || return 1
+	if ! display_set "$want" "$light" "$panel"; then
+		# A panel that will not go off keeps the picture, and the port is
+		# forced off so that nothing draws on the TV: ending the boot over
+		# a cable would be worse. The next "detect" above lets go of it.
+		[ "$want" = off ] && display_set on 0 "$panel" &&
+			echo off > "$hdmi/status" 2>> "$LOG" || return 1
+		echo "display: the TV could not be used, the picture stays on the panel" >> "$LOG"
+		want=on
 	fi
-	if [ "$power" != "$light" ]; then
-		if ! echo "$light" > "$BL_POWER" 2>> "$LOG"; then
-			echo "display: could not set the panel's light ($light)" >> "$LOG"
-			[ "$1" = panel ] || return 1
-		fi
-		if ! read -r power 2>> "$LOG" < "$BL_POWER" || [ "$power" != "$light" ]; then
-			echo "display: the panel's light did not take the requested state ($light)" >> "$LOG"
-			[ "$1" = panel ] || return 1
-		fi
-	fi
+	read -r was < "$panel/status"
 	echo "display: HDMI $st, the panel ${panel##*/} $was" >> "$LOG"
 	DISPLAY_ROUTE=$want
 }

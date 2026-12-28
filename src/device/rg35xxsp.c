@@ -702,7 +702,8 @@ static void hdmi_poll(void)
 bool plat_display_changed(void)
 {
 	hdmi_poll();
-	if (hdmi.hdmi[0] && hdmi.panel[0] && tv_ready != out_tv) display_pending = true;
+	if (!display_pending && hdmi.hdmi[0] && hdmi.panel[0] &&
+	    rg35xxsp_hdmi_moves(tv_ready, out_tv, plat_display_waits())) display_pending = true;
 	return display_pending;
 }
 

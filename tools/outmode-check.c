@@ -57,50 +57,45 @@ static void picks(void)
 	ok(outmode_pick(NULL, 0) == -1, "an empty list: none");
 }
 
-/* The panel of an R36S clone, its modes as its device tree lists them: the one
- * marked is 60.6 Hz, over a TV's cap, and it is driven at that one */
-#define CLONE_TREE "plastron/buildroot/board/r36s/dts/rk3326-gameconsole-eeclone.dts"
-
-static void clone_panel(void)
+/* A panel keeps its preferred mode, whatever the cap says of it */
+static void panels(void)
 {
-	outmode m[32];
-	char line[256];
-	int n = 0, marked = -1, inside = 0;
-	FILE *f = fopen(CLONE_TREE, "r");
+	/* An R36S clone's (rk3326-gameconsole-eeclone.dts): 60.6 Hz preferred,
+	 * slower ones after it */
+	outmode clone[] = { { 640, 480, 61, true, false }, { 640, 480, 50, false, false },
+	                    { 640, 480, 60, false, false }, { 640, 480, 57, false, false } };
+	outmode unmarked[] = { { 480, 640, 75, false, false }, { 480, 640, 60, false, false } };
 
-	while (f && fgets(line, sizeof line, f) && n < N(m)) {
-		int clock, h[4], v[4], ht, vt;
-		const char *at = strstr(line, "\"M clock=");
-
-		if (!at || sscanf(at, "\"M clock=%d horizontal=%d,%d,%d,%d vertical=%d,%d,%d,%d", &clock,
-		                  &h[0], &h[1], &h[2], &h[3], &v[0], &v[1], &v[2], &v[3]) != 9) continue;
-		ht = h[0] + h[1] + h[2] + h[3];
-		vt = v[0] + v[1] + v[2] + v[3];
-		if (strstr(at, "default=1")) marked = n;
-		/* drm_mode_vrefresh: to the nearest */
-		m[n] = (outmode){ h[0], v[0], (int)((clock * 1000L + (long)ht * vt / 2) / ((long)ht * vt)),
-		                  marked == n, false };
-		if (outmode_inside(&m[n])) inside++;
-		n++;
-	}
-	if (f) fclose(f);
-	ok(n >= 2 && marked >= 0, "the clone panel's modes read from its tree, one of them marked");
-	if (n < 2 || marked < 0) return;
-	ok(m[marked].hz == 61 && inside > 0, "the marked one is over a TV's cap, and others are inside it");
-	ok(outmode_pick(m, n) != marked, "so a TV's rule would drive the panel at another mode");
-	ok(outmode_drive(m, n, false) == marked, "a panel is driven at its marked mode");
+	ok(outmode_drive(clone, N(clone), false) == 0, "a panel's 61 Hz preferred mode, over its 60 Hz one");
+	ok(outmode_drive(clone, N(clone), true) == 2, "the same list from a TV: 60 Hz");
+	ok(outmode_drive(unmarked, N(unmarked), false) == 0, "a panel with none preferred: its first");
+	ok(outmode_drive(NULL, 0, false) == -1, "a panel with no modes: none");
 }
 
-/* What is connected decides the rule */
-static void drives(void)
+/* Diatom's one call says TV for an HDMI connector alone */
+static void diatom_asks(void)
 {
-	outmode uhd[] = { { 3840, 2160, 30, true, false }, { 1920, 1080, 60, false, false } };
-	outmode none[] = { { 480, 640, 61, false, false }, { 480, 640, 60, false, false } };
+	static char s[1 << 20];
+	FILE *f = fopen("diatom/port/pixel2.c", "r");
+	size_t n = f ? fread(s, 1, sizeof s - 1, f) : 0;
+	const char *at, *end;
 
-	ok(outmode_drive(uhd, N(uhd), true) == 1, "a TV: the mode inside the cap");
-	ok(outmode_drive(uhd, N(uhd), false) == 0, "a panel: the preferred mode, over the cap too");
-	ok(outmode_drive(none, N(none), false) == 0, "a panel with none marked: its first");
-	ok(outmode_drive(NULL, 0, false) == -1, "an empty list: none");
+	if (f) fclose(f);
+	s[n] = '\0';
+	at = strstr(s, "outmode_drive(");
+	end = at ? strchr(at, ';') : NULL;
+	ok(end && !strstr(s, "outmode_pick(") && strstr(at, "conn->connector_type == DRM_MODE_CONNECTOR_HDMIA") &&
+	   strstr(at, "conn->connector_type == DRM_MODE_CONNECTOR_HDMIA") < end,
+	   "Diatom takes the TV's rule on an HDMI connector alone");
+}
+
+static void moves(void)
+{
+	ok(rg35xxsp_hdmi_moves(true, false, false), "a TV that came: the picture moves");
+	ok(!rg35xxsp_hdmi_moves(true, false, true), "a TV that came with files on their way: it waits");
+	ok(rg35xxsp_hdmi_moves(false, true, true), "a TV that went with files on their way: at once");
+	ok(!rg35xxsp_hdmi_moves(true, true, false) && !rg35xxsp_hdmi_moves(false, false, false),
+	   "nothing came or went: it stays");
 }
 
 static void uevents(void)
@@ -245,14 +240,15 @@ int main(void)
 {
 	puts("outmode: the mode a display is driven at");
 	picks();
-	drives();
-	clone_panel();
+	panels();
+	diatom_asks();
 	puts("rg35xxsp hdmi: the kernel's hotplug");
 	uevents();
 	puts("rg35xxsp hdmi: the connectors in sysfs");
 	connectors();
 	puts("rg35xxsp hdmi: a TV plugged in while the launcher runs");
 	plugged();
+	moves();
 	puts("rg35xxsp: effective renderer raster");
 	rasters();
 	if (fails) { printf("outmode: %d failed\n", fails); return 1; }
