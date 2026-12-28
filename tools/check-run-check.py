@@ -1837,6 +1837,7 @@ LEAVES_NOTHING = {
     'tools/linkcut-check.sh': 'its program says it (tools/linkcut-check.c)',
     'tools/pmdevice-check.py': 'no bash or sh fails it',
     'tools/pmdrop-check.py': 'every row on each system; only the wait for the disks is left out',
+    'tools/vidjump-check.c': "the thread's own clock, by its name on each system",
     'tools/videoview-check.py': 'no Pillow fails it',
     'tools/wifi-watch-check.sh': 'any of three shells, and none fails it',
 }
