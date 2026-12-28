@@ -2786,14 +2786,14 @@ build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
 
-# What stands beside Share Screen's code, whole in every language (src/hotfit.h)
+# What stands beside a code to scan, whole in every language (src/hotfit.h)
 check-hotfit: build-native/hotfit-check
 	@./build-native/hotfit-check
 
-build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h src/qr.c src/qr.h $(I18N_SRC) FORCE
+build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/hotfit-check.c src/linebreak.c src/qr.c $(I18N_SRC)
+	      -o $@ tools/hotfit-check.c src/linebreak.c $(I18N_SRC)
 
 # The modules of a QR code as text, for pictures drawn on the host
 build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
@@ -4964,6 +4964,17 @@ build-native/mp4look-check: tools/mp4look-check.c src/mp4look.c src/mp4look.h sr
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/mp4look-check.c src/mp4look.c $(DEVICE_PROFILES) -lm
+
+# MP4's Vinyl round a whole turn (src/pixvinyl.h): the cover inside its ring
+# at every angle on every panel size, the record's marks turning with it, and
+# the print of a label with no cover.
+check-pixvinyl: build-native/pixvinyl-check
+	@SDL_VIDEODRIVER=dummy ./build-native/pixvinyl-check
+
+build-native/pixvinyl-check: tools/pixvinyl-check.c src/pixvinyl.c src/pixvinyl.h src/vinyl.c src/vinyl.h src/mp4look.c src/mp4look.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) \
+	      -o $@ tools/pixvinyl-check.c src/pixvinyl.c src/vinyl.c src/mp4look.c $$(pkg-config --libs sdl2) -lm
 
 # An album cover's main color (src/covercolor.h), the cassette's stripe and
 # the vinyl's: one color, a title on white, the larger of two, grey.

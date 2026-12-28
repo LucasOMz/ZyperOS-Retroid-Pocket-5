@@ -20,7 +20,7 @@ This reads the launcher's source, builds nothing, and fails on:
     whole frame needs no count
   - a mark or a tag of KNOWN that is gone
   - a QR code made anywhere but src/hotpanel.c, or drawn as anybody's
-    (hotpanel_code_in_open, hotpanel_code_fill_open) by a function not in OPEN
+    (hotpanel_code_in_open) by a function not in OPEN
   - a keyboard of a file's own, past src/keyboard.c's, and one opened by a
     function not in KNOWN, which says where its words are shown again
   - a frame that goes on a panel past plat_present's gate
@@ -129,10 +129,11 @@ WORDS = r'S_[A-Z0-9_]*(?:PASSWORD|_PIN\b|_PIN_)[A-Z0-9_]*|"PIN\b|PIN %s'
 KNOWN = {
     # the drawing parts
     "keyboard.c:kb_draw": "private_mark();",
-    "hotpanel.c:hotpanel_code_in": "private_mark();",
-    "hotpanel.c:hotpanel_draw": "private_mark();",
+    "codepage.c:codepage_draw": "if (!p->open) private_mark();",
     "linkpanel.c:linkpanel_draw": "if (p->secret || (p->code && *p->code)) private_mark();",
-    "p2panel.c:p2panel_draw": "hotpanel_code(r,",
+    "codepage.c:codepage_tile": "if (!p->open) private_mark();",
+    "p2panel.c:p2panel_draw": "codepage_tile(r, &c,",
+    "p2panel.c:code_page": "see p2panel.c:p2panel_draw",
     # the text: a tagged name marks the frame that draws it
     "ui.c:text_get": "s = private_drawn(s);",
     "ui.c:ui_text_surface": "s = private_drawn(s);",
@@ -151,11 +152,11 @@ KNOWN = {
     "share_screen.c:on_network": "see share_screen.c:recv_draw",
     "share_screen.c:recv_page": "see share_screen.c:recv_draw",
     "share_screen.c:own_join": "see keyboard.c:kb_draw",
-    "reportpanel.c:reportpanel_draw": "else hotpanel_code_in(r,",
-    "report_screen.c:report_rows": "!g_rl.f.ticket[0] }",
-    "report_screen.c:report_panel": "p.open = rows[RR_QR].live;",
-    "testbuild_screen.c:tb_rows": "!g_tb.ticket[0] }",
-    "testbuild_screen.c:testbuild_panel": "p.open = rows[TR_QR].live;",
+    "report_screen.c:report_page": ".open = !g_rl.f.ticket[0] }",
+    "testbuild_screen.c:tb_page": ".open = !g_tb.ticket[0],",
+    "codepage.c:codepage_show": "p->qr : \"\", p->open }",
+    "codepage.c:codepage_panel": ".open = rows[CP_TOP].live,",
+    "sync_screen.c:away_draw": "see codepage.c:codepage_draw",
     # File Transfer
     "xfer_screen.c:xs_page_show": "g_menu_secret = true;",
     "xfer_screen.c:xs_way_draw": "g_menu_secret = true;",
@@ -164,8 +165,10 @@ KNOWN = {
     "xfer_screen.c:hot_head": "see xfer_screen.c:xs_page_show",
     "xfer_screen.c:xs_way_header": "see xfer_screen.c:xs_way_draw",
     "xfer_screen.c:xs_way_rows": "see xfer_screen.c:xs_way_draw",
-    "xfer_screen.c:hot_rows": "see hotpanel.c:hotpanel_draw",
-    "xfer_screen.c:hot_preview": "see hotpanel.c:hotpanel_draw",
+    "xfer_screen.c:hot_rows": "see codepage.c:codepage_draw",
+    "xfer_screen.c:hot_preview": "see codepage.c:codepage_draw",
+    "xfer_screen.c:hot_show": "see codepage.c:codepage_draw",
+    "xfer_screen.c:net_page": "see codepage.c:codepage_draw",
     # Developer Mode
     "devmode_screen.c:dev_screen_at": ".secret = true",
     "devmode_screen.c:dev_rows": "see devmode_screen.c:dev_screen_at",
@@ -182,7 +185,7 @@ KNOWN = {
     "sync_screen.c:handheld_page": ("pv.code = code;", 2, "private_name(near[i].name)", "who = private_name(name);"),
     "sync_screen.c:incoming_page": ("pv.code = code;", "who = private_name(name);"),
     "sync_screen.c:hub_wait_page": ("who = private_name(who);", "pv.secret = true;", 2),
-    "sync_screen.c:away_page": ("private_name(name)", 3, "pv.secret = true;", 2),
+    "sync_screen.c:away_page": ("private_name(name)", 3, "pv.secret = true;"),
     "sync_screen.c:found_build": "private_name(label)",
     "sync_screen.c:devices_build": "private_name(pg->dev[i].name)",
     "sync_screen.c:devices_key": "private_name(d.name)",
@@ -351,8 +354,8 @@ KNOWN = {
     "sync_screen.c:sync_before_game": "no: a line of the log",
     "main.c:main": "no: --wifi-check's lines on a terminal, and a shot's own words",
     "menu_runner.c:wifi_join_any": "no: whether there is a network",
-    "report_screen.c:logs_step": "see report_screen.c:report_rows",
-    "testbuild_screen.c:tb_step_logs": "see testbuild_screen.c:tb_rows",
+    "report_screen.c:logs_step": "see report_screen.c:report_page",
+    "testbuild_screen.c:tb_step_logs": "see testbuild_screen.c:tb_page",
     "syncgroups.c:syncgroups_merge": "no: the saved networks, merged on the card",
     "sync_screen.c:sync_shot": "no: a shot's, with names of its own",
     "album_immich.c:album_imm_waits": "no: whether they are on their way",
@@ -398,7 +401,7 @@ FETCHES = {
     "scraper_screen.c:scp_settings": 2,
     "mesh_screen.c:own_name": 2,
     "mesh_screen.c:whose": 0,
-    "mesh_screen.c:view_draw": 7,
+    "mesh_screen.c:view_draw": 5,
     "mesh_screen.c:failed_words": 2,
     "mesh_screen.c:phone_stop": 2,
     "mesh_screen.c:sign_in_start": 2,
@@ -421,7 +424,7 @@ FETCHES = {
     "hare.c:on_request": 0,
     "main.c:main": 10,
     "syncgroups.c:syncgroups_merge": 2,
-    "sync_screen.c:sync_shot": 16,
+    "sync_screen.c:sync_shot": 13,
     "xfer_screen.c:xfer_logs_gather": 11,
     "xfer_screen.c:xs_cable_services": 2,
     "xfer_screen.c:xs_open": 3,
@@ -430,10 +433,14 @@ FETCHES = {
 
 # A code anybody may scan: a page of the website, no way in
 OPEN = {
-    "hotpanel.c:hotpanel_code_in": "the marked one, over it",
-    "about_screen.c:support_header": "the Discord's and the tip's pages",
-    "codepage.c:codepage_code": "the guide's page and Share Screen's, marked by itself, where its caller says so",
-    "reportpanel.c:reportpanel_draw": "a report's link before the logs' ticket is in it",
+    "about_screen.c:support_page": "the Discord's and the tip's pages",
+    "codepage.c:codepage_tile": "marked by itself but for a page that says it is open, each of them here",
+    "codepage.c:codepage_panel": "a page as codepage_show was given it",
+    "report_screen.c:report_page": "a report's link before the logs' ticket is in it",
+    "testbuild_screen.c:tb_page": "a build's tests before the logs' ticket is in the link",
+    "sharepanel.c:code_draw": "Share Screen's, which has marks of its own",
+    "mesh_screen.c:need_draw": "the guide's page",
+    "immich_screen.c:need_draw": "the guide's page",
 }
 # A present: plat_present's own, after plat_overlay_present, and these
 PRESENTS = {
@@ -535,8 +542,10 @@ def look(src, cut=None):
                     bad.append(f"src/{f}:{at}: {fn} has {what} ({m.group(0)}) and no place in KNOWN")
             if re.search(r"\bqr_encode\(", body) and f not in ("hotpanel.c", "qr.c"):
                 bad.append(f"src/{f}:{line}: {fn} makes a QR code past src/hotpanel.c")
-            if re.search(r"\bhotpanel_code_(?:in|fill)_open\(", body) and key not in OPEN:
+            if re.search(r"\bhotpanel_code_in_open\(", body) and key not in OPEN:
                 bad.append(f"src/{f}:{line}: {fn} draws a code as anybody's and is not in OPEN")
+            if re.search(r"\bcodepage\b", body) and re.search(r"\.open = ", body) and key not in OPEN:
+                bad.append(f"src/{f}:{line}: {fn} has a page whose code is anybody's and is not in OPEN")
             if "SDL_RenderPresent(" in body and key not in PRESENTS:
                 bad.append(f"src/{f}:{line}: {fn} puts a frame on the panel past plat_present")
     for key, what in KNOWN.items():

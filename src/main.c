@@ -97,7 +97,6 @@
 #include "hareart.h"
 #include "hotspot.h"
 #include "emptyhome.h"
-#include "hotpanel.h"
 #include "captive.h"
 #include "p2.h"
 #include "p2panel.h"
@@ -268,6 +267,7 @@
 #include "saver_screen.h"
 #include "mp4_screen.h"
 #include "player2_screen.h"
+#include "codepage.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
 #include "boardtest.h"
@@ -5416,12 +5416,8 @@ void snap_draw(app *a, mm_pose pose)
 		link_panel(a, s->heading, s->rows, s->n, s->sel, s->accent, pose);
 		return;
 	}
-	if (s->kind == PANEL_REPORT) {
-		report_panel(a, s->rows, s->n, pose);
-		return;
-	}
-	if (s->kind == PANEL_TEST) {
-		testbuild_panel(a, s->rows, s->n, pose);
+	if (s->kind == PANEL_CODE) {
+		codepage_panel(a, s->heading, s->rows, s->n, pose);
 		return;
 	}
 	if (s->kind == PANEL_SHARE) {
@@ -5529,8 +5525,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_HOT) hot_panel(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_P2) p2_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_LINK) link_panel(a, heading, rows, n, sel, accent, f.panel);
-	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
-	else if (kind == PANEL_TEST) testbuild_panel(a, rows, n, f.panel);
+	else if (kind == PANEL_CODE) codepage_panel(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_SHARE) screenshare_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, n, sel, fixed_w, true, f.panel);
@@ -10315,6 +10310,8 @@ int main(int argc, char *argv[])
 				v->qr = pose_name(lng ? "http://192.168.100.200/play/#4071" : "http://192.168.1.73/play/#4071");
 				if (!strcmp(kind, "network-off")) v->st = P2_OFF;
 				else if (!strcmp(kind, "network-connected")) { v->st = P2_CONNECTED; v->guests = 1; }
+				/* The most the panel's column has: the PIN and three friends */
+				else if (!strcmp(kind, "network-players4")) { v->st = P2_CONNECTED; v->guests = 1; v->players = 4; }
 				else if (!strcmp(kind, "joining")) v->joining = true;
 				else if (!strcmp(kind, "network-own")) {
 					v->link = P2_HOTSPOT;
