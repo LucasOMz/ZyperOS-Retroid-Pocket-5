@@ -5,9 +5,11 @@
  * a computer's pull-downs, a charger that ties D+ to D-, a charger that holds
  * both lines up, and a device's own pull-up. The answers for a computer are
  * what an R36S-V21 read with a Mac on its cable (2026-12-28). After every
- * look the registers are as they were, no bit outside the detection's was
+ * look the registers are at rest, one killed at any of its writes too once
+ * the next begins, no bit outside the detection's was
  * written, and the looks take no longer than they say.
  */
+#include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -28,7 +30,10 @@ typedef struct {
 	int goes_after;          /* the computer is pulled out after so many us, 0 never */
 	int bounces;             /* ...or its contacts are open once, at that time */
 	unsigned control, detect, us, charger_asks, outside;
+	int dies_at, writes;     /* killed after so many writes, 0 never */
 } phy;
+
+static jmp_buf g_killed;
 
 #define CONTROL 0x0452u          /* as the R36S's reads, the port a host */
 
@@ -69,6 +74,7 @@ static void wr(void *ctx, unsigned off, unsigned mask, unsigned val)
 	}
 	*r = (*r & ~mask) | val;
 	if (off == 0x108u && (val & 0x1000u)) p->charger_asks++;
+	if (p->dies_at && ++p->writes == p->dies_at) longjmp(g_killed, 1);
 }
 
 static void wait_us(void *ctx, unsigned us) { ((phy *)ctx)->us += us; }
@@ -122,17 +128,52 @@ int main(void)
 	p = (phy){ .end = COMPUTER, .goes_after = 5000, .bounces = 1 };
 	CHECK(look(&p, UC_CONTACT) == UC_NOTHING, "a plug that still bounces: the next look says it");
 
+	/* Killed at each write of a look, the longest one (a new contact asked
+	 * whether it is a charger): the next usbrole finds what it left, puts the
+	 * lines back at its start, and tells right */
+	for (i = 1; i < 40; i++) {
+		static phy k;
+		const uc_io io = { &k, rd, wr, wait_us };
+		static int whole;
+
+		k = (phy){ .end = COMPUTER, .control = CONTROL, .detect = 0x10u, .dies_at = i };
+		whole = 0;
+		if (!setjmp(g_killed)) {
+			uc_look(&io, UC_CONTACT);
+			whole = 1;
+		}
+		if (whole) break;
+		k.dies_at = 0;
+		uc_rest(&io);
+		CHECK(k.control == CONTROL && k.detect == 0x10u, "killed at write %d: the start leaves 0x%x 0x%x", i, k.control, k.detect);
+		k = (phy){ .end = COMPUTER, .control = CONTROL, .detect = 0x10u, .dies_at = i };
+		if (!setjmp(g_killed)) uc_look(&io, UC_CONTACT);
+		k.dies_at = 0;
+		CHECK(uc_look(&io, UC_UNTOLD) == UC_CONTACT && uc_look(&io, UC_CONTACT) == UC_COMPUTER &&
+		      k.control == CONTROL && k.detect == 0x10u,
+		      "killed at write %d: the next looks leave 0x%x 0x%x", i, k.control, k.detect);
+	}
+	CHECK(i > 6 && i < 40, "a look killed at %d writes", i - 1);
+
+	/* The port's 5 V: off for a computer, on again without one, also by a
+	 * usbrole that starts with them off; as they are until it is known */
+	for (i = 0; i < 2; i++) {
+		CHECK(!uc_feed(UC_COMPUTER, i), "a computer fed (they were %s)", i ? "on" : "off");
+		CHECK(uc_feed(UC_NOTHING, i) && uc_feed(UC_CHARGER, i), "no 5 V for the next adapter (they were %s)", i ? "on" : "off");
+		CHECK(uc_feed(UC_UNTOLD, i) == i && uc_feed(UC_CONTACT, i) == i, "the 5 V moved for nothing known");
+	}
+
 	/* Never a look with a device there, or one about to be */
 	CHECK(uc_may(1, 0x1000, 0x00080888), "an empty host port, as the R36S's reads");
 	CHECK(!uc_may(0, 0x1000, 0x00080808), "a look in the device role");
-	CHECK(!uc_may(1, 0x0000, 0x00080888), "a look with the port not powered");
+	CHECK(uc_may(1, 0x0000, 0x00080888), "no look with the 5 V off: the computer's going would not be seen");
 	CHECK(!uc_may(1, 0x1001, 0x00080808) && !uc_may(1, 0x1405, 0x00080808), "a look with a device connected");
 	CHECK(!uc_may(1, 0x1000, 0x00080898), "a look with D+ pulled up by a device");
 	CHECK(!uc_may(1, 0x1000, 0x000808a8), "a look with D- pulled up by a device");
 
 	/* The launcher's words, and the board that has it: the R36S's image and
 	 * no other, whose ports tell a computer by their own means */
-	CHECK(!strcmp(uc_word(UC_UNTOLD), "-") && !strcmp(uc_word(UC_CONTACT), "nothing") && !strcmp(uc_word(UC_NOTHING), "nothing") &&
+	CHECK(!strcmp(uc_word(UC_UNTOLD), "-") && !strcmp(uc_word(UC_CONTACT), "-") && !strcmp(uc_word(UC_NOTHING), "nothing") &&
 	      !strcmp(uc_word(UC_COMPUTER), "computer") && !strcmp(uc_word(UC_CHARGER), "charger"), "the words");
 	for (i = 0; i < 6; i++) {
 		static const char *const boards[] = { "r36s", "px2", "g350", "brick", "rg35xxsp", "smartpros" };
@@ -148,7 +189,8 @@ int main(void)
 		text[n] = '\0';
 		fclose(f);
 		CHECK(ur_default(text, "CONTACT_PX30_USB2PHY", v, sizeof v) == (i == 0), "%s's detection", boards[i]);
-		if (i == 0) CHECK(!strcmp(v, "0xff2c0000") && ur_default(text, "FACTS_DWC2", v, sizeof v), "the R36S's registers");
+		if (i == 0) CHECK(!strcmp(v, "0xff2c0000") && ur_default(text, "FACTS_DWC2", v, sizeof v) &&
+		                  ur_default(text, "CONTACT_LIGHT", v, sizeof v), "the R36S's registers and its screen's light");
 	}
 	if (fails) return 1;
 	printf("usbrole's look at a host port: a computer, a charger and nothing told apart, a device never disturbed\n");

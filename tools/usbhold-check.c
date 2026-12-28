@@ -53,6 +53,7 @@
 #include "../src/usblink.h"
 #include "../src/usbpeer.h"
 #include "../src/usbport.h"
+#include "../plastron/buildroot/package/usbrole/src/contact.h"
 #include "../plastron/buildroot/package/usbrole/src/rule.h"
 #include "../plastron/buildroot/package/usbdrive/src/hostport.h"
 
@@ -533,8 +534,27 @@ int main(void)
 	CHECK(!usblink_charge(NULL, 24000), "a port usbrole cannot tell of told of");
 	there("host", "computer");
 	CHECK(!usblink_charge(NULL, 25000), "a moment with no word made a new plug");
+	/* File Transfer has it and closes: a host again, whose first look at the
+	 * same computer sees a contact and whose second one says it (contact.h) */
+	usblink_for_transfer();
+	plat_usb_peer();
+	computer_takes();
+	usblink_after_transfer(NULL);
+	plat_usb_peer();
+	CHECK(role_is("host", 500), "the port not a host again after File Transfer");
+	there("host", uc_word(UC_UNTOLD));
+	CHECK(!usblink_charge(NULL, 25200), "File Transfer's computer told of before a look");
+	there("host", uc_word(UC_CONTACT));
+	CHECK(!usblink_charge(NULL, 25400), "File Transfer's computer told of at the first look");
+	there("host", uc_word(UC_COMPUTER));
+	CHECK(!usblink_charge(NULL, 25600), "the computer File Transfer had is told of again after its close");
+	there("host", uc_word(UC_NOTHING));
+	CHECK(!usblink_charge(NULL, 25900), "its going told of");
+	there("host", uc_word(UC_COMPUTER));
+	CHECK(usblink_charge(NULL, 26200), "its next plug not told of");
+	from = log_end();
 	there("host", "charger");
-	CHECK(!usblink_charge(NULL, 26000) && plat_usb_peer() == USB_PEER_CHARGER, "a charger told of as a computer");
+	CHECK(!usblink_charge(NULL, 26600) && plat_usb_peer() == USB_PEER_CHARGER, "a charger told of as a computer");
 	there("host", "nothing");             /* a Wi-Fi adapter, or an empty port */
 	CHECK(!usblink_charge(NULL, 27000), "a device of the port's own told of");
 	there("device", "computer");

@@ -10,6 +10,7 @@
 #define  CTL_MASK   0x000fu    /* the port's lines by this register, awake, ... */
 #define  CTL_FREE   0x0007u    /* ...and driven by nobody, its pull-downs off */
 #define DETECT      0x108u
+#define  DET_MASK   0x1f80u    /* all six of its switches */
 #define  IDP_SRC    (1u << 9)  /* the current into D+ */
 #define  RDM_PDWN   (1u << 10) /* the pull-down on D- */
 #define  IDP_SINK   (1u << 7)  /* a load on D+ */
@@ -21,15 +22,24 @@
 
 const char *uc_word(int there)
 {
-	return there == UC_NOTHING || there == UC_CONTACT ? "nothing" : there == UC_COMPUTER ? "computer"
+	return there == UC_NOTHING ? "nothing" : there == UC_COMPUTER ? "computer"
 	     : there == UC_CHARGER ? "charger" : "-";
 }
 
 int uc_may(unsigned gintsts, unsigned hprt0, unsigned status)
 {
-	const unsigned connected = 1u << 0, powered = 1u << 12;
+	return (gintsts & 1u) && !(hprt0 & 1u) && !(status & LINES);
+}
 
-	return (gintsts & 1u) && (hprt0 & powered) && !(hprt0 & connected) && !(status & LINES);
+void uc_rest(const uc_io *io)
+{
+	io->wr(io->ctx, DETECT, DET_MASK, 0);
+	io->wr(io->ctx, CONTROL, CTL_MASK, UC_REST);
+}
+
+int uc_feed(int there, int gives)
+{
+	return there == UC_COMPUTER ? 0 : there == UC_NOTHING || there == UC_CHARGER ? 1 : gives;
 }
 
 /* D+ held low for the whole of UC_CONTACT_US */
@@ -63,13 +73,13 @@ static int tied(const uc_io *io)
 
 int uc_look(const uc_io *io, int was)
 {
-	const unsigned before = io->rd(io->ctx, CONTROL) & CTL_MASK;
 	int there = UC_NOTHING;
 
+	uc_rest(io);
 	io->wr(io->ctx, CONTROL, CTL_MASK, CTL_FREE);
 	if (contact(io))
 		there = was == UC_COMPUTER || was == UC_CHARGER ? was
 		      : was != UC_CONTACT ? UC_CONTACT : tied(io) ? UC_CHARGER : UC_COMPUTER;
-	io->wr(io->ctx, CONTROL, CTL_MASK, before);
+	uc_rest(io);
 	return there;
 }

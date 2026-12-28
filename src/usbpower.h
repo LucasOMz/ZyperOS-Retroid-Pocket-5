@@ -47,7 +47,7 @@ enum {
  * read off the data lines). A port that is a device says "-": its gadget
  * controller tells (udcpeer.h). */
 enum {
-	USBPOWER_THERE_UNTOLD,    /* "-", or an older usbrole */
+	USBPOWER_THERE_UNTOLD,    /* "-": a contact seen once, or an older usbrole */
 	USBPOWER_THERE_NOTHING,   /* "nothing", or a device of the port's own */
 	USBPOWER_THERE_COMPUTER,  /* "computer" */
 	USBPOWER_THERE_CHARGER    /* "charger" */
