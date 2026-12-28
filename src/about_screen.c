@@ -74,6 +74,7 @@
 
 static struct {
 	int w, side, tall;       /* the panel's width it is for; the tile; the panel under its heading */
+	unsigned age;            /* the faces and the language it is for (ui_text_memo_age) */
 } g_sup;
 static int g_sup_page;     /* 0 the Discord's, 1 the tip's (support_header) */
 static int g_sup_dx;       /* how far to the side it is as the tabs turn */
@@ -87,7 +88,7 @@ static codepage support_page(int page)
 }
 
 /* The tile, for a content width `w` and the `room` under the heading; once a
- * width. It is as large as the panel is tall and as leaves both pages' columns
+ * width, a room and a language. It is as large as the panel is tall and as leaves both pages' columns
  * whole in **meta**, no larger than its two codes need, each a whole number of
  * units a module. */
 static void support_layout(int w, int room)
@@ -96,9 +97,10 @@ static void support_layout(int w, int room)
 	                      hotpanel_code_modules(SUPPORT_TIP_QR) + 2 * SUPPORT_QUIET };
 	int most = w - SUPPORT_GAP - SUPPORT_COLUMN, k;
 
-	if (w == g_sup.w) return;
+	if (w == g_sup.w && room == g_sup.tall && ui_text_memo_age() == g_sup.age) return;
 	g_sup.w = w;
 	g_sup.tall = room;
+	g_sup.age = ui_text_memo_age();
 	if (most > room + SUPPORT_OVER) most = room + SUPPORT_OVER;
 	for (;; most = g_sup.side - 1) {
 		bool fits = true;
