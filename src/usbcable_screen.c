@@ -100,16 +100,19 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 
 	if (sel >= n) sel = n - 1;
 	for (i = 0; i < n; i++) {
+		const bool has_ssh = ssh && ssh[0];
+		const usbcable_choice face = usbcable_face(f, list[i], usb_cable_charges(), has_ssh);
 		const char *under = list[i] == now ? T(S_XFER_CABLE_NOW) : line_of(list[i]);
 
 		/* A release image's Developer Mode has SSH on the cable while it
-		 * only charges: what to type, where the player looks */
-		if (list[i] == USBCABLE_CHARGE && now == USBCABLE_CHARGE && ssh && ssh[0]) {
-			snprintf(line, sizeof line, T(S_XFER_SSH_ON), ssh);
+		 * only charges: what to type, where the player looks. Under
+		 * Developer (SSH) that alone, as in the toast */
+		if (list[i] == USBCABLE_CHARGE && now == USBCABLE_CHARGE && has_ssh) {
+			snprintf(line, sizeof line, face == USBCABLE_DEV ? "ssh root@%s" : T(S_XFER_SSH_ON), ssh);
 			under = line;
 		}
-		marks[i] = QUICKART_MARK + quickart_at(list[i] == USBCABLE_CHARGE && !usb_cable_charges() ? "cable" : MARKS[list[i]]);
-		rows[i] = (menu_row){ usb_cable_name(list[i]), under, true };
+		marks[i] = QUICKART_MARK + quickart_at(face == USBCABLE_CHARGE && !usb_cable_charges() ? "cable" : MARKS[face]);
+		rows[i] = (menu_row){ usb_cable_name(face), under, true };
 	}
 	rows[n] = MENU_NOTE(list_hints(T(S_KEYHINT_CLOSE)));
 	tiles_show(a, PANEL_LIST, T(S_QUICKRADIO_USB_CABLE), rows, n + 1, marks, n, sel);

@@ -4640,7 +4640,8 @@ where SELECT opens nothing, and while File Transfer runs over Wi-Fi and has the
 tile's place. It stays for the long hold. On a port that does not charge (the
 R36S's, its profile's `no_charge`) the toast is its heading alone, and the
 list's first row and the tile say **Off**, with the cable's mark and no line
-of its own.
+of its own. While Developer Mode's SSH runs on that cable the first row is
+**Developer (SSH)**, with its mark and what to type.
 
 Said once per plug, on a lit screen (a computer plugged in while it is dark is
 said as it lights up), and never over a game, a port or File Transfer's own
