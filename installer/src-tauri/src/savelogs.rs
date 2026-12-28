@@ -256,6 +256,16 @@ pub fn send(board: &str, dir: &Path, facts: &[(String, String)], account: &str) 
 /// body are what Board item 469 asks for, left out by a Board that does not know them. Installer reports are told
 /// from the handheld's by how their title starts
 pub fn link(board: &str, told: &[(String, String)], device: &str, board_id: &str, ticket: &str) -> String {
+    link_within(if cfg!(windows) { EXPLORER } else { usize::MAX }, board, told, device, board_id, ticket)
+}
+
+/// The longest link given to Windows' explorer, which is reported to cut what it opens at 260 characters, its end
+/// included, and to show a folder in place of the page
+const EXPLORER: usize = 259;
+
+/// The link in `most` characters: where it is longer, the facts stay out of it (the logs' own report has them), then
+/// the whole description
+fn link_within(most: usize, board: &str, told: &[(String, String)], device: &str, board_id: &str, ticket: &str) -> String {
     let plain = |s: &str| !s.is_empty() && s.len() <= 32 && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c));
     let mut out = format!("{board}/r?from=installer&v={}", env!("CARGO_PKG_VERSION"));
     for (k, v) in [("h", device), ("b", board_id), ("t", ticket)] {
@@ -263,11 +273,13 @@ pub fn link(board: &str, told: &[(String, String)], device: &str, board_id: &str
             out.push_str(&format!("&{k}={v}"));
         }
     }
-    let mut body = String::from("What happened:\n\n\nWhat I did just before:\n\n\n---\n");
+    out = out + "&title=" + &crate::art::encode("Installer: ");
+    let ask = "What happened:\n\n\nWhat I did just before:\n\n\n";
+    let mut body = format!("{ask}---\n");
     for (k, v) in told {
         body.push_str(&format!("{k}: {}\n", v.chars().take(300).collect::<String>()));
     }
-    out + "&title=" + &crate::art::encode("Installer: ") + "&body=" + &crate::art::encode(&body)
+    [body.as_str(), ask].iter().map(|b| format!("{out}&body={}", crate::art::encode(b))).find(|l| l.len() <= most).unwrap_or(out)
 }
 
 /// `bytes` in `dir` as `<name>.zip`, or `<name> 2.zip` and on: a zip saved
@@ -412,10 +424,25 @@ mod tests {
     #[test]
     fn the_reports_link() {
         let told = [("Handheld".to_string(), "R36S & co".to_string())];
-        let l = link(BOARD, &told, "r36s", "v21", "abcdefgh23");
+        let l = link_within(usize::MAX, BOARD, &told, "r36s", "v21", "abcdefgh23");
         assert!(l.starts_with(&format!("https://zyperos.com/board/r?from=installer&v={}&h=r36s&b=v21&t=abcdefgh23&title=Installer%3A%20&body=", env!("CARGO_PKG_VERSION"))), "{l}");
         assert!(l.contains("R36S%20%26%20co"), "{l}");
         assert!(!link(BOARD, &told, "", "a b", "").contains("&b="));
+    }
+
+    /// Windows: under explorer's 260 for each handheld and board, with the ticket and both questions in it
+    #[test]
+    fn the_reports_link_in_explorer() {
+        let told = [("Last error this time".to_string(), "\u{6e38}".repeat(300))];
+        println!("longest: {}", link_within(usize::MAX, BOARD, &told, "r36s", "v21", "abcdefgh23").len());
+        for d in &crate::cards::DEVICES {
+            for b in ["", "r36s-v22-2025-05-18"] {
+                let l = link_within(EXPLORER, BOARD, &told, d.id, b, "abcdefgh23");
+                assert!(l.len() < 260 && l.contains("&t=abcdefgh23&title=Installer%3A%20"), "{} {l}", l.len());
+                assert!(b != "" || l.contains("&body=What%20happened"), "{} {l}", l.len());
+            }
+        }
+        assert!(!link_within(150, BOARD, &told, "r36s", "v21", "abcdefgh23").contains("&body="));
     }
 
     /// ZYPEROS_LOGS=<a log folder> ZYPEROS_LOGS_TO=<a folder>: that folder's
