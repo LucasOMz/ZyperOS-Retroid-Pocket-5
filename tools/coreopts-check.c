@@ -101,6 +101,9 @@ static void merge(void)
 	sent(NULL, dev_coreopts_pixel2, "N64", line, sizeof line);
 	ck(has(line, "parallel-n64-pak1=rumble") && has(line, "mupen64plus-EnableFBEmulation=False"),
 	   "the N64's on the Pixel 2");
+	ck(has(line, "arq_n64_renderer=vulkan") && has(line, "arq_n64_pak1=rumble") && has(line, "arq_n64_rumble=enabled") &&
+	   has(line, "arq_n64_swap_hotkeys=disabled"),
+	   "and its Vulkan core's, with the motor on and no hotkey on START with the d-pad");
 	{
 		static const dev_default dev[] = { { "coreopt..picodrive_aspect", "PAR" }, { NULL, NULL } };
 

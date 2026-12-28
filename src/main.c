@@ -1486,7 +1486,7 @@ static struct {
  * the game that needs one or the other, and kept in the library's database
  * as pak.<TAG>.<file>, beside the system's core options; a game never chosen
  * for has the system's (coreopt.N64.parallel-n64-pak1, or
- * coreopt.N64.mupen64plus-pak1 on the shelf's other core). Both cores read
+ * coreopt.N64.mupen64plus-pak1 on the shelf's other core). The cores read
  * their option again whenever one changes and swap the pak in the controller
  * there and then, so the row works while the game runs, and the Controller
  * Pak's contents live in the game's own save RAM, its .srm, whichever is in.

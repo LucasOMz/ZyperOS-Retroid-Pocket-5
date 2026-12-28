@@ -338,7 +338,7 @@ Every system has a folder under `Roms/`, and a system with nothing in its folder
 | Virtual Boy | `Roms/Virtual Boy` | `.vb` `.vboy` `.zip` | Beetle VB |
 | PlayStation | `Roms/PlayStation` | `.cue` `.chd` `.pbp` `.m3u` `.ccd` `.toc` `.iso` `.mdf` `.cbn` `.exe` | PCSX ReARMed |
 | Neo Geo CD | `Roms/Neo Geo CD` | `.chd` `.cue` | NeoCD |
-| Nintendo 64 | `Roms/Nintendo 64` | `.n64` `.z64` `.v64` `.zip` | ParallelN64, or Mupen64Plus-Next |
+| Nintendo 64 | `Roms/Nintendo 64` | `.n64` `.z64` `.v64` `.zip` | ParallelN64, or Mupen64Plus-Next; on the GKD Pixel 2 also arqN64 |
 | Neo Geo Pocket | `Roms/Neo Geo Pocket` | `.ngp` `.ngc` `.ngpc` `.npc` `.zip` | Beetle NeoPop |
 | Game Boy Color | `Roms/Game Boy Color` | `.gbc` `.cgb` `.zip` | mGBA, or Gambatte |
 | WonderSwan | `Roms/WonderSwan` | `.ws` `.wsc` `.zip` | Beetle WonderSwan |
@@ -1847,11 +1847,13 @@ game keeps it. The Controller Pak's saves are kept in the game's own save
 file in `Saves/`, whichever Pak is in. On the RG35XX SP the controller starts
 with the Controller Pak: choose the Rumble Pak in the same row.
 
-**The Nintendo 64's two cores.** N64 games run on ParallelN64 with Glide64,
+**The Nintendo 64's cores.** N64 games run on ParallelN64 with Glide64,
 which keeps Super Mario 64 and Mario Kart 64 at full speed on the Pixel 2.
 For a game it draws badly, pick Mupen64Plus-Next in the N64 shelf's menu,
-on the **Core** row; the shelf keeps the choice. Both read the same battery
-saves, and the buttons work the same on both: A and B are the N64's A and
+on the **Core** row; the shelf keeps the choice. On the GKD Pixel 2 the row
+has a third, arq_n64: arqN64, which draws with Vulkan and keeps heavy games
+such as Majora's Mask closer to full speed. All read the same battery
+saves, and the buttons work the same on all: A and B are the N64's A and
 B, L2 is Z, the d-pad is the stick, SELECT with X, A, B or Y is a C button,
 and the Pak row is there too. A
 save state is one core's own, so a game left on the other core starts from

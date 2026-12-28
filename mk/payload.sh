@@ -238,7 +238,8 @@ sh "$ROOT/mk/core-stamp.sh" check "$VENDOR_DIR" ||
 sh "$ROOT/mk/libco-aarch64.sh" scan $(ls "$VENDOR_DIR"/cores/*.so "$VENDOR_DIR"/cores-*/*.so 2>/dev/null) ||
 	{ echo "payload: a core in $VENDOR_DIR has libco's old co_switch" >&2; exit 1; }
 # Every core in vendor/cores, then the ones built for this handheld's CPU
-# over them (vendor/cores-<ZYDEV_CPU>/: the PSP's, mk/build-ppsspp.sh)
+# over them (vendor/cores-<ZYDEV_CPU>/: the PSP's, mk/build-ppsspp.sh), less
+# the ones that are other handhelds' alone (config/device-cores)
 sh "$ROOT/mk/vendor-cores.sh" "$DEVICE" "$VENDOR_DIR" "$P/cores"
 # beehive, the packer for the .hive packs the Beehive cores play, run over
 # SSH (mk/build-beehive.sh, which mk/build-small-cores.sh --missing runs)
@@ -310,13 +311,12 @@ fi
 # vendor/ still held the original three, and nothing failed. A shelf whose
 # cards open onto nothing is a worse failure than a build that refuses.
 missing=
-# "port" and "run:<script>" are not cores: those shelves hand their games to
-# launch.sh, which runs a script instead of Diatom. A shelf can list several
-# cores, comma separated (the Dreamcast: flycast27 and the standalone Flycast's
-# script), and each libretro one of them must be here.
-for core in $(awk -F'|' '$1=="sys"{n=split($4, c, ","); for (i = 1; i <= n; i++) {
-                  gsub(/^[ \t]+|[ \t]+$/,"",c[i]); if (c[i] != "port" && c[i] !~ /^run:/) print c[i] } }' \
-              "$ROOT/config/systems.cfg" | sort -u); do
+# Each core systems.cfg names must be here, but for the ones that
+# config/device-cores gives to other handhelds only: a card for the Pixel 2
+# without arq_n64 is refused, and a Brick's never has it.
+needs=$(sh "$ROOT/mk/vendor-cores.sh" --needs "$DEVICE") && [ -n "$needs" ] ||
+	{ echo "payload: mk/vendor-cores.sh does not say which cores $DEVICE needs" >&2; exit 1; }
+for core in $needs; do
 	[ -f "$P/cores/${core}_libretro.so" ] || missing="$missing $core"
 done
 if [ -n "$missing" ]; then
@@ -326,6 +326,7 @@ if [ -n "$missing" ]; then
 	echo "payload: mk/build-flycast.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
 	echo "payload: mk/build-small-cores.sh, mk/build-ppsspp.sh, mk/build-tic80.sh," >&2
 	echo "payload: mk/build-pcsx-rearmed.sh, mk/build-mupen64plus-next.sh, mk/build-parallel-n64.sh," >&2
+	echo "payload: mk/build-arq-n64.sh (the Pixel 2's)," >&2
 	echo "payload: mk/build-yabasanshiro.sh, mk/build-yabasanshiro-beehive.sh" >&2
 	echo "payload: (and mk/build-openbor.sh for the Pixel 2)" >&2
 	# The small cores have one command for all of them; tools/release.sh,

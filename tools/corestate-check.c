@@ -90,7 +90,7 @@ static int shelves_named(void)
 
 int main(void)
 {
-	static const char *N64 = "parallel_n64,mupen64plus_next";
+	static const char *N64 = "parallel_n64,mupen64plus_next,arq_n64";
 	char p[256], buf[96];
 
 	mkdir("build-native", 0755);
@@ -99,6 +99,10 @@ int main(void)
 
 	CHECK(!strcmp(cst_library("parallel_n64"), "ParaLLEl N64"), "ParallelN64 names itself ParaLLEl N64");
 	CHECK(!strcmp(cst_library("mupen64plus_next"), "Mupen64Plus-Next"), "Mupen64Plus-Next its own name");
+	CHECK(!strcmp(cst_library("arq_n64"), "arqN64"), "and arqN64 its own");
+	CHECK(cst_other_core("arqN64", "parallel_n64", N64) && cst_other_core("ParaLLEl N64", "arq_n64", N64) &&
+	      !cst_other_core("arqN64", "arq_n64", N64),
+	      "a game left on arqN64, started on ParallelN64, and the other way: fresh; on its own: a resume");
 	CHECK(!cst_library("flycast27") && !cst_library(NULL), "a core not listed has none");
 	/* The Game Boy shelves' two (1.0.7) */
 	CHECK(!strcmp(cst_library("mgba"), "mGBA") && !strcmp(cst_library("gambatte"), "Gambatte"),

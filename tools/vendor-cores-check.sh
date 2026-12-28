@@ -5,7 +5,9 @@
 # then the ones built for its CPU (vendor/cores-<ZYDEV_CPU>/) over them: the
 # Pixel 2 (cortex-a35) gets the A35 build of a core that has one and the
 # common build of the rest, the Brick (cortex-a53) the common build where its
-# CPU has none, and a device with no config/device file is refused.
+# CPU has none, and a device with no config/device file is refused. A core that
+# config/device-cores gives to some handhelds is on no other's card, and its
+# own handhelds' cards need it.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -44,6 +46,34 @@ if copy brick brick; then
 else
 	bad "the Brick's copy failed: $(cat "$D/out-brick")"
 fi
+
+# The cores of some handhelds alone (config/device-cores): in vendor/, and on
+# their own cards only
+only=$(sed -n 's/^\([a-z0-9_]*\)|.*/\1/p' config/device-cores)
+[ -n "$only" ] && ok "config/device-cores names: $(echo $only)" || bad "config/device-cores names no core"
+for core in $only; do echo own > "$D/vendor/cores/${core}_libretro.so"; done
+for mk in config/device/*.mk; do
+	d=$(basename "$mk" .mk)
+	copy "$d" "only-$d" || { bad "$d's copy failed: $(cat "$D/out-only-$d")"; continue; }
+	needs=$(sh mk/vendor-cores.sh --needs "$d")
+	[ "$(echo "$needs" | wc -l)" -gt 30 ] || bad "$d needs only these cores: $(echo $needs)"
+	for core in $only; do
+		there=no wanted=no
+		if [ -f "$D/only-$d/${core}_libretro.so" ]; then there=yes; fi
+		if echo "$needs" | grep -qx "$core"; then wanted=yes; fi
+		case ,$(sed -n "s/^$core|//p" config/device-cores), in *,$d,*) its=yes ;; *) its=no ;; esac
+		if [ $its = yes ]; then
+			[ $there$wanted = yesyes ] && ok "$d's card gets $core, and is not built without it" ||
+				bad "$d and $core: on the card $there, needed $wanted"
+		else
+			[ $there$wanted = nono ] && ok "$d's card leaves $core out, and is built without it" ||
+				bad "$d and $core: on the card $there, needed $wanted"
+		fi
+	done
+done
+# The payload asks that list, and stops at a core that is not there
+grep -q 'vendor-cores.sh" --needs "$DEVICE"' mk/payload.sh &&
+	ok "mk/payload.sh takes its list of needed cores from there" || bad "mk/payload.sh does not ask vendor-cores.sh --needs"
 
 copy nosuchdevice none && bad "a device with no config/device file is copied for" ||
 	ok "a device with no config/device file is refused"
