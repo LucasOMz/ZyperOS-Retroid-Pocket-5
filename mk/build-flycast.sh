@@ -3,10 +3,12 @@
 # NAOMI and Atomiswave run on too. Until 1.1.3 it was flycast2021, a fork of
 # 2021.
 #
-# Two patches of ours: with mk/patches/flycast27-card-in-states.patch a save
+# Three patches of ours: with mk/patches/flycast27-card-in-states.patch a save
 # state leaves the memory card as it is, and with mk/patches/flycast27-pads.patch
 # the first pad has its memory card and its vibration pack also where the other
-# three are not named. The fork's four are not needed: Flycast 2.7 clears its
+# three are not named. With mk/patches/flycast27-shared-pictures.patch the
+# player chooses OpenGL ES or Vulkan, and Vulkan's pictures are images that
+# Diatom shows. The fork's four are not needed: Flycast 2.7 clears its
 # disc list as a game is unloaded (shell/libretro/libretro.cpp,
 # retro_unload_game), closes the console's memory in /dev/shm
 # (core/linux/posix_vmem.cpp), keeps the drive busy for a second after a disc
@@ -22,10 +24,11 @@
 # (core/serialize.cpp), and the fork wrote V13.
 #
 # Its defaults are for a fast machine, where the fork's were a small one's.
-# src/coreopts.c gives it the fork's. OpenGL ES, no Vulkan.
+# src/coreopts.c gives it the fork's. OpenGL ES and Vulkan, whose shaders
+# glslang compiles inside the core.
 #
-# The source is the v2.7 tag at its commit, with the three submodules a
-# libretro build on Linux reads, at the commits the tree records; git checks
+# The source is the v2.7 tag at its commit, with the six submodules a
+# libretro build on Linux with Vulkan reads, at the commits the tree records; git checks
 # every object by its hash. The result is checked before it is installed: no
 # unversioned undefined symbol (it would not dlopen), no name shown but
 # retro_, and no glibc newer than 2.35.
@@ -36,7 +39,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-flycast}
 TAG=v2.7
 PIN=5aa091fde632fb332c8d8c34e280d62dc951954c   # flyinghead/flycast, v2.7
-SHA=1db50ef53e6f3acb75f6c0162cce53a941b6deaedb71a7e7c1382c8b44dd77b7
+SHA=f0da66601cc9655129b54b90356dec97f0fdd4886151b9f2b6b06f65a42dd786
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v git    >/dev/null || { echo "need git" >&2; exit 1; }
@@ -46,10 +49,12 @@ docker build --platform linux/arm64 -q -f "$ROOT/mk/flycast.Dockerfile" -t zyper
 git -C "$SRC" -c advice.detachedHead=false checkout -q --force "$PIN"
 git -C "$SRC" clean -q -dffx
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$PIN" ] || { echo "!! Flycast is not at $PIN" >&2; exit 1; }
-git -C "$SRC" submodule update -q --init --force --depth 1 -- core/deps/asio core/deps/libchdr core/deps/tinygettext
+git -C "$SRC" submodule update -q --init --force --depth 1 -- core/deps/asio core/deps/libchdr core/deps/tinygettext \
+	core/deps/Vulkan-Headers core/deps/VulkanMemoryAllocator core/deps/glslang
 git -C "$SRC/core/deps/tinygettext" submodule update -q --init --force --depth 1 --recursive
 patch -s -p1 -d "$SRC" < "$ROOT/mk/patches/flycast27-card-in-states.patch"
 patch -s -p1 -d "$SRC" < "$ROOT/mk/patches/flycast27-pads.patch"
+patch -s -p1 -d "$SRC" < "$ROOT/mk/patches/flycast27-shared-pictures.patch"
 
 # A copy, since cmake writes into the source
 docker run --rm --platform linux/arm64 -v "$SRC:/in:ro" -v "$SRC-out:/out" zyperos-flycast bash -c '
@@ -59,7 +64,7 @@ git config --global --add safe.directory /work 2>/dev/null || true
 F="-O3 -march=armv8-a+crc -mtune=cortex-a35"
 echo "{ global: retro_*; local: *; };" > /tmp/retro.map
 cmake -S /work -B /tmp/b -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DLIBRETRO=ON \
-	-DUSE_GLES=ON -DUSE_VULKAN=OFF -DUSE_OPENMP=OFF -DUSE_HOST_LIBZIP=OFF \
+	-DUSE_GLES=ON -DUSE_VULKAN=ON -DUSE_OPENMP=OFF -DUSE_HOST_LIBZIP=OFF \
 	-DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12 \
 	-DCMAKE_C_FLAGS_RELEASE="$F -DNDEBUG" -DCMAKE_CXX_FLAGS_RELEASE="$F -DNDEBUG" \
 	-DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--version-script=/tmp/retro.map" >/dev/null

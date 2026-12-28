@@ -459,7 +459,7 @@ TIC-80 carts are `.tic` files, or `.png` cart images, and run on TIC-80's own co
 
 ### Dreamcast
 
-Dreamcast games run on flycast27, the libretro core of [Flycast](https://github.com/flyinghead/flycast) 2.7, drawn on the GPU inside the emulator, with saves, states and resume like any other system. Standalone Flycast is the second choice if you add it.
+Dreamcast games run on flycast27, the libretro core of [Flycast](https://github.com/flyinghead/flycast) 2.7, drawn on the GPU inside the emulator, with saves, states and resume like any other system. It draws with OpenGL; on a handheld that also draws games with Vulkan, **Renderer** in the game's Core Settings has both, and a change is there when the game starts again. Standalone Flycast is the second choice if you add it.
 
 A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an `.m3u` that lists its discs, in a folder of its own or beside them, as a PlayStation game does (the shelf then shows the `.m3u` alone), and **MENU > Disc** changes the disc ([Changing discs](#changing-discs)). Standalone Flycast does not open an `.m3u`, so such a game always starts on flycast27, even with the shelf's **Core** set to Flycast, and its own **Core** row says flycast27.
 

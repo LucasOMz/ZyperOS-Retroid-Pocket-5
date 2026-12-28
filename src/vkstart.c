@@ -8,12 +8,14 @@
 
 /* The option that chooses what a game draws with, of each core drawn with
  * Vulkan, and its value for OpenGL ES: PPSSPP's
- * (mk/patches/ppsspp-shared-swapchain.patch) and arqN64's
- * (mk/patches/arq_n64-shared-pictures.patch). Both say "vulkan" for Vulkan. */
+ * (mk/patches/ppsspp-shared-swapchain.patch), arqN64's
+ * (mk/patches/arq_n64-shared-pictures.patch) and Flycast's
+ * (mk/patches/flycast27-shared-pictures.patch). All say "vulkan" for Vulkan. */
 #define VK_ON "vulkan"
 static const struct { const char *opt, *off; } VK_OPTION[] = {
 	{ "ppsspp_backend",   "opengl" },
 	{ "arq_n64_renderer", "gl" },
+	{ "reicast_renderer", "opengl" },
 };
 
 static bool row(const char *tag, const char *file, char *key, size_t n)

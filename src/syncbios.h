@@ -47,9 +47,11 @@
  * copies, or takes the name when it is good and the file under the name is
  * not. The older copies keep the folder's paths (.stversions/dc/...).
  *
- * Two files in Bios/ are no BIOS: the Dreamcast's memory card, every game's
+ * Three files in Bios/ are no BIOS: the Dreamcast's memory card, every game's
  * saves in one (dc/vmu_save_A1.bin and its three others, where the core
- * keeps it), and the console's clock and language (dc/dc_nvmem.bin). Sync
+ * keeps it), the console's clock and language (dc/dc_nvmem.bin), and what
+ * this handheld's Vulkan driver made of the core's shaders
+ * (dc/vulkan_pipeline.cache), which no other GPU can use. Sync
  * leaves them alone: never sent, taken or set aside, nor a conflict copy of
  * one moved. Each handheld keeps its own.
  *

@@ -52,6 +52,7 @@ bool syncbios_stays(const char *rel)
 {
 	size_t l = strlen(rel);
 
+	if (!strncasecmp(rel, "dc/vulkan_pipeline.", 19) && l >= 24) return !strcasecmp(rel + l - 5, "cache");
 	return ((!strncasecmp(rel, "dc/vmu_save_", 12) && l > 16) || (!strncasecmp(rel, "dc/dc_nvmem.", 12) && l >= 15)) &&
 	       !strcasecmp(rel + l - 4, ".bin");
 }
@@ -188,6 +189,7 @@ size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nhe
 	PUT(SYNCFOLDERS_IGNORE_CHK);
 	PUT("(?i)/dc/vmu_save_*.bin");
 	PUT("(?i)/dc/dc_nvmem.*bin");
+	PUT("(?i)/dc/vulkan_pipeline.*cache");
 	if (nheld) PUT(HELD_MARK);
 	for (i = 0; i < nheld; i++) {
 		if (!one_line(held[i])) continue;
