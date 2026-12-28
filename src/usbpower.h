@@ -33,7 +33,7 @@
  * SET_CONFIGURATION (the kernel's 9-px2-usbfed-3), and a computer the
  * first. So with power in from a data port, which a computer's and a
  * handheld's port both are to the PHY, the gadget's configuration is what
- * tells them apart, and Computer Connected waits for it (usblink.h). */
+ * tells them apart, and the word on a computer waits for it (usblink.h). */
 enum {
 	USBPOWER_FED_UNTOLD,    /* "-": a board without the gadget (the R36S), or an older usbrole */
 	USBPOWER_FED_NO,        /* "no": no power in from a data port, as usbrole saw last */

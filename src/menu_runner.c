@@ -370,16 +370,10 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (st->take) st->take(a, ctx, sel);
 		if (menu_leaving(a))
 			return MENU_LEFT_BACK;
-		/* A computer plugged in while a menu is open: the menus close back
-		 * to the shelf, whose loop asks Computer Connected at once
-		 * (2026-11-12: the question waited, unseen, until the player closed
-		 * MENU by hand). Not over a game's or a port's menu: a game is
-		 * never interrupted, and is asked about back on the shelf. */
-		if (!g_in_game_menu && !g_port_menu && usblink_wants_ask(db_dev(), plat_now_ms())) {
-			fprintf(stderr, "usb: a computer on the cable with a menu open: back to the shelf to ask\n");
-			g_menu_closing = true;
-			return MENU_LEFT_BACK;
-		}
+		/* A computer plugged in while a menu is open: said over it, and the
+		 * menu stays. Not over a game's or a port's menu: nothing is said
+		 * over a game, and the shelf does once it is left. */
+		if (!g_in_game_menu && !g_port_menu) usb_computer_say(a, true);
 		/* Quick Settings where it opens (src/sheetdoor.h), else MP4. The
 		 * in-game menu too: its game is paused underneath, and either
 		 * borrows its backdrop and its power rule for as long as it is up.

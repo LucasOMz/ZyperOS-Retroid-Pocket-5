@@ -7079,8 +7079,6 @@ const char *tiles_hints(const char *b_word)
 	return out;
 }
 
-static const char *tiles_hints_charge_only(void) { return tiles_hints(T(S_KEYHINT_CHARGE_ONLY)); }
-
 /* A list's (choice_list_panel): A chooses and B's own answer; Up and Down
  * move, as in every list, so no hint says so */
 const char *list_hints(const char *b_word)
@@ -7129,9 +7127,9 @@ void ask_guard_start(app *a, usbpower_guard *g)
 }
 
 /* A question in tiles at `pose` (src/ds/tiles.c), through the menus' panel
- * pass: its style from its kind (tiles_show), its legend the Charge Only
- * hints where no note gives one (Computer Connected's), its hints off while a
- * question that came by itself takes no button yet (ask_settle) */
+ * pass: its style from its kind (tiles_show), its legend its
+ * last note, its hints off while a question that came by itself takes no
+ * button yet (ask_settle) */
 static bool tiles_pass_begin(void *ctx) { return panel_pass_begin(ctx); }
 static void tiles_pass_end(void *ctx, const SDL_Rect *panel, mm_pose pose) { panel_pass_end(ctx, panel, pose); }
 
@@ -7143,7 +7141,7 @@ void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
 	ds_tiles_draw(a->r, &(ds_tiles){
 		.style = kind == PANEL_TILES_GRID ? DS_TILES_GRID : kind == PANEL_LIST ? DS_TILES_LIST : DS_TILES_ROW,
 		.heading = heading, .rows = tiles, .n = n, .marks = marks, .art_draw = quickart_mark_draw, .sel = sel,
-		.legend = tiles_hints_charge_only(), .hints = g_tiles_hints }, pose, &pass);
+		.legend = "", .hints = g_tiles_hints }, pose, &pass);
 }
 
 
@@ -10004,6 +10002,7 @@ int main(int argc, char *argv[])
 		 * while File Transfer runs over Wi-Fi, without it */
 		else if (!strcmp(argv[i], "--cable-toast")) shot_cable_toast = 1;
 		else if (!strcmp(argv[i], "--cable-toast-no-key")) shot_cable_toast = 2;
+		else if (!strcmp(argv[i], "--cable-toast-ssh")) shot_cable_toast = 3;
 		else if (!strcmp(argv[i], "--toast-ms") && i + 1 < argc) hometoast_shot_ms = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--hk-game")) shot_hk_game = true;
 		else if (!strcmp(argv[i], "--hk-ask") && i + 1 < argc) shot_hk_ask = atoi(argv[++i]);
@@ -10057,15 +10056,6 @@ int main(int argc, char *argv[])
 				        "--poweroff --shot-at %s\n", argv[i + 1]);
 				return 2;
 			}
-		}
-		else if (!strcmp(argv[i], "--usb-ask")) {
-			shot_usb = 0;
-			if (i + 1 < argc && argv[i + 1][0] != '-') shot_usb = atoi(argv[++i]);
-			if (i + 1 < argc && !strcmp(argv[i + 1], "plain")) { shot_usb_dev = false; i++; }
-			/* "drive": with USB Drive, as an image with usbdrive asks it */
-			if (i + 1 < argc && !strcmp(argv[i + 1], "drive")) { shot_usb_drive = true; i++; }
-			/* "ssh": Developer Mode's SSH up on the cable, its line under the tiles */
-			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
 		}
 		/* --usb-drive N: USB Drive's picture N (connected, finishing, failed,
 		 * confirm, held), then the atlas */
@@ -11701,6 +11691,8 @@ int main(int argc, char *argv[])
 			result_message(&a, "PICO-8", said);
 			redraw_now();
 		}
+		/* And why the app asked for last did not start */
+		if (last_render && apps_no_say(&a)) redraw_now();
 
 		/* The memory back at full before a press is acted on, whatever it
 		 * opens: a menu, a game, the next shelf's art. Games set their own
@@ -11782,14 +11774,13 @@ int main(int argc, char *argv[])
 				continue;
 			case HOME_DARK:
 				/* Dark, and still moving files behind it */
-				/* Developer Mode on a release image holds its link and its
-				 * SSH with the screen dark: the cable is the very reason it
-				 * is dark (Auto Off on the charger), and a computer plugged
-				 * in then, or a launcher restarted in the dark, must find
-				 * both. The question never comes from here (Developer Mode
-				 * asks none). */
-				if (!usblink_dev_image() && usblink_developer(db_dev()))
-					usblink_follow(db_dev(), plat_now_ms());
+				/* A computer plugged in now only charges as well, and is told
+				 * of once the screen is lit. Developer Mode on a release image
+				 * holds its link and its SSH with the screen dark: the cable is
+				 * the very reason it is dark (Auto Off on the charger), and a
+				 * computer plugged in then, or a launcher restarted in the
+				 * dark, must find both. */
+				if (!usblink_dev_image()) usb_computer_look();
 				dev_ssh_tick();
 				/* A charge that is over on a charger that cannot end it
 				 * with the handheld on: off, as the charging screen does
@@ -11814,10 +11805,8 @@ int main(int argc, char *argv[])
 			}
 		}
 
-		/* A computer plugged in with a menu open closed it by this flag
-		 * (menu_run_body). Down before the question it closed for, which
-		 * reads it too (menu_leaving) and would close at once, as Charge
-		 * Only. */
+		/* No menu is open here: down before a question that reads it
+		 * (menu_leaving) and would close at once */
 		g_menu_closing = false;
 		/* USB's questions (usb_questions), after the dark screen's turn,
 		 * so they wait for the screen to be lit rather than opening in the

@@ -100,7 +100,7 @@ typedef enum {
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_SHARE_LEAVE,          /* B on the home in Share Games' pick mode, with games picked */
-	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
+	CQ_DRIVE_SSH,            /* the USB cable's Flash Drive while Developer Mode's SSH runs on the cable */
 	CQ_PORT_QUIT_UNSAVED,    /* Quit over a port that cannot be saved now (src/port_saves.h) */
 	CQ_PORT_OFF_UNSAVED,     /* ...POWER */
 	/* A port that closed as it started, and why (src/portclosed.h): the

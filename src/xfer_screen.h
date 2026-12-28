@@ -102,6 +102,9 @@ bool up_supported(char *why, size_t wn);
 #define UP_HANDHELD_FILE ".zyperos-handheld"
 bool up_handheld_write(void);
 bool xs_moving(void);
+/* File Transfer's page is open, in sight or with the sheet over it: the
+ * cable is its own (usb_computer_look) */
+bool xs_page_open(void);
 /* The card read again behind the shelves, Zyper's pop-up saying so
  * (DESIGN.md 11.79): lib_read_step once a pass of the shelf's loop (the
  * start's read after its first frame, `drawn`; the count; a read that is done

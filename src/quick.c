@@ -24,7 +24,7 @@
 #include "sheetdoor.h"
 #include "ui.h"
 #include "uisound.h"
-#include "usblink.h"
+#include "usbdrive_screen.h"
 #include "zyperdraw.h"
 
 #define HAS_EVERY_MS 1000   /* how often a tile is asked whether it is there */
@@ -808,13 +808,9 @@ bool quick_open(app *a, quick_where where)
 				up_from = V.down;
 			}
 		}
-		/* A computer on the cable is asked about on the home, at once, as
-		 * under a menu (src/menu_runner.c). A page under the sheet closes for
-		 * it (page_select); MP4 does not, so over it the sheet stays */
-		if (where == QUICK_AT_HOME && !mp4_up() && usblink_wants_ask(db_dev(), plat_now_ms())) {
-			gone = true;
-			break;
-		}
+		/* A computer on the cable, said over the sheet as over a menu, with
+		 * no button: its tile comes by itself */
+		if (where == QUICK_AT_HOME) usb_computer_say(a, false);
 		/* Appearance pressed, or Auto's hour: the home under the sheet is
 		 * drawn again in the new theme, and all the frame shows with it */
 		if (where == QUICK_AT_HOME && theme_index() != g_look) {

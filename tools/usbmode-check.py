@@ -10,8 +10,13 @@ The real launcher (build-native/zyperos, make native) in desk mode's dummy
 window, as the Pixel 2, on tools/desk's sample card, with desk mode's
 stand-in cable (src/device/deskcable.h) and a stand-in for the image's
 /etc/zyperos/system (ZYPEROS_SYSTEM_FILE: whether the image has usbdrive).
-Each walk answers Computer Connected with B (Charge Only), opens MENU, goes
-to Connections and its USB File Transfer row, and presses A:
+Each walk opens MENU, goes to Connections and its USB File Transfer row, and
+presses A:
+
+  - at the plug, on the home and with MENU open: a toast says Computer
+    Connected and that the handheld only charges; the home or MENU stays as it
+    was, its cursor too, nothing opens and nothing is chosen, and the link is
+    let go;
 
   - a computer on the cable, usbdrive in the image: the menu closes and the
     cable's list is up over the shelf, the one Quick Settings' tile opens
@@ -37,14 +42,14 @@ back, and it is not asked again when the computer's network comes up; B
 closes File Transfer and lets the port go. Opened again, it is asked again;
 the computer's link going before an answer takes it down and its return
 asks again; B on it closes File Transfer, nothing chosen. Opened a third
-time, A on Flash Drive goes the way Computer Connected's tile goes (usb_drive,
+time, A on Flash Drive goes the way the cable's list goes (usb_drive,
 which desk mode stops at the pictures it cannot save: the hold handed on to
 usbdrive is check-usbhold's, with usbrole's own rule).
 
 Every wait is for an event, never a time or a count of frames
 (tools/deskwalk.py): the panel a key lands on, as desk's `state` says it, or a
 line of the launcher's log. Flash Drive never leaves ZyperOS here: it would
-through files in /tmp (usb_drive, as from Computer Connected's tile, whose
+through files in /tmp (usb_drive, as from the cable's list, whose
 path check-usblink and check-usbhold hold), and desk mode saves none.
 
     python3 tools/usbmode-check.py          (make check-usbmode, after make native)
@@ -221,14 +226,25 @@ def listed(s, after):
     return s.said(r"usb: the cable's list asks", after)
 
 
+def unbound(s):
+    # A plain file keeps what an unbind's "\n" did not write over
+    return (s.root / 'gadget/UDC').read_text().split('\n')[0] == ''
+
+
+def plugged(s):
+    """The start with a computer on the cable: the toast, the home under it"""
+    w = s.walk
+    return (w.up() and dw.cable_told(w) and dw.until(lambda: dw.TOLD in w.drawn()) and shelf(w) and
+            dw.until(lambda: unbound(s)) and not s.said(r"usb: the cable's list asks|xfer: opened"))
+
+
 def computer_walk(binary, tmp, base):
     s = Start(binary, tmp, base, 'computer', 'computer', 'usbdrive usbdrive-hold')
     name = 'a computer on the cable, usbdrive in the image'
     print(f'{name}:')
     try:
         w = s.walk
-        check(w.up('Computer Connected'), f'{name}: Computer Connected asks at the plug')
-        check(w.step('b', None, then=lambda: shelf(w)), f'{name}: B, Charge Only, back to the shelf')
+        check(plugged(s), f'{name}: told of at the plug, and the home stays up')
         check(to_row(w, HEADING), f'{name}: MENU > Connections, the cursor on {HEADING}')
         m = s.mark()
         ok = w.step('a', LIST, 'Web Portal')
@@ -257,24 +273,25 @@ def computer_walk(binary, tmp, base):
 
 
 def menu_walk(binary, tmp, base):
-    """A computer plugged in while MENU is open: MENU closes back to the
-    shelf and Computer Connected stays up until it is answered"""
+    """A computer plugged in while MENU is open: the toast says so, MENU stays
+    with the cursor where it was, and nothing is chosen for the player"""
     s = Start(binary, tmp, base, 'menu', 'none', 'usbdrive usbdrive-hold')
     name = 'a computer plugged in with MENU open'
     print(f'{name}:')
     try:
         w = s.walk
-        check(w.up() and dw.until(lambda: shelf(w)), f'{name}: the shelf, nothing asked')
+        check(w.up() and dw.until(lambda: shelf(w)), f'{name}: the shelf, nothing said')
         check(to_row(w, HEADING), f'{name}: MENU > Connections')
         m = s.mark()
         put(s.root / 'peer', 'computer\n')
-        check(dw.until(lambda: s.said(r'with a menu open: back to the shelf to ask', m)),
-              f'{name}: MENU closes back to the shelf')
-        # Either the question comes to rest, or it is answered by itself
-        dw.until(lambda: w.at('Computer Connected') or s.said(r'charging only', m))
-        check(w.at('Computer Connected') and not s.said(r'charging only', m),
-              f'{name}: Computer Connected is up, nothing answered ({w.state().get("screen")!r})')
-        check(w.step('b', None, then=lambda: shelf(w)), f'{name}: B, Charge Only, back to the shelf')
+        check(dw.cable_told(w, m) and dw.until(lambda: dw.TOLD in w.drawn()), f'{name}: a toast says it')
+        # Five looks at the cable: nothing it did later closes MENU either
+        time.sleep(1)
+        check(w.at('Connections', HEADING) and unbound(s) and not listed(s, m) and not s.said(r'xfer: opened', m),
+              f'{name}: MENU is up still, the cursor on its row, nothing opened and nothing chosen '
+              f'({w.state().get("screen")!r}, {w.state().get("focus")!r})')
+        check(len(re.findall(r'usb: told of a computer', w.text()[m:])) == 1, f'{name}: said once')
+        check(w.step('a', LIST, 'Web Portal'), f'{name}: A on its row: the list, on Web Portal')
     finally:
         s.stop()
 
@@ -286,8 +303,7 @@ def plain_walk(binary, tmp, base, key, name, peer, has, plug):
     try:
         w = s.walk
         if plug:
-            check(w.up('Computer Connected'), f'{name}: Computer Connected asks at the plug')
-            check(w.step('b', None, then=lambda: shelf(w)), f'{name}: B, Charge Only, back to the shelf')
+            check(plugged(s), f'{name}: told of at the plug, and the home stays up')
         else:
             check(w.up() and dw.until(lambda: shelf(w)), f'{name}: the shelf, nothing asked at the plug')
         check(to_row(w, HEADING), f'{name}: MENU > Connections, the cursor on {HEADING} (the cable\'s row)')
@@ -349,7 +365,7 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
 
     try:
         w = s.walk
-        check(w.up() and dw.until(lambda: shelf(w)) and not w.at('Computer Connected'),
+        check(w.up() and dw.until(lambda: shelf(w)) and not s.said(r'usb: told of a computer'),
               f'{name}: the shelf, nothing asked at the plug (the port a host, no computer seen)')
         m = s.mark()
         check(opened(m), f'{name}: MENU > Connections > {HEADING}, A: File Transfer opens, MENU\'s row asks nothing')
@@ -395,7 +411,7 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
               f'{name}: B on the question: File Transfer closed, nothing chosen, the port let go')
         check(dw.until(back), f'{name}: back to MENU > Connections, the cursor on its row')
 
-        # A third time: Flash Drive, the way Computer Connected's tile goes
+        # A third time: Flash Drive, the way the cable's list goes
         m = s.mark()
         check(opened(m) and dw.until(lambda: asked(s, m) and w.at(HEADING, 'Web Portal')),
               f'{name}: opened a third time: asked')
@@ -403,7 +419,7 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
         w.press('a')
         check(dw.until(lambda: s.said(r'usb: USB File Transfer: Flash Drive', m) and
                        s.said(r'usb: USB Drive: ', m)),
-              f'{name}: A on Flash Drive: usb_drive, as from Computer Connected\'s tile '
+              f'{name}: A on Flash Drive: usb_drive, as from the cable\'s list '
               f'(desk mode stops at the pictures it cannot save)')
         w.press('b')
         check(dw.until(lambda: s.said(r'xfer: closed', m)), f'{name}: B closes File Transfer')

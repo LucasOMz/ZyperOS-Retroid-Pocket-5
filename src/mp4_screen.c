@@ -868,6 +868,11 @@ select_end page_select(app *a, const select_page *p)
 	select_end end;
 
 	if (!p) p = &NONE;
+	/* A computer plugged in under a page is told of over it, and the page
+	 * stays. The shelf's loop has it with USB's questions; over a game
+	 * nothing is said */
+	if (!p->shelf && !p->over && !g_in_game_menu && !g_port_menu && sheet_place() == SHEET_HOME)
+		usb_computer_say(a, !p->stay);
 	if (!select_now(a, p->shelf || p->stay, p->over)) return SELECT_NOT;
 	if (p->stay) { uisound_play(DS_SOUND_DENY); return SELECT_NOT; }
 	ram_idle_set(false);             /* a still page's slow clock is its own */
@@ -881,11 +886,6 @@ select_end page_select(app *a, const select_page *p)
 	g_under = mine.below;
 	/* As MENU closes them: each page and menu up to the game's own loop */
 	if (end == SELECT_RESUME) g_menu_closing = true;
-	/* The sheet has closed for a computer on the cable: only the home asks
-	 * about it, so the page closes too. A menu asks for itself */
-	if (end == SELECT_BACK && !p->over && !mp4_up() && sheet_opens(SHEET_HOME) && sheet_place() == SHEET_HOME &&
-	    usblink_wants_ask(db_dev(), plat_now_ms()))
-		g_menu_closing = true;
 	return end;
 }
 

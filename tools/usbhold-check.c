@@ -477,7 +477,7 @@ int main(void)
 	printf("  the boot and normal use: a host, its 5 V on, no question:\n");
 	ms(40);
 	CHECK(role_is("host", 0), "the boot's port not a host");
-	CHECK(!usblink_follow(NULL, 1000) && !usblink_follow(NULL, 2000), "a plug was asked about");
+	CHECK(!usblink_charge(NULL, 1000) && !usblink_charge(NULL, 2000), "a plug was asked about");
 	CHECK(log_end() == 0, "something moved with nothing holding the port");
 
 	printf("  File Transfer opens: 5 V off, then the device role, then the link:\n");
@@ -506,7 +506,7 @@ int main(void)
 	c = at("role host", from);
 	CHECK(a >= 0 && b > a && c > b && at("5V on", from) > c,
 	      "not unbind, host, 5 V on in that order (%d %d %d)", a, b, c);
-	CHECK(!usblink_follow(NULL, 9000), "the let-go port was asked about");
+	CHECK(!usblink_charge(NULL, 9000), "the let-go port was asked about");
 
 	printf("  a crash with no computer: a host again at once:\n");
 	{

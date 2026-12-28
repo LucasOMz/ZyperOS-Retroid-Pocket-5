@@ -87,7 +87,7 @@ ko = 켜져 있는 동안 USB 포트는 컴퓨터 전용입니다. Wi-Fi 어댑�
 ru = Пока он включён, USB-порт только для компьютера: Wi-Fi-адаптер, ЦАП и кабель связи не работают. Нужен кабель USB-A — USB-C.
 
 [devmode.drive_heading]
-note = The heading of the question Flash Drive asks on Computer Connected while Developer Mode's SSH runs on the cable: the action, in Title Case, never a question
+note = The heading of the question Flash Drive asks in the USB cable's list while Developer Mode's SSH runs on the cable: the action, in Title Case, never a question
 en = Turn SSH Off
 zh-Hans = 关闭 SSH
 es = Desactivar SSH

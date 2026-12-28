@@ -40,7 +40,7 @@ bool usb_mode_offered(void)
 int usb_mode_rows(menu_row rows[UM_ROWS + 1])
 {
 	/* A row's value is the small line under its name (tiles_panel); Flash
-	 * Drive's name is Computer Connected's tile's, in every language */
+	 * Drive's name is the cable's list's, in every language */
 	rows[UM_PORTAL] = (menu_row){ T(S_XFER_MODE_PORTAL), T(S_XFER_MODE_PORTAL_LINE), true };
 	rows[UM_DRIVE] = (menu_row){ T(S_XFER_TILE_USB_DRIVE), T(S_XFER_MODE_DRIVE_LINE), true };
 	rows[UM_ROWS] = MENU_NOTE(list_hints(T(S_KEYHINT_CLOSE)));

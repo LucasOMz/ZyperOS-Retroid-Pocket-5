@@ -66,6 +66,8 @@
 #include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
+#include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "usbport.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
@@ -245,23 +247,36 @@ static unsigned g_boot_theme_at;
  * it to the splash, so "Updating ZyperOS on this card" is in it on a card
  * whose boot.scr is older than zylang (src/boottheme.h). Written only when it
  * says something else, so a normal start reads a few bytes 10 s in and
- * writes nothing. */
-static void lang_file_keep(void)
+ * writes nothing. On bootwrite's thread, the look and the write: an open of
+ * a file to write it waits for the card as the write does (3 s beside a big
+ * copy, an R36S, 2026-12-28). */
+typedef struct { char path[512], want[32]; } small_file;
+
+static void small_file_write(const void *data, size_t n)
 {
-	char path[512], had[32] = "", want[32];
+	const small_file *s = data;
+	char had[32] = "";
 	FILE *f;
 
-	snprintf(path, sizeof path, "%s/%s", P_USERDATA, LANG_FILE);
-	snprintf(want, sizeof want, "%s\n", lang_code(i18n_lang()));
-	if ((f = fopen(path, "r"))) {
+	(void)n;
+	if ((f = fopen(s->path, "r"))) {
 		if (!fgets(had, sizeof had, f)) had[0] = '\0';
 		fclose(f);
 	}
-	if (!strcmp(had, want)) return;
-	if ((f = fopen(path, "w"))) {
-		fputs(want, f);
+	if (!strcmp(had, s->want)) return;
+	if ((f = fopen(s->path, "w"))) {
+		fputs(s->want, f);
 		fclose(f);
 	}
+}
+
+static void lang_file_keep(void)
+{
+	small_file s = { "", "" };
+
+	snprintf(s.path, sizeof s.path, "%s/%s", P_USERDATA, LANG_FILE);
+	snprintf(s.want, sizeof s.want, "%s\n", lang_code(i18n_lang()));
+	bootwrite_keep(BOOTWRITE_LANG, &s, sizeof s, small_file_write);
 }
 
 /* And the brightness on the card too, P_USERDATA/BOOT_BRIGHT_FILE: the
@@ -275,21 +290,12 @@ static void lang_file_keep(void)
 
 static void bright_file_keep(int bright)
 {
-	char path[512], had[32] = "", want[32];
-	FILE *f;
+	small_file s = { "", "" };
 
 	if (bright < 1) return;
-	snprintf(path, sizeof path, "%s/%s", P_USERDATA, BOOT_BRIGHT_FILE);
-	snprintf(want, sizeof want, "%d\n", bright);
-	if ((f = fopen(path, "r"))) {
-		if (!fgets(had, sizeof had, f)) had[0] = '\0';
-		fclose(f);
-	}
-	if (!strcmp(had, want)) return;
-	if ((f = fopen(path, "w"))) {
-		fputs(want, f);
-		fclose(f);
-	}
+	snprintf(s.path, sizeof s.path, "%s/%s", P_USERDATA, BOOT_BRIGHT_FILE);
+	snprintf(s.want, sizeof s.want, "%d\n", bright);
+	bootwrite_keep(BOOTWRITE_LIGHT, &s, sizeof s, small_file_write);
 }
 
 void boot_theme_changed(void)
@@ -315,7 +321,11 @@ static void boot_theme_write(const char *file, const char *line)
 
 static bool g_boot_theme_here;
 
-void boot_theme_begin(void) { g_boot_theme_here = true; }
+void boot_theme_begin(void)
+{
+	g_boot_theme_here = true;
+	bootwrite_begin();
+}
 
 static void tick_boot_theme(void)
 {
@@ -2181,6 +2191,15 @@ static void empty_cheer(app *a)
 	redraw_now();
 }
 
+/* The way chosen on the empty home. With a computer on the cable that Flash
+ * Drive can take, the cable's list first, on Web Portal, as MENU's USB File
+ * Transfer has it */
+static void eh_start(app *a, int w)
+{
+	if (w == EH_USB && usb_mode_offered()) usb_cable_ask(a, NULL);
+	else xfer_screen_way(a, w == EH_USB ? 1 : 0);
+}
+
 /* A and Y on the empty home: the way, if it can start; deny if not */
 void empty_keys(app *a)
 {
@@ -2196,7 +2215,7 @@ void empty_keys(app *a)
 	uisound_play(DS_SOUND_ACCEPT);
 	/* The screen rescans the card on its way out when anything changed, and
 	 * the home is then the games' (draw_shelf asks no_games every frame) */
-	xfer_screen_way(a, w == EH_USB ? 1 : 0);
+	eh_start(a, w);
 	if (a->running && !no_games(a)) {
 		empty_arrived(a);
 		empty_cheer(a);
@@ -2262,7 +2281,7 @@ void add_page(app *a, bool after)
 			/* As from the empty home: the card is read again on the way
 			 * out, and games of the player's own are what this was for */
 			g_add_up = false;
-			xfer_screen_way(a, w == EH_USB ? 1 : 0);
+			eh_start(a, w);
 			if (!a->running || want_quit || add_page_done(a)) break;
 			g_add_up = true;
 		}

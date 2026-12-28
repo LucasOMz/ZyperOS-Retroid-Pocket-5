@@ -12,7 +12,8 @@ CHECKS += check-portstate
 #| scripts' can be saved and one in any wider folder, in the system's or elsewhere cannot, nor one
 #| whose folder a second start script names, a cut load of another port gives this one no folder and
 #| its copy is never emptied while it waits, a state with files outside the port's folder leaves no
-#| copy, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
+#| copy, a port's log (`tee`) is open to append while CRIU writes the images and as it was after, a load
+#| writes no file anew that is as in the state, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
 #| saves and loads themselves run in the Simulator VM)
 
 check-portstate:

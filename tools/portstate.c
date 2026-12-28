@@ -65,6 +65,12 @@
 #ifndef CLONE_NEWTIME
 #define CLONE_NEWTIME 0x00000080
 #endif
+#ifndef SYS_pidfd_open
+#define SYS_pidfd_open 434
+#endif
+#ifndef SYS_pidfd_getfd
+#define SYS_pidfd_getfd 438
+#endif
 
 /* A port answers at its next frame; one that takes this long loads, or hangs */
 #define ANSWER_MS  4000
@@ -373,12 +379,54 @@ static size_t tree_resident(pid_t root)
 
 /* ---- files open for writing only ------------------------------------ */
 
-/* CRIU does not look at the size of a file that was open for writing only:
- * the script that starts a port makes its log new at each start, so the log
- * is never the size it was. Then the helper looks. Each such file of the
- * tree goes to the state with its size, but not the helper's own output and
- * errors, which a loaded tree gets from the helper again, and not a file
- * that has no name any more, which is in the images whole. */
+static bool file_is_log(const char *path);
+
+/* A port's log, held here with the flags it had while a state is written */
+static struct { int fd, flags; } g_logs[32];
+static int g_logs_n;
+
+/* CRIU makes a tree again only over files of the size they had, but for one
+ * that is open for writing at its end alone (O_APPEND), which is a log and
+ * may have grown. A port's log grows after every save, and a script opens it
+ * without that flag (tee LOG). So a log gets the flag for as long as the
+ * images are written: the port that goes on has its own flags back after it
+ * (logs_as_they_were), and the loaded one writes after what the log says by
+ * then, over nothing. Any other file keeps CRIU's rule. The flag belongs to
+ * the opened file, which every process that got it shares, so one hand on it
+ * is enough. */
+static void log_to_append(pid_t pid, int fd, const char *name)
+{
+	int p, mine = -1, flags = -1;
+
+	if (g_logs_n >= (int)(sizeof g_logs / sizeof g_logs[0])) return;
+	if ((p = (int)syscall(SYS_pidfd_open, pid, 0U)) >= 0) {
+		mine = (int)syscall(SYS_pidfd_getfd, p, fd, 0U);
+		close(p);
+	}
+	if (mine >= 0 && (flags = fcntl(mine, F_GETFL)) >= 0 && fcntl(mine, F_SETFL, flags | O_APPEND) == 0) {
+		g_logs[g_logs_n].fd = mine;
+		g_logs[g_logs_n++].flags = flags;
+		return;
+	}
+	say("%s stays as it was opened: %s", name, strerror(errno));
+	if (mine >= 0) close(mine);
+}
+
+static void logs_as_they_were(void)
+{
+	while (g_logs_n > 0) {
+		g_logs_n--;
+		fcntl(g_logs[g_logs_n].fd, F_SETFL, g_logs[g_logs_n].flags);
+		close(g_logs[g_logs_n].fd);
+	}
+}
+
+/* What the port's script makes new at each start, its log, is never the size
+ * it was, and CRIU does not look at it (log_to_append). Then the helper
+ * looks. Each file of the tree that is open for writing only goes to the
+ * state with its size, but not the helper's own output and errors, which a
+ * loaded tree gets from the helper again, and not a file that has no name
+ * any more, which is in the images whole. */
 static bool files_note(pid_t root)
 {
 	pid_t p[MAX_TREE];
@@ -419,6 +467,7 @@ static bool files_note(pid_t root)
 			if (strchr(link, '\n')) { say("a file open for writing has a line end in its name"); ok = false; continue; }
 			if (fprintf(out, "%lld %s\n", (long long)st.st_size, link) < 0) ok = false;
 			if (g_wronly_n < 32) snprintf(g_wronly[g_wronly_n++], sizeof g_wronly[0], "%s", link);
+			if (!(flags & O_APPEND) && file_is_log(link)) log_to_append(p[i], atoi(e->d_name), link);
 		}
 		closedir(d);
 	}
@@ -1853,6 +1902,28 @@ static bool copy_file(const char *from, const char *to, bool sync)
 	return close(out) == 0 && ok;
 }
 
+/* Whether the file at `path` is a plain file with the bytes of `from` */
+static bool same_bytes(const char *from, const char *path)
+{
+	static char a[65536], b[65536];
+	struct stat sa, sb;
+	int     fa, fb;
+	ssize_t r = -1;
+
+	if (lstat(path, &sb) != 0 || !S_ISREG(sb.st_mode) || stat(from, &sa) != 0 || sa.st_size != sb.st_size) return false;
+	if ((fa = open(from, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	if ((fb = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0) { close(fa); return false; }
+	while ((r = read(fa, a, sizeof a)) > 0) {
+		ssize_t have = 0, got;
+
+		while (have < r && (got = read(fb, b + have, (size_t)(r - have))) > 0) have += got;
+		if (have != r || memcmp(a, b, (size_t)r) != 0) { r = -1; break; }
+	}
+	close(fa);
+	close(fb);
+	return r == 0;
+}
+
 typedef struct { FILE *list; const char *work; int n; uint64_t bytes; bool copy, fault; } saves_ctx;
 
 static bool saves_one(const char *path, const struct stat *st, void *ctx)
@@ -1987,6 +2058,15 @@ static const char *saves_back(const char *work)
 
 		if (!in_roots(path)) { say("the state names %s, which is not in the port's folders", path); no = "damaged"; break; }
 		snprintf(from, sizeof from, "%s/pfile.%d", work, num);
+		/* A file that is so already stays the one it is. Written anew it
+		 * would be another file of the same name: a load that fails lets
+		 * the port go on, which holds the first (its libraries among
+		 * them), and a tree with a deleted file mapped is in no state
+		 * that can come back on a card without hard links */
+		if (same_bytes(from, path)) {
+			if ((was = seen_find(path))) was->size = -1;
+			continue;
+		}
 		snprintf(tmp, sizeof tmp, "%s.zytmp", path);
 		/* Its folders, should the port have made them itself */
 		parent_of(path, dir, sizeof dir);
@@ -2350,6 +2430,7 @@ static void do_save(const char *path, char *out, size_t n)
 	if (tree_holds(g_cur.root)) { snprintf(out, n, "no held"); return; }
 	ok = links_write(&g_cur) && keys_write() && text_file(g_work, F_PORT, (char *)g_script, 0, true) &&
 	     files_note(g_cur.root) && mounts_note() && dump(&g_cur);
+	logs_as_they_were();
 	/* The port's own files of this same moment, while its tree still stands stopped */
 	ok = ok && saves_note(g_work);
 	/* It goes on, to its read of the pipe: it waits there, let go, for "goon" */

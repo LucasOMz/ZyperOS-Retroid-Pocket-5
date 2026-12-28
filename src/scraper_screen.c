@@ -1164,7 +1164,7 @@ static void scp_test(scp_view *v, app *a);
 
 /* ---- the questions -------------------------------------------------------- */
 
-/* Tiles over the page, as Computer Connected's (PANEL_TILES), or a list
+/* Tiles over the page, as three tiles (PANEL_TILES), or a list
  * (PANEL_LIST), each tile with its mark: the one picked, or -1 */
 static int scp_ask(scp_view *v, int kind, const char *heading, const char *sub, menu_row *tiles,
                    const int *marks, int n, int sel)

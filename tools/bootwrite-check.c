@@ -96,6 +96,98 @@ static int c_many(void)
 	return both ? 2 : 0;
 }
 
+static char card[8][8], order[32];   /* what the card has of each kind, and the kinds as they were written */
+static atomic_int same;
+
+/* As the launcher's small files: written only when the card has something else, which is looked up at the write */
+static void small(int kind, const void *data)
+{
+	if (atomic_fetch_add(&at_work, 1)) both = 1;
+	ran_on = pthread_self();
+	while (!gate_open) usleep(1000);
+	if (!strcmp(card[kind], data)) same++;
+	else {
+		snprintf(card[kind], sizeof card[kind], "%s", (const char *)data);
+		snprintf(order + strlen(order), sizeof order - strlen(order), "%d%s ", kind, card[kind]);
+	}
+	atomic_fetch_sub(&at_work, 1);
+}
+
+static void light(const void *data, size_t len) { (void)len; small(BOOTWRITE_LIGHT, data); }
+static void colors(const void *data, size_t len) { (void)len; small(BOOTWRITE_COLORS, data); }
+
+/* The light's file and the colors' record beside the words: no caller is held, each kind keeps its latest, and one
+ * at a time */
+static int c_kinds(void)
+{
+	bootwrite_begin();
+	bootwrite_keep(BOOTWRITE_LIGHT, "a", 2, light);
+	until_at_work();
+	bootwrite_put("f1", "one", write_it);
+	bootwrite_keep(BOOTWRITE_COLORS, "x", 2, colors);
+	bootwrite_keep(BOOTWRITE_LIGHT, "b", 2, light);
+	bootwrite_keep(BOOTWRITE_COLORS, "y", 2, colors);
+	bootwrite_keep(BOOTWRITE_LIGHT, "c", 2, light);
+	if (order[0] || n || bootwrite_done()) return 1;
+	gate_open = 1;
+	bootwrite_wait();
+	if (strcmp(order, "0a 0c 2y ") || n != 1 || strcmp(wrote[0], "one") || both) return 2;
+	return pthread_equal(ran_on, pthread_self()) ? 3 : 0;
+}
+
+/* A step up and back down while the step up is being written: the card ends with the light it is back at */
+static int c_back(void)
+{
+	strcpy(card[BOOTWRITE_LIGHT], "5");
+	bootwrite_begin();
+	bootwrite_keep(BOOTWRITE_LIGHT, "6", 2, light);
+	until_at_work();
+	bootwrite_keep(BOOTWRITE_LIGHT, "5", 2, light);
+	gate_open = 1;
+	bootwrite_wait();
+	return strcmp(card[BOOTWRITE_LIGHT], "5") || strcmp(order, "06 05 ") ? 1 : 0;
+}
+
+/* A process that ends without the wait: written before the call is back */
+static int c_here(void)
+{
+	gate_open = 1;
+	bootwrite_keep(BOOTWRITE_COLORS, "x", 2, colors);
+	return strcmp(order, "2x ") || !pthread_equal(ran_on, pthread_self()) || !bootwrite_done() ? 1 : 0;
+}
+
+static void *steps(void *arg)
+{
+	char v[8];
+
+	for (int i = 0; i < 2000; i++) {
+		snprintf(v, sizeof v, "%d", i);
+		bootwrite_keep(BOOTWRITE_COLORS, v, sizeof v, colors);
+		if (i % 7 == 0) usleep(20);
+	}
+	return arg;
+}
+
+/* The start's settings thread and the launcher's hand over at once: the last of each is there */
+static int c_two(void)
+{
+	pthread_t t;
+	char v[8];
+
+	gate_open = 1;
+	order[sizeof order - 1] = 0;
+	bootwrite_begin();
+	pthread_create(&t, NULL, steps, NULL);
+	for (int i = 0; i < 2000; i++) {
+		snprintf(v, sizeof v, "%d", i);
+		bootwrite_keep(BOOTWRITE_LIGHT, v, sizeof v, light);
+		if (i % 5 == 0) usleep(20);
+	}
+	pthread_join(t, NULL);
+	bootwrite_wait();
+	return strcmp(card[BOOTWRITE_LIGHT], "1999") || strcmp(card[BOOTWRITE_COLORS], "1999") || both || !bootwrite_done();
+}
+
 int main(void)
 {
 	static const struct { const char *say; int (*f)(void); } C[] = {
@@ -103,6 +195,10 @@ int main(void)
 		{ "the latest words win, one write at a time", c_latest },
 		{ "the launcher's end waits for the last words", c_end },
 		{ "two thousand steps, the last words last each time", c_many },
+		{ "the light and the colors beside the words: nobody is held, the latest of each", c_kinds },
+		{ "a step up and back while the first is written: the card has the last", c_back },
+		{ "a process that does not wait at its end writes at once", c_here },
+		{ "two threads hand over at once, the last of each is there", c_two },
 	};
 	int bad = 0;
 

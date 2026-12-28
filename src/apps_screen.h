@@ -111,6 +111,11 @@ void apps_open_id(app *a, const char *id);
  * again; a look changed (Corners, the accent), the icons are made again */
 void apps_tick(app *a);
 
+/* Why the app asked for last did not start, where launch.sh says it did not
+ * (its APP_NO): one line over the shelf, once, by the main loop's first pass
+ * after the first frame. False with nothing to say. */
+bool apps_no_say(app *a);
+
 /* A on Get Apps is store_open, and Store Page in an app of the store's Details
  * its page (src/store_screen.h) */
 

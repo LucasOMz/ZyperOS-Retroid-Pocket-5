@@ -221,6 +221,9 @@ Diatom's.
   **Info-ZIP's UnZip** 6.0 (Info-ZIP license), with Debian's patches as
   Buildroot carries them, https://infozip.sourceforge.net, for the same
   stores and PortMaster's ports.
+- **rsync** 3.4.3 (GPL-3.0+ with exceptions), https://rsync.samba.org, with
+  **popt** 1.19 (MIT), http://ftp.rpm.org/popt/releases: ports' scripts copy
+  their files into place with it.
 
 ## Anbernic RG35XX SP
 

@@ -4,7 +4,7 @@
 # from the handheld.
 
 [xfer.computer_connected]
-note = The heading of the panel a computer on the USB cable brings up: three tiles to choose what the cable does.
+note = The news of the toast a computer on the USB cable brings up. A statement, not a question.
 en = Computer Connected
 zh-Hans = 已连接电脑
 es = Computadora conectada
@@ -18,7 +18,7 @@ ko = 컴퓨터 연결됨
 ru = Компьютер подключён
 
 [xfer.toast_charge_only]
-note = Under "Computer Connected" on the toast a computer on the USB cable brings up: what the cable does now. A state, not a command: the "only" stays. The words of the tile (xfer.tile_charge_only), on one line.
+note = Under "Computer Connected" on the toast a computer on the USB cable brings up: what the cable does now. A state, not a command: the "only" stays. The words of the list's row (xfer.mode_charge) where they say the same.
 en = Charge Only
 zh-Hans = 仅充电
 es = Solo cargar
@@ -44,34 +44,6 @@ it = File
 vi = Tệp
 ko = 파일
 ru = Файлы
-
-[xfer.tile_charge_only]
-note = A tile, two lines (\n between): the cable only charges. tight: a tile is 248 units wide.
-en = Charge\nOnly
-zh-Hans = 仅\n充电
-es = Solo\ncargar
-pt-BR = Só\ncarregar
-fr = Recharge\nseule
-de = Nur\nladen
-ja = 充電\nのみ
-it = Solo\nricarica
-vi = Chỉ\nsạc
-ko = 충전만
-ru = Только\nзарядка
-
-[xfer.tile_developer]
-note = A tile, two lines, on a development image or with Developer Mode unlocked (src/devmode.h): a developer's SSH link over the cable. tight. review: pt-BR "Desenvolvedor" is 265 units at meta size, inside the 272 tile but past its margin.
-en = Developer\n(SSH)
-zh-Hans = 开发者\n（SSH）
-es = Desarrollador\n(SSH)
-pt-BR = Desenvolvedor\n(SSH)
-fr = Développeur\n(SSH)
-de = Entwickler\n(SSH)
-ja = 開発者\n（SSH）
-it = Sviluppatore\n(SSH)
-vi = Nhà phát triển\n(SSH)
-ko = 개발자\n(SSH)
-ru = Разработчик\n(SSH)
 
 [xfer.usb_device_connected]
 note = The heading of the question the shelf asks when something on the Pixel 2's USB port wants power and gives none (DESIGN.md 11.36): a USB accessory (headphones, a Wi-Fi adapter, a keyboard), a computer that has not connected yet, or a phone. Three tiles: USB Accessory, Computer, Phone.
@@ -464,20 +436,6 @@ it = Sviluppatore (SSH)
 vi = Nhà phát triển (SSH)
 ko = 개발자 (SSH)
 ru = Разработчик (SSH)
-
-[xfer.dev_link_on]
-note = The message after the Developer (SSH) tile.
-en = Developer link on. Unplug to end it.
-zh-Hans = 开发者连接已开启。拔出数据线即可结束。
-es = Enlace de desarrollador activo. Desconecta el cable para terminarlo.
-pt-BR = Conexão de desenvolvedor ligada. Desconecte o cabo para encerrar.
-fr = Liaison développeur active. Débranchez le câble pour l'arrêter.
-de = Entwicklerverbindung an. Zum Beenden Kabel abziehen.
-ja = 開発者リンクがオンです。ケーブルを抜くと終了します。
-it = Collegamento sviluppatore attivo. Scollega il cavo per terminarlo.
-vi = Đã bật kết nối nhà phát triển. Rút cáp để kết thúc.
-ko = 개발자 연결 켜짐. 분리하면 종료됩니다.
-ru = Связь для разработчика включена. Отключите кабель, чтобы завершить.
 
 [xfer.starting_hotspot]
 note = One line on a panel while Wi-Fi File Transfer makes the handheld its own network (a hotspot), where there is none to join. review: es and pt-BR say "hotspot", as phones there do; "punto de acceso" and "ponto de acesso" are the long forms.
@@ -1201,7 +1159,7 @@ ko = 알림 전송 실패
 ru = не удалось сообщить
 
 [xfer.tile_usb_drive]
-note = A tile of Computer Connected (the question a computer on the USB cable gets): the card becomes a plain flash drive the computer opens with no driver, until it is ejected; ZyperOS steps aside meanwhile. The idea in each language's everyday word for a USB stick, not the English one: Flash Drive, Pen drive (pt-BR), U 盘, Memoria USB, Clé USB, USB-Stick, USBメモリ, Chiavetta USB. Title Case in English. Also the word of a button hint, Y, on File Transfer's way in over the cable on a handheld with no such question (the R36S): a capital first.
+note = A row of the USB cable's list (Charge Only, Web Portal, Flash Drive): the card becomes a plain flash drive the computer opens with no driver, until it is ejected; ZyperOS steps aside meanwhile. The idea in each language's everyday word for a USB stick, not the English one: Flash Drive, Pen drive (pt-BR), U 盘, Memoria USB, Clé USB, USB-Stick, USBメモリ, Chiavetta USB. Title Case in English. Also the word of a button hint, Y, on File Transfer's way in over the cable on a handheld with no such question (the R36S): a capital first.
 en = Flash Drive
 zh-Hans = U 盘
 es = Memoria USB
@@ -1215,7 +1173,7 @@ ko = USB 저장 장치
 ru = Флешка
 
 [xfer.ssh_on]
-note = A line under the tiles of Computer Connected while Developer Mode's SSH runs on the cable: what to type on the computer. %s is the handheld's address on the cable, as 10.42.77.229
+note = While Developer Mode's SSH runs on the cable, under Charge Only in the USB cable's list: what to type on the computer. %s is the handheld's address on the cable, as 10.42.77.229
 en = SSH on: ssh root@%s
 zh-Hans = SSH 已开启：ssh root@%s
 es = SSH activado: ssh root@%s

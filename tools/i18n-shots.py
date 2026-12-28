@@ -675,15 +675,6 @@ EXTRA = {
     "xfer-ask": ("demo", "PS1", ["--xfer-ask", "0"]),
     # The game's question, its B hint "Not Now" (src/keyhints.h)
     "xfer-ask-game": ("demo", "PS1", ["--xfer-ask", "0", "game"]),
-    "usb-ask": ("demo", "PS1", ["--usb-ask", "1"]),
-    "usb-ask-plain": ("demo", "PS1", ["--usb-ask", "1", "plain"]),
-    # Computer Connected with Flash Drive (an image with usbdrive), two to a
-    # row: three tiles and, on a development image, four; and its pictures
-    "usb-ask-drive": ("demo", "PS1", ["--usb-ask", "2", "plain", "drive"]),
-    # Developer Mode's SSH on the cable: its line under the tiles (DESIGN.md 11.18)
-    "usb-ask-ssh": ("demo", "PS1", ["--usb-ask", "0", "plain", "drive", "ssh"]),
-    "usb-ask-drive-0": ("demo", "PS1", ["--usb-ask", "0", "plain", "drive"]),
-    "usb-ask-drive-dev": ("demo", "PS1", ["--usb-ask", "3", "drive"]),
     # MENU > USB File Transfer's question with a computer on the cable: Web
     # Portal, where it starts, and Flash Drive
     "usb-cable": ("demo", "PS1", ["--usb-cable", "1"]),
@@ -1054,7 +1045,7 @@ for _k in ("page", "off", "page-starting", "page-failed", "page-card-full", "pag
            "handheld-waiting", "handheld-paired", "handheld-no", "incoming", "incoming-waiting",
            "computer-starting", "computer-looking", "computer-wifi-off", "computer-list", "computer-long",
            "computer-on", "computer-connected", "computer-sharing", "computer-linked", "computer-failed", "away-qr", "away-text", "away-asks",
-           "away-adding", "conflict", "conflict-save-only", "conflict-unknown", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-begin", "loading-wifi",
+           "away-adding", "conflict", "conflict-save-only", "conflict-unknown", "conflict-one-hand", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-begin", "loading-wifi",
            "loading-bios", "loading-copying", "what-bios", "needs-net", "turn-on"):
     EXTRA.setdefault("sync-" + _k, ("demo", "PS1", ["--sync", _k]))
 for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi", "starting", "failed",
@@ -1105,7 +1096,7 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "no-place", "no-name", "no-twice", "no-many", "no-empty", "no-read", "busy-items",
            "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs", "sending-one",
            "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now",
-           "to-list-items-count", "to-list-item-one-count",
+           "to-list-items-count", "to-list-item-one-count", "to-list-port", "to-looking-port",
            "to-details-app", "to-details-games", "to-details-many", "to-list-app", "to-looking-app",
            "to-looking-version", "to-looking-app-version", "refused-version", "asking-app", "still-app"):
     EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
@@ -1177,6 +1168,8 @@ EXTRA.setdefault("libpop-shelf-result", ("demo", "PS1", ["--screen", "games", "-
 # opens File Transfer, and without it while File Transfer runs over Wi-Fi
 EXTRA.setdefault("cable-toast", ("demo", "PS1", ["--cable-toast"]))
 EXTRA.setdefault("cable-toast-no-key", ("demo", "PS1", ["--cable-toast-no-key"]))
+# ...and with Developer Mode's SSH on the cable: what to type
+EXTRA.setdefault("cable-toast-ssh", ("demo", "PS1", ["--cable-toast-ssh"]))
 EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
 EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row

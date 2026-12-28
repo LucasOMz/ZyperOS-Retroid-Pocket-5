@@ -2,7 +2,8 @@ CHECKS += check-bootwrite
 #| the boot screen's words written on a thread of their own (`src/bootwrite.h`): a card that takes its time
 #| does not hold the launcher's thread, the latest words win and no two writes go at once, and the
 #| launcher's end waits for the last; only the launcher hands words over, and a POWER in the menu over a port
-#| or an app's list of folders writes them; and no file of a device, nor the shelf, MENU or File Transfer, waits
+#| or an app's list of folders writes them; the light's and the language's file and the first picture's colors go
+#| the same way, each with its own latest, so a step of the brightness waits for no file; and no file of a device, nor the shelf, MENU or File Transfer, waits
 #| for the whole card with sync()
 
 build-native/bootwrite-check: tools/bootwrite-check.c src/bootwrite.c src/bootwrite.h src/boottheme.h

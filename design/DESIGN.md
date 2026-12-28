@@ -4515,59 +4515,44 @@ page itself was not used: the page is a full page with no rows and no
 cursor, and its foot has A, B and Y already; the switch is MENU's, where
 every setting is.
 
-### 11.18 Computer Connected
-The question the shelf asks when a computer is plugged into the Pixel 2,
-whose USB port only charges until then (src/usblink.h). Plugged in with a
-menu open, the menus close back to the shelf, which asks at once
-(usblink_wants_ask, 2026-11-12: the question had waited, unseen, for the
-menu to be closed by hand); over a game's or a port's menu nothing closes,
-and the shelf asks once the game is left. Three tiles side by
-side on a panel (11.3's slab, **elevation.panel**, over **scrim.menu**),
-heading **Computer Connected** in **label** **text-soft** over an **edge**
-rule. Each tile is **raised**, **radius.card**, 272 x 232, 24 apart: its
-mark (a bolt, a folder with an arrow up out of it, a terminal's prompt),
-72 across, and its name in **menu** on two lines, in **text-soft**; the
-focused tile is the **accent** fill with both in **on-accent**. The key
-button hints (11.4) "< > Move   A Choose   B Charge Only" are under the
-tiles in **meta** **text-dim**. The tiles are **Charge Only**, **Web
-Portal** (the globe, the name MENU > USB File Transfer's question gives the
-page; until 1.1.3 **File Transfer**, a folder) and, on a development image,
-**Developer (SSH)**; it starts on Charge Only, so a quick A keeps the port
-charging. B, MENU, or the cable
-coming out mean Charge Only. Asked once per plug, over the shelf when it
-is lit, never over a game; a wall charger is never asked. Where usbrole
-says which host configured the gadget (fed=, src/usbpower.h), asked once a
-computer has, and never for another ZyperOS handheld that powers this one
-(the Link Cable's power, its kernel's "Fed by a handheld" configuration,
-2026-12-03, #627): its menus stay open. Developer (SSH)
-answers with a one-line message (11.8): "Developer link on. Unplug to end
-it."
+### 11.18 A computer on the cable
+A computer plugged in gives the handheld power, and that is all it does by
+itself: nothing opens, and nothing covers what the player was doing. A toast
+(11.7) says so, over the home, a page, a menu, Quick Settings or MP4, which all
+stay as they were, the cursor too (`usb_computer_say`,
+src/usbdrive_screen.c): the cable's drawing, **Computer Connected**, and what
+the cable does now, "Charge Only". Where **SELECT** opens Quick Settings, the
+toast has its button: **SELECT** Files. The USB Cable tile there (11.99) says
+Charge Only at each plug, and its list has Web Portal and Flash Drive. No
+button is on it over the sheet itself, on a page the sheet opened, on a page
+where SELECT opens nothing, and while File Transfer runs over Wi-Fi and has the
+tile's place. It stays for the long hold.
 
-Developer Mode on a release image asks it too, at each plug of a computer
+Said once per plug, on a lit screen (a computer plugged in while it is dark is
+said as it lights up), and never over a game, a port or File Transfer's own
+page: the next screen of the launcher's says it. A wall charger is never told
+of. Where usbrole says which host configured the gadget (fed=,
+src/usbpower.h), it is said once a computer has, and never for another ZyperOS
+handheld that powers this one (the Link Cable's power, its kernel's "Fed by a
+handheld" configuration, #627) or for a plug half in. The link that answer came
+over is let go then, and the port only charges.
+
+**Developer Mode** on a release image says it too, at each plug of a computer
 (not at a launcher's start with one already on the cable: a restart is no
-plug), its link and SSH kept beside it whatever the answer: Charge Only and
-B keep them. While its SSH runs on the cable, a line in **meta**
-**text-soft** under the tiles says what to type, "SSH on: ssh
-root@zyperos.local" (the tiles' panel's line under them, 11.36), and Flash
-Drive, which takes the card and SSH with it until the computer ejects it,
-asks first (11.3's two answers): **Turn SSH Off**, "Flash Drive gives the
-card to the computer, so SSH stops until you eject it.", **Cancel** (the
-cursor, back to the tiles) and **Flash Drive**. Host shot: `--usb-ask N
-plain drive ssh`. *(My picks in the USB SSH lab, 2026-12-19: asked at every
-plug, Web Portal, the address line, Charge Only as it is, a question before
-Flash Drive.)* Opens and closes as every panel does (8.2). A host shot:
-`--shot out.png --usb-ask [N]`, tile N focused. *(My picks in the USB
-lab, 2026-11-05: Three tiles, starting on
-Charge Only.)*
+plug), its link and SSH kept. The toast's line is then what to type alone, "ssh
+root@zyperos.local" (words before it are cut in five languages), and it waits up to 5 s for SSH to have the cable's
+address. Flash Drive, which takes the card and SSH with it until the computer
+ejects it, asks first (11.3's two answers): **Turn SSH Off**, "Flash Drive
+gives the card to the computer, so SSH stops until you eject it.", **Cancel**
+(the cursor) and **Flash Drive**. On a development image, whose link is the
+developer's, nothing is said. Host shots: `--cable-toast`,
+`--cable-toast-no-key` and `--cable-toast-ssh`; `make check-cable-menu` walks
+the plug over each kind of screen. *(My picks: the toast, 2026-12-28; the
+cable's tile and list, 2026-12-26.)*
 
 **Flash Drive** (2026-11-11; each language's everyday word for a USB
 stick: "Pen drive", "Clé USB", "USB-Stick", "USBメモリ"), UI_GLYPH_USB.
-With it the tiles go two to a row, a grid of TILE_W2 (408) by 164: Charge
-Only and File Transfer, then Flash Drive and, on a development image,
-Developer (SSH); a last row of one as wide as the grid (a release image's Flash Drive under Charge Only and Web Portal, 2026-11-12). A grid's tile has its mark at
-54 and its name on one line at 110 (its two lines joined, with no space
-after a hyphen), in **meta** where **menu** does not fit. Up and down move
-between the rows. It starts on Charge Only, the safe answer. Chosen, ZyperOS
+A row of the cable's list (11.99). Chosen, ZyperOS
 draws its full pages for plastron's usbdrive, which has no words or theme
 of its own, saves them in /tmp and leaves. Each page is the empty home's
 top (11.19): Zyper (124) at (123, 168) beside the heading in **title**
@@ -4628,7 +4613,7 @@ blocks, not files. Every slot edge is a multiple of 8 so it lands on a
 pixel of the saved 640 x 480. File Transfer's news (11.35) is this page too, the
 tiles drawn by the same code, with what File Transfer knows that Flash Drive
 does not: the file's name and the upload's bar. Without the atlas the page shows as drawn,
-both ways idle. Host shots: `--usb-ask N [plain] drive`, `--usb-drive N
+both ways idle. Host shots: `--usb-drive N
 [in|out|both|wide]` (a copy each way, both, the widest numbers), and
 `--usb-drive 3` for the question, `--usb-drive 4` for the card still
 shared, `--usb-drive 0 bright` with the bar,
@@ -4661,7 +4646,7 @@ two` as the R36S (`--device r36s`), with a stand-in state file
 (ZYPEROS_CARDSLOT_STATE): a card with a label, and one with none.
 
 **On a port that is a host from the start** (src/usbport.h: the R36S's,
-2026-12-04) no plug asks Computer Connected, and MENU's row cannot ask
+2026-12-04) no plug is told of, and MENU's row cannot ask
 first (below): nothing sees a computer on the port before File Transfer
 holds it. So a free port is the cable's only while Wi-Fi has no network:
 with Wi-Fi of the board's own beside the port (the R36 Ultra's RK915) and a
@@ -4735,7 +4720,7 @@ it ships: on, the port is kept for a computer while the
 handheld is on (usbport_keep: launch.sh's id holds it, through a port, a
 restart and a power-off, the setting kept in the card's database), so
 Developer Mode's SSH is on the cable with no File Transfer open and a plug
-gets Computer Connected as on the Pixel 2; the port powers nothing
+is told of as on the Pixel 2; the port powers nothing
 meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
 "While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
 Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
@@ -4890,7 +4875,7 @@ was the focus's alone, with its videos on the card added in.)
   ScreenScraper lookup (snaps_covers, snaps_get); a system with no switch of
   its own follows 1.0.4's Fetch with Box Art and console switch, so a card
   that was getting videos still does.
-- **Videos for**: tiles over the page, as Computer Connected's (11.18):
+- **Videos for**: tiles over the page, 11.3's slab:
   **All Games**, **Favorites**, **Played** (a game with play time), each
   with "210 · 525 MB to fetch" (no-break spaces keep a number with its
   unit), and the systems they add up under the heading.
@@ -7074,9 +7059,8 @@ what happened while it was off, so a computer put in its place gets the 2 s
 Automatic gives one). On a port that is powered only when asked (the G350's
 USB Accessories, Off and On) the port is On again at that start, once, when
 no power comes in, and Off again after 10 s when nothing is on it
-(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself, this one or
-Computer Connected (11.18), came while the player was pressing through the
-menus, and a press meant for them answered it (Discord, 2026-11-11): a
+(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself came while the player was pressing
+through the menus, and a press meant for them answered it (Discord, 2026-11-11): a
 button that was down as it appeared counts only once let go and pressed
 again, and so does one pressed in its first half second; after that a
 press answers at once, POWER always. Its button hints show from the half
@@ -7264,7 +7248,7 @@ USB-C cable connects every time." Some computers' USB-C ports take the side
 that waits for power at every plug, as a phone's does, and then the tries
 never end (a Windows 11 laptop with USB-C cables only, on Discord,
 2026-11-13); a USB-A port always gives power, so with USB-A at the
-computer's end the handheld gets power and Computer Connected asks at once.
+computer's end the handheld gets power and the toast (11.18) says so at once.
 Phone's message has no such line: it names the cable itself. The slab is
 drawn by every screen's frame, under the
 volume bar (plat_set_overlay), and last on a frame that skipped the bar
@@ -9598,7 +9582,7 @@ File Transfer 2 lab)*:
 
 - **B with nothing moving** closes it, as before. The panel's legend says
   "B: Close".
-- **B while files move** asks, in three tiles as Computer Connected (11.18),
+- **B while files move** asks, in three tiles,
   heading **Files are still moving**, "Receiving Tobu Tobu Girl.gb" under the
   rule: **Keep Going** (two arrows: the screen goes and the files keep moving
   behind the shelf), **Stop After This File** (a page with a tick: nothing
@@ -15926,7 +15910,9 @@ framed in **accent-ink**, the other at 60%; a version with no picture is the
 same frame with "Save only" in **meta** **text-dim**. Under them a row each,
 in the pictures' order: the handheld that played it, by its name, this one's
 too ("Pixel 2 7F2A"), or "Unknown device" when no handheld's Play Time holds
-it; and when it was left ("3 min ago"). Under the rule, what A on the
+it; and when it was left ("3 min ago"; where
+both rows would read the same, two by one handheld on one day, the day and
+the time of each, "Dec 26, 06:53"). Under the rule, what A on the
 cursor's does ("Goes on where it was left." or "Starts from the game's
 save.") and "The other one is kept for 30 days." A plays the one picked, B
 leaves the game unstarted.
@@ -15940,8 +15926,15 @@ a computer in between makes copies too. So who played a version is Play
 Time's record, never a name: the handheld one of whose sessions of the game
 held the moment it was written, 2 s either side (FAT's step, the folders'
 modTimeWindowS); none, or two at once, is Unknown device. Each handheld's
-newest version only; one that goes on from a state before a save alone,
-then newer first; two copies of one file count once. The pick puts that
+newest version only, so an older one of the same handheld, which a computer
+in between can leave, takes neither of the two places from another
+handheld's; but the version in use is always one of the two, and when all are
+by one handheld it is asked about with the first other one (2026-12-26: that
+rule had ended the question there, and the game started from the file in use
+with the other one said nowhere). Two by one handheld that are the same
+bytes, which are read once, or that differ in a state the start would refuse
+are no question. One that goes on from a state before a save alone, then newer first; two copies
+of one file count once. The pick puts that
 version's save, state and picture under the game's names, so Continue goes
 on from where it was played there; a save alone takes every state away with
 it, and the game starts from that save. Every other copy goes to the older

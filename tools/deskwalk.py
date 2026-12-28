@@ -119,6 +119,30 @@ def to_mp4(sock):
     return True
 
 
+CABLE = 'USB Cable'      # the tile, and its list (src/usbcable_screen.c)
+TOLD = 'Computer Connected'
+
+
+def cable_told(w, after=0, most=None):
+    """A computer plugged in was told of on a toast (usb_computer_say)"""
+    say = lambda: 'usb: told of a computer: ' in w.text()[after:]
+    return until(say) if most is None else until(say, most)
+
+
+def cable_choose(w, choice='Web Portal'):
+    """From the home, or a page: SELECT, the USB Cable tile, and `choice` in
+    its list pressed"""
+    if not w.step('select', SHEET):
+        return False
+    sheet_tiles(w, CABLE)
+    if w.state().get('focus') != CABLE or not w.step('a', CABLE, 'Web Portal'):
+        return False
+    if choice != 'Web Portal' and not w.to('down', choice, CABLE, most=4):
+        return False
+    w.press('a')
+    return True
+
+
 def sheet_tiles(w, name=None):
     """Quick Settings' tiles, in the order the cursor met them, `w` (a Walk)
     with the sheet up: every direction tried from every tile, by the ways it

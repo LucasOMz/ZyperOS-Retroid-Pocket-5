@@ -235,8 +235,40 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	rm "$P/Second.sh"
 	runs_with "save $T/Mine.sh.2.state" goon
 	gives "yes, saved, back" "and with that script gone it is saved again"
+	exec 8< "$P/Mine/save.txt"
 	runs_with "load $ST" goon
 	gives "yes, no failed, back" "a load whose CRIU makes nothing leaves the files and no copy"
+	[ "$(readlink /proc/$$/fd/8)" = "$P/Mine/save.txt" ] && ok "and a file that was as in the state is the same one, not a new one of its name" ||
+		bad "a load wrote a file anew that was as in the state: a port that has it open holds $(readlink /proc/$$/fd/8)"
+	exec 8<&-
+	# The port's log grows after a save, and tee opens it without O_APPEND:
+	# CRIU would hold it to its size. So it has that flag while CRIU writes the
+	# images, and only then; a file that is no log never gets it
+	cp "$P/Mine.sh" "$T/mine"
+	printf '%s\n' '#!/bin/bash' "cd \"$P/Mine\" || exit 1" 'exec > >(tee log.txt) 2>&1' 'exec 7> open.dat' \
+		"\"$PWD/$B/portstate-check\" port" true > "$P/Mine.sh"
+	open_as() { # each name's flags, as the kernel gives them
+		for f in log.txt open.dat; do
+			for l in /proc/[0-9]*/fd/*; do
+				[ "$(readlink "$l" 2> /dev/null)" = "$P/Mine/$f" ] || continue
+				case $(sed -n 's/^flags:.*\(.\)...$/\1/p' "${l%/fd/*}/fdinfo/${l##*/}") in 2 | 3 | 6 | 7) echo "$f end" ;; *) echo "$f any" ;; esac
+			done | sort -u
+		done | tr '\n' ' '
+	}
+	{ echo '#!/bin/sh'; echo "P='$P'"; sed -n '/^	open_as() {/,/^	}/p' tools/portstate-check.sh; echo "[ \"\$1\" != dump ] || open_as > '$T/open'"; } > "$T/criu"
+	$SUDO env $criu_env PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+	i=0
+	while [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	also="$(open_as)"
+	also="$also, $(ask "save $T/Mine.sh.5.state" | cut -d' ' -f1), $(cat "$T/open"), $(ask goon), $(open_as)"
+	[ "$also" = "log.txt any open.dat any , saved, log.txt end open.dat any , back, log.txt any open.dat any " ] &&
+		ok "a port's log is open to append while CRIU writes, and as it was after; a file that is no log is left alone" ||
+		bad "the port's log and a save: it said \"$also\""
+	$SUDO pkill -TERM -f "$B/portstate run .*--sock $T/r.sock" 2> /dev/null
+	wait 2> /dev/null
+	$SUDO rm -rf "$T/rwork" "$T/r.sock.pid" "$P/Mine/log.txt" "$P/Mine/open.dat"
+	printf '#!/bin/sh\nexit 0\n' > "$T/criu"
+	cp "$T/mine" "$P/Mine.sh"
 	# What the port wrote before anybody asked for a state: its folder is looked
 	# at as it draws first, not at the first question. "quiet" asks nothing
 	quiet=1

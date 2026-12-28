@@ -18,8 +18,8 @@ HAS_PORT_TURN=0    # its panel is not turned
 HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the system call filter in its kernel
 HAS_ZYHOME=1       # MENU+START held: zyhome reads its FN from src/device/r36s_input.h
 # Flash Drive: the image's usbdrive with the R36S's facts (plastron's
-# board/r36s/usbdrive.h). Its OTG port is a host from the boot on, so nothing
-# asks Computer Connected at a plug (src/device/r36s.c): File Transfer's way
+# board/r36s/usbdrive.h). Its OTG port is a host from the boot on, so no
+# plug is told of as a computer (src/device/r36s.c): File Transfer's way
 # in over the cable has Y for it, hands the port's hold on to this script,
 # which becomes usbdrive, and usbdrive reads the cable's end from the bus
 HAS_USBDRIVE=1

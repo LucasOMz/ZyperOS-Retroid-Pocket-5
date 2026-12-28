@@ -881,12 +881,16 @@ threads and then 512 programs reached and the next one refused, a new program
 after them, and nothing of it left behind. While it is empty a release has no
 apps there. A test card's build (`-test.N`) has them, on a kernel that states
 the level, so that the first app can be started at all. A release candidate
-(`-rc.N`) goes to everybody on the Test channel, so there Apps opens only
-when Limit Test is on the card, which a tester copies there by hand. The
-store stays closed, and no other app starts: launch.sh knows Limit Test,
-and Books and Files for what comes after it, by the SHA-256 of the pack the
-testers are given (`APPS_FIRST_PACKS`), not by a folder's name. With no sum there a
-release candidate opens Apps for nobody. Nor does the launcher ask another
+(`-rc.N`) goes to everybody on the Test channel, so there Apps and the store
+open for the first packs alone: launch.sh knows Books and Files, which the
+store has, and Limit Test, which a tester copies to the card by hand, each by
+the SHA-256 of its one pack (`APPS_FIRST_PACKS`), not by a folder's name, and
+no other app starts. So a new build of Books or Files waits in the catalog
+until a release candidate names it. An app that launch.sh refuses, or that
+does not start, is named once over the shelf as the launcher comes back, with
+why (`/tmp/zyperos_app_no`). With no sum there a release candidate
+opens Apps for nobody. Nor do the launcher and zystore (which
+reads the sums in `ZYPEROS_APPS_FIRST`) open another
 pack for its name and picture there, which would mount it: it reads the word
 `apps-first` in the has line, and an app whose files are not beside its pack
 is on the shelf by its id.

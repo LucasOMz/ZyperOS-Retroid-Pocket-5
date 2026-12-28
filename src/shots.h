@@ -105,7 +105,7 @@ extern int shot_stickcal;
 extern bool shot_glyph_warm;
 extern float shot_menu_lock;
 extern bool shot_menu_notice;
-extern int shot_cable_toast;   /* 1 with its button, 2 without */
+extern int shot_cable_toast;   /* 1 with its button, 2 without, 3 with SSH on the cable */
 extern bool shot_hk_game;
 extern int shot_hk_ask;
 extern int shot_sgdb;
@@ -132,10 +132,8 @@ extern int shot_wifi_band;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
-extern int shot_usb;
 extern int shot_datetime, shot_datetime_mon;
 extern int shot_dev;
-extern bool shot_usb_dev;
 extern bool shot_usb_ssh;
 extern int shot_power;
 extern int shot_usb_mode;

@@ -202,14 +202,21 @@ fi
 # whenever a new ZyperOS brings another build of them: the .pin files name the
 # FreeJ2ME-Plus commit and what the jar and the runtime hold, compared with
 # built-ins. The core unpacks the runtime's archive itself, into
-# Bios/freej2me_plus_runtime, when it changes
+# Bios/freej2me_plus_runtime, when it changes. Each is renamed into place
+# whole, and the .pin written once both are on the card (sync: exFAT keeps no
+# order), so a full card or a power cut is tried again at the next start and
+# leaves the last two in use
 pin_new=; pin_old=
 [ -f "$ZYPEROS_DIR/freej2me/.pin" ] && read -r pin_new < "$ZYPEROS_DIR/freej2me/.pin"
 [ -f "$BIOS_PATH/freej2me_plus.pin" ] && read -r pin_old < "$BIOS_PATH/freej2me_plus.pin"
 if [ -n "$pin_new" ] && [ "$pin_new" != "$pin_old" ]; then
-	cp "$ZYPEROS_DIR/freej2me/freej2me_plus-lr.jar" \
-	   "$ZYPEROS_DIR/freej2me/freej2me_plus_runtime_linux-arm64.tar.gz" "$BIOS_PATH/" &&
-		cp "$ZYPEROS_DIR/freej2me/.pin" "$BIOS_PATH/freej2me_plus.pin"
+	java_app=$BIOS_PATH/freej2me_plus-lr.jar
+	java_rt=$BIOS_PATH/freej2me_plus_runtime_linux-arm64.tar.gz
+	cp "$ZYPEROS_DIR/freej2me/freej2me_plus-lr.jar" "$java_app.part" &&
+		cp "$ZYPEROS_DIR/freej2me/freej2me_plus_runtime_linux-arm64.tar.gz" "$java_rt.part" && sync &&
+		mv "$java_app.part" "$java_app" && mv "$java_rt.part" "$java_rt" && sync &&
+		cp "$ZYPEROS_DIR/freej2me/.pin" "$BIOS_PATH/freej2me_plus.pin" ||
+		rm -f "$java_app.part" "$java_rt.part"
 fi
 
 # blueMSX's databases and its C-BIOS machines, the free BIOS an MSX2 cartridge
@@ -1393,6 +1400,12 @@ APPS_PATH=$SDCARD/Apps
 # update never takes the pack from under a running app.
 ZYSTORE=/usr/lib/zyperos/zystore
 APP_RUNNING=/tmp/zyperos_app_running
+# Why the app that was asked for did not start, for the launcher that comes
+# back to say (src/apps_screen.c's apps_no_say): the reason's word, a tab and
+# the id. newer: this ZyperOS starts no such app or build, a newer one may;
+# closed: this handheld starts no apps; failed: it should have, and did not
+APP_NO=/tmp/zyperos_app_no
+app_no() { printf '%s\t%s\n' "$1" "$2" > "$APP_NO" 2>> "$LOG"; }
 # What the in-game menu over an app reads: its manifest, for its name and
 # its All Controls (zyapp extract, before each start; src/appdoc.h)
 APP_MENU_DIR=/tmp/zyperos_app.d
@@ -1497,14 +1510,13 @@ apps_gone() {
 #
 # A test card's build has Apps and the store: it goes to the people who test
 # that. A release candidate goes to everybody on the Test channel, so there
-# Apps opens only with Limit Test on the card (tools/limit-test/), which a
-# tester puts there by hand. The store does not open, and the apps named here
-# are the only ones that start (APPS_FIRST_ONLY, run_app): a folder's name and
-# a pack's own words are anybody's to write, so each is known by the SHA-256
-# of the one pack the testers are given. With no sum here nothing opens.
-# No more than APPS_FIRST_MOST bytes are read (all three are smaller): this
-# is asked before the launcher's first frame, and a huge file in a pack's
-# place would hold it back.
+# Apps and the store open for the first packs alone: the apps named here are
+# the only ones that start (APPS_FIRST_ONLY, run_app), Books and Files, which
+# the store has, and Limit Test (tools/limit-test/), which a tester puts on
+# the card by hand. A folder's name and a pack's own words are anybody's to
+# write, so each is known by the SHA-256 of its one pack. With no sum here
+# nothing opens. No more than APPS_FIRST_MOST bytes of a pack are read (all
+# three are smaller).
 APPS_FIRST_PACKS="limit-test=ed8eeff1e7c5a464f5ffb334c53653cc1f4f71dec47852f0899a7e2846f5099d books=0c9816d74d90b4b01897c0526b183d4c9fba5b379ead57b145492d03328e870d files=457989f97c1f700d2352f45550e381d6a509b7a4a80dccb54335e1d4c9cf31cd"
 APPS_FIRST_MOST=16777216
 APPS_FIRST_ONLY=
@@ -1537,9 +1549,11 @@ apps_open() {
 	case $pre in *[0-9]) ;; *) return 1 ;; esac
 	case $pre in
 	rc.*)
-		apps_first limit-test || return 1
+		case $APPS_FIRST_PACKS in *=[0-9a-f]*) ;; *) return 1 ;; esac
 		APPS_FIRST_ONLY=1
-		echo "apps: open here for Limit Test, which is on the card; no app was started on this handheld yet" >> "$LOG"
+		# For zystore too, which mounts no other pack to read its name
+		export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
+		echo "apps: open here for the first packs alone, in a release candidate; no app was started on this handheld yet" >> "$LOG"
 		return 0 ;;
 	esac
 	echo "apps: open here because this is a test build; no app was started on this handheld yet" >> "$LOG"
@@ -1607,7 +1621,7 @@ apps_probe() {
 apps_ask() {
 	local closed=closed
 	# A start after USB Drive has the last start's word in its environment
-	unset ZYPEROS_SYSTEM_FILE
+	unset ZYPEROS_SYSTEM_FILE ZYPEROS_APPS_FIRST
 	if [ "$HAS_APPS" = 1 ]; then
 		if [ -x "$ZYRUN" ] && [ -x "$ZYAPP" ]; then
 			apps_key
@@ -1635,9 +1649,10 @@ apps_ask() {
 # launcher (ZYPEROS_SYSTEM_FILE), where the image's own names either; given
 # "closed", with the word apps-closed first in that line: a launcher that
 # reads a long line in part never has the word cut down to "apps". Given
-# "first", without the store and with the word apps-first in its place: Apps
-# is open for the packs of its first test alone, and the launcher asks no
-# pack for its name and picture, which mounts it (src/apps_screen.c)
+# "first", with the word apps-first and all it named: Apps and the store are
+# open for the first packs alone, and the launcher asks no pack for its name
+# and picture, which mounts it (src/apps_screen.c). The store puts both
+# beside a pack as it installs it
 apps_hide() {
 	local line text= changed= hidden=
 	[ -f "$SYSTEM_FILE" ] || return 0
@@ -1646,7 +1661,7 @@ apps_hide() {
 		has | "has "*)
 			line="$line "
 			[ "$1" = first ] || case $line in *" apps "*) line="${line%%" apps "*} ${line#*" apps "}"; changed=1 hidden=1 ;; esac
-			case $line in *" store "*) line="${line%%" store "*} ${line#*" store "}"; changed=1 hidden=1 ;; esac
+			[ "$1" = first ] || case $line in *" store "*) line="${line%%" store "*} ${line#*" store "}"; changed=1 hidden=1 ;; esac
 			[ "$1" != closed ] || { line="has apps-closed ${line#has }"; changed=1; }
 			[ "$1" != first ] || { line="has apps-first ${line#has }"; changed=1 hidden=1; }
 			line=${line% }
@@ -1799,7 +1814,8 @@ run_app() {
 	fi
 	# A release candidate before the first app here (apps_open)
 	if [ -n "$APPS_FIRST_ONLY" ] && ! apps_first "$id"; then
-		echo "app: $id not started: on this handheld a release candidate starts only the packs of its first test (APPS_FIRST_PACKS)" >> "$LOG"
+		echo "app: $id not started: on this handheld a release candidate starts only the first packs (APPS_FIRST_PACKS)" >> "$LOG"
+		app_no newer "$id"
 		return
 	fi
 	echo "$id" > "$APP_RUNNING"
@@ -1821,6 +1837,7 @@ run_app() {
 				echo "app: $id not started: the store stopped this version: $why" >> "$LOG"
 			else
 				echo "app: $id not started: zystore gate ended $rc, which is no yes (its own line above says why, where it had one)" >> "$LOG"
+				app_no failed "$id"
 			fi
 			rm -f "$APP_RUNNING"
 			return
@@ -1955,7 +1972,10 @@ run_app() {
 		port_wait
 		port_ender_off
 		echo "app: ended, $rc" >> "$LOG"
-		[ "$rc" = 125 ] && echo "app: $id did not start; zyapp's or zyrun's line says why" >> "$LOG"
+		if [ "$rc" = 125 ]; then
+			echo "app: $id did not start; zyapp's or zyrun's line says why" >> "$LOG"
+			app_no failed "$id"
+		fi
 		# What it left running: its process group asked to end and then
 		# killed, and then the kernel's own kill of its group of processes
 		# where there is one, for whatever is in it still
@@ -2343,6 +2363,7 @@ while : ; do
 		# answer where this system has none yet: at an app's start,
 		# never at the handheld's
 		apps_gone
+		rm -f "$APP_NO"
 		[ "$APPS_CAN" != ask ] || apps_probe
 		if [ "$APPS_CAN" = 1 ]; then
 			run_app "$APP" "$DISP"
@@ -2353,6 +2374,7 @@ while : ; do
 			"$ZYPEROS_DIR/zyperos.elf" --port-played >> "$LOG" 2>&1
 		else
 			echo "app: $APP not started: $APPS_WHY" >> "$LOG"
+			app_no closed "$APP"
 		fi
 		# POWER, or the battery run flat, over the app (app_power)
 		[ -f /tmp/zyperos_poweroff ] && break

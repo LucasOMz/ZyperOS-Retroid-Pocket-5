@@ -230,11 +230,8 @@ def main():
         env['ZYPEROS_DESK_CABLE'] = str(root)
 
     def transfer_view(w):
-        if not dw.until(lambda: w.at('Computer Connected'), 10):
-            return False
-        was = w.state().get('cursor')
-        return (w.step('right', 'Computer Connected', then=lambda: w.state().get('cursor') != was) and
-                w.press('a') and dw.until(lambda: "xfer: the page's first frame" in w.text(), 15))
+        return (dw.cable_told(w, most=10) and dw.cable_choose(w) and
+                dw.until(lambda: "xfer: the page's first frame" in w.text(), 15))
 
     def pictures(card, flags, env):
         for f in ALBUM:

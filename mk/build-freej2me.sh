@@ -19,14 +19,17 @@
 # classes for Java 8, here Adoptium's aarch64 JDK and Apache Ant, both by
 # sha256, on the same image.
 #
-# Eight changes of ZyperOS's own. The core gets mk/patches/freej2me-plus-
+# Nine changes of ZyperOS's own. The core gets mk/patches/freej2me-plus-
 # rumble.patch: it stopped a rumble every frame through a function a
 # frontend without a motor never gave it, and crashed (the Brick has none).
 # It gets mk/patches/freej2me-plus-busybox-tar.patch: it unpacked its
 # runtime with "tar -xf", which BusyBox's tar, plastron's, refuses for a
 # .tar.gz. It gets mk/patches/freej2me-plus-close-pipes.patch: Diatom puts
 # it down with retro_deinit after every game, which ends its Java app but
-# kept two pipes to the app open. The app gets mk/patches/freej2me-plus-
+# kept two pipes to the app open. It gets mk/patches/freej2me-plus-whole-
+# runtime.patch: the power gone just after it unpacked its runtime left one
+# that never started, and a full card none; mk/freej2me-runtime-check.sh
+# holds it to that. The app gets mk/patches/freej2me-plus-
 # key-repeat.patch, upstream's c29f40f on this pin: it sent a held key's
 # keyRepeated twice a frame from the first, so a d-pad tap moved a game
 # 12 steps; mk/freej2me-repeat-check.sh holds the build to it. It gets
@@ -72,7 +75,7 @@ ANT_SHA=71334d7e5d98cfe53d6c429a648a5021137a967378667306c5f613dff5180506   # its
 DEJAVU=dejavu-fonts-ttf-2.37.tar.bz2
 DEJAVU_URL=https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/$DEJAVU
 DEJAVU_SHA=fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7
-SHA=89837d0138d2b6d84f5a93a7ff85623a8219983055b4c1c0db5a38428f5bd3f0
+SHA=99134ce2e6dc3533d0d6cac587e9322298c8c2165650bc7f35d1509ea0c66ef9
 JAR_SHA=f7cbdd3263c227c98b919a7216b0abed3d18c62cb781685ad8beccaa47b8b994
 RT_SHA=73dc97a543d942b4ad40f569e41d82e2bbb85011c459ae9f51a46fab172b4e23
 
@@ -101,7 +104,9 @@ tar -xzf "$WORK/freej2me-plus-$PIN.tar.gz" -C "$WORK"
 	&& git apply "$ROOT/mk/patches/freej2me-plus-key-repeat.patch" \
 	&& git apply "$ROOT/mk/patches/freej2me-plus-ended-sounds.patch" \
 	&& git apply "$ROOT/mk/patches/freej2me-plus-states.patch" \
-	&& git apply "$ROOT/mk/patches/freej2me-plus-ended-game.patch" )
+	&& git apply "$ROOT/mk/patches/freej2me-plus-ended-game.patch" \
+	&& git apply "$ROOT/mk/patches/freej2me-plus-whole-runtime.patch" )
+sh "$ROOT/mk/freej2me-runtime-check.sh" "$SRC"
 # The font and its license, and the file Java reads for fonts when it finds
 # no fontconfig: every logical font is DejaVu Sans, from the runtime's own
 # lib/fonts ($JRE_LIB_FONTS)

@@ -2110,6 +2110,7 @@ static bool xs_open(app *a, int way)
  * lock, leave the transfer as behind the shelf. The page may itself have been
  * opened from Quick Settings, over one that is covered: so the depth it was
  * opened at, and not page_covered */
+bool xs_page_open(void) { return g_xs.shown; }
 static bool xs_in_sight(void) { return g_xs.shown && page_depth() == g_xs.depth && !mk_locked(); }
 
 /* The server's slice of a frame, whichever screen is up: bounded, like
@@ -2462,7 +2463,7 @@ const char *const *xs_words(int which)
 	return w[which];
 }
 /* A question while files move (DESIGN.md 11.14): three tiles over the shelf,
- * as Computer Connected's (My pick in the lab, 2026-11-06), a line under
+ * three in a row (My pick in the lab, 2026-11-06), a line under
  * the rule saying what moves, and under the tiles what the focused one does.
  * The server keeps moving the files all the while. Returns the choice, -1
  * for B, or -2 when the files finished while it was up and it no longer has

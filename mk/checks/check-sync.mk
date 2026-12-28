@@ -21,7 +21,8 @@ CHECKS += check-sync
 #| keeps beside one, the PSP's without the shader caches PPSSPP makes for each handheld too, a line an earlier
 #| version's folder lacks sent for it alone with its owner's own lines kept, Staggered for 30 days); two saves
 #| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
-#| carries whose change won), each auto state with the save it was made with, a save alone after
+#| carries whose change won), the one in use always one of the two, two by one handheld asked about
+#| once and never for the same bytes, each auto state with the save it was made with, a save alone after
 #| a state, the pick under the game's names and the rest in the older copies at the folder's root,
 #| a refused resume set aside, and one put back; a game's save folder decided by its save, never by a cartridge's
 #| clock (`.rtc`) alone, the clock copied in with its save; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no

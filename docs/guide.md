@@ -419,7 +419,7 @@ PICO-8 carts are `.p8` files or `.p8.png` images. Copy them into `Roms/PICO-8`. 
 There are two ways to add it:
 
 - **With ZyperOS Installer:** choose **PICO-8** on the installer's **Add Files** page. **New Install** with games added now copies it with ZyperOS; **Add games and files** copies it to a card that already has ZyperOS, with no password and no system write. The installer only reads the zip on your computer and copies two files to your card. It sends nothing anywhere and keeps no copy.
-- **By hand:** copy the zip as it comes, or its two files `pico8_64` and `pico8.dat`, into `Bios/PICO-8` on the card (with File Transfer, Computer Connected, or the card in a computer). At the next start, or after **Rescan**, ZyperOS takes the two files out of the zip and says so. Another zip there, such as the Windows one, gets a message that says it is not the Raspberry Pi zip.
+- **By hand:** copy the zip as it comes, or its two files `pico8_64` and `pico8.dat`, into `Bios/PICO-8` on the card (with File Transfer, Flash Drive, or the card in a computer). At the next start, or after **Rescan**, ZyperOS takes the two files out of the zip and says so. Another zip there, such as the Windows one, gets a message that says it is not the Raspberry Pi zip.
 
 Once your PICO-8 is on the card:
 
@@ -548,7 +548,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music, a book or a video on the card, **A** right after it opens MP4, their player |
 | **MENU+SELECT** (in game) | pauses the game under Quick Settings; the game goes on as you close it |
-| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved. Save in the port first. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
+| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved, so save in the port first. One [that has save states](#portmaster) is saved, and **A** on it goes on from there. After any port, the next start is the home. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
 
 **On the Pixel 2:**
 
@@ -2180,7 +2180,7 @@ outside its subnet, get no answer.
 Leaving the screen rescans the shelf, so games that arrived are on it.
 
 A new card comes with a few [free games](#free-games). A card with no games on it opens on the two ways to add them, side by side:
-**A** starts USB File Transfer and **Y** Wi-Fi File Transfer. On the Pixel 2
+**A** starts USB File Transfer (with a computer on the cable it asks **Web Portal**, where the cursor is, or **Flash Drive**) and **Y** Wi-Fi File Transfer. On the Pixel 2
 the cable and the Wi-Fi adapter use the same port, so the way that cannot
 start now is dimmed and says why, and lights up as you plug in or unplug.
 When the first games arrive, by either screen or any other way, the home
@@ -2199,7 +2199,7 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works with a Mac, Linux, or Windows 11; Windows 10 has no driver for this kind of connection.
 
-1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then `http://zyperos.local` in large type, the handheld's own address under it (each handheld has its own, such as `10.42.99.45`), and a PIN.
+1. Plug the device into the computer with a USB cable. It only charges at first. Press **SELECT** for Quick Settings, **A** on **USB Cable**, and choose **Web Portal**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then `http://zyperos.local` in large type, the handheld's own address under it (each handheld has its own, such as `10.42.99.45`), and a PIN.
 2. Open `http://zyperos.local` in a browser on that computer, and type the PIN. If it does not open, as on some Windows computers, type the number under it: it always works. With two handhelds on the computer, use the number each one shows.
 3. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen, or, with the transfer behind the shelf, a moment after they arrive.
 
@@ -2320,44 +2320,37 @@ On the Pixel 2 and the TrimUI Brick the USB port only charges until you say
 otherwise. On the Brick, a computer sees no device at first (for up to 3
 seconds as the cable goes in, while it tells a computer from a charger). On
 the Pixel 2, it sees a network adapter, GKD Pixel 2, as soon as the cable
-goes in, with nothing on it until you choose Web Portal: that adapter is
-how another ZyperOS handheld that powers the Pixel 2 knows it
-([Link Cable](#link-cable)), so the Pixel 2 asks nothing then, and asks a
-computer once the computer has set the adapter up, about a second after the
-cable goes in. When a computer is plugged in, the shelf asks once
-(with MENU open, MENU closes and the question comes at once; during a game,
-it comes when you are back on the shelf),
-with three tiles (left and right to move, A to choose; it starts on Charge
-Only):
+goes in, for about a second: that adapter is how another ZyperOS handheld
+that powers the Pixel 2 knows it ([Link Cable](#link-cable)).
+
+When you plug in a computer, the handheld charges. Nothing opens, and nothing
+covers what you were doing. A message says **Computer Connected**, once for
+each plug; during a game, it comes when you leave the game. To use the cable
+for your files, press **SELECT** for Quick Settings. **USB Cable**, beside the
+music, says what the cable does now, and **A** opens the list:
 
 | | |
 |---|---|
-| **Charge Only** | nothing more; B, or no answer, means the same |
+| **Charge Only** | where each plug starts: nothing more |
 | **Web Portal** | opens USB File Transfer, the page in the computer's browser, with the link to the computer for as long as that screen is open |
 | **Flash Drive** | the card's ZYPEROS drive becomes a USB drive the computer opens like any other, with no driver (Windows 10 too). On the Smart Pro S from 1.1.3, in its bottom port. On the RG35XX SP from 1.1.3 too, and nobody has tried it on one yet. It is ZYPEROS alone (games, music, saves), not the whole card: the computer sees "ZyperOS Games partition", and ZyperOS Installer lists it and never writes a system there: to install or erase, put the card in a card reader. It can put an update on it for [System Update](#system-update) to install, though: **Update over Flash Drive**, as the screen says under the eject line. ZyperOS steps aside: the screen says "Connected as a flash drive", with two tiles under it, Download (to the card) and Upload (from the card): each says, once a second, how fast it moves that way (its mark lit while it moves) and how much moved since the start (the handheld sees blocks, not files, so there is no time left). "Eject it on the computer to finish." When you eject it on the computer, or pull the cable, the card comes back (checked first if the computer left it unfinished) and ZyperOS starts again where it was. POWER meanwhile stops it and turns the handheld off safely, and B ejects it from the handheld (both hints at the foot); if the computer wrote to the card in the last few seconds, B asks first, since it may still be copying. Ejecting on the computer is still the best way. MENU and a volume key change the brightness there too, with the level on the side lights as on the shelf. If something still uses the card, nothing is shared and ZyperOS comes back. "The card is still shared" means that the drive did not let the card go: take the cable out, press POWER, and turn the handheld on again. ZyperOS never uses the card while a computer can write to it. With a second card in ([Storage](#storage)), the computer gets both cards, as two drives, and the screen says so: "The computer sees two drives: ZYPEROS and the second card." (or the card's own name) |
 | **Developer (SSH)** | development images only, beside Flash Drive: the link stays on until the cable comes out, for the image's own SSH |
 
-A wall charger is never asked about, and unplugging always goes back to
-charging only. With Developer Mode on, the question still comes at each
-plug, and SSH stays on whatever you choose: a line under the tiles shows
-what to type (`ssh root@zyperos.local`). **Flash Drive** asks
-first then, since SSH stops while the computer has the card and comes back
-when you eject it.
+Unplugging always goes back to charging only. With Developer Mode on, SSH
+stays on whatever you choose, and the message shows what to type
+(`ssh root@zyperos.local`). **Flash Drive** asks first then, since SSH stops
+while the computer has the card and comes back when you eject it.
 
-Later, with the computer still on the cable, change it in Quick Settings
-(**SELECT**): **USB Cable**, beside the music, says what the cable does now,
-and **A** opens the list: **Charge Only**, **Web Portal**, the File Transfer
-page in the computer's browser with the PIN, or **Flash Drive**, as above.
-**MENU > Connections > USB File Transfer** opens the same list. It starts on Web Portal, so
-A and A again open the page; up and down move, and B closes it. While files
-move, it asks before it ends them. With File
+The list starts on Web Portal, so A and A again open the page; up and down
+move, and B closes it. While files move, it asks before it ends them.
+**MENU > Connections > USB File Transfer** opens the same list. With File
 Transfer already on behind the shelf, or on an image without Flash Drive,
 the row opens File Transfer at once. On the R36S the row always opens File
 Transfer, and that screen asks once the computer is there (below).
 
 **On the Smart Pro,** plug the computer into the port that charges it. Its USB link and its charger's input are on the same USB power supply in its device tree.
 
-**The R36S asks nothing.** Its OTG port powers whatever is plugged into it
+**The R36S has no message.** Its OTG port powers whatever is plugged into it
 from the start (it charges from its other port), and its hardware cannot
 tell a computer on it then ([its page](devices/r36s.md#what-the-port-can-tell)
 says why). So open **USB File Transfer** first, with nothing in the port, and
@@ -2446,9 +2439,8 @@ seconds.
 **MENU > System > Developer Mode** then opens its page; the same hold on
 About turns it off again. While it is on and a computer is on the USB cable, the link stays up
 and SSH listens on the cable's address (the handheld's own, on the File
-Transfer page) for as long as the cable is in, through a game too; the
-plug's question still comes, and none of its answers ends SSH but Flash
-Drive. Auto Off waits while SSH is on with a computer on the cable. There are two ways in: a key you put in the card's `Developer`
+Transfer page) for as long as the cable is in, through a game too; of
+the cable's choices, only Flash Drive ends SSH. Auto Off waits while SSH is on with a computer on the cable. There are two ways in: a key you put in the card's `Developer`
 folder (a `.pub` file or `authorized_keys`), or the password the page
 shows, made new for each plug and kept nowhere. Five wrong passwords lock it
 until the next plug. The password never meets a network: while Wi-Fi is on
@@ -2945,7 +2937,7 @@ cable:
    450 mA from it, as from a computer's port in the Pixel 2's own firmware,
    not the 1.5 A it takes from a computer: that much, on top of its own
    game, made the one that gives the power restart.
-3. On the other one, the row changes to `Off` (a Pixel 2 asks no
+3. On the other one, the row changes to `Off` (a Pixel 2 shows no
    **Computer Connected** for this power: it comes from a handheld, not a
    computer): open **Link Cable** and choose **Host**. The two link with no
    code.

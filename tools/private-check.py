@@ -269,7 +269,7 @@ KNOWN = {
     # the game has the panel again, whatever the last frames here did
     "capjoin.c:capjoin_behind": "if (plat_resident_shown()) private_covered();",
     # the cable's own address, which only the computer on it reaches
-    "usbdrive_screen.c:usb_ask": "no: SSH's address on the cable",
+    "usbdrive_screen.c:usb_computer_say": "no: SSH's address on the cable",
     "usbcable_screen.c:usb_cable_ask": "no: SSH's address on the cable",
     "usbcable_screen.c:ssh_may_end": "no: whether SSH runs on the cable",
     "shelf_draw.c:eh_poll": "no: File Transfer's address on the cable",
@@ -395,7 +395,6 @@ FETCHES = {
     "menu_runner.c:wifi_key": 7,
     "sysmenu_screen.c:menu_build": 3,
     "scraper_screen.c:scp_settings": 2,
-    "usbdrive_screen.c:usb_ask": 2,
     "mesh_screen.c:own_name": 2,
     "mesh_screen.c:whose": 0,
     "mesh_screen.c:view_draw": 7,
@@ -421,7 +420,7 @@ FETCHES = {
     "hare.c:on_request": 0,
     "main.c:main": 10,
     "syncgroups.c:syncgroups_merge": 2,
-    "sync_screen.c:sync_shot": 13,
+    "sync_screen.c:sync_shot": 16,
     "xfer_screen.c:xfer_logs_gather": 11,
     "xfer_screen.c:xs_cable_services": 2,
     "xfer_screen.c:xs_open": 3,
@@ -625,7 +624,7 @@ Lumen Drift | Moss Knight | Moss Knight.gba | Ember Vale | Sky Tide | Harbor Lig
 Trip | notes.txt | Manuals | Albums | old.sh | scph5501.bin | pico8_64 | received | roms/Game Boy Advance""",
     "an app of the store": "Files",
     "why a port kept no save, by its code": "full | no %.32s",
-    "every handheld's own address": "zyperos.local | zyperos.local/play | /play | %s.local",
+    "every handheld's own address": "zyperos.local | ssh root@zyperos.local | zyperos.local/play | /play | %s.local",
     "an address the launcher reads, found by its form, or the front of one": """
 http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
     "what a server gives its things for the launcher alone": """

@@ -475,6 +475,20 @@ vi = Đang tìm thêm
 ko = 더 찾는 중
 ru = Ищем ещё
 
+[share.port_whole]
+note = On Send To, the page that lists the handhelds near, only when a port is among the games picked to send: a port's whole folder goes, with its saves and any sign-in the port keeps there. "Port" as in share.pick_port_unknown. One short sentence, one line, ends with a period.
+en = A port goes with its saves and any login.
+zh-Hans = 移植游戏连同存档和登录信息一起发送。
+es = Un port va con sus partidas e inicio de sesión.
+pt-BR = Um port vai com os saves e qualquer login.
+fr = Un portage part avec sauvegardes et compte.
+de = Ein Port nimmt Spielstände und Anmeldung mit.
+ja = 移植ゲームはセーブと認証情報ごと送ります。
+it = Un port va con i salvataggi e l'accesso.
+vi = Bản port đi kèm bản lưu và đăng nhập nếu có.
+ko = 포트는 저장 데이터와 로그인도 함께 보내요.
+ru = С портом уйдут сохранения и вход в аккаунт.
+
 [share.way_wifi]
 note = A handheld's value in Send To's list, and the way on the page while games move: it is on the same Wi-Fi network.
 en = Wi-Fi

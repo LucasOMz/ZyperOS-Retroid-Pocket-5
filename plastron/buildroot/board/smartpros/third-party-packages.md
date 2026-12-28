@@ -101,9 +101,11 @@ the boot loader and the closed parts.
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcre2 (32-bit) | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
+| popt | 1.19 | MIT | http://ftp.rpm.org/popt/releases/popt-1.x |
 | protobuf-c | 1.5.2 | BSD-2-Clause | https://github.com/protobuf-c/protobuf-c/releases/download/v1.5.2 |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
+| rsync | 3.4.3 | GPL-3.0+ with exceptions | https://rsync.samba.org/ftp/rsync/src |
 | sbc | 2.1 | LGPL-2.1+ (library) | https://cdn.kernel.org/pub/linux/bluetooth |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |

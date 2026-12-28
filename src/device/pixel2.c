@@ -15,6 +15,7 @@
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
  * launcher has the screen back. */
+#include "../bootwrite.h"
 #include "../startearly.h"
 #include "startword.h"
 #include "portpad.h"
@@ -1904,17 +1905,35 @@ static Uint32 screen_loaded_at;
  * before this program is (the start's first program loads them): the table
  * finished, without the night's warmth and with it, the nights it holds in,
  * and the saturation. In the room behind the image (src/startword.h), written
- * only when it has another content. */
+ * only when it has another content. The look and the write are on
+ * bootwrite's thread (src/bootwrite.h): the fsync waits for whatever else the
+ * card is taking. */
 typedef struct room_colors screen_first;
 _Static_assert(PANELGAMMA_NIGHTS == 3, "startword.h has three nights");
 
+_Static_assert(sizeof(screen_first) <= BOOTWRITE_MOST && BOOTWRITE_MOST == 4096, "one block of the room");
+
+static void screen_first_write(const void *now, size_t n)
+{
+	uint8_t was[BOOTWRITE_MOST];
+	int fd = start_state_open();
+
+	if (fd < 0) return;
+	if (pread(fd, was, n, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)n && memcmp(was, now, n)) {
+		if (pwrite(fd, now, n, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)n || fsync(fd))
+			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
+		else fprintf(stderr, "settings: the first picture's colors kept\n");
+	}
+	close(fd);
+}
+
 static void screen_first_keep(void)
 {
-	static union { screen_first f; uint8_t raw[4096]; } now, was;
+	static union { screen_first f; uint8_t raw[BOOTWRITE_MOST]; } now;
 	panelgamma_color c = screen_kept;
-	int raw = backlight_level_now(), fd;
+	int raw = backlight_level_now();
 
-	if (raw < 0 || (fd = start_state_open()) < 0) return;
+	if (raw < 0) return;
 	memset(&now, 0, sizeof now);
 	now.f.magic = COLORS_MAGIC;
 	now.f.saturation = 256 + 256 * 5 * (screen_saturation_on > SCREEN_COLORS_RANGE ? 0 : screen_saturation_on) / 100;
@@ -1933,12 +1952,7 @@ static void screen_first_keep(void)
 	}
 	now.f.sum = 2166136261u;
 	for (size_t i = 8; i < sizeof now.f; i++) now.f.sum = (now.f.sum ^ now.raw[i]) * 16777619u;
-	if (pread(fd, was.raw, sizeof was, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)sizeof was && memcmp(&was, &now, sizeof now)) {
-		if (pwrite(fd, now.raw, sizeof now, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)sizeof now || fsync(fd))
-			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
-		else fprintf(stderr, "settings: the first picture's colors kept\n");
-	}
-	close(fd);
+	bootwrite_keep(BOOTWRITE_COLORS, now.raw, sizeof now, screen_first_write);
 }
 
 static void screen_colors_load(void)
