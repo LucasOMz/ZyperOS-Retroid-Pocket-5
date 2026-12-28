@@ -1939,6 +1939,7 @@ function pickSaid(card, step = state.step) {
 	case "summary": return basicSaid(card);
 	case "games": {
 		if (state.basic) return basicSaid(card);
+		if (window.zMigPick) return window.zMigFoot();
 		const n = picked().length, an = avPicks().length;
 		// (and, when none of it can be compressed, that the Compress page is skipped for it)
 		return n || an ? [n && gamesN(n), an && plural(an, "audio or video file", "audio and video files")].filter(Boolean).join(" and ") + " selected"
@@ -1947,6 +1948,7 @@ function pickSaid(card, step = state.step) {
 	}
 	// What goes to the card, and its room
 	case "compress": {
+		if (window.zMigPick || window.zMigFoot && document.body.classList.contains("mig-duo")) return window.zMigFoot();
 		const to = picked().reduce((n, x) => n + estimateOf(x.game, makeOf(x.game), presetOf(x.game)), 0) + avBytes();
 		const all = window.zMigTotals && window.zMigTotals(), room = card && card.free_bytes != null ? freeSaid(card.free_bytes + cardFreed()) : "";
 		if (!window.zIndexed()) return room;
@@ -5415,12 +5417,12 @@ function renderAvList() {
 				&& (!q || it.name.toLowerCase().includes(q) || it.tracks.some((t) => t.rel.toLowerCase().includes(q))));
 			if (!items.length) continue;
 			const shut = a.shut.has(k);
-			let pn = 0, ps = 0, pb = 0;
+			let pn = 0, ps = 0, pb = 0, pt = 0, pc = 0;
 			const sub = [];
 			for (const it of items) {
 				const tr = it.tracks.filter((t) => !(g.hideThere && t.there));
 				const n = tr.length, on = tr.filter((t) => avOn(k, it, t));
-				pn += n; ps += on.length; pb += on.reduce((m, t) => m + t.bytes, 0);
+				pn += n; ps += on.length; pt += tr.filter((t) => t.there).length; pc += tr.filter((t) => !t.there && (!t.wont || avConverts(t))).length; pb += on.reduce((m, t) => m + t.bytes, 0);
 				// (a song that is converted is selected too: one more than those that play as they are)
 				can += tr.filter((t) => avOn(k, it, t) || !t.wont && !t.there).length;
 				const key = avItemKey(k, it);
@@ -5430,14 +5432,14 @@ function renderAvList() {
 				if (open) for (const t of tr) if (nameHit || t.rel.toLowerCase().includes(q)) sub.push({ track: t, item: it, k });
 			}
 			files += pn; sel += ps;
-			rows.push({ part: k, shut, n: pn, on: ps, said: (ps === pn ? pn.toLocaleString() : ps.toLocaleString() + " of " + pn.toLocaleString()) + " · " + size(pb) });
+			rows.push({ part: k, shut, n: pn, on: ps, there: pt, can: pc, bytes: pb, said: (ps === pn ? pn.toLocaleString() : ps.toLocaleString() + " of " + pn.toLocaleString()) + " · " + size(pb) });
 			if (!shut) rows.push(...sub);
 		}
 	}
 	const playing = a.play && a.play.id;
 	// (and what each becomes, for its Compressed: turned on or off, a row kept what it said before)
 	const becomes = (k, it, tr) => tr.filter((t) => avOn(k, it, t)).map((t) => { const to = avBecomes(k, t); return to && [to.fmt, to.kbps, to.box, to.unknown, to.bytes]; });
-	const key = JSON.stringify([onCard, rows.map((r) => r.part ? [r.part, r.shut, r.on, r.n, r.said] : r.cardItem ? [r.k, r.cardItem.name, a.cdel.has(r.k + "\n" + r.cardItem.name)]
+	const key = JSON.stringify([onCard, !!window.zMigTo, rows.map((r) => r.part ? [r.part, r.shut, r.on, r.n, r.said, r.there] : r.cardItem ? [r.k, r.cardItem.name, a.cdel.has(r.k + "\n" + r.cardItem.name)]
 		: r.track ? [avTrackKey(r.k, r.item, r.track), avOn(r.k, r.item, r.track), becomes(r.k, r.item, [r.track])] : [r.key, r.s, r.n, r.open, becomes(r.k, r.item, r.tr)]), playing, a.cardLooking, a.cardError]);
 	const body = $("av-body");
 	if (body.dataset.key !== key) {
@@ -5467,11 +5469,15 @@ function renderAvList() {
 }
 function avPartRow(r, onCard) {
 	const box = h("input", { type: "checkbox", "data-av-ptick": r.part, "aria-label": (onCard ? "Select all of " : "Add all of ") + AV_NAME[r.part] });
-	box.checked = r.n > 0 && r.on === r.n;
-	if (r.on && r.on < r.n) box.dataset.mixed = "";
+	const to = !onCard && window.zMigTo, of = to ? r.can : r.n;
+	box.checked = of > 0 && r.on === of;
+	if (r.on && r.on < of) box.dataset.mixed = "";
+	if (to && !of) box.disabled = true;
 	const row = h("div", { class: "gt-row gt-group" + (r.shut ? "" : " open"), "data-av-part": r.part, role: "row" },
 		h("label", { class: "gt-tick" }, box),
-		h("span", { class: "gt-name" }, cell("gt-chev", "›"), cell("gt-title", AV_NAME[r.part]), cell("gt-count", r.said)));
+		h("span", { class: "gt-name" }, cell("gt-chev", "›"), cell("gt-title", AV_NAME[r.part]), cell("gt-count", to ? "" : r.said)),
+		to ? cell("gt-card", to.say(r.on, r.can, r.there)) : null, to ? cell("gt-num gt-size", r.on ? size(r.bytes) : "") : null);
+	if (to && !of && r.there) row.classList.add("mig-have");
 	row.style.setProperty("--sys", AV_COLOR[r.part]);
 	return row;
 }
@@ -5494,7 +5500,8 @@ function avItemRow(r) {
 		h("span", { class: "gt-type" }, cell("gt-ext", tr[0] ? tr[0].ext : "")),
 		cell("gt-num gt-size", size(b || tr.reduce((m, t) => m + t.bytes, 0))),
 		avMadeCell(tr.filter((t) => avOn(k, it, t)).map((t) => [t, avBecomes(k, t)])),
-		cell("gt-card", there ? "Same" : some ? "Some" : "Not yet"));
+		cell("gt-card", window.zMigTo ? window.zMigTo.say(s, tr.filter(can).length, tr.filter((t) => t.there).length, true) : there ? "Same" : some ? "Some" : "Not yet"));
+	if (window.zMigTo && there) { row.classList.add("mig-have"); row.querySelector(".gt-size").textContent = ""; row.querySelector(".gt-count").textContent = avUnit(k, n); }
 	row.style.setProperty("--sys", AV_COLOR[k]);
 	return row;
 }
@@ -5538,7 +5545,8 @@ function avTrackRow(r) {
 		h("span", { class: "gt-type" }, cell("gt-ext", t.ext)),
 		cell("gt-num gt-size", size(t.bytes)),
 		avMadeCell(on ? [[t, to]] : []),
-		cell("gt-card", t.there ? "Same" : "Not yet"));
+		cell("gt-card", window.zMigTo ? window.zMigTo.say(on ? 1 : 0, t.there ? 0 : 1, t.there ? 1 : 0, true) : t.there ? "Same" : "Not yet"));
+	if (window.zMigTo && t.there) { row.classList.add("mig-have"); row.querySelector(".gt-size").textContent = ""; }
 	row.style.setProperty("--sys", AV_COLOR[k]);
 	return row;
 }
@@ -6127,10 +6135,11 @@ function renderTable() {
 	let byId = null;
 	body._fresh = (rows) => { byId = byId || new Map(order.games.map((x) => [x.id, x])); freshGames(rows, byId, order); };
 	drawRows(body);
-	const shown = shownGames();
+	const to = window.zMigTo, shown = to ? shownGames().filter((x) => !to.have(x)) : shownGames();
 	const onShown = shown.filter((x) => g.on.has(x.id)).length;
 	$("gt-all").checked = onShown > 0 && onShown === shown.length;
 	$("gt-all").indeterminate = onShown > 0 && onShown < shown.length;
+	$("gt-all").disabled = !!to && !shown.length;
 	// (a search has them all open)
 	foldArrow($("gt-fold"), !!g.search.trim() || shown.some((x) => g.open.has(x.tag)), !g.group || !!g.search.trim() || !shown.length);
 	sortHeads(document.querySelectorAll(".gt-sort[data-sort]"), "sort", g.sort);
@@ -6164,16 +6173,20 @@ function freshGames(rows, byId, order) {
 			const x = byId.get(id), old = r.querySelector(".art");
 			if (x && old) old.replaceWith(artCell(x, false));
 			if (x && window.zMigPick) window.zSizeCells(r, [x]);
+			const have = !!(x && window.zMigTo && window.zMigTo.have(x));
+			r.classList.toggle("mig-have", have); r.querySelector("input").disabled = have;
 		} else if (r.dataset.group != null) {
 			const list = order.rows.find((x) => x.group === r.dataset.group).list;
 			const sel = list.filter((x) => g.on.has(x.id)), on = sel.length;
 			const box = r.querySelector("input");
-			box.checked = on > 0 && on === list.length;
-			box.indeterminate = on > 0 && on < list.length;
+			const to = window.zMigTo, can = to ? list.filter((x) => !to.have(x)).length : list.length;
+			box.checked = on > 0 && on === can;
+			box.indeterminate = on > 0 && on < can;
+			box.disabled = !!to && !can; r.classList.toggle("mig-have", !!to && !can);
 			// what's selected as it's copied, compressed or not; with none selected, what's there
 			const was = (on ? sel : list).reduce((n, x) => n + wholeOf(x), 0), now = on ? sel.reduce((n, x) => n + sentBytes(x), 0) : was, smaller = now < was;
 			const c = r.querySelector(".gt-count");
-			if (window.zMigPick) { window.zSizeCells(r, on ? sel : list, !on); c.textContent = on.toLocaleString() + " of " + list.length.toLocaleString(); continue; }
+			if (window.zMigPick) { window.zSizeCells(r, on ? sel : list, !on); c.textContent = to ? "" : on.toLocaleString() + " of " + list.length.toLocaleString(); if (to) to.put(r, to.say(on, can, list.length - can)); continue; }
 			c.textContent = on + " of " + list.length + " · " + (smaller ? "~ " : "") + size(now);
 			c.title = smaller ? size(was) + " before compression" : "";
 		}
@@ -8844,6 +8857,8 @@ function chooseRow(id, e) {
 // Ticks a set of games all one way: on unless every one is on already
 function tickAll(ids, on) {
 	const g = state.games;
+	// (a migration's games that are on the card already have no box: they are not copied again)
+	if (window.zMigTo) { const have = new Set(g.scan.games.filter(window.zMigTo.have).map((x) => x.id)); ids = ids.filter((id) => !have.has(id)); }
 	if (on === undefined) on = ids.some((id) => !g.on.has(id));
 	// (by hand: a migration's Review replaces no game the player took out)
 	const at = new Map(g.scan ? g.scan.games.map((x) => [x.id, x.path]) : []);

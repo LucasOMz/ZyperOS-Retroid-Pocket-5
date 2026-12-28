@@ -3693,6 +3693,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const note = { menu: "MP3 and Ogg only", books: "A folder for each book", videos: "Films and series" };
 	// each part's row: its totals in the Size, Compressed and On card columns
 	const totals = () => {
+		// (Choose What to Copy, onto a card that has files: the rows say it themselves, app.js)
+		if (window.zMigTo) return;
 		for (const row of d.querySelectorAll("#av-body .gt-group[data-av-part]:not(.mk-empty):not(.mk-ghost)")) {
 			const k = row.dataset.avPart;
 			if (zApp.state.games.view === "card") {
@@ -5153,7 +5155,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 	setInterval(compCells, 300);
 	// the last column's name, as the list shows
-	setInterval(() => { const h = d.getElementById("av-h-card"); if (h) h.textContent = zApp.state.games.view === "card" ? "Backed up" : "On card"; }, 300);
+	setInterval(() => { const h = d.getElementById("av-h-card"); if (h) h.textContent = zApp.state.games.view === "card" ? "Backed up" : window.zMigTo ? "On the ZyperOS card" : "On card"; }, 300);
 	const fileCache = new Map();
 	// a card folder's files: the app reads them from the card (card_av_files), once, then draws again
 	const filesOf = (k, name, item) => {

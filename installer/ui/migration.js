@@ -616,7 +616,8 @@
 	const wn = writeName;
 	writeName = () => M.picked ? (M.install ? "Install" : "Copy") : wn();
 	Object.assign(TRACK, { "imp-src": "Migration Assistant", "imp-backup": "Card Backup", "imp-sum": "Migration Settings", "imp-swap": "Swap Cards", "imp-review": "Review" });
-	const nextAfter = (step) => { const f = flow(selected()); return TRACK[f[f.indexOf(step) + 1]]; };
+	// (the lists of Choose What to Copy are part of Migration Settings: what follows it follows them)
+	const nextAfter = (step) => { const f = flow(selected()).filter((s) => s !== M.pick); return TRACK[f[f.indexOf(step) + 1]]; };
 	HEADS["imp-src"] = () => ["Migration Assistant", "Select what you're migrating from, and click " + nextAfter("imp-src") + ". To copy straight from a card, insert it first."];
 	HEADS["imp-backup"] = () => ["Card Backup", null];
 	HEADS["imp-swap"] = () => ["Swap Cards", null];
@@ -2226,17 +2227,22 @@
 		document.body.classList.toggle("mig-av", choosing && !!M.plan && M.plan.items.some((it) => ["music", "menumusic", "audiobook", "video"].includes(it.kind)));
 		document.body.classList.toggle("mig-flow-cz", main && M.pick === "compress");
 		window.zMigPick = choosing ? pickNote : null;
+		window.zMigFoot = () => { const n = need(), f = free(); return settling() || !state.games.scan ? "" : n ? gb(n) + " to copy" + (f == null ? "" : n > f ? ", " + gb(n - f) + " too much" : ", " + gb(f - n) + " left") : "Nothing to copy"; };
+		window.zMigTo = choosing && !M.install ? TO : null; document.body.classList.toggle("mig-to", !!window.zMigTo);
+		if (choosing) { put(document.querySelector('#games-table .gt-head [data-sort="zall"]'), M.install ? "Total" : "Size"); put($("av-h-card"), M.install ? "On card" : "On the ZyperOS card"); }
 		duoDraw(paged && ["games", "compress"].includes(state.step));
 		const ends = () => { drawTwos(); drawPlaces(); landed(); endDraw(); }, late = on && state.step === "imp-sum"; endsNow = ends;
 		if (!late) ends();
 		if (paged) {
 			$("add-mode").classList.add("off");
-			$("back").hidden = true;
-			footLabel($("next"), "Migration Settings", 1);
-			$("next").dataset.tip = $("next").dataset.nextTip = "Back to Migration Settings";
+			// (as Migration Settings' own footer: back to it, or on from here, once it could go on from there)
+			$("back").hidden = false; $("back").disabled = false; $("back").classList.remove("gone");
+			footLabel($("back"), "Migration Settings", -1); delete $("back").dataset.tip;
+			footLabel($("next"), nextAfter("imp-sum"), 1);
+			$("next").dataset.tip = $("next").dataset.nextTip = "Next page: " + nextAfter("imp-sum");
 			$("next").hidden = false;
-			$("next").disabled = !state.games.scan || !!state.games.scanning;
-			$("note").textContent = $("next").disabled && !state.games.error ? "Migration Settings open when indexing is done" : "";
+			$("next").disabled = sumStuck();
+			$("note").textContent = gone() ? M.dest.said || "Insert the card you chose." : sumWait(); $("note").classList.remove("warn");
 		}
 		if (!on) return;
 		const key = JSON.stringify([state.step, M.picked, M.install, M.one, M.backup, M.pct, M.adv, M.on, M.sys, M.open, !!M.slide, M.pick, M.chose, !!state.games.scan, M.adv ? picked().length + avPicks().length : 0, M.reading, M.error,
@@ -2264,10 +2270,8 @@
 			nx.disabled = M.backup === "running" || M.backup === "swap" || (M.backup === "ask" && !backupOld());
 			$("note").textContent = { ask: backupOld() ? "" : backupOlds().length > 1 ? "Remove all but one card to migrate from." : "Waiting for the card you're migrating from…", running: "", swap: M.dest && M.dest.os ? "Waiting for the ZyperOS card…" : "Waiting for the card you're migrating to…", done: "" }[M.backup];
 		} else if (state.step === "imp-sum") {
-			nx.disabled = !M.plan || gone() || fromGone() || (free() != null && need() > free()) || slBusy() || settling() || M.slide && !slReady() || bgOn() && M.backup === "running";
-			// (that it doesn't fit is said beside the cards)
-			$("note").textContent = bgOn() && M.backup === "running" ? "You can swap cards when the backup is done." : !M.plan || over() && !M.slide ? ""
-				: M.slide && !slReady() || slBusy() && !slIndexing() ? nextAfter("imp-sum") + " opens when the space is calculated" : slBusy() && !state.games.error ? nextAfter("imp-sum") + " opens when indexing is done" : "";
+			nx.disabled = sumStuck();
+			$("note").textContent = sumWait();
 			$("note").classList.remove("warn");
 			if (!$("note").textContent && M.plan && state.games.error && !state.games.scan) { $("note").textContent = sentence(state.games.error); $("note").classList.add("warn"); }
 		} else if (state.step === "imp-swap") {
@@ -2285,6 +2289,10 @@
 		if (!gone() && fromGone() && ["imp-sum", "imp-review"].includes(state.step)) $("note").textContent = "Insert the " + srcName(M.from) + " card again" + cardIs(M.from.card) + ".";
 		drawMode();
 	};
+	// whether Migration Settings and its lists can go on, and what they wait for (that it doesn't fit is said beside the cards)
+	const sumStuck = () => !M.plan || gone() || fromGone() || (free() != null && need() > free()) || slBusy() || settling() || M.slide && !slReady() || bgOn() && M.backup === "running";
+	const sumWait = () => bgOn() && M.backup === "running" ? "You can swap cards when the backup is done." : !M.plan || over() && !M.slide ? ""
+		: M.slide && !slReady() || slBusy() && !slIndexing() ? nextAfter("imp-sum") + " opens when the space is calculated" : slBusy() && !state.games.error ? nextAfter("imp-sum") + " opens when indexing is done" : "";
 	// ---- one card reader: the backup under way, or made
 	// what an erase takes from a card: the system on it, or how much of someone's own files
 	const usedSay = (c) => c && !c.os && c.free_bytes != null && usedOf({ card: c }) > 1e8 ? gb(usedOf({ card: c })) + " of files" : "";
@@ -2391,17 +2399,27 @@
 		return [(w.covers ? m.covers : 0) + (w.videos ? m.videos : 0) + l.reduce((t, a) => t + whole(a.b), 0), m.covers * coversNow() + m.videos * videosNow() + l.reduce((t, a) => t + est(a.b), 0)];
 	};
 	const artIs = (x) => state.games.artOff.has(shelfOf(x)) ? [0, 0] : artOf(x);
-	window.zSizeOf = (k) => k === "zart" ? (x) => artIs(x)[1] : (x) => sentBytes(x) + artIs(x)[1];
+	const haveIt = (x) => !M.install && x.card === "same" && state.games.thereDo !== "overwrite";
+	window.zSizeOf = (k) => k === "zart" ? (x) => artIs(x)[1] : (x) => haveIt(x) && !state.games.on.has(x.id) ? 0 : sentBytes(x) + artIs(x)[1];
+	// Onto a card that has files (the user, 2026-12-28: everything listed, and each row says whether the card has it): what a
+	// row says of the ZyperOS card, for `on` files of the `fresh` it does not have, and `there` it has. `one`: a file or an album's
+	const toSay = (on, fresh, there, one) => there && !fresh ? there === 1 || one ? "Already there, not copied again" : "All " + there.toLocaleString() + " already there"
+		: one && fresh === 1 && !there ? "Not yet"
+		: (!on ? "None selected" : (on < fresh ? on.toLocaleString() + " of " + fresh.toLocaleString() : on.toLocaleString()) + " to copy") + (there ? ", " + there.toLocaleString() + " already there" : "");
+	const gameSay = (x) => haveIt(x) ? "Already there, not copied again" : x.card === "same" ? "Already there, replaced" : x.card === "different" ? "A different file of this name" : "Not yet";
+	const TO = { have: haveIt, say: toSay, put: (r, t) => put(r.querySelector(".gt-zt"), t) };
 	window.zSizeKey = () => [[...state.games.artOff], coversNow(), videosNow(), artLevel(), shares && shares.wait, M.on.art];
 	const about = (now, was) => !was ? "—" : (now < was - .5 ? "~ " : "") + gb(now);
 	// Files' rows: the games, their box art and videos, and both together
 	window.zSizeCells = (r, l, off) => {
 		let cs = r.querySelectorAll(".gt-z");
-		if (!cs.length) { r.append(...["", "", ""].map(() => h("span", { class: "gt-z gt-num" }))); cs = r.querySelectorAll(".gt-z"); }
+		if (!cs.length) { r.append(...["", "", "", ""].map((x, i) => h("span", { class: "gt-z" + (i === 2 ? " gt-zt" : " gt-num") }))); cs = r.querySelectorAll(".gt-z"); }
+		if (r.dataset.id != null) put(cs[2], gameSay(l[0]));
+		const blank = l.every((x) => haveIt(x) && !state.games.on.has(x.id));
 		let a = 0, b = 0, c = 0, d = 0;
 		for (const x of l) { const m = artIs(x); a += sentBytes(x); b += x.bytes; c += m[1]; d += m[0]; }
-		[[a, b], [c, d], [a + c, b + d]].forEach(([now, was], i) => {
-			const t = about(now, was); if (cs[i].textContent !== t) cs[i].textContent = t;
+		[[a, b], [c, d], null, [a + c, b + d]].forEach((x, i) => {
+			if (!x) return; const [now, was] = x, t = !M.install && blank ? "" : about(now, was); if (cs[i].textContent !== t) cs[i].textContent = t;
 			cs[i].title = now < was - .5 ? gb(was) + " before compression" : "";
 		});
 		r.classList.toggle("z-off", !!off);
@@ -2417,6 +2435,7 @@
 	function duoMake() {
 		const tab = (cls, data, v, ...kids) => h("button", { type: "button", role: "tab", class: cls, [data]: v }, ...kids);
 		duo.el = h("div", { id: "mig-duo", hidden: true },
+			h("div", { class: "duo-say" }, h("h2"), h("p")),
 			h("div", { class: "duo-top" },
 				h("div", { class: "duo-seg", role: "tablist", "aria-label": "Files or compression" }, h("i"), tab("", "data-duo-page", "games", "Files"), tab("", "data-duo-page", "compress", "Compression")),
 				h("span", { class: "duo-sum", role: "status" }, h("b"), h("span"))),
@@ -2450,6 +2469,11 @@
 		}
 		duo.el.hidden = !on;
 		document.body.classList.toggle("mig-duo", on);
+		if (on) {
+			const [t, p] = duo.el.querySelector(".duo-say").children, from = "the " + srcName(M.from) + (M.from.folder ? " backup" : " card"), files = state.step === "games";
+			put(t, files ? "Choose What to Copy" : "Compression Settings");
+			put(p, files ? "Selected files are copied from " + from + " to the ZyperOS card. Nothing is copied until after Review." : "Files are made smaller as they are copied. The files on " + from + " are not changed.");
+		}
 		const files = state.step === "games", mine = on && files && ["art", "other"].includes(duo.tab);
 		document.body.classList.toggle("mig-mine", mine);
 		document.body.classList.toggle("mig-none", on && !files && duo.tab === "other");
@@ -2460,7 +2484,7 @@
 		el.querySelector(".duo-seg").classList.toggle("two", !files);
 		for (const b of el.querySelectorAll("[data-duo-page]")) { const y = b.dataset.duoPage === state.step; b.setAttribute("aria-selected", String(y)); b.tabIndex = y ? 0 : -1; }
 		const wait = slBusy() || compOn() && !slReady();
-		put(el.querySelector(".duo-sum b"), wait ? slWait() : (compOn() ? "~ " : "") + gb(t) + " selected");
+		put(el.querySelector(".duo-sum b"), wait ? slWait() : (compOn() ? "~ " : "") + gb(t) + " to copy");
 		const s = el.querySelector(".duo-sum span"); put(s, wait || f == null || over ? "" : gb(f - t) + " left"); s.className = over ? "over" : "";
 		const full = Math.max(t, f || 0, 1) * 1.02;
 		for (const [k] of KINDS) { const i = el.querySelector(".duo-fill .k-" + k); i.style.width = (now[k] - (k === "games" ? over1 : 0)) / full * 100 + "%"; }
@@ -2469,7 +2493,7 @@
 			const k = b.dataset.duoKind, y = duo.tab === k, less = was[k] - now[k];
 			b.hidden = k === "av" && !avItemsAny();
 			b.setAttribute("aria-selected", String(y)); b.tabIndex = y ? 0 : -1;
-			put(b.querySelector("small"), about(now[k], was[k]) + (!files && less > 5e5 ? " · ↓ " + gb(less) : ""));
+			put(b.querySelector("small"), files ? settling() ? "…" : kindSay(k) : about(now[k], was[k]) + (less > 5e5 ? " · ↓ " + gb(less) : ""));
 		}
 		if (duo.tab === "av" && !avItemsAny()) duo.tab = "games";
 		// each page's own tabs, turned from here
@@ -2478,6 +2502,15 @@
 		if (b && !b.classList.contains("mk-tabon") && duo.turn !== at) { duo.turn = at; queueMicrotask(() => { duo.turn = null; if (state.step === (files ? "games" : "compress")) b.click(); }); }
 		if (mine) mineDraw();
 		if (!files && duo.tab === "other" && !document.getElementById("duo-none")) document.querySelector('.step[data-step="compress"]').append(h("p", { id: "duo-none", text: "BIOS files and saves are copied as they are." }));
+	}
+	// a kind's tab: how many of its files are copied, or that none is new
+	const OTHER = (k) => !["games", "art", "music", "menu", "books", "videos"].includes(k);
+	function kindSay(k) {
+		const n = k === "games" ? picked().length : k === "av" ? avPicks().length : k === "art" ? M.on.art === false ? 0 : artKinds().reduce((a, b) => a + b, 0)
+			: kinds().filter(([x]) => OTHER(x) && M.on[x] !== false).reduce((t, [x]) => t + (counts()[x] ? counts()[x].n : 0), 0);
+		if (n) return n.toLocaleString() + " to copy";
+		const all = kinds().filter(([x]) => k === "other" ? OTHER(x) : k === "av" ? AV_ON.includes(x) : x === k);
+		return M.install ? "None selected" : all.length && all.every((r) => columns(r).nothing) ? "Nothing new" : all.length ? "None selected" : "None";
 	}
 	const avItemsAny = () => AV_ON.some((k) => avItems(k).length);
 	// Files' Box Art and BIOS lists: a row a system, or a kind
@@ -2489,10 +2522,24 @@
 	function mineRows() {
 		if (duo.tab === "art") {
 			const g = state.games, on = M.on.art !== false;
+			if (!M.install) {
+				const by = tagsOf(), n = new Map(), add = (t, i, k) => { if (k) { if (!n.has(t)) n.set(t, [0, 0]); n.get(t)[i] += k; } };
+				const goes = (a) => !a.with.length || a.with.some((id) => g.on.has(id)) || a.ids.some((id) => lackIds().has(id));
+				for (const a of artLinks().all) { const there = a.items.filter(isThere).length; add(a.shelf, 1, there); if (goes(a)) add(a.shelf, 0, a.items.length - there); }
+				for (const x of picked()) { const m = x.game.media; if (m) add(shelfOf(x.game), 0, (g.media.covers && m.covers > 0) + (g.media.videos && m.videos > 0)); }
+				for (const x of lacking()) { const t = shelfOf(x), s = by.get(t) || [0, 0, 0, 0]; s[0] += x.media.covers * coversNow(); s[1] += x.media.covers; by.set(t, s); add(t, 0, 1); }
+				for (const x of addable()) if (x.card !== "new" && x.media && x.media.covers && !lackIds().has(x.id) && !g.on.has(x.id)) add(shelfOf(x), 1, 1);
+				return [...n].map(([t, [fresh, there]]) => { const s = by.get(t) || [0, 0, 0, 0], y = fresh ? on && !g.artOff.has(t) : null;
+					return { id: t, name: SHELF_NAME[t] || t, sys: SYS_COLOR.get(t), on: y, have: !fresh, there: toSay(y ? fresh : 0, fresh, there), total: fresh ? s[0] + s[2] : 0, total0: fresh ? s[1] + s[3] : 0 }; });
+			}
 			return [...tagsOf()].filter(([, s]) => s[1] + s[3] > 0).map(([t, s]) => ({ id: t, name: SHELF_NAME[t] || t, sys: SYS_COLOR.get(t), on: on && !g.artOff.has(t), a: s[0], a0: s[1], b: s[2], b0: s[3], total: s[0] + s[2], total0: s[1] + s[3] }));
 		}
 		// (a gamelist.xml goes as its games' entries, by Add Files: no size of its own)
 		const c = counts(), size = (k) => k === "fav" && M.adv ? 0 : c[k].b;
+		if (!M.install) return kinds().filter(([k]) => OTHER(k)).map((r) => {
+			const [k, name] = r, l = columns(r), on = l.nothing ? null : M.on[k] !== false, q = c[k];
+			return { id: k, name, on, have: l.nothing, there: ADDS[k] || !HAS[k] ? l.there || "Not yet" : toSay(on ? q.n : 0, q.n, q.there), total: l.nothing ? 0 : size(k), total0: l.nothing ? 0 : size(k) };
+		});
 		return kinds().filter(([k]) => !["games", "art", "music", "menu", "books", "videos"].includes(k)).map(([k, n, , txt]) => ({ id: k, name: n, on: M.on[k] !== false, say: txt.split(" · ")[0], total: size(k), total0: size(k) }));
 	}
 	// the BIOS row's files: what the games selected need, missing first, then every other
@@ -2503,14 +2550,16 @@
 			const l = b.names.map((x) => all.get(x.toLowerCase())).filter(Boolean), it = l.find((x) => !b.sizes.length || b.sizes.includes(x.bytes)), mine = biosMine(b.key), card = biosOnCard(b.key);
 			const say = [SHELF_NAME[b.tag] || b.tag, n ? many(n, "game") + (n === 1 ? " needs it" : " need it") : b.optional ? "optional" : ""].filter(Boolean).join(" · "), bad = card && !card.good ? "Replaces the card's copy, which is the wrong size" : "";
 			if (mine && mine.good) out.push({ id: "bm:" + b.key, name: mine.name.split("/").pop(), say, on: !state.games.biosSkip.has(b.key), total: mine.bytes, note: bad || "Added" });
+			else if (it && isThere(it)) { used.add(it); out.push({ id: "bh:" + it.to, name: it.to.split("/").pop(), say, on: null, have: true, total: 0 }); }
 			else if (it) { used.add(it); const y = on && !M.biosOff.has(it.to); out.push({ id: "bf:" + it.to, name: it.to.split("/").pop(), say, on: y, total: it.bytes, note: y ? bad : "" }); }
-			else if (card && card.good) { if (n) out.push({ id: "bc:" + b.key, name: card.name.split("/").pop(), say, on: null, note: "Already on the card", total: 0, amount: "" }); }
+			else if (card && card.good) { if (n) out.push({ id: "bc:" + b.key, name: card.name.split("/").pop(), say, on: null, have: true, note: M.install ? "Already on the card" : "", total: 0, amount: "" }); }
 			else if (n && !b.optional) out.push({ id: "bx:" + b.key, name: b.names[0].split("/").pop(), say, on: null, miss: true, total: 0, amount: l.length || card || mine ? "Wrong size" : "Missing" });
 		}
 		out.sort((a, b) => !!b.miss - !!a.miss);
-		const rest = items.filter((it) => !used.has(it));
+		const others = items.filter((it) => !used.has(it)), rest = others.filter(isNew), had = others.length - rest.length;
 		if (rest.length) out.push({ id: "br", name: many(rest.length, "other file"), say: "No game selected needs " + (rest.length === 1 ? "it" : "them"), on: on && rest.some((it) => !M.biosOff.has(it.to)), total: rest.reduce((t, it) => t + it.bytes, 0), rest });
-		return out.map((r) => ({ ...r, file: true, total0: r.total }));
+		if (had) out.push({ id: "bo", name: many(had, "other file"), say: "", on: null, have: true, there: toSay(0, 0, had), total: 0 });
+		return out.map((r) => ({ there: r.have ? toSay(0, 0, 1) : r.miss ? r.amount : "Not yet", ...r, file: true, total0: r.total }));
 	}
 	function biosTurn(id, on) {
 		const g = state.games, items = M.plan.items.filter((it) => it.kind === "bios");
@@ -2519,7 +2568,7 @@
 		// (BIOS off as a whole: on again for these alone)
 		if (M.on.bios === false) { if (!on) return render(); for (const it of items) M.biosOff.add(it.to); turn("bios"); }
 		for (const x of to) if (on) M.biosOff.delete(x); else M.biosOff.add(x);
-		if (items.length && items.every((it) => M.biosOff.has(it.to))) { M.biosOff.clear(); turn("bios"); }
+		if (items.length && items.filter(isNew).every((it) => M.biosOff.has(it.to))) { M.biosOff.clear(); turn("bios"); }
 		render();
 	}
 	function mineDraw() {
@@ -2531,44 +2580,44 @@
 				if (e.target.closest("[data-bios-add]")) { sfx("tap"); duo.bios = true; return window.zAddBios(); }
 				const r = e.target.closest('[data-duo-row="bios"]'); if (r && !e.target.closest("input")) { sfx("tap"); duo.bios = duo.bios === false; return render(); }
 				const s = e.target.closest("[data-duo-sort]"); if (!s) return; const k = s.dataset.duoSort; duo.sort = duo.sort.key === k ? { key: k, dir: -duo.sort.dir } : { key: k, dir: k === "name" ? 1 : -1 }; render(); });
-			duo.list.addEventListener("change", (e) => { const i = e.target; mineTurn(i.dataset.duoOn != null ? [i.dataset.duoOn] : mineRows().map((r) => r.id), i.checked); });
+			duo.list.addEventListener("change", (e) => { const i = e.target; mineTurn(i.dataset.duoOn != null ? [i.dataset.duoOn] : mineRows().filter((r) => r.on !== null).map((r) => r.id), i.checked); });
 		}
-		const [head, body] = duo.list.children, cols = art ? [["name", "Name"], ["a", "Pictures"], ["b", "Videos"], ["total", "Total"]] : [["name", "Name"], ["total", "Size"]];
-		if (head.dataset.of !== duo.tab) {
-			head.dataset.of = duo.tab;
-			head.replaceChildren(h("label", { class: "gt-tick" }, h("input", { type: "checkbox", "aria-label": "Select everything shown" })), ...cols.map(([k, n], i) => h("button", { type: "button", class: "gt-sort" + (i ? " gt-num" : ""), "data-duo-sort": k, title: "Sort by " + n.toLowerCase(), text: n })));
-			duo.list.classList.toggle("two", !art);
-			if (!art && !["name", "total"].includes(duo.sort.key)) duo.sort = { key: "total", dir: -1 };
+		const [head, body] = duo.list.children, cols = !M.install ? [["name", "Name"], ["there", "On the ZyperOS card"], ["total", "Size"]] : art ? [["name", "Name"], ["a", "Pictures"], ["b", "Videos"], ["total", "Total"]] : [["name", "Name"], ["total", "Size"]];
+		if (head.dataset.of !== duo.tab + M.install) {
+			head.dataset.of = duo.tab + M.install;
+			head.replaceChildren(h("label", { class: "gt-tick" }, h("input", { type: "checkbox", "aria-label": "Select everything shown" })), ...cols.map(([k, n], i) => h("button", { type: "button", class: "gt-sort" + (i && k !== "there" ? " gt-num" : ""), "data-duo-sort": k, title: "Sort by " + n.toLowerCase(), text: n })));
+			duo.list.classList.toggle("two", !art && M.install); duo.list.classList.toggle("to", !M.install);
+			if (!cols.some(([k]) => k === duo.sort.key)) duo.sort = { key: "total", dir: -1 };
 		}
 		for (const b of head.querySelectorAll("[data-duo-sort]")) { const y = b.dataset.duoSort === duo.sort.key; b.classList.toggle("on", y); b.setAttribute("aria-sort", y ? duo.sort.dir > 0 ? "ascending" : "descending" : "none"); }
-		const all = head.querySelector("input"), n = rows.filter((r) => r.on).length; all.checked = n > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length;
+		const all = head.querySelector("input"), n = rows.filter((r) => r.on).length, of = rows.filter((r) => r.on !== null).length; all.checked = n > 0 && n === of; all.indeterminate = n > 0 && n < of; all.disabled = !of;
 		const { key, dir } = duo.sort;
-		rows.sort((x, y) => dir * (key === "name" ? x.name.localeCompare(y.name) : x[key] - y[key]) || x.name.localeCompare(y.name));
+		rows.sort((x, y) => dir * (key === "name" || key === "there" ? x[key].localeCompare(y[key]) : x[key] - y[key]) || x.name.localeCompare(y.name));
 		const at = art ? -1 : rows.findIndex((r) => r.id === "bios");
 		if (at >= 0) { const l = biosFiles(), n = l.filter((r) => r.miss).length; Object.assign(rows[at], { files: l.length, miss: n }); if (duo.bios !== false) rows.splice(at + 1, 0, ...l); }
-		const sig = duo.tab + rows.map((r) => r.id).join("\n"), was = new Map([...body.children].map((e) => [e.dataset.duoRow, e.offsetTop])), said = body.dataset.sig;
+		const sig = duo.tab + M.install + rows.map((r) => r.id + (r.on === null)).join("\n"), was = new Map([...body.children].map((e) => [e.dataset.duoRow, e.offsetTop])), said = body.dataset.sig;
 		if (body.dataset.sig !== sig) {
 			body.dataset.sig = sig;
 			body.replaceChildren(...(rows.length ? rows.map((r) => { const b = r.id === "bios", e = h(b || r.on === null ? "div" : "label", { class: "gt-row " + (r.file ? "bf-row" + (r.miss ? " miss" : "") : "gt-group"), "data-duo-row": r.id }, h("span", { class: "gt-tick" }, r.on === null ? "" : h("input", { type: "checkbox", "data-duo-on": r.id, "aria-label": "Copy " + r.name })),
-				h("span", { class: "gt-name" }, b ? h("button", { type: "button", class: "gt-chev", "data-bios-open": "", "aria-label": "BIOS files", text: "›" }) : "", h("span", { class: "gt-title", text: (r.miss ? "⚠ " : "") + r.name }), h("span", { class: "gt-count" }), r.file ? h("span", { class: "bf-note" }) : "", b ? h("span", { class: "bf-lost" }) : "", b ? h("button", { type: "button", class: "src-btn bf-add", "data-bios-add": "", text: "Add BIOS Files…" }) : ""), ...cols.slice(1).map(() => h("span", { class: "gt-num" }))); e.style.setProperty("--sys", r.sys || "var(--text-dim)"); return e; })
+				h("span", { class: "gt-name" }, b ? h("button", { type: "button", class: "gt-chev", "data-bios-open": "", "aria-label": "BIOS files", text: "›" }) : "", h("span", { class: "gt-title", text: (r.miss ? "⚠ " : "") + r.name }), h("span", { class: "gt-count" }), r.file ? h("span", { class: "bf-note" }) : "", b ? h("span", { class: "bf-lost" }) : "", b ? h("button", { type: "button", class: "src-btn bf-add", "data-bios-add": "", text: "Add BIOS Files…" }) : ""), ...cols.slice(1).map(([k]) => h("span", { class: k === "there" ? "gt-there" : "gt-num" }))); e.style.setProperty("--sys", r.sys || "var(--text-dim)"); return e; })
 				: [h("p", { class: "gt-empty", text: art ? "No box art for the games selected." : "No BIOS files or saves here." })]));
 			// (the same list opened, closed or added to: rows glide to their places, new ones fade in)
 			if (said && said.startsWith(duo.tab) && was.size && !still1()) for (const e of body.children) { const y = was.get(e.dataset.duoRow); if (y == null) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); else if (y !== e.offsetTop) e.animate([{ transform: "translateY(" + (y - e.offsetTop) + "px)" }, { transform: "none" }], { duration: 380, easing: SPRING }); }
 		}
 		rows.forEach((r, i) => {
-			const e = body.children[i], c = e.querySelectorAll(".gt-num");
-			const box = e.querySelector("input"); if (box) box.checked = r.on; e.classList.toggle("z-off", r.on === false);
-			if (r.file) { put(e.querySelector(".bf-note"), r.note || ""); if (r.amount != null) return put(e.querySelector(".gt-count"), r.say), put(c[0], r.amount); }
+			const e = body.children[i], c = e.querySelectorAll(".gt-num, .gt-there");
+			const box = e.querySelector("input"); if (box) box.checked = r.on; e.classList.toggle("z-off", r.on === false); e.classList.toggle("mig-have", !!r.have);
+			if (r.file) { put(e.querySelector(".bf-note"), r.note || ""); if (r.amount != null && M.install) return put(e.querySelector(".gt-count"), r.say), put(c[0], r.amount); }
 			if (r.id === "bios") { e.classList.toggle("open", duo.bios !== false); const x = e.querySelector("[data-bios-open]"); x.hidden = !r.files; x.setAttribute("aria-expanded", String(duo.bios !== false)); put(e.querySelector(".bf-lost"), r.miss ? "⚠ " + r.miss + " missing" : ""); }
 			put(e.querySelector(".gt-count"), r.say || "");
-			cols.slice(1).forEach(([k], j) => put(c[j], about(r[k], r[k + "0"])));
+			cols.slice(1).forEach(([k], j) => put(c[j], k === "there" ? r.there : !M.install && !r[k + "0"] ? "" : about(r[k], r[k + "0"])));
 		});
 	}
 	function mineTurn(ids, on) {
 		const g = state.games;
 		if (duo.tab === "other" && ids.length === 1 && /^b[mfr]:|^br$/.test(ids[0])) return biosTurn(ids[0], on);
 		if (duo.tab === "other") { for (const k of ids) if ((M.on[k] !== false) !== on) turn(k); return render(); }
-		const all = mineRows().map((r) => r.id);
+		const all = mineRows().filter((r) => r.on !== null).map((r) => r.id);
 		// (box art off as a whole, on Migration Settings: on again for these alone)
 		if (M.on.art === false) { if (!on) return render(); for (const t of all) g.artOff.add(t); turn("art"); }
 		for (const t of ids) if (on) g.artOff.delete(t); else g.artOff.add(t);
@@ -2680,7 +2729,9 @@
 	document.addEventListener("click", (e) => {
 		const t = e.target;
 		if (!t.closest) return;
-		if (t.closest("#next") && M.picked && M.pick && state.step === M.pick) { e.stopPropagation(); sfx("next"); popClose(); go("imp-sum"); M.pick = false; return render(); }
+		if (t.closest("#back") && M.picked && M.pick && state.step === M.pick) { e.stopPropagation(); sfx("back"); popClose(); go("imp-sum"); M.pick = false; return render(); }
+		// (on from a list: as from Migration Settings, whose page it is part of)
+		if (t.closest("#next") && M.picked && M.pick && state.step === M.pick) { e.stopPropagation(); if ($("next").disabled) return; popClose(); M.pick = false; state.step = "imp-sum"; render(); if ($("next").disabled) return; }
 		const pk = t.closest("[data-one-pick]");
 		if (pk) { e.stopPropagation(); sfx("next"); openFiles(); duo.tab = "games"; return; }
 		if (t.closest("[data-one-comp]")) { e.stopPropagation(); return slTurn(); }
