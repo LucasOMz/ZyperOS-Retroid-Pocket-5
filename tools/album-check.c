@@ -692,6 +692,55 @@ static bool cell_is(const alb_layout *l, int i, int x, int y, int w, int h, int 
 	return c->x == x && c->y == y && c->w == w && c->h == h && c->row == row && c->col == col;
 }
 
+/* The tabs' row against the top bar's room: whatever the names' widths, the
+ * canvas and the marks, nothing reaches the clock or the marks, and nothing
+ * stands on another */
+static void tabs_room(void)
+{
+	static const int W[][3] = { { 118, 112, 104 }, { 158, 100, 104 }, { 178, 128, 104 }, { 226, 170, 104 } };
+	static const int CANVAS[] = { 1024, 1056, 1280, 1368, 1624 };
+	alb_tabs_row t;
+	bool in = true, apart = true, stays = true, whole = true;
+	int kinds = 0;
+
+	for (size_t c = 0; c < sizeof CANVAS / sizeof CANVAS[0]; c++)
+	for (size_t k = 0; k < sizeof W / sizeof W[0]; k++)
+	for (int marks = 0; marks <= CANVAS[c] - 260; marks += 7)
+	for (int n = 2; n <= 3; n++)
+	for (int open = 0; open < n; open++) {
+		const int x0 = 190, x1 = CANVAS[c] - 64 - marks - 24;
+		int small[3], end;
+
+		if (x1 < x0) continue;
+		for (int i = 0; i < 3; i++) small[i] = W[k][i] * 28 / 34;
+		alb_tabs_fit(W[k], small, n, open, 46, 46, x0, x1, CANVAS[c], &t);
+		kinds |= t.n == 1 ? 4 : t.small ? 2 : 1;
+		/* With room for the open name at all, all of it is in the room */
+		if (x1 - x0 >= 46 * 2 + 32 && (t.prev < x0 || t.next + 46 > x1)) in = false;
+		if (open < t.first || open >= t.first + t.n) stays = false;
+		end = t.prev + 46;
+		for (int i = t.first; i < t.first + t.n; i++) {
+			const int w = i == open ? t.w : (t.small ? small : W[k])[i];
+
+			if (t.x[i] < end + 16) apart = false;
+			end = t.x[i] + w;
+		}
+		if (t.next < end + 16) apart = false;
+		/* Every tab stays wherever the closest of the three rows fits */
+		if (t.n < n && small[0] + small[1] + (n > 2 ? small[2] : 0) + 92 + 16 * (n + 1) <= x1 - x0) whole = false;
+	}
+	ck(in, "Album's tabs reach neither the clock nor the marks");
+	ck(apart, "none of them stands on another");
+	ck(stays, "the open one is always there");
+	ck(whole, "a tab leaves the row only when the smaller face has no room for it");
+	ck(kinds == 7, "the check saw the row at its size, in the smaller face and with one tab alone");
+	/* Few marks: in the middle, as ever */
+	alb_tabs_fit(W[0], W[0], 3, 2, 46, 46, 190, 800, 1024, &t);
+	ck(!t.small && t.n == 3 && t.prev == (1024 - (118 + 112 + 104 + 92 + 120)) / 2, "with room they stand in the middle");
+	ck(alb_line_x(300, 190, 800, 1024) == 362 && alb_line_x(500, 190, 700, 1024) == 200 && alb_line_x(700, 190, 700, 1024) == 190,
+	   "an album's name in the middle, or as near to it as the room lets it");
+}
+
 static void grid(void)
 {
 	static const long KEYS[] = { 1, 1, 1, 1, 1, 1, 2 };
@@ -995,6 +1044,7 @@ int main(void)
 	counted();
 	favorites_and_deleted();
 	grid();
+	tabs_room();
 	recordings();
 	many();
 	printf("album: %d checks, %d failed\n", checks, failures);

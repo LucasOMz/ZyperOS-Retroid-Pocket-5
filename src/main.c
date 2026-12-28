@@ -5182,6 +5182,12 @@ int header_half(void)
 	return topbar_half(&g_topbar);
 }
 
+/* topbar_room, the same: Album's tabs and an open album's name */
+void header_room(int *x0, int *x1)
+{
+	topbar_room(&g_topbar, x0, x1);
+}
+
 
 /* Auto's clock, asked by a screen's own loop once a pass: true when the theme
  * changed, and then theme_changed has been told. Every loop that stays on

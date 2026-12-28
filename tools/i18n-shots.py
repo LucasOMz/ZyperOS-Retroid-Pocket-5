@@ -2100,6 +2100,13 @@ for _name, _arg, _album in (("tab", "tab-all", "immich"), ("sheet-waits", "tab-l
                             ("video", "tab-all", "viewer-video"), ("video-wait", "tab-all", "viewer-video-wait"), ("video-waits-away", "tab-all", "viewer-video-waits-away")):
     EXTRA.setdefault("immich-" + _name, ("demo", "PS1", ["--immich", _arg, "--album", _album]))
     SHOT_TEXT["immich-" + _name] = _IMM
+# ...its tabs and an open album's name with many icons in the top bar, whose row
+# is theirs too: none on another (src/albumgrid.h, alb_tabs_fit)
+for _name, _arg, _album, _st in (("tab-time", "tab-all", "immich", "wifi=3 bt batt=82 eta=135 icon=both"),
+                                 ("tab-marks", "tab-all", "immich", "wifi=3 bt batt=82 eta=595 icon=both xfer=on phones=on"),
+                                 ("album-time", "tab-album", "open-one", "wifi=3 bt batt=82 eta=135 icon=both")):
+    EXTRA.setdefault("immich-" + _name, ("demo", "PS1", ["--immich", _arg, "--album", _album, "--status", "10:08 24h " + _st]))
+    SHOT_TEXT["immich-" + _name] = _IMM
 
 # Its viewer (src/album_view.h): a screenshot on the whole screen with its
 # card and its band, with them away, a file of the player's own fitted, a

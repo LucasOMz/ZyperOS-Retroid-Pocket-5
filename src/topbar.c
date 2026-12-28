@@ -333,6 +333,15 @@ int topbar_clock(SDL_Renderer *r, const char *clock, int theme, float k)
 	                       ui_fade(ui_col(theme_at(theme)->text, 255), k));
 }
 
+void topbar_room(const topbar_drawn *d, int *x0, int *x1)
+{
+	const int gap = DS_GRID * 3;
+
+	*x0 = d->clock.w ? d->clock.x + d->clock.w + gap : TOPBAR_CLOCK_X;
+	*x1 = d->marks.w ? d->marks.x - gap : TOPBAR_RIGHT;
+	if (*x1 < *x0) *x1 = *x0;
+}
+
 int topbar_half(const topbar_drawn *d)
 {
 	const int mid = canvas_w / 2;

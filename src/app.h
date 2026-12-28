@@ -650,6 +650,7 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving);
 unsigned draw_topbar_as(SDL_Renderer *r, int theme, SDL_Color soft, bool moving, int batt_mode,
                         topbar_drawn *out);
 int  header_half(void);
+void header_room(int *x0, int *x1);   /* topbar_room, as the bar was drawn last */
 unsigned title_phase(app *a);
 void snap_ask(const char *req, bool hold);
 extern int g_snap_force_vol;

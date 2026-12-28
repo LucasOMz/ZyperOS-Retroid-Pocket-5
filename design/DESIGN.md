@@ -12875,7 +12875,13 @@ the grid's window under it; then the line about the focused picture and the
 keys. Two tabs, **Library** and **Albums**, L1 and R1 turning them round,
 each keeping its place. A third, **Immich**, comes with the player's own photo
 server, once one is connected, and not before *(my pick: the tab after the
-connection)*; "Immich", below.
+connection)*; "Immich", below. The row is the top bar's, so the tabs have
+the room its clock and its marks leave (`topbar_room`), 24 clear of each: in
+the middle of the screen, or as near to it as that room lets them. Where they
+are too wide for it they close up from 30 apart to 16, then go from 34 to 28,
+and last the open tab stands alone between L1 and R1 (`alb_tabs_fit`). An open
+album's name has the same room, and slides where it is longer *(2026-12-28:
+with the time left on, the icons stood on "Immich" on a 4:3 screen)*.
 
 - **Library**: every picture, the newest first, **five a row** as it ships on a 1024
   canvas (`album-tile` 174, `album-gap` 6; a wider canvas has as many of
