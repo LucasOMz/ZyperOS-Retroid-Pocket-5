@@ -241,6 +241,13 @@ if [ -n "$runs" ]; then
 			case $1 in T | t) ;; *) running=$((running + 1)) ;; esac
 		done
 	}
+	crowd() {
+		# members, of a crowd that runs: each of those a look has listed
+		# may have handed its place on before it is read, so one look can
+		# miss nearly all. Any look that finds two has shown them.
+		n=0
+		while [ $n -lt 20 ]; do members; [ "$count" -ge 2 ] && return; sleep 0.1; n=$((n + 1)); done
+	}
 	$AS rm -f "$T/data/storm" "$T/data/pid"
 	$AS setsid "$Z" --folder "$T/Music" Music --app "$T/app" --data "$T/data" -- \
 		/app/zyrun-probe "$T/outside" nonet storm > "$T/storm.out" 2>&1 &
@@ -251,15 +258,26 @@ if [ -n "$runs" ]; then
 	if [ -e "$T/data/storm" ] && [ -n "$pg" ]; then
 		# Time for the crowd to turn over, then the stop
 		sleep 0.5
-		members
+		crowd
 		was=$count
 		$AS kill -STOP -"$pg"
-		i=0
-		while [ $i -lt 30 ]; do members; [ "$running" = 0 ] && break; sleep 0.1; i=$((i + 1)); done
-		first=$count
-		[ "$was" -ge 2 ] && [ "$running" = 0 ] && [ "$first" -ge 2 ] &&
+		# A fork under way when the stop comes ends after it, its child
+		# stopped too. A look that lists /proc before that child is there
+		# can read its parent after, stopped: none runs, and the number is
+		# short. A look that begins after such a one has all of them, so
+		# the number counts when two looks, one after the other, agree.
+		i=0 first=
+		while [ $i -lt 30 ]; do
+			members
+			[ "$running" = 0 ] && [ "$count" = "$first" ] && break
+			first=
+			[ "$running" = 0 ] && first=$count
+			sleep 0.1
+			i=$((i + 1))
+		done
+		[ "$was" -ge 2 ] && [ $i -lt 30 ] && [ "$first" -ge 2 ] &&
 			ok "one SIGSTOP to its group: every one of its $first processes is stopped, the ones a fork was making too" ||
-			bad "a stop to the group left $running of $count processes running (there were $was)"
+			bad "a stop to the group left $running of $count processes running, or their number still moves (there were $was)"
 		sleep 1
 		members
 		[ "$running" = 0 ] && [ "$count" = "$first" ] &&
@@ -269,12 +287,18 @@ if [ -n "$runs" ]; then
 		$AS kill -TERM -"$pg"
 		$AS kill -CONT -"$pg"
 		sleep 2
-		members
+		crowd
 		[ "$count" -ge 2 ] && ok "it takes no TERM: $count of its processes are there 2 s later" ||
 			bad "the crowd that takes no TERM was gone before the kill ($count left): nothing shown"
 		$AS kill -KILL -"$pg"
 		i=0
-		while [ $i -lt 30 ]; do members; [ "$count" = 0 ] && break; sleep 0.1; i=$((i + 1)); done
+		while [ $i -lt 30 ]; do
+			members
+			# And none in the next look either
+			[ "$count" = 0 ] && { members; [ "$count" = 0 ] && break; }
+			sleep 0.1
+			i=$((i + 1))
+		done
 		[ "$count" = 0 ] && ok "one KILL to its group ends all of it, the processes a fork was making too: Quit ends such an app in its 2 s and $((i * 100)) ms" ||
 			bad "a KILL to the group left $count processes"
 	else
