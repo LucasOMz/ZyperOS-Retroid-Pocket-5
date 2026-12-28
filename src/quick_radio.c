@@ -64,11 +64,23 @@ static bool radio_here(void)
 	return here;
 }
 
-/* Not over a game: Player 2 and the Link Cable can have the radio there */
+/* SSH over USB first (dev_usb_keeps_wifi_off), read with the radio */
+static bool ssh_first(void)
+{
+	static unsigned at;
+	static bool first;
+
+	if (due(&at, 1000)) first = dev_usb_keeps_wifi_off();
+	return first;
+}
+
+/* Not over a game: Player 2 and the Link Cable can have the radio there.
+ * With no radio seen since SSH over USB has the port an adapter would be in,
+ * the tile is there to say so, as MENU's row does (dev_usb_keeps_wifi_off) */
 static bool wifi_has(app *a, quick_where where)
 {
 	(void)a;
-	return where == QUICK_AT_HOME && radio_here();
+	return where == QUICK_AT_HOME && (radio_here() || ssh_first());
 }
 
 static struct {
@@ -106,8 +118,13 @@ static void wifi_tile_state(app *a, quick_where where, quick_state *out)
 	int dbm;
 
 	(void)a; (void)where;
-	wifi_read();
 	out->mark_step = 3;
+	if (ssh_first()) {
+		out->phase = QUICK_OFF;
+		out->line = T(S_SYSMENU_WIFI_SSH_USB_FIRST);
+		return;
+	}
+	wifi_read();
 	if (g_wifi.failed) {
 		out->phase = QUICK_FAILED;
 		out->line = T(S_QUICKRADIO_COULD_NOT_START);
@@ -137,6 +154,14 @@ static void wifi_tile_state(app *a, quick_where where, quick_state *out)
 	}
 }
 
+/* MENU's words for SSH over USB are longer than a tile's: they have a wide
+ * place while they are said, and slide there under the cursor */
+static int wifi_slides(app *a)
+{
+	(void)a;
+	return ssh_first() ? quick_word_w(T(S_SYSMENU_WIFI_SSH_USB_FIRST)) : 0;
+}
+
 /* The question when Wi-Fi off would end something, or CQ_COUNT */
 static cq_id wifi_used(void)
 {
@@ -156,11 +181,19 @@ static quick_result wifi_switch(bool on)
 	return QUICK_DONE;
 }
 
+/* The Wi-Fi page, or the switch to turn off first, as MENU's row */
+static void wifi_details(app *a, quick_where where)
+{
+	(void)where;
+	if (ssh_first()) dev_screen_at(a, DEV_ROW_USB);
+	else wifi_screen(a);
+}
+
 static quick_result wifi_press(app *a, quick_where where)
 {
 	(void)where;
-	if (!plat_tile_switches_wifi()) {
-		wifi_screen(a);
+	if (ssh_first() || !plat_tile_switches_wifi()) {
+		wifi_details(a, where);
 		return QUICK_PAGE;
 	}
 	/* File Transfer's hotspot has the radio */
@@ -193,17 +226,12 @@ static quick_result wifi_confirmed(app *a, quick_where where)
 	return wifi_switch(false);
 }
 
-static void wifi_details(app *a, quick_where where)
-{
-	(void)where;
-	wifi_screen(a);
-}
-
 const quick_tile quick_tile_wifi = {
 	.id = QUICK_WIFI, .kind = QUICK_KIND_SWITCH, .name = S_MENU_WIFI, .mark = "wifi",
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_QUICKRADIO_NOT_CONNECTED, S_SYSMENU_WIFI_CONNECTING,
 	                          S_QUICKRADIO_TURNING_ON, S_QUICKRADIO_TURNING_OFF, S_QUICKRADIO_COULD_NOT_START,
 	                          S_COUNT },
+	.slides_w = wifi_slides,
 	.has = wifi_has, .state = wifi_tile_state, .press = wifi_press, .ask = wifi_ask,
 	.confirmed = wifi_confirmed, .details = wifi_details,
 };
