@@ -12,7 +12,9 @@ for n in bluetooth bluealsa; do
 	rm -rf "$T/var/lib/$n"
 	ln -s state/$n "$T/var/lib/$n"
 done
-rm -f "$T"/etc/init.d/S*bluetoothd "$T"/etc/init.d/S*bluealsa* "$T"/etc/init.d/S*bluez*
+# And the system log, which BusyBox would start with the system, writing it
+# to a file in memory
+rm -f "$T"/etc/init.d/S*syslogd "$T"/etc/init.d/S*bluetoothd "$T"/etc/init.d/S*bluealsa* "$T"/etc/init.d/S*bluez*
 for f in etc/init.d/bluetooth usr/libexec/bluetooth/bluetoothd usr/bin/bluetoothctl usr/bin/bluealsa \
 	usr/bin/bluealsa-aplay usr/bin/hciconfig usr/bin/hcitool usr/bin/dbus-daemon \
 	usr/lib/alsa-lib/libasound_module_pcm_bluealsa.so usr/lib/rp5/hci_uart.ko usr/lib/rp5/btqca.ko \
