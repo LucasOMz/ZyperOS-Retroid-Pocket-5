@@ -165,8 +165,9 @@ static struct {
 	const char *title;
 	char        first[128], second[128], pin[16];
 	const char *note;      /* the port's line about the cable, or NULL */
-	char        url[160];  /* over Wi-Fi: the address as a code to scan, "" while there is none */
-	bool        page;      /* over Wi-Fi: the page with that code (net_page) */
+	char        url[160];  /* the address as a code to scan on that page, "" while there is none */
+	bool        page;      /* over Wi-Fi and a phone's tethering: the page with that code (net_page) */
+	bool        phone;     /* ...over the phone's */
 } g_way;
 
 #define XS_WAY_H     352         /* the header's room, its gap under it included */
@@ -213,7 +214,8 @@ void xs_way_set(bool cable, bool phone, const char *name, const char *addr, cons
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
-	g_way.page = !cable && !phone;
+	g_way.page = !cable;
+	g_way.phone = phone;
 	snprintf(g_way.url, sizeof g_way.url, "http://%s/", addr);
 	if (cable && name && name[0]) {
 		snprintf(g_way.first, sizeof g_way.first, "http://%s", name);
@@ -267,10 +269,10 @@ bool xs_way_hint(int h)
 	return h != LH_NONE && h != LH_NO_BROWSER;
 }
 
-/* The way in over Wi-Fi as the page with a code to scan (hot_panel): the code
- * opens the address, which stands beside it with the other way there under
- * it, then the PIN, and what to do. With the Wi-Fi gone the tile is empty and
- * the line under the title says it (`first`). */
+/* The way in over Wi-Fi, or a phone's tethering, as the page with a code to
+ * scan (hot_panel): the code opens the address, which stands beside it with
+ * the other way there under it, then the PIN, and what to do. With the network
+ * gone the tile is empty and the line under the title says it (`first`). */
 static void net_page(app *a, const menu_row *rows, int n)
 {
 	const bool here = g_way.url[0] != '\0';
@@ -279,7 +281,7 @@ static void net_page(app *a, const menu_row *rows, int n)
 		{ T(S_XFER_STEP_ADDRESS), here ? g_way.first : "", false },
 		{ "", g_way.second, false },
 		{ "PIN", g_way.pin, false },
-		{ T(here ? S_MESH_STEP_SCAN : S_PANEL_NEEDS_WIFI), "", false },
+		{ g_way.phone ? T(S_MESH_STEP_PHONE) : T(here ? S_MESH_STEP_SCAN : S_PANEL_NEEDS_WIFI), "", false },
 		rows[n - 1],
 	};
 
@@ -517,7 +519,7 @@ int xs_step_rows(app *a, menu_row *out, char lines[3][LB_LINE], char *hint, size
  * copy kept as it leaves (snap_record) draws it whole: the code's text and the
  * line under the title, which waits while the row is live; the network and
  * its password, or under no name the address and the other way there; the
- * PIN; what is happening, or with no value what to do; the keys. */
+ * PIN; what to do, or nothing; the keys. */
 void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
                mm_pose pose)
 {
@@ -533,29 +535,27 @@ void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
 	p.part[p.n++] = (codepage_part){ net ? CODEPAGE_ADDRESS : CODEPAGE_NAME, rows[1].label, rows[1].value, net ? rows[2].value : NULL };
 	if (!net) p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, rows[2].label, rows[2].value, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[3].label, rows[3].value, NULL };
-	p.part[p.n++] = rows[4].value && *rows[4].value ? (codepage_part){ CODEPAGE_ROW, rows[4].label, rows[4].value, NULL }
-	                                                : (codepage_part){ CODEPAGE_WORDS, NULL, rows[4].label, NULL };
+	if (rows[4].label && *rows[4].label) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[4].label, NULL };
 	if (posed) posed = panel_pass_begin(a);
 	codepage_draw(a, &p, anim_now());
 	if (posed) panel_pass_end(a, &screen, pose);
 }
 
-/* `joined` phones on the hotspot: the line under the title waits for one,
- * then says how many. The row says the news once there is some, a wrong
- * PIN's too, and until then the phones. */
+/* The hotspot's page, whose line under the title says all that happens: the
+ * news once there is some, a wrong PIN's too, and until then how many phones
+ * (`joined`) are on the hotspot, or that it starts or waits for one. */
 static void hot_rows(menu_row *rows, char *phones, size_t pn, const char *qr, const char *ssid, const char *pass,
                      bool starting, int joined, const char *pin, const char *now, const char *legend)
 {
 	const bool news = strcmp(now, T(S_XFER_WAITING)) != 0;
 
 	if (joined > 0) snprintf(phones, pn, TN(S_HOTPANEL_JOINED, joined), joined);
-	else snprintf(phones, pn, "%s", T(starting ? S_HOTPANEL_STARTING : S_XFER_WAITING));
-	rows[0] = (menu_row){ qr,                    joined > 0 ? phones : T(S_MESH_WAITING), joined <= 0 };
+	else snprintf(phones, pn, "%s", T(starting ? S_HOTPANEL_STARTING : S_MESH_WAITING));
+	rows[0] = (menu_row){ qr,                    news ? now : phones, !news && joined <= 0 };
 	rows[1] = (menu_row){ T(S_HOTPANEL_NETWORK), ssid,               false };
 	rows[2] = (menu_row){ T(S_PANEL_PASSWORD),   pass,               false };
 	rows[3] = (menu_row){ "PIN",                 pin,                false };
-	rows[4] = news ? (menu_row){ T(S_XFER_NOW),        now,    false }
-	               : (menu_row){ T(S_HOTPANEL_PHONES), phones, false };
+	rows[4] = (menu_row){ "",                    "",                 false };
 	rows[5] = MENU_NOTE(legend);
 }
 
@@ -563,7 +563,7 @@ static void hot_show(app *a, const char *name, const char *pin, bool starting,
                      const char *now, const char *legend)
 {
 	menu_row rows[HOT_ROWS];
-	char phones[32];
+	char phones[96];
 
 	hot_rows(rows, phones, sizeof phones, hotspot_qr_text(), hotspot_ssid(), hotspot_password(), starting,
 	         hotspot_phones(), pin, now, legend);
@@ -575,7 +575,7 @@ static void hot_show(app *a, const char *name, const char *pin, bool starting,
  * phones on it, and the news, NULL for none */
 void hot_preview(app *a, const char *ssid, const char *pass, int joined, const char *now)
 {
-	char qr[160], phones[32];
+	char qr[160], phones[96];
 	menu_row rows[HOT_ROWS];
 
 	captive_wifi_qr(qr, sizeof qr, ssid, pass);

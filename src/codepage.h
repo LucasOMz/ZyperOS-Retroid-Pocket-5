@@ -36,35 +36,22 @@ typedef struct {
 /* The whole page, ground and all, at rest; `now` is its clock */
 void codepage_draw(app *a, const codepage *p, unsigned now);
 
-/* ---- the pages of a code and three steps, and their flow's others ---- */
+/* A flow's other pages, those with no code: the same top, so Zyper stands at
+ * one height through all of them, and the frame of what stands under it, one
+ * edge for the whole page. With no `sub` the title is on two lines where it
+ * is wider than the page, and so is a `sub` that is. */
+ds_page_frame codepage_page(app *a, const char *title, const char *sub, codepage_state st, unsigned now);
+/* ...in two, for a page whose title comes last: its ground and frame, and
+ * Zyper with the title and its line */
+ds_page_frame codepage_ground(app *a);
+void codepage_head(app *a, const char *title, const char *sub, codepage_state st, unsigned now);
 
-/* The page's top (page_top), and its frame with one edge for the whole page:
- * what stands under Zyper begins where he does, and ends as far from the right */
-ds_page_frame codepage_top(app *a, float smile);
-
-/* The heading and its line, which waits with the dots or does not */
-void codepage_head(SDL_Renderer *r, const ds_page_frame *pf, const char *title, const char *sub, codepage_state st,
-                   unsigned now);
-
-/* The code's tile at the page's left, from the body's top; its side. `url` ""
- * before there is a code: its tile, as large as most of them. `open` for a code
- * that is anybody's; any
- * other is hidden from a recording and from who watches. */
-int codepage_code(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open);
-/* Where what stands beside a tile of `side` begins */
-int codepage_beside(const ds_page_frame *pf, int side);
+/* ---- its parts, for a panel that has a code in it ---- */
 
 /* A PIN, a key a digit, from (x, y): **raised** in an **edge** frame, the digit
  * in **title** **text**, as the browser's four boxes take it (its size, and
  * the places of the page: src/hotfit.h) */
 void codepage_pin(SDL_Renderer *r, int x, int y, const char *pin);
 int codepage_pin_w(const char *pin);
-
-/* The page "What You Need" (DESIGN.md 11.98), for whatever needs something of
- * the player's own first: a code at the left and three steps beside it, and
- * where the line under the code goes; and that line, `warn` in the warning's
- * color */
-int  need_steps_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open, char text[3][160]);
-void need_line_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *line, int cy, bool warn);
 
 #endif

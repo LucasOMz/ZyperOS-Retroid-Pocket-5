@@ -26,6 +26,7 @@
 #define HOT_TITLE_Y  (10 * DS_GRID + DS_GRID / 2)
 #define HOT_SUB_Y    (19 * DS_GRID)
 #define HOT_CODE_Y   (26 * DS_GRID)
+#define HOT_BODY_Y   (29 * DS_GRID)      /* a page's of the same flow with no code (codepage_page) */
 /* From the tile's foot to the keys' middle, at least */
 #define HOT_FOOT     (8 * DS_GRID + DS_GRID / 2)
 #define HOT_QUIET    4                   /* modules of light round a code, as the standard asks */
@@ -68,28 +69,12 @@ static inline int hotfit_module(int canvas_w, int foot_y, int modules)
 	return hotfit_tile(canvas_w, foot_y) / (modules + 2 * HOT_QUIET);
 }
 
-/* ---- the pages of a code and three steps (need_steps_draw) ---- */
-
-/* Its left edge, Zyper's own, and as far from the right */
-#define CODEPAGE_EDGE (DS_PAGE_ZYPER_X - DS_PAGE_ZYPER_H / 2)
-/* The code's tile: as many whole units a module as 360 has room for */
-#define CODEPAGE_SIDE 360
-#define CODEPAGE_GAP  (5 * DS_GRID)
-static inline int hotfit_code_side(int modules)
-{
-	const int across = modules + 2 * HOT_QUIET;
-
-	return across * (CODEPAGE_SIDE / across);
-}
-/* The room beside it on a canvas `canvas_w` wide */
-static inline int hotfit_beside(int canvas_w, int modules)
-{
-	return canvas_w - 2 * CODEPAGE_EDGE - hotfit_code_side(modules) - CODEPAGE_GAP;
-}
-/* A PIN's key, one a digit, and the gap between two */
+/* A PIN's key where it stands alone (the cable's way in), one a digit, and the
+ * gap between two */
 #define CODEPAGE_KEY_W   (10 * DS_GRID)
 #define CODEPAGE_KEY_H   (12 * DS_GRID)
 #define CODEPAGE_KEY_GAP (2 * DS_GRID)
+
 /* How wide `s` is with its digits tabular, in **menu** or, `small`, in **meta** */
 typedef int (*hotfit_width)(void *ctx, bool small, const char *s);
 

@@ -335,8 +335,13 @@ void screenshare_panel(app *a, const char *heading, const menu_row *rows, int n,
 		return;
 	}
 	/* Zyper is glad, but not of a TV that does not answer */
-	f = (look & SHAREPANEL_CODE ? codepage_top : page_top)(a, look & SHAREPANEL_GONE ? 0.0f : 1.0f);
-	head_draw(a->r, &f, heading, rows[AT_SUB].label, rows[AT_SUB].value, look, now);
+	if (look & SHAREPANEL_CODE) {
+		/* where the code was: Zyper and the title stay as they are */
+		f = codepage_page(a, heading, rows[AT_SUB].label, look & SHAREPANEL_WARN ? CODEPAGE_WARN : CODEPAGE_STILL, now);
+	} else {
+		f = page_top(a, look & SHAREPANEL_GONE ? 0.0f : 1.0f);
+		head_draw(a->r, &f, heading, rows[AT_SUB].label, rows[AT_SUB].value, look, now);
+	}
 	if (look & (SHAREPANEL_TV | SHAREPANEL_CODE))
 		tv_draw(a->r, &f, rows + AT_ROWS, n - AT_ROWS, sel, rows[AT_NOTE].label, look, now);
 	else

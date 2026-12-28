@@ -1,6 +1,6 @@
 # Wi-Fi File Transfer as the handheld's own network (src/xfer_screen.c on
 # src/codepage.c's page, DESIGN.md 11.16): a QR code a phone joins by, the
-# network, its password and the PIN beside it, and the phones under them.
+# network, its password and the PIN beside it, and how many phones joined over it.
 
 [hotpanel.network]
 note = Beside the QR code, above the network's name.
@@ -16,22 +16,8 @@ vi = Mạng
 ko = 네트워크
 ru = Сеть
 
-[hotpanel.phones]
-note = Under the code: a row label; its value is how many phones joined the network.
-en = Phones
-zh-Hans = 手机
-es = Celulares
-pt-BR = Celulares
-fr = Téléphones
-de = Handys
-ja = スマホ
-it = Telefoni
-vi = Điện thoại
-ko = 휴대폰
-ru = Телефоны
-
 [hotpanel.starting]
-note = The Phones row's value while the network starts. A value, begun with a capital.
+note = The line under the title while the network starts, three dots drawn after it. Begun with a capital.
 en = Starting
 zh-Hans = 正在启动
 es = Iniciando
@@ -45,7 +31,7 @@ ko = 시작 중
 ru = Запуск
 
 [hotpanel.joined]
-note = The Phones row's value: how many phones joined the handheld's network.
+note = The line under the title: how many phones joined the handheld's network.
 en.one = %d joined
 en.other = %d joined
 zh-Hans = 已加入 %d 部

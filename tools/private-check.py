@@ -435,8 +435,10 @@ FETCHES = {
 OPEN = {
     "hotpanel.c:hotpanel_code_in": "the marked one, over it",
     "about_screen.c:support_header": "the Discord's and the tip's pages",
-    "codepage.c:codepage_code": "the guide's page, where its caller says so",
-    "codepage.c:codepage_draw": "marked by itself but for Share Screen's, which has marks of its own (sharepanel.c:code_draw)",
+    "codepage.c:codepage_draw": "marked by itself but for a page that says it is open, each of them here",
+    "sharepanel.c:code_draw": "Share Screen's, which has marks of its own",
+    "mesh_screen.c:need_draw": "the guide's page",
+    "immich_screen.c:need_draw": "the guide's page",
     "reportpanel.c:reportpanel_draw": "a report's link before the logs' ticket is in it",
 }
 # A present: plat_present's own, after plat_overlay_present, and these
@@ -541,6 +543,8 @@ def look(src, cut=None):
                 bad.append(f"src/{f}:{line}: {fn} makes a QR code past src/hotpanel.c")
             if re.search(r"\bhotpanel_code_(?:in|fill)_open\(", body) and key not in OPEN:
                 bad.append(f"src/{f}:{line}: {fn} draws a code as anybody's and is not in OPEN")
+            if re.search(r"\bcodepage p\b", body) and re.search(r"\.open = ", body) and key not in OPEN:
+                bad.append(f"src/{f}:{line}: {fn} has a page whose code is anybody's and is not in OPEN")
             if "SDL_RenderPresent(" in body and key not in PRESENTS:
                 bad.append(f"src/{f}:{line}: {fn} puts a frame on the panel past plat_present")
     for key, what in KNOWN.items():

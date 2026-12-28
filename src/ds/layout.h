@@ -220,10 +220,10 @@
 #define DS_PUTDOWN_PIC_GAP      72
 #define DS_REC_KEY_GAP          10
 #define DS_ALBUM_CLOUD          30
-#define DS_IMMICH_LINES_Y       290
+#define DS_IMMICH_LINES_Y       266
 #define DS_IMMICH_LINE_H        76
 #define DS_IMMICH_LINE_MARK     44
-#define DS_IMMICH_TILES_Y       262
+#define DS_IMMICH_TILES_Y       238
 #define DS_IMMICH_TILE_H        270
 #define DS_IMMICH_TILE_GAP      20
 #define DS_IMMICH_ART_H         120

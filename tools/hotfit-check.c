@@ -260,7 +260,18 @@ static int pages(const face *f)
 		{ CODEPAGE_WORDS, NULL, T(S_PANEL_NEEDS_WIFI), NULL } }, 3);
 	smaller += column(f, "File Transfer's own network", (codepage_part[]){
 		{ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), "ZyperOS-7A2B", NULL }, { CODEPAGE_NAME, T(S_PANEL_PASSWORD), "q7mx-3kpa", NULL },
-		{ CODEPAGE_CELLS, "PIN", "4071", NULL }, { CODEPAGE_ROW, T(S_HOTPANEL_PHONES), T(S_XFER_WAITING), NULL } }, 4);
+		{ CODEPAGE_CELLS, "PIN", "4071", NULL } }, 3);
+	smaller += column(f, "File Transfer over a phone's tethering", (codepage_part[]){
+		{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), "192.168.142.137:8080", T(S_XFER_PHONE_WHERE) }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
+		{ CODEPAGE_WORDS, NULL, T(S_MESH_STEP_PHONE), NULL } }, 3);
+	for (size_t k = 0; k < 2; k++) {
+		snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
+		smaller += column(f, "What You Need", (codepage_part[]){
+			{ CODEPAGE_STEP, NULL, T(k ? S_IMMICH_NEED_SERVER : S_MESH_NEED_ACCOUNT), NULL },
+			{ CODEPAGE_STEP, NULL, T(k ? S_IMMICH_NEED_ACCOUNT : S_MESH_NEED_APP), NULL },
+			{ CODEPAGE_STEP, NULL, T(k ? S_IMMICH_NEED_THEN : S_MESH_NEED_THEN), NULL },
+			{ CODEPAGE_LINK, line, k ? "zyperos.com/immich" : "zyperos.com/private-network", NULL } }, 4);
+	}
 	for (size_t k = 0; k < 2; k++) {
 		snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
 		smaller += column(f, "Tailscale's sign-in", (codepage_part[]){
@@ -468,9 +479,9 @@ int main(void)
 		static const str_id SUB[] = { S_MESH_GETTING_CODE, S_MESH_WAITING };
 		static const str_id END[] = { S_MENU_NEEDS_WIFI, S_SCREENSHARE_WIFI_GONE, S_SCREENSHARE_NO_START,
 		                              S_SCREENSHARE_NEWS_NO_PICTURE, S_SCREENSHARE_NEWS_STOPPED };
-		/* The head's room: a page with the art's, and a code's, Zyper at most
-		 * 15 grid steps wide there; and with the three dots after its line */
-		const int head = CANVAS_W - CODEPAGE_EDGE - DS_PAGE_HEAD_X, code = CANVAS_W - 2 * HOT_LEFT - 18 * DS_GRID;
+		/* The head's room, Zyper at most 15 grid steps wide; and with the
+		 * three dots after its line */
+		const int code = CANVAS_W - 2 * HOT_LEFT - 18 * DS_GRID;
 		const int dots = 2 * DS_GRID + 3 * (3 * DS_GRID / 2) + 2 * DS_GRID;
 		type title = { f, DS_TYPE_TITLE, false }, key = { f, DS_TYPE_SUPPORT, false };
 		char who[96];
@@ -485,14 +496,18 @@ int main(void)
 			lines_of(f, who, code - dots, 1);
 		}
 		lines_of(f, T(S_XFER_WIFI_GONE), code, 1);
+		lines_of(f, T(S_XFER_CABLE_UNPLUGGED), code, 1);
+		/* as large as it fits, and whole in the smaller words */
+		check(words_wide((void *)f, true, T(S_MESH_NEED_PRICES)) <= code && words_wide((void *)f, true, T(S_IMMICH_NEED_LINE)) <= code,
+		      "%s: the line of What You Need is cut", LANGS[i]);
 		snprintf(who, sizeof who, T(S_MESH_TOKEN_REFUSED), "Nord");
 		lines_of(f, who, code, 1);
 		printf("  %-7s %d of a page's columns with smaller words\n", LANGS[i], pages(f));
-		/* An end's line, in the head of the pages with the art */
-		for (size_t k = 0; k < sizeof END / sizeof END[0]; k++) lines_of(f, T(END[k]), head, HOT_LINES);
+		/* An end's line, on the page with no code any more */
+		for (size_t k = 0; k < sizeof END / sizeof END[0]; k++) lines_of(f, T(END[k]), code, HOT_LINES);
 		/* The title, and the two keys at the foot: their words, and for each a glyph and
 		 * its gaps, an inset and a line of **meta** */
-		check(wide(&title, T(S_SCREENSHARE_ROW)) <= less(head) && wide(&title, T(S_SYSMENU_XFER_WIFI)) <= less(code), "%s: the title is wider than the page", LANGS[i]);
+		check(wide(&title, T(S_SCREENSHARE_ROW)) <= less(code) && wide(&title, T(S_SYSMENU_XFER_WIFI)) <= less(code), "%s: the title is wider than the page", LANGS[i]);
 		check(wide(&key, T(S_KEYHINT_CLOSE)) + wide(&key, T(S_SCREENSHARE_STOP)) + 2 * (DS_INSET + DS_LINE_META) <= CANVAS_W - 2 * DS_INSET,
 		      "%s: the keys are wider than the foot", LANGS[i]);
 		subs(f, ring_d);

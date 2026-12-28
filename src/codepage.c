@@ -15,11 +15,10 @@
 #include "private.h"
 #include "theme.h"
 #include "ui.h"
-#include "usbdrive_screen.h"   /* page_top, draw_background */
+#include "usbdrive_screen.h"   /* draw_background */
 #include "zyperdraw.h"
 
-#define STEP_DISC  (ui_font_line(UI_F_META) + DS_GRID)
-#define DOT        (3 * DS_GRID / 2)
+#define DOT (3 * DS_GRID / 2)
 
 /* What the page waits for: three dots going round (src/linkpanel.c's), or
  * one, still, for somebody who is there; from x, their middle at cy, none
@@ -151,42 +150,92 @@ static void column_draw(SDL_Renderer *r, const codepage *p, int x, int top, int 
 	}
 }
 
+/* `s` on up to two lines of `f`, the capitals of one line, or of the middle of
+ * two `step` apart, at `cy` */
+static void head_lines(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int cy, int step, int room, SDL_Color c)
+{
+	char lines[2][LB_LINE];
+	const int n = ui_balance_lines(f, s, room, 2, lines);
+
+	if (n > 1) ui_fit_drawn(private_plain(s));
+	for (int i = 0; i < n; i++) ui_text(r, f, lines[i], x, ui_cap_y(f, cy + (2 * i - (n - 1)) * step / 2), -1, c);
+}
+
 /* Zyper, and beside him the title and its line: each smaller where it is
- * wider than the page, and cut only past that */
-static void head_draw(SDL_Renderer *r, const codepage *p, unsigned now)
+ * wider than the page. Past that the title is cut and the line, a file's news,
+ * slides; or with `tall`, no code under them, a title alone and the line go
+ * over two lines. */
+static void head_draw(SDL_Renderer *r, const char *title, const char *sub, codepage_state st, bool tall, unsigned now)
 {
 	TTF_Font *ft = ui_font(UI_F_TITLE), *fs = ui_font(UI_F_META);
 	const int x1 = ZYPEROS_SCREEN_W - HOT_LEFT;
-	const int dots = p->state == CODEPAGE_WAITS ? 3 * DOT + 2 * DS_GRID : p->state == CODEPAGE_HERE ? DOT : 0;
-	int x = HOT_LEFT, room;
+	const int dots = st == CODEPAGE_WAITS ? 3 * DOT + 2 * DS_GRID : st == CODEPAGE_HERE ? DOT : 0;
+	const SDL_Color c = st == CODEPAGE_WARN ? ui_col(theme()->warning, 255) : UI_TEXT_SOFT;
+	int x = HOT_LEFT, room, w;
 	char fit[192];
 
 	if (!look_zyper_off()) {
-		const float smile = p->state == CODEPAGE_WARN ? 0.0f : 1.0f;
+		const float smile = st == CODEPAGE_WARN ? 0.0f : 1.0f;
 		const int cx = HOT_LEFT + HOT_ZYPER_H / 2;
 		float sc = 1.0f, sy;
 		SDL_Rect q;
-		int cell, w = HOT_ZYPER_H, dx = 0;
+		int cell, zw = HOT_ZYPER_H, dx = 0;
 
 		/* his cells' left on the page's own, whatever a cell is there */
 		SDL_RenderGetScale(r, &sc, &sy);
 		if (sc > 0.0f && zyper_cells_box(r, (float)cx, HOT_ZYPER_Y, HOT_ZYPER_H, ZYPER_TILT_DEG, smile, &q, &cell)) {
-			w = (int)((float)q.w / sc + 0.5f);
+			zw = (int)((float)q.w / sc + 0.5f);
 			dx = HOT_LEFT - (int)((float)q.x / sc + 0.5f);
 		}
 		draw_zyper(r, (float)(cx + dx), HOT_ZYPER_Y, HOT_ZYPER_H, ZYPER_TILT_DEG, smile, 0.0f, 255);
-		x += w + 3 * DS_GRID;
+		x += zw + 3 * DS_GRID;
 	}
 	room = x1 - x;
-	if (ui_text_width(ft, p->title) > room) ft = ui_font(UI_F_LABEL);
-	ui_fit_text(ft, p->title, fit, sizeof fit, room);
+	if (tall && (!sub || !*sub)) {
+		head_lines(r, ft, title, x, HOT_ZYPER_Y, 2 * DS_PAGE_HEAD_STEP, room, UI_TEXT);
+		return;
+	}
+	if (ui_text_width(ft, title) > room) ft = ui_font(UI_F_LABEL);
+	ui_fit_text(ft, title, fit, sizeof fit, room);
 	ui_text(r, ft, fit, x, ui_cap_y(ft, HOT_TITLE_Y), -1, UI_TEXT);
-	if (!p->sub || !*p->sub) return;
+	if (!sub || !*sub) return;
 	room -= dots ? dots + 2 * DS_GRID : 0;
-	if (ui_text_width(fs, p->sub) > room) fs = words_font(true);
-	ui_fit_text(fs, p->sub, fit, sizeof fit, room);
-	ui_text(r, fs, fit, x, ui_cap_y(fs, HOT_SUB_Y), -1, p->state == CODEPAGE_WARN ? ui_col(theme()->warning, 255) : UI_TEXT_SOFT);
-	dots_draw(r, x + ui_text_width(fs, fit) + 2 * DS_GRID, HOT_SUB_Y, x1, p->state, now);
+	if (tall && ui_text_width(fs, sub) > room) {
+		head_lines(r, fs, sub, x, HOT_SUB_Y + DS_LINE_META / 2, DS_LINE_META, room, c);
+		return;
+	}
+	if (ui_text_width(fs, sub) > room) fs = words_font(true);
+	w = ui_text_width(fs, sub);
+	if (w <= room) ui_text(r, fs, sub, x, ui_cap_y(fs, HOT_SUB_Y), -1, c);
+	else ui_text_marquee(r, fs, sub, x, ui_cap_y(fs, HOT_SUB_Y), w = room, now, c);
+	dots_draw(r, x + w + 2 * DS_GRID, HOT_SUB_Y, x1, st, now);
+}
+
+ds_page_frame codepage_ground(app *a)
+{
+	ds_page_frame pf = ds_page_frame_of(!look_zyper_off());
+	const int more = pf.body.y - HOT_BODY_Y;
+
+	draw_background(a);
+	pf.x0 = pf.body.x = HOT_LEFT;
+	pf.x1 = ZYPEROS_SCREEN_W - HOT_LEFT;
+	pf.body.w = pf.x1 - pf.x0;
+	pf.body.y = pf.body_y = HOT_BODY_Y;
+	pf.body.h += more;
+	return pf;
+}
+
+void codepage_head(app *a, const char *title, const char *sub, codepage_state st, unsigned now)
+{
+	head_draw(a->r, title, sub, st, true, now);
+}
+
+ds_page_frame codepage_page(app *a, const char *title, const char *sub, codepage_state st, unsigned now)
+{
+	const ds_page_frame pf = codepage_ground(a);
+
+	codepage_head(a, title, sub, st, now);
+	return pf;
 }
 
 void codepage_draw(app *a, const codepage *p, unsigned now)
@@ -198,47 +247,14 @@ void codepage_draw(app *a, const codepage *p, unsigned now)
 	/* The whole page, before its code is there too */
 	if (!p->open) private_mark();
 	draw_background(a);
-	head_draw(r, p, now);
+	head_draw(r, p->title, p->sub, p->state, false, now);
 	if (p->qr && *p->qr) hotpanel_code_in_open(r, HOT_LEFT, top, side, hotfit_module(w, foot, hotpanel_code_modules(p->qr)), p->qr);
 	else hotpanel_code_none(r, HOT_LEFT, top, side);
 	column_draw(r, p, w - HOT_LEFT - room, top, room, side, now);
 	ds_panel_legend(r, p->legend, DS_INSET, w - DS_INSET, foot);
 }
 
-/* ---- the pages of a code and three steps ---------------------------------- */
-
-ds_page_frame codepage_top(app *a, float smile)
-{
-	ds_page_frame pf = page_top(a, smile);
-
-	pf.x0 = CODEPAGE_EDGE;
-	pf.x1 = ZYPEROS_SCREEN_W - CODEPAGE_EDGE;
-	pf.body.x = pf.x0;
-	pf.body.w = pf.x1 - pf.x0;
-	pf.body.y += 2 * DS_GRID;
-	pf.body.h -= 2 * DS_GRID;
-	return pf;
-}
-
-void codepage_head(SDL_Renderer *r, const ds_page_frame *pf, const char *title, const char *sub, codepage_state st,
-                   unsigned now)
-{
-	ds_page_head(r, pf, *sub ? DS_HEAD_SUB : DS_HEAD_BALANCED, title, sub, UI_GLYPH_COUNT, now);
-	dots_draw(r, pf->head_x + ui_text_width(ui_font(UI_F_META), sub) + 2 * DS_GRID, DS_PAGE_SUB_Y, pf->x1, st, now);
-}
-
-int codepage_code(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open)
-{
-	const int modules = hotpanel_code_modules(url[0] ? url : "https://login.tailscale.com/a/1a2b3c4d5e6f");
-	const int side = hotfit_code_side(modules), cell = side / (modules + 2 * HOT_QUIET), top = pf->body.y;
-
-	if (url[0] && open) hotpanel_code_in_open(r, pf->x0, top, 0, cell, url);
-	else if (url[0]) hotpanel_code(r, pf->x0, top, cell, url);
-	else hotpanel_code_none(r, pf->x0, top, (modules + 2 * HOT_QUIET) * cell);
-	return side;
-}
-
-int codepage_beside(const ds_page_frame *pf, int side) { return pf->x0 + side + CODEPAGE_GAP; }
+/* ---- the cable's PIN ------------------------------------------------------- */
 
 int codepage_pin_w(const char *pin)
 {
@@ -261,45 +277,4 @@ void codepage_pin(SDL_Renderer *r, int x, int y, const char *pin)
 		              DS_RADIUS_KEY - DS_FRAME, ui_col(t->raised, 255));
 		ui_text(r, f, d, k.x + k.w / 2, ui_cap_y(f, k.y + k.h / 2), 0, UI_TEXT);
 	}
-}
-
-/* A code at the left and three steps beside it; where the line under the code
- * goes. Before the code is there its tile is, as large as most of them. */
-int need_steps_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open, char text[3][160])
-{
-	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(DS_TYPE_SUPPORT, true);
-	const int side = codepage_code(r, pf, url, open), top = pf->body.y, line_h = STEP_DISC;
-	const int x = codepage_beside(pf, side), tx = x + STEP_DISC + 2 * DS_GRID;
-	char lines[3][2][LB_LINE], line[8];
-	int n[3], i, k, y, gap = side;
-
-	/* The steps from the code's top to its foot, the same air between each
-	 * two; a line is as tall as its number's disc, so the words' first line
-	 * is always level with the number */
-	for (i = 0; i < 3; i++) {
-		n[i] = ui_balance_lines(fm, text[i], pf->x1 - tx, 2, lines[i]);
-		if (n[i] < 1) n[i] = 1;
-		if (n[i] > 1) ui_fit_drawn(text[i]);
-		gap -= n[i] * line_h;
-	}
-	gap /= 2;
-	for (i = 0, y = top; i < 3; y += n[i] * line_h + gap, i++) {
-		snprintf(line, sizeof line, "%d", i + 1);
-		ui_round_rect(r, &(SDL_Rect){ x, y, STEP_DISC, STEP_DISC }, STEP_DISC / 2, ui_col(theme()->raised, 255));
-		if (fn) ui_text(r, fn, line, x + STEP_DISC / 2, ui_cap_y(fn, y + STEP_DISC / 2), 0, UI_TEXT);
-		for (k = 0; k < n[i]; k++)
-			ui_text(r, fm, lines[i][k], tx, ui_cap_y(fm, y + k * line_h + STEP_DISC / 2), -1, UI_TEXT_SOFT);
-	}
-	return top + side + 5 * DS_GRID;
-}
-
-/* The line under the code, from its left edge: smaller where it is wider than
- * the page, and none where it still is, one nobody would type */
-void need_line_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *line, int cy, bool warn)
-{
-	TTF_Font *f = ui_font(UI_F_META);
-
-	if (ui_text_width(f, line) > pf->x1 - pf->x0 && ui_face_at(DS_TYPE_SUPPORT, false)) f = ui_face_at(DS_TYPE_SUPPORT, false);
-	if (ui_text_width(f, line) > pf->x1 - pf->x0) return;
-	ui_text(r, f, line, pf->x0, ui_cap_y(f, cy), -1, warn ? ui_col(theme()->warning, 255) : UI_TEXT_DIM);
 }
