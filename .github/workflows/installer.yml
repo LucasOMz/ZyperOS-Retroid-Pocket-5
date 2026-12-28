@@ -18,7 +18,6 @@ on:
       # (installer/tools/design-files.py)
       - design/fonts/**
       - design/handhelds/models/**
-      - design/handhelds/packed/**
       - res/web/*.svg
       - site/pixel/icons/*.png
       - site/pixel2.js

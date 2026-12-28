@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Packs the 3D handhelds the installer shows, or checks the packing: each
 model in design/handhelds/models that app.js's DEVICES names, packed by
-gltfpack 1.3 into design/handhelds/packed, where tools/design-files.py takes
+gltfpack 1.3 into installer/handhelds, where tools/design-files.py takes
 the installer's from.
 
 gltfpack is meshoptimizer's (github.com/zeux/meshoptimizer/releases; GLTFPACK
@@ -12,7 +12,7 @@ vertices: about 30% smaller, the same to the eye (no point moves more than
 0.003% of the handheld's size). Node names, materials and every vertex
 attribute are kept; texture coordinates stay floats, as gltfpack undoes
 quantized ones only through a material's texture, and the Screen mesh gets
-its texture from site/pixel2.js. design/handhelds/packed/packed.json records
+its texture from site/pixel2.js. installer/handhelds/packed.json records
 each packed model's SHA-256 and its source's, so the check needs no gltfpack.
 
     python3 tools/pack-models.py            packs them, and removes what the list no longer has
@@ -36,7 +36,7 @@ import sys
 INSTALLER = Path(__file__).resolve().parent.parent
 REPO = INSTALLER.parent
 MODELS = REPO / 'design' / 'handhelds' / 'models'
-PACKED = REPO / 'design' / 'handhelds' / 'packed'
+PACKED = INSTALLER / 'handhelds'
 RECORD = PACKED / 'packed.json'
 ARGS = ['-kn', '-km', '-kv', '-ke', '-vtf']
 
@@ -51,7 +51,7 @@ def sha(p):
 
 
 def models():
-    """Each model the installer shows: its file name in models/ and packed/"""
+    """Each model the installer shows: its file name in models/ and here"""
     js = (INSTALLER / 'ui' / 'app.js').read_text(encoding='utf-8')
     m = re.search(r'/\* devices \*/(.*?)/\* /devices \*/', js, re.S)
     if not m:
@@ -70,13 +70,13 @@ def stale():
         if not src.is_file():
             bad.append(f'design/handhelds/models/{name} is missing')
         elif not out.is_file():
-            bad.append(f'design/handhelds/packed/{name} is missing')
+            bad.append(f'installer/handhelds/{name} is missing')
         elif r.get('source') != sha(src):
-            bad.append(f'design/handhelds/packed/{name} was packed from another design/handhelds/models/{name}')
+            bad.append(f'installer/handhelds/{name} was packed from another design/handhelds/models/{name}')
         elif r.get('packed') != sha(out):
-            bad.append(f'design/handhelds/packed/{name} is not the one packed')
+            bad.append(f'installer/handhelds/{name} is not the one packed')
     extra = sorted({p.name for p in PACKED.glob('*.glb')} - set(models())) if PACKED.is_dir() else []
-    bad += [f'design/handhelds/packed/{n} is for no handheld the installer knows' for n in extra]
+    bad += [f'installer/handhelds/{n} is for no handheld the installer knows' for n in extra]
     return bad
 
 
@@ -85,8 +85,8 @@ def check():
     for line in bad:
         print(f'pack-models: {line}', file=sys.stderr)
     if bad:
-        fail("pack them again with 'python3 tools/pack-models.py' in installer/, and commit design/handhelds/packed")
-    print(f'pack-models: design/handhelds/packed has the {len(models())} models, packed from design/handhelds/models as they are')
+        fail("pack them again with 'python3 tools/pack-models.py' in installer/, and commit installer/handhelds")
+    print(f'pack-models: installer/handhelds has the {len(models())} models, packed from design/handhelds/models as they are')
 
 
 def gltfpack():
@@ -112,7 +112,7 @@ def pack():
         if p.name not in rec:
             p.unlink()
     RECORD.write_text(json.dumps(rec, indent=1, sort_keys=True) + '\n')
-    print(f'pack-models: {len(rec)} models packed into design/handhelds/packed')
+    print(f'pack-models: {len(rec)} models packed into installer/handhelds')
 
 
 def main():

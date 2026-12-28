@@ -13,7 +13,7 @@ each one has a single home elsewhere, and this copies it from there.
     ui/3d/                                  the site's 3D handhelds: site/pixel2.js (the
                                             renderer), site/devices.json (each handheld's
                                             model, poster, frame and light), each model's
-                                            .glb packed from design/handhelds/packed
+                                            .glb packed from installer/handhelds
                                             (tools/pack-models.py) and its poster from
                                             design/handhelds/models,
                                             and the ZyperOS screen the site puts on each
@@ -42,7 +42,6 @@ Python's standard library only.
 """
 from pathlib import Path
 import argparse
-import filecmp
 import json
 import re
 import shutil
@@ -55,7 +54,7 @@ UI = INSTALLER / 'ui'
 SITE = REPO / 'site'
 MODELS = REPO / 'design' / 'handhelds'
 # The models packed for the installer, about 30% smaller (tools/pack-models.py)
-PACKED = MODELS / 'packed'
+PACKED = INSTALLER / 'handhelds'
 READMES = REPO / 'res' / 'readme'
 THREE = UI / 'vendor' / 'three'
 # The files the page takes as they are: its place in ui/, and its home
@@ -76,6 +75,14 @@ for _icon in ('cart', 'boxart'):
 for _icon in ('songs', 'menu-music', 'audiobook', 'video', 'album', 'bios', 'bios-missing', 'cant-copy',
               'saves', 'compress', 'coll', 'states', 'library', 'settings', 'wifi', 'accounts', 'fav', 'verify', 'sdcard'):
     PLAIN[f'px/{_icon}.png'] = INSTALLER / 'icons' / f'{_icon}.png'
+# A packed model's geometry is quantized: its Screen node holds the scale and
+# the mesh is that node's child, where the site's renderer looks for the mesh
+# itself. The scale is the same on every axis, so the screen's shape is kept.
+# Written into the page's own copy; a renderer with neither line stops here
+SCREEN = 'const display = model.getObjectByName("Screen");'
+SCREEN_PACKED = '''const named = model.getObjectByName("Screen");
+		let display = named?.isMesh ? named : null;
+		named?.traverse(o => { if (!display && o.isMesh) display = o; });'''
 # The folders this fills alone: anything else in them goes
 OWNED = ('fonts', '3d', 'px')
 # The files site/pixel2.js needs from three.js, by their place in its package
@@ -119,6 +126,19 @@ def files():
     return want
 
 
+def content(src):
+    """What a file is in ui/: its bytes, and the renderer's with the packed models' screen"""
+    data = src.read_bytes()
+    if src != SITE / 'pixel2.js':
+        return data
+    line, packed = SCREEN.encode(), SCREEN_PACKED.encode()
+    if packed in data:
+        return data
+    if data.count(line) != 1:
+        fail('site/pixel2.js finds the screen another way: look at SCREEN_PACKED')
+    return data.replace(line, packed)
+
+
 def missing(want):
     return [f'{src.relative_to(REPO)} is missing (for ui/{k})' for k, src in sorted(want.items()) if not src.is_file()]
 
@@ -130,6 +150,7 @@ def check():
         print(f'design-files: {line}', file=sys.stderr)
     if bad:
         sys.exit(1)
+    content(want['3d/pixel2.js'])
     print(f'design-files: the {len(want)} files the page takes are all there')
     # The packed models packed from the models as they are now
     subprocess.run([sys.executable, str(INSTALLER / 'tools' / 'pack-models.py'), '--check'], check=True)
@@ -145,10 +166,11 @@ def copy():
     n = 0
     for k, src in want.items():
         dest = UI / k
-        if dest.is_file() and filecmp.cmp(src, dest, shallow=False):
+        data = content(src)
+        if dest.is_file() and dest.read_bytes() == data:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dest)
+        dest.write_bytes(data)
         n += 1
     for top in OWNED:
         root = UI / top
