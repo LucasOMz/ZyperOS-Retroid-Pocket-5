@@ -19,14 +19,17 @@
 # classes for Java 8, here Adoptium's aarch64 JDK and Apache Ant, both by
 # sha256, on the same image.
 #
-# Eight changes of ZyperOS's own. The core gets mk/patches/freej2me-plus-
+# Nine changes of ZyperOS's own. The core gets mk/patches/freej2me-plus-
 # rumble.patch: it stopped a rumble every frame through a function a
 # frontend without a motor never gave it, and crashed (the Brick has none).
 # It gets mk/patches/freej2me-plus-busybox-tar.patch: it unpacked its
 # runtime with "tar -xf", which BusyBox's tar, plastron's, refuses for a
 # .tar.gz. It gets mk/patches/freej2me-plus-close-pipes.patch: Diatom puts
 # it down with retro_deinit after every game, which ends its Java app but
-# kept two pipes to the app open. The app gets mk/patches/freej2me-plus-
+# kept two pipes to the app open. It gets mk/patches/freej2me-plus-whole-
+# runtime.patch: the power gone just after it unpacked its runtime left one
+# that never started, and a full card none; mk/freej2me-runtime-check.sh
+# holds it to that. The app gets mk/patches/freej2me-plus-
 # key-repeat.patch, upstream's c29f40f on this pin: it sent a held key's
 # keyRepeated twice a frame from the first, so a d-pad tap moved a game
 # 12 steps; mk/freej2me-repeat-check.sh holds the build to it. It gets
@@ -101,7 +104,9 @@ tar -xzf "$WORK/freej2me-plus-$PIN.tar.gz" -C "$WORK"
 	&& git apply "$ROOT/mk/patches/freej2me-plus-key-repeat.patch" \
 	&& git apply "$ROOT/mk/patches/freej2me-plus-ended-sounds.patch" \
 	&& git apply "$ROOT/mk/patches/freej2me-plus-states.patch" \
-	&& git apply "$ROOT/mk/patches/freej2me-plus-ended-game.patch" )
+	&& git apply "$ROOT/mk/patches/freej2me-plus-ended-game.patch" \
+	&& git apply "$ROOT/mk/patches/freej2me-plus-whole-runtime.patch" )
+sh "$ROOT/mk/freej2me-runtime-check.sh" "$SRC"
 # The font and its license, and the file Java reads for fonts when it finds
 # no fontconfig: every logical font is DejaVu Sans, from the runtime's own
 # lib/fonts ($JRE_LIB_FONTS)
