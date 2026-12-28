@@ -15,12 +15,12 @@
  * own file, and no file of the sheet changes:
  *
  *     src/quick_tiles.c    the song, the levels, Night Mode, Rumble, LED
- *                          Lights, Lock Screen, Power Off, Appearance, Auto
- *                          Off
- *     src/quick_radio.c    Wi-Fi, Bluetooth, File Transfer, SSH
+ *                          Lights, Record Screen, Lock Screen, Power Off,
+ *                          Appearance, Auto Off, Player 2
+ *     src/quick_radio.c    Wi-Fi, Bluetooth, USB Cable, File Transfer,
+ *                          Private Network, Share Games, Share Screen, SSH
  *
- * Record Screen, Private Network, Share Screen, Share Games, Screen Colors,
- * Screensaver and Player 2 have a place of their own on the sheet
+ * Screen Colors and Screensaver have a place of their own on the sheet
  * (src/quick_layout.h) and no tile yet.
  *
  * NOTHING BLOCKS. `state` runs every frame the sheet is open, `has` once a
@@ -146,7 +146,6 @@ typedef struct quick_tile {
 	 * longest of them in units, measured with quick_word_w. NULL none. */
 	int (*says_w)(app *a);
 	bool hidden_first;   /* not on a new card: Edit shows it */
-	bool filler;         /* may leave a page it would leave with a hole */
 
 	/* Whether this handheld has it NOW, where the sheet is open: the part
 	 * is there (the adapter is in), the feature is built for it, Developer
@@ -191,10 +190,10 @@ extern const quick_tile *const quick_tiles[QUICK_TILES];
 /* src/quick_tiles.c */
 extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volume, quick_tile_night,
        quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
-       quick_tile_auto_off;
+       quick_tile_auto_off, quick_tile_record, quick_tile_player2;
 /* src/quick_radio.c */
 extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
-       quick_tile_share_screen;
+       quick_tile_network, quick_tile_share_games, quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
  * closes (B, SELECT, a tile that leaves). The caller has the screen under
@@ -237,6 +236,7 @@ typedef struct {
 	bool game;              /* over a paused game: the tiles that place has */
 	int  wifi;              /* --status's Wi-Fi: under 0 as the computer says, 0 on and not
 	                         * connected, 1 to 3 connected at that strength */
+	bool no_wifi;           /* no Wi-Fi in the handheld, or its adapter is out */
 	bool bt;                /* --status's bt: Bluetooth on */
 	const char *net;        /* the connected network's name; NULL none, and the tile says On */
 	const char *headset;    /* the connected headset's; NULL none, and the tile says On */

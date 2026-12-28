@@ -253,9 +253,9 @@ extern bool shot_confirm_fit;
 /* --quick-fit (1) and --quick-fit-red (2): Quick Settings' tiles in every
  * language as the sheet places them here (src/quick.h's quick_fit_report) */
 extern int shot_quick_fit;
-/* --quick N [game] [net=NAME] [headset=NAME] [down=K]: Quick Settings on its
+/* --quick N [game] [no-wifi] [net=NAME] [headset=NAME] [down=K]: Quick Settings on its
  * page N (from 0); -1 none. Over the home, or with `game` over a paused game
- * (a made-up frame). Its radios are --status's: wifi=1..3 and bt light the
+ * (a made-up frame); `no-wifi` as with no Wi-Fi in the handheld. Its radios are --status's: wifi=1..3 and bt light the
  * marks in its top line and turn the two tiles on, with NAME as a connected
  * network or headset shows; with --nowplaying (and --paused) its first tile
  * has that song. down=K is a frame of its way down, K hundredths of it

@@ -234,4 +234,18 @@ void sysrec_poll(void)
 	 * With no recording offered here too: a share's is the same pill */
 	recsign_tick(&g_now);
 }
+
+void sysrec_poll_port(void)
+{
+	const Uint32 now = plat_now_ms();
+
+	if (!sysrec_can()) return;
+	if (!g_due || (Sint32)(now - g_due) >= 0) {
+		g_due = now + LOOK_MS ? now + LOOK_MS : 1;
+		sysrec_watch();
+		sysrec_look(&g_now);
+	}
+	recsign_tick(&g_now);
+}
+
 void sysrec_poll_over(void) { poll(true); }

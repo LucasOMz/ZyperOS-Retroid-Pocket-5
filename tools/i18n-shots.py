@@ -918,6 +918,39 @@ for _v in ("on", "off"):
     EXTRA.setdefault("quick-turning-" + _v, ("demo", "PS1", [
         "--quick", "0", "turning=" + _v, "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 EXTRA.setdefault("quick-page-2", ("demo", "PS1", ["--quick", "1"]))
+# Every page of it with Wi-Fi and with none, Share Games' tile there in both
+# (the desktop has no radio of its own to say so), and that tile's three words
+for _k in range(3):
+    EXTRA.setdefault("quick-wifi-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "net=Home", "--share", "value-none", "--screen-share", "where",
+        "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    EXTRA.setdefault("quick-no-wifi-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "no-wifi", "--share", "value-none", "--screen-share", "where",
+        "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# The same with Private Network signed in and a recording that can be made; over
+# a paused Super Nintendo game, whose menu has Player 2; and while one runs
+for _k in range(4):
+    EXTRA.setdefault("quick-more-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "net=Home", "--share", "value-none", "--screen-share", "where", "--recording", "off",
+        "--mesh", "ts-value-on", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    EXTRA.setdefault("quick-over-game-%d" % (_k + 1), ("demo", "SFC", [
+        "--quick", str(_k), "game", "--screen-share", "where", "--recording", "off",
+        "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    EXTRA.setdefault("quick-recording-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "net=Home", "--share", "value-none", "--screen-share", "where", "--recording", "83000",
+        "--mesh", "ts-value-on", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+for _v in ("off", "needs-wifi", "clash", "battery", "hot", "connecting", "again", "failed"):
+    for _k in range(2):
+        EXTRA.setdefault("quick-mesh-%s-%d" % (_v, _k + 1), ("demo", "PS1", [
+            "--quick", str(_k), "--recording", "3723000", "--mesh", "value-" + _v]))
+for _v in ("connected", "cable", "same", "usb"):
+    for _k in range(3):
+        EXTRA.setdefault("quick-player2-%s-%d" % (_v, _k + 1), ("demo", "NES", [
+            "--quick", str(_k), "game", "--player2", _v]))
+for _v in ("sending", "receiving", "waiting"):
+    for _k in range(2):
+        EXTRA.setdefault("quick-games-%s-%d" % (_v, _k + 1), ("demo", "PS1", [
+            "--quick", str(_k), "--share", "value-" + _v]))
 # A picture's own states (src/quick.h's quick_made): the radios on as the top
 # bar's marks say, with a made-up name each; a song on the first tile, playing
 # and held; and the sheet over a paused game

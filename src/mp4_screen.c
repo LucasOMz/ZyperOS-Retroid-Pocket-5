@@ -1241,6 +1241,8 @@ static void mp4_front(app *a, bool now)
 	const bool videos = ml_count_kind(&g_mp4, ML_VIDEOS) > 0;
 	int i;
 
+	/* What a sheet asked of MP4 as it was last up is done with */
+	sheet_mp4_now();
 	g_mp4_up++;
 	if (videos || ml_count_kind(&g_mp4, ML_MUSIC) > 0) {
 		/* MP4 is the system in front for as long as the Library is, as it

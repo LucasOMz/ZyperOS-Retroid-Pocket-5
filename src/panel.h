@@ -1068,7 +1068,8 @@ typedef enum {
 	SELECT_BACK,               /* opened, and back on the page: it draws again */
 	SELECT_RESUME,             /* the page and every menu close, g_menu_closing said: the
 	                            * paused game is to go on, for a recording that begins with
-	                            * it, or MP4 under them opens Now Playing (sheet_mp4_asks) */
+	                            * it, MP4 under them opens Now Playing (sheet_mp4_asks), or
+	                            * the shelf itself is wanted (sheet_shelf) */
 	SELECT_GONE                /* `over`'s POWER ended what the page is over */
 } select_end;
 select_end page_select(app *a, const select_page *p);

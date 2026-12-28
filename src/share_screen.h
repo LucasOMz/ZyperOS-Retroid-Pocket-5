@@ -47,6 +47,8 @@ bool share_polls(void);
 /* MENU's row: its value (NULL for none), whether it is live, and A. True
  * when MENU closes for it: Send's pick mode is the shelf's own. */
 const char *share_row_value(void);
+/* Its tile's in Quick Settings, without how far: Sending, Receiving, Waiting */
+const char *share_tile_value(void);
 bool share_row_live(void);
 bool share_row_open(app *a);
 

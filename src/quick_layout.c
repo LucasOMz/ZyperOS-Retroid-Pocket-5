@@ -5,8 +5,8 @@
  * stand wide, its levels are pills under them, the rest is a grid. A row
  * that has fewer tiles than its columns shares the width among those it has,
  * so no row ever has a hole; such a row is uneven, and the pages are the
- * split of the order into runs with the fewest uneven rows, then the fewest
- * pages, with the early pages as full as they go. Pure numbers. */
+ * split of the order into the fewest runs, then the one with the fewest
+ * uneven pages, with the early pages as full as they go. Pure numbers. */
 #include "quick_layout.h"
 
 #include <stddef.h>
@@ -160,7 +160,7 @@ static bool run_ok(const grid *g, const quick_item *items, int from, int to, pag
 }
 
 /* The split of items[0..n) into pages: breaks[k] is where page k ends.
- * Fewest uneven pages, then fewest pages, then the early pages full. Returns
+ * Fewest pages, then fewest uneven ones, then the early pages full. Returns
  * the pages, 0 if some tile fits no page; *uneven the pages with such a row. */
 static int split_pages(const grid *g, const quick_item *items, int n, int *breaks, int *uneven)
 {
@@ -172,7 +172,7 @@ static int split_pages(const grid *g, const quick_item *items, int n, int *break
 			page p;
 			if (cost_p[j] < 0 || !run_ok(g, items, i, j, &p)) continue;
 			int h = cost_h[j] + (p.uneven ? 1 : 0), pg = cost_p[j] + 1;
-			if (cost_p[i] < 0 || h < cost_h[i] || (h == cost_h[i] && pg < cost_p[i])) {
+			if (cost_p[i] < 0 || pg < cost_p[i] || (pg == cost_p[i] && h < cost_h[i])) {
 				cost_h[i] = h; cost_p[i] = pg; next[i] = j;
 			}
 		}
@@ -210,18 +210,24 @@ static void rows_put(const grid *g, const quick_item *const *list, int n, int co
 	}
 }
 
-/* Write page `pg` of `pages`, the tiles items[from..to), at the heights of
- * `size` */
-static void page_put(const grid *g, const quick_item *items, int from, int to, int pg, int pages, int size,
+/* Where the pages' tiles begin, one height for all, so nothing jumps as a
+ * page turns: what the tallest page (`used`) leaves free stands half above it
+ * and half below, on the grid of 8: the step under the half between the top
+ * line and the dots; the nearest one on a sheet of one page, whose room ends
+ * at no dots */
+static int pages_top(const grid *g, int pages, int used)
+{
+	const int free_h = quick_page_room(g->h, pages) - used;
+
+	return QUICK_TOP_H + (free_h <= 0 ? 0 : pages == 1 ? (free_h + 8) / 16 * 8 : free_h / 16 * 8);
+}
+
+/* Write page `pg`, the tiles items[from..to), from `y` down, at the heights
+ * of `size` */
+static void page_put(const grid *g, const quick_item *items, int from, int to, int pg, int y, int size,
                      quick_plan *out)
 {
 	page p = page_of(g, items, from, to);
-	int used = page_height(g, &p, size);
-	/* What is free stands half above and half below, on the grid of 8: the
-	 * step under the half between the top line and the dots; the nearest
-	 * one on a sheet of one page, whose room ends at no dots */
-	int free_h = quick_page_room(g->h, pages) - used;
-	int y = QUICK_TOP_H + (free_h <= 0 ? 0 : pages == 1 ? (free_h + 8) / 16 * 8 : free_h / 16 * 8);
 	int row = 0, hw = SIZES[size][0], hs = SIZES[size][1];
 	const quick_item *wide[QUICK_TILES], *rest[QUICK_TILES], *lng[QUICK_TILES];
 	int nw = 0, nr = 0, nl = 0;
@@ -245,22 +251,27 @@ static void page_put(const grid *g, const quick_item *items, int from, int to, i
 	rows_put(g, lng, nl, g->n_wide, hs, pg, &row, &y, out);
 }
 
-/* Lay `items` out as they are; the pages, 0 if it cannot be done; *uneven */
-static int lay(const grid *g, const quick_item *items, int n, quick_plan *out, int *uneven)
+/* Lay `items` out; the pages, 0 if it cannot be done */
+static int lay(const grid *g, const quick_item *items, int n, quick_plan *out)
 {
-	int breaks[QUICK_TILES];
-	int pages = split_pages(g, items, n, breaks, uneven);
-	memset(out, 0, sizeof *out);
+	int breaks[QUICK_TILES], uneven = 0;
+	int pages = split_pages(g, items, n, breaks, &uneven);
 	if (!pages) return 0;
-	int size = 0;
+	int size = 0, used = 0;
 	for (int k = 0, from = 0; k < pages; from = breaks[k++]) {
 		page p = page_of(g, items, from, breaks[k]);
 		int s = page_size(g, &p);
 		if (s > size) size = s;
 	}
-	for (int k = 0, from = 0; k < pages; from = breaks[k++]) page_put(g, items, from, breaks[k], k, pages, size, out);
+	for (int k = 0, from = 0; k < pages; from = breaks[k++]) {
+		page p = page_of(g, items, from, breaks[k]);
+		int h = page_height(g, &p, size);
+		if (h > used) used = h;
+	}
+	for (int k = 0, from = 0; k < pages; from = breaks[k++])
+		page_put(g, items, from, breaks[k], k, pages_top(g, pages, used), size, out);
 	out->pages = pages;
-	out->uneven = *uneven;
+	out->uneven = uneven;
 	out->wide_h = SIZES[size][0];
 	out->small_h = SIZES[size][1];
 	return pages;
@@ -268,32 +279,10 @@ static int lay(const grid *g, const quick_item *items, int n, quick_plan *out, i
 
 bool quick_layout(int canvas_w, int canvas_h, const quick_item *items, int n, quick_plan *out)
 {
-	grid g = grid_of(canvas_w, canvas_h);
+	const grid g = grid_of(canvas_w, canvas_h);
+
 	memset(out, 0, sizeof *out);
-	if (n <= 0 || n > QUICK_TILES) return false;
-
-	/* The fillers: every set of them that adds no page to the tiles
-	 * without them; of those the one with no uneven row, then the largest. */
-	int slot[QUICK_TILES], nf = 0;   /* a filler's bit in `set`; -1 for a tile that stays */
-	for (int i = 0; i < n; i++) slot[i] = items[i].filler && nf < 8 ? nf++ : -1;
-
-	quick_item pick[QUICK_TILES];
-	quick_plan best, cur;
-	int best_holes = -1, best_count = -1, base_pages = 0;
-	for (unsigned set = 0; set < 1u << nf; set++) {
-		int m = 0, count = 0;
-		for (int i = 0; i < n; i++)
-			if (slot[i] < 0 || ((set >> slot[i]) & 1u)) { pick[m++] = items[i]; count += slot[i] >= 0; }
-		int holes = 0, pages = m ? lay(&g, pick, m, &cur, &holes) : 0;
-		if (set == 0) base_pages = pages;
-		if (!pages || (base_pages && pages > base_pages)) continue;
-		if (best_holes < 0 || (holes == 0) > (best_holes == 0)
-		    || ((holes == 0) == (best_holes == 0) && (count > best_count || (count == best_count && holes < best_holes)))) {
-			best = cur; best_holes = holes; best_count = count;
-		}
-	}
-	if (best_holes < 0) return false;
-	*out = best;
+	if (n <= 0 || n > QUICK_TILES || !lay(&g, items, n, out)) return false;
 	return quick_plan_fault(canvas_w, canvas_h, items, n, out) == NULL;
 }
 
@@ -374,6 +363,6 @@ const char *quick_plan_fault(int canvas_w, int canvas_h, const quick_item *items
 		}
 	}
 	for (int k = 0; k < n; k++)
-		if (!items[k].filler && !seen[items[k].id]) return "a tile that is not a filler is left out";
+		if (!seen[items[k].id]) return "a tile is left out";
 	return NULL;
 }
