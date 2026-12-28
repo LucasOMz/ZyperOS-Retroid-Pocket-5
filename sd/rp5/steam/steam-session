@@ -35,8 +35,9 @@ trap end EXIT TERM INT
 
 # udev, for libinput and for Steam's search of the pads: its database of what
 # each device is
-/usr/lib/systemd/systemd-udevd &
-udevadm control --ping --timeout=5
+# (--daemon: it comes back once it listens. A trigger before that is lost, and
+# gamescope then finds no input and ends, seen on the unit, 2026-12-28)
+/usr/lib/systemd/systemd-udevd --daemon
 udevadm trigger --action=add --subsystem-match=input --subsystem-match=drm --subsystem-match=sound --subsystem-match=hidraw
 udevadm settle --timeout=5
 # One machine to Steam at every start, though its system is made anew each time

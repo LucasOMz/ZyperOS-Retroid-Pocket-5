@@ -29,7 +29,7 @@ SPIRV=d790ced752b5bfc06b6988baadef6eb2d16bdf96
 mkdir -p "$W" && W=$(cd "$W" && pwd)
 cd "$W"
 
-RUN=ca-certificates,xwayland,mesa-vulkan-drivers,libgl1-mesa-dri,libegl1,libegl-mesa0,libgles2,libglx-mesa0,libgl1,vulkan-tools,udev,dbus,pulseaudio,pulseaudio-utils,libasound2-plugins,alsa-utils,curl,xz-utils,unzip,bubblewrap,libluajit-5.1-2,libsdl2-2.0-0,libxres1,libxmu6,libxtst6,libxxf86vm1,libxcomposite1,libxcursor1,libxdamage1,libxrender1,libxi6,libdecor-0-0,libinput10,libxkbcommon0,libpixman-1-0,libxcb-ewmh2,libxcb-icccm4,libxcb-res0,libxcb-composite0,libxcb-errors0,libseat1,libdisplay-info3,libliftoff0,libwayland-server0,libnss3,libnspr4,fonts-noto-core,xdg-user-dirs,zstd,locales,e2fsprogs
+RUN=ca-certificates,xwayland,mesa-vulkan-drivers,libgl1-mesa-dri,libegl1,libegl-mesa0,libgles2,libglx-mesa0,libgl1,vulkan-tools,udev,dbus,pulseaudio,pulseaudio-utils,libasound2-plugins,alsa-utils,curl,xz-utils,unzip,bubblewrap,libluajit-5.1-2,libsdl2-2.0-0,libxres1,libxmu6,libxtst6,libxxf86vm1,libxcomposite1,libxcursor1,libxdamage1,libxrender1,libxi6,libdecor-0-0,libinput10,libxkbcommon0,libpixman-1-0,libxcb-ewmh2,libxcb-icccm4,libxcb-res0,libxcb-composite0,libxcb-errors0,libseat1,libdisplay-info3,libliftoff0,libwayland-server0,libnss3,libnspr4,fonts-noto-core,xdg-user-dirs,zstd,locales,e2fsprogs,libgtk2.0-0t64,libxinerama1,libatk1.0-0t64,libatk-bridge2.0-0t64,libatspi2.0-0t64,libcups2t64,libnm0,libopenal1,libpipewire-0.3-0t64,libusb-1.0-0,libpci3
 if [ ! -d rootfs ]; then
 	mmdebstrap --variant=minbase --architectures=arm64 --components=main,universe \
 		--aptopt='APT::Install-Recommends "false"' \
@@ -111,6 +111,8 @@ install -m 644 "$ROOT/sd/rp5/steam/zyperos-pulse.pa" image/etc/
 install -m 755 "$ROOT/sd/rp5/steam/steamos-session-select" image/usr/bin/
 cp gamescope/LICENSE image/usr/share/doc/gamescope/copyright
 : > image/etc/asound.conf
+# The locale the client asks for by name
+chroot image localedef -i en_US -f UTF-8 en_US.UTF-8
 rm -rf "$W"/image/var/cache/apt/* "$W"/image/var/lib/apt/lists/*
 rm -f base.sqsh
 mksquashfs image base.sqsh -comp zstd -Xcompression-level 19 -b 1M -noappend -quiet
