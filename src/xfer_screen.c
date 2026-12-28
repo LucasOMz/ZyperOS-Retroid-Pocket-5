@@ -27,7 +27,6 @@
 #include "gamern_screen.h"
 #include "hare.h"
 #include "hareart.h"
-#include "hotpanel.h"
 #include "keyhints.h"
 #include "logpack.h"
 #include "look.h"
@@ -160,10 +159,14 @@ static int xs_page_head_room(void)
  * step the link is on, the rule and the legend. The steps and their hint
  * (xs_step_rows) take its place only while a step before the browser stalls,
  * when the address cannot work yet. g_way holds what the header draws. */
+/* The rows the page with a code travels in (hot_panel) */
+#define HOT_ROWS 6
 static struct {
 	const char *title;
 	char        first[128], second[128], pin[16];
 	const char *note;      /* the port's line about the cable, or NULL */
+	char        url[160];  /* over Wi-Fi: the address as a code to scan, "" while there is none */
+	bool        page;      /* over Wi-Fi: the page with that code (net_page) */
 } g_way;
 
 #define XS_WAY_H     352         /* the header's room, its gap under it included */
@@ -210,6 +213,8 @@ void xs_way_set(bool cable, bool phone, const char *name, const char *addr, cons
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
+	g_way.page = !cable && !phone;
+	snprintf(g_way.url, sizeof g_way.url, "http://%s/", addr);
 	if (cable && name && name[0]) {
 		snprintf(g_way.first, sizeof g_way.first, "http://%s", name);
 		snprintf(g_way.second, sizeof g_way.second, "%s", addr);
@@ -237,6 +242,8 @@ int xs_way_rows(menu_row *out, const link_steps *s, bool cable, const char *cabl
 	/* which cable, where the port wants one kind (usbport.h): under the
 	 * loading bar while the cable waits (xs_load_header) */
 	g_way.note = s->step == LS_LINK && cable ? cable_note : NULL;
+	/* off the network there is no address to open */
+	if (s->step == LS_LINK) g_way.url[0] = '\0';
 	if (s->step == LS_LINK && cable)
 		out[n++] = (menu_row){ T(S_XFER_STEP_CABLE),
 		                       s->sub == 0 ? T(S_XFER_STEP_UNPLUGGED) : T(S_XFER_WAITING), true };
@@ -260,10 +267,34 @@ bool xs_way_hint(int h)
 	return h != LH_NONE && h != LH_NO_BROWSER;
 }
 
+/* The way in over Wi-Fi as the page with a code to scan (hot_panel): the code
+ * opens the address, which stands beside it with the other way there under
+ * it, then the PIN, and the step the link is on. With the Wi-Fi gone the tile
+ * is empty and the line under the title says it (`first`). */
+static void net_page(app *a, const menu_row *rows, int n)
+{
+	const bool here = g_way.url[0] != '\0';
+	menu_row out[HOT_ROWS] = {
+		{ g_way.url, here ? T(S_MESH_WAITING) : g_way.first, here },
+		{ T(S_XFER_STEP_ADDRESS), here ? g_way.first : "", false },
+		{ "", g_way.second, false },
+		{ "PIN", g_way.pin, false },
+		rows[0],
+		rows[n - 1],
+	};
+
+	panel_show(a, PANEL_HOT, g_way.title, out, HOT_ROWS, -1, 0, 0u, NULL, false, 0, NULL);
+}
+
 /* One frame of the way in, over what the caller drew under it */
 void xs_way_draw(app *a, const menu_row *rows, int n)
 {
-	g_menu_secret = true;   /* the PIN's four keys */
+	g_menu_secret = true;   /* the PIN's cells */
+	if (g_way.page) {
+		net_page(a, rows, n);
+		g_menu_secret = false;
+		return;
+	}
 	g_menu_header = xs_way_header;
 	g_menu_header_h = XS_WAY_H;
 	menu_draw(a, NULL, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
@@ -479,72 +510,79 @@ int xs_step_rows(app *a, menu_row *out, char lines[3][LB_LINE], char *hint, size
 	return n;
 }
 
-/* Wi-Fi File Transfer as the handheld's own network (src/hotspot.h): a
- * screen of its own (src/hotpanel.c draws it), opened and closed as a panel
- * is, the whole screen being the panel: from 96% and clear over the shelf.
- * The rows carry its text so the copy kept as it
- * leaves (snap_record) draws it whole: the code's text as the first label,
- * then the network, the password, the PIN, the phones and the news. */
+/* Wi-Fi File Transfer's page with a code to scan (src/codepage.h), on the
+ * handheld's own network (src/hotspot.h) and on a joined one (net_page): a
+ * screen of its own, opened and closed as a panel is, the whole screen being
+ * the panel: from 96% and clear over the shelf. The rows carry its text so the
+ * copy kept as it leaves (snap_record) draws it whole: the code's text and the
+ * line under the title, which waits while the row is live; the network and
+ * its password, or under no name the address and the other way there; the
+ * PIN; what is happening; the keys. */
 void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
                mm_pose pose)
 {
 	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f;
 	SDL_Rect screen = { 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H };
-	hotpanel p;
+	codepage p;
+	bool net;
 
-	if (n < 6) return;
-	p = (hotpanel){ .heading = heading, .qr = rows[0].label, .ssid = rows[1].value, .pass = rows[2].value,
-	                .pin = rows[3].value, .phones = rows[4].value, .now = rows[5].value,
-	                .legend = n > 6 ? rows[6].label : NULL };
+	if (n < HOT_ROWS) return;
+	net = !rows[2].label || !*rows[2].label;
+	p = (codepage){ .title = heading, .sub = rows[0].value, .qr = rows[0].label, .legend = rows[5].label };
+	p.state = rows[0].live ? CODEPAGE_WAITS : !*p.qr ? CODEPAGE_WARN : CODEPAGE_HERE;
+	p.part[p.n++] = (codepage_part){ net ? CODEPAGE_ADDRESS : CODEPAGE_NAME, rows[1].label, rows[1].value, net ? rows[2].value : NULL };
+	if (!net) p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, rows[2].label, rows[2].value, NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[3].label, rows[3].value, NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_ROW, rows[4].label, rows[4].value, NULL };
 	if (posed) posed = panel_pass_begin(a);
-	hotpanel_draw(a->r, &p, plat_now_ms());
+	codepage_draw(a, &p, anim_now());
 	if (posed) panel_pass_end(a, &screen, pose);
 }
 
-static void hot_rows(menu_row *rows, char *phones, size_t pn, bool starting,
-                     int joined, const char *pin, const char *now)
+/* `joined` phones on the hotspot: the line under the title waits for one,
+ * then says how many. The row says the news once there is some, a wrong
+ * PIN's too, and until then the phones. */
+static void hot_rows(menu_row *rows, char *phones, size_t pn, const char *qr, const char *ssid, const char *pass,
+                     bool starting, int joined, const char *pin, const char *now, const char *legend)
 {
-	if (starting)         snprintf(phones, pn, "%s", T(S_HOTPANEL_STARTING));
-	else if (joined <= 0) snprintf(phones, pn, "%s", T(S_XFER_WAITING));
-	else                  snprintf(phones, pn, TN(S_HOTPANEL_JOINED, joined), joined);
-	rows[0] = (menu_row){ hotspot_qr_text(),     NULL,               false };
-	rows[1] = (menu_row){ T(S_HOTPANEL_NETWORK), hotspot_ssid(),     false };
-	rows[2] = (menu_row){ T(S_PANEL_PASSWORD),   hotspot_password(), false };
+	const bool news = strcmp(now, T(S_XFER_WAITING)) != 0;
+
+	if (joined > 0) snprintf(phones, pn, TN(S_HOTPANEL_JOINED, joined), joined);
+	else snprintf(phones, pn, "%s", T(starting ? S_HOTPANEL_STARTING : S_XFER_WAITING));
+	rows[0] = (menu_row){ qr,                    joined > 0 ? phones : T(S_MESH_WAITING), joined <= 0 };
+	rows[1] = (menu_row){ T(S_HOTPANEL_NETWORK), ssid,               false };
+	rows[2] = (menu_row){ T(S_PANEL_PASSWORD),   pass,               false };
 	rows[3] = (menu_row){ "PIN",                 pin,                false };
-	rows[4] = (menu_row){ T(S_HOTPANEL_PHONES),  phones,             false };
-	rows[5] = (menu_row){ T(S_XFER_NOW),         now,                false };
+	rows[4] = news ? (menu_row){ T(S_XFER_NOW),        now,    false }
+	               : (menu_row){ T(S_HOTPANEL_PHONES), phones, false };
+	rows[5] = MENU_NOTE(legend);
 }
 
 static void hot_show(app *a, const char *name, const char *pin, bool starting,
                      const char *now, const char *legend)
 {
-	menu_row rows[7];
+	menu_row rows[HOT_ROWS];
 	char phones[32];
 
-	hot_rows(rows, phones, sizeof phones, starting, hotspot_phones(), pin, now);
-	rows[6] = MENU_NOTE(legend);
-	panel_show(a, PANEL_HOT, name, rows, 7, -1, 0, 0u, NULL, false, 0, NULL);
+	hot_rows(rows, phones, sizeof phones, hotspot_qr_text(), hotspot_ssid(), hotspot_password(), starting,
+	         hotspot_phones(), pin, now, legend);
+	panel_show(a, PANEL_HOT, name, rows, HOT_ROWS, -1, 0, 0u, NULL, false, 0, NULL);
 }
 
 /* One frame of it for the shot harness (--hotspot), from the rows the screen
- * builds, with a network and password given rather than made. */
-void hot_preview(app *a, const char *ssid, const char *pass,
-                 const char *phones, const char *now)
+ * builds, with a network and password given rather than made: `joined`
+ * phones on it, and the news, NULL for none */
+void hot_preview(app *a, const char *ssid, const char *pass, int joined, const char *now)
 {
-	char qr[160];
-	menu_row rows[7];
+	char qr[160], phones[32];
+	menu_row rows[HOT_ROWS];
 
 	captive_wifi_qr(qr, sizeof qr, ssid, pass);
-	rows[0] = (menu_row){ qr,         NULL,   false };
-	rows[1] = (menu_row){ T(S_HOTPANEL_NETWORK), ssid,   false };
-	rows[2] = (menu_row){ T(S_PANEL_PASSWORD),   pass,   false };
-	rows[3] = (menu_row){ "PIN",                 pose_code("4071"), false };
-	rows[4] = (menu_row){ T(S_HOTPANEL_PHONES),  phones, false };
-	rows[5] = (menu_row){ T(S_XFER_NOW),         now,    false };
-	rows[6] = MENU_NOTE(b_legend(S_KEYHINT_CLOSE));
+	hot_rows(rows, phones, sizeof phones, qr, ssid, pass, false, joined, pose_code("4071"),
+	         now ? now : T(S_XFER_WAITING), b_legend(S_KEYHINT_CLOSE));
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	panel_show(a, PANEL_HOT, XFER_NAME_WIFI, rows, 7, -1, 0, 0u, NULL, false, 0, NULL);
+	panel_show(a, PANEL_HOT, XFER_NAME_WIFI, rows, HOT_ROWS, -1, 0, 0u, NULL, false, 0, NULL);
 }
 
 /* The consoles as the transfer page sees their folders: every system the card
@@ -2967,7 +3005,8 @@ void xfer_screen_way(app *a, int way)
 		{
 			/* What the frame would show, and whether it must come
 			 * (src/pace.h): files moving and the hotspot coming up draw
-			 * every pass, as before */
+			 * every pass, as before; the dots of the page with the code,
+			 * three steps in 900 ms */
 			unsigned nowp = plat_now_ms();
 			const char *legend;
 
@@ -2975,10 +3014,10 @@ void xfer_screen_way(app *a, int way)
 			legend = hare_closing() ? XS_LEGEND_END : xs_moving() ? XS_LEGEND_MOV : XS_LEGEND;
 			unsigned key = view == WAY_HOT
 			    ? pace_str(pace_str(pace_str(pace_str(pace_int(pace_rows(NULL, NULL, 0, -1, k, a->tint),
-			               g_xs.hs), g_xs.name), g_xs.pin), now_line), legend)
+			               g_xs.hs + 16 * (int)(nowp / 300 % 3)), g_xs.name), g_xs.pin), now_line), legend)
 			    : view == WAY_IN
-			    ? pace_str(pace_str(pace_rows(NULL, rows, nrows, -1, k, a->tint), g_way.first),
-			               g_way.second)
+			    ? pace_int(pace_str(pace_str(pace_rows(NULL, rows, nrows, -1, k, a->tint), g_way.first),
+			                        g_way.second), g_way.page ? (int)(nowp / 300 % 3) : 0)
 			    : view == WAY_LOAD || view == WAY_HOT_LOAD
 			    ? pace_int(pace_int(pace_rows(NULL, rows, nrows, -1, k, a->tint),
 			                        (int)(g_xs.load_k * 1000.0f)), view)

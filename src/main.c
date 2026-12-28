@@ -97,7 +97,6 @@
 #include "hareart.h"
 #include "hotspot.h"
 #include "emptyhome.h"
-#include "hotpanel.h"
 #include "captive.h"
 #include "p2.h"
 #include "p2panel.h"

@@ -3190,7 +3190,8 @@ static void shot_compose_once(app *a)
 		}
 	} else if (shot_hot)
 		hot_preview(a, pose_name(shot_hot_ssid ? shot_hot_ssid : "ZyperOS-7A2B"),
-		            pose_name(shot_hot_pass ? shot_hot_pass : "q7mx-3kpa"), shot_hot_phones, shot_hot_now);
+		            pose_name(shot_hot_pass ? shot_hot_pass : "q7mx-3kpa"), atoi(shot_hot_phones),
+		            strcmp(shot_hot_now, "waiting") ? shot_hot_now : NULL);
 	/* The synopsis card, from the card's own games table - so a shot of it is a
 	 * picture of real scraped text rather than a fixture. */
 	if (shot_syn) {

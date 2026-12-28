@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* make check-hotfit: what stands beside Share Screen's code (src/hotfit.h,
- * drawn by src/sharepanel.c on src/codepage.c's page) is whole on the narrowest canvas, 1024 x 768, in
- * all ten languages; and the line under the title of the list of places and of
- * a TV's page (src/sharepanel.c), with a TV's name as long as one is kept.
+/* make check-hotfit: what stands on a page with a code to scan (src/hotfit.h,
+ * drawn by src/codepage.c) is whole on every handheld's canvas, in all ten
+ * languages, for each page that has one; and the line under the title of the
+ * list of places and of a TV's page (src/sharepanel.c), with a TV's name as
+ * long as one is kept.
  *
  * Its widths are the fonts' own advances (hmtx, by the characters of cmap),
  * times the type's size. The launcher rounds each letter to a pixel, so a line
@@ -18,7 +19,6 @@
 #include "../src/hotfit.h"
 #include "../src/i18n.h"
 #include "../src/linebreak.h"
-#include "../src/qr.h"
 
 static int fails;
 static void check(bool ok, const char *fmt, ...)
@@ -146,33 +146,140 @@ static int address_wide(void *ctx, bool small, const char *s)
 	return wide(&t, s);
 }
 
-static int modules(const char *address)
-{
-	static unsigned char m[QR_SIZE_MAX * QR_SIZE_MAX];
-	char url[96];
-
-	snprintf(url, sizeof url, "http://%s/#Zr8kQ2mXv7Lp4TnB", address);
-	return qr_encode(url, m);
-}
-
 static int less(int room) { return room - room / 50; }
 
-static hotfit address(face *f, const char *a, int canvas_w)
+/* A handheld's canvas each, and its keys' middle */
+static const struct { int w, h; } CANVAS[] = { { 1024, 768 }, { 1024, 1024 }, { 1056, 1056 }, { 1184, 888 }, { 1368, 768 }, { 1624, 912 } };
+#define CANVASES (sizeof CANVAS / sizeof CANVAS[0])
+static int foot(int h) { return DS_FOOT_Y + h - CANVAS_H; }
+
+/* The column's fonts: the language's, a fiftieth wider than they are */
+static int words_wide(void *ctx, bool small, const char *s)
 {
-	const int room = hotfit_beside(canvas_w, modules(a));
-	const hotfit h = hotfit_address(a, room, address_wide, f);
-	char all[128] = "";
+	type t = { ctx, small ? DS_TYPE_SUPPORT : DS_TYPE_META, false };
+	const int w = wide(&t, s);
 
-	for (int i = 0; i < h.lines; i++) {
-		const int w = address_wide(f, h.small, h.line[i]);
+	return w + w / 50;
+}
+static int typed_wide(void *ctx, bool small, const char *s)
+{
+	const int w = address_wide(ctx, small, s);
 
-		check(w <= less(room), "\"%s\" on %d: \"%s\" is %d wide, the column %d", a, canvas_w, h.line[i], w, room);
-		strcat(all, h.line[i]);
+	return w + w / 50;
+}
+static int words_lines(void *ctx, bool small, const char *text, int room, int cap, char lines[][LB_LINE])
+{
+	type t = { ctx, small ? DS_TYPE_SUPPORT : DS_TYPE_META, false };
+
+	return lb_balance(text, room - room / 50, cap, wide, &t, lines);
+}
+
+/* A page's column on every canvas: nothing of it is cut, the parts stand
+ * apart, and the last ends at the tile's foot. How many had their words in
+ * **support**. */
+static int column(const face *f, const char *page, const codepage_part *q, int n)
+{
+	const hotfit_face at = { typed_wide, words_wide, words_lines, (void *)f };
+	int smaller = 0;
+
+	for (size_t i = 0; i < CANVASES; i++) {
+		const int room = hotfit_room(CANVAS[i].w, foot(CANVAS[i].h)), tall = hotfit_tile(CANVAS[i].w, foot(CANVAS[i].h));
+		hotfit_column c;
+		const char *l = lang_code(i18n_lang());
+
+		hotfit_column_of(q, n, room, tall, &at, &c);
+		check(c.whole && c.n == n, "%s, %s on %d x %d: a part is cut, left out or too close to the next", l, page, CANVAS[i].w, CANVAS[i].h);
+		check(c.part[n - 1].y + c.part[n - 1].h <= tall + DS_GRID, "%s, %s on %d x %d: the column ends under the tile", l, page, CANVAS[i].w, CANVAS[i].h);
+		for (int k = 0; k < n; k++) {
+			char all[128] = "";
+
+			if (q[k].kind != CODEPAGE_ADDRESS) continue;
+			for (int j = 0; j < c.part[k].at.lines; j++) {
+				const int w = typed_wide((void *)f, c.part[k].at.small, c.part[k].at.line[j]);
+
+				check(w <= room, "%s on %d: \"%s\" is %d wide, the column %d", page, CANVAS[i].w, c.part[k].at.line[j], w, room);
+				strcat(all, c.part[k].at.line[j]);
+			}
+			check(!strcmp(all, q[k].value), "%s: what stands for \"%s\" is \"%s\"", page, q[k].value, all);
+		}
+		smaller += c.small;
 	}
-	check(!strcmp(all, a), "\"%s\" on %d: what stands there is \"%s\"", a, canvas_w, all);
-	check(hotfit_over_pin(modules(a), hotfit_height(&h)), "\"%s\" on %d: the address meets the PIN under it", a, canvas_w);
-	check(4 * CODEPAGE_KEY_W + 3 * CODEPAGE_KEY_GAP <= room, "\"%s\" on %d: the PIN's keys are wider than the column, %d", a, canvas_w, room);
-	return h;
+	return smaller;
+}
+
+/* The tile: as wide as it is tall, inside the page's edges and over the keys,
+ * the code a whole number of units a module and most of the tile */
+static void tiles(void)
+{
+	/* the codes there are: an address, a network, a sign-in and an own server's */
+	static const int MODULES[] = { 25, 29, 33, 37, 41 };
+
+	for (size_t i = 0; i < CANVASES; i++) {
+		const int w = CANVAS[i].w, y = foot(CANVAS[i].h), side = hotfit_tile(w, y), top = hotfit_tile_y(w, y);
+
+		check(side >= 444, "%d x %d: the tile is %d", w, CANVAS[i].h, side);
+		check(hotfit_room(w, y) >= HOT_COLUMN, "%d x %d: the column is %d", w, CANVAS[i].h, hotfit_room(w, y));
+		check(top >= HOT_CODE_Y && top + side + HOT_FOOT <= y, "%d x %d: the tile leaves the body", w, CANVAS[i].h);
+		for (size_t k = 0; k < sizeof MODULES / sizeof MODULES[0]; k++) {
+			const int m = hotfit_module(w, y, MODULES[k]), code = m * (MODULES[k] + 2 * HOT_QUIET);
+
+			check(m >= 9 && code <= side && code >= side * 9 / 10, "%d x %d: a code of %d has %d units a module", w, CANVAS[i].h, MODULES[k], m);
+		}
+	}
+}
+
+/* Every page with a code, in the language that is on */
+static int pages(const face *f)
+{
+	static const char *TYPED[] = { "zyperos.local", "zyperos-99.local:83", "192.168.1.45", "192.168.1.45:81", "255.255.255.255:83" };
+	static const str_id NOTE[] = { S_SCREENSHARE_SCAN, S_SCREENSHARE_SCAN_ONLY, S_SCREENSHARE_NEWS_SMALLER };
+	static const str_id SECOND[] = { S_MESH_STEP_CONNECT, S_MESH_STEP_THERE };
+	char away[96], line[192];
+	int smaller = 0;
+
+	for (size_t i = 0; i < sizeof TYPED / sizeof TYPED[0]; i++) {
+		for (size_t k = 0; k < sizeof NOTE / sizeof NOTE[0]; k++) {
+			const codepage_part note = { CODEPAGE_WORDS, NULL, T(NOTE[k]), NULL }, at = { CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), TYPED[i], NULL };
+
+			smaller += column(f, "Share Screen", (codepage_part[]){ at, { CODEPAGE_CELLS, "PIN", "4071", NULL }, note }, 3);
+			smaller += column(f, "Share Screen with no PIN", (codepage_part[]){ at, { CODEPAGE_WORDS, NULL, T(S_SCREENSHARE_NEWS_PIN_OFF), NULL }, note }, 3);
+		}
+		snprintf(away, sizeof away, T(S_XFER_AWAY), "100.124.255.248");
+		smaller += column(f, "File Transfer on a network", (codepage_part[]){
+			{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), TYPED[i], away }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
+			{ CODEPAGE_ROW, T(S_XFER_STEP_BROWSER), T(S_XFER_WAITING), NULL } }, 3);
+	}
+	smaller += column(f, "File Transfer's own network", (codepage_part[]){
+		{ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), "ZyperOS-7A2B", NULL }, { CODEPAGE_NAME, T(S_PANEL_PASSWORD), "q7mx-3kpa", NULL },
+		{ CODEPAGE_CELLS, "PIN", "4071", NULL }, { CODEPAGE_ROW, T(S_HOTPANEL_PHONES), T(S_XFER_WAITING), NULL } }, 4);
+	for (size_t k = 0; k < 2; k++) {
+		snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
+		smaller += column(f, "Tailscale's sign-in", (codepage_part[]){
+			{ CODEPAGE_STEP, NULL, T(S_MESH_STEP_PHONE), NULL }, { CODEPAGE_STEP, NULL, T(SECOND[k]), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_ON), NULL },
+			{ CODEPAGE_LINK, line, k ? "vpn.example.com/register/Ab3xyzAb3xyzAb3xyzAb3xyz" : "login.tailscale.com/a/1a2b3c4d5e6f", NULL } }, 4);
+	}
+	snprintf(line, sizeof line, T(S_MESH_COMPUTER), "192.168.100.200:8080/mesh", "4821");
+	smaller += column(f, "Meshnet's sign-in", (codepage_part[]){
+		{ CODEPAGE_STEP, NULL, T(S_MESH_STEP_SCAN), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_PASTE), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_ON), NULL },
+		{ CODEPAGE_WORDS, NULL, line, NULL } }, 4);
+	return smaller;
+}
+
+/* An address nobody would type is left out and the steps stay as large; and a
+ * column with too much is not said to be whole */
+static void left_out(const face *f)
+{
+	const hotfit_face at = { typed_wide, words_wide, words_lines, (void *)f };
+	const codepage_part step = { CODEPAGE_STEP, NULL, "Scan the code with your phone.", NULL };
+	codepage_part q[CODEPAGE_PARTS] = { step, step, step,
+		{ CODEPAGE_LINK, "On a computer:", "vpn.example.com/register/0123456789012345678901234567890123456789012345678901234567890123", NULL } };
+	hotfit_column c;
+
+	hotfit_column_of(q, 4, HOT_COLUMN, 444, &at, &c);
+	check(c.n == 3 && !c.small, "an address too long to type: %d parts, small %d", c.n, c.small);
+	for (int i = 0; i < CODEPAGE_PARTS; i++) q[i] = (codepage_part){ CODEPAGE_CELLS, "PIN", "4071", NULL };
+	hotfit_column_of(q, CODEPAGE_PARTS, HOT_COLUMN, 444, &at, &c);
+	check(!c.whole, "a column with more than it holds is not seen");
 }
 
 /* A source file; good until the next one */
@@ -218,16 +325,20 @@ static bool sub_whole(const char *body)
 /* Nothing in the functions that draw them cuts or slides */
 static void drawn_whole(void)
 {
-	static const char *FN[] = { "static void address_draw(", "static void code_draw(" };
+	static const char *FN[] = { "static void address_draw(", "static void column_draw(" };
 	static char body[16 * 1024], bad[16 * 1024];
-	const char *src = source("src/sharepanel.c");
+	const char *src = source("src/codepage.c");
 	char *at;
 
 	for (size_t i = 0; i < sizeof FN / sizeof FN[0]; i++) {
-		check(function(src, FN[i], body, sizeof body), "src/sharepanel.c has no %s", FN[i]);
-		check(draws_whole(body), "src/sharepanel.c, %s: it cuts or slides", FN[i]);
+		check(function(src, FN[i], body, sizeof body), "src/codepage.c has no %s", FN[i]);
+		check(draws_whole(body), "src/codepage.c, %s: it cuts or slides", FN[i]);
 	}
-	check(strstr(body, "address_draw(r, x, ") != NULL, "src/sharepanel.c: the address does not go through address_draw");
+	check(strstr(body, "CODEPAGE_ADDRESS) address_draw(r, x, ") != NULL, "src/codepage.c: the address does not go through address_draw");
+	check(function(source("src/sharepanel.c"), "static void code_draw(", body, sizeof body) && strstr(body, "{ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), "),
+	      "src/sharepanel.c, code_draw: its address is no CODEPAGE_ADDRESS");
+	check(function(source("src/xfer_screen.c"), "void hot_panel(", body, sizeof body) && strstr(body, "net ? CODEPAGE_ADDRESS : CODEPAGE_NAME, "),
+	      "src/xfer_screen.c, hot_panel: its address is no CODEPAGE_ADDRESS");
 	check(function(source("src/hotpanel.c"), "int hotpanel_lines(", body, sizeof body) && draws_whole(body), "src/hotpanel.c, hotpanel_lines: it cuts or slides");
 	check(function(source("src/sharepanel.c"), "static void head_draw(", body, sizeof body), "src/sharepanel.c has no head_draw");
 	check(sub_whole(body), "src/sharepanel.c, head_draw: the line under the title is cut or slides");
@@ -324,21 +435,9 @@ int main(void)
 	face lexend = face_open("design/fonts/menu.ttf"), zh = face_open("design/fonts/zh-menu.otf"),
 	     ja = face_open("design/fonts/ja-menu.otf"), ko = face_open("design/fonts/ko-menu.ttf");
 	const int ring_d = ring();
-	hotfit h;
 
-	h = address(&lexend, "192.168.1.45:81", CANVAS_W);
-	check(!h.small, "a home's address is small");
-	printf("  a home's address on %d line%s, the code %d units a side\n", h.lines, h.lines == 1 ? "" : "s", hotfit_code_side(modules("192.168.1.45:81")));
-	h = address(&lexend, "255.255.255.255:83", CANVAS_W);
-	check(!strcmp(h.line[0], h.lines == 1 ? "255.255.255.255:83" : "255.255.255.255"), "the longest address: %d lines, \"%s\"", h.lines, h.line[0]);
-	h = address(&lexend, "10.0.0.2:81", CANVAS_W);
-	/* The names: alone while port 80 leads to the page, and with the port */
-	h = address(&lexend, "zyperos.local", CANVAS_W);
-	check(h.lines == 1 && !h.small, "the name is on %d lines, small %d", h.lines, h.small);
-	h = address(&lexend, "zyperos-99.local:83", CANVAS_W);
-	check(!strcmp(h.line[0], h.lines == 1 ? "zyperos-99.local:83" : "zyperos-99.local"), "the longest name: %d lines, \"%s\"", h.lines, h.line[0]);
-	h = address(&lexend, "255.255.255.255:83", 1368);
-	check(h.lines == 1 && !h.small, "a 16:9 canvas has the longest on one line: %d", h.lines);
+	tiles();
+	left_out(&lexend);
 	drawn_whole();
 	/* A second line under the title of a TV's page ends over the art, which begins 24 units into the body */
 	check(DS_PAGE_SUB_Y + DS_LINE_META + DS_TYPE_META / 2 <= DS_PAGE_BODY_Y + DS_SECTION, "a second line under the title meets the art");
@@ -358,32 +457,33 @@ int main(void)
 	for (size_t i = 0; i < sizeof LANGS / sizeof LANGS[0]; i++) {
 		const face *f = !strcmp(LANGS[i], "zh-Hans") ? &zh : !strcmp(LANGS[i], "ja") ? &ja : !strcmp(LANGS[i], "ko") ? &ko : &lexend;
 		static const str_id SUB[] = { S_MESH_GETTING_CODE, S_MESH_WAITING };
-		static const str_id NOTE[] = { S_SCREENSHARE_SCAN, S_SCREENSHARE_SCAN_ONLY, S_SCREENSHARE_NEWS_SMALLER };
 		static const str_id END[] = { S_MENU_NEEDS_WIFI, S_SCREENSHARE_WIFI_GONE, S_SCREENSHARE_NO_START,
 		                              S_SCREENSHARE_NEWS_NO_PICTURE, S_SCREENSHARE_NEWS_STOPPED };
-		/* The head's room, and with the three dots after its line */
-		const int head = CANVAS_W - CODEPAGE_EDGE - DS_PAGE_HEAD_X, dots = 2 * DS_GRID + 3 * (3 * DS_GRID / 2) + 2 * DS_GRID;
-		const int room = hotfit_beside(CANVAS_W, modules("255.255.255.255:83")), line = CANVAS_W - 2 * CODEPAGE_EDGE;
+		/* The head's room: a page with the art's, and a code's, Zyper at most
+		 * 15 grid steps wide there; and with the three dots after its line */
+		const int head = CANVAS_W - CODEPAGE_EDGE - DS_PAGE_HEAD_X, code = CANVAS_W - 2 * HOT_LEFT - 18 * DS_GRID;
+		const int dots = 2 * DS_GRID + 3 * (3 * DS_GRID / 2) + 2 * DS_GRID;
 		type title = { f, DS_TYPE_TITLE, false }, key = { f, DS_TYPE_SUPPORT, false };
 		char who[96];
 
 		i18n_set(lang_parse(LANGS[i]));
 		check(!strcmp(lang_code(i18n_lang()), LANGS[i]), "no language %s", LANGS[i]);
-		for (size_t k = 0; k < sizeof SUB / sizeof SUB[0]; k++) lines_of(f, T(SUB[k]), head - dots, 1);
+		for (size_t k = 0; k < sizeof SUB / sizeof SUB[0]; k++) lines_of(f, T(SUB[k]), code - dots, 1);
 		for (int v = 1; v <= 4; v++) {
 			snprintf(who, sizeof who, TN(S_SCREENSHARE_VALUE_WATCHING, v), v);
-			lines_of(f, who, head - dots, 1);
+			lines_of(f, who, code - dots, 1);
+			snprintf(who, sizeof who, TN(S_HOTPANEL_JOINED, v), v);
+			lines_of(f, who, code - dots, 1);
 		}
+		lines_of(f, T(S_XFER_WIFI_GONE), code, 1);
+		snprintf(who, sizeof who, T(S_MESH_TOKEN_REFUSED), "Nord");
+		lines_of(f, who, code, 1);
+		printf("  %-7s %d of a page's columns with smaller words\n", LANGS[i], pages(f));
 		/* An end's line, in the head of the pages with the art */
 		for (size_t k = 0; k < sizeof END / sizeof END[0]; k++) lines_of(f, T(END[k]), head, HOT_LINES);
-		lines_of(f, T(S_SCREENSHARE_ADDRESS), room, 1);
-		lines_of(f, T(S_SCREENSHARE_NEWS_PIN_OFF), room, CODEPAGE_NO_PIN_LINES);
-		/* The line under the code: need_line_draw leaves out one that is too wide in **support** */
-		for (size_t k = 0; k < sizeof NOTE / sizeof NOTE[0]; k++)
-			check(wide(&key, T(NOTE[k])) <= less(line), "%s: \"%s\" is wider than the page", LANGS[i], T(NOTE[k]));
 		/* The title, and the two keys at the foot: their words, and for each a glyph and
 		 * its gaps, an inset and a line of **meta** */
-		check(wide(&title, T(S_SCREENSHARE_ROW)) <= less(head), "%s: the title is wider than the page", LANGS[i]);
+		check(wide(&title, T(S_SCREENSHARE_ROW)) <= less(head) && wide(&title, T(S_SYSMENU_XFER_WIFI)) <= less(code), "%s: the title is wider than the page", LANGS[i]);
 		check(wide(&key, T(S_KEYHINT_CLOSE)) + wide(&key, T(S_SCREENSHARE_STOP)) + 2 * (DS_INSET + DS_LINE_META) <= CANVAS_W - 2 * DS_INSET,
 		      "%s: the keys are wider than the foot", LANGS[i]);
 		subs(f, ring_d);

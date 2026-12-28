@@ -4358,31 +4358,70 @@ Album: they are no folder. `GET` and `PUT /api/borders`, `GET
 /api/borders/file?s=` and `POST /api/borders/remove?s=`, `s` a system's folder
 letter for letter and nothing else.
 
-### 11.16 Hotspot screen
-Wi-Fi File Transfer when the handheld is its own network (src/hotspot.h): a
-screen of its own on the **ground**, not a panel over the shelf. It opens and
-closes as a panel does (8.2), the whole screen being the panel: from 96% and
-clear to full over the dimmed shelf in **move**, back in **exit**. Everything
-starts 48 from the left (6 grid steps). The title, **title** **text**, on the
-line at 56; under it at 136 the one instruction, "Scan to join. The page opens
-on your phone.", **meta** **text-dim**. From 208 down the left, the QR code
-that joins the network; 64 to its right a column of three entries 120 apart
-from 216 - Network, Password and PIN - each a **meta** **text-dim** name over
-its value in **menu** **text** (the PIN in **title**), digits tabular. Under
-the column at 584 and 632, two **meta** lines, the name **text-soft** and the
-value right-aligned **text-dim** at 976: Phones (`waiting`, `1 joined`) and
-Now, the transfer's news, which scrolls when it is too wide (principle 8).
-The key legend "B: Close" is centered at the foot (11.4), at a page's foot
-height (720, DS_FOOT_Y, every screen's foot; 718 until 2026-11-14, 704
-until one foot, 1.0.6), "B: keep going or stop" while files move (11.23). No status corner, no Zyper. src/hotpanel.c draws it; tools/qr-check.c reads its code back.
+### 11.16 The page with a code
+One component for every screen that lets a phone or a computer in by a QR
+code: `codepage_draw` (src/codepage.c), its places and its fit in
+src/hotfit.h. A page gives it the words; no page places a part itself.
+Wi-Fi File Transfer's two pages are below, Share Screen's is 11.96, Private
+Network's sign-ins 11.98. It is a whole screen on the **ground**, with no status
+corner, and everything is 48 (6 grid steps) from the left and from the right.
 
-- **The code.** One module is 12 units, half again the grid step, so the
-  code is 444 units with its quiet zone of four modules: 5.5 cm on the Pixel
-  2, read from arm's length. On the panel that is 7.5 pixels a module, so
-  every other module's edge falls between two pixels; zbarimg reads a shot
-  scaled to 640x480. Ink (**ink**) on a tile of Beard's **surface** in both
-  themes, since a phone's camera reads dark on light, with **radius.row**
-  corners and the 3-unit **edge** frame. The text is the camera's Wi-Fi form,
+- **The top.** Zyper, 100, from the left edge, his middle at 112, and 24 to his
+  right the title in **title** **text** (its middle at 84; **label** where
+  it is wider than the page) over one line in **meta** **text-soft** (152).
+  That line is what the page waits for, and three dots go round after it
+  (**accent-ink**, 900 ms): "Waiting for your phone", or "Getting the code".
+  With somebody there it says how many and one dot stands still. What went
+  wrong is in **warning**, and Zyper does not smile. That is the dots'
+  only place.
+- **The code** is on a square tile from 208 down to 68 over the keys' middle:
+  444 on 1024 x 768, larger on a larger canvas, 588 on the Smart Pro's, but
+  never so large that the column has less than 420; what is over on a square
+  canvas is shared over and under it. A module is as many whole units as the
+  tile has room for with four modules of light round the code: 12 for a code of
+  29, which is 5.5 cm on the Pixel 2, read from arm's length. Ink (**ink**)
+  on Beard's **surface** in both themes, since a phone's camera reads dark on
+  light, with **radius.row** corners and the 3-unit **edge** frame. The tile is
+  the same size whatever the code, and stands empty before there is one, so
+  nothing moves when it comes.
+- **The column** is 64 to its right and ends at the right margin. Its parts go
+  from the tile's top to its foot with the same air between each two:
+
+| Part | What it is |
+|---|---|
+| A name over a value | **meta** **text-dim** over **menu** **text**: a network, a password. One too long slides |
+| An address | the same, whole and still: on one line, else broken after the host, `192.168.1.45` over `:81`, and in **meta** only where the host alone is wider. The other way there is under it in **meta** **text-soft** |
+| A PIN | its name over four cells across the column, 96 tall and 16 apart, **raised** in an **edge** frame with **radius.key**, a digit each in **title**. Empty before there is one. Only a PIN has cells |
+| A step | its number on a **raised** disc of 40, and its words |
+| Words | **meta** **text-soft**, on as many lines as they need |
+| A link | words, and under them the address of a page, broken after a slash; both left out where it is too long for anybody to type |
+| A row | **text-soft** at the left, its value **text-dim** at the right margin |
+
+- **It is whole.** Steps, words and links are in **support** where in **meta**
+  they are more than the column holds. No word is cut and no address slides.
+  `make check-hotfit` holds every page in every language on every canvas, and
+  `make check-qr` reads each page's code back at each panel's own size.
+- **It is private.** The page is hidden whole from a recording and from who
+  watches, before its code is there too (`private_mark`); a page with marks of
+  its own says so (`open`, Share Screen's alone).
+- **The keys** are centered at the foot (720, DS_FOOT_Y).
+
+**Wi-Fi File Transfer on its own network** (src/hotspot.h). It opens and
+closes as a panel does (8.2), the whole screen being the panel: from 96% and
+clear to full over the dimmed shelf in **move**, back in **exit**. The code
+joins the network, and the page then opens on the phone. The column: Network,
+Password, the PIN, and a row, **Phones** with how many joined, or **Now**
+with the transfer's news once there is some. "B: Close", "B: keep going or
+stop" while files move (11.23).
+
+**On a joined network** the code opens the address the page is at. The column:
+the address with the handheld's name under it, or the address for the player's
+other networks while Private Network is up; the PIN; and a row with the step the
+link is on (11.35). With the Wi-Fi gone the tile is empty and the line under the
+title says so. Over the cable there is no code: a computer has no camera, and
+what to type stays in the panel (11.35).
+
+- **The Wi-Fi's code** is the camera's form,
   `WIFI:T:WPA;S:<name>;P:<password>;;`; at level M it is version 3 (29
   modules).
 - **The radio** is whatever the handheld's Wi-Fi is: a Pixel 2's USB
@@ -4406,8 +4445,8 @@ until one foot, 1.0.6), "B: keep going or stop" while files move (11.23). No sta
 
 *(My picks in the hotspot lab,
 2026-11-05: "A whole screen", the adapter-tagged name, letters and digits, a
-note at the top. The Now line is this document's: the screen today says what
-the transfer is doing, and the lab's whole screen had room for it.)*
+note at the top. 2026-12-28: one page for every code, on that screen's
+places, with Zyper and the PIN's cells.)*
 
 ### 11.17 System Update
 MENU > System Update, on System over Update Channel and About ZyperOS
@@ -6887,7 +6926,8 @@ away"), the heading is the address over the PIN.
 
 **The way in** (2026-11-12: until someone gives the PIN, the address
 and the PIN at full size in the panel; the stats only once someone has come
-in). Until someone has come in (a browser gave the right PIN, or, over
+in). Over Wi-Fi it is the page with a code (11.16) *(2026-12-28)*; what
+follows is the cable's. Until someone has come in (a browser gave the right PIN, or, over
 the cable, an SSH session opened), the panel is not the stats but what to
 type, at full size. In a header of 352 under no heading: the screen's name
 in **meta** **text-dim** where a heading would be; the first thing to type
@@ -6897,8 +6937,7 @@ that, never cut; the other way to reach it under it in **menu**
 **text-soft**; "PIN" in **meta** **text-dim**; and the PIN as one key a
 digit, 80 by 96, a **raised** fill in an **edge** frame (DS_FRAME) with
 DS_RADIUS_KEY, the digit in **title** **text**, as the page's four boxes
-take it. The order is the heading's: over Wi-Fi the address first and the
-name under it, over the cable the name first and the address under it. There
+take it. The order is the heading's: the name first and the address under it. There
 the name is written with http://, "http://zyperos.local", so a browser opens
 it rather than searching for it (the heading writes it bare). With no name the address is alone. Under the header one live row
 says where the link is (**Cable** "unplugged" or "waiting", **Wi-Fi** "not
@@ -6954,7 +6993,7 @@ one that already reset the bus, so there is nothing to make fresh. While
 the screen is open the plug is its watch's alone, Developer Mode's look
 behind the shelf included (`make check-usblink`).
 
-The hotspot screen (11.16) keeps its code, network and password and PIN
+The hotspot's page (11.16) keeps its code, network and password and PIN
 until someone comes in; it is its own way in. **Starting the hotspot**
 *(2026-12-03: as the cable does)* is the same panel and
 bar: "Starting the hotspot..." over the bar, a third for each of its steps
@@ -9284,10 +9323,11 @@ sentence under a picture, and the keys, are in the middle.
   each service, as the devices' own, its picture, its name and who makes it,
   and over the keys a sentence on what it is for. B on the next page comes
   back here. An image with one service has no such page.
-- **What You Need**, on Y there, for a player with neither service: the
-  sign-in page's form, with a code that opens the guide's section and the
-  three steps before a sign-in. It names both services in the tiles' order,
-  recommends none, and says that each has its own prices.
+- **What You Need**, on Y there, for a player with neither service: a code
+  that opens the guide's section, and beside it the three steps before a
+  sign-in, from its top to its foot (`need_steps_draw`, src/codepage.c). It
+  names both services in the tiles' order, recommends none, and says that each
+  has its own prices.
 - **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
   this handheld, a phone and a server in pixels with the two ways between
   them moving, and that the account is the one the other devices use: a second
@@ -9296,10 +9336,8 @@ sentence under a picture, and the keys, are in the middle.
   another device, the line under the picture says so, in **warning**.
 - **Connect to Wi-Fi First**, the same picture with the ways still and
   **track**: A opens Wi-Fi, and the sign-in goes on from there.
-- **Sign In to Meshnet**: a QR code from the left edge, and beside it three
-  steps, the first at its top and the last at its foot with the same air
-  between each two, a step's number level with its first line. Under the code,
-  from the same edge, the page's address and its PIN for a computer. Y types the token
+- **Sign In to Meshnet** is the page with a code (11.16): three steps, and
+  under them the page's address and its PIN for a computer. Y types the token
   here. The code's own link carries the PIN, so a phone that scans it types
   nothing, and a key that hides the token on its way (`src/meshseal.h`); once
   that page has opened, and before it sends the PIN, no token that comes
@@ -9309,11 +9347,9 @@ sentence under a picture, and the keys, are in the middle.
 - **Sign In to Tailscale** is the same page with the code of Tailscale's own
   sign-in, so the phone can be on any network and nothing secret passes
   through ZyperOS: scan, sign in there and choose Connect, and the screen goes
-  on. Its tile stands empty for the seconds before the code comes, the line
-  under the heading then "Getting the code". Under it the link as typed on a
-  computer, in **support** where it is wider than the page, and left out where
-  nobody would type it. Y opens **Other Ways to Sign In**, two tiles: an Auth
-  Key typed here (a key in pixels), and an Own Server (Headscale), whose
+  on. Under the steps is the link as typed on a computer. Y opens **Other
+  Ways to Sign In**, two tiles: an Auth Key typed here (a key in pixels), and
+  an Own Server (Headscale), whose
   address is typed and whose own page the code then opens; with nothing typed
   it is Tailscale's again. A sentence that names who answered names that
   server by its address.
@@ -17191,29 +17227,19 @@ pop-up over a game cannot be private (11.95).
 them. A cell is 5 units in the list and 6 on a TV's page, each the nearest
 whole number of the panel's pixels (`meshart_draw`, src/meshart.c).
 
-**The code's screen** is the page that lets a phone in, the same as Private
-Network's sign-in (11.98), drawn by the same code (src/codepage.c): Zyper
-beside the title, and under it what the page waits for, with three dots going
-round, "Waiting for your phone"; the code's tile at the left; beside it, from
-its top, **Address** in **meta** **text-dim** over the address a person types,
-and down to its foot **PIN** over the four digits, a key each, as File
-Transfer's way in has them (80 by 96, **raised** in an **edge** frame, the
-digit in **title**). A line under the code says what to do, "Scan to watch, or
-type the address.", or that the picture is smaller for a game. The address is
+**The code's screen** is the page with a code (11.16): the address, the PIN's
+four cells, and under them what to do, "Scan to watch, or type the address.",
+or that the picture is smaller for a game. The address is
 the handheld's name, `zyperos.local`, or `zyperos-2.local` where two are on the
 network, with no port: port 80 leads to the page (src/sharefront.h). While File
 Transfer or Player 2 has port 80 it is `zyperos.local:81`, and the number
 stands in the name's place where there is none. The code always holds the
-number, as some phones open no .local name. The address is
-never cut or slides (src/hotfit.h): on one line in **menu**, else on two broken
-after the host, `192.168.1.45` over `:81`, and in **meta** only where the
-host alone is wider than the column. `make check-hotfit` holds every text of
-the page in every language. The keys: B Close, and the share goes on; A Stop
-Sharing.
+number, as some phones open no .local name. The keys: B Close, and the share
+goes on; A Stop Sharing.
 
 | When | The line under the title | The page |
 |---|---|---|
-| The share starts | "Getting the code", the dots | the tile, still empty; B alone |
+| The share starts | "Getting the code", the dots | the tile and the cells, still empty; B alone |
 | Nobody watches yet | "Waiting for your phone", the dots | the code, the address, the PIN |
 | Somebody watches | "2 watching", one still dot | the same: another may come in |
 | No PIN is taken any more | as above | the words that say so, in the PIN's place |
@@ -17229,7 +17255,7 @@ digits. Four digits can be tried one after another by somebody on the same
 network, so after 5 wrong ones the screen shows a new code and a pop-up says
 so, the new code is taken only after 30 seconds (60 the second time), and
 after the third time no code is taken for that share: words in the PIN's
-place say so, the line under the code says "Scan to watch. Share again for a new
+place say so, the line under them says "Scan to watch. Share again for a new
 code.", and the code a phone scans goes on working. A new share
 starts with a new key and a new count. Nothing on the handheld's network
 port answers anybody who has neither.

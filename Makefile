@@ -2774,14 +2774,14 @@ build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
 
-# What stands beside Share Screen's code, whole in every language (src/hotfit.h)
+# What stands beside a code to scan, whole in every language (src/hotfit.h)
 check-hotfit: build-native/hotfit-check
 	@./build-native/hotfit-check
 
-build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h src/qr.c src/qr.h $(I18N_SRC) FORCE
+build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/hotfit-check.c src/linebreak.c src/qr.c $(I18N_SRC)
+	      -o $@ tools/hotfit-check.c src/linebreak.c $(I18N_SRC)
 
 # The modules of a QR code as text, for pictures drawn on the host
 build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h

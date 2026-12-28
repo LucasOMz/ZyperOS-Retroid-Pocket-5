@@ -7,7 +7,6 @@
 #include "aout_route.h"
 #include "config.h"      /* CFG_NO_COLOR */
 #include "confirmq.h"
-#include "hotpanel.h"
 #include "keyhints.h"
 #include "lastboot.h"
 #include "levels.h"

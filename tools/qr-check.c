@@ -8,6 +8,7 @@
  * panel draws the code. Without zbarimg the shape is still checked - the
  * finders, the timing, the size for the length - and the check says what it
  * could not do. */
+#include "../src/hotfit.h"
 #include "../src/qr.h"
 
 #include <stdio.h>
@@ -129,6 +130,26 @@ static void qrtext_same(const char *text)
 	CHECK(side == size && y == size && same, what);
 }
 
+/* `text` on the page's tile, read back as each panel has it */
+static void page(const char *text)
+{
+	static const struct { int w, h, px; } PANEL[] = {
+		{ 1024, 768, 640 }, { 1024, 768, 1024 }, { 1024, 1024, 720 }, { 1056, 1056, 720 },
+		{ 1184, 888, 1024 }, { 1368, 768, 1280 }, { 1624, 912, 1280 },
+	};
+	const int size = qr_encode(text, m);
+	char what[160];
+
+	for (size_t i = 0; i < sizeof PANEL / sizeof PANEL[0]; i++) {
+		const int unit = hotfit_module(PANEL[i].w, DS_FOOT_Y + PANEL[i].h - 768, size);
+		const int ok = decode_at(size, text, unit, (double)PANEL[i].px / PANEL[i].w);
+
+		snprintf(what, sizeof what, "zbarimg read the page's code of %d modules at %d units, %d px wide", size, unit, PANEL[i].px);
+		if (ok >= 0) CHECK(ok == 1, what);
+		if (ok == 1) read_back++;
+	}
+}
+
 int main(void)
 {
 	char t[256];
@@ -138,7 +159,15 @@ int main(void)
 
 	puts("qr");
 	one("WIFI:T:WPA;S:ZyperOS-7Q2K;P:q7mx-3kpa;;", 29);
-	/* As the hotspot screen shows it on the Pixel 2: 12 units, at 0.625 */
+	/* On the page with a code (src/codepage.c), as each panel shows it: 12
+	 * units a module on the 4:3 block at 640, 720 and 1024 wide, the square
+	 * and the wide canvases at their panel's, and the longest link's 9 */
+	page("WIFI:T:WPA;S:ZyperOS-7Q2K;P:q7mx-3kpa;;");
+	page("http://192.168.1.45/#Zr8kQ2mXv7Lp4TnB");
+	page("http://255.255.255.255:83/#Zr8kQ2mXv7Lp4TnB");
+	page("http://192.168.1.42/");
+	page("https://login.tailscale.com/a/1a2b3c4d5e6f");
+	page("http://192.168.100.200:8080/mesh#4821Zr8kQ2mXv7Lp4TnBZr8kQ2mXv7Lp4T");
 	{
 		const char *w = "WIFI:T:WPA;S:ZyperOS-7Q2K;P:q7mx-3kpa;;";
 		int size = qr_encode(w, m), ok = decode_at(size, w, 12, 0.625);

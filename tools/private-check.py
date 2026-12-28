@@ -130,7 +130,7 @@ KNOWN = {
     # the drawing parts
     "keyboard.c:kb_draw": "private_mark();",
     "hotpanel.c:hotpanel_code_in": "private_mark();",
-    "hotpanel.c:hotpanel_draw": "private_mark();",
+    "codepage.c:codepage_draw": "if (!p->open) private_mark();",
     "linkpanel.c:linkpanel_draw": "if (p->secret || (p->code && *p->code)) private_mark();",
     "p2panel.c:p2panel_draw": "hotpanel_code(r,",
     # the text: a tagged name marks the frame that draws it
@@ -164,8 +164,10 @@ KNOWN = {
     "xfer_screen.c:hot_head": "see xfer_screen.c:xs_page_show",
     "xfer_screen.c:xs_way_header": "see xfer_screen.c:xs_way_draw",
     "xfer_screen.c:xs_way_rows": "see xfer_screen.c:xs_way_draw",
-    "xfer_screen.c:hot_rows": "see hotpanel.c:hotpanel_draw",
-    "xfer_screen.c:hot_preview": "see hotpanel.c:hotpanel_draw",
+    "xfer_screen.c:hot_rows": "see codepage.c:codepage_draw",
+    "xfer_screen.c:hot_preview": "see codepage.c:codepage_draw",
+    "xfer_screen.c:hot_show": "see codepage.c:codepage_draw",
+    "xfer_screen.c:net_page": "see codepage.c:codepage_draw",
     # Developer Mode
     "devmode_screen.c:dev_screen_at": ".secret = true",
     "devmode_screen.c:dev_rows": "see devmode_screen.c:dev_screen_at",
@@ -399,7 +401,7 @@ FETCHES = {
     "scraper_screen.c:scp_settings": 2,
     "mesh_screen.c:own_name": 2,
     "mesh_screen.c:whose": 0,
-    "mesh_screen.c:view_draw": 7,
+    "mesh_screen.c:view_draw": 5,
     "mesh_screen.c:failed_words": 2,
     "mesh_screen.c:phone_stop": 2,
     "mesh_screen.c:sign_in_start": 2,
@@ -433,7 +435,8 @@ FETCHES = {
 OPEN = {
     "hotpanel.c:hotpanel_code_in": "the marked one, over it",
     "about_screen.c:support_header": "the Discord's and the tip's pages",
-    "codepage.c:codepage_code": "the guide's page and Share Screen's, marked by itself, where its caller says so",
+    "codepage.c:codepage_code": "the guide's page, where its caller says so",
+    "codepage.c:codepage_draw": "marked by itself but for Share Screen's, which has marks of its own (sharepanel.c:code_draw)",
     "reportpanel.c:reportpanel_draw": "a report's link before the logs' ticket is in it",
 }
 # A present: plat_present's own, after plat_overlay_present, and these

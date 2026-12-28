@@ -2,12 +2,12 @@
 #ifndef ZYPEROS_CODEPAGE_H
 #define ZYPEROS_CODEPAGE_H
 
-/* A page that lets somebody in from a phone or a computer: Zyper beside the
- * heading, what the page waits for under it, a QR code on its tile at the
- * left, and beside it the steps, or the address and the PIN. The one drawing of
- * these for Private Network's sign-in (src/mesh_screen.c), Immich's
- * (src/immich_screen.c), File Transfer's PIN (src/xfer_screen.c) and Share
- * Screen (src/sharepanel.c); DESIGN.md 11.35, 11.96 and 11.98. */
+/* The page with a code to scan, one component for every screen that lets a
+ * phone or a computer in (DESIGN.md 11.16): Zyper at the top left with the
+ * title and what the page waits for beside him, the code's large tile, and
+ * beside it down to the tile's foot a column of parts, each what the page
+ * gives it. Share Screen's (src/sharepanel.c), Wi-Fi File Transfer's
+ * (src/xfer_screen.c) and Private Network's sign-in (src/mesh_screen.c). */
 
 #include <SDL.h>
 #include <stdbool.h>
@@ -16,19 +16,39 @@
 #include "ds/page.h"
 #include "hotfit.h"
 
+/* What the line under the title does: nothing, three dots going round after
+ * it as the page waits, one dot, still, as somebody is there, or in
+ * **warning** what went wrong */
+typedef enum { CODEPAGE_STILL, CODEPAGE_WAITS, CODEPAGE_HERE, CODEPAGE_WARN } codepage_state;
+
+typedef struct {
+	const char *title;
+	const char *sub;             /* the line under it, or "" */
+	codepage_state state;
+	const char *qr;              /* the code's text; "" before there is one: the same tile, empty */
+	bool open;                   /* the page's own marks hide it (Share Screen's); any other is hidden
+	                              * whole from a recording and from who watches */
+	codepage_part part[CODEPAGE_PARTS];   /* the column beside the code, top to bottom (hotfit.h) */
+	int n;
+	const char *legend;          /* the keys, packed (keyhints_legend) */
+} codepage;
+
+/* The whole page, ground and all, at rest; `now` is its clock */
+void codepage_draw(app *a, const codepage *p, unsigned now);
+
+/* ---- the pages of a code and three steps, and their flow's others ---- */
+
 /* The page's top (page_top), and its frame with one edge for the whole page:
  * what stands under Zyper begins where he does, and ends as far from the right */
 ds_page_frame codepage_top(app *a, float smile);
 
-/* What the line under the heading does while the page waits: nothing, three
- * dots going round after it, or one dot, still, as somebody is there */
-typedef enum { CODEPAGE_STILL, CODEPAGE_WAITS, CODEPAGE_HERE } codepage_state;
+/* The heading and its line, which waits with the dots or does not */
 void codepage_head(SDL_Renderer *r, const ds_page_frame *pf, const char *title, const char *sub, codepage_state st,
                    unsigned now);
 
 /* The code's tile at the page's left, from the body's top; its side. `url` ""
  * before there is a code: its tile, as large as most of them. `open` for a code
- * that is anybody's, or whose page has a mark of its own (Share Screen's); any
+ * that is anybody's; any
  * other is hidden from a recording and from who watches. */
 int codepage_code(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open);
 /* Where what stands beside a tile of `side` begins */

@@ -9,7 +9,8 @@
 #
 # Read off the real launcher's shots (--hare-steps) through the lines it
 # says it drew ("fit: drawn: ...", the host build's I18N_PSEUDO): the one is
-# drawn right after the other. The way in writes the cable's name with
+# drawn right after the other, but for the single digits and marks a tabular
+# address is drawn in. The way in writes the cable's name with
 # http://, the heading bare, as Wi-Fi's. With no name the address is alone.
 # The name is zyperos.local on both, never the handheld's own
 # (pixel2-4f2a.local, src/mdns.h). The cable's address is the handheld's own
@@ -45,7 +46,7 @@ drawn() {
 	ZYPEROS_ROOT="$D/root" ZYPEROS_CARD="$D" ZYPEROS_ROMS="$D/Roms" \
 	ZYPEROS_USERDATA="$D/userdata" ZYPEROS_SHARED="$D/shared" ZYPEROS_WEB="$D" \
 	ZYPEROS_FONT=design/fonts/menu.ttf "$BIN" --device pixel2 --shot "$D/shot.png" --hare-steps "$@" 2>&1 |
-		sed -n 's/^fit: drawn: //p'
+		sed -n 's/^fit: drawn: //p' | grep -v '^.$'
 }
 
 fails=0
@@ -88,6 +89,8 @@ want "USB: http://$NAME, then its own address" "http://$NAME" "$CABLE" usb brows
 want "USB, a browser with the page: the same" "http://$NAME" "$CABLE" usb pin
 want "USB with no name: the address alone" "$CABLE" "" usb browser noname
 want "Wi-Fi: the address, then $NAME" "192.168.1.42" "$NAME" wifi browser
+want "Wi-Fi, a browser with the page: the same" "192.168.1.42" "$NAME" wifi pin
+want "Wi-Fi with no name: the address alone" "192.168.1.42" "" wifi browser noname
 echo "the heading, while a step stalls"
 want "USB: $NAME over the PIN and the address" "$NAME" "PIN 4071 · $CABLE" usb noaddress
 want "Wi-Fi: the address over the PIN and $NAME" "192.168.1.42" "PIN 4071 · $NAME" wifi noaddress

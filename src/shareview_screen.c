@@ -781,6 +781,9 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 	switch (at) {
 	case CODE_STARTS:
 		p.sub = T(S_MESH_GETTING_CODE);
+		p.rows[p.n++] = (menu_row){ "", "", false };
+		p.rows[p.n++] = (menu_row){ "PIN", "", false };
+		p.note = T(S_SCREENSHARE_SCAN);
 		break;
 	case CODE_ON:
 		p.sub = T(S_MESH_WAITING);
