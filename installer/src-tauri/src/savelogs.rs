@@ -1,7 +1,8 @@
 //! Help's Save Logs: the last runs' logs in one zip on the Desktop, to send
-//! to whoever looks into a problem. The logs name files by their whole path
-//! (which folder a game was in often is the problem), so on their way into
-//! the zip each path loses where it is on the computer: the account, the
+//! to whoever looks into a problem; and Report a Bug: the same files to the
+//! ZyperOS Board, and its report form with them attached. The logs name files by their whole path
+//! (which folder a game was in often is the problem), so on their way out
+//! each path loses where it is on the computer: the account, the
 //! drive or share, and every folder but the one the file is in. The files in
 //! the log folder stay as they are.
 
@@ -151,9 +152,8 @@ fn system() -> String {
     format!("{name}, {}", std::env::consts::ARCH)
 }
 
-/// The zip: the report first, then each run's log, the last run's first.
-/// `facts` are the page's lines: the handheld, the card, the step
-pub fn pack(dir: &Path, facts: &[(String, String)], account: &str) -> Result<Vec<u8>, String> {
+/// The runs' logs, cleaned, the last run's first
+fn logs(dir: &Path, account: &str) -> Result<Vec<(String, String)>, String> {
     let mut logs = Vec::new();
     for n in 0..crate::applog::KEEP {
         let name = if n == 0 { crate::applog::NAME.to_string() } else { format!("installer.{n}.log") };
@@ -166,20 +166,108 @@ pub fn pack(dir: &Path, facts: &[(String, String)], account: &str) -> Result<Vec
     if logs.is_empty() {
         return Err("The installer has no logs yet.".into());
     }
-    let mut report = format!("ZyperOS Installer report\n\nInstaller: {}\nSystem: {}\n", env!("CARGO_PKG_VERSION"), system());
-    for (k, v) in facts {
-        report.push_str(&format!("{k}: {}\n", clean(v, account).replace(['\n', '\r'], " ")));
-    }
+    Ok(logs)
+}
+
+/// What the report says, a line each: `facts` are the page's (the handheld, the card, the step)
+fn lines(logs: &[(String, String)], facts: &[(String, String)], account: &str) -> Vec<(String, String)> {
     let wrong = logs.first().filter(|(n, _)| n == crate::applog::NAME).and_then(|(_, l)| last_error(l));
-    report.push_str(&format!("Last error this time: {}\n", wrong.unwrap_or("none")));
+    let mut out = vec![("Installer".to_string(), env!("CARGO_PKG_VERSION").to_string()), ("System".to_string(), system())];
+    out.extend(facts.iter().map(|(k, v)| (k.clone(), clean(v, account).replace(['\n', '\r'], " "))));
+    out.push(("Last error this time".into(), wrong.unwrap_or("none").to_string()));
+    out
+}
+
+/// The files that are sent or saved: the report first, then each run's log
+fn files(dir: &Path, facts: &[(String, String)], account: &str) -> Result<Vec<(String, String)>, String> {
+    let logs = logs(dir, account)?;
+    let mut report = String::from("ZyperOS Installer report\n\n");
+    for (k, v) in lines(&logs, facts, account) {
+        report.push_str(&format!("{k}: {v}\n"));
+    }
     report.push_str("\nWhere files are on this computer is left out: <home>, <drive>, <share> and <folder> stand for it.\n");
+    Ok(std::iter::once((REPORT.to_string(), report)).chain(logs).collect())
+}
+
+/// Save Logs' zip
+pub fn pack(dir: &Path, facts: &[(String, String)], account: &str) -> Result<Vec<u8>, String> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let how = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    for (name, text) in std::iter::once((REPORT.to_string(), report)).chain(logs) {
+    for (name, text) in files(dir, facts, account)? {
         zip.start_file(name, how).map_err(|e| e.to_string())?;
         zip.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
     }
     Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
+/// The ZyperOS Board (src/reportlink.h has the same address)
+pub const BOARD: &str = "https://zyperos.com/board";
+/// The most the Board takes (portal/src/tickets.js)
+const MOST: usize = 10 * 1024 * 1024;
+
+/// What Report a Bug shows before anything is sent, a line each
+pub fn told(dir: &Path, facts: &[(String, String)], account: &str) -> Result<Vec<(String, String)>, String> {
+    Ok(lines(&logs(dir, account)?, facts, account))
+}
+
+/// The same files as the Board takes them: a .tar.gz
+fn tar_gz(files: &[(String, String)]) -> std::io::Result<Vec<u8>> {
+    let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default()));
+    for (name, text) in files {
+        let mut h = tar::Header::new_ustar();
+        h.set_size(text.len() as u64);
+        h.set_mode(0o644);
+        tar.append_data(&mut h, name, text.as_bytes())?;
+    }
+    tar.into_inner()?.finish()
+}
+
+/// The logs to the Board, as the handheld's Report a Bug sends its own (src/reportsend.c): its answer is a ticket,
+/// which the report's link carries. Only the reporter and the developers can open them there
+pub fn send(board: &str, dir: &Path, facts: &[(String, String)], account: &str) -> Result<String, String> {
+    let bytes = tar_gz(&files(dir, facts, account)?).map_err(|e| e.to_string())?;
+    if bytes.len() > MOST {
+        return Err("The logs are larger than the 10 MB the Board takes.".into());
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .user_agent(crate::lookup::USER_AGENT)
+        .timeout_connect(Some(std::time::Duration::from_secs(15)))
+        .timeout_global(Some(std::time::Duration::from_secs(120)))
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let mut r = agent.post(format!("{board}/tickets")).header("content-type", "application/gzip").send(&bytes[..])
+        .map_err(|e| format!("Could not reach the ZyperOS Board: {e}"))?;
+    let status = r.status().as_u16();
+    let said = r.body_mut().read_to_string().map_err(|e| format!("Could not read the ZyperOS Board's answer: {e}"))?;
+    let said = said.trim();
+    if status == 201 && said.len() == 10 && said.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) {
+        return Ok(said.to_string());
+    }
+    log_line!("report: the Board said {status}: {}", said.chars().take(200).collect::<String>());
+    Err(match status {
+        // (its own sentences, in English)
+        400 | 413 | 429 | 500 | 503 if said.len() < 200 && !said.contains('<') => said.to_string(),
+        _ => format!("The ZyperOS Board did not take the logs (error {status})."),
+    })
+}
+
+/// The report form's link: h, v, b and t are the Board's own (portal/src/pages/new.js, shortReport); from, title and
+/// body are what Board item 469 asks for, left out by a Board that does not know them. Installer reports are told
+/// from the handheld's by how their title starts
+pub fn link(board: &str, told: &[(String, String)], device: &str, board_id: &str, ticket: &str) -> String {
+    let plain = |s: &str| !s.is_empty() && s.len() <= 32 && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c));
+    let mut out = format!("{board}/r?from=installer&v={}", env!("CARGO_PKG_VERSION"));
+    for (k, v) in [("h", device), ("b", board_id), ("t", ticket)] {
+        if plain(v) {
+            out.push_str(&format!("&{k}={v}"));
+        }
+    }
+    let mut body = String::from("What happened:\n\n\nWhat I did just before:\n\n\n---\n");
+    for (k, v) in told {
+        body.push_str(&format!("{k}: {}\n", v.chars().take(300).collect::<String>()));
+    }
+    out + "&title=" + &crate::art::encode("Installer: ") + "&body=" + &crate::art::encode(&body)
 }
 
 /// `bytes` in `dir` as `<name>.zip`, or `<name> 2.zip` and on: a zip saved
@@ -268,6 +356,66 @@ mod tests {
         assert!(one.ends_with("Logs.zip") && two.ends_with("Logs 2.zip"));
         assert_eq!(std::fs::read(&one).unwrap(), bytes);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What the Board gets, read back, and what each of its answers does. The Board here is this test's own
+    #[test]
+    fn the_board_gets_the_logs_and_gives_a_ticket() {
+        use std::io::{BufRead, BufReader, Read};
+        let dir = std::env::temp_dir().join(format!("zyperos-sendlogs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("installer.log"), "[1s] fresh: failed: /Users/jane/a/b/c.img: gone\n").unwrap();
+        let answer = |head: &'static str, body: &'static str| {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let at = format!("http://{}/board", l.local_addr().unwrap());
+            let got = std::thread::spawn(move || {
+                let mut s = BufReader::new(l.accept().unwrap().0);
+                let (mut first, mut n) = (String::new(), 0);
+                s.read_line(&mut first).unwrap();
+                loop {
+                    let mut h = String::new();
+                    s.read_line(&mut h).unwrap();
+                    if let Some(v) = h.to_lowercase().strip_prefix("content-length:") {
+                        n = v.trim().parse().unwrap();
+                    }
+                    if h == "\r\n" {
+                        break;
+                    }
+                }
+                let mut b = vec![0; n];
+                s.read_exact(&mut b).unwrap();
+                write!(s.get_mut(), "HTTP/1.1 {head}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len()).unwrap();
+                (first, b)
+            });
+            (send(&at, &dir, &[("Handheld".into(), "R36S".into())], "jane"), got.join().unwrap())
+        };
+        let (ticket, (first, bytes)) = answer("201 Created", "abcdefgh23\n");
+        assert_eq!(ticket.unwrap(), "abcdefgh23");
+        assert!(first.starts_with("POST /board/tickets "), "{first}");
+        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(&bytes[..]));
+        let got: Vec<(String, String)> = tar.entries().unwrap().map(|e| {
+            let mut e = e.unwrap();
+            let name = e.path().unwrap().to_string_lossy().into_owned();
+            let mut t = String::new();
+            e.read_to_string(&mut t).unwrap();
+            (name, t)
+        }).collect();
+        assert_eq!(got.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), [REPORT, "installer.log"]);
+        assert!(got[0].1.contains("Handheld: R36S\n") && !got.iter().any(|x| x.1.contains("jane")), "{got:?}");
+        assert_eq!(answer("429 Too Many", "Too many logs from here. Try again later.\n").0.unwrap_err(), "Too many logs from here. Try again later.");
+        assert_eq!(answer("201 Created", "<html>").0.unwrap_err(), "The ZyperOS Board did not take the logs (error 201).");
+        assert_eq!(answer("404 Not Found", "<html>").0.unwrap_err(), "The ZyperOS Board did not take the logs (error 404).");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_reports_link() {
+        let told = [("Handheld".to_string(), "R36S & co".to_string())];
+        let l = link(BOARD, &told, "r36s", "v21", "abcdefgh23");
+        assert!(l.starts_with(&format!("https://zyperos.com/board/r?from=installer&v={}&h=r36s&b=v21&t=abcdefgh23&title=Installer%3A%20&body=", env!("CARGO_PKG_VERSION"))), "{l}");
+        assert!(l.contains("R36S%20%26%20co"), "{l}");
+        assert!(!link(BOARD, &told, "", "a b", "").contains("&b="));
     }
 
     /// ZYPEROS_LOGS=<a log folder> ZYPEROS_LOGS_TO=<a folder>: that folder's

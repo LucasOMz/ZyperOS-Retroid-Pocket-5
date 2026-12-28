@@ -21,7 +21,8 @@ const zSrc = (() => {
 	const wins = [];
 	const winKey = (e) => {
 		const w = wins[wins.length - 1];
-		if (!w || menu) return;
+		// (an explanation or Report a Bug over it has the keys: explain.js)
+		if (!w || menu || d.querySelector(".ex")) return;
 		if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); if (!w.back || !w.back()) w.shut(); return; }
 		if (e.key === "Tab") {
 			const B = [...w.el.querySelectorAll("button, input, select, a[href]")].filter((x) => !x.disabled && x.tabIndex >= 0 && x.checkVisibility());

@@ -169,7 +169,7 @@
 			window.zSaveLogs().then((at) => { if (at) put(q("small", lr), "Logs saved to " + at); }, (e) => put(q("small", lr), sentence(String(e)))).finally(() => { logs.disabled = false; });
 		}), lr = row("Logs", "Saves the installer's logs in one zip file", logs);
 		q("small", lr).setAttribute("role", "status");
-		return [top, h("h4", { text: "Support" }), row("Suggest an idea", "Opens an idea form on the ZyperOS Board. Requires a free account.", btn("Suggest an Idea…", () => invoke("open_page", { page: "idea" }).catch(fail))), lr,
+		return [top, h("h4", { text: "Support" }), row("Report a bug", "Opens a bug report on the ZyperOS Board with the logs attached. Requires a free account.", btn("Report a Bug…", () => window.zReportBug())), row("Suggest an idea", "Opens an idea form on the ZyperOS Board. Requires a free account.", btn("Suggest an Idea…", () => invoke("open_page", { page: "idea" }).catch(fail))), lr,
 			h("h4", { text: "Credits" }), tmdbOn() && h("div", { class: "st-row st-tm" }, h("span", { class: "mk-tmdb", text: "TMDB" }), h("div", null, h("small", { text: "This product uses the TMDB API but is not endorsed or certified by TMDB." }))),
 			h("dl", { class: "st-cred" }, ...[["Game artwork and details", (ssAcct.ready ? "ScreenScraper and the" : "The") + " free box art library"], ["Album art and book covers", "MusicBrainz, Cover Art Archive and Open Library"], ["Compression", "Beehive and FFmpeg"]].map(([a, b]) => h("div", null, h("dt", { text: a }), h("dd", { text: b }))))];
 	};

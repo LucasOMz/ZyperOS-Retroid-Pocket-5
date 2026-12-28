@@ -80,6 +80,7 @@ png = "0.18"
 rusqlite = { version = "0.44", features = ["bundled"] }
 ext4-view = { version = "1.0.0", features = ["std"] }
 flate2 = "1.1"
+tar = { version = "0.4", default-features = false }
 # Beehive's compressing threads (its rayon pool), given background priority
 # as they start (main.rs, Background), and pictures and disc pieces worked on
 # side by side (convert.rs, shrink.rs)

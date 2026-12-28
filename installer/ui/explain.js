@@ -20,7 +20,12 @@
 			const end = () => { veil.remove(); if (was && was.isConnected) was.focus({ preventScroll: true }); };
 			still() ? end() : veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished.then(end);
 		}
-		const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); } };
+		const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); return; }
+			// (Tab stays in it: a window under it must not get the focus)
+			if (e.key !== "Tab") return;
+			const B = [...card.querySelectorAll("button, a[href]")].filter((x) => !x.disabled), i = B.indexOf(document.activeElement);
+			if (B.length && (i < 0 || (e.shiftKey ? i === 0 : i === B.length - 1))) { e.preventDefault(); B[e.shiftKey ? B.length - 1 : 0].focus(); }
+		};
 		document.addEventListener("keydown", key, true);
 		document.body.append(veil);
 		if (!still()) { veil.animate([{ opacity: 0 }, { opacity: 1 }], 180); card.animate([{ transform: "translateY(16px) scale(.97)" }, { transform: "none" }], { duration: 480, easing: spring }); }

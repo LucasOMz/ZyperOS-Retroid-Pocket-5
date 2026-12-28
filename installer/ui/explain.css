@@ -18,3 +18,9 @@
 .ex-link { padding: 4px 0; min-height: 0; border: 0; background: none; font: inherit; font-size: var(--meta); color: var(--accent-ink); cursor: pointer; white-space: nowrap; } .ex-link:hover { text-decoration: underline; }
 .ex-x { all: unset; margin-left: auto; align-self: flex-start; width: 30px; height: 30px; text-align: center; font-size: 22px; line-height: 28px; color: var(--text-dim); border-radius: 8px; cursor: pointer; } .ex-x:hover { color: var(--text); } .ex-x:focus-visible { outline: 2px solid var(--accent-ink); }
 .ex-card footer > i { flex: 1; }
+/* Report a Bug's window (help.js): what is sent, a line each */
+.ex-body > dl.ex-sent { grid-template-columns: max-content 1fr; gap: 0; padding: 2px 14px; border: 1px solid var(--edge); border-radius: var(--radius-row); font-size: var(--meta); }
+.ex-body > dl.ex-sent > * { margin: 0; padding: 7px 0; border-top: 1px solid var(--edge); font-weight: 400; } .ex-body > dl.ex-sent > :nth-child(-n+2) { border-top: 0; }
+.ex-body > dl.ex-sent dt { padding-right: 18px; color: var(--text-dim); } .ex-body > dl.ex-sent dd { color: var(--text); overflow-wrap: anywhere; }
+.ex-small { margin: 0; color: var(--text-soft); font-size: var(--meta); line-height: 1.45; }
+.ex-bad { margin: 0; padding: 10px 14px; border: 1px solid var(--danger, #e5484d); border-radius: var(--radius-row); line-height: 1.45; } .ex-bad[hidden] { display: none; }

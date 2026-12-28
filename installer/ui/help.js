@@ -122,7 +122,7 @@
 	// the panel's foot, in view on every page however far its steps are scrolled: the installer's logs in a zip on the
 	// Desktop (savelogs.rs), to send to whoever looks into a problem. What it says is said in its heading's place, so
 	// nothing on the panel moves
-	const said = h("b", { role: "status", text: "Something wrong?" }), save = h("button", { type: "button", id: "help-logs", text: "Save Logs…" }), foot = h("div", { class: "help-out" }, said, save);
+	const said = h("b", { role: "status", text: "Something wrong?" }), save = h("button", { type: "button", id: "help-logs", text: "Save Logs…" }), bug = h("button", { type: "button", id: "help-bug", class: "go", text: "Report a Bug…" }), foot = h("div", { class: "help-out" }, said, h("div", {}, bug, save));
 	const say = (t) => { if (said.textContent === t) return; said.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 }).finished.then(() => { said.textContent = t; said.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" }); }); };
 	const two = (n) => String(n).padStart(2, "0"), today = () => { const d = new Date(); return [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join("-"); };
 	// what the logs do not say in one place: the handheld, the card and the page
@@ -133,6 +133,39 @@
 	};
 	// (Settings has it too)
 	window.zSaveLogs = () => invoke("save_logs", { facts: facts(), day: today() });
+	// Report a Bug: what is sent first, then the logs to the ZyperOS Board and its report form in the browser (savelogs.rs)
+	window.zReportBug = async (tell = () => {}) => {
+		const f = facts(), b = BOARDS[state.device] ? String(state.board || "") : "";
+		let list;
+		try { list = await invoke("report_facts", { facts: f }); } catch (e) { tell(sentence(String(e))); return; }
+		const NAME = { "Last error this time": "Last error", "What to do": "Task" }, up = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+		const wrong = h("p", { class: "ex-bad", role: "alert", hidden: true });
+		const go = h("button", { type: "button", class: "go", text: "Send Logs and Open Report" }), no = h("button", { type: "button", class: "src-btn", text: "Cancel" });
+		const win = window.zExplain.open({ title: "Report a bug", lead: "Sends the installer's logs to the ZyperOS Board, then opens a bug report in your browser with them attached. Requires a free account.",
+			body: [h("dl", { class: "ex-sent" }, ...[["Logs", "The last 5 times the installer was open"], ...list.map(([k, v]) => [NAME[k] || k, k === "System" ? v : up(v)])].flatMap(([k, v]) => [h("dt", { text: k }), h("dd", { text: v })])),
+				h("p", { class: "ex-small", text: "The report is public. Only you and the ZyperOS developers can open the logs. They include the names of your games. Folder locations and your account name are removed." }), wrong],
+			foot: [no, go] });
+		if (!win) return;
+		no.onclick = () => { sfx("back"); win.shut(); };
+		const send = async (logs) => {
+			go.disabled = no.disabled = true;
+			go.textContent = logs ? "Sending…" : "Opening…";
+			try {
+				await invoke("report_bug", { facts: f, device: state.device || "", board: b, logs });
+				win.shut();
+				tell("The report is open in your browser");
+			} catch (e) {
+				wrong.textContent = "The logs were not sent. " + sentence(String(e)) + " The report can be opened without them.";
+				wrong.hidden = false;
+				go.textContent = "Try Again";
+				no.textContent = "Open Report Without Logs";
+				no.onclick = () => send(false);
+				go.disabled = no.disabled = false;
+			}
+		};
+		go.onclick = () => { sfx("next"); send(true); };
+	};
+	bug.addEventListener("click", () => window.zReportBug(say));
 	save.addEventListener("click", () => {
 		save.disabled = true;
 		window.zSaveLogs().then((at) => { if (at) say("Logs saved to " + at); }, (e) => say(sentence(String(e)))).finally(() => { save.disabled = false; });

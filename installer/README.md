@@ -371,6 +371,13 @@ its name: the rest of its folders, the drive or share and the account's name
 are left out (`src-tauri/src/savelogs.rs`). When the Desktop can't be
 written, a save window asks where.
 
+**Report a Bug…**, beside it and in Settings, shows what is sent, then sends
+the same files to the [ZyperOS Board](https://zyperos.com/board) and opens its
+bug form in the browser with them attached. The report is public; only its
+writer and the developers can open the logs. Nothing is sent until **Send Logs
+and Open Report** is clicked. If the logs cannot be sent, the form can be
+opened without them.
+
 When the installer doesn't open, the logs themselves are in
 `~/Library/Logs/com.tarikbc.zyperos-installer` on a Mac,
 `%LOCALAPPDATA%\com.tarikbc.zyperos-installer\logs` on Windows and

@@ -13564,6 +13564,8 @@ function demo() {
 			case "card_backup_stop": demo.bakStop = true; return Promise.resolve();
 			case "show_backup": return Promise.resolve();
 			case "save_logs": return Promise.resolve("the Desktop");
+			case "report_facts": return Promise.resolve([["Installer", $("ver").textContent], ["System", "macOS 27.0, aarch64"], ...args.facts, ["Last error this time", "none"]]);
+			case "report_bug": (demo.said = demo.said || []).push([cmd, args]); return new Promise((ok, no) => setTimeout(() => args.logs && /[?&]nonet/.test(location.search) ? no("Could not reach the ZyperOS Board: no connection") : ok(), 900));
 			// Settings, and where artwork comes from (settings.js, sources.js)
 			case "settings_load": return Promise.resolve({ theme: "auto", tmdb_own: !!demo.tmdbOwn, tmdb: true });
 			case "settings_theme": document.documentElement.style.colorScheme = args.theme === "auto" ? "" : args.theme; return Promise.resolve();
