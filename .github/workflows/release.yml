@@ -84,7 +84,10 @@ jobs:
 
   macos:
     needs: version
-    runs-on: macos-latest
+    # The repository variable RELEASE_MAC names another Mac's label for a
+    # tag's build, for a day when GitHub has none free; not set, and in a
+    # pull request's build, GitHub's own
+    runs-on: ${{ github.ref_type == 'tag' && vars.RELEASE_MAC || 'macos-latest' }}
     defaults:
       run:
         working-directory: installer/src-tauri
