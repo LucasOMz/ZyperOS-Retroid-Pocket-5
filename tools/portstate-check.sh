@@ -235,11 +235,12 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	rm "$P/Second.sh"
 	runs_with "save $T/Mine.sh.2.state" goon
 	gives "yes, saved, back" "and with that script gone it is saved again"
-	was=$(ls -i "$P/Mine/save.txt")
+	exec 8< "$P/Mine/save.txt"
 	runs_with "load $ST" goon
 	gives "yes, no failed, back" "a load whose CRIU makes nothing leaves the files and no copy"
-	[ "$(ls -i "$P/Mine/save.txt")" = "$was" ] && ok "and a file that was as in the state is the same one, not a new one of its name" ||
-		bad "a load wrote a file anew that was as in the state: a port that has it open holds a deleted one"
+	[ "$(readlink /proc/$$/fd/8)" = "$P/Mine/save.txt" ] && ok "and a file that was as in the state is the same one, not a new one of its name" ||
+		bad "a load wrote a file anew that was as in the state: a port that has it open holds $(readlink /proc/$$/fd/8)"
+	exec 8<&-
 	# The port's log grows after a save, and tee opens it without O_APPEND:
 	# CRIU would hold it to its size. So it has that flag while CRIU writes the
 	# images, and only then; a file that is no log never gets it
