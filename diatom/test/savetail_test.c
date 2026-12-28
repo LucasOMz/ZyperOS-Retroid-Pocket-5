@@ -1403,6 +1403,8 @@ static void name_twice(size_t n)
 	      onesector_pieces("Game12345678.srm") == 4 && onesector_pieces("ゲームゲームゲーム.srm.tmp") == 4 &&
 	      onesector_pieces("\xf0\x9f\x8e\xae" "Game123456.srm") == 4,
 	      "an entry's pieces: by the name's UTF-16 units, a Japanese one's and one past them");
+#else
+	puts("  skipped: an entry's pieces, counted on Linux only");
 #endif
 }
 
