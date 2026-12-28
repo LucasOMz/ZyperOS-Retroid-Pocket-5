@@ -1386,10 +1386,15 @@ leaves on the card, and wait for nothing in a frame:
   records of their kind whose level is at or under the handheld's, whose
   every `needs` word the handheld has (`stick`: a stick of either side, from
   its profile, never its name), and whose build the catalog did not stop.
-- **Pictures**: `zystore art ID` for the app under the cursor and the four
-  either side of it, the cursor's first, each app once while the store is
-  open. One call gets an app's icon and then its pictures; there is no call
-  for icons alone. They are read and decoded on a thread, each held to a
+- **Pictures**: one `zystore art` for the app under the cursor and the four
+  either side of it, the cursor's first, each app once while the list is
+  the same. It gets all their icons first and then the pictures, the
+  cursor's app before the others, up to four files at a time over
+  connections it keeps. Each file is held to its size and SHA-256 by itself
+  and gets its name when it passes, and the status file's count goes up, so
+  the launcher shows it then and does not wait for the look's end. A look
+  that has nothing of the app the cursor is on now is told to stop, and one
+  for that app starts. They are read and decoded on a thread, each held to a
   picture's size from its own header before it is decoded, as an icon is.
 - **A yes is for the rows that were on the screen, of the record they were
   made from, and nothing wider.** Install App and Update App are one rule

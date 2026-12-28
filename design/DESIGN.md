@@ -18382,11 +18382,12 @@ list to show (below).
   Installed, and on Games where none has. It is found once, as the list
   comes up: no newer list moves the player to another tab, and a tab the
   player turned to before that stays.
-- **The pictures** are zystore's to fetch (`zystore art ID`, each checked
+- **The pictures** are zystore's to fetch (`zystore art`, each checked
   against the list) for the app under the cursor and the four either side
-  of it, the cursor's first, and a thread's to read and decode. A frame
-  never waits for one: an icon's place is a plain plate in **raised** until
-  it is there.
+  of it, and a thread's to read and decode. All the icons come first, then
+  the pictures of the app under the cursor. Each shows as its own file
+  arrives. A frame never waits for one: an icon's place is a plain plate in
+  **raised** until it is there.
 
 **The list is the kept one, at once**, and zystore is asked for a new one as
 the store opens (`zystore refresh`); when one comes the tabs are built

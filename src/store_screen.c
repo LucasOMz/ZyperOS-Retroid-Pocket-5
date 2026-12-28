@@ -53,6 +53,7 @@ static struct {
 	stm_list list;
 	bool list_asked;           /* a read of the kept list is on its way */
 	bool list_read;            /* ...and one came back */
+	unsigned reads;            /* how many did */
 	stm_set set;
 	unsigned gen_list, gen_apps;
 	/* How the last look for a new list ended (STM_ST_NONE: none ended
@@ -186,6 +187,11 @@ static void refresh_ask(void)
 	stq_ask(STM_CMD_REFRESH, NULL, NULL);
 }
 
+unsigned store_reads(void)
+{
+	return S.reads;
+}
+
 bool store_pump(app *a)
 {
 	const stm_status *st;
@@ -232,6 +238,9 @@ bool store_pump(app *a)
 	while (made < 2 && stw_take(&q)) {
 		switch (q.kind) {
 		case STW_LIST:
+			if (S.list.have != q.list.have || S.list.mtime != q.list.mtime || S.list.size != q.list.size)
+				store_art_list_new();
+			S.reads++;
 			stm_list_free(&S.list);
 			S.list = q.list;
 			S.list_asked = false;
@@ -428,6 +437,7 @@ static struct {
 	unsigned moved_at;         /* the cursor moved: the box beside the list changes in quick */
 	char art_for[ZYPACK_ID_MAX + 1];
 	int art_tab;
+	unsigned art_reads;        /* the reads of the list by then: a look for it ended since */
 	bool tab_set;              /* the tab it opened on is found, or the player turned one */
 	int forced;                /* a shot's state, -1 for none */
 	int said;                  /* the state whose picture is up, and since when: */
@@ -492,15 +502,17 @@ static void front_moved(unsigned now)
 }
 
 /* zystore asked for the pictures of the app under the cursor and the four
- * either side of it, the cursor's first, when the cursor is on another app */
+ * either side of it, the cursor's first, when the cursor is on another app,
+ * and after a look for the list: a new one, or a network that came */
 static void front_art(void)
 {
-	const stm_app *want[9];
+	const stm_app *want[STQ_ART_APPS];
 	int t = F.tabs.at, n = S.set.ntab[t], k = 0;
 	const stm_app *cur = front_app(t, F.cur[t]);
 
-	if (!cur || (F.art_tab == t && !strcmp(F.art_for, cur->id))) return;
+	if (!cur || (F.art_tab == t && F.art_reads == S.reads && !strcmp(F.art_for, cur->id))) return;
 	F.art_tab = t;
+	F.art_reads = S.reads;
 	snprintf(F.art_for, sizeof F.art_for, "%s", cur->id);
 	want[k++] = cur;
 	for (int d = 1; d <= 4; d++) {

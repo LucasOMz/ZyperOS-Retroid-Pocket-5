@@ -39,6 +39,10 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     nothing, B is Cancel there too, and Install answers once the window's
     end is shown; an update that adds the card asks for it alone; a status
     that names more than the record's rows puts no question;
+  - each picture is on the screen as its file comes, while zystore is at the
+    others; one zystore gets them for the app under the cursor and the ones
+    round it, is told to stop for an app it has nothing of, and goes on after
+    an install that stopped it;
   - the store opens on the first tab that has something, and stays on it;
   - a look with no network is made again when a lease is written or the
     network is back, once each, and not while neither happens;
@@ -57,7 +61,7 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     built, once; `zystore auto` is wired to the launcher's quiet clock and
     never to a game's.
 
-A part of it is run alone by its name (front, tabs, network, sticks, get, more, offline,
+A part of it is run alone by its name (front, pictures, tabs, network, sticks, get, more, offline,
 states, space, yes, card, shelf, wiring).
 
 No wait in the walk is a time (tools/deskwalk.py, tools/apps-shelf-check.py's
@@ -105,6 +109,10 @@ _spec.loader.exec_module(A)
 check, until, Desk = A.check, A.until, A.Desk
 fails = A.fails
 from deskwalk import write_whole  # noqa: E402 (apps-shelf-check put tools/ on the path)
+_spec = importlib.util.spec_from_file_location('charging_zees_check', ROOT / 'tools/charging-zees-check.py')
+_zees = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_zees)
+png_pixels = _zees.png_pixels
 # The ceiling of a wait for something that is to come (deskwalk's): every
 # wait ends as soon as what it waits for is there, and this is reached only
 # when that never comes. Then until() says so in a line of its own, and the
@@ -513,6 +521,81 @@ def to_tab(d, name):
 GAMES = [c[1] for c in CATALOG if c[3] == 'games']
 
 
+def looks(base):
+    """The apps of each look for pictures that zystore was asked for"""
+    return [c.split()[1:] for c in calls(base) if c.startswith('art ')]
+
+
+def seen(d, color):
+    """How much of the screen is of `color`: a part of an app's own drawing
+    that nothing else on the page has"""
+    d.frames()
+    f = d.base / 'seen.png'
+    A.ask(d.sock, f'shot {f}')
+    w, h, bpp, lines = png_pixels(f)
+    return sum(all(abs(l[x + k] - color[k]) <= 2 for k in range(3)) for l in lines for x in range(0, w * bpp, bpp))
+
+
+def part_pictures(tmp):
+    # A picture is on the screen as its file comes, not when the look ends
+    base = tmp / 'pictures'
+    env = store_card(base, pictures=False)
+    kept = tmp / 'pictures-kept'
+    for aid in ('block-drop', 'gem-cave'):
+        art(kept, aid)
+    from_, to = kept / 'Apps/.store/art', 'Apps/.store/art'
+    env['ZYPEROS_ZYSTORE'] = standin(base, {'refresh': [{'state': 'nothing', 'seq': 12, 'apps': 16}], 'art': [{'state': 'nothing'}], 'art:block-drop': [
+        {'state': 'fetching', 'files': '0 21', 'gate': 'none'},
+        {'state': 'fetching', 'files': '2 21', 'gate': 'icons',
+         'do': [f'copy {from_}/{x}/icon.png {to}/{x}/icon.png' for x in ('block-drop', 'gem-cave')]},
+        {'state': 'fetching', 'files': '3 21', 'gate': 'one', 'do': f'copy {from_}/block-drop/1.png {to}/block-drop/1.png'},
+        {'state': 'done', 'files': '3 21'}]})
+    block, gem = BY_ID['block-drop'][14][0], BY_ID['gem-cave'][14][0]
+    d = Desk(base, env, 'pictures')
+    if d.up:
+        open_store(d)
+        got = until(lambda: looks(base), lambda c: c, WAIT)
+        check(got == [['block-drop', 'gem-cave', 'hop-frog', 'moss-quest', 'star-hop']],
+              f'one zystore is asked for the app under the cursor and the ones round it, the cursor\'s first ({got})')
+        none = (seen(d, block), seen(d, gem))
+        open_gate(base, 'none')
+        icons = until(lambda: (seen(d, block), seen(d, gem)), lambda n: n[0] > none[0] and n[1] > none[1], WAIT)
+        check(icons[0] > none[0] and icons[1] > none[1] and not (base / 'gate.icons').exists(),
+              f'two icons came and the look goes on: both are on the screen ({none}, {icons})')
+        open_gate(base, 'icons')
+        one = until(lambda: seen(d, block), lambda n: n > icons[0] * 2, WAIT)
+        check(one > icons[0] * 2 and not (base / 'gate.one').exists(),
+              f'its first picture came and the look goes on: it is on the screen ({icons[0]}, {one})')
+        # The next row is of the same look: nothing is stopped for it. One
+        # the look has nothing of is in front of the player now
+        d.tap('down')
+        check(to_row(d, 'Star Hop') and len(looks(base)) == 1 and 'told to stop' not in d.text(),
+              'a row that the look has already: it goes on')
+        d.tap('down')
+        got = until(lambda: looks(base), lambda c: len(c) > 1, WAIT)
+        check(len(got) == 2 and got[1][0] == 'tiny-tactics' and 'store: zystore art told to stop for art tiny-tactics' in d.text(),
+              f'a row that it has nothing of: that app is asked for now ({got[1:]})')
+    d.end()
+    # A look that an install stopped goes on after it
+    base = tmp / 'pictures-install'
+    env = store_card(base, pictures=False)
+    env['ZYPEROS_ZYSTORE'] = standin(base, {'refresh': [{'state': 'nothing', 'seq': 12, 'apps': 16}], 'art': [
+        {'state': 'fetching', 'files': '0 21', 'gate': 'never'}], 'install': download(900000, f'copy {donor(tmp, "hop-frog")} Apps/hop-frog')})
+    d = Desk(base, env, 'pictures-install')
+    if d.up:
+        open_store(d)
+        until(lambda: looks(base), lambda c: c, WAIT)
+        to_row(d, 'Hop Frog')
+        d.tap('a')
+        until(d.state, lambda s: s.get('screen') == 'app hop-frog', WAIT)
+        d.tap('a')
+        got = until(lambda: calls(base), lambda c: len(c) > 3, WAIT)
+        check([c.split()[0] for c in got] == ['refresh', 'art', 'install', 'art'] and got[1] == got[3],
+              f'pictures stopped for an install are asked for again after it ({[c.split()[0] for c in got]})')
+        open_gate(base, 'never')
+    d.end()
+
+
 def part_tabs(tmp):
     # The store opens on the first tab that has something, and stays there
     # when a newer list has something before it
@@ -619,8 +702,8 @@ def part_front(tmp):
         st = until(d.state, lambda s: s.get('screen') == 'app hop-frog', WAIT)
         check(st.get('screen') == 'app hop-frog' and st.get('focus') == 'Install',
               f'A on a row opens its page, its button Install ({st.get("screen")}, {st.get("focus")})')
-        got = until(lambda: calls(base), lambda c: 'art hop-frog' in c, WAIT)
-        check('art hop-frog' in got, 'and its pictures are asked of zystore')
+        got = until(lambda: looks(base), lambda c: any('hop-frog' in x for x in c), WAIT)
+        check(any('hop-frog' in x for x in got), 'and its pictures are asked of zystore')
         d.tap('b')
         st = until(d.state, lambda s: str(s.get('screen', '')).startswith('store'), WAIT)
         check(st.get('screen') == 'store Games' and st.get('focus') == 'Hop Frog', 'B is back on its row')
@@ -1407,7 +1490,7 @@ def part_wiring(tmp):
 
 
 # Each part by its name, in the check's order
-PARTS = {'front': part_front, 'tabs': part_tabs, 'network': part_network, 'sticks': part_sticks, 'get': part_get, 'more': part_more, 'offline': part_offline, 'states': part_states, 'space': part_space, 'yes': part_yes, 'card': part_card, 'shelf': part_shelf, 'wiring': part_wiring}
+PARTS = {'front': part_front, 'pictures': part_pictures, 'tabs': part_tabs, 'network': part_network, 'sticks': part_sticks, 'get': part_get, 'more': part_more, 'offline': part_offline, 'states': part_states, 'space': part_space, 'yes': part_yes, 'card': part_card, 'shelf': part_shelf, 'wiring': part_wiring}
 
 
 def run_checks(tmp, only=()):
