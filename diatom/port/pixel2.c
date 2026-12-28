@@ -2270,7 +2270,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	jack_open();
 #ifdef RK_AUDIO_ROUTE
 	/* A port whose codec needs its output path switched on before a level
-	 * is written (the SP's line out and speaker) defines RK_AUDIO_ROUTE:
+	 * is written (the SP's DAC switch and line out) defines RK_AUDIO_ROUTE:
 	 * it is called once, after the mixer opens. Nothing else has it. */
 	RK_AUDIO_ROUTE();
 #endif

@@ -29,7 +29,9 @@
  *                              63 is 0 dB and 0 is -73.08 dB;
  *   "Line Out Playback Volume" 0..31, -43.5..0 dB, 1.5 dB a step, 31 is 0 dB;
  *   "Line Out Playback Switch" on/off;
- *   "Speaker Switch"           on/off (the card's SOC_DAPM_PIN_SWITCH).
+ *   "Speaker Switch"           on/off (the card's SOC_DAPM_PIN_SWITCH): the
+ *                              speaker's amplifier. Not written here:
+ *                              plastron's jackswitch owns it (below).
  *
  * The DAC's digital volume is the player's level: it has the finest steps
  * (1.16 dB) and the widest range of the two, and the line out is held at the
@@ -41,8 +43,27 @@
  * over the twenty positions, 1.7 dB a press as the Pixel 2's speaker is. NOT
  * WALKED BY EAR ON THIS CODEC: it is the shape and span of the RK817's
  * measured window, and a tester with a game playing should move its ends.
- * The headphone window is the same because the SP has no jack (RK_JACK 0):
- * hp-det-gpios is deleted from its codec node. */
+ *
+ * THE JACK. The window used while the codec's jack switch says headphones
+ * (hp-det-gpios on PI3, plastron's board/rg35xxsp/dts; read by
+ * src/device/rg35xxsp.c and Diatom's port). The same numbers as the
+ * speaker's, NOT SET BY EAR: headphones play on a unit (2026-12-24), but very
+ * quietly, as its speaker is. What the numbers are taken from:
+ *
+ * - the codec has one output and one level for both. The board gives its
+ *   line out to the speaker's amplifier and to the jack alike (mainline's
+ *   sun50i-h700-anbernic-rg35xx-2024.dts routes "Speaker" and "Headphone"
+ *   both from LINEOUT), and the H616 codec has no headphone gain of its
+ *   own, so nothing but this window can tell the two apart;
+ * - the firmwares that read the jack on this board give headphones the
+ *   speaker's range of the same control. alsa-ucm-conf's sun4i-h616
+ *   HiFi.conf, which ROCKNIX runs, names "Line Out" as the volume of the
+ *   Speaker and of the Headphones device alike; muOS remembers a level for
+ *   each output, on the one scale (its headphone.sh).
+ *
+ * So a plug in or out leaves the level where it was. A change of the line
+ * out's gain (RG35XXSP_LINEOUT_VOL) moves headphones by as much as the
+ * speaker: this window is to be set by ear with it. */
 #define RG35XXSP_GAIN_CTL       "DAC Playback Volume"
 #define RG35XXSP_GAIN_RAW_MAX   63
 #define RG35XXSP_SPK_ATT_TOP    0
@@ -51,10 +72,17 @@
 #define RG35XXSP_HP_ATT_BOTTOM  29
 
 /* Routing, set once as the sound starts (rg35xxsp.c's sp_audio_route): the
- * DAC switch and the line out on, at the unit's own line-out gain, and the
- * speaker pin connected. Without them the card's reset state can leave the
- * DAC's mixer switch open, the line out muted or the speaker pin
- * disconnected, and the volume keys would move a level nothing hears.
+ * DAC switch and the line out on, at the unit's own line-out gain. Without
+ * them the card's reset state can leave the DAC's mixer switch open or the
+ * line out muted, and the volume keys would move a level nothing hears.
+ *
+ * The speaker's pin, "Speaker Switch", is not part of it. It is connected
+ * from the card's start with nothing written (a DAPM pin is no register:
+ * the kernel makes every widget connected, and the reading below has it
+ * on), and plastron's jackswitch is its one owner: off while headphones
+ * are in the jack, on otherwise (package/jackswitch, as alsa-ucm-conf's
+ * sun4i-h616 HiFi.conf does it). A write of on from the launcher or Diatom,
+ * at each start, would turn the speaker back on over headphones.
  *
  * The unit's mixer at boot, read with `amixer -c 0 contents` on the unit
  * itself (2026-11-30, kernel 7.2.0): DAC Playback Switch
@@ -72,8 +100,6 @@
 #define RG35XXSP_LINEOUT_VOL         18
 #define RG35XXSP_LINEOUT_SWITCH_CTL  "Line Out Playback Switch"
 #define RG35XXSP_LINEOUT_EN          1
-#define RG35XXSP_SPEAKER_CTL         "Speaker Switch"
-#define RG35XXSP_SPEAKER_EN          1
 
 /* A USB-C DAC's software volume, as on the Pixel 2: the same control name
  * and scale, so the launcher's and Diatom's arithmetic and the ALSA
