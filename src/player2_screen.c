@@ -410,7 +410,9 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 		plat_input_poll(&a->in);
 		mp4_poll();
 		ui_sounds_follow();
-		if (menu_leaving(a)) done = 1;
+		bool left = menu_leaving(a);   /* by B or MENU: the game is still there */
+
+		if (left) done = 1;
 		/* SELECT over the page as over the in-game menu's rows, with its
 		 * POWER, which ends the game: true when it did. Player 2 goes on
 		 * meanwhile (p2_tick, in every screen's loop). */
@@ -422,6 +424,7 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 			plat_note_power_pressed();
 			plat_resident_line("STOP");
 			done = 1;
+			left = false;
 		}
 		/* Which link a start would take, looked at five times a second, so
 		 * an adapter or a computer plugged in with the page open shows */
@@ -538,7 +541,8 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 		if (!panel_frame(a, lv, &k)) continue;
 		/* Player 2's tick (p2_tick) is in it, as in every screen's loop */
 		tick_theme(a);
-		if (!done && p2_joins() != joins) {
+		/* Also in the pass that B closes the page in, never over POWER */
+		if ((!done || left) && p2_joins() != joins) {
 			g_menu_closing = true;
 			break;
 		}

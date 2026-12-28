@@ -2715,6 +2715,9 @@ Fetch, a game for two, tells you as it starts: **Player 2** over **A friend
 can play**, beside the key that opens the menu. It says so twice at most, and
 no more once you have opened **Player 2**.
 
+When player 2 joins while the page is open, the menu closes and the game goes
+on by itself, for a phone, another handheld or a controller.
+
 ### Same Buttons
 
 <div align="center"><img src="../res/readme/player2-same.png" width="420" alt="The Player 2 page over a paused game: Off, Same Buttons, Controller and Phone at its top, Same Buttons in force. One handheld, two players, in turns. A handheld with 1P and 2P both lit; Your buttons play player 1 and player 2 together. Pass the handheld at each turn; nothing to press."></div>

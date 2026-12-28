@@ -8293,6 +8293,13 @@ and there the controller plays player 1 beside the handheld's own buttons,
 as it does everywhere until this choice is taken (src/outpad.h's
 `OUTPAD_PLAYER`, the one place that default is said).
 
+**A join goes back to the game.** When player 2 joins with the page open, or
+with the cursor on the Player 2 row, the page and the menu close and the game
+goes on: a phone or another handheld, one that comes back after it left, or a
+USB controller chosen or plugged in on the page. A link back within the five
+seconds of grace is no join, and one while another row or screen is open
+closes nothing. Left and Right on the row only change the choice.
+
 **The row.** The in-game menu has a **Player 2** row on its Game tab, after
 Quick Slot, on a game where either is offered. Its value says who and the
 state *(my pick: who and the state)*: `Off`, `Same Buttons`,
