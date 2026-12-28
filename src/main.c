@@ -149,12 +149,16 @@
 #include "mp4idx.h"
 #include "music_screen.h"
 #include "musicdl.h"
+#include "video_player.h"
+#include "vidsubs.h"
+#include "video_screen.h"
 #include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "putdown_home.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
+#include "vidstate.h"    /* what is watched and started (DESIGN.md 11.93) */
 #include "vidplace.h"    /* when a video's place is written (DESIGN.md 11.14) */
 #include "alsatry.h"     /* --alsa-try: a port's ALSA chain opened as PICO-8 opens it */
 #include "topbar.h"
@@ -2017,18 +2021,43 @@ ml_kind mp4_kind_shown(void)
 
 bool mp4_books_shown(void) { return mp4_kind_shown() == ML_BOOKS; }
 
-/* The kind MP4's menu has the rows of (sys_menu_mp4_rows): the shelf's,
- * but All on a card with no songs has the videos' - no Shuffle All, no Album
- * Art - as sys_menu_build makes of the same facts */
-int mp4_rows_kind(void)
+/* What MP4's menu has rows for, where it is open (sys_menu_mp4_rows): on a
+ * shelf, the kind it shows; on a page of the Library, the songs' rows when
+ * the card has songs; over Now Playing, what plays. */
+void mp4_menu_facts(int *place, bool *music, bool *videos)
 {
-	ml_kind k = mp4_kind_shown();
+	const sm_mp4_place at = mp4_menu_place();
+	const ml_kind k = mp4_kind_shown();
+	const bool songs = ml_count_kind(&g_mp4, ML_MUSIC) > 0;
 
-	return k == ML_ALL && !ml_count_kind(&g_mp4, ML_MUSIC) ? ML_VIDEOS : k;
+	*place = at;
+	if (at == SMP_NOW) {
+		*videos = mp4c_is_videos();
+		*music = !*videos && !mp4c_is_book();
+	} else if (at == SMP_VIDEOS) {
+		*music = false;
+		*videos = true;
+	} else if (at == SMP_PAGE) {
+		*music = songs;
+		*videos = false;
+	} else {
+		*music = k == ML_MUSIC || (k == ML_ALL && songs);
+		*videos = k == ML_VIDEOS || k == ML_ALL;
+	}
 }
 
-/* How many kinds the card has: Show is in the menu only when it is two or
- * more. */
+int mp4_menu_rows(sm_mp4_row *out)
+{
+	int place;
+	bool music, videos;
+
+	mp4_menu_facts(&place, &music, &videos);
+	return sys_menu_mp4_rows((sm_mp4_place)place, music, videos,
+	                          !plat_has_wifi() && !net_internet(NULL), out);
+}
+
+/* How many kinds the card has: the Library is MP4's front when it is two
+ * or more, or one of them is music. */
 int mp4_kinds(void)
 {
 	int k, n = 0;
@@ -2108,28 +2137,6 @@ static struct { int al, index; mu_state st; double at; } g_bk = { -1, -1, MU_OFF
  * a file has none is src/vidplace.h's rule. my MP4, 2026-11-05. */
 static vidplace g_vk;
 
-static void video_key(const char *track, char *out, size_t n)
-{
-	snprintf(out, n, "video.%s", track);
-}
-
-static double video_place(const char *track)
-{
-	char key[LIB_PATH + 8], val[32];
-
-	video_key(track, key, sizeof key);
-	db_get_str(db_dev(), key, val, sizeof val, "");
-	return atof(val) > 0 ? atof(val) : 0;
-}
-
-static void video_write(const char *track, const char *value)
-{
-	char key[LIB_PATH + 8];
-
-	video_key(track, key, sizeof key);
-	db_set_str(db_dev(), key, value);
-}
-
 /* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
  * video's and a book's place let go of what they remember, where the next
  * film started wrote the deleted film's place back */
@@ -2139,6 +2146,8 @@ void mp4_places_forget(void)
 	g_bk.al = -1;
 }
 
+void mp4_place_marked(const char *track, bool watched) { vidplace_marked(&g_vk, track, watched); }
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
@@ -2146,9 +2155,14 @@ static void video_keep(bool now)
 	char ended[LIB_PATH];
 
 	if (mp4c_take_ended(ended, sizeof ended) && mp4c_is_videos())
-		vidplace_ended(&g_vk, ended, video_write);
+	{
+		vidplace_ended(&g_vk, ended, vidstate_place);
+		vidstate_watched(ended);
+	}
 	vidplace_see(&g_vk, track, mn->state == MU_PLAYING || mn->state == MU_PAUSED,
-	             mn->state == MU_PLAYING, mn->at, mn->len, now, video_write);
+	             mn->state == MU_PLAYING, mn->at, mn->len, now, vidstate_place);
+	/* Played into its last minute, it is watched, whatever comes after */
+	if (track && mn->state == MU_PLAYING && vw_into_the_end(mn->at, mn->len)) vidstate_watched(track);
 }
 
 /* MP4 BACK AFTER A POWER-OFF (src/mp4resume.h, DESIGN.md 11.67): what plays,
@@ -2346,17 +2360,35 @@ void mp4_play(const char *const *paths, int n, int start, double at,
 	mp4c_play(paths, n, start, at, book, speed, artist, album);
 }
 
-/* A queue of videos, from `start`, at its file's kept place. */
-void mp4_play_videos(const char *const *paths, int n, int start,
-                      const char *artist, const char *album)
+/* What a new queue of videos replaces, written first (mp4_play) */
+static void videos_new(void)
 {
 	book_keep(true);
 	g_bk.al = -1;
 	g_vk.track[0] = '\0';
 	g_rs = (mp4resume_seen){ 0 };
 	g_rs_queue = MR_ALBUM;
-	mp4c_play_videos(paths, n, start, start >= 0 && start < n ? video_place(paths[start]) : 0,
-	                  artist, album);
+}
+
+/* A queue of videos, from `start`, at its file's kept place. */
+void mp4_play_videos(const char *const *paths, int n, int start,
+                      const char *artist, const char *album)
+{
+	videos_new();
+	const double at = start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0;
+
+	mp4c_play_videos(paths, n, start, at, start >= 0 && start < n ? vplay_speed_of(paths[start]) : 1.0, artist, album);
+	vplay_from(at);
+}
+
+void mp4_play_films(const char *const *paths, int n, int start)
+{
+	if (start < 0 || start >= n) return;
+	videos_new();
+	const double at = vidstate_place_of(paths[start]);
+
+	mp4c_play_films(paths, n, start, at, vplay_speed_of(paths[start]));
+	vplay_from(at);
 }
 
 /* What the row says played when the power went, back on Now Playing, paused
@@ -2413,6 +2445,10 @@ static bool resume_start(void)
 			if (g_mp4.albums[i].kind == ML_MUSIC)
 				for (t = 0; t < g_mp4.albums[i].n; t++)
 					paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
+	} else if (g_mp4.albums[al].solo) {
+		/* The list it was opened from is not kept: every film */
+		for (i = 0; i < g_mp4.nalbums; i++)
+			if (g_mp4.albums[i].solo) paths[n++] = g_mp4.tracks[g_mp4.albums[i].first].path;
 	} else {
 		for (t = 0; t < g_mp4.albums[al].n; t++)
 			paths[n++] = g_mp4.tracks[g_mp4.albums[al].first + t].path;
@@ -2425,15 +2461,14 @@ static bool resume_start(void)
 		mp4_play(paths, n, start, r.at, false, 1.0, NULL, NULL);
 	} else {
 		const ml_album *b = &g_mp4.albums[al];
-		const char *artist = b->solo ? "" : g_mp4.artists[mp4_artist_of(al)].name;
+		const char *artist = g_mp4.artists[mp4_artist_of(al)].name;
 
-		if (b->kind == ML_VIDEOS) {
-			book_keep(true);
-			g_bk.al = -1;
-			g_vk.track[0] = '\0';
-			g_rs = (mp4resume_seen){ 0 };
-			g_rs_queue = MR_ALBUM;
-			mp4c_play_videos(paths, n, start, r.at, artist, b->name);
+		if (b->solo) {
+			videos_new();
+			mp4c_play_films(paths, n, start, r.at, vplay_speed_of(r.track));
+		} else if (b->kind == ML_VIDEOS) {
+			videos_new();
+			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track), artist, b->name);
 		} else {
 			mp4_play(paths, n, start, r.at, b->book, b->book ? book_speed(al) : 1.0, artist, b->name);
 		}
@@ -2452,7 +2487,8 @@ static void mp4_track_names(const char *track, char *artist, size_t an,
 
 	artist[0] = album[0] = '\0';
 	if (al < 0) return;
-	snprintf(artist, an, "%s", g_mp4.artists[mp4_artist_of(al)].name);
+	/* A film is by nobody */
+	if (!g_mp4.albums[al].solo) snprintf(artist, an, "%s", g_mp4.artists[mp4_artist_of(al)].name);
 	snprintf(album, aln, "%s", g_mp4.albums[al].name);
 }
 
@@ -2487,6 +2523,11 @@ static void mp4_setup(bool shot, bool route, const char *mode)
 	mp4c_init(shot ? "" : bin, P_CARD);
 	mp4c_on_before_heard(route ? aout_before_mp4 : NULL);
 	mp4c_names_by(mp4_track_names);
+	mp4c_places_by(vidstate_place_of);
+	mp4c_speeds_by(vplay_speed_of);
+	mp4c_titles_by(video_title);
+	mp4c_tracks_by(vidsubs_play);
+	mp4c_subs_by(vidsubs_said);
 	/* The play mode the player left it in. */
 	db_get_str(db_dev(), "mp4.mode", m, sizeof m, "in order");
 	if (mode) snprintf(m, sizeof m, "%s", mode);
@@ -7265,7 +7306,7 @@ static int menu_rows_widest(app *a)
 		bool mp4 = is_mp4(&a->sys.systems[i]);
 		/* Apps' menu is Favorites' rows too (sys_menu's fav) */
 		bool own  = mp4 || a->view[i].owner || is_apps(&a->sys.systems[i]);
-		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
+		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), lookrow = -1;
 		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
 		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
 		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
@@ -7293,31 +7334,26 @@ static int menu_rows_widest(app *a)
 		}
 		if (mp4) {
 			sm_mp4_row ids[SM_MP4_ROWS];
-			int nn = sys_menu_mp4_rows(mp4_rows_kind(), mp4_kinds() > 1,
-			                            !plat_has_wifi() && !net_internet(NULL), ids);
+			int nn = mp4_menu_rows(ids);
 
 			for (k = 0; k < nn; k++) {
 				if (ids[k] == SMM_SORT) srow = k;
-				if (ids[k] == SMM_SHOW) show = k;
 				if (ids[k] == SMM_LOOK) lookrow = k;
 			}
-			/* The longer of Show's two values, so turning it over does not
-			 * change the menu's width under the cursor. */
-			if (show >= 0) {
-				int mw;
-
-				rows[show].value = "Audiobooks";
-				mw = menu_measure(rows, n, heading);
-				if (mw > w) w = mw;
-			}
-			/* And Player Look's each look, for the same reason */
+			/* Player Look at each look, so turning it over does not change
+			 * the menu's width under the cursor; with the key after it where
+			 * the row says one (over a song's Now Playing) */
 			if (lookrow >= 0 && bufs.choice[lookrow].labels) {
 				const char *keep = rows[lookrow].value;
 
 				for (k = 0; k < bufs.choice[lookrow].n; k++) {
 					int mw;
 
-					rows[lookrow].value = bufs.choice[lookrow].labels[k];
+					const char *key = keep ? strstr(keep, MENU_PARTNER_MARK) : NULL;
+					char with[96];
+
+					snprintf(with, sizeof with, "%s%s", bufs.choice[lookrow].labels[k], key ? key : "");
+					rows[lookrow].value = with;
 					mw = menu_measure(rows, n, heading);
 					if (mw > w) w = mw;
 				}

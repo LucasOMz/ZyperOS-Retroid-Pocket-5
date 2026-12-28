@@ -436,6 +436,15 @@
    "how": []
   },
   {
+   "id": "shows-and-films-in-mp4",
+   "group": "Sound",
+   "name": "Shows and films in MP4",
+   "rule": "Yes on every handheld: the launcher's own. Videos/ as shows with their seasons, films and Continue Watching (`src/vidwatch.c`); the profile's `video_big` is the smallest video measured as too big for it",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on a Pixel 2 yet"},{"on": ["brick"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on a Brick yet"},{"on": ["smartpro"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on a Smart Pro yet"},{"on": ["r36s"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an R36S yet"},{"on": ["rg35xxsp"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an RG35XX SP yet"},{"on": ["g350"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on a G350 yet"},{"on": ["smartpros"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on a Smart Pro S yet"},{"on": ["r36splus"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an R36S Plus yet"},{"on": ["r36h"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an R36H yet"},{"on": ["rgb20s"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an RGB20S yet"},{"on": ["brickpro"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on a Brick Pro yet"},{"on": ["r36hpromax"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an R36H Pro Max yet"},{"on": ["r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has played a show on an R36 Ultra X yet"}],
+   "how": []
+  },
+  {
    "id": "speakers",
    "group": "Sound",
    "name": "Speakers",
@@ -870,15 +879,6 @@
    "coming": true,
    "cells": [{"on": ["pixel2","brick","r36s","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/iphone-internet"]},{"on": ["smartpro","rg35xxsp","smartpros"],"state": "unbuilt","why": "its image does not have the part that pairs with an iPhone"}],
    "how": [{"on": ["rg35xxsp","smartpros","smartpro"],"text": "BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone"}]
-  },
-  {
-   "id": "mp4-shows",
-   "group": "Coming in 1.1.3",
-   "name": "MP4 shows",
-   "rule": "In work, and not in main yet. It joins Sound with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/mp4-shows"]}],
-   "how": []
   },
   {
    "id": "its-3d-model",

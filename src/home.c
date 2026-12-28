@@ -502,7 +502,7 @@ static home_texture take_atlas(home_texture *pool, int n, int asset)
  * in the other place, its head last. */
 #define PACK_MAGIC ICONS_MAGIC
 #define PACK_AT(k) ((off_t)ROOM_AT(ROOM_ICONS(k)))
-#define PACK_ROOM  ((off_t)5120 * 4096)
+#define PACK_ROOM  ((off_t)ROOM_AT(ROOM_ICONS_BLOCKS))
 #define PACK_MOST ICONS_MOST
 typedef struct room_icon pack_item;
 typedef struct room_icons pack_head;
@@ -834,39 +834,46 @@ bool home_pack_make(const char *root, const int *ids, int n)
     if(same || !now.p.h.n) return false;
     if(!(w=malloc((size_t)1<<19))) return false;
     if(!put_at(pack_fd,&(pack_first){ 0 },4096,PACK_AT(k))) { free(w); return false; }
-    for(Uint32 i=0;i<now.p.h.n;) {
+    /* Every still first, then the poses while they fit: one shelf without its
+     * still and the picture before the card is there is not drawn at all */
+    for(Uint32 i=0;i<now.p.h.n;i++) {
         pack_item *p=&now.p.it[i];
-        const sa_asset *a=&SA_ASSETS[p->id];
         char path[2048];
-        SDL_Surface *raw, *c=NULL, *o=NULL, *big=NULL;
+        SDL_Surface *raw, *c=NULL, *o=NULL;
         bool ok;
 
-        snprintf(path,sizeof path,"%s/%s",root,a->still);
+        snprintf(path,sizeof path,"%s/%s",root,SA_ASSETS[p->id].still);
         if((raw=IMG_Load(path))) { c=SDL_ConvertSurfaceFormat(raw,SDL_PIXELFORMAT_ARGB8888,0); SDL_FreeSurface(raw); }
         if((ok=c && c->w==(int)SA_STILL && c->h==(int)SA_STILL && (o=silhouette(c)))) {
             p->at=(Uint32)at;
             p->words=(Uint32)still_words(w,c,o);
             ok=at+(off_t)p->words*4<=PACK_ROOM && put_at(pack_fd,w,(size_t)p->words*4,PACK_AT(k)+at);
-            at+=((off_t)p->words*4+4095)&~(off_t)4095;
-        }
-        if(ok && a->atlas && *a->atlas && a->cell && a->cell<=512 && at+(off_t)a->cell*a->cell*4<=PACK_ROOM) {
-            snprintf(path,sizeof path,"%s/%s",root,a->atlas);
-            if((raw=IMG_Load(path))) { big=SDL_ConvertSurfaceFormat(raw,SDL_PIXELFORMAT_ARGB8888,0); SDL_FreeSurface(raw); }
-            if(big && big->w>=a->cell && big->h>=a->cell) {
-                p->pose=(Uint32)at;
-                p->cell=a->cell;
-                for(int y=0;y<a->cell && p->cell;y++)
-                    if(!put_at(pack_fd,(Uint8 *)big->pixels+(size_t)y*big->pitch,(size_t)a->cell*4,PACK_AT(k)+at+(off_t)y*a->cell*4)) p->cell=0;
-                at+=((off_t)a->cell*a->cell*4+4095)&~(off_t)4095;
-            }
+            if(ok) at+=((off_t)p->words*4+4095)&~(off_t)4095;
         }
         if(c) SDL_FreeSurface(c);
         if(o) SDL_FreeSurface(o);
-        if(big) SDL_FreeSurface(big);
         /* One that cannot be kept stays in the index with no pixels, so not
          * every start makes all of them again for it (h.again) */
-        if(!ok) p->at=p->words=p->pose=p->cell=0;
-        i++;
+        if(!ok) p->at=p->words=0;
+    }
+    for(Uint32 i=0;i<now.p.h.n;i++) {
+        pack_item *p=&now.p.it[i];
+        const sa_asset *a=&SA_ASSETS[p->id];
+        const off_t size=(off_t)a->cell*a->cell*4;
+        char path[2048];
+        SDL_Surface *raw, *big=NULL;
+
+        if(!p->words || !a->atlas || !*a->atlas || !a->cell || a->cell>512 || at+size>PACK_ROOM) continue;
+        snprintf(path,sizeof path,"%s/%s",root,a->atlas);
+        if((raw=IMG_Load(path))) { big=SDL_ConvertSurfaceFormat(raw,SDL_PIXELFORMAT_ARGB8888,0); SDL_FreeSurface(raw); }
+        if(big && big->w>=a->cell && big->h>=a->cell) {
+            p->pose=(Uint32)at;
+            p->cell=a->cell;
+            for(int y=0;y<a->cell && p->cell;y++)
+                if(!put_at(pack_fd,(Uint8 *)big->pixels+(size_t)y*big->pitch,(size_t)a->cell*4,PACK_AT(k)+at+(off_t)y*a->cell*4)) p->pose=p->cell=0;
+            at+=(size+4095)&~(off_t)4095;
+        }
+        if(big) SDL_FreeSurface(big);
     }
     free(w);
     /* What is cut short has no head */

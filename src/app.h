@@ -409,6 +409,9 @@ void book_keep(bool now);
 /* Files of MP4's are gone from the card: the keepers of a video's and a
  * book's place forget the one they remember */
 void mp4_places_forget(void);
+/* Video `track` was marked by hand, watched or not: the player, which may
+ * still have it, writes no place of it until it goes on (src/vidplace.h) */
+void mp4_place_marked(const char *track, bool watched);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
@@ -670,7 +673,8 @@ void book_cycle_speed(void);
 void mp4_play(const char *const *paths, int n, int start, double at,
                bool book, double speed, const char *artist, const char *album);
 void mp4_cycle_mode(void);
-void video_cycle_repeat(void);   /* Y on a video: MP4's Repeat, Off, One, All */
+/* The same a step either way: Details' Mode row, Left and Right */
+void mp4_turn_mode(int d);
 typedef struct { const char *key; int glyph; } mp4_mode_name;
 extern const mp4_mode_name MP4_MODES[MUQ_MODES];
 void mp4_power(app *a);

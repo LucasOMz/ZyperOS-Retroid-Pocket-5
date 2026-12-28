@@ -39,8 +39,6 @@ rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pa
 
 # ---- Sound
 
-+ MP4 shows | Sound | branch/mp4-shows | src/vidwatch.h
-
 # ---- Power and lights
 
 # ---- Storage

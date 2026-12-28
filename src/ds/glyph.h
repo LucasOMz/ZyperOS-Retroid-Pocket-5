@@ -67,6 +67,9 @@ typedef enum {
 	UI_GLYPH_NOTE, UI_GLYPH_PERSON, UI_GLYPH_LIST, UI_GLYPH_DISC,
 	/* ...and a plus, for New Playlist */
 	UI_GLYPH_PLUS,
+	/* A video's subtitles (11.93): a screen with two C's, as every player
+	 * marks them */
+	UI_GLYPH_CAPTIONS,
 	UI_GLYPH_SHIFT, UI_GLYPH_SHIFT_ON, UI_GLYPH_DELETE,
 	/* ...Immich's, and a picture and a key */
 	UI_GLYPH_CLOUD_UP, UI_GLYPH_CLOUD_OFF, UI_GLYPH_CLOUD_OK, UI_GLYPH_PICTURE, UI_GLYPH_KEY,

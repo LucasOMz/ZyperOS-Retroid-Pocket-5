@@ -106,15 +106,44 @@ SDL_Texture *mp4v_texture(SDL_Rect *src)
 	return g_tex;
 }
 
+/* The picture's shape, its pixels' own shape counted */
+static double shape(void)
+{
+	double aspect = (double)g_tw / g_th;
+
+	if (g_head && g_head->sar_num > 0 && g_head->sar_den > 0)
+		aspect *= (double)g_head->sar_num / g_head->sar_den;
+	return aspect;
+}
+
+void mp4v_cut(const SDL_Rect *box, SDL_Rect *src)
+{
+	double aspect, k;
+
+	if (!g_tex || g_th <= 0 || box->h <= 0) return;
+	aspect = shape();
+	k = (double)box->w / box->h;
+	/* Even at both ends: the colors are kept for every two pixels */
+	if (aspect > k) {
+		int cut = (int)(src->w * (1 - k / aspect) / 4 + 0.5) * 2;
+
+		src->x += cut;
+		src->w -= 2 * cut;
+	} else {
+		int cut = (int)(src->h * (1 - aspect / k) / 4 + 0.5) * 2;
+
+		src->y += cut;
+		src->h -= 2 * cut;
+	}
+}
+
 SDL_Rect mp4v_fit(SDL_Rect box)
 {
 	double aspect, k;
 	SDL_Rect out = box;
 
 	if (!g_tex || g_th <= 0) return box;
-	aspect = (double)g_tw / g_th;
-	if (g_head && g_head->sar_num > 0 && g_head->sar_den > 0)
-		aspect *= (double)g_head->sar_num / g_head->sar_den;
+	aspect = shape();
 	k = (double)box.w / box.h;
 	if (aspect >= k) {
 		out.w = box.w;

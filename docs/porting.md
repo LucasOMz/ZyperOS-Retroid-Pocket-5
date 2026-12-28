@@ -1131,6 +1131,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Russian language.** Add nothing: it comes with the launcher. Check: `make check-strings`, `make check-i18n-shots`.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
+- **Shows and films in MP4.** Add nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured. Check: `make check-video-pages`, `make check-vidwatch`.
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
 - **Volume boost.** Add `boost_vol_cells` where its speaker takes fewer cells than the rest. Check: `make check-boost`. Say it in [the guide](guide.md#past-the-top-the-boost).

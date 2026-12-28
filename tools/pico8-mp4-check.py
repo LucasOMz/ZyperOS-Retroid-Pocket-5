@@ -397,7 +397,7 @@ class Daemon:
                     self.cfd.close()
                 self.cfd = c
                 self.got.append('<connect>')
-                self.send('READY\tproto=8')
+                self.send('READY\tproto=9')
                 if self.state != 'stopped':
                     self.send(f'META\ttitle={Path(self.file).stem[3:]}\tartist=\talbum=\tlen={self.len:.1f}'
                               '\tchapters=0\tvideo=0x0')

@@ -66,6 +66,26 @@ void mp4c_hold_next(void);
 void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
                                char *album, size_t aln));
 
+/* What a video is called: its episode and title, or its film's, as the
+ * library reads them from its name. `fn` says so for a track, false for one
+ * it knows nothing of. A video's own title tag does not win over it: a
+ * download's is as often the site it came from. */
+void mp4c_titles_by(bool (*fn)(const char *track, char *title, size_t n));
+/* A video's sound track and its text track, as streams of its file: `fn` is
+ * asked as each video is played, and leaves -1 for the file's own first sound
+ * and for no words. Changed while it plays with mp4c_sound and mp4c_subs. */
+void mp4c_tracks_by(void (*fn)(const char *track, int *sound, int *subs));
+void mp4c_sound(int stream);
+void mp4c_subs(int stream);
+/* The stream that is heard, -1 not known */
+int mp4c_sound_now(void);
+/* The words of that text track, as the picture reaches them (some again after
+ * a seek): said `at` seconds into the video for `dur`, 0 where the file does
+ * not say */
+void mp4c_subs_by(void (*fn)(const char *track, int stream, double at, double dur, const char *text));
+/* What the queue's track `q` is called before MP4 has read it */
+void mp4c_name_of(const char *q, char *title, size_t n);
+
 /* The queue handed to the next process while a program of its own plays
  * over MP4 (src/mp4hand.h). mp4c_hand_out copies the queue, where it is and
  * what this process last heard of it into `h` (mp4hand_free it after); false
@@ -80,6 +100,7 @@ void mp4c_hand_in(const mp4hand *h);
 /* A shot's song, with no daemon: `paths` the queue in order, `index` the
  * one that plays, `mode` what the mode row says, `now` what the daemon
  * would have said. For --shot alone. */
+void mp4c_shot_videos(const char *const *paths, int n, int index, const mu_now *now);
 void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, const mu_now *now);
 
 /* One video played beside the queue: Album's viewer (DESIGN.md 11.68), whose
@@ -105,6 +126,8 @@ bool mp4c_video(void);
  * dark lock, costs what its sound does and no more. Sent when it changes,
  * and again to a daemon that has just started. */
 void mp4c_video_show(bool on);
+/* How many times the pictures came up: another number, and they were away */
+unsigned mp4c_video_shown(void);
 
 /* Bars on screen (MP4's Player Looks, src/mp4look.h): every frame that
  * draws them keeps the daemon measuring the sound for MP4C_BANDS_LEASE
@@ -132,15 +155,26 @@ void mp4c_snap(const char *path, int vol, bool hold);
 
 /* A queue of videos - a film, or a series' episodes: in order whatever the
  * mode is, as a book is (a film on repeat is not how anyone watches one), and
- * otherwise like music - no speed, no chapters by L1 and R1. */
+ * otherwise like music - no chapters by L1 and R1. */
 void mp4c_play_videos(const char *const *paths, int n, int start, double at,
-                       const char *artist, const char *album);
+                       double speed, const char *artist, const char *album);
+/* Films, in the order of the list the one at `start` was opened from: L1 and
+ * R1 go from one to the next, and the end of one is the end, since the film
+ * after it in a list is not what comes next. Each by its own name. */
+void mp4c_play_films(const char *const *paths, int n, int start, double at, double speed);
 bool mp4c_is_videos(void);
+/* How fast a film plays: asked as the queue moves on to it */
+void mp4c_speeds_by(double (*fn)(const char *track));
+/* Where a video was left, in seconds: asked as the queue moves on to it, by
+ * itself or by a key, so it goes on from there as one that is picked does */
+void mp4c_places_by(double (*fn)(const char *track));
+/* The second the last file sent to play began at */
+double mp4c_began_at(void);
 
 /* Whether the queue is a book. */
 bool mp4c_is_book(void);
 
-/* A book's speed, 0.5 to 2.0 with the pitch kept - the daemon's SPEED. Set on
+/* A book's or a video's speed, 0.5 to 2.0 with the pitch kept - the daemon's SPEED. Set on
  * the playing queue at once and carried by every PLAY after it: the daemon
  * treats a PLAY with no speed as 1x, so a speed the launcher did not repeat
  * would be lost at the next file. */
@@ -173,6 +207,19 @@ bool mp4c_lost(void);
 /* The file that last played out by itself, relative to the card, once: the
  * queue may have gone on to the next already. False when none has. */
 bool mp4c_take_ended(char *out, size_t n);
+
+/* The video playing stops at its end, whatever would follow it (the next
+ * card's Hide), until another file is played. */
+void mp4c_stop_at_end(bool on);
+/* True once when a queue of videos played its last to the end, or stopped
+ * there as asked, or at one that does not play: the player's screen has
+ * nothing more to show. */
+bool mp4c_take_over(void);
+/* Forgets such an end from before, unless it was at one that does not play */
+void mp4c_drop_over(void);
+/* True once when it stopped at a video that would not open, or that the card
+ * stopped giving: the queue is still on it */
+bool mp4c_take_failed(void);
 
 void mp4c_toggle(void);       /* pause or resume */
 /* The next and previous track - or, in a book whose file has chapters, the
@@ -329,5 +376,7 @@ void mp4c_index_now(mp4c_index_run *out);
 /* True once for each run that ended: `changed`, that the file was written
  * again and is to be loaded again */
 bool mp4c_index_take(bool *changed);
+/* True once after a run wrote the videos' index, which it does first */
+bool mp4c_index_videos_take(void);
 
 #endif

@@ -769,6 +769,11 @@ static bool shape_in(int k, float x, float y, float d, float w)
 		return fabsf(x) <= h + hw && fabsf(y) <= h + hw &&
 		       !(fabsf(x) < h - hw && fabsf(y) < h - hw);
 	}
+	case 8:     /* a note: its head on the line, its stem up from the
+		     * head's right, and its flag back down */
+		return hypotf((x + 0.16f * d) / 1.25f, y - 0.32f * d) <= 0.15f * d ||
+		       seg_dist(x, y, 0.02f * d, 0.32f * d, 0.02f * d, -0.44f * d) <= hw ||
+		       seg_dist(x, y, 0.02f * d, -0.44f * d, 0.26f * d, -0.16f * d) <= hw;
 	default: {  /* an arrow, 4 left, 5 up, 6 right, 7 down: a shaft the box
 		     * across, its head two strokes back from the point at right
 		     * angles, as Unicode draws them */
@@ -1063,8 +1068,13 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
  * where not), every run on Caveat's baseline. So a song in Cyrillic is
  * handwritten (Caveat has it), and one in Chinese, Japanese or Greek is
  * itself and never boxes. Opened outside ui_face_open's records, so the
- * line is never handed to one face whole (face_for). */
-#define HAND_N 6
+ * line is never handed to one face whole (face_for).
+ *
+ * A video's subtitles are drawn the same way (ui_sub_face), since a line of
+ * them can be in any language whatever the launcher's is: in Lexend
+ * SemiBold, with Noto at its own size for Chinese, Japanese and Korean, and
+ * Caveat for what only it has, Cyrillic. */
+#define HAND_N 9
 /* Lexend's size for a hand of `pt`: their x-heights, 525 and 400 of an em */
 #define HAND_LEX_K 0.76f
 
@@ -1072,15 +1082,16 @@ static struct {
 	TTF_Font *f, *lex, *cjk[SETS];
 	int pt;
 	bool bold, cjk_tried[SETS];
+	bool plain;           /* a subtitle's: Lexend, and `lex` is Caveat */
 } hands[HAND_N];
 
-TTF_Font *ui_hand_face(int pt, bool bold)
+static TTF_Font *runs_face(int pt, bool bold, bool plain)
 {
 	char path[512];
 	int i;
 
 	for (i = 0; i < HAND_N && hands[i].f; i++)
-		if (hands[i].pt == pt && hands[i].bold == bold) return hands[i].f;
+		if (hands[i].pt == pt && hands[i].bold == bold && hands[i].plain == plain) return hands[i].f;
 	if (i == HAND_N || !font_path_kept[0]) return NULL;
 	{
 		const char *slash = strrchr(font_path_kept, '/');
@@ -1091,18 +1102,31 @@ TTF_Font *ui_hand_face(int pt, bool bold)
 	if (face_lock) SDL_LockMutex(face_lock);
 	hands[i].f = TTF_OpenFont(path, pt);
 	if (hands[i].f) {
-		set_path(SET_LATIN, bold, path, sizeof path);
-		hands[i].lex = TTF_OpenFont(path, (int)lroundf((float)pt * HAND_LEX_K));
+		char lexend[512];
+
+		set_path(SET_LATIN, bold, lexend, sizeof lexend);
+		if (plain) {
+			hands[i].lex = hands[i].f;
+			hands[i].f = TTF_OpenFont(lexend, pt);
+			if (!hands[i].f) TTF_CloseFont(hands[i].lex);
+		} else {
+			hands[i].lex = TTF_OpenFont(lexend, (int)lroundf((float)pt * HAND_LEX_K));
+		}
 	}
 	if (face_lock) SDL_UnlockMutex(face_lock);
 	if (!hands[i].f) {
-		fprintf(stderr, "font: %s: %s; the labels in Lexend\n", DS_FONT_HAND, TTF_GetError());
+		fprintf(stderr, "font: %s: %s; the %s in Lexend\n", DS_FONT_HAND, TTF_GetError(), plain ? "subtitles" : "labels");
+		memset(&hands[i], 0, sizeof hands[i]);
 		return NULL;
 	}
+	hands[i].plain = plain;
 	hands[i].pt = pt;
 	hands[i].bold = bold;
 	return hands[i].f;
 }
+
+TTF_Font *ui_hand_face(int pt, bool bold) { return runs_face(pt, bold, false); }
+TTF_Font *ui_sub_face(int pt)             { return runs_face(pt, true, true); }
 
 static int hand_of(TTF_Font *f)
 {
@@ -1132,7 +1156,8 @@ static TTF_Font *hand_cjk(int h, int set)
 		hands[h].cjk_tried[set] = true;
 		set_path(set, hands[h].bold, path, sizeof path);
 		if (face_lock) SDL_LockMutex(face_lock);
-		hands[h].cjk[set] = TTF_OpenFont(path, (int)lroundf((float)hands[h].pt * HAND_LEX_K));
+		hands[h].cjk[set] = TTF_OpenFont(path, hands[h].plain ? hands[h].pt
+		                                       : (int)lroundf((float)hands[h].pt * HAND_LEX_K));
 		if (face_lock) SDL_UnlockMutex(face_lock);
 	}
 	return hands[h].cjk[set];
@@ -1218,7 +1243,7 @@ static TTF_Font *hand_face_for(int h, const char *s, unsigned c, TTF_Font *line)
 
 	if (TTF_GlyphIsProvided32(f, c)) return f;
 	if (cjk_cp(c) && line) return line;
-	if (!cjk_cp(c) && hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c)) return hands[h].lex;
+	if (!cjk_cp(c) && !hands[h].plain && hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c)) return hands[h].lex;
 	script_order(order, set_on, s);
 	for (k = 0; k < SETS; k++) {
 		TTF_Font *g;
@@ -1227,6 +1252,7 @@ static TTF_Font *hand_face_for(int h, const char *s, unsigned c, TTF_Font *line)
 		g = hand_cjk(h, order[k]);
 		if (g && TTF_GlyphIsProvided32(g, c)) return g;
 	}
+	if (hands[h].plain) return hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c) ? hands[h].lex : f;
 	return hands[h].lex ? hands[h].lex : f;
 }
 

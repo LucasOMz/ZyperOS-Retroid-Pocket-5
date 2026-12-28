@@ -3489,18 +3489,20 @@ on, and keeps them on the card beside the covers; until a song is read it
 shows by its file's name. A song with no tags keeps its file's and its
 folders' names, as before.
 
-MENU, anywhere in MP4, has the album count, Show,
-Sort By, Album Art and Get Lyrics (below), and Rescan Folder for music copied on while the
-Brick was running.
+MENU, anywhere in MP4, opens MP4's menu, with the rows that fit where you
+are. **Player Look** and **Tape Style** come first wherever there are songs,
+then **Sleep Timer**, **Equalizer** and **Lock Screen**, then **Album Art**
+and **Get Lyrics** (below) and **Rescan Folder** for music copied on while
+the Brick was running, and **Quit** last. On a shelf of covers (Albums,
+Audiobooks, Videos) **Sort By** and **View** are over them, and **Repeat**
+is there for videos.
 
-**Show** is `All` to start with: your albums, books and videos on one shelf,
-mixed, its count in MENU as the Total. It switches the shelf to music,
-audiobooks or videos alone, and is there only when the card has more than one
-of them. MP4 opens on whichever you left it on, except that SELECT with
-something playing that the shelf does not show lands on that kind, on what is
-playing.
+Your albums, audiobooks and videos each have a shelf of their own, a row of
+the Library. A card with only audiobooks, or only videos, opens on its
+shelf.
 
-**Shuffle All** plays every song on the card in a random order.
+**Shuffle All**, the Library's last row, plays every song on the card in a
+random order.
 
 **Player Look** changes how Now Playing shows a song: **Cover**, the album's
 cover large; **Cassette**, the look a new card starts with, a pixel-art tape that fills the screen, whose reels turn with the
@@ -3518,19 +3520,19 @@ own screen.
 **Tape Style**, under Player Look while it is Cassette, picks the tape:
 **Pinstripe** (to start with), **Cover Band**, **Ferric**, **Metal**,
 **Clear**, **Red** or **Worn**. A opens the list with the tape playing in its
-picture, and Up and Down on Now Playing step round them.
+picture, and L2 and R2 on a song's Now Playing step round them: R2 the next
+tape, L2 the one before.
 
 **View** shows the shelf as **Covers**, the covers in a row as it always
 was, as a **Grid** of covers, or as a **List** of names with the cover beside
 it, the way a game shelf's View does. START on the shelf turns between them,
-Covers to Grid to List. On All, each album, book or video is marked with
-what it is in every view.
+Covers to Grid to List.
 
 **Sort By** puts the shelf in order by artist, the way the folders are, or by
 album title, two of the same title going in their artists' order. The jump
-goes by the initial of whichever it is: an artist's, or an album's. On `All`
-the two are Folder, every album, book and series by the name of the folder
-it is in (a film on its own by its own name), and Title.
+goes by the initial of whichever it is: an artist's, or an album's. Audiobooks
+go by author or by title; videos by Folder, each film or series by the name
+of the folder it is in (a film on its own by its own name), or by Title.
 
 **SELECT** opens MP4 from anywhere that is not a running game: the
 shelf, every menu, and the in-game menu, where the game waits paused
@@ -3583,16 +3585,22 @@ and at once when the launcher turns the handheld off, so after a sudden power
 cut it goes back at most half a minute. Something paused when the power went
 stays where it is, and MP4 waits to be opened.
 
-**Videos** go in `Videos/` on the card. A film on its own goes straight in, `Videos/Where the Light Is.mp4`, and is a card of its own; a folder of videos is a series, its files in name order, with seasons as folders inside it if you like: `Videos/Planet Earth/01 From Pole to Pole.mp4`. A picture named like the film, `Where the Light Is.jpg`, is its cover; otherwise MP4 takes one from the video itself. Every video remembers where you stopped.
+**Videos** go in `Videos/` on the card, in any folders you like. A film is a card of its own and A plays it: `Videos/Where the Light Is.mp4`, or in a folder of its own. A show is one card, whatever seasons it has: a folder with its episodes in it, `Videos/Planet Earth/01 From Pole to Pole.mp4`, or with a folder for each season, `Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.mkv`. MP4 reads the season, the number and the title from the names: `S01E03`, `1x03`, `Episode 3` and numbers that run like a season's at the start all work, and what a download adds, such as `720p` or `x264`, is left out. Videos in a folder that is not clearly a show are films, each with its own card. Two shows with the same name have their years after it, from their folders: `Star Dock (1978)` and `Star Dock (2003)`. A folder named `Specials` comes last. A picture named like the film, `Where the Light Is.jpg`, or `poster.jpg` in a film's or a show's own folder, is its cover; otherwise MP4 takes one from the video itself. Every video remembers where you stopped. On a playing film, **L1** and **R1** go to the film before it or the next one in the list you opened it from.
+
+The **Videos** page is MP4's first page on a card with only videos, and a row of the **Library** on any other. **Continue Watching** has the videos you started and the next episode of each show you watch, the newest first; **Shows**, **Films** and **Recently Added** are the rest, and **Search** finds a show, a film or an episode by its name. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
+
+**A show's page** opens with **A** on its row: its episodes by number and title, the picture of the one under the cursor beside them, and a tab for each season, which **L1** and **R1** turn. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Picture** (the same Fit and Fill), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
+
+**Subtitles** come from a `.srt` file beside the video with the same name (`My Show - S01E01.srt`, or with a language before the end, `My Show - S01E01.en.srt`), and from the text tracks inside an MKV or MP4. **Up** on a playing video opens them: **Off**, the languages, **Size** (Small, Medium or Large) and **Delay**, which moves them a quarter of a second at a time when they do not match the sound. Your language is kept for the next videos. Subtitles that are pictures (PGS and VobSub, from Blu-rays and DVDs) are not shown, nor are the styles of `.ass` tracks, only their words. Arabic, Greek, Hebrew, Hindi, Persian, Thai and Traditional Chinese have no font on the handheld yet.
 
 The Pixel 2 has no hardware video decoder that its Linux can use, so its four cores decode in software. **H.264 in an .mp4 plays smoothly up to 720p**; 854x480 or 640x360 is the size to make for its 640x480 screen, and costs a fraction of the battery. HEVC and VP9 play up to about 480p. 1080p only just keeps up, dropping frames when the picture moves a lot. AV1 plays up to 1440x1080 at 24 fps, 1280x720 at 60 fps and 1920x1080 at 30 fps; 1920x1080 at 60 fps does not keep up. MKV, WebM, MOV and AVI files play too, if the video inside them is one of those. A video too big to play smoothly says so over its picture, and one whose picture cannot play here says that instead of staying black.
 
-**Y** turns a video between full screen, where the controls show only when you press a button, and a view with its controls always on screen.
+**Y** turns a video between **Fit**, the whole picture, and **Fill**, which covers the screen and cuts the sides. The controls show when you press a button and go away by themselves.
 
-**Repeat**, in MP4's menu on Videos and All only, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, its folder round again. It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
+**Repeat**, in **MENU** on the Videos pages and on a playing video, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, the whole show round again (a film plays again). It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
 
 **Lock Screen**, for a pocket: press **SELECT + START** together on
-any MP4 screen while something plays (on a video, **X** too), pick Lock Screen in MP4's menu or in **X**'s details on a book and on the cover shelves, or press
+any MP4 screen while something plays, pick Lock Screen in MP4's menu or in **X**'s Details on a book, on a video and on the cover shelves, or press
 **MENU+L2** there as on any screen: the same lock, over the same picture. With
 music, a book or a video playing, a press of **POWER** locks it too, anywhere, whatever
 **MENU > System > Power Button > Turn Off** says; the video does not pause. With
@@ -3626,21 +3634,22 @@ sound.
 | | |
 |---|---|
 | **A** | pause, or play |
-| **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
+| **L1/R1** | previous / next track, or chapter in a book that has them; the next episode of a show, or the next film of the list you opened it from. More than three seconds in, L1 starts the track or chapter over |
+| **L2/R2** | for a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks, a book and a video they do nothing, and say so with a sound |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
-| **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; the speed for a book, 1x to 2x and 0.75x, kept for each book |
-| **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back |
-| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its details, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
-| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a book: Lock Screen. On a video, the lock itself |
+| **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; Fit or Fill, for a video; the speed for a book, 1x to 2x and 0.75x, kept for each book |
+| **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back. Subtitles, for a video |
+| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its Details, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
+| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |
 | **SELECT** | close Now Playing |
 
 The foot of Now Playing shows the keys as the shelves do, a button and a word:
-A pause or play, B back, X Details (the lock on a video), Y the play mode
-or the speed, L1/R1 the track, and the d-pad's sides seek. A video's two views
-show the same row, with Y changing the view and L1/R1 the video. The row is
+A pause or play, B back, X Details, Y the play mode
+or the speed, L1/R1 the track, and the d-pad's sides seek. On a video, Y is
+Fit or Fill and L1/R1 the episode or the video. The row is
 one row in every language: where the words do not fit it, B's Back is left
 out.
 
@@ -3672,7 +3681,8 @@ little over two songs a second, so a large library takes a few minutes.
 
 **Search**, in the Library, finds a song by its title, its artist or its
 album: type a few letters and press START. The songs it finds are a list
-like any other, so A plays, X is Details and Y is the favorite.
+like any other, so A plays and X is Details, with Favorite inside. It finds your
+videos too, on a tab of their own: **L1** and **R1** turn between them.
 
 **Sleep Timer** pauses the music by itself: after 15, 30 or 60 minutes, or
 at the end of the song that plays. It is in MENU in MP4, and in Details (X) on

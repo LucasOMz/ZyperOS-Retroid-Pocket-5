@@ -58,6 +58,8 @@ void music_paths_moved(void);
  * way; and the row's value: Off, the minutes left, End of Song */
 void music_sleep_step(void);
 void music_sleep_turn(int d);
+/* Set to the end of what plays: End of Song, of the episode or the film */
+bool music_sleep_at_end(void);
 const char *music_sleep_text(void);
 /* The timer for the hand-over file and from it (src/mp4hand.h): its kind
  * (slp_kind) and, for a timed one, the milliseconds it has left; and whether

@@ -371,8 +371,9 @@ Lexend has no Korean either. **한국어** is drawn in **Noto Sans KR**:
 the Korean characters ZyperOS writes, about 3 MB a weight
 (`design/fonts/KOREAN.md`, `design/fonts/OFL-NotoSansKR.txt`).
 
-Four characters no face here has are drawn as shapes, wherever they come
-from: the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
+Five characters no face here has are drawn as shapes, wherever they come
+from: the note **♪** (U+266A, and U+266B as it), which a subtitle puts at both
+ends of what is sung (11.93), and the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
 text's color at a capital's height, as the PlayStation's faces are
 (`src/padglyph.h`, ui.c's shape marks). Lexend, the Noto cuts and Caveat
 have none, and a core's own words carry them: mGBA names its Game Boy Color
@@ -391,7 +392,9 @@ Cyrillic; a line in it draws what Caveat has not run by run, on Caveat's
 baseline, in Lexend at the size whose x-height meets it, or where it is
 Chinese or Japanese in Noto, one cut for the line's ideographs as above
 (src/ui.c, `ui_hand_face`): a song in any language is itself on the
-label, never boxes. Everything else on the tape (the times, its place,
+label, never boxes. A video's subtitles (11.93) are drawn run by run in the
+same way, in **Lexend** SemiBold with Noto at its own size and Caveat for
+Cyrillic, which no other face here has (`ui_sub_face`). Everything else on the tape (the times, its place,
 the pause's word, the print) stays Lexend.
 
 <!-- generated:type -->
@@ -814,6 +817,14 @@ its own says why beside it.
 | **rows-lead-gap** | 20 | ...and from it, or from a row's number, to the name |
 | **rows-plate-out** | 24 | A page's rows: the focus plate past the words at each side, as the List view's |
 | **music-cover** | 320 | MP4's album page: the cover beside its songs |
+| **video-thumb** | 100 | MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height |
+| **video-front** | 396 | MP4's Videos page: the picture beside its rows, 16:9 |
+| **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
+| **video-next** | 452 | MP4's player: the card that names the next episode |
+| **video-next-pic** | 176 | ...and its picture, 16:9 |
+| **video-sub-small** | 37 | A video's subtitles (src/ds/caption.h), Small: their letters' size |
+| **video-sub** | 49 | ...Medium, which they start at |
+| **video-sub-large** | 60 | ...and Large |
 <!-- /generated:layout -->
 
 ---
@@ -1698,7 +1709,7 @@ Video Snaps, Menu Music:
     corner's battery), Night Mode and Night Warmth (the warmth that choice
     gives now), Screen Colors' Look, Language (every word, as the first
     start's language step), Time Zone (the corner's clock), and a system's
-    Sort By and View and MP4's Show, Sort By and View (the shelf behind the list,
+    Sort By and View and MP4's Sort By and View (the shelf behind the list,
     on the same game).
   - *In the speaker*: UI Sounds and Audio Channels (the cursor's own click
     in that voice, through those channels), Menu Music's Volume, and its
@@ -1973,6 +1984,36 @@ its words (`cq_text`). `check-confirm` holds the table, the keys and every
 question in every language on the Pixel 2 and the Brick, and the page that
 ends in the two answers with the most it lists; `--ask NAME` shoots any of them
 (check-i18n-shots' `ask-*`).
+
+
+**The bottom menu.** What can be done with the thing on the screen - a
+picture in Album's viewer - without leaving it: **X** (Details) raises a panel
+from the screen's foot, over the thing itself. It is one drawer,
+`src/ds/bottom_menu.h`, for every page that has one.
+
+- **The panel** is **bottom-side** from the screen's sides, as a shelf's row,
+  and its foot is the screen's, so its lower corners are never seen. It is
+  as high as what it holds. **scrim** is over the page.
+- **Words.** A title of one line, 37 semibold, then up to three lines of
+  facts in **meta** **text-dim**, then a rule and the rows, 37 and
+  **bottom-row** apart, all on **bottom-pad**. A title too long is cut with an
+  ellipsis: the thing itself is on the screen over it.
+- **Rows.** The one under the cursor has the **accent** fill,
+  **bottom-fill-in** from the panel's sides. One that does nothing here is
+  **text-dim** and the cursor still stops on it. A row that is set to
+  something says what at its right end, **text-dim**, on **bottom-pad**, and
+  **on-accent** under the cursor; its words stop **bottom-value-gap** short of
+  it. Left and Right turn it with the menu still up.
+- **More rows** than **bottom-rows** (6) are gone through in a window of six,
+  so the panel never reaches a page's top line; the more marks (as a menu's)
+  say where there are others: under the rule, and under the last row.
+- **Motion.** It rises **bottom-rise** in **move**.
+- **The page under it** is the page's own, drawn first each frame: what moves
+  on it goes on moving.
+
+`check-bottom-menu` holds its places: the foot on the screen's, nothing
+over anything else, the value clear of its words, and the cursor's row
+always among the six in sight.
 
 
 **The bottom menu.** What can be done with the thing on the screen - a
@@ -3720,18 +3761,28 @@ library, a card's `.last` - moves to `MP4` once, at the first start, and the
 system art is `MP4` (my call, 2026-12-01: one name, inside and out). A book's and a video's places (`book.*`, `video.*`) are
 keyed by the file, not the tag, and keep their names.
 
-- **Shelf.** One card, three kinds: MENU > Show steps All, Music,
-  Audiobooks and Videos, only the kinds the card has, and is there with two
-  or more. All, where it starts (2026-11-09, "Tudo"), is every album, book and
-  video on one shelf, mixed: by Folder, the folders' names (a loose film's
-  own), or by Title; its count row is Total, and each card carries the art
-  badge (11.1) of its kind: an album, a book or a video. A film straight in
-  `Videos/` is a card of its own and A plays it; a folder of videos lists its
-  files like an album. A video's cover is a picture beside it with its name, else one of its
-  own frames (src/mp4d/cover.c). On videos, Sort By is Folder or Title and
-  there is no Album Art; Shuffle All and Album Art are on music, and on All
-  when the card has songs. MENU > View and START show the shelf in Covers,
-  Grid or List (11.67).
+- **Shelf.** One card, three kinds, and the Library's rows open them (11.92):
+  a shelf of covers for the albums and one for the books, which a card with
+  books alone opens on. *(Until 1.1.3 MENU > Show stepped one shelf between
+  All, Music, Audiobooks and Videos; the Library's rows took its
+  place, my pick in the MP4 Menu lab, 2026-12-23.)* The Videos row opens
+  the Videos page (11.93), and so does a card with videos alone. A video's
+  cover is a picture beside it with its name, a film's or a show's folder's
+  own, else one of its own frames (src/mp4d/cover.c). MENU > View and START show
+  the shelf in Covers, Grid or List (11.67).
+- **MENU** is MP4's menu on every MP4 screen, one order everywhere and only
+  the rows that mean something where it opens (`sys_menu_mp4_rows`,
+  src/sys_menu.h; my picks in the MP4 Menu lab, 2026-12-23), in four groups
+  with a rule between them: **Sort By** and **View**, on a shelf of covers
+  alone; **Player Look** and **Tape Style** (11.64), wherever songs are: the
+  Albums shelf, a page of a card with songs that is not one of videos, a
+  song's Now Playing, where the two say their keys after their values (START; L2 R2 while the look is
+  Cassette); **Sleep Timer** (songs), **Repeat** (the Videos pages and a
+  video playing), **Equalizer** and **Lock Screen**; **Album Art** and
+  **Get Lyrics** (songs, on a network) and **Rescan Folder**; and **Quit**
+  last, under its own rule. It has no count, no Show and no Shuffle All:
+  the Library has each kind's count on its row, a row for each kind and
+  Shuffle All as its last row.
 - **Video.** On Now Playing, one view, as a phone's or a TV's player
   (1.0.6; before, two views Y turned between, the smaller one giving up
   nothing to the keys but its frame): the picture as wide as the screen at
@@ -3742,12 +3793,12 @@ keyed by the file, not the tag, and keep their names.
   in every language (below). The controls come up on any
   key, which also does what it does (the first press too, as a remote's
   would), stay for **hold-controls** after the last press and for as long
-  as it is paused, in over **quick** and out over **fade-out**. Y turns
-  **Repeat** (MP4's MENU > Repeat on Videos and All: Off, One, All and
-  round), kept, and brings the controls up as any key does, Repeat's mark
-  beside the time when it is not Off; the keys say "Y Repeat" between X and
-  L1/R1 (2026-11-19: Y changes it; it showed or hid the
-  controls before). The header goes and comes with them, at the
+  as it is paused, in over **quick** and out over **fade-out**.
+  **Repeat** is MENU's on a video, and MP4's MENU > Repeat on the Videos pages
+  (Off, One, All and round), kept, its mark beside the time when it is not
+  Off; the keys say "Y Fill" or "Y Fit" (11.93) between X's Details and
+  L1/R1 (Episode on a show, else Video). *(2026-11-19 to 2026-12-23: Y turned
+  Repeat; before, it showed or hid the controls.)* The header goes and comes with them, at the
   same pace, and the ground around the picture eases with them from
   **ground** to pure black (#000): hidden, there is the picture and black,
   as a TV's player has it (2026-11-18: when the footer times out while a
@@ -3796,11 +3847,11 @@ keyed by the file, not the tag, and keep their names.
   (plat_video_under), so nothing scales it twice. A video keeps its place,
   per file, however it is left: another file by L1, R1 or a pick, a
   power-off. None is kept in its first or last minute, and one played out
-  has none: it starts from the top next time, as does one taken back to its
-  start (L1, the d-pad) and left there. A file the queue moves on to (L1,
-  R1, the next by itself) starts from the top, and the place it had stays
-  until it is past its first minute; only the file picked starts at its
-  place. While it plays it is written every thirty seconds, as a book's is,
+  has none: it starts from the top next time. A file starts at its place however
+  it is reached: picked, by L1 or R1, or the next by itself. One started from
+  the top (Play from Start), or taken back there (L1's Start Over, the d-pad),
+  keeps the place it had until it is past its first minute, so a key pressed
+  by mistake loses none. While it plays it is written every thirty seconds, as a book's is,
   so a battery that dies loses half a minute at most.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
@@ -3840,12 +3891,12 @@ keyed by the file, not the tag, and keep their names.
   is dark again. A video playing stays in sight, and the bar comes over the
   picture with no panel; a video paused is a still picture, and the screen
   goes dark between as with music.
-- **Shuffle All.** MENU on the music shelf: every song on the card, the mode
+- **Shuffle All.** The Library's last row: every song on the card, the mode
   set to shuffle and kept.
-- **Player Look.** MENU on the music shelf, under Shuffle All: how Now
+- **Player Look.** MP4's MENU, wherever songs are: how Now
   Playing shows a song. Cassette is the default (since 1.1.3; Cover, the
   cover large as it always was, before); the looks are 11.64's.
-- **Repeat.** MP4's MENU on the shelves with videos (Videos, and All):
+- **Repeat.** MP4's MENU on the Videos shelf and over a video playing:
   videos' own play mode, **Off** (each once, in order, as before), **One**
   (the video playing, again and again) or **All** (its folder, round
   again), never shuffled; left and right step it round, A opens the three,
@@ -11926,8 +11977,9 @@ Diatom and in the launcher's hash, and is not done.
 
 ### 11.64 Player Looks
 
-**Player Look**, in MP4's MENU on the music shelf (and on All when the card
-has songs) under Shuffle All, is how Now Playing shows a song
+**Player Look**, the first row of MP4's MENU wherever songs are (the Albums
+shelf under its Sort By and View, a page of the Library, a song's Now
+Playing), is how Now Playing shows a song
 (src/mp4look.h, src/nowplaying_looks.c). **Cassette** is the default
 (`MP4L_DEFAULT`, since 1.1.3; Cover before); **Cover**, the cover large as
 it always was, **Vinyl**, **Classic** and **Spectrum** beside it. A opens the list, its picture the look under the
@@ -11978,9 +12030,16 @@ running and its bars moving. Left and Right step it round. Kept as
   cells gone, scuffs, scratches and dust, at Medium, seeded by the album's
   name so an album keeps its wear). A tape keeps its own colors, as a cover
   does. A opens the list, its picture the tape in that style playing; Left
-  and Right step it; Up and Down on Now Playing step it too, its name in a
-  pill at the top for **hold-short**, in over **quick**, out over
-  **fade-out**. Kept as `mp4.tape`. A and a track change play the tape's
+  and Right step it; **L2 and R2 on a song's Now Playing step it too**, R2
+  the next and L2 the one before, round, one press one style (no repeat),
+  its name in a pill at the top for **hold-short**, in over **quick**, out
+  over **fade-out** *(my pick in the MP4 Menu lab, 2026-12-23; Up and Down
+  stepped it until they became Lyrics and Up Next, 11.92)*. They are the
+  style of a look that has several: on a look with one style, on a book and
+  on a video they are denied. MENU's Tape Style row says the two keys after
+  its value over a song's Now Playing while the look is Cassette, as Player
+  Look says START. On the home and the shelves L2 and R2 are the song
+  before and after (11.4); here L1 and R1 have the track. Kept as `mp4.tape`. A and a track change play the tape's
   click (tape-key, tape-wind) with the voice's sound; no hiss.
 - **The pixel art** (src/pixtape.h), drawn by code as the home's
   placeholders are: one dark outline cell round each part, a light row
@@ -12408,7 +12467,7 @@ pressed a moment before SELECT locks without turning anything first
 (src/mp4lock.h's mp4chord; check-mp4lock, and check-mp4views on the real
 launcher).
 
-- **The heading** is **MP4 / Music**, the kind Show shows, as a games shelf
+- **The heading** is **MP4 / Music**, the kind the shelf holds, as a games shelf
   names the folder it is in (MP4 alone when the card has one kind); the
   focused album's fact is its artist (an author, a series), where a
   Favorites game's system is - a finished book says **Finished** there,
@@ -16186,7 +16245,7 @@ Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
 MP4 opened on its shelf of albums, and an album was the only way to a song.
 Music now has a first page, and pages behind it, picked in the Music Player
 lab (2026-12-22): a Library, with a row for each way to browse; Up and Down
-on Now Playing for a song's two pages; X for a song's details, with its
+on Now Playing for a song's two pages; X for a song's Details, with its
 favorite inside. `src/music_screen.c`; the shelf is 11.67's, reached as Albums.
 
 **What the pages are built from.** The card's folders are still the library
@@ -16204,8 +16263,9 @@ their numbers when every one has one, else in the folder's order; Singles'
 songs are each by their own artist. **No page waits for the index**: a song
 it does not have yet is its file's name with no length.
 
-**The Library** (`MP4 / Library`) is MP4's front on a card with music; a
-card of books or videos alone opens on their shelf as before. The List
+**The Library** (`MP4 / Library`) is MP4's front on a card with music, and
+on one with books and videos and no music, whose two kinds are its rows; a
+card of books alone or videos alone opens on their shelf as before. The List
 view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
 a word each with its count at the end, in this order and only those the card
 has: **Now Playing** while something plays or is paused, **Playlists**,
@@ -16248,9 +16308,10 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   songs it has. A playlist opens as an album's page does, "Playlist" where
   the artist stands; one with no songs says "No songs yet" in its rows'
   place, its mark on a tile where a cover would be. On a playlist's page a
-  song's details have **Move Up** and **Move Down** (where a song is over or
+  song's Details have **Move Up** and **Move Down** (where a song is over or
   under it), and the cursor goes with the song. X on one of the card's own
-  playlists opens a list under its name, **Rename Playlist** (the keyboard,
+  playlists opens the bottom menu under its name, how many songs it has on
+  the line under it: **Rename Playlist** (the keyboard,
   its name in it) and **Delete Playlist**, which asks first ("Delete Road
   Trip? Its songs stay on the card.", Cancel under the cursor) and takes
   the file away, never a song; the lists ZyperOS keeps, the favorites and
@@ -16262,8 +16323,8 @@ mark before them in **accent-ink** (the song that plays; a favorite).
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
-(Artists, Songs) and a page elsewhere; **X is the focused song's details**,
-and what is done to a song is a row of it: **Favorite** makes it one, or no
+(Artists, Songs) and a page elsewhere; **X is the focused song's Details**,
+and what is done to a song is a row of them: **Favorite** makes it one, or no
 longer one, heard as a game's favorite is (reward, back) and said in the
 pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
 screen, and a favorite is never a key of its own);
@@ -16273,35 +16334,44 @@ closes, one button in and the same button out); MENU is MP4's menu; SELECT
 with START, and a short press on POWER, lock. A on the song that plays opens
 Now Playing and does not start it over.
 
-**Details** is a panel over the page, headed with the song: **Play Next** and
+**Details** are the bottom menu (11.3, `ds_bottom_menu`; the Album's Details
+are the same part) over the page, which goes on moving under it, Now
+Playing's tape too *(my pick in the MP4 Menu lab, 2026-12-23: a panel in the
+middle until then)*. The heading is the song; under it, who it is by and its
+album, then, with no words, its place in what plays (for the song that
+plays), its length and its album's year where they are known. The rows:
+**Play Next** and
 **Add to Up Next** (left out for the song that plays), **Add to Playlist**,
 **Favorite** (Remove Favorite on one), **Remove from Playlist** on a
 playlist's own page, **Go to Artist**, **Go to Album**, and for the song that
-plays **Mode**, whose value turns on A where it is read (In Order, Repeat
-All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
-list of choices (11.3), New Playlist first; New Playlist asks its name with
+plays **Mode**, whose value turns where it is read on A, Left and Right (In
+Order, Repeat All, Repeat One, Shuffle), and **Sleep Timer**, which turns the
+same way. Add to Playlist is the bottom menu again, headed Add to Playlist
+with the song under it, the card's playlists its rows, New Playlist first
+and the cursor on the first playlist; B, X or MENU there are the song's
+rows again; New Playlist asks its name with
 the keyboard (11.5), a capital first, and a name a file cannot have or a
 playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
 a toast (11.7) with the cassette: "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
 **Now Playing** keeps its looks (11.64). On a song, X is Details, with
-Favorite inside; Y is the play mode, as it was (its details have a Mode row too);
+Favorite inside; Y is the play mode, as it was (Details have a Mode row too);
 **Up is Lyrics** and **Down
 is Up Next**: the words are over the tape and the queue under it, as pages
 on a phone. The top bar's middle says so, as a hint: the d-pad with its up
 and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
 to the tape; from Up Next, Up on its first row, B or SELECT go back to the
-tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
-alone. In Up Next A plays the focused song now, the list going on from it,
-and X opens the song's details, as on every list of songs: on a song that waits
-its first row is Remove from Up Next ("Removed from Up Next"), and it has no
-Add to Up Next; on the song that plays it is Now Playing's details, and A pauses
+tape. The tape's style, which Up and Down stepped, is L2's and R2's on the
+tape (11.64), and MENU's Tape Style row. In Up Next A plays the focused song now, the list going on from it,
+and X opens the song's Details, as on every list of songs: on a song that waits
+their first row is Remove from Up Next ("Removed from Up Next"), and they have no
+Add to Up Next; on the song that plays they are Now Playing's Details, and A pauses
 and plays. A book and a video have neither page. Where X was the lock
 itself - a book's Now Playing, an album's old track list, the cover shelves -
-it opens Details, what plays for its heading and **Lock Screen** for its row
+it opens Details, what plays for the heading and **Lock Screen** for the row
 (`mp4_keys`); with nothing playing there is nothing to lock over, and X says
-so with a sound. A video keeps the lock on X until it has details of its own.
+so with a sound. A video's Details are 11.93's, the lock its last row.
 SELECT with START, MENU+L2 and POWER lock as before.
 
 **Lyrics** (`music_lyrics`, `src/lyrics.h`): the song and who it is by on
@@ -16349,11 +16419,13 @@ is in its title, or in its artist, album and title together, accents and
 case aside, the best first as Search Games ranks games. What it found is a
 list of songs as any other (`Music / Search`, the words typed under the
 cover, "Search" and the count under them): A plays the list from the song, X
-is Details, Y the favorite. B on the list is the keyboard again with the words
-in it; nothing found says so (`No songs match "..."`) and asks again.
+is Details. B on the list is the keyboard again with the words
+in it; nothing found says so (`No songs match "..."`) and asks again. Videos
+it finds have a tab beside the songs' (11.93).
 
-**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu under Shuffle All,
-and the last row of Now Playing's details. Off, 15 min, 30 min, 60 min, End of
+**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu, the first of its
+third group,
+and the last row of Now Playing's Details. Off, 15 min, 30 min, 60 min, End of
 Song, round with Left and Right and on with A, as a ring row turns. Its
 value is the minutes it has left. When it is due the music pauses, and is
 not stopped: the song is where it was, and Auto Off turns the handheld off
@@ -16369,7 +16441,7 @@ has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
 playlists, the note its mark and its count at the end. A plays the folder's
 songs from the first and opens Now Playing; they need not be in Music too.
 They are no songs of the library: no page lists them, they are no favorite
-(Y denies), and their details have Mode and Sleep Timer alone.
+(Y denies), and their Details have Mode and Sleep Timer alone.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.
@@ -16417,6 +16489,238 @@ model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
 `check-lyrics` (a song's words, timed and plain), and
 `check-music-pages`, the pages walked on the real launcher.
 
+### 11.93 MP4's video pages
+
+`Videos/` was read as `Music/` is: a folder a card, a season a card of its
+own, and its episodes a list of file names. Shows are what many people watch,
+so a show is now one card with one page, its episodes in the order they are
+watched. Picked in the video lab (2026-12-23). `src/video_screen.c`; the pages
+are `src/mpage.h`'s, as the music pages' are (11.92).
+
+**What is a show** (`src/mp4lib.h`, `src/vidname.h`). `Videos/` is read at any
+depth. A folder is a show when it has season folders ("Season 2", "S02",
+"Specials", in any of the launcher's languages) or when its files say which
+episode they are ("S01E03", "1x03", or more than half say "Episode 3"). Numbers alone
+("03 Harbor Watch", "1071 Harbor Watch") are episodes only where they are a
+season's: more than half of the files have one in the same place, and they are
+written with a zero, begin at 1 with few left out, or follow each other, four
+or more of them or in the thousands. Else they are films' names ("12 Angry
+Men", "Ocean's 11"), and four digits that are a year always are. A folder
+named by a number alone is a season by the same rule, or by what its own files
+say: a film called "9" in a folder of its own makes no show of the films
+around it. Where it is not sure that a folder is a show, its videos are films:
+a film too many in a list is found, and one made an episode of a show that is
+none is not. Season folders with the show's name in front
+("Night Ferry S02") beside each other are one show, as are one show's files
+in a folder of several. Every other video is a film. A folder that holds only
+folders is no card; what is in it is. Two shows of one name are told
+apart by their years, and wear them ("Star Dock (1978)", "Star Dock (2003)").
+**Every video is in a list**: a release's sample ("sample.mkv", or a video's
+name and "sample") is no episode, but it plays, so it is a film. A name is
+said without what a release adds to it ("720p", "x264", a group's name), a
+film's year apart from its title, and a file with no number keeps its name, after the ones with one.
+A number is ordered as a number, 9 before 10.
+
+**The queue is the show**: every episode of every season, Specials last, so a
+season's last episode is followed by the next one's first.
+
+**A film's queue is the films of the list it was opened from**, in that list's
+order: Films, Recently Added, Continue Watching, or what Search found. L1 and
+R1 go from one to the next, each from its own place and at its
+own speed, and on the last R1 goes nowhere, as on the last song of an album.
+No film follows another by itself: the end of one is the end, there is no next
+card, and Repeat All plays the film again as Repeat One does. After a
+power-off the queue is every film. B goes back to the list, on the film the
+player reached.
+
+**The Videos page** is to `Videos/` what the Library is to the music (11.92):
+MP4's first page on a card of videos alone, and the Library's Videos row on
+any other (a card with books and videos has the Library too). Rows of
+**list-row** with a mark: **Continue Watching**, **Shows**, **Films** and
+**Recently Added**, each with how many it has, and **Search**; a kind the card has none of has
+no row. At the right, **video-front** 396 wide at 16:9, what the focused row
+holds: the first of Continue Watching with its episode, what is left of it and
+how many others there are; four of the shows or of the films, and their count;
+the newest file. With nothing started it says so ("Nothing started", "A video
+you start shows here"), and A plays **deny**.
+
+**Its lists** are full-width rows, a 16:9 picture **video-thumb** wide before
+the name. Continue Watching and Recently Added name the show, the episode at
+the row's end ("S1 E3 · 12 min left"); a show's row says how many are watched
+("3 / 11"), or how many it has before the first; a film's its year. A opens a
+show and plays anything else.
+
+**What a row says of a video**, at its end: a tick and the name in
+**text-dim** when it is watched; "12 min left" in **accent-ink** when it is
+started; "Too big" in **warning** when this handheld is known not to keep up
+with it; else how long it is. Lengths, sizes and tracks are the daemon's, read
+once into `Videos/.media/index.tsv` (`src/mp4index.h`), before the songs', and
+saved every 15 seconds on the way. Nothing waits for it: a row it has not read
+says no length.
+
+**Watched, started, next** (`src/vidwatch.h`, kept by `src/vidstate.c`). A
+video is watched once it has played into its last minute, or by hand; it is
+started while it has a place (11.14). Each one that plays takes the
+next number, so the order needs no clock. A show's next episode is the last
+one played while it is unfinished, else the one after it. A mark by hand is no
+place in the show: it moves nothing that is next, and an episode that has only
+a mark is passed over. It takes the video's place away, on the player too: one
+that is paused, or plays its last minutes under the mark, writes none until
+somebody goes on with it. Continue Watching
+is the films that are started and the next episode of each show in progress,
+the newest first; a show leaves it with its last episode.
+
+**One that does not play** stops there, on the player as in the queue: the
+player leaves with the toast (11.7) "Cannot play Harbor Watch", and nothing after it
+starts. Music goes on to the next song (11.14); the next episode in place of
+the one asked for would tell what was not seen yet. A place past the end of a
+file, kept from a longer one that had its name, plays it from its start.
+
+**Too big, before it is started.** Never by a guess: the daemon says a video
+is too big as it plays (11.14), and the smallest that was, in pixels a second,
+is kept for each format; another as big or bigger is marked. One as big that
+plays for a minute with its pictures up and nothing said takes the mark
+away; under a panel or the lock none are decoded, and that minute counts for
+nothing. A handheld that was
+measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
+1920x1080 and 60 a second).
+
+**The start does not read Videos/.** It is read at any depth, so the shelf
+comes up with the videos of the last read, kept in `saved-videos`, and the
+folders are read again after the first frame, with the saved library's own
+check (`lib_check`). A video that came or went since builds the shelves again
+in place, as a game does. With no video in the list Videos/ is read before the
+frame: a folder with none costs nothing, and a filled one never shows as empty.
+
+**Y** on a video marks it watched, or not any more, and says it on a toast.
+The foot has the word for what Y will do: **Watched**, and **Not Watched** on a
+watched one. A show's row in Continue Watching, Shows and Search has neither X
+nor Y: the foot leaves them out, and both are **deny**.
+**X** is Details: **Play from Start** while it is started, **Mark as Watched** (or
+**Mark as Not Watched**), and on an episode **Mark Season as Watched**. They
+are the bottom menu over the page, as a song's are (11.92): the heading is the
+video's name; under it, the show and which episode it is ("Night Ferry · S1
+E3") or a film's year, then what is left of it, how long it is, or Watched.
+
+**A show's page.** With two seasons or more, a tab for each in the heading's
+place (`src/ds/tabs.h`, a row that ends): **Season 1**, **Season 2**,
+**Specials**, turned with L1 and R1, the show's name in the top bar's middle.
+With one season, the heading ("MP4 / Videos / Rusty") and the place, as every
+page. Under them, from the left margin, the season's episodes, rows of
+**list-row**: the number in **look-list-num**, then the title, or
+"Episode 4" for one with none. At the right the focused one's picture,
+**video-pane** 352 wide at 16:9 (its own frame, or a picture beside it), its
+title in **meta** **text**, "Episode 3 · 12 min left" in **chrome**
+**text-soft**, and on the last row's line A's hint, lit: Continue on one that
+is started. Under tabs the list stands lower by its up mark, which else
+touches the focused tab's line. With no picture the box is **raised** with
+the film mark. The page opens on the episode that plays, else on the show's next; after the player it
+is on the one the player reached, in that season's tab. A plays from the
+focused episode on, and opens the player without starting over the one that
+plays. The keys are every page's (11.92), L1 and R1 the seasons.
+
+**Over the picture** a video is named by the library, not by its file's title
+tag, which on a download is as often the site it came from: "S1 E3 · Harbor
+Watch", or a film's title.
+
+**The end of an episode** (`src/nextcard.h`, `src/video_player.c`). In its last
+20 seconds a card names the next one at the right, over the controls or in the
+screen's corner without them: **video-next** 452 wide, a picture
+**video-next-pic** wide, "Next in 12 s", the episode's number and title (its
+season before them where it is another), and a bar filling to the end. It
+comes in from the right over **quick**. A plays the next at once; B hides the
+card, and the video then stops at its end; with neither the next one starts.
+The controls' hints say Play Next and Hide while it is up, and the card says
+them itself where the controls are away. There is none with Repeat One, with
+the Sleep Timer at the end of the episode, after the show's last, or on a
+video not twice as long as the card's time. Going back before the last 20
+seconds takes a Hide back; the lock, or a page over the player, does not.
+
+A season's last episode is followed by the next season's first, and the
+Specials last; a toast says the season's name as it begins. A video that
+stops at its end closes the player, back to the page under it, and a toast
+says "Next: 3 · Harbor Watch", or that the show or the film is finished.
+
+**A started video goes on** where it was left, on every way of playing it, and
+a toast says "From 18:20" with L1's **Start Over** as it opens; a place in the
+first minute is the start and says nothing. A file that moves on the card, or
+its folder, takes its place, its mark, its speed and its subtitles' delay with
+it (`src/pathrows.h`), in Wi-Fi File Transfer too, and one deleted on the
+handheld leaves none of them.
+
+**Subtitles** (`src/subs.h`, `src/vidsubs.h`, drawn by `src/ds/caption.h`) are
+the `.srt` files beside a video with its name (`Low Tide.srt`,
+`Low Tide.pt-BR.srt`, `Low Tide.en.forced.srt`), and the text tracks in it,
+which the player's program reads as the picture reaches them, and after a seek
+the line that was being said there. Only the words:
+a track's own fonts, colors and places are dropped, and tracks that are
+pictures (PGS, VobSub) are not listed. They are white with a black edge in
+either theme, since what is under them is the picture: SemiBold, centered,
+**video-sub-small** 37, **video-sub** 49 (where they start) or
+**video-sub-large** 60, their last line's foot **inset** over the foot of a
+16:9 picture. The controls push them up, and the next card too. A line too
+wide for the screen is parted again with the ones beside it, but for two
+people's lines, which start with a dash.
+
+**Up on a video is Subtitles**, said by a pill at the picture's top right with
+the controls: a panel of **Off**, each language in its own name with where it
+is from ("Beside the file", "In the file"), a tick at the one that is on, then
+**Size** and **Delay**, a quarter of a second a press and five seconds each
+way. A language whose letters no face here has (Arabic, Thai, Traditional
+Chinese) says "No font for it" and is not chosen. A video with none says so on
+a toast. What is chosen is kept for every video by its language and its
+title, so the next episode opens with it; the delay is the video's own. The
+**CC** mark stands by the time while they are on, and a show's page says which
+languages an episode has.
+
+**Down on an episode is Episodes**, its pill under Subtitles': the season's
+episodes in a panel, by number and title, each with what is left of it, how
+long it is or a tick, and "Playing" at the one that plays, where the cursor
+starts. A plays one from where it was left. On a film there is no pill, and
+Down plays **edge**.
+
+**Y is Fit and Fill**, its word what it makes of the picture. Fit is the whole
+picture; Fill covers the screen with its middle, the sides cut (the top and
+the foot of one taller than the screen), and goes there and back over
+**turn**. Filled, the picture stays where it is under the controls, and the
+header comes down over it on **surface** at 92%, as the controls' band is.
+Kept for every video. A picture of the screen's shape has neither, and Y plays
+**edge**.
+
+**X on a video is Details**, the bottom menu over its picture, which goes on
+under it: its name, its show and which episode it is, and what is left of it,
+then **Subtitles**, the same panel, and B from it is Details again; **Audio**,
+the file's sound tracks, kept as the subtitles are; **Speed**, 1x, 1.25x, 1.5x, 2x and
+0.75x, kept for the show or the film as a book's is, "1.5x" before the time
+left when it is not 1x; **Picture**, Fit or Fill; the **Sleep Timer** (Off, 15,
+30 and 60 min, End of Episode, or End of Film) and **Lock Screen**. Audio,
+Speed, Picture and the Sleep Timer turn where they are read, on A, Left and
+Right, and the menu stays. Subtitles and Episodes stay panels in the middle:
+the words said are at the picture's foot, where Size and Delay show what they
+do.
+
+Faster is more pictures to decode a second: at 2x a film at 24 is one at 48.
+The Pixel 2 decodes H.264 at 242 a second at 640x360, 142 at 854x480 and 68 at
+1280x720 with all four cores (`src/mp4d/vid.c`), so it has room to 480p at 2x
+and little at 720p. Where it falls behind, pictures are dropped and the sound
+goes on, and nothing is said of the file: only at 1x or slower does it say Too
+big. The next card counts the seconds that pass, not the video's.
+
+**MENU on a video** is the video's, over its picture: **Repeat**,
+**Equalizer**, **Lock Screen**, **Rescan Folder** and **Quit**. On a Videos page
+it has the same rows, Repeat first, and none of the songs' (11.14).
+
+**Search**, the Videos page's last row, finds shows and films by name, and an
+episode by its title or with its show's name and number ("night ferry s1 e3"),
+as the Library's finds songs (11.92). What it found is a list as Films is, an
+episode with its show and number at the row's end. The Library's Search looks
+through both: where it finds songs and videos, each has a tab, on L1 and R1.
+
+**Checks.** `check-nextcard` (when the card is up), `check-subs` (what a file
+and a track say, and when), `check-vidname` (what a name says), `check-vidwatch` (watched, next,
+Continue Watching, too big), `check-mp4index` (the index's file), `check-mp4lib` (shows, seasons
+and films at any depth), and on the real launcher `check-video-pages`, the
+pages walked, and `check-film-next`, L1 and R1 on a film from each list.
 ### 11.95 Private screens
 
 A recording or a stream of the whole system never holds what lets somebody in,

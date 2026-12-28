@@ -415,12 +415,15 @@ def held(w, base, ck):
     def tiles():
         return w.state().get('tiles') or [None, None]
 
-    art = base / 'Roms/NES/.media'
+    # Filled under another name: the launcher takes an empty .media away a few
+    # seconds after its start, and a busy computer is slower than that
+    art = base / 'Roms/NES/.media-new'
     art.mkdir()
     cover = Image.effect_noise((420, 580), 90).convert('RGB')
     cover.save(art / 'Zed 000.png')
     for g in MANY[1:]:
         shutil.copy(art / 'Zed 000.png', art / f'{Path(g).stem}.png')
+    art.rename(base / 'Roms/NES/.media')
     w.step('menu', None, 'Search Games')
     search(w, ck)
     ck(dw.until(lambda: (tiles()[1] or 0) >= 4), f'the covers in sight are in ({tiles()})')

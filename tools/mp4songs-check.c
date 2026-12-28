@@ -21,26 +21,26 @@ static int fails;
 
 /* The card: two artists' folders, a flat folder, Singles, and a book */
 static ml_track T[] = {
-	{ "First Light", "Music/Low Tide/First Light/01 First Light.mp3" },      /* 0 */
-	{ "Open Road", "Music/Low Tide/First Light/02 Open Road.mp3" },
-	{ "Home Again", "Music/Low Tide/First Light/03 Home Again.mp3" },
-	{ "Blue Hour", "Music/Low Tide/Blue Hour/A Blue Hour.mp3" },              /* 3 */
-	{ "Windows Down", "Music/Low Tide/Blue Hour/B Windows Down.mp3" },
-	{ "Track A", "Music/Mixtape/a.mp3" },                                     /* 5 */
-	{ "Track B", "Music/Mixtape/b.mp3" },
-	{ "Loose One", "Music/Singles/Loose One.mp3" },                           /* 7 */
-	{ "Loose Two", "Music/Singles/Loose Two.mp3" },
-	{ "Loose Three", "Music/Singles/Loose Three.mp3" },
-	{ "Chapter 1", "Audiobooks/Treasure Island/01.mp3" },                     /* 10 */
-	{ "Quiet", "Music/kestrel/Northbound/01 Quiet.mp3" },                     /* 11 */
+	{ .name = "First Light", .path = "Music/Low Tide/First Light/01 First Light.mp3" },      /* 0 */
+	{ .name = "Open Road", .path = "Music/Low Tide/First Light/02 Open Road.mp3" },
+	{ .name = "Home Again", .path = "Music/Low Tide/First Light/03 Home Again.mp3" },
+	{ .name = "Blue Hour", .path = "Music/Low Tide/Blue Hour/A Blue Hour.mp3" },              /* 3 */
+	{ .name = "Windows Down", .path = "Music/Low Tide/Blue Hour/B Windows Down.mp3" },
+	{ .name = "Track A", .path = "Music/Mixtape/a.mp3" },                                     /* 5 */
+	{ .name = "Track B", .path = "Music/Mixtape/b.mp3" },
+	{ .name = "Loose One", .path = "Music/Singles/Loose One.mp3" },                           /* 7 */
+	{ .name = "Loose Two", .path = "Music/Singles/Loose Two.mp3" },
+	{ .name = "Loose Three", .path = "Music/Singles/Loose Three.mp3" },
+	{ .name = "Chapter 1", .path = "Audiobooks/Treasure Island/01.mp3" },                     /* 10 */
+	{ .name = "Quiet", .path = "Music/kestrel/Northbound/01 Quiet.mp3" },                     /* 11 */
 };
 static ml_album AL[] = {
-	{ "First Light", 0, 3, false, false, false, ML_MUSIC },
-	{ "Blue Hour", 3, 2, false, false, false, ML_MUSIC },
-	{ "Mixtape", 5, 2, false, false, false, ML_MUSIC },
-	{ "Singles", 7, 3, false, true, false, ML_MUSIC },
-	{ "Treasure Island", 10, 1, true, false, false, ML_BOOKS },
-	{ "Northbound", 11, 1, false, false, false, ML_MUSIC },
+	{ .name = "First Light", .first = 0, .n = 3, .kind = ML_MUSIC },
+	{ .name = "Blue Hour", .first = 3, .n = 2, .kind = ML_MUSIC },
+	{ .name = "Mixtape", .first = 5, .n = 2, .kind = ML_MUSIC },
+	{ .name = "Singles", .first = 7, .n = 3, .singles = true, .kind = ML_MUSIC },
+	{ .name = "Treasure Island", .first = 10, .n = 1, .book = true, .kind = ML_BOOKS },
+	{ .name = "Northbound", .first = 11, .n = 1, .kind = ML_MUSIC },
 };
 static ml_artist AR[] = {
 	{ "Low Tide", 0, 2, false, ML_MUSIC },

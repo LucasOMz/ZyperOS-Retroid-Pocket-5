@@ -83,6 +83,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Music player | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
+| Shows and films in MP4 | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
 | Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Not built yet | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
 | Volume boost | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells | 4 of 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells |
@@ -167,11 +168,9 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | An iPhone's internet over USB | In work | In work | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | In work | In work | In work |
-| MP4 shows | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 
 - **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
   - TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): its image does not have the part that pairs with an iPhone.
-- **MP4 shows** joins Sound. (branch `mp4-shows`)
 
 ## Material
 
@@ -873,6 +872,28 @@ Yes on every handheld: the launcher's own. MENU, the tutorial and Zyper speak it
 <details><summary>How the table knows</summary>
 
 Yes on every handheld: the launcher's own. MP4's Library with its artists, albums and playlists, lyrics and the Sleep Timer (`src/mp4index.c`).
+
+</details>
+
+### Shows and films in MP4
+
+- **GKD Pixel 2** (Not tried yet): it is the same on every handheld, and nobody has played a show on a Pixel 2 yet.
+- **TrimUI Brick** (Not tried yet): it is the same on every handheld, and nobody has played a show on a Brick yet.
+- **TrimUI Smart Pro** (Not tried yet): it is the same on every handheld, and nobody has played a show on a Smart Pro yet.
+- **R36S** (Not tried yet): it is the same on every handheld, and nobody has played a show on an R36S yet.
+- **Anbernic RG35XX SP** (Not tried yet): it is the same on every handheld, and nobody has played a show on an RG35XX SP yet.
+- **BatleXP G350** (Not tried yet): it is the same on every handheld, and nobody has played a show on a G350 yet.
+- **TrimUI Smart Pro S** (Not tried yet): it is the same on every handheld, and nobody has played a show on a Smart Pro S yet.
+- **R36S Plus** (Not tried yet): it is the same on every handheld, and nobody has played a show on an R36S Plus yet.
+- **R36H** (Not tried yet): it is the same on every handheld, and nobody has played a show on an R36H yet.
+- **Powkiddy RGB20S** (Not tried yet): it is the same on every handheld, and nobody has played a show on an RGB20S yet.
+- **TrimUI Brick Pro** (Not tried yet): it is the same on every handheld, and nobody has played a show on a Brick Pro yet.
+- **R36H Pro Max** (Not tried yet): it is the same on every handheld, and nobody has played a show on an R36H Pro Max yet.
+- **R36 Ultra X** (Not tried yet): it is the same on every handheld, and nobody has played a show on an R36 Ultra X yet.
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: the launcher's own. Videos/ as shows with their seasons, films and Continue Watching (`src/vidwatch.c`); the profile's `video_big` is the smallest video measured as too big for it.
 
 </details>
 

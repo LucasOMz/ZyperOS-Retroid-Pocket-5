@@ -204,6 +204,8 @@ KNOWN = {
     "cheats_screen.c:cheats_page": "no: it wipes it",
     "cheats_screen.c:cheats_page_shot": "see cheats_screen.c:heading_now",
     "music_screen.c:lib_search": ("private_name(query)", 2),
+    "video_screen.c:front_search": "private_name(query)",
+    "video_screen.c:list_page": "p.title = private_name(query);",
     # typed, and then the player's own titles, shown as a game's name is
     "gamern_screen.c:rename_shown": "no: a game's name",
     "gamern_screen.c:game_rename": "no: a game's name",
@@ -362,6 +364,7 @@ FETCHES = {
     "shelf_draw.c:eh_poll": 2,
     "wifi.c:wifi_join_temp_poll": 3,
     "search_page.c:search_page_show": 2,
+    "video_screen.c:list_page": 0,
     "cheats_screen.c:heading_now": 2,
     "cheats_screen.c:matches": 2,
     "wifi_menu.c:wifi_build": 1,
@@ -573,7 +576,10 @@ Neon Harbor | The Lowlights | Paper Satellites | Mira Vale | Slow Static | Coast
 Quiet Machines | Oslo Drive | Small Hours | Singles | Live at the Pier | Sintel | Nature Walks | Tears of Steel | Big Buck Bunny
 Elephants Dream | Pride and Prejudice | Jane Austen | The Time Machine | H. G. Wells
 Castlevania - Symphony of the Night: Definitive Edition
-Paper Boats | The Lighthouse Keeper's Daughter and the Paper Boats of the Northern Harbor""",
+Paper Boats | The Lighthouse Keeper's Daughter and the Paper Boats of the Northern Harbor
+The tide is out. | - Did you hear the bell?\\n- Not from here. | The tide is out.\\nWe walk from here. | night | the
+Whoever rang it wanted us to come down to the harbor before the ferry left without us.
+\\xe2\\x99\\xaa Low tide, slow tide \\xe2\\x99\\xaa""",
     "a library a port asks for": "libSDL2_mixer-2.0.so.0",
     "a playlist or a collection, by a name the player gave it, which is shown": "Road Trip | Lo-fi Beats | Couch Co-op",
     "a system": """

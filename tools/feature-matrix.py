@@ -1856,6 +1856,12 @@ ROWS = [
         "the Sleep Timer (`src/mp4index.c`)",
         everywhere, add="nothing: it comes with the launcher", check="`make check-music-pages`, `make check-mp4index`",
         since="1.1.3"),
+    row("Sound", "Shows and films in MP4",
+        "Yes on every handheld: the launcher's own. Videos/ as shows with their seasons, films and Continue Watching "
+        "(`src/vidwatch.c`); the profile's `video_big` is the smallest video measured as too big for it",
+        everywhere, ["video_big"],
+        add="nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured",
+        check="`make check-video-pages`, `make check-vidwatch`", since="1.1.3"),
     row("Sound", "Speakers",
         "Mono where the profile's `speaker_mono` is true, else stereo; a mono case can have two speakers on the "
         "one path",
@@ -2805,6 +2811,7 @@ SITE = {
     "FN Switch": ("FN Switch", False),
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
+    "Shows and films in MP4": None,
     "Search page and All Games": None,
     "Free games on a new card": None,
     "Beehive packs": None,

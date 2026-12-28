@@ -11,6 +11,7 @@
 #include "mp4c.h"
 #include "panel.h"
 #include "platform.h"
+#include "sys_menu.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -27,10 +28,9 @@ unsigned np_draw(app *a, const mu_now *mn, const char *next);
 /* Now Playing drawn in the look that is on (src/nowplaying_looks.h) */
 unsigned np_draw_now(app *a, const mu_now *mn, const char *next);
 
-/* MENU's Lock Screen and Shuffle All, asked from MP4's menu; whether a lock
- * can happen here */
+/* MENU's Lock Screen, asked from MP4's menu; whether a lock can happen
+ * here */
 void mp4_ask_lock(void);
-void mp4_ask_shuffle(void);
 /* Every song on the card, shuffled, playing; false with none */
 bool mp4_shuffle_all(void);
 /* MENU's Quit (or X there): MP4 closes after its menu */
@@ -54,10 +54,12 @@ bool mp4_keys_chord(app *a);
  * on), else NULL: MENU+L2 there locks over it, live */
 bool mp4_up(void);
 const mk_live *mp4_live(void);
-/* MP4's menu, from Now Playing and the shelf */
-mp4_exit mp4_menu(app *a);
-/* A panel of MP4's own over one of its screens (a song's Details, a
- * playlist's, the Lock panel): menu_run, and MENU inside it closes it alone,
+/* MP4's menu, over a shelf, a page of the Library or Now Playing, and
+ * where it is open while it is (SMP_SHELF with none) */
+mp4_exit mp4_menu(app *a, sm_mp4_place place);
+sm_mp4_place mp4_menu_place(void);
+/* A panel of MP4's own over one of its screens (a video's Subtitles and
+ * Episodes, the Lock panel): menu_run, and MENU inside it closes it alone,
  * as it closes MP4's menu. Every panel that MP4 opens over its own screens
  * goes through this. True when MENU closed it. */
 bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_fn key, void *ctx);

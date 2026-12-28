@@ -309,6 +309,11 @@ typedef struct device_profile {
 	 * where the battery cuts out (src/battempty.h); 0 for none, the level's
 	 * rule alone */
 	int batt_empty_mv;
+	/* A video format whose pictures this handheld was measured not to keep up
+	 * with, and from how many pixels a second: "av1 124416000". What is said
+	 * too big here before anything was played (src/vidwatch.h, vw_limit);
+	 * NULL where none was measured. */
+	const char *video_big;
 	/* The core options measured on this handheld, its GPU or its motor,
 	 * given at run time under the player's own (src/coreopts.h); ends in
 	 * { NULL, NULL }, or NULL for none */
@@ -471,6 +476,7 @@ bool plat_gpu_frames(void);
  * the Brick has two: Audio Channels' Auto is mono there and stereo on
  * everything else (src/audioout.h). */
 bool plat_speaker_mono(void);
+const char *plat_video_big(void);
 /* The profile's boost_vol_cells, 0 for every handheld's own */
 int plat_boost_vol_cells(void);
 /* Whether the handheld has an FN switch (the profile's fn_switch), and its

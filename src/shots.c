@@ -59,6 +59,7 @@
 #include "nowplaying_looks.h"
 #include "nowplaying_screen.h"
 #include "music_screen.h"
+#include "video_screen.h"
 #include "homesys_screen.h"
 #include "signin_screen.h"
 #include "levels.h"
@@ -1896,7 +1897,8 @@ static void np_shot(app *a)
 	for (ar = 0; ar < g_mp4.nartists - 1; ar++)
 		if (shot_np < g_mp4.artists[ar].first + g_mp4.artists[ar].n) break;
 	mn.state = shot_np_paused ? MU_PAUSED : MU_PLAYING;
-	snprintf(mn.title, sizeof mn.title, "%s", g_mp4.tracks[al->first + t].name);
+	if (!video_title(g_mp4.tracks[al->first + t].path, mn.title, sizeof mn.title))
+		snprintf(mn.title, sizeof mn.title, "%s", g_mp4.tracks[al->first + t].name);
 	snprintf(mn.artist, sizeof mn.artist, "%s", g_mp4.artists[ar].name);
 	snprintf(mn.album, sizeof mn.album, "%s", al->name);
 	mn.at = shot_np_at;

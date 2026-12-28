@@ -1181,6 +1181,98 @@ for _turn in (0, 5, 10, 15, 16):
     EXTRA.setdefault("music-more-now-%d" % _turn, ("media", "MP4", ["--music", "more", "1", str(_turn)] + _NOW))
 for _k in range(8):
     EXTRA.setdefault("music-said-%d" % _k, ("media", "MP4", ["--music", "said", str(_k)]))
+# MP4's video pages (DESIGN.md 11.93, src/video_screen.c's video_shot): a
+# show's page with its seasons' tabs, on an episode with a title, on one with
+# only its number, on its Specials, and a show of one season, with no tabs;
+# before them the shelf on a show, the first by name, with how many episodes
+_NIGHT = ["Videos/Night Ferry/Season 1/Night Ferry - S01E%02d%s.mp4" % (_n, _t) for _n, _t in (
+    (1, " - Low Tide"), (2, " - The Rope Locker"), (3, " - Harbor Watch"), (4, ""), (5, " - Two Lamps"),
+    (6, " - What the Pilot Saw"), (7, " - Fog Signal"), (8, " - Slack Water"))]
+_NIGHT += ["Videos/Night Ferry/Season 2/Night Ferry - S02E%02d - %s.mp4" % _e for _e in (
+    (1, "Back Ashore"), (2, "A New Bell"))] + ["Videos/Night Ferry/Specials/The Making of the Boat.mp4"]
+_RUSTY = ["Videos/Rusty/%02d %s.mp4" % _e for _e in ((1, "Rusty Wakes Up"), (2, "Rusty and the Red Ball"),
+                                                     (3, "Rusty Learns to Whistle"))]
+_FILMS = ["Videos/%s.mp4" % _f for _f in ("Clay Harbor (2019)", "The Long Pier (2021)", "Sintel")]
+
+
+def _video_index(files):
+    """Videos/.media/index.tsv as the daemon writes it (src/mp4index.h): each a little longer than the one
+    before, the first file of the list the newest; Orbit Nine's is 1080p at 60, too big for the Pixel 2"""
+    rows = []
+    for i, f in enumerate(files):
+        big = "Slack Water" in f
+        rows.append("\t".join(["video", f, "0", str(1766400000 - i * 3600), str((1320 + i * 70) * 1000 * (4 if f in _FILMS else 1)),
+                               "1920" if big else "1280", "1080" if big else "720", "60000" if big else "24000",
+                               "av1" if big else "h264",
+                               # Two sounds, and three texts after the files beside the first show's episodes
+                               "1\x1fp\x1feng\x1f\x1e" + ("2\x1fp\x1fjpn\x1f\x1e" if f in _NIGHT else ""),
+                               "3\x1ft\x1feng\x1fSDH\x1e4\x1ft\x1fjpn\x1f\x1e5\x1ft\x1fara\x1f\x1e" if f in _NIGHT else ""]))
+    return ("Videos/.media/index.tsv", "ZyperOS video index 1\n" + "\n".join(rows) + "\n")
+
+
+# Two episodes watched, the third left at 9:20, a film left at 41:05, and nothing on a card just filled
+_SEEN = {"videoseen." + _NIGHT[0]: "1 1", "videoseen." + _NIGHT[1]: "2 1", "videoseen." + _NIGHT[2]: "4",
+         "video." + _NIGHT[2]: "560.0", "videoseen." + _FILMS[0]: "3", "video." + _FILMS[0]: "2465.0",
+         "videoseen." + _FILMS[1]: "5 1"}
+_ALL = _NIGHT + _RUSTY + _FILMS
+_ALL = _ALL + [_video_index(_ALL)]
+_ALL = _ALL + [f.rsplit(".", 1)[0] + "." + x + ".srt" for f in _NIGHT for x in ("en", "pt-BR")]
+_SUBBED = dict(_SEEN, videosubs="jpn/", videosound="jpn/")
+for _name, _args, _files, _set in (
+        ("video-shelf", ["--screen", "games"], ["Videos/A Night Ferry/" + _f.split("/", 2)[2] for _f in _NIGHT], {}),
+        ("video-show", ["--music", "video-show", "0", "2"], _ALL, _SEEN),
+        ("video-show-watched", ["--music", "video-show", "0", "1"], _ALL, _SEEN),
+        ("video-show-big", ["--music", "video-show", "0", "7"], _ALL, _SEEN),
+        ("video-show-number", ["--music", "video-show", "0", "3"], _NIGHT, {}),
+        ("video-show-specials", ["--music", "video-show", "0", "10"], _NIGHT, {}),
+        ("video-show-one", ["--music", "video-show", "0", "1"], _RUSTY, {}),
+        ("video-front", ["--music", "video-library", "0"], _ALL, _SEEN),
+        ("video-front-shows", ["--music", "video-library", "1"], _ALL, _SEEN),
+        ("video-front-films", ["--music", "video-library", "2"], _ALL, _SEEN),
+        ("video-front-added", ["--music", "video-library", "3"], _ALL, _SEEN),
+        ("video-front-none", ["--music", "video-library", "0"], _ALL, {}),
+        ("video-continue", ["--music", "video-list", "0", "0"], _ALL, _SEEN),
+        ("video-continue-none", ["--music", "video-list", "0", "0"], _ALL, {}),
+        ("video-shows", ["--music", "video-list", "1", "0"], _ALL, _SEEN),
+        ("video-films", ["--music", "video-list", "2", "1"], _ALL, _SEEN),
+        ("video-added", ["--music", "video-list", "3", "1"], _ALL, _SEEN),
+        ("video-more", ["--music", "video-more", "0", "2"], _ALL, _SEEN),
+        ("video-more-watched", ["--music", "video-more", "0", "1"], _ALL, _SEEN),
+        ("video-said-watched", ["--music", "video-said", "0"], _ALL, _SEEN),
+        ("video-said-unwatched", ["--music", "video-said", "1"], _ALL, _SEEN),
+        ("video-said-season", ["--music", "video-said", "2"], _ALL, _SEEN),
+        ("video-said-next", ["--music", "video-said", "3"], _ALL, _SEEN),
+        ("video-said-finished", ["--music", "video-said", "4"], _ALL, _SEEN),
+        ("video-next", ["--music", "video-player", "0", "4"], _ALL, _SEEN),
+        ("video-next-controls", ["--music", "video-player", "1", "4"], _ALL, _SEEN),
+        ("video-next-season", ["--music", "video-player", "0", "7"], _ALL, _SEEN),
+        ("video-player-more", ["--music", "video-player", "2", "4"], _ALL, _SEEN),
+        ("video-player-more-end", ["--music", "video-player", "3", "4"], _ALL, _SEEN),
+        ("video-from", ["--music", "video-player", "4", "4"], _ALL, _SEEN),
+        ("video-subs", ["--music", "video-player", "5", "4"], _ALL, _SUBBED),
+        ("video-subs-off", ["--music", "video-player", "5", "4"], _ALL, _SEEN),
+        ("video-subs-more", ["--music", "video-player", "2", "4"], _ALL, _SUBBED),
+        ("video-subs-none", ["--music", "video-player", "15", "0"], _RUSTY, {}),
+        ("video-said-small", ["--music", "video-player", "6", "4"], _ALL, _SUBBED),
+        ("video-said-medium", ["--music", "video-player", "7", "4"], _ALL, _SUBBED),
+        ("video-said-large", ["--music", "video-player", "8", "4"], _ALL, _SUBBED),
+        ("video-said-controls", ["--music", "video-player", "9", "4"], _ALL, _SUBBED),
+        ("video-said-card", ["--music", "video-player", "10", "4"], _ALL, _SUBBED),
+        ("video-said-ja", ["--music", "video-player", "11", "4"], _ALL, _SUBBED),
+        ("video-said-ko", ["--music", "video-player", "12", "4"], _ALL, _SUBBED),
+        ("video-said-zh", ["--music", "video-player", "13", "4"], _ALL, _SUBBED),
+        ("video-said-ru", ["--music", "video-player", "14", "4"], _ALL, _SUBBED),
+        ("video-episodes", ["--music", "video-player", "16", "4"], _ALL, _SEEN),
+        ("video-fill", ["--music", "video-player", "17", "4"], _ALL, _SUBBED),
+        ("video-fill-alone", ["--music", "video-player", "18", "4"], _ALL, _SUBBED),
+        ("video-front-search", ["--music", "video-library", "4"], _ALL, _SEEN),
+        ("video-found", ["--music", "video-found", "0", "1"], _ALL, _SEEN),
+        ("music-search-both", ["--music", "search", "1"], _ALL, _SEEN),
+        ("music-search-videos", ["--music", "search", "2"], _ALL, _SEEN)):
+    EXTRA.setdefault(_name, ("media", "MP4", _args))
+    SHOT_FILES[_name] = _files
+    if _set:
+        SHOT_SETTINGS[_name] = _set
 # MP4's menu with its cursor on the Sleep Timer
 EXTRA.setdefault("mp4-menu-sleep", ("media", "MP4", ["--screen", "games", "--menu", "Sleep Timer"]))
 # A Famicom Disk System game with no disksys.rom (config/systems.cfg's

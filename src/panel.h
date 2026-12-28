@@ -11,6 +11,7 @@
 #include "ds/confirm.h"
 #include "dslang.h"
 #include "pacing.h"
+#include "sys_menu.h"
 #include "sgbmode.h"
 #include "game_menu.h"
 #include "hare.h"
@@ -663,6 +664,8 @@ int book_place(int al, double *at);
 double book_speed(int al);
 void mp4_play_videos(const char *const *paths, int n, int start,
                       const char *artist, const char *album);
+/* Films from `start`, L1 and R1 the others (mp4c_play_films) */
+void mp4_play_films(const char *const *paths, int n, int start);
 void evict_far(sysview *v, int keep);
 /* The grid's: by rows round its window, or the rows in sight alone (main.c) */
 void evict_grid(sysview *v, int cols, bool in_sight);
@@ -872,7 +875,10 @@ float grid_shape_load(const app *a, int sys);
 void grid_shape_save(const app *a, int sys, float shape);
 void sort_save(app *a);
 bool mp4_books_shown(void);
-int mp4_rows_kind(void);
+/* MP4's menu where it is open: its rows (sys_menu_mp4_rows), and the facts
+ * they go by (place an sm_mp4_place) */
+int mp4_menu_rows(sm_mp4_row *out);
+void mp4_menu_facts(int *place, bool *music, bool *videos);
 int mp4_kinds(void);
 void free_view_textures(sysview *v);
 void mp4_show(sysview *v, ml_kind kind);

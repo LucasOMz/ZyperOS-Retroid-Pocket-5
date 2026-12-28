@@ -40,8 +40,8 @@ EXCEPT = {
         "src/shareview_screen.c:pass_begin",    # its Share Screen
         "src/sysmenu_screen.c:sysmenu_key",     # MP4's MENU
     },
-    # A player's transport: the lock over a video, the play mode, the speed
-    "player": {"src/nowplaying_screen.c:keys_lock", "src/nowplaying_screen.c:mp4_now_screen_run"},
+    # A player's transport: the play mode, the speed, a video's Fit and Fill
+    "player": {"src/nowplaying_screen.c:mp4_now_screen_run"},
     # No key of a screen's: the pad's own table, a walk's or a shot's key by name
     "names": {"src/ctltab_screen.c:a table", "src/outpad.c:a table", "src/dl_screen.c:dl_test", "src/main.c:main",
               "src/scraper_screen.c:scp_test"},
@@ -85,10 +85,8 @@ READS = {
     "src/mesh_screen.c:card_key": {"X": "close"},
     "src/mesh_screen.c:pressed": {"X": "details", "Y": "second"},             # Type the Code
     "src/morelist.c:more_key": {"X": "close"},
-    "src/music_screen.c:more_key": {"X": "details"},                          # closes it
-    "src/music_screen.c:page_run": {"X": "details", "Y": "second"},           # the page's own, or deny
-    "src/music_screen.c:pl_more_key": {"X": "details"},                       # closes it
-    "src/nowplaying_screen.c:keys_lock": {"X": "player"},                     # a video's
+    "src/mpage.c:bottom_menu_run": {"X": "close"},
+    "src/mpage.c:mpage_run": {"X": "details", "Y": "second"},                 # the page's own, or deny
     "src/nowplaying_screen.c:keys_more": {"X": "details"},                    # Lock Screen
     "src/nowplaying_screen.c:lockmore_key": {"X": "details"},                 # closes it
     "src/nowplaying_screen.c:mp4_now_screen_run": {"X": "details", "Y": "player"},
@@ -121,6 +119,7 @@ READS = {
     "src/tour.c:tour_part_of": {"X": "lesson", "Y": "lesson"},
     "src/tour_screen.c:sticks_frame": {"Y": "lesson"},
     "src/update_screen.c:update_screen_body": {"Y": "second"},                # Roll Back, Cancel
+    "src/video_player.c:vsubs_key": {"X": "close"},                           # what X or Up opened
 }
 
 # A press read where a button is only a name: main() is long, and a key of its

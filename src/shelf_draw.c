@@ -1551,12 +1551,14 @@ static void grid_ask_ahead(app *a, sysview *v)
  * kind's badge on All, and A opens an album (plays a film). No play time,
  * achievements, resume or heart: those are a game's. The foot is B and
  * START, as MP4 has no X Details or Y on its shelf. */
-/* What is said of album k under its name: its artist, whom the letter jump
+/* What is said of album k under its name: a show's episodes, counted; else
+ * its artist, whom the letter jump
  * goes by; a finished book says so instead; and a book or a folder of
  * videos with no author or series above it says nothing, rather than its
  * own name again. NULL for nothing. */
 static const char *album_fact(const sysview *v, int k)
 {
+	static char episodes[64];
 	const game_entry *g = k >= 0 && k < v->list.count ? sv_game(v, k) : NULL;
 	int al = g && v->album ? v->album[k] : -1;
 
@@ -1564,6 +1566,9 @@ static const char *album_fact(const sysview *v, int k)
 	if (g_mp4.albums[al].book) {
 		if (g_book_done && g_book_done[al]) return T(S_BOOKS_FINISHED);
 		if (!strcmp(g->name, g->title)) return NULL;
+	} else if (g_mp4.albums[al].show) {
+		snprintf(episodes, sizeof episodes, TN(S_MP4_N_EPISODES, g_mp4.albums[al].n), g_mp4.albums[al].n);
+		return episodes;
 	} else if (g_mp4.albums[al].kind == ML_VIDEOS && !strcmp(g->name, g->title)) {
 		return NULL;
 	}

@@ -19,6 +19,10 @@
 #include "panel.h"
 #include "topbar.h"
 #include "ui.h"
+#include "video_player.h"
+#include "video_screen.h"
+#include "vidsubs.h"
+#include "vidstate.h"
 #include "ds/flex.h"     /* the band, laid out by rules */
 #include "ds/layout.h"   /* DS_FOOT_Y */
 #include "ds/mark.h"     /* ds_bar_in */
@@ -293,8 +297,8 @@ static bool g_quit_asked;                /* MENU's Quit, for mp4_menu */
 
 void mp4_ask_quit(void) { g_quit_asked = true; }
 
-/* SHUFFLE ALL: every song on the card in a random order, from MENU on the
- * music shelf. mine, 2026-11-05: shuffle across the whole library, not one
+/* SHUFFLE ALL: every song on the card in a random order, the Library's
+ * last row. mine, 2026-11-05: shuffle across the whole library, not one
  * album at a time. Music only - a book shuffled is not how anyone listens to
  * one, and a film is not a song - Singles with the rest.
  *
@@ -303,10 +307,6 @@ void mp4_ask_quit(void) { g_quit_asked = true; }
  * shuffled too until Y moves it on. One queue of every track, so "3 / 1200"
  * counts the songs heard, and Now Playing names each song's own album and
  * artist (mp4_track_names) where an album's queue names its one. */
-static bool g_shuffle_asked;             /* MENU's Shuffle All, for mp4_menu */
-
-void mp4_ask_shuffle(void) { g_shuffle_asked = true; }
-
 bool mp4_shuffle_all(void)
 {
 	const char **paths = calloc((size_t)(g_mp4.ntracks > 0 ? g_mp4.ntracks : 1), sizeof *paths);
@@ -433,20 +433,6 @@ static bool keys_more(app *a, void (*under)(app *, void *))
 bool mp4_keys(app *a)
 {
 	return keys_more(a, NULL);
-}
-
-/* The same on a video, where X is still the lock itself: a video's details
- * comes with its own pages */
-static bool keys_lock(app *a)
-{
-	in_state *in = &a->in;
-
-	levels_keys(in, BOOST_OPEN);
-	if (in->pressed[IN_X] || g_mp4_said == MP4C_LOCK) {
-		if (lock_allowed()) { uisound_play(DS_SOUND_ACCEPT); return true; }
-		uisound_play(DS_SOUND_DENY);       /* nothing playing to lock over */
-	}
-	return false;
 }
 
 static void np_under(app *a, void *ctx);
@@ -666,6 +652,7 @@ static void live_hold(bool locked)
 	/* Under the lock nothing moves: a look's bars rest, and with no frame
 	 * of bars the daemon stops measuring (mp4c_bands_keep) */
 	npl_still(locked);
+	vplay_still();
 	g_live_sec = -1;
 	if (locked) return;
 	mp4c_video_show(false);
@@ -729,9 +716,11 @@ void mp4_locked(app *a)
  * so a screen holding one cannot carry on: MP4_REBUILT tells it to let go,
  * and the shelf finds itself again the way it does after its own MENU. */
 static int g_np_depth;                   /* Now Playing is open, under whatever is */
+/* Where the menu is open, for its rows (sys_menu_mp4_rows) */
+static sm_mp4_place g_menu_place = SMP_SHELF;
 
-/* A panel of MP4's own over one of its screens: a song's Details, a
- * playlist's, the Lock panel. MENU inside it closes it, and only it, as
+/* A panel of MP4's own over one of its screens: a video's Subtitles and
+ * Episodes, the Lock panel. MENU inside it closes it, and only it, as
  * MENU closes MP4's menu (mp4_menu): the word "every screen is closing"
  * that MENU leaves (g_menu_closing) is taken back here, and the screen under
  * the panel comes back as after B. Left standing, it made every later panel
@@ -748,12 +737,26 @@ bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_f
 	return by_menu;
 }
 
-mp4_exit mp4_menu(app *a)
+static void np_video_under(app *a, void *ctx);
+
+static bool np_video_up(void) { return g_np_depth > 0 && mp4c_video(); }
+
+sm_mp4_place mp4_menu_place(void) { return g_menu_place; }
+
+mp4_exit mp4_menu(app *a, sm_mp4_place place)
 {
 	unsigned gen = g_mp4_gen;
 	bool by_menu;
+	void (*const base_page)(app *, void *) = g_base_page;
+	void *const base_ctx = g_base_ctx;
 
+	/* A video's stands over its picture, as its Details do */
+	if (np_video_up()) { g_base_page = np_video_under; g_base_ctx = NULL; }
+	g_menu_place = place;
 	zyperos_menu_for(a, SCREEN_GAMES);
+	g_menu_place = SMP_SHELF;
+	g_base_page = base_page;
+	g_base_ctx = base_ctx;
 	/* MENU inside it closed it, and only it: MP4 is still up, and may itself
 	 * be over a menu SELECT opened it from, which has to stay open. So the
 	 * screen under it comes back as after B. */
@@ -773,17 +776,6 @@ mp4_exit mp4_menu(app *a)
 		if (mp4c_now()->state == MU_PAUSED) mp4_quit();
 		return MP4_CLOSE;
 	}
-	/* Shuffle All closed it to play: Now Playing, on whatever screen of
-	 * MP4's MENU was pressed - on Now Playing itself, it just carries on
-	 * with the new song (g_np_depth). */
-	if (g_shuffle_asked) {
-		g_shuffle_asked = false;
-		if (mp4_shuffle_all() && !g_np_depth) {
-			mp4_exit how = mp4_now_screen(a);
-
-			if (how != MP4_BACK) return how;
-		}
-	}
 	return g_mp4_gen != gen ? MP4_REBUILT : MP4_BACK;
 }
 
@@ -801,7 +793,7 @@ static void np_next_name(char *next, size_t n)
 		chapter_label(mp4c_chapter_now() + 1, next, n);
 	else if ((mp4c_is_book() || mp4c_is_videos() || mp4c_mode() != MUQ_REPEAT_ONE) &&
 	         (nt = mp4c_upcoming()))
-		ml_track_name(strrchr(nt, '/') ? strrchr(nt, '/') + 1 : nt, next, (int)n);
+		mp4c_name_of(nt, next, n);
 	(void)mn;
 }
 
@@ -868,18 +860,34 @@ static void np_next_name(char *next, size_t n)
  * every screen has, then the last (keyhints_one_row). `kind`: 0 music, 1 a book. On a video
  * Y is Repeat (MP4's MENU > Repeat: Off, One, All), its mark beside the
  * time when it is not Off. */
+/* Whether Fill and Fit differ: the picture is not the screen's shape */
+static bool np_video_fills(void);
+
 int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 {
 	int n = 0;
 
+	/* The card that names the next episode takes A and B while it is up */
+	if (video && vplay_card()) {
+		h[n].key = "A"; h[n++].label = T(S_MP4_HINT_PLAY_NEXT);
+		h[n].key = "B"; h[n++].label = T(S_KEYHINT_HIDE);
+		h[n].key = KEYHINT_LEFT_RIGHT; h[n++].label = T(S_MP4_HINT_SEEK);
+		return keyhints_one_row(h, n, ZYPEROS_SCREEN_W - 2 * DS_MARGIN, KEYHINTS_GAP_SPREAD, keyhints_width, "B");
+	}
 	h[n].key = "A";  h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
-	/* X is Details (DESIGN.md 11.92): a song's, or a book's, where the lock
-	 * is its row. A video keeps the lock on it until it has its own */
-	h[n].key = "X";  h[n++].label = T(video ? S_MP4_HINT_LOCK : S_GAMES_DETAILS);
+	/* X is Details on everything (DESIGN.md 11.92, 11.93): a song's, a
+	 * video's, or a book's, where the lock is its row */
+	h[n].key = "X";  h[n++].label = T(S_GAMES_DETAILS);
 	if (video) {
-		h[n].key = "Y"; h[n++].label = T(S_SYSMENU_MP4_REPEAT);
-		if (count > 1) { h[n].key = "L1/R1"; h[n++].label = T(S_MP4_HINT_VIDEO); }
+		/* What Y makes of the picture; nothing where it is the screen's
+		 * shape already */
+		if (np_video_fills()) { h[n].key = "Y"; h[n++].label = T(vplay_filled() ? S_MP4_FIT : S_MP4_FILL); }
+		if (count > 1) {
+			h[n].key = "L1/R1";
+			h[n++].label = T(video_is_episode(mp4c_track(mp4c_now()->index)) ? S_MP4_HINT_EPISODE
+			                                                                 : S_MP4_HINT_VIDEO);
+		}
 	} else {
 		h[n].key = "Y";     h[n++].label = kind == 1 ? T(S_MP4_HINT_SPEED)
 		                                  : T(S_MP4_HINT_MODE);
@@ -927,6 +935,9 @@ static SDL_Rect np_video_boxed(void)
 	return (SDL_Rect){ 0, NPV_Y, ZYPEROS_SCREEN_W, h < room ? h : room };
 }
 
+/* The marks in the bar's row: Repeat's, and the subtitles' */
+#define NPV_MARKS 2
+
 /* Where the player's parts go, laid out by rules from the canvas and what
  * it holds (np_player_layout): no y is typed. */
 typedef struct {
@@ -934,7 +945,7 @@ typedef struct {
 	SDL_Rect band;     /* the controls' surface, from the bar's row to the screen's foot */
 	SDL_Rect bar;      /* the bar between the two times */
 	SDL_Rect t0, t1;   /* the time played, the time left */
-	SDL_Rect mark;     /* Repeat's mark, before the time left; w 0 for none */
+	SDL_Rect mark[NPV_MARKS];  /* the marks of what is on, before the time left */
 	int keys_cy;       /* the keys' last row's middle */
 } np_player;
 
@@ -944,11 +955,11 @@ typedef struct {
 #define NPV_MARK (ui_font_line(UI_F_META) * 3 / 2)
 
 static void np_player_layout(np_player *L, const key_hint *h, int n, const char *t0, const char *t1,
-                             bool mark)
+                             int marks)
 {
 	static ds_flex F;
 	TTF_Font *fs = ui_font(UI_F_META);
-	int root, band, row, keys, bar, c0, c1 = -1, mk = -1, i;
+	int root, band, row, keys, bar, c0, c1 = -1, mk[NPV_MARKS], i;
 
 	/* The picture: the canvas's width at 16:9, under the header's band. It
 	 * stands apart: the band floats over its foot and never moves it. */
@@ -966,7 +977,7 @@ static void np_player_layout(np_player *L, const key_hint *h, int n, const char 
 	                                       .align = DS_A_CENTER });
 	c0 = ds_flex_add(&F, row, &(ds_box){ .w = ui_text_tabular_width(fs, t0), .h = NPV_BAR_ROW });
 	bar = ds_flex_add(&F, row, &(ds_box){ .h = UI_BAR_H, .grow = 1 });
-	if (mark) mk = ds_flex_add(&F, row, &(ds_box){ .w = NPV_MARK, .h = NPV_BAR_ROW });
+	for (i = 0; i < marks; i++) mk[i] = ds_flex_add(&F, row, &(ds_box){ .w = NPV_MARK, .h = NPV_BAR_ROW });
 	if (t1[0]) c1 = ds_flex_add(&F, row, &(ds_box){ .w = ui_text_tabular_width(fs, t1), .h = NPV_BAR_ROW });
 	keys = ds_flex_add(&F, band, &(ds_box){ .dir = DS_ROW, .wrap = true, .gap = KEYHINTS_GAP_SPREAD,
 	                                        .line_gap = KEYHINTS_ROW - DS_HINT_GLYPH });
@@ -979,7 +990,7 @@ static void np_player_layout(np_player *L, const key_hint *h, int n, const char 
 	L->bar = ds_flex_rect(&F, bar);
 	L->t1 = c1 >= 0 ? ds_flex_rect(&F, c1)
 	                : (SDL_Rect){ ZYPEROS_SCREEN_W - NPV_X, L->t0.y, 0, NPV_BAR_ROW };
-	L->mark = mk >= 0 ? ds_flex_rect(&F, mk) : (SDL_Rect){ 0, 0, 0, 0 };
+	for (i = 0; i < marks; i++) L->mark[i] = ds_flex_rect(&F, mk[i]);
 	L->keys_cy = ds_flex_rect(&F, keys).y + ds_flex_rect(&F, keys).h - DS_HINT_GLYPH / 2;
 }
 
@@ -1018,10 +1029,35 @@ static SDL_Rect np_video_box(const SDL_Rect *boxed, float grow, SDL_Rect *pic)
 #undef NPV_LERP
 }
 
+static bool np_video_fills(void)
+{
+	SDL_Rect full = { 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, fit = mp4v_fit(full);
+
+	return !mp4v_texture(NULL) || !SDL_RectEquals(&fit, &full);
+}
+
+/* The header over a picture that fills the screen: on a band of its own, as
+ * the controls are, down from the screen's top edge as they come */
+static unsigned filled_header(SDL_Renderer *r, const mu_now *mn, float k, float fill)
+{
+	const SDL_Rect at = { 0, -(int)lroundf((1 - k) * NPV_Y), ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H };
+	unsigned wait;
+
+	SDL_RenderSetViewport(r, &at);
+	ui_round_rect(r, &(SDL_Rect){ 0, 0, ZYPEROS_SCREEN_W, NPV_Y }, 0,
+	              ui_col(theme()->surface, (Uint8)(255 * fill * 0.92f)));
+	draw_topbar(r, theme_index(), UI_TEXT_SOFT, true);
+	wait = np_video_title(r, mn->title, mn->index);
+	SDL_RenderSetViewport(r, NULL);
+	return wait;
+}
+
 bool np_video_grows(void)
 {
 	SDL_Rect a, b, boxed = np_video_boxed();
 
+	/* Over the whole screen already */
+	if (np_video_fills() && vplay_filled()) return false;
 	np_video_box(&boxed, 0, &a);
 	np_video_box(&boxed, 1, &b);
 	return !SDL_RectEquals(&a, &b);
@@ -1091,11 +1127,12 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	ds_rgb g = theme()->ground;
 	SDL_Color soft = UI_TEXT_SOFT, bg;
 	key_hint h[KEYHINTS_MAX];
-	char t0[16], t1[24], left[16];
+	char t0[16], t1[48], left[16];
 	np_player L;
 	SDL_Rect pic, box;
 	unsigned wait = (unsigned)-1;
-	int n, mg;
+	int n, i, mark[NPV_MARKS], marks = 0;
+	const float fill = np_video_fills() ? vplay_fill() : 0;
 	Uint8 al;
 
 	k = k < 0 ? 0 : k > 1 ? 1 : k;
@@ -1109,15 +1146,26 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	if (mn->len > 0) {
 		mmss(left, sizeof left, mn->len > mn->at ? mn->len - mn->at : 0);
 		snprintf(t1, sizeof t1, "-%s", left);
+		/* As a book says its own, where it is not the file's */
+		if (fabs(mp4c_speed() - 1.0) > 0.01) snprintf(t1, sizeof t1, "%gx \xc2\xb7 -%s", mp4c_speed(), left);
 	}
-	/* Repeat's mark (MP4's MENU > Repeat), music's own, when it is not Off */
-	mg = MP4_MODES[mp4c_video_mode()].glyph;
-	np_player_layout(&L, h, n, t0, t1, mg >= 0);
+	/* Repeat's mark (MP4's MENU > Repeat), music's own, when it is not Off,
+	 * and the subtitles' when they are on */
+	if (MP4_MODES[mp4c_video_mode()].glyph >= 0) mark[marks++] = MP4_MODES[mp4c_video_mode()].glyph;
+	if (vidsubs_on() >= 0) mark[marks++] = UI_GLYPH_CAPTIONS;
+	np_player_layout(&L, h, n, t0, t1, marks);
 
 	/* The header stands over the box's band: the picture grows only once
 	 * it has gone (the run loop's order; held here too) */
 	if (al > 0) grow = 0;
 	box = np_video_box(&L.pic, grow < 0 ? 0 : grow > 1 ? 1 : grow, &pic);
+	/* From its place to the whole screen, its sides cut to that shape */
+	if (fill > 0) {
+		pic = (SDL_Rect){ (int)lroundf(pic.x * (1 - fill)), (int)lroundf(pic.y * (1 - fill)),
+		                  (int)lroundf(pic.w + (ZYPEROS_SCREEN_W - pic.w) * fill),
+		                  (int)lroundf(pic.h + (ZYPEROS_SCREEN_H - pic.h) * fill) };
+		if (tex) mp4v_cut(&pic, &src);
+	}
 	plat_video_under(tex, &src, &pic, bg);
 	ui_fit_frame();   /* the picture covers what was drawn (the host's fit check) */
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -1130,7 +1178,9 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	 * so the ground laid over it at what is gone of `k` fades all of it as
 	 * one, on every device (over the Pixel 2's clear screen too: the blend
 	 * is the same there, premultiplied), and hidden it is not drawn. */
-	if (al > 0) {
+	if (al > 0 && fill > 0) {
+		wait = filled_header(r, mn, k, fill);
+	} else if (al > 0) {
 		draw_topbar(r, theme_index(), UI_TEXT_SOFT, true);
 		wait = np_video_title(r, mn->title, mn->index);
 		if (al < 255)
@@ -1138,22 +1188,30 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 			              (SDL_Color){ bg.r, bg.g, bg.b, (Uint8)(255 - al) });
 	}
 
+	/* What is said, under everything else that is over the picture */
+	vplay_said(a, &pic, L.band.y, k);
 	if (mn->state != MU_PLAYING) {
 		int d = 120;
 
 		ds_play_disc(r, pic.x + (pic.w - d) / 2, pic.y + (pic.h - d) / 2, d, 255);
 	}
 	np_video_notice(r, &L.band, mn, al);
-	if (al == 0) return wait;
+	if (al == 0) {
+		vplay_draw(a, L.band.y, 0);
+		return wait;
+	}
 	ui_round_rect(r, &L.band, 0, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
 	soft.a = al;
 	np_video_bar(r, mn, L.bar.x, L.bar.y, L.bar.w, al);
 	ui_text_tabular(r, fs, t0, L.t0.x, ui_cap_y(fs, L.t0.y + L.t0.h / 2), -1, soft);
 	if (t1[0]) ui_text_tabular(r, fs, t1, L.t1.x + L.t1.w, ui_cap_y(fs, L.t1.y + L.t1.h / 2), 1, soft);
-	if (L.mark.w > 0)
-		ui_glyph_draw(r, (ui_glyph)mg, L.mark.x + L.mark.w / 2, L.mark.y + L.mark.h / 2, L.mark.w,
+	for (i = 0; i < marks; i++)
+		ui_glyph_draw(r, (ui_glyph)mark[i], L.mark[i].x + L.mark[i].w / 2, L.mark[i].y + L.mark[i].h / 2, L.mark[i].w,
 		              ui_col(theme()->accent_ink, al));
+	if (!vplay_card()) vplay_ways(r, L.pic.y, al, video_is_episode(mp4c_track(mn->index)));
 	keyhints_draw(r, h, n, NPV_X, ZYPEROS_SCREEN_W - NPV_X, L.keys_cy, KEYHINTS_SPREAD, true, al);
+	/* The next card over the band, or lower as the band goes */
+	vplay_draw(a, L.band.y, k);
 	return wait;
 }
 
@@ -1178,6 +1236,13 @@ static void np_under(app *a, void *ctx)
 	np_draw_now(a, mp4c_now(), next);
 }
 
+/* ...and the video, its controls up, still under its details */
+static void np_video_under(app *a, void *ctx)
+{
+	(void)ctx;
+	np_draw_video(a, mp4c_now(), 1, 0);
+}
+
 static mp4_exit mp4_now_screen_run(app *a)
 {
 	struct {
@@ -1191,6 +1256,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 	unsigned due = 0, ctl_until = 0, ctl_at = 0;
 	float ctl = 1, ctl_drawn = -1, grow = 0, grow_drawn = -1;
 	int trouble_seen = MPF_FINE;
+	vw_minute fine = { .index = -1 };
 	mp4_exit how = MP4_BACK;
 
 	mq_reset(MQ_NP);
@@ -1200,18 +1266,26 @@ static mp4_exit mp4_now_screen_run(app *a)
 	mp4_input_reset();
 	ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 	ctl_at = plat_now_ms();
+	/* An end from before this screen is not one to leave it for, but a video
+	 * that would not open may have said so while this one came up */
+	mp4c_drop_over();
+	vplay_still();
 
 	while (!want_quit && a->running) {
 		const mu_now *mn;
 		char next[128] = "";
 		unsigned now;
-		bool touched = false, video, fresh = false;
+		bool touched = false, video, fresh = false, lock = false, over;
 		int b;
 
 		mp4_screen_poll();
 		cover_answers();
 		mn = mp4c_now();
 		video = mp4c_video();
+		/* A queue of videos played to its end, or stopped there: back to
+		 * what is under this, which says what is next */
+		if (mp4c_take_over()) { vplay_ended(); break; }
+		over = video && vplay_step(plat_now_ms());
 		/* Pictures are decoded only while somebody looks at them. */
 		mp4c_video_show(video);
 		mp4_input(a);
@@ -1230,29 +1304,30 @@ static mp4_exit mp4_now_screen_run(app *a)
 		const bool music = !video && !mp4c_is_book() && !mp4c_is_videos();
 
 		if (a->in.pressed[IN_BACK] || mp4_select()) uisound_play(DS_SOUND_BACK);
-		if (a->in.pressed[IN_BACK]) break;
+		if (a->in.pressed[IN_BACK] && video && vplay_card()) vplay_card_hide();
+		else if (a->in.pressed[IN_BACK]) break;
 		if (mp4_select()) { how = g_mp4_paged ? MP4_BACK : MP4_CLOSE; break; }
 		if (a->in.pressed[IN_MENU]) {
 			mp4c_video_show(false);
-			how = mp4_menu(a);
+			how = mp4_menu(a, SMP_NOW);
 			if (how != MP4_BACK) break;
 			memset(&drawn, 0, sizeof drawn);     /* the menu drew over it */
 			continue;
 		}
 
 		/* A, and only A. X did the same thing here and pausing in the list,
-		 * which made one button mean two things a screen apart; X is the lock
-		 * now, on every MP4 screen. Eric's call, 2026-09-19; X, 2026-11-05. */
-		if (a->in.pressed[IN_ACCEPT])       { uisound_play(DS_SOUND_ACCEPT); tape_click(DS_SOUND_TAPE_KEY, video); mp4c_toggle(); }
+		 * which made one button mean two things a screen apart; X is Details
+		 * now, on every MP4 screen (2026-12-23). */
+		if (a->in.pressed[IN_ACCEPT] && video && vplay_card()) { uisound_play(DS_SOUND_ACCEPT); mp4c_next(); }
+		else if (a->in.pressed[IN_ACCEPT])  { uisound_play(DS_SOUND_ACCEPT); tape_click(DS_SOUND_TAPE_KEY, video); mp4c_toggle(); }
 		/* The mode, on music; on a book, which plays in order whatever the
-		 * mode says, its speed; on a video, Repeat: Off, One, All and round,
-		 * as MP4's MENU > Repeat turns it, kept, its mark beside the time as
-		 * the controls come up (2026-11-19: Y changes it) */
+		 * mode says, its speed; on a video, Fit and Fill (DESIGN.md 11.93),
+		 * kept; its Repeat is MENU's */
 		/* A song's favorite is a row of its details, as everything that is
 		 * done to a row is (X); Y is how it plays */
 		if (a->in.pressed[IN_Y]) {
-			uisound_play(DS_SOUND_ACCEPT);
-			if (video)                 video_cycle_repeat();
+			uisound_play(video && !np_video_fills() ? DS_SOUND_EDGE : DS_SOUND_ACCEPT);
+			if (video)                { if (np_video_fills()) vplay_fill_turn(plat_now_ms()); }
 			else if (mp4c_is_book())  book_cycle_speed();
 			else { mp4_cycle_mode(); memset(&drawn, 0, sizeof drawn); }
 		}
@@ -1267,6 +1342,22 @@ static mp4_exit mp4_now_screen_run(app *a)
 				uisound_play(DS_SOUND_MOVE);
 				np_look_set((mp4l_id)((np_look() + 1) % MP4L_COUNT));
 				memset(&drawn, 0, sizeof drawn);
+			}
+		}
+		/* L2 and R2 step the style of a look that has several, today the
+		 * Cassette's tapes: R2 the next, L2 the one before, round, kept at
+		 * once, the pill saying which (DESIGN.md 11.64; my pick in the MP4
+		 * Menu lab, 2026-12-23). One press, one style: no repeat. A look
+		 * with one style, a book and a video say no. Not with MENU held,
+		 * whose L2 is the lock. L1 and R1 have the track here. */
+		if ((a->in.pressed[IN_L2] || a->in.pressed[IN_R2]) && !a->in.held[IN_MENU]) {
+			if (music && np_look() == MP4L_CASSETTE) {
+				uisound_play(DS_SOUND_MOVE);
+				np_tape_set(mp4t_step(np_tape(), a->in.pressed[IN_R2] ? 1 : -1));
+				npl_tape_said();
+				memset(&drawn, 0, sizeof drawn);
+			} else {
+				uisound_play(DS_SOUND_DENY);
 			}
 		}
 		/* A song's pages (DESIGN.md 11.92, my picks in the Music Player lab,
@@ -1287,13 +1378,54 @@ static mp4_exit mp4_now_screen_run(app *a)
 			memset(&drawn, 0, sizeof drawn);
 			continue;
 		}
+		/* Up on a video is its subtitles (DESIGN.md 11.93), as it is a
+		 * song's words */
+		if (video && a->in.pressed[IN_UP]) {
+			uisound_play(vidsubs_n() ? DS_SOUND_MOVE : DS_SOUND_DENY);
+			mp4c_video_show(false);
+			vplay_subs(a, np_video_under);
+			if (g_mp4_gone || !a->running) { how = MP4_CLOSE; break; }
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			memset(&drawn, 0, sizeof drawn);
+			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
+		}
+		/* Down is the season's episodes, as it is what plays next on a
+		 * song; a film has none */
+		if (video && a->in.pressed[IN_DOWN] && !video_is_episode(mp4c_track(mn->index))) {
+			uisound_play(DS_SOUND_EDGE);
+		} else if (video && a->in.pressed[IN_DOWN]) {
+			uisound_play(DS_SOUND_MOVE);
+			mp4c_video_show(false);
+			vplay_episodes(a, np_video_under);
+			if (g_mp4_gone || !a->running) { how = MP4_CLOSE; break; }
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			memset(&drawn, 0, sizeof drawn);
+			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
+		}
+		/* A video's X is its Details (DESIGN.md 11.93), the picture still
+		 * under it and its sound going on, as under MENU */
+		if (video && a->in.pressed[IN_X]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			mp4c_video_show(false);
+			lock = vplay_more(a, np_video_under);
+			if (g_mp4_gone || !a->running) { how = MP4_CLOSE; break; }
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			memset(&drawn, 0, sizeof drawn);
+			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
+		}
 		if (in_repeat(&a->in, IN_L1))       { moved_sound(a, IN_L1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_prev(); }
 		if (in_repeat(&a->in, IN_R1))       { moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next(); }
 		if (in_repeat(&a->in, IN_LEFT))     { moved_sound(a, IN_LEFT); mp4c_seek_by(-seek_step(&a->in, IN_LEFT)); }
 		if (in_repeat(&a->in, IN_RIGHT))    { moved_sound(a, IN_RIGHT); mp4c_seek_by(+seek_step(&a->in, IN_RIGHT)); }
-		/* X: a song's details above; a book's details, with the lock in it; on a
-		 * video the lock itself */
-		if (music ? mp4_keys_chord(a) : video ? keys_lock(a) : keys_more(a, np_under)) {
+		/* X: a song's and a video's Details above; a book's here, with the
+		 * lock in it */
+		if (lock || (music || video ? mp4_keys_chord(a) : keys_more(a, np_under))) {
 			g_mp4_keys_panel = false;
 			mp4_locked(a);
 			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
@@ -1336,9 +1468,14 @@ static mp4_exit mp4_now_screen_run(app *a)
 				if (tr == MPF_TOO_BIG) ctl_until = now + DS_MS_HOLD_CONTROLS;
 				trouble_seen = tr;
 				ctl_drawn = -1;
+				if (tr == MPF_TOO_BIG) vidstate_judged(mp4c_path(), true);
 			}
-			/* Any key shows them and does what it does: Y too, which
-			 * turns Repeat, whose mark is in them */
+			/* Played on for a minute with its pictures kept up: not too
+			 * big here, whatever was said of one like it */
+			if (vw_minute_passed(&fine, tr == MPF_FINE && mn->state == MU_PLAYING && fabs(mp4c_speed() - 1.0) <= 0.01,
+			                     mn->index, mp4c_video_shown(), now))
+				vidstate_judged(mp4c_path(), false);
+			/* Any key shows them and does what it does */
 			for (b = 0; b < IN_COUNT; b++)
 				if (a->in.pressed[b]) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
 			want = mn->state != MU_PLAYING || (int)(ctl_until - now) > 0;
@@ -1353,7 +1490,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 				grow = !grows ? 1 : grow + dt / DS_MS_TURN < 1 ? grow + dt / DS_MS_TURN : 1;
 			}
 			ctl_at = now;
-			if (fresh || touched || ctl != ctl_drawn || grow != grow_drawn ||
+			if (fresh || touched || over || ctl != ctl_drawn || grow != grow_drawn ||
 			    drawn.at != (int)(mn->at + 0.5) ||
 			    drawn.st != mn->state || !drawn.video || (int)(now - due) >= 0) {
 				Uint32 osd;

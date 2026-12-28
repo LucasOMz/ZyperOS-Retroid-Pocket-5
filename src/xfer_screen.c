@@ -853,7 +853,7 @@ static void tidy_say(tidy_go *g)
 	*g = (tidy_go){ 0 };
 }
 
-/* The transfer page renamed a music or audiobook folder or file, by hand or
+/* The transfer page renamed a music, audiobook or video folder or file, by hand or
  * with Tidy names, which may also have renamed the files in the folder: what
  * is kept under the old names follows. An album's cover, from the .media
  * beside it; what Album Art remembers of it and a book's place, keyed by the
