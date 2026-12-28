@@ -594,6 +594,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	else                      resume_clear();
 	/* And PICO-8 quiet from its first sound while MP4 plays; never another */
 	port_quiet_hand(port_keeps_mp4(core));
+	port_back_screen(a, true);
 	anim_launch(a);
 	/* A share goes on into the port where portkeys is there to hold it and to
 	 * show that the screen is shared; else the loading page says that it
@@ -792,6 +793,7 @@ bool launch_app(app *a, const char *id, const char *display)
 	port_quiet_hand(false);
 	/* A share goes on into the app, as into a port; portkeys hides the app
 	 * from it (port_seen) */
+	port_back_screen(a, shelf != NULL);
 	if (shelf) anim_launch(a);
 	screenshare_leave(SCREENSHARE_WAY_PORT);
 	if (shelf) {

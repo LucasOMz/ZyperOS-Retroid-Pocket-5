@@ -215,7 +215,9 @@ ports load from the system, and a board adds its GPU's in its own
 PortMaster's ports asks for is in `board/zyperos/ports-asked.txt`, with what
 is done about it; the release holds each image to both. In `device.sh`,
 `HAS_PORT_STILL` holds the loading screen until a port draws (plastron's
-`splash --still`, which the Brick's framebuffer splash lacks), and
+`splash --still`, which the Brick's framebuffer splash lacks) and has
+launch.sh write the picture for each moment between two programs into the
+kernel's own frame buffer, which a DRM panel shows then (`src/kernelfb.h`), and
 `HAS_PORT_TURN` turns a port onto a panel mounted turned (SDL's kmsdrm
 rotation, `board/zyperos/patches/sdl2/`). A chip that runs 32-bit programs
 can carry the armhf libraries PortMaster's 32-bit ports need, as the

@@ -3522,6 +3522,16 @@ and not at all while anything else is (splash/src/portout.h), so a port's or
 PortMaster's own window is never drawn over. A splash older than 1.0.6 shows
 the screen without it.
 
+**Between two programs** no home flashes past: from the launcher's end until
+the port draws the panel has this screen, and from the port's end until the
+launcher draws, the shelf it comes back on, with no menu, volume bar or pop-up
+over it; the same around an app and its folder picker. A power-off over either
+goes to black. On a handheld whose display is DRM the panel shows the kernel's
+own frame buffer in those moments, so the picture is written there before each
+of them (src/kernelfb.h; `fb_put` in sd/zyperos/launch.sh), and nothing has to
+hold the display for it. `make check-kernelfb` and `make check-app-run` hold
+the order.
+
 A name too wide for its box breaks balanced, not greedy: one line when it
 fits, else the fewest lines that fit and, of those, the break whose widest
 line is narrowest (src/linebreak.c). A sentence set left in a list's place
