@@ -29,6 +29,7 @@ import os
 import re
 import shutil
 import socket
+import sqlite3
 import json
 import subprocess
 import sys
@@ -121,10 +122,18 @@ def until(get, ok):
     return got
 
 
-def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS):
+def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS, dev=False):
     print(f'{name}:')
     card = tmp / f'card-{name}'
     desk.make_card(card, 'pixel2', False)
+    if dev:
+        # Developer Mode keeps the link through Charge Only, so File Transfer
+        # finds it up; every other plug has let it go
+        db = sqlite3.connect(card / 'userdata/zyperos.db')
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
+            db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('devmode','1')")
+        db.close()
     root = tmp / f'cable-{name}'
     cable(root, bound, state, carrier, answers)
     sock = Path(tempfile.gettempdir()) / f'zyperos-xferopen-{os.getpid()}-{name}.sock'
@@ -152,7 +161,10 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS)
         # The computer on the cable is told of once the shelf is up, and the
         # USB Cable tile's list has File Transfer, the cursor on it
         w = dw.Walk(sock, p, logf)
-        check(w.up() and dw.cable_told(w), f'{name}: the computer on the cable is told of')
+        if dev:      # there as the launcher starts: no plug, and not told of
+            check(w.up(), f'{name}: the home, the link kept for Developer Mode')
+        else:
+            check(w.up() and dw.cable_told(w), f'{name}: the computer on the cable is told of')
         check(w.step('select', dw.SHEET) and dw.sheet_tiles(w, dw.CABLE) is not None and
               w.step('a', dw.CABLE, 'Web Portal'), f'{name}: the USB Cable tile, its list on Web Portal')
         mark = len(logf.read_text(errors='replace'))
@@ -277,8 +289,8 @@ def main():
     try:
         run(desk, tmp, 'off', False, 'not attached', False, False, 'bind')
         run(desk, tmp, 'power', False, 'not attached', False, False, 'power', delay=8000)
-        run(desk, tmp, 'configured', True, 'configured', True, True, 'still')
-        run(desk, tmp, 'dropped', True, 'configured', True, False, 'fresh')
+        run(desk, tmp, 'configured', True, 'configured', True, True, 'still', dev=True)
+        run(desk, tmp, 'dropped', True, 'configured', True, False, 'fresh', dev=True)
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)

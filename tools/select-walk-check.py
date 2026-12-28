@@ -353,7 +353,12 @@ class Checks:
             w = r.w
             if not check(w.up() and dw.cable_told(w), 'a computer is on the cable'):
                 return
-            if not check(dw.cable_choose(w) and r.said("xfer: the page's first frame"), 'its page is up'):
+            # From MENU's row: SELECT opens nothing on a page the sheet opened.
+            # No usbdrive in this image, so the row asks nothing
+            ok = (w.leaves('menu') and w.tab('Connections') and
+                  w.to('down', 'USB File Transfer', 'Connections', most=16))
+            w.press('a')
+            if not check(ok and r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
             m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))

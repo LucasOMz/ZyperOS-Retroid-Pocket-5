@@ -35,11 +35,11 @@ bgm_set_on
 bgm_set_track
 bgm_set_volume
 bgm_volume_parse
-boot_theme_begin one flag: this process is the launcher
-btjob_main Bluetooth's slow work, a process of its own
 boardtest_early only when a test was cut short: its question comes up on the home, before the player goes on
 boardtest_early_due one look for the file such a test leaves, as testbuild_offer_due
+boot_theme_begin one flag: this process is the launcher
 btest_running only when boardtest_early is due
+btjob_main Bluetooth's slow work, a process of its own
 canvas_init
 capjoin_behind
 captive_wifi_qr
@@ -410,11 +410,11 @@ up_news_watch
 update_games
 update_systems
 usb_auto_load
+usb_computer_look
 usb_offer_show
 usb_questions
 usblink_dev_image
 usblink_developer
-usblink_charge
 usblink_port_start
 usblink_release_dev
 usblink_sync
