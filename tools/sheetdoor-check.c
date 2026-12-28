@@ -64,7 +64,9 @@ bool mp4_open(app *a, const menu_style *over, void *ctx)
 }
 static int mp4_offs;
 void mp4_power(app *a) { mp4_offs++; mp4_gone = true; }
-void power_off(app *a) { offs++; }
+/* The menu's rule where the page has none (src/menu_runner.c), the handheld
+ * off at home: check-port-menu has the port's menu */
+void panel_power(app *a) { offs++; }
 static SDL_Surface *shown;           /* the frame that went up since it was asked for */
 static bool frame_asked, frame_there, frame_secret, tex_no;
 static int shelves, copies, marks, frees, drops;

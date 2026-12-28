@@ -164,6 +164,21 @@ def lock_walk(dw, start, card, tmp, flags):
     settings(card, {'autooff': '120'})
 
 
+def power_tile(dw, w):
+    """Power Off on Quick Settings, which is up: asked, and answered yes"""
+    dw.sheet_tiles(w, 'Power Off')
+    if w.state().get('focus') != 'Power Off':
+        return None
+    w.press('a')
+    if not dw.until(lambda: w.state().get('focus') == 'Cancel'):
+        return None
+    w.press('right')
+    dw.until(lambda: w.state().get('focus') != 'Cancel', 2)
+    if w.state().get('focus') == 'Cancel':
+        w.press('left')
+    return w.ends('a')
+
+
 def sheet_walk(dw, start, card, flags):
     """Quick Settings over a port (src/sheetdoor.h): SELECT in the menu opens
     it, SELECT closes it; no Auto Off and no song there; Lock Screen is the
@@ -199,14 +214,8 @@ def sheet_walk(dw, start, card, flags):
         ok = False
     check(ok and w.up('Game', 'Continue'), 'opened: the menu again, and the port stopped still')
     check(w.step('select', dw.SHEET) and tile('Power Off'), 'Power Off')
-    w.press('a')
-    check(dw.until(lambda: w.state().get('focus') == 'Cancel'), 'A asks first, on Cancel')
-    w.press('right')
-    dw.until(lambda: w.state().get('focus') != 'Cancel', 2)
-    if w.state().get('focus') == 'Cancel':
-        w.press('left')
-    rc = w.ends('a')
-    check(rc == POWER, f'yes: the program ended and the handheld off ({rc})')
+    rc = power_tile(dw, w)
+    check(rc == POWER, f'A asks first, on Cancel; yes: the program ended and the handheld off ({rc})')
     (flags / 'zyperos-port-still.raw').unlink()
 
 
@@ -242,6 +251,17 @@ def net_walk(dw, start, env, card, device):
                 check(w.step('b', 'Game', 'Turn On Wi-Fi'), 'B, no network joined: back on the row')
             rc = w.ends('b')
             check(rc == CONTINUE, f'B is Continue ({rc})')
+        # Off from Quick Settings over Wi-Fi's list: the menu's way out, as
+        # POWER on that list is, so that the program is ended and can save
+        env['ZYPEROS_DESK_NET'] = 'off'
+        (app / 'allowed').write_text('internet\n')
+        for how in ('Power Off', 'POWER'):
+            w = start('net', args)
+            there = w.up('Game', 'Continue') and w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi') and \
+                w.step('select', dw.SHEET)
+            check(there, 'SELECT over Wi-Fi\'s list: Quick Settings')
+            rc = (power_tile(dw, w) if how == 'Power Off' else w.ends('power')) if there else None
+            check(rc == POWER, f'{how} there: the menu\'s way off (12), the program ended by launch.sh ({rc})')
     finally:
         del env['ZYPEROS_DESK_NET']
         (app / 'allowed').unlink(missing_ok=True)

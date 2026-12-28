@@ -599,8 +599,13 @@ static void mp4_backdrop(app *a, float k)
  * else it does is up to whatever MP4 is open over. */
 void mp4_power(app *a)
 {
-	if (g_mp4_over && g_mp4_over->on_power) {
-		if (g_mp4_over->on_power(a, g_mp4_over_ctx) == MENU_DONE)
+	const menu_style *over = g_mp4_over;
+	void *ctx = g_mp4_over_ctx;
+
+	/* A page of the menu's over a port has no rule of its own: the menu's */
+	if (!over || !over->on_power) over = panel_over(&ctx);
+	if (over && over->on_power) {
+		if (over->on_power(a, ctx) == MENU_DONE)
 			g_mp4_gone = true;
 		return;
 	}

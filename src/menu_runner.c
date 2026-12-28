@@ -100,9 +100,7 @@ const menu_style *panel_over(void **ctx)
 	return g_message_over;
 }
 
-/* POWER, or Auto Off, where the screen has no rule of its own: the menu's it
- * was opened from, or the handheld off */
-static void panel_power(app *a)
+void panel_power(app *a)
 {
 	void *ctx = NULL;
 	const menu_style *over = panel_over(&ctx);

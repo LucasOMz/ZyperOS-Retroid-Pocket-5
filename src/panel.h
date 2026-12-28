@@ -330,6 +330,9 @@ void wait_panel(app *a, const char *heading, const char *msg);
  * ask it, so that a screen of MENU's, Wi-Fi's list with its keyboard and
  * its questions, opens over the stopped program as it does over the shelf. */
 const menu_style *panel_over(void **ctx);
+/* POWER, or Auto Off, where the screen has no rule of its own: the menu's it
+ * was opened from, or the handheld off */
+void panel_power(app *a);
 /* Wi-Fi on and a network joined, for whoever needs one now: the saved one
  * where Wi-Fi is off and one is saved, else MENU > Wi-Fi's list to pick one.
  * Whether there is one then is the caller's to ask. */

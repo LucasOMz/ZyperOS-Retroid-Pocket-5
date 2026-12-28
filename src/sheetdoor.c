@@ -61,7 +61,7 @@ void sheet_power(app *a)
 	g_sheet.gone = true;
 	if (g_sheet.over && g_sheet.over->on_power) g_sheet.over->on_power(a, g_sheet.ctx);
 	else if (mp4_up()) mp4_power(a);
-	else power_off(a);
+	else panel_power(a);
 }
 
 void sheet_mp4(void)

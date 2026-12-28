@@ -21,7 +21,7 @@ CHECKS += check-port-menu
 #| as it locks and when a press lights it again, the pop-up over it, and with no frame kept the
 #| theme's ground; Quick Settings over a port: SELECT opens and closes it, its tiles what works there
 #| (no song, no Auto Off, no network), Lock Screen the port's lock with the menu back once opened, and
-#| Power Off, asked first, POWER (12); every wait a wait for an event (tools/deskwalk.py, desk's `state` saying the
+#| Power Off, asked first, POWER (12), over Wi-Fi's own list too, and POWER with the sheet over it; every wait a wait for an event (tools/deskwalk.py, desk's `state` saying the
 #| backlight); and over a port with save states, a stand-in for the helper on its
 #| socket: Save, Load and Undo Load, each reason said and the menu kept, a save's slot and picture,
 #| no load before the undo state is kept, and Quit saving Auto for the next start
