@@ -65,7 +65,8 @@
  * phone the page is the phone's: Y takes the other of the two Wi-Fi ways
  * where both are there (a network that keeps phones apart needs the
  * handheld's own), and the page opens on the way last started on that
- * network; it says how a friend joins and who is playing. B closes the page,
+ * network; it says how a friend joins and who is playing. A join
+ * closes both panels and resumes the game. B closes just the page,
  * and Continue goes back to the game with it as chosen; a notice over the
  * game says when a friend joins or leaves. The phone wins: Same Buttons
  * cannot be taken while the phone's Player 2 is on, and starting the phone
@@ -460,6 +461,10 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 				cur = (int)list[at];
 			}
 		}
+		/* Only a join on this page closes both panels. SELECT may have
+		 * opened a different screen that also ticks Player 2. */
+		const unsigned joins = p2_joins();
+
 		/* A takes the choice under the cursor */
 		if (!done && a->in.pressed[IN_ACCEPT]) {
 			if (cur == P2_CHOICE_PHONE) {
@@ -526,9 +531,17 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);
 		}
+		if (!done && p2_joins() != joins) {
+			g_menu_closing = true;
+			break;
+		}
 		if (!panel_frame(a, lv, &k)) continue;
 		/* Player 2's tick (p2_tick) is in it, as in every screen's loop */
 		tick_theme(a);
+		if (!done && p2_joins() != joins) {
+			g_menu_closing = true;
+			break;
+		}
 		paused_backdrop(a, bg, k);
 		{
 			p2_view v;

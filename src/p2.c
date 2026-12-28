@@ -216,6 +216,7 @@ static bool g_same;
 static bool g_usb;
 static int  g_usb_in = -1;
 static unsigned g_usb_at;
+static unsigned g_joins;
 #define USB_LOOK_MS 500
 
 static struct {
@@ -283,6 +284,7 @@ static void guests_now(unsigned bits, unsigned now_ms)
 			g.gone_at[k] = 0;
 			if (!(g.guests & b)) {
 				g.guests |= b;
+				if (k == 0) g_joins++;
 				if (g_ops->notice) g_ops->notice(P2_JOINED, (int)k + 2);
 			}
 		} else if (g.guests & b) {
@@ -694,6 +696,7 @@ bool     p2_starting(void)  { return g.starting; }
 bool     p2_joining(void)   { return g.joining; }
 const char *p2_pin(void)    { return g_pin; }
 unsigned p2_guests(void)    { return g.guests; }
+unsigned p2_joins(void)     { return g_joins; }
 int      p2_players(void)   { return g.players; }
 
 const char *p2_join_url(void)
@@ -795,10 +798,12 @@ bool p2_same_on(void)     { return g_same; }
 
 bool p2_usb_set(bool on)
 {
+	const bool was = g_usb;
 	const bool ok = port1_set("USB2", "the usb pad", &g_usb, &g_same, on);
 
 	/* What is plugged in as it starts is not news; a change after it is */
 	g_usb_in = g_usb && g_ops && g_ops->usb_pad ? g_ops->usb_pad() > 0 : -1;
+	if (ok && on && !was && g_usb_in > 0) g_joins++;
 	return ok;
 }
 
@@ -820,7 +825,10 @@ static void usb_tick(unsigned now_ms)
 	if (!g_usb || !g_ops->usb_pad || now_ms - g_usb_at < USB_LOOK_MS) return;
 	g_usb_at = now_ms;
 	in = g_ops->usb_pad() > 0;
-	if (g_usb_in >= 0 && in != g_usb_in) g_ops->notice(in ? P2_JOINED : P2_LEFT, 2);
+	if (g_usb_in >= 0 && in != g_usb_in) {
+		if (in) g_joins++;
+		g_ops->notice(in ? P2_JOINED : P2_LEFT, 2);
+	}
 	g_usb_in = in;
 }
 

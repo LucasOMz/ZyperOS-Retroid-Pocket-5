@@ -2202,6 +2202,18 @@ const menu_choice *gm_choices(app *a, const gm_ui *u)
 	return g_gm_choice;
 }
 
+/* B can leave the phone waiting on the Player 2 row. Only a join while
+ * that row has focus goes back to the game, never one in another screen. */
+static void gm_player2_take(app *a, void *ctx, int sel)
+{
+	gm_ctx *c = ctx;
+	gm_ui u;
+
+	if (c->p2_joins == p2_joins() || c->tabs.at != GT_GAME || a->in.pressed[IN_X]) return;
+	gm_gather(a, &u);
+	if (sel == gm_row_at(&u, GT_GAME, GM_PLAYER2)) g_menu_closing = true;
+}
+
 static int gm_menu_build(void *ctx, menu_row *rows, int max,
                          const char **heading)
 {
@@ -2209,6 +2221,7 @@ static int gm_menu_build(void *ctx, menu_row *rows, int max,
 	gm_ui u;
 	int n;
 
+	c->p2_joins = p2_joins();
 	gm_gather(c->a, &u);
 	/* The menu names its tab in the heading's place (menu_draw draws the
 	 * tab row there, which MENU's does the same), a program's as a game's */
@@ -2709,7 +2722,13 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 	 * 2026-12-10), deny while a friend's phone has player 2; A opens its
 	 * page, the choice of who plays player 2 */
 	if (sel == GM_PLAYER2 && (key == IN_LEFT || key == IN_RIGHT)) {
+		const unsigned joins = p2_joins();
+
 		player2_row_step();
+		if (p2_joins() != joins) {
+			c->resume = true;
+			return MENU_DONE;
+		}
 		return MENU_STAY;
 	}
 	/* Its strength, on left and right alone */
@@ -3077,6 +3096,7 @@ void game_menu(app *a)
 		int n, k;
 
 		c.st.tabs = &c.tabs;
+		c.st.take = gm_player2_take;
 		c.st.sel_out = &c.seen;
 		/* The handheld beside the Controls tab's rows, and as it leaves */
 		c.st.side = ctlscr_side;
