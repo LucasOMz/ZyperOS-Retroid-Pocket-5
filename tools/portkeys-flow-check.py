@@ -29,6 +29,7 @@ wait = source.index('static int menu_waiting(bool lock)\n{')
 wait_end = source.index("/* A process's state letter", wait)
 # And an app's pause before the stop, whole: app_pause and its switch, to the
 # comment over menu_spawn
+ended = source.index('/* For rec_tick: a menu was up')
 app = source.index('#define APP_PAUSE_MS PK_PAUSE_MS\nstatic bool app_mode;')
 app_end = source.index('/* The launcher started for the menu,', app)
 # And the degrees "Getting hot" is said at over a port, whole: heat_trip_c
@@ -70,7 +71,8 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     (Path(tmp) / 'portkeys-menu-fb.inc').write_text(
         f'#line {source[:fb].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[fb:fb_end])
     (Path(tmp) / 'portkeys-app-pause.inc').write_text(
-        f'#line {source[:app].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[app:app_end])
+        f'#line {source[:app].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[app:app_end]
+        + f'#line {source[:ended].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[ended:wait])
     (Path(tmp) / 'portkeys-menu-waiting.inc').write_text(
         f'#line {source[:wait].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[wait:wait_end])
     (Path(tmp) / 'portkeys-heat.inc').write_text(

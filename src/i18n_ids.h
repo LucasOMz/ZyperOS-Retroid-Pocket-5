@@ -2017,6 +2017,7 @@ typedef enum {
 	S_PUTDOWN_CHARGER_DARK_NOTE,
 	/* res/strings/quick.txt */
 	S_QUICK_MP4,
+	S_QUICK_RECORD,
 	S_QUICK_BRIGHTNESS,
 	S_QUICK_VOLUME,
 	S_QUICK_DATE,

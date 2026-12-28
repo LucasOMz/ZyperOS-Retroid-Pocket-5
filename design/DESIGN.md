@@ -9430,7 +9430,8 @@ for the program, the images' parts), `check-menus` (the row), and
   2026-11-07)*: a narrow place gets a short form of its own that still says
   the thing, in every language (*Transferir USB* on the empty home's card
   and in MENU). A UI string that slides in a marquee is cut too, only
-  slowly: a marquee is for names, which are data.
+  slowly: a marquee is for names, which are data (and for the one line of a
+  Quick Settings tile that says two things, 11.99).
 - A menu row is sized with a row's height of air between its label and its
   value, and may close it to half before anything is cut: the Pixel 2's
   fonts measure a little wider than the host's ("auto (alto-falante)", 3
@@ -11892,7 +11893,7 @@ MENU+SELECT pauses it the same way for Quick Settings (`menuquick=1`,
 `PAUSED for=quick`), which comes down over the paused frame, and the game goes
 on as the sheet closes; SELECT in the in-game menu opens the same sheet over
 the menu, which is still there after it (src/sheetdoor.h). A recording begun
-from the sheet, once Record Screen has its tile there, begins with the game's first frame after the pause (SETREC
+by the sheet's Record Screen begins with the game's first frame after the pause (SETREC
 `begin=1`), so nothing of the pause is in it, and the in-game menu closes for
 it. RUN offers `menuquick` only while the sheet has its door over a game. A
 Diatom or a launcher from before sends or reads none of it, and MENU's
@@ -17448,7 +17449,7 @@ B, SELECT or MENU take it up again, back to what was there. MP4 opened from
 it is over the same screen: B out of MP4 is that screen, not the sheet. In MP4
 it opens over MP4's own screens, its menu too; its song there is Now Playing,
 never a second MP4, POWER is MP4's, and a recording of the game under them,
-once Record Screen has its tile, closes MP4 and begins as the game goes on. The
+Record Screen's, closes MP4 and begins as the game goes on. The
 screens where SELECT waits are 11.4's table. MP4 is one press further than
 when SELECT was its own key, and the cursor begins on it for that.
 
@@ -17489,7 +17490,7 @@ size: the key at the right of its slot for on and at the left for off, so it
 reads without its color. The key stands a cell above and below the slot, and the
 tile shows there. It has its final colors in four drawings (`switch-*`), and a
 press changes it at once. Rumble says it with its meter. What has no off
-(Appearance, Auto Off, File Transfer, Share Screen, USB Cable, Lock Screen, Power Off) keeps
+(Appearance, Auto Off, File Transfer, Share Games, Share Screen, USB Cable, Lock Screen, Power Off) keeps
 its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
 turn cream and its outline stays.
 
@@ -17527,10 +17528,15 @@ their two ends: the keys are on the thing they move. A turn slides both
 pages in **move**. With one page there are no dots.
 
 **No page has a hole** (src/quick_layout.c), and this wins over a tile's
-size: a row with fewer tiles than its columns shares the page's width; the
-tiles are **quick-tile-tall** only where every page has room for it; and
-Appearance and Auto Off come onto a page only to fill its last row. The same
-rule on all four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
+size: a row with fewer tiles than its columns shares the page's width, and
+the tiles are **quick-tile-tall** only where every page has room for it. The
+pages are as few as hold the tiles, and all begin at one height, the tallest
+in the middle of the room, so nothing jumps as a page turns.
+
+**No tile is left out.** Every tile that this handheld can use now has its
+place, always in the same order: a part put in or taken out moves the tiles
+after it, and its row's tiles share the width again. The same rules on all
+four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
 912).
 
 **No word is cut** (the same file). A small tile has its name on one line
@@ -17539,8 +17545,18 @@ does not fit so (Auto Off in Portuguese, Never in Vietnamese) takes a wide
 place at its page's end: the name beside the mark, on two lines where one
 is too short, the state's word under it. A place is made for the longest
 word the tile's state can say, so a tile does not move when its state
-changes. A network's or a headset's name is no word: it is cut to its room,
-as a game's name is. No text is under **meta**.
+changes. No text is under **meta**.
+
+**A long line slides** *(my wish, 2026-12-28)*. A name (a network's, a
+headset's, a TV's, a song's and its artist's) is no word and may be longer than
+its tile, and so may a line that says two things at once (Player 2's "Phone ·
+Connected"). With the cursor on the tile it slides as every long name does:
+still for **slide-hold**, on at 70 units a second, still for **slide-end**, and
+back, its ends faded (`ui_text_marquee`). On every other tile it is cut with
+its ellipsis. It begins again each time the cursor comes to the tile, and when
+the words change. A line of two things has a wide place, so it slides only
+where that is still too narrow. The other words of a state and a tile's name
+have a place that holds them, and never slide.
 
 **What has a tile.** Only what works now on this handheld: no tile for a part
 that is not there (no Wi-Fi tile until the adapter is in, no Rumble without
@@ -17556,7 +17572,33 @@ SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
 
-**Share Screen** stands after File Transfer: both are for another screen. Its
+**Record Screen** makes what MENU+L1 held makes (11.61), and is there where
+that does. Its line is Off, or how long the one that runs has run; the time
+stands still over a paused game whose own recording rests with it. **A**
+starts one once the sheet has gone, so the sheet is not in the video: at once
+at home, and with the first frame of the game or the port over one, whose menu
+closes for it. **A** while one runs ends it, and the sheet stays. Private
+screens are hidden in it as in every recording.
+
+**Private Network** (11.98) is there once this handheld is signed in, at home
+alone, since it rests in a game. **A** turns it on and off, still signed in;
+its line is Off, Connecting..., Connected, Needs Wi-Fi or Not connected, and the
+long reason is the page's. Where the sign-in has ended there is no switch,
+and A opens the page, which signs in again. **X** is that page.
+
+**Player 2** stands last, only over a paused game whose menu has that row, with
+the row's own line, "Phone · Connected" among them. **A** opens the row's page
+over the game: B there is the sheet again, and X is Quit, as from the menu.
+
+**Share Games** (11.101) stands after File Transfer: both move files. It is
+there where its page can do something: with a radio or a network, and with no
+Wi-Fi on a handheld whose USB-C port two handhelds' cable works on. Its line
+is Sending, Receiving or Waiting while games move, and nothing else. **A** is
+its row in MENU, after the sheet has gone: the page of Send and Receive, or
+the games that move. Send is the shelf, to pick games on, so a menu, a page or
+MP4 that the sheet was over closes for it. Not over a game or a port.
+
+**Share Screen** stands after Share Games. Its
 line is its row's in MENU (Off, On, Needs Wi-Fi, "2 watching", a TV's name,
 which is private). **A** opens the row's own page over the sheet at rest, at
 home and over a paused game, to start a share or to stop the one that runs; X
@@ -17595,7 +17637,8 @@ screen shows its card and not the name.
 **Speed.** What stands still is made before the frame it is first in (the
 sheet's ground with its top line, each page, the tile under the cursor, the
 levels' steps) and a frame is copies of those, the cursor's fill, a busy
-mark's step and the dots; a frame comes only when the picture changed.
+mark's step, a sliding line and the dots; a frame comes only when the picture
+changed. A line that rests at either end of its slide draws none.
 Once SELECT is the sheet's door, the still home makes the first frame's
 pictures ahead.
 
@@ -17603,7 +17646,9 @@ pictures ahead.
 short and long names and words (no hole, no cut name or word, no tile off
 its page, the cursor reaches every tile); then the launcher lays the real
 tiles out in each of the ten languages on every handheld
-(`--quick-fit`), and no name and no state's word is cut.
+(`--quick-fit`), and no name and no state's word is cut. `check-quick-slide`: a
+long line slides under the cursor and nowhere else, and no frame is drawn while
+nothing slides.
 
 ### 11.100 Save states of a port
 

@@ -1,6 +1,6 @@
 CHECKS += check-quick
 #| Quick Settings' layout (src/quick_layout.h), as numbers: for every set of parts a handheld can
-#| have, with a song to play and with none, on the four canvases, with short names, one long name
+#| have, with a song to play and with none, on the seven canvases, with short names, one long name
 #| and each pair of long ones, and with every state's word too long to stand beside a small tile's
 #| mark, no row has a hole, no name and no word is cut, nothing leaves the page and the song and
 #| the levels stand on the first page; each of these rules is first shown red on a plan broken by

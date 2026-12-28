@@ -9,19 +9,25 @@
  * A page is, from the top: a row of wide tiles (the song is the first of
  * the first page), the level pills, each a row of the whole width, and the
  * small tiles in a grid. What a tile is, is its place in the order, not a
- * property of the tile: the first of a page are its wide ones. Three rules
+ * property of the tile: the first of a page are its wide ones. Four rules
  * hold for every page, on every canvas:
  *
  * - No hole: the tiles of a row fill it from margin to margin. A row with
- *   fewer tiles than its columns shares the width among those it has; the
- *   pages are chosen so that as few rows as can be are such rows, and a
- *   page that has room for one more row takes it from the next page.
+ *   fewer tiles than its columns shares the width among those it has. The
+ *   pages are as few as hold the tiles, split so that as few rows as can be
+ *   are such rows, and a page that has room for one more row takes it from
+ *   the next page.
+ * - No tile left out: every tile that is given has its place, in the order
+ *   it was given. A part put in or taken out moves the tiles after it and
+ *   makes a row's tiles wider or narrower; it takes no other tile away.
  * - No cut word: a small tile's name is one line at QUICK_TEXT, and a
  *   value's word stands beside its mark. A tile whose name or whose longest
  *   word does not fit so takes a wide place at the page's end: there the
  *   name stands beside the mark, on two lines if one is too short, with
  *   the state's word under it; and where even that is too narrow it is
- *   drawn as the small tile is, on the place's whole width. Nothing a
+ *   drawn as the small tile is, on the place's whole width. A name (a
+ *   network, a song) and a line of two things have no such place: they
+ *   slide while the cursor is on their tile (src/quick_draw.c). Nothing a
  *   player reads is under QUICK_TEXT.
  * - Nothing appears for a part the handheld lacks: the caller gives only
  *   the tiles that exist now, and the others close up. */
@@ -45,13 +51,13 @@ typedef enum {
 	QUICK_RECORD,        /* Record Screen */
 	QUICK_NETWORK,       /* Private Network */
 	QUICK_TRANSFER,      /* Wi-Fi File Transfer; File Transfer by cable alone */
-	QUICK_SHARE_SCREEN,  /* beside it: both are for another screen */
+	QUICK_SHARE_GAMES,   /* beside it: games to another handheld */
+	QUICK_SHARE_SCREEN,
 	QUICK_LOCK,          /* Lock Screen */
 	QUICK_POWER,         /* Power Off */
 	QUICK_APPEARANCE,
 	QUICK_AUTO_OFF,
 	QUICK_SSH,           /* with Developer Mode */
-	QUICK_SHARE_GAMES,
 	QUICK_COLORS,        /* Screen Colors */
 	QUICK_SAVER,         /* Screensaver */
 	QUICK_PLAYER2,       /* over a game */
@@ -95,7 +101,6 @@ typedef struct {
 	bool level;        /* a pill */
 	bool song;         /* the song */
 	bool gauge;        /* a switch or a meter stands at its top right, where a small tile has its value's word */
-	bool filler;       /* comes only where it adds no page and leaves no hole */
 	int name_w;        /* its name on one line at QUICK_TEXT, in units */
 	int two_w;         /* its name on two lines, the longer of them; name_w for one word */
 	int say_w;         /* the longest word its state's line can be; 0 with none */
@@ -118,11 +123,14 @@ typedef struct {
 } quick_plan;
 
 /* Place `n` tiles, in their order, on a canvas of `canvas_w` x `canvas_h`
- * units; a filler is left out where it would add a page or leave a row
- * uneven, so out->n can be less than `n`. False if it cannot be done within
+ * units: every one of them, so out->n is `n`. False if it cannot be done within
  * the rules (a tile that fits no page, a name too long for any place: the
  * check's red row); the plan is then the nearest there is. */
 bool quick_layout(int canvas_w, int canvas_h, const quick_item *items, int n, quick_plan *out);
+
+/* The room a state's line has at the least in a wide place, on a canvas
+ * `canvas_w` wide */
+int quick_wide_say(int canvas_w);
 
 /* The cursor's next tile from `from` (an index of plan->at) on a d-pad step
  * (dx, dy of -1, 0, 1), within its page; -1 at an edge (left and right at

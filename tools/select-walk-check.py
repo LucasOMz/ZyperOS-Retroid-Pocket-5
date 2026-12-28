@@ -37,6 +37,14 @@ tile; with music and no games the empty home's sheet has it, and MP4 opens.
 And Share Screen's tile, on the home and over a paused game: A opens its page
 over the sheet, X does nothing there, and B is the sheet again.
 
+And Share Games' tile: A opens its page as MENU's row does, B there is the
+home, and Send is the shelf to pick on, whatever the sheet was over: MENU and
+MP4 close for it, and MP4 opened after it stays. So do the pages with a loop of
+their own: System Update, Splore's page, PortMaster's, a game's Achievements
+and one of them, and Add Your Games' page, from its MENU too (a board test's
+answers are check-board-test-walk's). Over a paused game there is no such
+tile.
+
 Cover and Video is the exception: SELECT there stays on the page (its search
 would stop). Sync's pairing pages need a second handheld, and are held by
 check-buttonrule. Every wait is for an event (tools/deskwalk.py).
@@ -66,6 +74,10 @@ import scratch  # noqa: E402
 
 LIBRARY = 'MP4 / Library'
 ARRIVALS = 40       # 150 ms apart (DL_FAKE_MS): 6 s, so the run is still on when SELECT is pressed
+CHEEVOS = '''#! zyperos-cheevos 2\tgame=1\tconsole=12\ttitle=A set
+#:\t1\t5\tFirst\tThe first one.\tb1
+1\t0xH0000=1
+'''
 fails = []
 
 
@@ -155,6 +167,14 @@ def helper(card):
     p = card / 'ZyperOS/zystream'
     p.write_text('#!/bin/sh\nexit 1\n')
     p.chmod(0o755)
+
+
+def recorder(card):
+    """The two programs that record, for the row's sake: neither runs here"""
+    for name in ('zycap', 'zyrec'):
+        p = card / 'ZyperOS' / name
+        p.write_text('#!/bin/sh\nexit 1\n')
+        p.chmod(0o755)
 
 
 def find(w, name):
@@ -349,6 +369,156 @@ class Checks:
         with Run(self, 'share', card=card) as r:
             if check(r.w.up('systems') and r.w.step('select', dw.SHEET), 'SELECT opens the sheet'):
                 self.sharepage(r.w, 'the home')
+
+    def sharegames(self):
+        print("Share Games' tile:")
+        net = {'ZYPEROS_DESK_SHARE': '127.0.0.1', 'ZYPEROS_HTTP_PORTS': '18931,18932'}
+        with Run(self, 'sharegames', net) as r:
+            w = r.w
+
+            def page(where):
+                ok = check(find(w, 'Share Games'), f'{where}: the cursor on Share Games')
+                return ok and check(w.step('a', 'Share Games', 'Send'), f'{where}: A opens its page')
+
+            def picking(key):
+                # The pill in the top bar, read once the page, which has the
+                # same words, is gone; a step along the home draws it again
+                w.afresh()
+                w.press(key)
+                w.state()
+                w.state()
+                return 'Pick games to send' in w.drawn_afresh()
+
+            def send(where):
+                check(w.step('a', 'systems') and dw.until(lambda: picking('right')),
+                      f'{where}: Send is the home, to pick games from')
+                check(w.step('b', 'systems') and not picking('left') and w.step('select', dw.SHEET)
+                      and w.step('b', 'systems'), f'{where}: B ends it, and SELECT and B work as before')
+            if not check(w.up('systems') and w.step('select', dw.SHEET), 'SELECT opens the sheet'):
+                return
+            if page('the home'):
+                check(w.step('b', 'systems'), 'the home: B is the home again')
+            w.step('select', dw.SHEET)
+            if page('the home'):
+                send('the home')
+            w.step('menu', 'Games')
+            check(w.step('select', dw.SHEET), 'SELECT in MENU opens the sheet')
+            if page('MENU'):
+                send('MENU')
+            check(w.mp4(LIBRARY) and w.step('select', dw.SHEET), 'SELECT in MP4 opens the sheet')
+            if page('MP4'):
+                send('MP4')
+            check(w.mp4(LIBRARY), 'MP4 opens after it')
+            check(w.step('select', dw.SHEET) and w.step('b', LIBRARY), '...and stays: B on the sheet is MP4')
+
+    def sendover(self):
+        """Send over each page that is a loop of its own, or that keeps a menu
+        under it: the shelf is wanted, so every page under the sheet closes"""
+        print('Send, over the pages:')
+        net = {'ZYPEROS_DESK_SHARE': '127.0.0.1', 'ZYPEROS_HTTP_PORTS': '18931,18932'}
+
+        def over(name, where, way, card=None, home='systems'):
+            with Run(self, 'send-' + name, net, card) as r:
+                w = r.w
+                if not check(w.up('systems') and way(r, w), f'{where} is up'):
+                    print(f'       {w.state()}')
+                    return
+                if not check(w.step('select', dw.SHEET) and find(w, 'Share Games') and w.step('a', 'Share Games', 'Send'),
+                             f'{where}: Share Games, on its sheet'):
+                    return
+                w.afresh()
+                w.press('a')
+                check(dw.until(lambda: w.at(home), 10) and dw.until(lambda: picking(w), 10),
+                      f'{where}: Send is the shelf, to pick games from ({w.state().get("screen")})')
+
+        def picking(w):
+            w.afresh()
+            w.press('right')
+            w.state()
+            w.state()
+            return 'Pick games to send' in w.drawn_afresh()
+
+        def on(w, tag):
+            """The home's cursor on the system `tag`"""
+            first = w.state().get('cursor')
+            for _ in range(40):
+                if w.at('systems', tag):
+                    return True
+                was = w.state().get('cursor')
+                w.press('right')
+                dw.until(lambda: w.state().get('cursor') != was, 10)
+                if w.state().get('cursor') == first:
+                    break
+            return w.at('systems', tag)
+
+        def update(r, w):
+            w.step('menu', 'Games')
+            if not w.tab('System') or not w.to('down', 'System Update', 'System', most=24):
+                return False
+            w.press('a')
+            return dw.until(lambda: any('System and ZyperOS' in s for s in w.drawn()))
+        card = self.card('send-update')
+        program = card / 'ZyperOS/zyperos-update'
+        program.write_text('#!/bin/sh\nexit 0\n')
+        program.chmod(0o755)
+        over('update', "System Update's page", update, card)
+
+        def shelf(tag, game, says):
+            def way(r, w):
+                if not on(w, tag) or not w.step('a', 'games') or not w.to('right', game, 'games'):
+                    return False
+                w.press('a')
+                return dw.until(lambda: says in ' '.join(w.drawn()))
+            return way
+        card = self.card('send-splore')
+        (card / 'Roms/PICO-8').mkdir(exist_ok=True)
+        (card / 'Roms/PICO-8/Celeste.p8').touch()
+        (card / 'ZyperOS/pico8').mkdir(exist_ok=True)
+        (card / 'ZyperOS/pico8/PICO-8.sh').write_text('#!/bin/sh\nexit 1\n')
+        over('splore', "Splore's page", shelf('PICO8', 'Splore', 'Your own PICO-8 adds Splore'), card, 'games')
+        card = self.card('send-ports')
+        (card / 'Roms/Ports').mkdir(exist_ok=True)
+        (card / 'ZyperOS/portmaster').mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / 'res/portmaster/pm-install.py', card / 'ZyperOS/portmaster/pm-install.py')
+        over('ports', "PortMaster's page", shelf('PRT', 'PortMaster', 'Install PortMaster'), card, 'games')
+
+        def achievements(row):
+            def way(r, w):
+                game = 'Castlevania - Symphony of the Night'
+                if not on(w, 'PS1') or not w.step('a', 'games') or not w.to('right', game, 'games') or \
+                        not w.step('x', game) or not w.to('down', 'Achievements', game, most=30):
+                    return False
+                w.press('a')
+                ok = dw.until(lambda: w.at('A set'))
+                if row:
+                    w.press('a')
+                    ok = ok and dw.until(lambda: 'The first one.' in w.drawn())
+                return ok
+            return way
+        for name, where, row in (('set', "a game's Achievements", False), ('one', 'one achievement', True)):
+            card = self.card('send-' + name)
+            (card / 'Roms/PlayStation/.cheevos/Castlevania - Symphony of the Night (USA).set').write_text(CHEEVOS)
+            over(name, where, achievements(row), card, 'games')
+
+        def add(menu):
+            def way(r, w):
+                if not on(w, 'ADD') or not w.step('a', 'add'):
+                    return False
+                if menu:
+                    # MENU there and closed by MENU, and once more
+                    return w.step('menu', 'Games') and w.step('menu', 'add') and w.step('menu', 'Games')
+                return True
+            return way
+        for name, where, menu in (('add', "Add Your Games' page", False), ('addmenu', "MENU over Add Your Games' page", True)):
+            card = self.card('send-' + name)
+            for f in sorted((card / 'Roms').rglob('*')):
+                folder = f.relative_to(card / 'Roms')
+                if f.is_file() and not any(p.startswith('.') for p in folder.parts):
+                    f.unlink()
+            (card / 'Roms/NES/Free.nes').write_bytes(bytes(4096))
+            (card / 'shared/starter.txt').write_text(
+                f'game|NES|Free.nes|4096|{"0" * 64}|Somebody|MIT|https://example.com\n')
+            over(name, where, add(menu), card)
 
     def nomusic(self):
         print('a card with no music:')
@@ -588,6 +758,13 @@ class Checks:
                 told = diatom.words()
                 r.there_and_back('Player 2')
                 check(diatom.words() == told and r.proc.poll() is None, 'the paused game is told nothing')
+                # The same page from Quick Settings' tile: X on it is Quit too
+                w.press('b')
+                if check(w.step('select', dw.SHEET) and find(w, 'Player 2') and w.step('a', 'Player 2'), 'its tile opens the same page'):
+                    w.press('x')
+                    check(dw.until(lambda: 'STOP' in diatom.words()) and 'RESUME' not in diatom.words(),
+                          'X there quits the game, which does not go on first')
+                    check(w.up('systems') or w.at('games'), f'and the shelf is back ({w.state().get("screen")})')
         finally:
             diatom.close()
             dsock.unlink(missing_ok=True)
@@ -602,6 +779,8 @@ class Checks:
         g.GAME_TAG, g.GAME_FOLDER, g.GAME = 'NES', 'NES', rom
         g.game_left_running(card)
         helper(card)
+        recorder(card)
+        g.Diatom.ready = b'READY\tbegins=1\n'
         dsock = Path(tempfile.gettempdir()) / f'zysw-{os.getpid()}-d2.sock'
         dsock.unlink(missing_ok=True)
         diatom = g.Diatom(dsock)
@@ -621,13 +800,20 @@ class Checks:
                 check(w.at(dw.SHEET, 'Night Mode') and diatom.words() == told, 'X there opens no page, and the game waits')
                 self.sharepage(w, 'over the game')
                 told = diatom.words()
-                # Auto Off has a place only where a row would have a hole
-                if find(w, 'Auto Off'):
+                if check(find(w, 'Auto Off'), 'the cursor on Auto Off'):
                     w.press('a')
                     check(dw.until(lambda: diatom.words()[len(told):] == ['SETIDLE']), 'Auto Off changed: the game is told')
-                else:
-                    print('  note Auto Off fills no row on this handheld: not pressed')
+                told = diatom.words()
+                if check(find(w, 'Player 2') and w.step('a', 'Player 2'), 'A on Player 2: its page, over the game'):
+                    check(w.step('b', dw.SHEET, 'Player 2') and diatom.words() == told, 'B: the sheet again, on its tile')
                 check(w.step('b', menu) and 'RESUME' not in diatom.words(), "B: the game's menu, the game still paused")
+                if check(w.step('select', dw.SHEET) and find(w, 'Record Screen'), 'the cursor on Record Screen'):
+                    told = diatom.words()
+                    w.press('a')
+                    check(dw.until(lambda: 'RESUME' in diatom.words()), 'A: the sheet and the menu close, the game goes on')
+                    new = diatom.lines[len(told):]
+                    check('SETREC\tbegin=1' in new and new.index('SETREC\tbegin=1') < [l.split('\t')[0] for l in new].index('RESUME'),
+                          'and records from its first frame, told before it goes on')
         finally:
             diatom.close()
             dsock.unlink(missing_ok=True)
@@ -670,6 +856,19 @@ class Checks:
             ok = r.w.up('systems') and r.menu(('Display', 'Sound', 'Connections'), 'Private Network')
             if check(ok and dw.until(lambda: r.w.at('Meshnet')), 'MENU > Connections > Private Network'):
                 r.there_and_back('Private Network')
+                w = r.w
+                w.press('b')
+
+                def on():
+                    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db:
+                        got = db.execute("SELECT value FROM settings WHERE key = 'mesh.on'").fetchone()
+                    return got is None or got[0] == '1'
+                if check(w.step('select', dw.SHEET) and find(w, 'Private Network'), 'its tile, once signed in'):
+                    w.press('a')
+                    check(dw.until(lambda: not on()), 'A turns it off')
+                    w.press('a')
+                    check(dw.until(on), 'and on again, still signed in')
+                    check(w.step('x', 'Meshnet') and w.step('b', dw.SHEET), 'X is its page, and B the sheet again')
         print("Private Network's sign-in, and File Transfer over it:")
         net = self.tmp / 'net'
         net.touch()
@@ -691,7 +890,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, share, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -699,7 +898,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'overgame', 'report', 'mesh'):
+    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))

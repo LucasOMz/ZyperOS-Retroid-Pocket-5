@@ -8219,7 +8219,7 @@ static int port_rec_main(const char *folder)
 static void port_menu_poll(void)
 {
 	capjoin_poll();
-	if (sysrec_can()) recsign_poll();
+	sysrec_poll_port();
 }
 
 /* What this menu draws over every screen of it. There is one overlay
@@ -8485,11 +8485,12 @@ static int port_menu_main(int argc, char **argv)
 		unsaved = true;
 	} else
 		how = port_menu(&a);
+	if (how == PORT_MENU_CONTINUE && record_port_asked()) how = PORT_MENU_RECORD;
 	if (!unsaved && (how == PORT_MENU_QUIT || how == PORT_MENU_POWER)) how = port_end_save(&a, how);
 	levels_game_paused(false);
 	fprintf(stderr, "port menu: %s\n", how == PORT_MENU_QUIT ? "Quit" :
 	        how == PORT_MENU_POWER ? "POWER" : how == PORT_MENU_RESTART ? "start again" :
-	        how == PORT_MENU_RESET ? "Reset" : "Continue");
+	        how == PORT_MENU_RESET ? "Reset" : how == PORT_MENU_RECORD ? "Continue, and record" : "Continue");
 	/* Over your PICO-8, what portkeys reads again as the menu ends: the
 	 * hotkeys in force, which its Controls may have changed; the shot's
 	 * folder stays the one the hand-over named (src/portmenu.h) */
@@ -9571,7 +9572,12 @@ int main(int argc, char *argv[])
 		/* --recording MS: the frame while the screen has been recorded for
 		 * that long, its top bar with room for the pill; --popup rec_bar or
 		 * rec_bar_closed, at 1200 and 83400, draws the pill in it */
-		else if (!strcmp(argv[i], "--recording") && i + 1 < argc) recsign_shot((unsigned)atoi(argv[++i]));
+		else if (!strcmp(argv[i], "--recording") && i + 1 < argc) {
+			const char *ms = argv[++i];
+
+			record_shot(strcmp(ms, "off") ? atoi(ms) : -1);
+			if (strcmp(ms, "off")) recsign_shot((unsigned)atoi(ms));
+		}
 		/* --sharing 1 to 4, or tv: the same while that many browsers, or a
 		 * TV, watch the screen; --popup share_bar_ and the same word draws it */
 		else if (!strcmp(argv[i], "--sharing") && i + 1 < argc) recsign_share_shot(share_shot_parse(argv[++i]));

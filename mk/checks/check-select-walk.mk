@@ -9,4 +9,5 @@ CHECKS += check-select-walk
 #| tile; with music and no games it has. On the home's sheet Right held on Brightness opens the boost,
 #| and Night Mode By Hours, turned off, is By Hours again as it is turned on, a start between. Over a paused game X on a tile opens no page, and Auto Off
 #| changed there is told to the game.
+#| Share Games' tile opens its page, and its Send is the shelf to pick on, with MENU or MP4 under the sheet closed.
 #| Sync's pairing pages, where SELECT does nothing, are `check-buttonrule`'s

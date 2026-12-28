@@ -296,6 +296,22 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
               'done' in kept()[len(was):], 'Keep: kept, as a test that was done')
         check(w.step('a', 'systems'), 'A Done: the home')
 
+        print('Share Games\' Send over Your Answers:')
+        crash(w)
+        w = start('send', ZYPEROS_DESK_SHARE='127.0.0.1', ZYPEROS_HTTP_PORTS='18933,18934')
+        was = kept()
+        check(w.up('systems') and page(w, 'Six Colors') and begin(w, 'Which color?') and w.to('down', 'Not Sure') and
+              w.step('a', 'Your Answers'), 'a test done: Your Answers')
+        check(w.step('select', dw.SHEET) and dw.sheet_tiles(w, 'Share Games') and w.step('a', 'Share Games', 'Send'),
+              'SELECT, and Share Games on the sheet')
+        w.press('a')
+        check(dw.until(lambda: w.at('systems'), 10), f'Send: the home, to pick games from ({w.state().get("screen")})')
+        check(kept() == was and bool(journal()), 'and nothing decided about the answers')
+        crash(w)
+        w = start('sent')
+        check(w.up('Your Answers', 'Keep') and takes(w) and w.step('b', 'systems', None, lambda: not journal()),
+              'the next start asks for them')
+
         print('POWER in a test:')
         check(page(w) and begin(w), 'a test at its question')
         check(off(w) and done() == ['step1', 'undo'], f'put back, and then off ({done()})')

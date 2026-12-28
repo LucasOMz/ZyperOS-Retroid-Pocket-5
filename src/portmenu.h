@@ -201,6 +201,10 @@ static inline bool port_menu_pads(const char *tag)
 /* A Display mode over your PICO-8 (port_menu_display): the program starts
  * again with it */
 #define PORT_MENU_RESTART  14
+/* Continue, and the screen recorded from there: Quick Settings' tile. portkeys
+ * begins it once the program has the display again, so nothing of the menu is
+ * in it */
+#define PORT_MENU_RECORD   15
 /* The pages of an app's send to another handheld (PORT_MENU_SEND_ARG): how
  * it came out, for the app. The app goes on after each, as after
  * PORT_MENU_CONTINUE. */

@@ -113,6 +113,12 @@ void gm_backdrop(app *a, void *ctx, float k);
 /* The paused frame the Display list's picture draws (NULL: the stand-in),
  * and a shot's --gm-source */
 void gm_preview_frame(SDL_Texture *bg);
+/* Quick Settings' tile of Player 2 (src/quick_tiles.c): whether the paused
+ * game's menu has the row, and its page over that game's frame, `over` and
+ * `ctx` what the sheet is over (sheet_over). True: the game is on its way out,
+ * by the page's X, which is Quit, or by POWER. */
+bool gm_player2_here(app *a);
+bool gm_player2_page(app *a, const menu_style *over, void *ctx);
 extern int    shot_gm_src_w, shot_gm_src_h;
 extern double shot_gm_aspect;
 void game_menu(app *a);
