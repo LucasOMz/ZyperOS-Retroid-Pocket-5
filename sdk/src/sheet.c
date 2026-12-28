@@ -11,7 +11,9 @@
  * the fill's end and the panel's edge, so no row is narrower for it.
  *
  * It rises ZY_BOTTOM_RISE in ZY_MS_MOVE from the time it is told it
- * opened. It keeps nothing between frames. */
+ * opened. It keeps nothing between frames, so an app that asks for a row's
+ * place too gives both calls the frame's one reading of the clock (`now`):
+ * a millisecond between two readings is a pixel of the rise. */
 #include "internal.h"
 
 #include <zyper/tokens.h>
@@ -51,7 +53,7 @@ static bool layout(zy_app *app, const zy_sheet *s, struct lay *l, const char *wh
 	l->y = sc->units_h - l->h;
 	l->rises = false;
 	if (s->at) {
-		const unsigned since = zy__ms(app) - s->at;
+		const unsigned since = (s->now ? s->now : zy__ms(app)) - s->at;
 
 		if (since < ZY_MS_MOVE) {
 			l->rises = true;

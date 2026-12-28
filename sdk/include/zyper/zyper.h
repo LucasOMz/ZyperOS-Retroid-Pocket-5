@@ -1563,6 +1563,7 @@ typedef struct {
 	int                 n, cursor;             /* all the rows, and the one under the cursor */
 	int                 top;                   /* the first in sight: what the last zy_sheet_draw returned, 0 as it opens */
 	unsigned            at;                    /* zy_time as it opened, which it rises from; 0 for a sheet at rest */
+	unsigned            now;                   /* zy_time as the frame began, for every call of the frame; 0 to read it at each */
 } zy_sheet;
 
 /* Draw the scrim over the page and the sheet on it. Returns the first row
@@ -1578,7 +1579,9 @@ ZY_PUBLIC int zy_sheet_draw(zy_app *app, const zy_sheet *sheet);
 /* Where row `row` of that sheet is drawn, in units, between the panel's
  * paddings: for a value that is no word, which the app draws itself over
  * the sheet (a scale of dots), its right end at x + w. Any of the four may
- * be NULL. False for a row that is not in sight. */
+ * be NULL. False for a row that is not in sight. While the sheet rises its
+ * place is the clock's: put zy_time in the sheet's `now` once a frame, and
+ * the value stands on its row. */
 ZY_PUBLIC bool zy_sheet_row_box(zy_app *app, const zy_sheet *sheet, int row, int *x, int *y, int *w, int *h);
 
 /* ---- A typeface of the app's own ----

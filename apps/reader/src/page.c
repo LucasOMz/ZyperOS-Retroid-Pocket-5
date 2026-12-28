@@ -1286,7 +1286,9 @@ static void draw_panel(reader *a)
 	static const char *const paper_names[3] = { "As ZyperOS", "Light", "Dark" };
 	const settings *s = &a->st.set;
 	zy_sheet_row rows[ROWS];
-	zy_sheet sheet = { .title = T("Text"), .rows = rows, .n = ROWS, .cursor = a->panel, .top = a->panel_top, .at = a->panel_at };
+	zy_sheet sheet = { .title = T("Text"), .rows = rows, .n = ROWS, .cursor = a->panel, .top = a->panel_top, .at = a->panel_at,
+	                   /* (once: the scale is put on its row as the sheet rises) */
+	                   .now = zy_time(a->app) };
 	int x, y, w, h;
 
 	for (int row = 0; row < ROWS; row++) {

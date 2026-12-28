@@ -6729,8 +6729,18 @@ static void bottom_sheet(const char *facts_dir, const char *scratch)
 	OK(zy_sheet_row_box(app, &s, 3, &x, &y, &w, &h) && x == ZY_BOTTOM_SIDE + ZY_BOTTOM_PAD && w == 1024 - 2 * x &&
 	   y == 768 - high + head + 2 * ZY_BOTTOM_ROW && h == ZY_BOTTOM_ROW && !zy_sheet_row_box(app, &s, 0, &x, &y, &w, &h) &&
 	   zy_sheet_row_box(app, &s, 6, NULL, NULL, NULL, NULL), "a row in sight has its place, for a value the app draws, and one out of sight none");
-	/* It rises to its place, and says it moves for that long alone */
+	/* One reading of the clock for a frame's two calls: the row's place is
+	 * the sheet's as it was drawn, whatever the time is by then */
 	zy_present(app);
+	s.at = zy_time(app);
+	s.now = s.at + ZY_MS_MOVE / 3;
+	zy_sheet_row_box(app, &s, 1, NULL, &was, NULL, NULL);
+	for (k = 0; k < 4; k++) zy_present(app);
+	zy_sheet_row_box(app, &s, 1, NULL, &y, NULL, NULL);
+	OK(y == was && y > 768 - high + head && y < 768 - high + head + ZY_BOTTOM_RISE,
+	   "a sheet told the frame's time stands where that time has it, though the clock has gone on (%d and %d)", was, y);
+	s.now = 0;
+	/* It rises to its place, and says it moves for that long alone */
 	s.at = zy_time(app);
 	rose = 1;
 	was = 768 - high + ZY_BOTTOM_RISE + 1000;
