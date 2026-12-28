@@ -18,6 +18,12 @@
 # tools/release.sh before its long build, refuse a core whose stamp is missing
 # or names other patches, or another core, than the ones here now.
 #
+# The patches are half of it: a build script that moved to a newer commit of
+# the core, or to another compiler, has the same patches as before. On
+# 2026-12-28 the PlayStation core's script pinned e18c574 and a set with the
+# 7b0e8f8 build passed. Each script pins the sha256 of the core it makes, and
+# a core that is not that one is refused too.
+#
 #   sh mk/core-stamp.sh write NAME [VENDOR [CPU...]]
 #                                             the stamp for VENDOR/cores/NAME_libretro.so,
 #                                              from the patches in mk/patches now (the
@@ -25,7 +31,8 @@
 #                                              CPUs, only for those CPUs' cores, so one
 #                                              not built again keeps its old stamp
 #   sh mk/core-stamp.sh check [VENDOR]        every patched core in VENDOR against its
-#                                              stamp; 1, and what to run, if one is stale
+#                                              stamp and the sha256 its build script
+#                                              pins; 1, and what to run, if one is stale
 #   sh mk/core-stamp.sh adopt NAME... [-v VENDOR]
 #                                             a stamp for a core built before stamps,
 #                                             when its sha256 is the one its build
@@ -134,6 +141,28 @@ shown() {
 	esac
 }
 
+# The sha256 that NAME's build script pins for the core at SO: the core's
+# sha256 in its row of mk/build-small-cores.sh's table; elsewhere SHA= for the
+# build for every handheld, SHA_A35= for the one in cores-cortex-a35/, and so
+# on. Nothing where the script pins none.
+pinned() {
+	script=$ROOT/mk/$(field "$1" 3)
+	case $script in
+	*/build-small-cores.sh)
+		awk -F'|' -v n="$1" '$1 == n && NF > 5 { print $5; exit }' "$script"
+		return ;;
+	esac
+	sed -n "s/^$(pin_name "$2")=\([0-9a-f]\{64\}\).*/\1/p" "$script"
+}
+
+# The name that pin has in the script
+pin_name() {
+	case $1 in
+	*/cores/*) echo SHA ;;
+	*) d=${1%/*}; echo "SHA_$(echo "${d##*/cores-cortex-}" | tr a-z A-Z)" ;;
+	esac
+}
+
 # The patches in mk/patches that no core claims
 unclaimed() {
 	for p in "$PATCHES"/*.patch; do
@@ -207,6 +236,20 @@ check)
 					sed -n 's/^< /core-stamp:   stamp  /p; s/^> /core-stamp:   now    /p' >&2 || true
 				echo "core-stamp:   run sh $build" >&2
 				bad=1
+				continue
+			fi
+			# the stamp's first line, which is right: core NAME SHA256
+			read -r _ _ got < "$stamp"
+			pin=$(pinned "$name" "$so")
+			if [ -z "$pin" ]; then
+				echo "core-stamp: $build pins no sha256 for $(shown "$so"), so nothing says it is its build" >&2
+				bad=1
+			elif [ "$got" != "$pin" ]; then
+				echo "core-stamp: $(shown "$so") is not the core $build makes now:" >&2
+				echo "core-stamp:   here  $got" >&2
+				echo "core-stamp:   pins  $pin" >&2
+				echo "core-stamp:   run sh $build" >&2
+				bad=1
 			fi
 		done
 	done
@@ -228,14 +271,8 @@ adopt)
 		sos=$(copies "$name" "$vendor")
 		[ -n "$sos" ] || die "no $vendor/cores/${name}_libretro.so (nor a CPU's in $vendor/cores-*/)"
 		for so in $sos; do
-			# SHA= pins the build for every handheld, SHA_A35= the one in
-			# cores-cortex-a35/, and so on
-			case $so in
-			*/cores/*) var=SHA ;;
-			*) d=${so%/*}; var=SHA_$(echo "${d##*/cores-cortex-}" | tr a-z A-Z) ;;
-			esac
-			pin=$(sed -n "s/^$var=\([0-9a-f]\{64\}\).*/\1/p" "$ROOT/mk/$build")
-			[ -n "$pin" ] || die "mk/$build pins no $var= for $(shown "$so")"
+			pin=$(pinned "$name" "$so")
+			[ -n "$pin" ] || die "mk/$build pins no sha256 for $(shown "$so")"
 			got=$(sha "$so")
 			[ "$got" = "$pin" ] ||
 				die "$(shown "$so") is $got, and mk/$build makes $pin: run sh mk/$build"

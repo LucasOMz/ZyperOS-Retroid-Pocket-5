@@ -9,6 +9,8 @@
 # stamps only a core whose sha256 its build script pins, every patch in
 # mk/patches belongs to a core in the table, and a patch several cores are
 # built with (SHARED) is in each of their stamps and makes all of them stale.
+# A core that is not the one its build script pins fails with its patches the
+# same: the script's pin moved after the core was built.
 # And where Diatom counts on a patch (NEEDS), a tree without it fails.
 set -u
 cd "$(dirname "$0")/.."
@@ -24,12 +26,27 @@ mkdir -p "$D/root/mk/patches" "$D/vendor/cores" || exit 1
 # patch can be changed without touching the repository's
 cp mk/core-stamp.sh "$D/root/mk/" || exit 1
 cp mk/patches/*.patch "$D/root/mk/patches/" || exit 1
-for b in build-dsperate.sh build-flycast.sh build-fake08.sh build-yabasanshiro.sh build-freej2me.sh build-mupen64plus-next.sh build-parallel-n64.sh build-ppsspp.sh; do
-	cp "mk/$b" "$D/root/mk/" || exit 1
-done
+cp mk/build-*.sh "$D/root/mk/" || exit 1
 S="sh $D/root/mk/core-stamp.sh"
 V=$D/vendor
 names=$($S list | sed -n 's/^\([a-z0-9_]*\) (mk\/.*$/\1/p')
+
+sum() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+# pin NAME CORE [SHA256]: NAME's build script in the scratch tree pins that
+# sum, or CORE's own: in the table of build-small-cores.sh, or its SHA= line
+# (SHA_A35= and so on for a CPU's core)
+pin() {
+	script=$D/root/$($S list | sed -n "s/^$1 (\(mk\/.*\)):$/\1/p")
+	new=${3:-$(sum "$2")}
+	case $2 in
+	*/cores/*) var=SHA ;;
+	*) var=${2%/*}; var=SHA_$(echo "${var##*/cores-cortex-}" | tr a-z A-Z) ;;
+	esac
+	awk -F'|' -v OFS='|' -v n="$1" -v v="$var=" -v h="$new" '
+		$1 == n && NF > 5 { $5 = h }
+		index($0, v) == 1 { sub(/=[0-9a-f]*/, "=" h) }
+		{ print }' "$script" > "$script.new" && mv "$script.new" "$script"
+}
 
 # The table covers every patch in the repository
 if sh mk/core-stamp.sh check "$D/empty-vendor" > "$D/out" 2>&1; then
@@ -41,7 +58,10 @@ fi
 for n in $names; do
 	echo "made-up $n" > "$V/cores/${n}_libretro.so"
 	$S write "$n" "$V" > /dev/null || bad "write $n"
+	pin "$n" "$V/cores/${n}_libretro.so"
 done
+# The CPUs' core has no pin for one build for all
+printf 'SHA=%s\n' "$(sum "$V/cores/ppsspp_libretro.so")" >> "$D/root/mk/build-ppsspp.sh"
 $S check "$V" > "$D/out" 2>&1 && ok "every core stamped from the patches here passes" ||
 	bad "stamped cores fail: $(cat "$D/out")"
 grep -q '^patch dsperate-lr-language.patch [0-9a-f]\{64\}$' "$V/cores/dsperate_libretro.stamp" &&
@@ -81,11 +101,35 @@ want=$(for n in $shared; do echo "$n"; done | sort | tr '\n' ' ')
 	bad "a change to the shared patch made '$stale' stale, not '$want': $(cat "$D/out")"
 cp mk/patches/libco-aarch64-fpregs.patch "$D/root/mk/patches/"
 
+# A build script moved on: the same patches, another core pinned. The 1.1.3
+# PlayStation core's script, and a core of the table of small ones
+for n in pcsx_rearmed gambatte; do
+	so=$V/cores/${n}_libretro.so
+	pin "$n" "$so" 0000000000000000000000000000000000000000000000000000000000000000
+	if $S check "$V" > "$D/out" 2>&1; then
+		bad "$n built before its script's pin moved passes"
+	else
+		grep -q "^core-stamp: ${n}_libretro.so is not the core mk/build-.* makes now:$" "$D/out" &&
+			grep -q "pins  0000" "$D/out" && [ "$(grep -c 'makes now' "$D/out")" = 1 ] &&
+			ok "$n built before its script's pin moved fails, and only it" ||
+			bad "the message on $n and its moved pin: $(cat "$D/out")"
+	fi
+	pin "$n" "$so"
+done
+# A script that pins nothing says nothing about its core
+sed -i.bak '/^SHA=/d' "$D/root/mk/build-tic80.sh"
+$S check "$V" > "$D/out" 2>&1 && bad "a core whose script pins no sha256 passes" ||
+	{ grep -q 'build-tic80.sh pins no sha256 for tic80_libretro.so' "$D/out" && ok "a core whose script pins no sha256 fails" ||
+	  bad "the message on a script with no pin: $(cat "$D/out")"; }
+mv "$D/root/mk/build-tic80.sh.bak" "$D/root/mk/build-tic80.sh"
+$S check "$V" > "$D/out" 2>&1 && ok "and all pass with their pins back" || bad "the pins put back still fail: $(cat "$D/out")"
+
 # A core changed after its stamp
 echo "made-up fake08, built again by hand" > "$V/cores/fake08_libretro.so"
 $S check "$V" > "$D/out" 2>&1 && bad "a core changed after its stamp passes" ||
 	ok "a core changed after its stamp fails"
 $S write fake08 "$V" > /dev/null
+pin fake08 "$V/cores/fake08_libretro.so"
 
 # No stamp
 rm "$V/cores/yabasanshiro_libretro.stamp"
@@ -97,14 +141,13 @@ else
 fi
 
 # adopt: only a core whose sha256 the build script pins
+pin yabasanshiro "$V/cores/yabasanshiro_libretro.so" 0000000000000000000000000000000000000000000000000000000000000000
 if $S adopt yabasanshiro -v "$V" > "$D/out" 2>&1; then
 	bad "adopt stamps a core its build script does not make"
 else
 	ok "adopt refuses a core whose sha256 its build script does not pin"
 fi
-sha=$(shasum -a 256 "$V/cores/yabasanshiro_libretro.so" 2>/dev/null | cut -d' ' -f1)
-[ -n "$sha" ] || sha=$(sha256sum "$V/cores/yabasanshiro_libretro.so" | cut -d' ' -f1)
-sed -i.bak "s/^SHA=[0-9a-f]\{64\}/SHA=$sha/" "$D/root/mk/build-yabasanshiro.sh"
+pin yabasanshiro "$V/cores/yabasanshiro_libretro.so"
 $S adopt yabasanshiro -v "$V" > /dev/null 2>&1 && $S check "$V" > /dev/null 2>&1 &&
 	ok "and stamps one it does, which then passes" || bad "adopt of a pinned core"
 
@@ -139,6 +182,8 @@ rm -f "$V/cores/ppsspp_libretro.so" "$V/cores/ppsspp_libretro.stamp"
 mkdir -p "$V/cores-cortex-a35" "$V/cores-cortex-a53"
 echo "made-up ppsspp, A35" > "$V/cores-cortex-a35/ppsspp_libretro.so"
 echo "made-up ppsspp, A53" > "$V/cores-cortex-a53/ppsspp_libretro.so"
+pin ppsspp "$V/cores-cortex-a35/ppsspp_libretro.so"
+pin ppsspp "$V/cores-cortex-a53/ppsspp_libretro.so"
 $S write ppsspp "$V" > /dev/null 2>&1 &&
 	[ -f "$V/cores-cortex-a35/ppsspp_libretro.stamp" ] && [ -f "$V/cores-cortex-a53/ppsspp_libretro.stamp" ] &&
 	ok "write stamps each CPU's build of a core" || bad "write did not stamp each CPU's build"
@@ -150,6 +195,7 @@ cp "$D/root/mk/patches/ppsspp-serialize-size.patch" "$D/ppsspp.keep"
 echo "# changed" >> "$D/root/mk/patches/ppsspp-serialize-size.patch"
 echo "made-up ppsspp, A35, new" > "$V/cores-cortex-a35/ppsspp_libretro.so"
 $S write ppsspp "$V" cortex-a35 > /dev/null 2>&1 || bad "write for one CPU"
+pin ppsspp "$V/cores-cortex-a35/ppsspp_libretro.so"
 if $S check "$V" > "$D/out" 2>&1; then
 	bad "an A53 core of the old patches passes after a build for the A35 alone"
 elif grep -q 'cores-cortex-a35/' "$D/out"; then
@@ -169,10 +215,7 @@ else
 fi
 # adopt takes each CPU's pin (SHA_A35, SHA_A53) for that CPU's build
 for c in a35 a53; do
-	sha=$(shasum -a 256 "$V/cores-cortex-$c/ppsspp_libretro.so" 2>/dev/null | cut -d' ' -f1)
-	[ -n "$sha" ] || sha=$(sha256sum "$V/cores-cortex-$c/ppsspp_libretro.so" | cut -d' ' -f1)
-	C=$(echo "$c" | tr a-z A-Z)
-	sed -i.bak "s/^SHA_$C=[0-9a-f]\{64\}/SHA_$C=$sha/" "$D/root/mk/build-ppsspp.sh"
+	pin ppsspp "$V/cores-cortex-$c/ppsspp_libretro.so"
 done
 $S adopt ppsspp -v "$V" > "$D/out" 2>&1 && $S check "$V" > /dev/null 2>&1 &&
 	ok "adopt stamps each CPU's build its script pins" || bad "adopt of CPU builds: $(cat "$D/out")"
