@@ -51,6 +51,48 @@ late=$(awk '/mark "governor: ondemand"/ { on = 1 } on && /^	\) &$/ { exit } on {
 echo "$late" | grep -q 'bootstage >> /tmp/boot-times' && echo "$late" | grep -q 'dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times' &&
 	ok "the Brick's script writes both after the first frame" || bad "the Brick's script does not write U-Boot's times and the DRAM record after the first frame"
 
+# The most there can be: every record U-Boot has room for, its name longer
+# than any, between the start's other lines. The log pack's report has the
+# last line, which the marks' room (src/hwreport.h) once cut
+most=$(cat plastron/buildroot/board/*/u-boot/patches/*.patch | sed -n 's/^+CONFIG_BOOTSTAGE_RECORD_COUNT=//p' | sort -n | tail -1)
+is "U-Boot's records, at most" "$most" 60
+i=0
+while [ $i -lt 60 ]; do
+	mkdir -p "$T/all/$i"
+	printf 'a_stage_with_a_name_longer_than_any_there_is\0' > "$T/all/$i/name"; printf '\377\377\377\377' > "$T/all/$i/mark"
+	i=$((i + 1))
+done
+{
+	# The start's own marks, one of each line the scripts write, a panel's
+	# name and a DRAM record as long as they come
+	cat "$T/marks"
+	grep -h -o 'mark ["a-z][^&|;]*' "$I" "$S" "${I%/*}/datapart" "${I%/*}/usbgadget" | sed 's/^mark /1234.56 /; s/\$panel/the longest name of a panel there is/; s/\$dram/1234 MHz, dram_tpr11 0x12345678, dram_tpr12 0x12345678/'
+	echo "dram record: another boot loader's, not in use (dram_tpr11 0x1a141118, dram_tpr12 0x13141313)"
+	run bootstage "$T/all"
+	echo "1234.56 the last line"
+} > "$T/full"
+cat > "$T/r.c" <<'EOC'
+#include "hwreport.h"
+#include <stdio.h>
+int main(int c, char **v)
+{
+	static hw_facts f; static char out[HWREPORT_ROOM];
+	FILE *t = fopen(v[c - 1], "r");
+	/* as src/device/hwfacts.h's hwf_text reads it */
+	f.boot_times[fread(f.boot_times, 1, sizeof f.boot_times - 1, t)] = 0;
+	f.closed_total = -1;
+	hwreport_build(&f, out, sizeof out);
+	fputs(out, stdout);
+	return 0;
+}
+EOC
+if ${CC:-cc} -std=gnu11 -D_GNU_SOURCE -Isrc -o "$T/r" "$T/r.c" src/hwreport.c src/klog.c 2> "$T/cc" && "$T/r" "$T/full" > "$T/report"; then
+	is "a start with all of them is in the report to its last line, of $(wc -c < "$T/full" | tr -d ' ') bytes" "$(tail -1 "$T/report")" "  1234.56 the last line"
+	is "  ...every one of U-Boot's" "$(grep -c '^  uboot a_stage_with_a_name_longer_than [0-9.]*$' "$T/report")" 60
+else
+	bad "src/hwreport.c does not build: $(grep -m1 -i 'error\|undefined' "$T/cc")"
+fi
+
 # 3. The Smart Pro's record: a card with a boot loader and sector 8191
 mkdir -p "$T/dram"
 printf '\000\000\003\030' > "$T/dram/dram_clk"

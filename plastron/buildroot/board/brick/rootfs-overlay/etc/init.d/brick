@@ -36,7 +36,8 @@ dram_values() {
 # U-Boot's own times, which it leaves in the kernel's device tree
 # (CONFIG_BOOTSTAGE_FDT): each record's name and its time from reset, in
 # microseconds on the timer that counts from power-on, as "uboot <name>
-# <seconds>" lines; nothing when it left none. board_init_f is where U-Boot
+# <seconds>" lines, a name cut at 31 (the log pack's room for them all is
+# ZyperOS's src/hwreport.h, HW_BOOT_TIMES); nothing when it left none. board_init_f is where U-Boot
 # starts, so SPL, the DRAM's set up and any scan of it, is what comes before.
 # The Smart Pro S's script has this one too
 bootstage() {
@@ -48,7 +49,7 @@ bootstage() {
 		hex=$(od -An -tx1 "$r/mark" 2> /dev/null | tr -d ' \n')
 		[ -n "$hex" ] || continue
 		us=$((0x$hex))
-		printf 'uboot %s %d.%06d\n' "$(tr -d '\0' < "$r/name")" $((us / 1000000)) $((us % 1000000))
+		printf 'uboot %.31s %d.%06d\n' "$(tr -d '\0' < "$r/name")" $((us / 1000000)) $((us % 1000000))
 	done
 }
 
