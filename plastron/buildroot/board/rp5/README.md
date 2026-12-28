@@ -196,7 +196,10 @@ battery a sleep takes is not read yet.
 
 ## The eighth card
 
-Bluetooth. Not run on a unit yet.
+Bluetooth. On a unit, 2026-12-28, a headset paired, connected and played from a
+port and after it, and ZyperOS itself was silent on it until then: its
+`device.sh` did not name `.asoundrc` in `ALSA_CONFIG_PATH`, as the Brick's does.
+It does now (`mk/card-scripts.sh` asks for it), not heard yet. No pad was tried.
 
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks

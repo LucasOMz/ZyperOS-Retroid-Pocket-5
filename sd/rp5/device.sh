@@ -10,6 +10,11 @@
 
 export USERDATA_PATH=$SDCARD/.userdata/rp5
 export SDL_VIDEODRIVER=kmsdrm SDL_RENDER_DRIVER=opengles2
+# .asoundrc named as a top-level ALSA config file, as on the Brick
+# (sd/brick/device.sh says why): without it a headset paired, or its bond read,
+# after ZyperOS had started was `Unknown PCM` to it, and silent, until a port
+# started ZyperOS again (a unit, 2026-12-28)
+export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
 
 HAS_PORTS=1        # bash and the rest in its image (plastron's board/zyperos/ports.config)
 HAS_PORTMASTER=1   # its files in this payload (ZyperOS/portmaster)

@@ -39,6 +39,13 @@ chmod +x "$P/launch.sh"
 # The headsets' ALSA config: the Brick's device.sh sources it at boot, and
 # ZyperOS runs it after a pair or a forget
 if has_helper btalsa; then cp "$ROOT/sd/zyperos/bt-alsa.sh" "$P/"; fi
+# And a device.sh that sources it names .asoundrc to alsa-lib, or a headset
+# paired after the start is silent (sd/brick/device.sh says why)
+if has_helper btalsa && grep -q '\. "$ZYPEROS_DIR/bt-alsa.sh"' "$DEVICE_SH" &&
+	! grep -q '^export ALSA_CONFIG_PATH=.*/\.asoundrc$' "$DEVICE_SH"; then
+	echo "card-scripts: sd/$DEVICE/device.sh does not put .asoundrc in ALSA_CONFIG_PATH" >&2
+	exit 1
+fi
 if has_helper ports; then
 	# The script OpenBOR's shelf's "run:" names, beside the program
 	mkdir -p "$P/openbor"
