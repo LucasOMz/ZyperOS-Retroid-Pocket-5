@@ -1,4 +1,5 @@
 CHECKS += check-kernelfb
+#@ handhelds
 #| the kernel's own frame buffer, which a DRM handheld's panel shows while no program has the display
 #| (`src/kernelfb.h`), on files in the place of `/dev/fb0` and its sysfs folder. The launcher's part, cut
 #| out of `src/device/pixel2.c` as it is, on SDL's software renderer: the first home the start drew there
