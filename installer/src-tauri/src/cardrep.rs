@@ -160,7 +160,9 @@ pub fn replace(volume: &Path, tag: &str, folder: &str, file: &str, picked: &Path
         }
     }
     let mut old = j.old;
-    old.paths.retain(|(p, _)| !parts.iter().any(|(_, to)| to == p));
+    // (the card holds one file for two names that differ in case alone)
+    let same = |a: &Path, b: &Path| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy());
+    old.paths.retain(|(p, _)| !parts.iter().any(|(_, to)| same(to, p)));
     let failed = carddel::run(&old).failed;
     let new_file = j.preview.new_file.clone();
     let rows = if new_file != file {
