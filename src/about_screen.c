@@ -356,6 +356,22 @@ void about_draw(app *a, const about_view *v)
 	}
 }
 
+/* A panel whose pages are its tabs, About's and Controls': L1 and R1 go round
+ * them as they do MENU's (DESIGN.md 11.3), and Left and Right too, as no row
+ * there has a use for them */
+static void pages_turn(app *a, ds_tabs *t)
+{
+	int key;
+
+	if (a->in.pressed[IN_L1]) key = IN_L1;
+	else if (a->in.pressed[IN_R1]) key = IN_R1;
+	else if (in_repeat(&a->in, IN_LEFT)) key = IN_LEFT;
+	else if (in_repeat(&a->in, IN_RIGHT)) key = IN_RIGHT;
+	else return;
+	tabs_turn(t, key == IN_R1 || key == IN_RIGHT ? +1 : -1);
+	moved_sound(a, key);
+}
+
 void about_screen(app *a)
 {
 	about_view v = { 0 };
@@ -367,7 +383,7 @@ void about_screen(app *a)
 	v.tabs = about_tabs(0);
 	while (!done && !want_quit && a->running) {
 		unsigned now = plat_now_ms();
-		int page = v.tabs.at, turn = -1;
+		int page = v.tabs.at;
 		bool refresh = !v.primed || now - v.refreshed >= 2000;
 		int rows_was = v.nsystem;
 		about_refresh(&v, now);
@@ -393,17 +409,8 @@ void about_screen(app *a)
 			fprintf(stderr, "about: back from Report a Bug\n");
 			continue;
 		}
-		/* L1 and R1 go round the tabs as MENU's do (DESIGN.md 11.3), and
-		 * Left and Right too: no row here has a use for them */
-		if (a->in.pressed[IN_L1]) turn = IN_L1;
-		else if (a->in.pressed[IN_R1]) turn = IN_R1;
-		else if (in_repeat(&a->in, IN_LEFT)) turn = IN_LEFT;
-		else if (in_repeat(&a->in, IN_RIGHT)) turn = IN_RIGHT;
-		if (turn >= 0) {
-			tabs_turn(&v.tabs, turn == IN_R1 || turn == IN_RIGHT ? +1 : -1);
-			moved_sound(a, turn);
-			page = v.tabs.at;
-		}
+		pages_turn(a, &v.tabs);
+		page = v.tabs.at;
 		/* Developer Mode's switch (devmode.h): L2 and R2 held together for
 		 * five seconds, on the first page, turns it on, and the same hold
 		 * turns it off again (Tarik, 2026-12-19: its page has no switch of
@@ -476,9 +483,29 @@ void about_screen(app *a)
 /* MENU > Controls: what every button does, a page per place. Read-only like
  * About, and paged with left and right the way Play Time changes its window -
  * the whole list at once is thirty rows nobody reads. */
+static const char *controls_tab_name(int page) { return ctl_page_name((ctl_page)page); }
+
+ds_tabs controls_tabs(int page)
+{
+	return (ds_tabs){ page, page, 0, 0, CTL_PAGES, controls_tab_name, false };
+}
+
+void controls_draw(app *a, const ds_tabs *tabs)
+{
+	menu_row rows[CTL_MAX_ROWS];
+	char keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
+	int n = ctl_rows((ctl_page)tabs->at, rows);
+
+	/* the button column in the handheld's own glyphs (DESIGN.md 11.9) */
+	ctl_glyph_rows(rows, n, keys);
+	g_menu_tabs = tabs;
+	menu_draw_ex(a, tabs->name(tabs->at), rows, n, -1, menu_std_width(a), MENU_ZYPEROS, NULL, false, 0);
+	g_menu_tabs = NULL;
+}
+
 void controls_screen(app *a)
 {
-	ctl_page page = CTL_SHELF;
+	ds_tabs tabs = controls_tabs(CTL_SHELF);
 	bool done = false;
 	int lv = panel_open();
 	float k;
@@ -493,17 +520,6 @@ void controls_screen(app *a)
 	}
 
 	while (!done && !want_quit && a->running) {
-		menu_row rows[CTL_MAX_ROWS];
-		char head[80], count[16], keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
-		int n = ctl_rows(page, rows);
-
-		/* the button column in the handheld's own glyphs (DESIGN.md 11.9) */
-		ctl_glyph_rows(rows, n, keys);
-
-		snprintf(head, sizeof head, T(S_PANEL_CONTROLS), ctl_page_name(page));
-		/* which page of how many, at the heading's right (DESIGN.md 11.3) */
-		snprintf(count, sizeof count, "%d / %d", (int)page + 1, CTL_PAGES);
-
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
 		if (a->in.quit_requested) { a->running = false; return; }
@@ -513,14 +529,7 @@ void controls_screen(app *a)
 		 * which is one of the things this page exists to tell you. */
 		page_select(a, NULL);
 
-		if (in_repeat(&a->in, IN_RIGHT)) {
-			step_sound(a, IN_RIGHT, page, (page + 1) % CTL_PAGES);
-			page = (ctl_page)((page + 1) % CTL_PAGES);
-		}
-		if (in_repeat(&a->in, IN_LEFT)) {
-			step_sound(a, IN_LEFT, page, (page + CTL_PAGES - 1) % CTL_PAGES);
-			page = (ctl_page)((page + CTL_PAGES - 1) % CTL_PAGES);
-		}
+		pages_turn(a, &tabs);
 		levels_keys(&a->in, BOOST_HIDE);
 
 		if (!panel_frame(a, lv, &k)) continue;
@@ -528,8 +537,7 @@ void controls_screen(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw_caption(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS, NULL,
-		                  false, 0, count);
+		controls_draw(a, &tabs);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
