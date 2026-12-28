@@ -1304,6 +1304,10 @@ def update(h):
     return no(f"its image's build (`src/device/{h.image_id}_build.c`) carries no `DEV_HELPER_UPDATE`")
 
 
+def board_tests(h):
+    return yes() if h.helper("DEV_HELPER_TESTS") else unhelped(h, "DEV_HELPER_TESTS", "program for Board Tests")
+
+
 def gpio(h):
     return lacks(h, "gpio", "no GPIO table") if not h.v("gpio") else yes()
 
@@ -2142,6 +2146,10 @@ ROWS = [
         update, ["DEV_HELPER_UPDATE"],
         add="`DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`",
         check="`make check-sysupdate`, `make check-update`", guide="system-update"),
+    row("Games and ports", "Board Tests",
+        "Yes where its image's build carries `DEV_HELPER_TESTS`",
+        board_tests, ["DEV_HELPER_TESTS"],
+        add="`DEV_HELPER_TESTS` in its build", check="`make check-board-test`, `make check-board-test-walk`", since="1.1.3"),
 
     row("Developer Tools", "GPIO page",
         "Yes where the profile has its `gpio` table",
@@ -2864,6 +2872,7 @@ SITE = {
     "MSX2 cartridges start with no BIOS brought": None,
     "USB Wi-Fi adapter turned off with the handheld": None,
     "Zyper's bubble after a restart opens Report a Bug": None,
+    "Board Tests": None,
     "A card without its closed files says what to do": None,
     "Screen": ("Screen", True),
     "Screen Colors and Night Mode": ("Screen Colors and Night Mode", False),

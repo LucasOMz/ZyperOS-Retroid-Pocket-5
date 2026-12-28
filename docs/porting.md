@@ -1181,6 +1181,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **A screenshot as a game's cover.** Add nothing. Check: `make check-media`.
 - **Screen recording.** Add `rec_systems`, each system in it measured on one.
 - **System Update.** Add `DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`. Check: `make check-sysupdate`, `make check-update`. Say it in [the guide](guide.md#system-update).
+- **Board Tests.** Add `DEV_HELPER_TESTS` in its build. Check: `make check-board-test`, `make check-board-test-walk`.
 - **GPIO page.** Add `src/device/<id>_gpio.h`, read from its device tree line by line; the profile's `gpio` and `n_gpio`. Check: `make check-devtools`, `make check-devtools-shots`.
 - **The USB port's 5 V.** Add the profile's `usb_5v`, its tree's `regulator-name`. Check: `make check-devtools`.
 - **Chip.** Add `SOC` in its image's flavor.

@@ -142,6 +142,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | A screenshot as a game's cover | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Screen recording | Yes | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | System Update | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Board Tests | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 ## Developer Tools
 
@@ -1582,6 +1583,16 @@ Every handheld has it.
 <details><summary>How the table knows</summary>
 
 Yes where its image's build carries `DEV_HELPER_UPDATE`.
+
+</details>
+
+### Board Tests
+
+Every handheld has it.
+
+<details><summary>How the table knows</summary>
+
+Yes where its image's build carries `DEV_HELPER_TESTS`.
 
 </details>
 
