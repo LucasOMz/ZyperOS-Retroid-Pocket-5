@@ -66,6 +66,7 @@ bool gpu_open(void)
 {
 	const EGLint low[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_LOW_IMG, EGL_NONE };
 	static const float corners[] = { 0, 0, 1, 0, 0, 1, 1, 1 };
+	PFNEGLGETPLATFORMDISPLAYEXTPROC display;
 
 	if (G.c != EGL_NO_CONTEXT) return true;
 	for (int i = 128; i < 132 && G.node < 0; i++) {
@@ -76,7 +77,9 @@ bool gpu_open(void)
 	}
 	if (G.node < 0) return no("no render node");
 	if (!(G.gbm = gbm_create_device(G.node))) return no("no GBM device");
-	if ((G.d = eglGetPlatformDisplay(EGL_PLATFORM_GBM_KHR, G.gbm, NULL)) == EGL_NO_DISPLAY ||
+	/* By name, and the extension's: the Smart Pro S's library is EGL 1.4 and has no eglGetPlatformDisplay to link */
+	display = (PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT");
+	if (!display || (G.d = display(EGL_PLATFORM_GBM_KHR, G.gbm, NULL)) == EGL_NO_DISPLAY ||
 	    !eglInitialize(G.d, NULL, NULL) || !eglBindAPI(EGL_OPENGL_ES_API))
 		return no("no display");
 	if ((G.c = eglCreateContext(G.d, EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, low)) == EGL_NO_CONTEXT ||
