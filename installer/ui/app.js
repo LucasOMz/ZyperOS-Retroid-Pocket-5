@@ -8761,7 +8761,8 @@ function gamesRoom(card) {
 	if (state.install && state.install.how === "done" && card.volume && card.free_bytes != null) return { bytes: card.free_bytes, exact: true };
 	const image = state.source === "file" && state.image ? state.image.path : null;
 	const key = [state.device, card.id, card.size_bytes, image, !!(state.prefetch && state.prefetch.ready)].join("|");
-	if (g.roomKey !== key) {
+	// (with no handheld chosen yet, there is no image to ask about)
+	if (state.device && g.roomKey !== key) {
 		g.roomKey = key;
 		invoke("games_room", { device: state.device, size: card.size_bytes, image }).then((r) => {
 			if (g.roomKey !== key || r == null) return;

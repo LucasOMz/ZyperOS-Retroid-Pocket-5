@@ -2617,7 +2617,7 @@
 	// While ZyperOS is installed or files are copied he comes 15 seconds after the page does (visits.js, settled), and five seconds after a hand on the page. (level 1's visits outside an install are visits.js's; the completed page has rest's own)
 	const WAIT = () => zVisits.long() ? handAt > stillAt - 1 ? 5 : 0 : eff() === 3 ? 15 : 30, PAUSE = () => rnd(...(J && !J.over || zVisits.long() ? [0, [10, 15], [5, 8], [12, 18]] : document.querySelector("#bkf:not([hidden])") ? [0, [10, 10], [5, 10], [12, 18]] : [0, [30, 60], [10, 20], [12, 18]])[eff() || 1]); let coolT = 0, handAt = -1e9;
 	// level 3: after each one he leaves the page, and the next, of any size, comes 12 to 18 s after the last one ended
-	function* leave() { settle(); yield* off1(); for (let left = PAUSE(); left > 0 && !wish && !(J && J.over); left--) yield [Math.min(1, left), () => {}]; }
+	function* goOff() { settle(); yield* off1(); for (let left = PAUSE(); left > 0 && !wish && !(J && J.over); left--) yield [Math.min(1, left), () => {}]; }
 	function* rest(secs = Math.round(rnd(3, 6))) { const y0 = Math.min(...T.map((t) => t.t)), t = pick(T.slice(1).filter((t) => t.t < y0 + 8)) || pick(T); yield* fly(t.cx, t.t, { stand: true }); kick(t, { y: 140 }); face(pick([-1, 1])); for (let left = secs; left > 0 && !todo && !petted && !wish; left--) yield* stay(Math.min(1, left) / opt.pace, (p, u) => { Z.y = t.t + t.s.y; return { sit: 1, wag: .5 + .5 * sin(u * 2), pitch: .4 + .3 * sin(u * 1.3), pant: sin(u * .9) > 0 ? .8 : 0, ear: sin(u * 3.1) > .9 ? .6 : 0 }; }); }
 	function* checks() {
 		// first each tile once, no two alike in a row; then one now and again
@@ -2670,7 +2670,7 @@
 		set({ spin: 0 }); const top = T[2] || T.at(-1); yield* fly(top.cx, top.t, { stand: true, face: -1, d: .5 }); if (END.bad) sad(); else { if (END.loud) fanfare(); confetti(innerWidth * .5, innerHeight * .42, 90); confetti(top.cx, top.t, 40); } score(END.points, top.cx, top.t - 40); yield* stay(.8, (p, u) => ({ wag: 1, pant: 1, pitch: .7, rock: -.08 })); for (const t of pieces) { t.w = 17; t.z = .34; }
 	}
 	// a scene that fails is over: said in the log, everything put back, and on from there. It covers the whole page, so it cannot be left standing
-	function frame(now) { try { frame1(now); } catch (e) { console.error(e); restart(); } }
+	function frame(now) { try { frame1(now); } catch (e) { console.error(e); const said = String(e.stack || e); if (said !== frame.said) logPage("scene: " + (frame.said = said)); restart(); } }
 	function frame1(now) {
 		if (late1 && mode !== "in" && mode !== "out") { late1 = false; restart(); }
 		if (logo1 && eff() !== seen1) facePaint();
@@ -2753,7 +2753,7 @@
 	function* off1() { if (!Z) return; const f = Z.x < innerWidth / 2 ? -1 : 1; face(f); set({ spin: 0 }); const y0 = Z.y; yield [.18, (p) => { Z.y = mix(y0, floor(), p); }]; yield* run1(f < 0 ? -80 : innerWidth + 80, floor(), 1300); Z = null; zc.style.display = "none"; }
 	function* base() { if (END) { for (const t of finSet.T) t.el.classList.add("ok"); if (!still.matches) yield* again1(); return; } if (J && !J.over && !still.matches) { yield* off1(); yield* work1(); return; } if (Z) yield* off1(); yield* idler(); }
 	// the finished page again, after a window over it, or the fun switched back on
-	function* again1() { yield* off1(); pieces = finSet.pieces; T = finSet.T; I = insides([fin]); measure(); for (const t of T) t.el.classList.add("ok"); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); for (;;) { yield* asked(); if (eff() === 3 && !bad1) { yield* leave(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); } else yield* rest(); yield* asked(); if (!bad1) { idle = true; yield* act(pick(Object.keys(ACT)), pick(T)); idle = false; } } }
+	function* again1() { yield* off1(); pieces = finSet.pieces; T = finSet.T; I = insides([fin]); measure(); for (const t of T) t.el.classList.add("ok"); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); for (;;) { yield* asked(); if (eff() === 3 && !bad1) { yield* goOff(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); } else yield* rest(); yield* asked(); if (!bad1) { idle = true; yield* act(pick(Object.keys(ACT)), pick(T)); idle = false; } } }
 	function* after1(f) { while (visiting()) yield [.1, () => {}]; yield* f(); }
 	// ---- the installing page, all of it his: the bar he buries bones in, a paper that knocks the heading, a hydrant that floods
 	// the page, a washing line across the top. Counters where the boxed scene was
@@ -2813,7 +2813,7 @@
 	function* work1() {
 		const come = function* () { yield* scanWork(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); }; while (visiting() || pend || banner) yield [.1, () => {}]; yield [.4, () => {}]; yield* come();
 		// one of the job's own scenes, then a trick, or at level 1 a visit, in turn: a rest after each
-		const sat = function* () { if (eff() === 3) { yield* leave(); if (!J.over) yield* come(); return; } yield* run1(rnd(.2, .8) * innerWidth, floor()); for (let left = PAUSE(); left > 0 && !J.over && !petted && !wish; left--) yield* stay(Math.min(1, left), (p, u) => ({ sit: 1, wag: .5 + .5 * sin(u * 2), pitch: .4 + .3 * sin(u * 1.3), pant: sin(u * .9) > 0 ? .8 : 0 })); };
+		const sat = function* () { if (eff() === 3) { yield* goOff(); if (!J.over) yield* come(); return; } yield* run1(rnd(.2, .8) * innerWidth, floor()); for (let left = PAUSE(); left > 0 && !J.over && !petted && !wish; left--) yield* stay(Math.min(1, left), (p, u) => ({ sit: 1, wag: .5 + .5 * sin(u * 2), pitch: .4 + .3 * sin(u * 1.3), pant: sin(u * .9) > 0 ? .8 : 0 })); };
 		for (let n = 0; !J.over; n++) {
 			yield* scanWork(); const k = J.kind; if (k !== "sock") rope = null; if (wish !== "visit") yield* asked(); yield* LIVE[k](); if (J.over) break;
 			yield* sat(); if (J.over) break; if (n % 2 === 0) continue; if (wish !== "visit") yield* asked();

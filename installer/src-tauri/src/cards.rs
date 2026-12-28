@@ -4148,6 +4148,29 @@ mod tests {
         assert_eq!(page, carried, "app.js's CARRIED is not config/devices");
     }
 
+    /// A function written twice in the same place of a page's script: the later one takes the earlier one's calls and
+    /// nothing says so (play.js's `leave`, which left the finished page's buttons dead)
+    #[test]
+    fn no_function_of_the_page_is_written_twice() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
+        let mut looked = 0;
+        for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
+            if f.extension().is_none_or(|e| e != "js") { continue; }
+            looked += 1;
+            // (at the file's own level, or its one enclosing function's: deeper ones can share a name in two places)
+            let mut had = std::collections::HashSet::new();
+            for l in std::fs::read_to_string(&f).unwrap().lines() {
+                let deep = l.starts_with('\t');
+                let l = l.strip_prefix('\t').unwrap_or(l);
+                let l = l.strip_prefix("async ").unwrap_or(l);
+                let Some(l) = l.strip_prefix("function* ").or_else(|| l.strip_prefix("function ")) else { continue };
+                let name = l.split('(').next().unwrap().to_string();
+                assert!(had.insert((deep, name.clone())), "{} has two functions named {name}", f.display());
+            }
+        }
+        assert!(looked > 10, "only {looked} scripts looked at");
+    }
+
     #[test]
     fn names_each_device_as_zyperos_does() {
         for d in Device::all() {
