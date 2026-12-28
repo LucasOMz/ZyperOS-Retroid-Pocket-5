@@ -321,6 +321,13 @@ mod tests {
         })
     }
 
+    /// ffmpeg is not told of a log by the environment
+    #[test]
+    fn ffmpeg_gets_no_report_setting() {
+        let c = command(Path::new("ffmpeg"));
+        assert!(c.get_envs().any(|(k, v)| k == "FFREPORT" && v.is_none()));
+    }
+
     #[test]
     fn a_cover_is_drawn_at_most_512_on_its_longest_edge() {
         assert_eq!(drawn(512, 731), (359, 512));
@@ -796,10 +803,11 @@ fn made(src: &Path, how: How, tag: &str, cache: &Path, on: &mut dyn FnMut(f64) -
     Ok(to)
 }
 
-/// ffmpeg without a console window of its own on Windows
+/// ffmpeg without a console window of its own on Windows, and without a log
+/// of its own (FFREPORT)
 fn command(ff: &Path) -> std::process::Command {
-    #[allow(unused_mut)]
     let mut c = std::process::Command::new(ff);
+    c.env_remove("FFREPORT");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
