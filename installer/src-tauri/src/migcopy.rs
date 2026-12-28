@@ -217,6 +217,40 @@ fn backup_name(dir: &Path, name: &str) -> String {
     (2..).map(|n| format!("{name}.bak{n}")).find(|b| !dir.join(b).exists()).expect("a free name")
 }
 
+/// When a file was last changed, in seconds since 1970; 0 for one that can't say
+fn changed(p: &Path) -> i64 {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// The same bytes are beside `name` as one of its backups: a migration run again
+fn kept_already(dir: &Path, name: &str, ours: &[u8]) -> bool {
+    std::iter::once(format!("{name}.bak")).chain((2..).map(|n| format!("{name}.bak{n}")))
+        .map(|b| dir.join(b))
+        .take_while(|p| p.exists())
+        .any(|p| std::fs::read(p).is_ok_and(|b| b == ours))
+}
+
+/// The card's battery save of `it`'s game at the top of Saves/, for one that
+/// goes to its system's folder (Saves/<system>/<game>.srm). None where a game
+/// of another system has that name too, on the card or in this migration: the
+/// save at the top may be that one's
+fn top_save(volume: &Path, m: &Migration, it: &Item) -> Option<PathBuf> {
+    let (system, name) = it.to.strip_prefix("Saves/")?.split_once('/')?;
+    let stem = name.strip_suffix(".srm").filter(|s| !s.contains('/'))?;
+    let top = volume.join("Saves").join(name);
+    if !top.is_file() {
+        return None;
+    }
+    let other = |folder: &str, file: &str| {
+        let base = file.rsplit('/').next().unwrap_or(file);
+        folder != system && base.rsplit_once('.').map_or(base, |(s, _)| s).eq_ignore_ascii_case(stem)
+    };
+    let coming = m.items.iter().filter(|i| i.kind == Kind::Game)
+        .filter_map(|i| i.to.strip_prefix("Roms/")?.split_once('/'))
+        .any(|(f, file)| other(f, file));
+    (!coming && !crate::cardgames::list(volume).iter().any(|g| other(g.folder, &g.file))).then_some(top)
+}
+
 /// A folder's newest file's time, in seconds: what a whole save's age is (each of its files written as the game saves).
 /// Not the computer's own files beside them ("._PARAM.SFO", written on exFAT by a Mac whenever it touches the save)
 fn newest(dir: &Path) -> i64 {
@@ -455,6 +489,25 @@ pub fn write(
             let end = states.get(&state).cloned().unwrap_or_default();
             put(&r, it, bytes, &dir, &format!("{name}{end}"), ext4, cache, check)?;
             continue;
+        }
+        // A save for its system's folder, where the handheld looks first, of a
+        // game the card has a newer one of at the top of Saves/ (where it is
+        // with Sync off): ours goes there as a backup, or it would hide that one
+        if it.kind == Kind::Save && !to.exists() {
+            if let Some(top) = top_save(volume, m, it).filter(|t| changed(t) >= it.modified) {
+                let ours = match bytes.take() {
+                    Some(b) => b,
+                    None => r.read(&it.from)?,
+                };
+                if std::fs::read(&top).map_err(|e| format!("{}: {e}", top.display()))? != ours {
+                    let bak = backup_name(&dir, &name);
+                    if !kept_already(&dir, &name, &ours) {
+                        put(&r, it, Some(ours), &dir, &bak, ext4, cache, check)?;
+                        sent.backups += 1;
+                    }
+                }
+                continue;
+            }
         }
         if to.exists() {
             match it.kind {
