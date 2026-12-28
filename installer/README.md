@@ -78,9 +78,9 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    - **Migrate from another system**: see
      [Migrating](#migrating-from-another-system).
 
-   **Restore last session** shows here when the last run added games and
-   didn't finish. It puts back the folders, games and settings, and asks for
-   the same card. Games compressed for that run are kept on this computer
+   **Restore last session** shows here when the last run added files and
+   didn't finish. It puts back the folders, games, BIOS files, music, audiobooks,
+   videos and settings, and asks for the same card. Games compressed for that run are kept on this computer
    until they are on the card; **Delete them** removes them.
 2. **Choose your handheld.** Each one this installer's release carries, and
    any the newest release has a card image for

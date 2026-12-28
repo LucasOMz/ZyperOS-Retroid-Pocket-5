@@ -123,6 +123,7 @@
 	er.in.append(erBox); window.zEraseTop = () => window.zAtErase() ? erBox : null;
 	function eraseDraw() {
 		const c = selected(), fresh = state.action === "fresh";
+		er.li.classList.toggle("su-erases", fresh);
 		if (!c) {
 			er.t.textContent = fresh ? "Erase and install" : "Review"; if (er.key === "out") return; er.key = "out";
 			return erPut();	// (the box says it)

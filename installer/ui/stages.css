@@ -565,7 +565,7 @@ body.su #cards .su-card.wide { grid-column: span 2; flex-direction: row; align-i
 /* the end, in the last step */
 @media (max-width: 700px) { #rn .wf-in > *, .rn-bad { margin-left: 0; } }
 /* the erase, the last step */
-#su .su-erase { margin-top: 10px; } #su .su-erase p { margin: 0 0 8px; } #su [data-su="erase"].on .wf-n { border-color: var(--warning); color: var(--warning); } #su .wf-in > .check { margin-top: 12px; } #su .wf-in > .sa-note { margin-top: 10px; }
+#su .su-erase { margin-top: 10px; } #su .su-erase p { margin: 0 0 8px; } #su .su-erases.on .wf-n { border-color: var(--warning); color: var(--warning); } #su .wf-in > .check { margin-top: 12px; } #su .wf-in > .sa-note { margin-top: 10px; }
 /* (its figures' line keeps its room as the step rolls up: losing it there moved the panel twice at once) */
 #working.rn .zy-lane.over #zy-figs { display: flex; }
 /* a choice made in a window, on a line of its own in the steps: migrating, a rumble motor (setup.js, line) */

@@ -4211,7 +4211,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					let mo = ks.querySelector("option[data-mk-mixed]");
 					if (mixed && !mo) { mo = d.createElement("option"); mo.dataset.mkMixed = "1"; mo.textContent = "Mixed"; mo.disabled = true; ks.prepend(mo); }
 					if (!mixed && mo) mo.remove();
-					if (mixed) mo.selected = true; else ks.value = c[g];
+					if (mixed) mo.selected = true; else if (!(c.copy && g !== "menu")) ks.value = c[g];	/* (off: its one choice is Original) */
 					continue;
 				}
 				if (row.classList.contains("cpav-flat")) { g = row.dataset.gl.split("|")[0]; if (row.dataset.own) menu(row, row.dataset.gl); continue; }

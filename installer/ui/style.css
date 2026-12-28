@@ -2068,6 +2068,8 @@ section[data-step=compress] #quality-card { margin: 0 0 10px; }
 /* Review's rows: what it is, more under it, its size, and Change, all in line */
 #sum-table .sum-row { grid-template-columns: 150px minmax(0, 1fr) auto 60px; padding: 7px 0; }
 #sum-table .sum-row > .link { justify-self: end; }
+/* (Restored beside a name: every row makes room for it, so what is copied stays in one line down the table) */
+#sum-table:has(.tag-restored) .sum-row { grid-template-columns: 176px minmax(0, 1fr) auto 60px; }
 .sum-v.two { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
 .sum-v.two b { font-weight: 400; color: var(--text); }
 .sum-v.two small { font-size: var(--meta); color: var(--text-dim); }

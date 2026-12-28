@@ -182,12 +182,16 @@
 	}
 	// a card with no ZyperOS chosen for an update or for games: said under the cards, with the way to have it on there
 	const none = window.zProblemBox("page"), noneW = h("div", { class: "pb-w under" }, h("div", {}, none)); $("cards").after(noneW);
+	const cardAsks = () => { const b = $("card-ask-use"); return !!b && !b.closest("[hidden]"); }; let nextWhy = "";
 	function noneDraw(c) {
 		const on = state.screen === "main" && state.step === "card" && !!state.device && noSystem(c);
 		if (on) none.say("stop", "There is no ZyperOS on this card", (state.want === "update" ? "Only a ZyperOS card can be updated." : "Games can only be added to a ZyperOS card.") + " Installing ZyperOS erases everything on this card.", 1,
 			{ go: "Install ZyperOS…", run: () => { chooseWant("fresh"); window.zSetupOn("card"); } });
 		// (it says why Next is off, so it is never out of view: under two cards in a small window it was)
-		if (on && !noneW.classList.contains("on")) window.zMig.ride(() => state.step === "card" && noneW.classList.contains("on") ? noneW.closest(".wf-step") : null, (r) => Math.max(0, r.end + 8 - (r.view - 30)), "none");
+		// (and so the question which handheld it's for)
+		const asks = state.screen === "main" && state.step === "card" && cardAsks(), why = on ? "none" : asks ? "asks" : "";
+		if (why && why !== nextWhy) window.zMig.ride(() => state.step === "card" && nextWhy ? noneW.closest(".wf-step") : null, (r) => Math.max(0, r.end + 8 - (r.view - 30)), "none");
+		nextWhy = why;
 		noneW.classList.toggle("on", on); $("card-say").classList.toggle("quiet", on);
 	}
 	function draw() {

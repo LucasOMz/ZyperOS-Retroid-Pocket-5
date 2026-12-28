@@ -12619,8 +12619,9 @@ function pathsById(scan) {
 }
 function sessionNow() {
 	const g = state.games, card = selected();
-	if (state.action !== "games" || !g.paths.length || !card || !g.scan || g.scanning) return null;
-	const at = pathsById(g.scan);
+	const a = state.av, av = AV_KINDS.some((k) => a.paths[k].length);
+	if (state.action !== "games" || !g.paths.length && !av || !card || g.paths.length && (!g.scan || g.scanning) || avLooking()) return null;
+	const at = g.scan ? pathsById(g.scan) : new Map();
 	const byPath = (o) => Object.fromEntries(Object.entries(o).map(([id, v]) => [at.get(id), v]).filter(([p]) => p));
 	return {
 		v: SESSION_V, unfinished: state.session.unfinished, at: Date.now(),
@@ -12629,7 +12630,17 @@ function sessionNow() {
 		shelf: byPath(g.shelf), own: byPath(g.own), bios: g.bios, biosSkip: [...g.biosSkip], biosAll: g.biosAll,
 		compress: g.compress, make: g.make, preset: g.preset, keep: g.keep, keepDir: g.keepDir,
 		media: g.media, checkCopies: g.checkCopies, hideThere: g.hideThere,
+		// (the BIOS files found or added by hand: read again when they are put back)
+		biosFiles: g.biosFound.map((f) => f.path),
+		// music, menu music, audiobooks and videos: where they are, those taken off the list or deselected, what each
+		// kind is made into, and how many were selected
+		av: { paths: a.paths, gone: [...a.gone], off: [...a.off], cz: a.cz, n: avPicks().length },
 	};
+}
+// What a session had selected: "12 games and 64 other files"
+function sessionFiles(o) {
+	const n = (o.ticked || []).length, m = (o.av || {}).n || 0;
+	return m ? (n ? gamesN(n) + " and " + plural(m, "other file", "other files") : plural(m, "file", "files")) : gamesN(n);
 }
 
 function sessionWrite(s, now) {
@@ -12648,7 +12659,7 @@ function sessionTick() {
 	$("restore-last").hidden = !offer;
 	if (offer) {
 		const when = new Date(s.offer.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-		$("restore-last-what").textContent = "Last session, " + when + ": " + gamesN((s.offer.ticked || []).length) + " for " + sessionCardName(s.offer.card);
+		$("restore-last-what").textContent = "Last session, " + when + ": " + sessionFiles(s.offer) + " for " + sessionCardName(s.offer.card);
 		// The games compressed for it and kept, with a way to delete them
 		if (s.kept === undefined) {
 			s.kept = null;
@@ -12689,7 +12700,7 @@ async function sessionLaunch() {
 	} catch (e) {
 		console.error("Reading the last session: " + e);
 	}
-	if (!saved || saved.v !== SESSION_V || !(saved.paths || []).length || !saved.card) {
+	if (!saved || saved.v !== SESSION_V || !(saved.paths || []).length && !(saved.av && AV_KINDS.some((k) => saved.av.paths[k].length)) || !saved.card) {
 		s.held = false;
 		return render();
 	}
@@ -12699,10 +12710,9 @@ async function sessionLaunch() {
 		s.offer = saved;
 		return render();
 	}
-	const n = (saved.ticked || []).length;
 	const lines = [
-		"Adding " + gamesN(n) + " to " + sessionCardName(saved.card) + (DEVICE[saved.device] ? ", for " + THE[saved.device] : "") + ".",
-		"It stopped before every game was on the card. Resume continues where it left off: games already on the card are skipped, and games already compressed are not compressed again.",
+		"Adding " + sessionFiles(saved) + " to " + sessionCardName(saved.card) + (DEVICE[saved.device] ? ", for " + THE[saved.device] : "") + ".",
+		"It stopped before every file was on the card. Resume continues where it left off: files already on the card are skipped, and games already compressed are not compressed again.",
 	];
 	$("resume-what").replaceChildren(...lines.map((t) => Object.assign(document.createElement("span"), { className: "line", textContent: t })));
 	$("resume-ask").hidden = false;
@@ -12771,6 +12781,7 @@ function sessionFresh() {
 	g.scan = null;
 	g.on = new Set();
 	g.bios = {};
+	g.biosFound = [];
 	g.biosSkip = new Set();
 	invoke("session_clear", { made: true }).catch((e) => console.error("Starting fresh: " + e));
 	render();
@@ -12808,6 +12819,18 @@ function sessionRestore(saved, carry) {
 	});
 	g.paths = [];
 	g.scan = null;
+	const a = state.av, av = saved.av || { paths: {}, gone: [], off: [], cz: {} };
+	for (const k of AV_KINDS) { a.paths[k] = (av.paths[k] || []).slice(); a.items[k] = []; }
+	a.gone = new Set(av.gone);
+	a.off = new Set(av.off);
+	Object.assign(a.cz, av.cz);
+	a.for = undefined; // (looked through once the card is in: avCardChanged)
+	g.biosFound = [];
+	if ((saved.biosFiles || []).length) invoke("bios_files", { paths: saved.biosFiles }).then((found) => {
+		const have = new Set(g.biosFound.map((f) => f.path));
+		g.biosFound.push(...found.filter((f) => !have.has(f.path)));
+		render();
+	}, (e) => { g.error = sentence(String(e)); render(); });
 	g.restore = { ticked: new Set(saved.ticked || []), shelf: saved.shelf || {}, own: saved.own || {}, carry };
 	// what Restore last session filled in, so each shows a Restored tag until it's changed (the user, 2026-12-21)
 	s.restored = { device: saved.device, board: saved.board || null, paths: JSON.stringify(saved.paths.slice().sort()),
@@ -12859,7 +12882,7 @@ function resumeStep() {
 		return;
 	}
 	if (r.stage === "scan") {
-		if (g.scanning || g.mediaLooking || !g.scan || r.going) return;
+		if (g.scanning || g.mediaLooking || g.paths.length && !g.scan || avLooking() || r.going) return;
 		r.going = true;
 		queueMicrotask(() => {
 			r.stage = "done";
@@ -13271,6 +13294,8 @@ function demo() {
 			case "card_bios_delete":
 				demo.biosGone.add(args.key);
 				return new Promise((r) => setTimeout(r, 300));
+			case "bios_files": return Promise.resolve([["SEGACD-disc", "bios_CD_U.bin", 131072], ["GB-boot", "gb_bios.bin", 256], ["PCE-cd3", "syscard3.pce", 262144]]
+				.flatMap(([key, name, bytes]) => args.paths.filter((p) => p.endsWith("/" + name)).map((path) => ({ key, name, path, bytes, good: true }))));
 			case "add_bios": return Promise.resolve([[{ key: "PCE-cd3", name: "syscard3.pce", path: "/Users/you/BIOS/syscard3.pce", bytes: 262144, good: true }], []]);
 			case "find_bios":
 				return new Promise((resolve) => setTimeout(() => resolve([
