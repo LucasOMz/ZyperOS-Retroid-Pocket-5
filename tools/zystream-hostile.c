@@ -188,7 +188,7 @@ static bool alive(void)
 {
 	int st;
 
-	return waitpid(g_pid, &st, WNOHANG) == 0 && http("GET", "/w/", NULL, NULL, NULL, 0, NULL, 0) == 200;
+	return waitpid(g_pid, &st, WNOHANG) == 0 && http("GET", "/", NULL, NULL, NULL, 0, NULL, 0) == 200;
 }
 
 /* ---- STUN, made here ------------------------------------------------------ */
@@ -346,7 +346,7 @@ static int cl_join(cl *c, const char *fp, const char *door, const char *host, co
 		"m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:1\r\na=rtpmap:111 opus/48000/2\r\n", fp);
 	int st;
 
-	snprintf(path, sizeof path, "/w/offer%s%s", *door ? "?" : "", door);
+	snprintf(path, sizeof path, "/offer%s%s", *door ? "?" : "", door);
 	st = http("POST", path, host, more, offer, (size_t)n, ans, sizeof ans);
 	if (st != 200) return st;
 	if (!(p = strstr(ans, "a=ice-ufrag:")) || sscanf(p + 12, "%15[a-z0-9]", c->ufrag) != 1) return -1;
@@ -545,26 +545,26 @@ static void stranger_http(const ident *id)
 	/* A site that gave its own name this address (the Host is the site's),
 	 * and a site's page that posts here (the Origin is the site's): neither
 	 * gets the page, and neither a right key nor a PIN counts from them */
-	CHECK(http("GET", "/w/", "evil.example", NULL, NULL, 0, NULL, 0) == 403, "the page under a site's name");
-	CHECK(http("GET", "/w/", "127.0.0.1", NULL, NULL, 0, NULL, 0) == 403, "the page with no port in the name");
+	CHECK(http("GET", "/", "evil.example", NULL, NULL, 0, NULL, 0) == 403, "the page under a site's name");
+	CHECK(http("GET", "/", "127.0.0.1", NULL, NULL, 0, NULL, 0) == 403, "the page with no port in the name");
 	CHECK(cl_join(&c, id->fp, "k=" KEY, "evil.example", NULL) == 403, "the right key under a site's name");
 	CHECK(cl_join(&c, id->fp, "k=" KEY, NULL, "Origin: http://evil.example\r\n") == 403, "the right key from a site's page");
 	for (int i = 0; i < 12; i++) {
 		char door[24];
 
 		snprintf(door, sizeof door, "pin=%04d", 9000 + i);
-		snprintf(out, sizeof out, "/w/offer?%s", door);
+		snprintf(out, sizeof out, "/offer?%s", door);
 		st = http("POST", out, NULL, "Origin: http://evil.example\r\n", "x", 1, NULL, 0);
 		CHECK(st == 403, "a PIN from a site's page");
 	}
 	CHECK(!strstr(slurp(g_state), "pin closed"), "a site's PINs use up no tries");
 	/* Too much: a body of a megabyte, a head of 20000 bytes, bytes that are no request */
 	memset(big, 'a', sizeof big);
-	CHECK(http("POST", "/w/offer?k=" KEY, NULL, NULL, big, sizeof big, NULL, 0) != 200, "a body of a megabyte");
+	CHECK(http("POST", "/offer?k=" KEY, NULL, NULL, big, sizeof big, NULL, 0) != 200, "a body of a megabyte");
 	memset(head, 'b', sizeof head);
 	memcpy(head, "X-A: ", 5);
 	memcpy(head + sizeof head - 3, "\r\n", 3);
-	CHECK(http("GET", "/w/", NULL, head, NULL, 0, NULL, 0) != 200, "a head of 20000 bytes");
+	CHECK(http("GET", "/", NULL, head, NULL, 0, NULL, 0) != 200, "a head of 20000 bytes");
 	for (int i = 0; i < 20; i++) {
 		if ((fd = tcp()) < 0) continue;
 		junk((uint8_t *)big, 4096);
@@ -578,11 +578,11 @@ static void stranger_http(const ident *id)
 	/* Half a request, on as many connections as are taken, and left open */
 	for (int i = 0; i < 30; i++) {
 		if ((fd = tcp()) < 0) continue;
-		send_all(fd, "GET /w/ HTTP/1.1\r\nHost: ", 24);
+		send_all(fd, "GET / HTTP/1.1\r\nHost: ", 22);
 		idle[open++] = fd;
 	}
 	usleep(200000);
-	st = http("GET", "/w/", NULL, NULL, NULL, 0, out, sizeof out);
+	st = http("GET", "/", NULL, NULL, NULL, 0, out, sizeof out);
 	printf("zystream-hostile: note: with %d half requests left open, the page answers %s\n", open, st == 200 ? "still" : "NOT (until they close or 20 s pass)");
 	for (int i = 0; i < open; i++) close(idle[i]);
 	usleep(200000);

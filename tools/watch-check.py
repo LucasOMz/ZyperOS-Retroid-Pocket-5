@@ -125,7 +125,7 @@ def main():
     try:
         page = Page(dbg)
         page.call("Page.enable")
-        base = "http://127.0.0.1:%d/w/" % port
+        base = "http://127.0.0.1:%d/" % port
         # an address typed by hand
         page.go(base)
         page.until("!document.querySelector('.gate').hidden && " + STATE + " === 'gate'", 8, "an address typed by hand meets the PIN's boxes")

@@ -9,7 +9,7 @@
  * share on 80 would stand in their way, and one that gave 80 up would lose who
  * watches. So port 80 is only a front door here: the launcher listens on it
  * while a share runs and nobody else needs it, and answers whatever is asked
- * with where the page is, "http://192.168.1.45:8096/w/". Whoever watches is on
+ * with where the page is, "http://192.168.1.45:81/". Whoever watches is on
  * zystream's own port, and stays there when the door shuts, when the name goes
  * and when the launcher leaves for a port.
  *

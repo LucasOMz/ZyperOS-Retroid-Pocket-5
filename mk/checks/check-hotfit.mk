@@ -1,6 +1,6 @@
 CHECKS += check-hotfit
 #| what stands on Share Screen's code page is whole in every language (src/hotfit.h, src/sharepanel.c on
-#| src/codepage.c): the longest address there is, 255.255.255.255:8098/w, and a home's, on one line or on two
+#| src/codepage.c): the longest address there is, 255.255.255.255:83, and a home's, on one line or on two
 #| broken after the host, over the PIN's four keys and never into them; the line under the title with its
 #| dots, the line under the code, the words in the PIN's place, with the widths of the fonts themselves; and
 #| nothing in the code that draws them that cuts or slides. And the line under the title of the list of

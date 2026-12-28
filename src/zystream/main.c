@@ -10,7 +10,7 @@
  *              [--name NAME] [--lang CODE] [--theme PATH] [--state FILE]
  *              [--pin-wait SECONDS] [--launcher-fd N [--tie PATH]]
  *
- * It serves DIR/watch/ over plain HTTP at /w/ on --addr alone (with the play
+ * It serves DIR/watch/ over plain HTTP at / on --addr alone (with the play
  * page's frame from DIR/play/, the page's words in the handheld's language
  * from DIR/i18n/CODE.js as i18n.js, and the handheld's look, PATH, as
  * theme.css: each from its one place, as p2d serves them), and the same
@@ -157,7 +157,7 @@ static int64_t now_ms(void)
 	return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* The time of day, for the test page alone (/w/now): it is held against a
+/* The time of day, for the test page alone (/now): it is held against a
  * browser's Date.now, and the test picture's stamp is the same clock's
  * (source.c). A report to a viewer has its own (report). */
 static int64_t wall_ms(void)
@@ -492,7 +492,7 @@ static bool ours(const char *said, const char *scheme)
 }
 
 /* Whether `host` is the handheld's name on the network with this port,
- * "zyperos.local:8096", or "zyperos-2.local:8096" where two are on it
+ * "zyperos.local:81", or "zyperos-2.local:81" where two are on it
  * (src/mdns.h). No site on the internet has a name that ends in .local. */
 static bool by_name(const char *host)
 {
@@ -516,7 +516,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * led to the address, which goes on when the name does not. Nothing else
 	 * is answered by it. */
 	if (by_name(httpd_header(r, "Host")) && !strcmp(m, "GET")) {
-		snprintf(path, sizeof path, "Location: http://%s:%d/w/\r\nCache-Control: no-store\r\n", g_addr, g_port);
+		snprintf(path, sizeof path, "Location: http://%s:%d/\r\nCache-Control: no-store\r\n", g_addr, g_port);
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply(r, 302, "text/plain", "", 0, path);
 		return;
@@ -532,9 +532,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		httpd_reply_status(r, 403, "no");
 		return;
 	}
-	if (!strcmp(m, "POST") && (!strcmp(p, "/w/offer") || (g_test_page && !strcmp(p, "/w/result")))) {
+	if (!strcmp(m, "POST") && (!strcmp(p, "/offer") || (g_test_page && !strcmp(p, "/result")))) {
 		if (!done) { httpd_want_body(r, HTTPD_BODY_MEM, NULL); return; }
-		if (!strcmp(p, "/w/offer")) { offer(r); return; }
+		if (!strcmp(p, "/offer")) { offer(r); return; }
 		{
 			size_t n = 0;
 			const char *b = httpd_body(r, &n);
@@ -545,7 +545,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		return;
 	}
 	if (strcmp(m, "GET")) { httpd_reply_status(r, 405, "no"); return; }
-	if (g_test_page && !strcmp(p, "/w/now")) {
+	if (g_test_page && !strcmp(p, "/now")) {
 		/* The clock, and what the test picture's 32 bits of time are counted from */
 		const int64_t now = wall_ms();
 		const int n = snprintf(path, sizeof path, "%lld %lld", (long long)now, (long long)(now & ~(int64_t)0xffffffff));
@@ -553,9 +553,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		httpd_reply(r, 200, "text/plain", path, (size_t)n, "Cache-Control: no-store\r\n");
 		return;
 	}
-	if (!strcmp(p, "/") || !strcmp(p, "/w")) { httpd_reply(r, 302, "text/plain", "", 0, "Location: /w/\r\n"); return; }
-	if (strncmp(p, "/w/", 3)) { httpd_reply_status(r, 404, "no"); return; }
-	p += 3;
+	/* Where the page stood before, for an address that somebody kept */
+	if (!strcmp(p, "/w") || !strcmp(p, "/w/")) { httpd_reply(r, 302, "text/plain", "", 0, "Location: /\r\n"); return; }
+	/* One name after the slash and no folder (name_ok): the page's files are
+	 * all there is, and nothing beside them or above them */
+	if (*p != '/') { httpd_reply_status(r, 404, "no"); return; }
+	p++;
 	if (!*p) p = "index.html";
 	if (!name_ok(p)) { httpd_reply_status(r, 404, "no"); return; }
 	if (!strcmp(p, "i18n.js")) snprintf(path, sizeof path, "%s/i18n/%s.js", g_root, g_lang);
