@@ -5,7 +5,8 @@
  * 1:1, more on a wider one, up to its edges. Then the rows as they are
  * drawn, on shelves of 1 to 30: none in the row twice, at rest or on any
  * frame of a step, the focused one in the middle, and no picture asked for
- * past those a shelf keeps. Each canvas in a process of its own, as in the
+ * past those a shelf keeps; and L1 and R1's jump, the same on every canvas.
+ * Each canvas in a process of its own, as in the
  * launcher (games_frame is laid out once). */
 #include "canvas.h"
 #include "games.h"
@@ -105,6 +106,27 @@ static int want(const char *what, int got, int due, int count)
 	return 1;
 }
 
+/* L1 and R1 on the covers and the band: seven on, whatever the canvas, six
+ * on a shelf of seven, where seven would come back to the same game */
+static int jumps(void)
+{
+	int bad = 0;
+
+	for (int n = 1; n <= MOST; n++)
+		for (int at = 0; at < n; at++)
+			for (int dir = -1; dir <= 1; dir += 2) {
+				const int by = n == 7 ? 6 : 7, due = ((at + dir * by) % n + n) % n;
+				const int got = games_jump(at, n, dir);
+
+				if (got == due && (n == 1 || got != at)) continue;
+				bad++;
+				if (at || dir < 0) continue;     /* one line a shelf */
+				fprintf(stderr, "FAIL R1 on a shelf of %d on %d x %d: from 0 to %d, %d due\n",
+				        n, canvas_w, canvas_h, got, due);
+			}
+	return bad;
+}
+
 static int one(int c)
 {
 	static char key[MOST][8];
@@ -181,6 +203,7 @@ static int one(int c)
 		}
 		if (bad) break;
 	}
+	bad += jumps();
 	bad += want("Covers in sight", covers_seen(), C[c].covers, MOST);
 	/* The far pair still where it is on 4:3, from the middle */
 	{
