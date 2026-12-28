@@ -33,6 +33,10 @@ CONFIG_KEYBOARD_GPIO=y
 CONFIG_INPUT_PM8941_PWRKEY=y
 CONFIG_INPUT_EVDEV=y
 
+# A port's own root, laid in memory over the image's (tools/portroot.c): a
+# module in ROCKNIX's config, and this image ships none but the radio's.
+CONFIG_OVERLAY_FS=y
+
 # The Link Cable's cut (src/linknet.c), as on every board.
 CONFIG_INET_DIAG=y
 CONFIG_INET_TCP_DIAG=y

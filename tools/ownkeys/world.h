@@ -39,8 +39,9 @@ static const w_dev w_devs[W_COUNT] = {
 	[W_POWER] = { "The power key", 0x19, 0, { KEY_POWER }, false, false, false },
 	[W_PAD]   = { "The joypad", 0x19, 1, { W_PADKEYS, 0x2c0 }, false, true, true },
 	[W_KEYS]  = { "gpio-keys", 0x19, 1, { KEY_VOLUMEDOWN, KEY_VOLUMEUP }, false, false, false },
-	/* ALSA's, with no bus */
-	[W_JACK]  = { "Headphones", 0, 0, { 0 }, true, false, false },
+	/* ALSA's, with no bus, and with a headset's own buttons, as Qualcomm's
+	 * sound cards make it: its volume keys are never the handheld's */
+	[W_JACK]  = { "Headset Jack", 0, 0, { KEY_MEDIA, KEY_VOLUMEUP, KEY_VOLUMEDOWN }, true, false, false },
 };
 
 /* eventN is w_devs[w_at[N]], the folder listed in the same order */

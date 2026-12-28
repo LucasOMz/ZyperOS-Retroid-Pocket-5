@@ -1319,7 +1319,7 @@ static void input_scan(void)
 			stick_probe();
 			if (BIT_IS_SET(ff, FF_RUMBLE)) motor_node = i;
 		}
-		else if (fd_keys < 0  && BIT_IS_SET(keys, KEY_VOLUMEUP))        fd_keys = fd;
+		else if (fd_keys < 0 && !evown_headset(keys, sw) && BIT_IS_SET(keys, KEY_VOLUMEUP)) fd_keys = fd;
 		else if (fd_voldn < 0 && !BIT_IS_SET(keys, KEY_VOLUMEUP) && BIT_IS_SET(keys, KEY_VOLUMEDOWN) &&
 		         !BIT_IS_SET(keys, KEY_POWER))                          fd_voldn = fd;
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;

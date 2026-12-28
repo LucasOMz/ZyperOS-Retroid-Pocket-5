@@ -505,7 +505,7 @@ static void input_scan(void)
 			g_pad_fd = fd;
 			snprintf(g_pad_path, sizeof g_pad_path, "%s", path);
 		}
-		else if (g_keys_fd < 0 && BIT_IS_SET(keys, KEY_VOLUMEUP))       g_keys_fd = fd;
+		else if (g_keys_fd < 0 && !evown_headset(keys, sw) && BIT_IS_SET(keys, KEY_VOLUMEUP)) g_keys_fd = fd;
 		else if (g_voldn_fd < 0 && !BIT_IS_SET(keys, KEY_VOLUMEUP) && BIT_IS_SET(keys, KEY_VOLUMEDOWN) &&
 		         !BIT_IS_SET(keys, KEY_POWER))                         g_voldn_fd = fd;
 		else if (RK_JACK && g_jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT)) g_jack_fd = fd;

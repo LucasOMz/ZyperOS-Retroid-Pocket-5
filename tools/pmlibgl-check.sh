@@ -53,14 +53,14 @@ echo "check-pmlibgl: $GL"
 for f in sd/*/portmaster.txt; do
 	id=${f#sd/}; id=${id%/*}
 	# the images on Mesa, whose libglvnd gives desktop OpenGL
-	case $id in pixel2 | r36s | g350) want=driver ;; *) want=gl4es ;; esac
+	case $id in pixel2 | r36s | g350 | rp5) want=driver ;; *) want=gl4es ;; esac
 	got=$(run "$id" stardewvalley "$GL")
 	[ "$got" = "$want" ] && ok "$id: Stardew Valley gets $want" || fail "$id: Stardew Valley gets $got, not $want"
 	got=$(run "$id" another "$GL")
 	[ "$got" = gl4es ] && ok "$id: a port not on the list gets gl4es" || fail "$id: a port not on the list gets $got"
 done
 # a new folder over a system from before the library: gl4es, as before
-for id in pixel2 r36s g350; do
+for id in pixel2 r36s g350 rp5; do
 	got=$(run "$id" stardewvalley "$GL" "$T/no-such-library")
 	[ "$got" = gl4es ] && ok "$id on a system without libOpenGL.so.0: Stardew Valley gets gl4es" ||
 		fail "$id on a system without libOpenGL.so.0: Stardew Valley gets $got, not gl4es"

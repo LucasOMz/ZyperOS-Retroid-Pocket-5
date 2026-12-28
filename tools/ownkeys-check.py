@@ -54,12 +54,12 @@ CASES = {
     'the launcher, pixel2.c': (BITS + NOCOPY + '''
 #define RK_JACK 1
 #define RK_FN_SW -1
-static int fd_pad, pad_node, motor_node, fd_keys, fd_power, jack_fd, mute_fd;
+static int fd_pad, pad_node, motor_node, fd_keys, fd_voldn, fd_power, jack_fd, mute_fd;
 static bool own_motor;
 static void stick_probe(void) { }
 static void plat_motor_found(bool on) { own_motor = on; }
 ''' + function('src/device/pixel2.c', 'static void input_scan(void)\n{'), '''
-	fd_pad = pad_node = motor_node = fd_keys = fd_power = jack_fd = mute_fd = -1;
+	fd_pad = pad_node = motor_node = fd_keys = fd_voldn = fd_power = jack_fd = mute_fd = -1;
 	input_scan();
 	CHECK(fd_power == FD(W_POWER), "POWER");
 	CHECK(fd_pad == FD(W_PAD) && pad_node == w_node(W_PAD), "the joypad");
@@ -81,12 +81,12 @@ static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; 
 ''' + OWN),
     "Diatom, port/pixel2.c": (BITS + '''
 #define RK_JACK 1
-static int g_pad_fd, g_keys_fd, g_jack_fd;
+static int g_pad_fd, g_keys_fd, g_voldn_fd, g_jack_fd;
 static char g_pad_path[32], g_motor_path[32];
 ''' + function('diatom/port/pixel2.c', 'static void input_scan(void)\n{'), '''
 	char own[32];
 
-	g_pad_fd = g_keys_fd = g_jack_fd = -1;
+	g_pad_fd = g_keys_fd = g_voldn_fd = g_jack_fd = -1;
 	g_pad_path[0] = g_motor_path[0] = 0;
 	input_scan();
 	snprintf(own, sizeof own, "/dev/input/event%d", w_node(W_PAD));
@@ -141,7 +141,8 @@ static void scan(int menu_code, int bright_code)
 		if (has_vol[i]) { vols++; own_vols += fds[i].fd == FD(W_KEYS); }
 	}
 	CHECK(menus == 1, "one MENU");
-	CHECK(own_vols == 1 && vols == 1, "the volume keys");
+	/* And a headset's, on the jack: portkeys reads every one there is */
+	CHECK(own_vols == 1 && vols == 2, "the volume keys");
 '''+ OWN),
     "Diatom, port/usbpad.c": ('''
 #include "inbutton.h"
@@ -268,7 +269,7 @@ static ssize_t w_plugs(void *to, size_t len)
 #define input_event_usec time.tv_usec
 /* The R36S's kind of handheld, with sticks, and the Pixel 2's, with none */
 static const struct { dev_input input; } STICKS = { { DEV_KEYS(PIXEL2_KEYS), {
-	{ true, ABS_X, ABS_Y, IN_LEFT, 0 }, { true, ABS_RX, ABS_RY, IN_RS_LEFT, 0 } } } },
+	{ true, ABS_X, ABS_Y, IN_LEFT, 0 }, { true, ABS_RX, ABS_RY, IN_RS_LEFT, 0 } }, DEV_NO_TRIGGERS } },
 	NONE = { PIXEL2_INPUT };
 static __typeof__(STICKS) *dev;
 #define DEV (*dev)

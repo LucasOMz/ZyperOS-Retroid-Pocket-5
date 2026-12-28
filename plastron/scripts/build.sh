@@ -400,6 +400,8 @@ if grep -q '^BR2_PACKAGE_LIB32=y' "$OUTPUT/.config"; then
 	lib32_flavor=lib32
 	! grep -q '^BR2_PACKAGE_LIB32_GL32=y' "$OUTPUT/.config" || lib32_flavor=lib32gl
 	# shellcheck disable=SC2086 # make's targets, each a word
+	# Or lib32's with the Adreno's driver, where the image's own Mesa has it
+	! grep -q '^BR2_PACKAGE_MESA3D_PX2_FREEDRENO=y' "$OUTPUT/.config" || lib32_flavor=lib32fd
 	FLAVOR=$lib32_flavor PLASTRON_OUTPUT=$OUTPUT-lib32 sh /src/scripts/build.sh $lib32_targets
 	make -C "$OUTPUT" -s --no-print-directory lib32-dirclean
 fi

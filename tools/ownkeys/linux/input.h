@@ -20,6 +20,7 @@
 #define KEY_VOLUMEDOWN 114
 #define KEY_VOLUMEUP 115
 #define KEY_POWER 116
+#define KEY_MEDIA 226
 #define BTN_SOUTH 0x130
 #define BTN_SELECT 0x13a
 #define BTN_START 0x13b

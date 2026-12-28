@@ -117,6 +117,10 @@ void pkdev_volume(int mixer, int vol, bool jack, bool quiet)
 {
 	if (pkdev_muted()) vol = 0;
 	pkdev_ctl_write(mixer, GAIN_CTL, px2_gain_raw(quiet ? 0 : vol, PKDEV_JACK && jack));
+#ifdef GAIN_CTL2
+	/* A codec with a control for each channel (the Retroid Pocket 5's) */
+	pkdev_ctl_write(mixer, GAIN_CTL2, px2_gain_raw(quiet ? 0 : vol, PKDEV_JACK && jack));
+#endif
 	pkdev_ctl_write(mixer, USB_CTL, px2_usb_raw(vol));
 }
 

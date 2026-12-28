@@ -2,7 +2,7 @@
 # While the port is being brought up, and to go before a release: what a start
 # did, on the boot partition, where a computer reads it when the screen shows
 # nothing. RP5BOOT/dmesg.txt is the kernel's log, the processes and the
-# launcher's log, written again every 10 s for the first ten minutes, so the last one
+# launcher's log, written again every 10 s for the first half hour, so the last one
 # before a power-off is there; nothing of the start waits for it.
 [ "$1" = start ] || exit 0
 [ -r /etc/default/datapart ] && . /etc/default/datapart
@@ -10,10 +10,10 @@ CARD=${CARD:-/dev/mmcblk0}
 (
 	M=/run/portreport
 	mkdir -p $M && mount -t vfat "${CARD}p1" $M || exit 1
-	for n in $(seq 60); do
+	for n in $(seq 180); do
 		sleep 10
 		{
-			echo "=== report $n of 60"
+			echo "=== report $n of 180"
 			cat /proc/uptime /proc/cmdline /proc/mounts
 			echo "=== kernel"
 			dmesg
@@ -23,6 +23,7 @@ CARD=${CARD:-/dev/mmcblk0}
 			ls -l /dev/dri /dev/input /dev/snd /sys/class/drm /sys/class/power_supply /sys/class/backlight 2>&1
 			echo "=== sound"
 			cat /proc/asound/cards /proc/asound/pcm
+			grep -H . /proc/asound/card0/pcm*p/sub0/status /proc/asound/card0/pcm*p/sub0/hw_params
 			amixer -c 0 contents 2>&1 | grep -A2 -E "WSA|Spkr|MultiMedia2'"
 			echo "=== cable"
 			grep . /sys/class/usb_role/*/role /sys/class/udc/*/state /sys/kernel/config/usb_gadget/*/UDC /run/usbrole/*
@@ -32,6 +33,11 @@ CARD=${CARD:-/dev/mmcblk0}
 			ls -l /sys/bus/pci/devices /sys/class/net
 			for f in /mnt/SDCARD/.userdata/rp5/logs/*.txt /mnt/SDCARD/.userdata/rp5/logs/*.log; do
 				[ -f "$f" ] && echo "=== $f" && tail -c 60000 "$f"
+			done
+			echo "=== ports"
+			ls -l /mnt/SDCARD/Roms/Ports /mnt/SDCARD/Roms/Ports/PortMaster
+			for f in /mnt/SDCARD/Roms/Ports/*/log.txt /mnt/SDCARD/Roms/Ports/ports/*/log.txt; do
+				[ -f "$f" ] && echo "=== $f" && tail -c 8000 "$f"
 			done
 		} > $M/dmesg.new 2>&1
 		mv $M/dmesg.new $M/dmesg.txt

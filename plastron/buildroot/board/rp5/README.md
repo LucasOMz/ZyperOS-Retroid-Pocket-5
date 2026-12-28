@@ -100,17 +100,33 @@ a UART, so ZyperOS took it for one plugged in, whose lower face is A.
 
 ## The third card
 
-The pad's bus right, and the first sound, Wi-Fi and cable, none of them run on
-a unit yet:
+The pad's bus right, and the first sound, Wi-Fi and cable:
 
 - the speakers: `init.d/sound` sets the DSP's route to the two WSA881x
   amplifiers, by alsa-ucm-conf's values; `etc/asound.conf` mixes into it. The
-  volume's top is 0 dB in the DSP (`src/device/rp5_levels.h`);
+  volume's top was 0 dB in the DSP;
 - Wi-Fi: `package/rp5-radio`, the QCA6390's modules and firmware, loaded by
   `init.d/wpa_supplicant`;
 - the cable: `init.d/S40usbgadget` makes the gadget and usbrole owns its link
   (`etc/default/usbrole`), by the charger's word for power coming in, which
   the kernel's own patch 05-0001 makes 0 or 1.
+
+On a unit, 2026-12-28: Wi-Fi and the cable work. VOL+ did nothing, alone and
+with HOME, and nothing was heard at half volume. The key was the new sound
+card's: Qualcomm's makes a "Headset Jack" that sends KEY_VOLUMEUP for a button
+on a headset's cord, and the launcher's search took it for the handheld's key
+(`src/device/evown.h`, `evown_headset`).
+
+## The fourth card
+
+- VOL+ the handheld's own;
+- the volume's top where ROCKNIX leaves the same amplifiers, 36 dB up
+  (`src/device/rp5_levels.h`). Whether that was the silence is not known until
+  a unit plays it: `dmesg.txt` has the card's streams and controls;
+- ports: `board/zyperos/ports.config`, the 32-bit libraries (FLAVOR=lib32fd,
+  `lib32_defconfig` with Freedreno), portkeys
+  (`tools/pkdev_rp5.c`) and PortMaster's facts (`sd/rp5/portmaster.txt`). No
+  port was started on a unit yet.
 
 ## How it starts
 

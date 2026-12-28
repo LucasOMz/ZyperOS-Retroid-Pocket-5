@@ -58,16 +58,18 @@ PM_LIST = {
     'gkd-pixel2':       (640, 480, 0),
     'r36s':             (640, 480, 2),
     'rgb20s':           (640, 480, 2),
+    'rp5':              (1920, 1080, 2),
 }
 # Which handheld each of them is (the same file's DEVICES: "TrimUI Brick",
 # "TrimUI Smart Pro", "GKD Pixel 2", "R36S Retro Handheld", "Powkiddy
-# RGB20S"). A handheld not here has no row in PortMaster's list.
+# RGB20S", "Retroid Pocket 5"). A handheld not here has no row in PortMaster's list.
 PM_IS = {
     'brick':    'trimui-brick',
     'smartpro': 'trimui-smart-pro',
     'pixel2':   'gkd-pixel2',
     'r36s':     'r36s',
     'rgb20s':   'rgb20s',
+    'rp5':      'rp5',
 }
 
 # A kernel line as the boot writes it, before zyperos.handheld=

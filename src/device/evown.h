@@ -44,4 +44,20 @@ static inline bool evown_fd(int fd)
 	return ioctl(fd, EVIOCGID, &id) < 0 || evown_bus(id.bustype);
 }
 
+/* Whether a device is a sound card's headset jack: it says a plug is in and
+ * has the headset's play button. Such a jack may send KEY_VOLUMEUP and
+ * KEY_VOLUMEDOWN too, the buttons on a headset's cord (Qualcomm's sound cards,
+ * sound/soc/qcom/common.c), and it is on the board, so evown_fd passes it: a
+ * search for the handheld's one device with the volume keys asks this, or the
+ * jack is taken for them and VOL+ does nothing (a Retroid Pocket 5,
+ * 2026-12-28). A board's keys that share a device with its jack's switch have
+ * no play button. `keys` and `sw` are the device's EVIOCGBIT answers */
+static inline bool evown_headset(const unsigned long *keys, const unsigned long *sw)
+{
+	const unsigned bits = 8 * sizeof(long);
+
+	return ((sw[SW_HEADPHONE_INSERT / bits] >> (SW_HEADPHONE_INSERT % bits)) & 1) &&
+	       ((keys[KEY_MEDIA / bits] >> (KEY_MEDIA % bits)) & 1);
+}
+
 #endif

@@ -1,0 +1,66 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+#
+# The Retroid Pocket 5 as PortMaster's control.txt says it (res/portmaster/
+# control.txt, which sources this from ZyperOS/portmaster/device.txt, where
+# mk/payload.sh puts it). Written from the sources each line names; no port was
+# started on a unit yet.
+
+# No terminal for the scripts' messages: the kernel's console would draw them
+# on the panel, under the port
+CUR_TTY=/dev/null
+
+# The pad's name for PortMaster's helpers (get_controls' param_device)
+PM_PARAM_DEVICE="rp5"
+
+# PortMaster's own name for it, from its device list
+# (harbourmaster/hardware.py): rp5, 1920 x 1080 with two sticks
+PM_BOARD="rp5"
+
+# Its two sticks
+PM_ANALOG_STICKS=2
+
+# Its pad's line for SDL's game controller database: "Retroid Pocket Gamepad"
+# (BUS_HOST and its tree's vendor, product and version, the name's CRC-16
+# 53f3). SDL counts the buttons by their codes: B (BTN_SOUTH) b0, A b1, X b2,
+# Y b3, L1, R1, SELECT, START, HOME (b8), the sticks' clicks, the d-pad from
+# b11, BACK (BTN_BACK, under BTN_JOYSTICK, so last) b15; and the axes the same
+# way: ABS_X, ABS_Y, ABS_Z (which no stick moves), ABS_RX, ABS_RY, ABS_RZ (as
+# ABS_Z), then the triggers, ABS_HAT2X and ABS_HAT2Y, a6 and a7. SDL reads
+# those two as axes, not a hat, by their flat of 30 (joystick-retroid's). "a"
+# is the A cap, as on the R36S. No guide: HOME is ZyperOS's in-game menu over
+# the port (portkeys).
+PM_SDL_LINE="1900f353202000000130000001000000,Retroid Pocket Gamepad,a:b1,b:b0,x:b2,y:b3,back:b6,start:b7,leftshoulder:b4,rightshoulder:b5,lefttrigger:a6,righttrigger:a7,leftstick:b9,rightstick:b10,dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,leftx:a0,lefty:a1,rightx:a3,righty:a4,crc:53f3,platform:Linux,"
+
+# Its GPU driver, Mesa's Freedreno, has desktop OpenGL (docs/porting.md,
+# "OpenGL for ports"): the ports libgl_ZyperOS.txt names use it, not gl4es
+PM_DESKTOP_GL=1
+
+# SDL passes over a display it can't become DRM master of, and PortMaster's
+# own window starts SDL while its splash still holds the display
+# (sd/pixel2/portmaster.txt says how it was found)
+export SDL_KMSDRM_REQUIRE_DRM_MASTER=0
+
+# PortMaster's Westonpack on Mesa, as sd/pixel2/portmaster.txt has it and says
+# why: a seat with no terminal, GBM from Mesa's own library, GLES 2 for GL4ES,
+# and plastron's crusty-mesa as Crusty's libudev
+export SEATD_VTBOUND=0
+export WRAPPED_PRELOAD_MALI=/usr/lib/libgbm.so.1
+export CRUSTY_GLES=2
+export CRUSTY_LIBUDEV=/usr/lib/zyperos/libcrusty-mesa.so
+
+# What device_info.txt guesses, put right: its chip by PortMaster's name for
+# it (its device_info.txt's SD865), its 8 GB, and the screen a port draws on:
+# 1920 x 1080. The panel is 1080 x 1920, mounted turned, and plastron's SDL2
+# hands a port a landscape window and turns each frame onto it (launch.sh,
+# HAS_PORT_TURN).
+pm_device() {
+  DEVICE_NAME="Retroid Pocket 5"
+  DEVICE_CPU="SD865"
+  DEVICE_RAM=8
+  DISPLAY_WIDTH=1920
+  DISPLAY_HEIGHT=1080
+  ASPECT_X=16
+  ASPECT_Y=9
+  DISPLAY_ORIENTATION=0
+}

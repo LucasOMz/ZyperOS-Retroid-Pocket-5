@@ -11,15 +11,19 @@
 export USERDATA_PATH=$SDCARD/.userdata/rp5
 export SDL_VIDEODRIVER=kmsdrm SDL_RENDER_DRIVER=opengles2
 
-HAS_PORTS=0        # port scripts are bash, and this image has none
-HAS_PORTMASTER=0   # its files are not in its payload
-HAS_PORTKEYS=0     # not in its payload (src/device/rp5_build.c)
-HAS_PORT_STILL=0   # no ports, so no loading screen to hold
-HAS_PORT_TURN=0
-HAS_APPS=0         # no portkeys, so an app would have no MENU, no POWER and no way home
+HAS_PORTS=1        # bash and the rest in its image (plastron's board/zyperos/ports.config)
+HAS_PORTMASTER=1   # its files in this payload (ZyperOS/portmaster)
+HAS_PORTKEYS=1     # portkeys in this payload: its hardware is tools/pkdev_rp5.c
+HAS_PORT_STILL=0   # the image has no splash yet, which would hold the loading screen
+HAS_PORT_TURN=1    # its 1080x1920 panel is mounted turned, as the Pixel 2's
+HAS_APPS=0         # zyapp is not in its image, and its kernel was not asked
 HAS_ZYHOME=1       # HOME and START held: zyhome knows its keys (src/device/rp5_input.h)
 HAS_USBDRIVE=0     # the image has no usbdrive yet
 HAS_OFF_PENDING=0  # no lastoff facts for its charger yet
+
+# The equalizer over a port's sound runs into the speakers' dmix, the one
+# every program mixes into (plastron's board/rp5 asound.conf)
+EQ_SLAVE=mixed
 
 # This boot's facts in its log: the model, the kernel's line, the memory, the
 # kernel's lines on the display, the GPU, the card and the power chips, the

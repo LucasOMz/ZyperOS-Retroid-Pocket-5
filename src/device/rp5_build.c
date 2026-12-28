@@ -7,8 +7,8 @@
  * second root yet: its boot loader's way to a start's slot is not written
  * (that board's README.md), so its payload has no System Update either.
  *
- * Its helper is Home (HOME and START held, tools/zyhome.c). portkeys and what
- * runs over it wait for a hardware file of its own. */
+ * Its helpers are Home (HOME and START held, tools/zyhome.c), portkeys on its
+ * DRM display (tools/pkdev_rp5.c) and PortMaster's files, for ports. */
 #include "build.h"
 
 const dev_build device_build_rp5 = {
@@ -22,6 +22,6 @@ const dev_build device_build_rp5 = {
 	.part_boot = 1,
 	.part_root_a = 2,
 	.part_games = 3,
-	.helpers = DEV_HELPER_ZYHOME,
+	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_PORTS,
 	.shaderdemo = "1920x1080",
 };
