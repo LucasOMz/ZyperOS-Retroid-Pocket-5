@@ -684,8 +684,8 @@ static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
  * own and drawn from there squashed across: SDL can scale a picture in x,
  * and the words on it turn with it. Its name over a rule in the system's
  * color, and three of its rows - Synopsis, in focus as the screen opens,
- * Year, and Favorite, Off or On. Three textures: as it opens, then the
- * cursor on Favorite, Off, and On, which A crossfades to.
+ * Year, and Favorite, Off or On. Two textures: as it opens, Favorite Off,
+ * and the cursor on Favorite, On, where Y takes it, which it crossfades to.
  * Its words are the info screen's own strings, so they say what it says in
  * every language. */
 #define DETAILS_W 504
@@ -697,7 +697,7 @@ static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
 #define DET_PLATE 12.0f
 #define DET_PAD   28.0f
 
-enum { DET_OPEN, DET_FAV_OFF, DET_FAV_ON, DET_N };
+enum { DET_OPEN, DET_FAV_ON, DET_N };
 static SDL_Texture *details_tex[DET_N];
 static int details_theme = -1;
 static lang details_lang;   /* its words' language, with the theme its key */
@@ -738,7 +738,7 @@ static void details_make(SDL_Renderer *r)
 	const float was_op = g_op, was_x = g_ox, was_y = g_oy;
 	int i;
 
-	if (details_failed || (details_tex[0] && details_tex[1] && details_tex[2] && details_theme == theme_index() &&
+	if (details_failed || (details_tex[DET_OPEN] && details_tex[DET_FAV_ON] && details_theme == theme_index() &&
 	                       details_lang == i18n_lang()))
 		return;
 	g_op = 1.0f;
@@ -787,10 +787,10 @@ static void details(SDL_Renderer *r, float sx)
 	details_at(r, sx, DET_OPEN, 1.0f);
 }
 
-/* A on Favorite in the details: its Off crossfades to On `a` of the way */
+/* Y in the details: as they opened crossfades to Favorite On `a` of the way */
 static void details_fav(SDL_Renderer *r, float a)
 {
-	details_at(r, 1.0f, DET_FAV_OFF, 1.0f);
+	details_at(r, 1.0f, DET_OPEN, 1.0f);
 	details_at(r, 1.0f, DET_FAV_ON, a);
 }
 
@@ -1152,7 +1152,7 @@ static void stage_at(SDL_Renderer *r, const tour *t, float a, uint32_t now, cons
 	case TOUR_A: zoom(r, a, now, hk); break;
 	case TOUR_B: zoom(r, 1.0f - a, now, hk); break;
 	case TOUR_FAV:
-		/* In the details X opened, the cursor on Favorite: A turns it On */
+		/* In the details X opened: Y turns Favorite On, the cursor on it */
 		o.dim = 0.25f;
 		o.hide_focus = true;
 		shelf(r, 0.0f, &o, hk);

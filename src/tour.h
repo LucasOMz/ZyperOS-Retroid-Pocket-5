@@ -12,7 +12,7 @@
  * START skips the rest at any point.
  *
  * Thirteen steps, one per thing to learn, in the order a player needs them:
- * move, open (A), back (B), details (X), favorite (A on its row of the
+ * move, open (A), back (B), details (X), favorite (Y in the
  * details, where everything a game has is), settings (MENU),
  * leaving a game (MENU, then X), locking the screen (MENU and L2; the Pixel 2
  * test of 1.1.1-test.2) and opening it again (SELECT and START held; its

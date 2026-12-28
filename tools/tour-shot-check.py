@@ -872,7 +872,7 @@ def saver_demos():
 # them (--tour-ids) and no other: **accent** or the ring's **accent-ink** on
 # the key's own face. The top edge's keys are too small to fill with accent;
 # their ring's ink is on them.
-R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
+R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("y",), "x": ("x",),
             "menu": ("r3",), "quit": ("x", "r3"), "shot": ("l1", "r3"), "record": ("l1", "r3"), "lock": ("l2", "r3"), "unlock": ("select", "start"),
             "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
             "bright": ("voldn", "volup", "r3"), "power": ("power",)}
@@ -969,7 +969,7 @@ def r36hpromax():
 # shoulders on its back ledge. Each lesson's keys lit where the drawing puts
 # them and no other, the front at 2000 ms, then the shoulders' lessons
 # turned round to the back.
-BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
+BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "fav": ("y",), "x": ("x",),
                 "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",), "record": ("menu",), "lock": ("menu",), "unlock": ("select", "start"),
                 "select": ("select",), "vol": ("voldn", "volup"), "bright": ("f1", "f2"),
                 "power": ("power",)}
@@ -989,7 +989,7 @@ def brickpro():
 # block's left edge, 448 on the block): its sticks are keys, L3 and R3, the left one lit with the
 # d-pad it moves as, and HOME stands on its top edge beside POWER. Each
 # lesson's keys, by name, lit where the drawing puts them and no other.
-SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
+SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("y",), "x": ("x",),
                  "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"), "record": ("l1", "menu"), "lock": ("l2", "menu"), "unlock": ("select", "start"),
                  "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
                  "bright": ("voldn", "volup", "menu"), "power": ("power",), "sticks": ("l3",)}
