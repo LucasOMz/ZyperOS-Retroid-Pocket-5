@@ -98,7 +98,7 @@
 		"imp-review": () => PAGES.review(),
 		working: () => [
 			{ t: window.zMig.twoIn() ? "Keep both cards plugged in" : "Keep the card plugged in", how: () => keepIn().replace(/^.* until /, "Until ") + " Taking it out now can leave it half written.", done: () => false },
-			{ t: "Wait for Finished", how: () => "It shows when everything's on the card. You can walk away.", done: () => false }],
+			{ t: "Wait for Finished", how: () => "It shows when everything's on the card.", done: () => false }],
 		finished: () => [
 			{ t: "Take the card out", how: () => "Click " + chip("Eject Card", "#fin [data-eject]") + ", then put the card in your handheld.", done: () => false }],
 	};
@@ -116,7 +116,7 @@
 		const from = own && at === f.indexOf("source") && atEraseNow() ? at + 1 : l.findIndex((x) => x[0] === state.step);
 		return l.slice(from).map(([, name, about], i) => [from + i + 1, name, i ? about : "You're here"])
 			.map((r) => r[1] === TRACK.games && r[2] === ABOUT.games && migrating() ? [r[0], r[1], "Choose what's copied from " + oldOne()] : r)
-			.concat([[null, "Copying", keepIn() + " You can walk away."]]);
+			.concat([[null, "Copying", keepIn()]]);
 	};
 	const CARD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 1.5h5l3 3v10h-8z M6.5 4v2.5 M8.5 4v2.5 M10.5 5v1.5"/></svg>';
 	// the panel's foot, in view on every page however far its steps are scrolled: the installer's logs in a zip on the
