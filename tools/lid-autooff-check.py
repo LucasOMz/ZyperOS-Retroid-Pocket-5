@@ -20,9 +20,10 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
+
+import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('aosticks', ROOT / 'tools/autooff-sticks-check.py')
@@ -40,7 +41,7 @@ def main():
         return 1
     desk = ao.module('desk', ROOT / 'tools/desk')
     rs = ao.module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-lidoff-'))
+    tmp = Path(scratch.folder('zyperos-lidoff-'))
     lid = tmp / 'lid-of-files'
     (lid / 'power').mkdir(parents=True)        # no `state` in it: every sleep is refused
     (lid / 'lid').write_text('0')

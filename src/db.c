@@ -12,6 +12,7 @@
 
 #include "brightseed.h"
 #include "db.h"
+#include "textadd.h"
 #include "titletext.h"
 #include "wipe.h"
 #include "fnswitch.h"   /* FNS_KEY, for the boot env */
@@ -512,15 +513,15 @@ out:
 /* `path` as SQLite's own address of a file that nothing writes. False: too long */
 static bool read_only_uri(const char *path, char *out, size_t n)
 {
-	size_t at = (size_t)snprintf(out, n, "file:");
+	size_t at = 0;
 
+	if (!text_addf(out, n, &at, "file:")) return false;
 	for (; *path; path++) {
 		const bool plain = *path != '%' && *path != '?' && *path != '#';
 
-		if (at + 4 >= n) return false;
-		at += (size_t)snprintf(out + at, n - at, plain ? "%c" : "%%%02X", (unsigned char)*path);
+		if (!text_addf(out, n, &at, plain ? "%c" : "%%%02X", (unsigned char)*path)) return false;
 	}
-	return at + (size_t)snprintf(out + at, n - at, "?immutable=1") < n;
+	return text_addf(out, n, &at, "?immutable=1");
 }
 
 /* The settings can be read. With no room a table that is not there can't be
