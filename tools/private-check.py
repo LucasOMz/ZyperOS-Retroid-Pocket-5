@@ -641,6 +641,8 @@ test() {\\n | \\tfor n in 1 2 3 4 5; do\\n | \\t\\tstep $n 5 \\"Look at the ligh
 \\t\\tuntil ask light-$n \\"Which color is lit?\\" Red Blue Green \\"Another Color\\" Nothing; do\\n
 \\t\\t\\tline_off LED$n; sleep 1; line_on LED$n\\n | \\t\\tdone\\n | \\t\\tline_off LED$n\\n | \\tdone\\n
 undo() { lines_release; }\\n""",
+    "a time that a shot's clock shows": """
+10:08""",
     "a count or a size": """
 883 MB | 19796 left today | 1 joined | 1 connected | 1 signed in | found:%d | result:%d,%d,%d | 1.1.2-rc.3 | 1.144.1
 85 -5 4100 wall 1 1 | 100 -5 4290 wall 1 1 | 92 1480 4150 wall 1 | 62 1480 4120 wall 1""",
