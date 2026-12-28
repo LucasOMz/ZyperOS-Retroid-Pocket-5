@@ -4961,6 +4961,17 @@ build-native/mp4look-check: tools/mp4look-check.c src/mp4look.c src/mp4look.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/mp4look-check.c src/mp4look.c $(DEVICE_PROFILES) -lm
 
+# MP4's Vinyl round a whole turn (src/pixvinyl.h): the cover inside its ring
+# at every angle on every panel size, the record's marks turning with it, and
+# the print of a label with no cover.
+check-pixvinyl: build-native/pixvinyl-check
+	@SDL_VIDEODRIVER=dummy ./build-native/pixvinyl-check
+
+build-native/pixvinyl-check: tools/pixvinyl-check.c src/pixvinyl.c src/pixvinyl.h src/vinyl.c src/vinyl.h src/mp4look.c src/mp4look.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) \
+	      -o $@ tools/pixvinyl-check.c src/pixvinyl.c src/vinyl.c src/mp4look.c $$(pkg-config --libs sdl2) -lm
+
 # An album cover's main color (src/covercolor.h), the cassette's stripe and
 # the vinyl's: one color, a title on white, the larger of two, grey.
 check-covercolor: build-native/covercolor-check
