@@ -11701,6 +11701,8 @@ int main(int argc, char *argv[])
 			result_message(&a, "PICO-8", said);
 			redraw_now();
 		}
+		/* And why the app asked for last did not start */
+		if (last_render && apps_no_say(&a)) redraw_now();
 
 		/* The memory back at full before a press is acted on, whatever it
 		 * opens: a menu, a game, the next shelf's art. Games set their own

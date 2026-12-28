@@ -526,6 +526,39 @@ void apps_open(app *a, int o, const game_entry *g)
 	launch_app(a, it->id, NULL);
 }
 
+#define APP_NO "/tmp/zyperos_app_no"     /* launch.sh's */
+
+bool apps_no_say(app *a)
+{
+	static bool looked;
+	char line[ZYPACK_ID_MAX + 16] = "", *id;
+	const char *name, *text;
+	FILE *f;
+
+	if (looked) return false;
+	looked = true;
+	if (!(f = fopen(plat_flag(APP_NO), "r"))) return false;
+	if (!fgets(line, sizeof line, f)) line[0] = 0;
+	fclose(f);
+	unlink(plat_flag(APP_NO));
+	line[strcspn(line, "\n")] = 0;
+	if (!(id = strchr(line, '\t'))) return false;
+	*id++ = 0;
+	if (!zypack_id_ok(id)) return false;
+	text = !strcmp(line, "newer") ? T(S_STORE_APP_NEEDS_SYSTEM)
+	       : !strcmp(line, "closed") ? T(S_APPS_CLOSED) : T(S_LAUNCH_COULDNT_START);
+	/* By its name where the shelf was read; one with no apps has the id */
+	name = id;
+	for (int i = 0; i < g_n; i++)
+		if (!strcmp(g_items[i].id, id)) name = g_items[i].name;
+	fprintf(stderr, "app: %s was not started (%s), said\n", id, line);
+	uisound_play(DS_SOUND_DENY);
+	result_message(a, name, text);
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	return true;
+}
+
 void apps_open_id(app *a, const char *id)
 {
 	sysview *v = &a->view[a->sys_cursor];

@@ -527,6 +527,12 @@ def back(lines):
     return 'launcher 2' in lines and 'poweroff' in lines[lines.index('launcher 2'):]
 
 
+def said_no(d):
+    """What the launcher that comes back is given to say of an app that did not start"""
+    f = d / 'tmp/zyperos_app_no'
+    return f.read_text().rstrip('\n') if f.exists() else ''
+
+
 def closed(lines, d):
     """Nothing of the app ran, and the last launcher was given the system file with no Apps"""
     return (not any(l.startswith(('zyapp', 'portkeys', 'program', 'played')) for l in lines) and
@@ -560,23 +566,25 @@ def gates(tmp, shell, name):
               'system file image' in lines,
               f'{dev}, the same in a test card\'s build: the app starts, the store is there, and the log says why')
         lines, log, d = run(tmp, shell, None, device=dev, tried='', kernel=NO_WORD, image=card_build)
-        check('its kernel states no level for apps' in log and closed(lines, d) and back(lines),
+        check('its kernel states no level for apps' in log and closed(lines, d) and back(lines) and
+              said_no(d).startswith('closed	'),
               f'{dev}, a test card\'s build on a kernel with no word: no Apps there either')
         lines, log, d = run(tmp, shell, None, device=dev, tried='', image=rc)
-        check('no app was started on this handheld yet' in log and closed(lines, d) and
-              'system file image' not in lines and not any(l.startswith('zyrun ') for l in lines) and back(lines),
-              f'{dev}, a release candidate: no Apps from the first frame, as in a release')
-        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, tried='', image=rc, first='pack',
-                              request='limit-test	aspect')
+        check('apps: open here for the first packs alone' in log and not ran(lines) and back(lines) and
+              'starts only the first packs' in log,
+              f'{dev}, a release candidate: Apps is open, and an app that is none of the first packs does not start')
+        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, tried='', image=rc, files='pack',
+                              request='files	aspect')
         now = d / 'tmp/zyperos_system'
         wrote = now.read_text() if now.exists() else ''
-        check('apps: open here for Limit Test' in log and ran(lines) and 'app: ended, 0' in log and
+        check('apps: open here for the first packs alone' in log and ran(lines) and 'app: ended, 0' in log and
               lines.count(f'system file {now}') == 2 and 'system file image' not in lines and
-              wrote == rc.replace('device pixel2\n', f'device {dev}\n').replace(' store', '').replace('has ', 'has apps-first '),
-              f'{dev}, a release candidate with Limit Test on the card: the app starts, and the launcher is given the '
-              f'system file without the store, with apps-first and with nothing else changed ({wrote!r})')
-        lines, log, d = run(tmp, shell, None, device=dev, tried='', kernel=NO_WORD, image=rc, first='pack')
-        check('its kernel states no level for apps' in log and closed(lines, d) and back(lines),
+              wrote == rc.replace('device pixel2\n', f'device {dev}\n').replace('has ', 'has apps-first ') and ' store' in wrote,
+              f'{dev}, a release candidate with Files on the card: it starts, and the launcher is given the '
+              f'system file with the store, with apps-first and with nothing else changed ({wrote!r})')
+        lines, log, d = run(tmp, shell, None, device=dev, tried='', kernel=NO_WORD, image=rc, files='pack', request='files	aspect')
+        check('its kernel states no level for apps' in log and closed(lines, d) and back(lines) and
+              said_no(d).startswith('closed	'),
               f'{dev}, the same on a kernel with no word: no Apps there either')
         lines, log, d = run(tmp, shell, None, mode='ends', device=dev, image=rc)
         check(ran(lines) and 'apps: open here' not in log and 'system file image' in lines,
@@ -591,12 +599,14 @@ def gates(tmp, shell, name):
         check(closed(lines, d) and 'no app was started on this handheld yet' in log and
               not any(l.startswith('zyrun ') for l in lines),
               f'APPS_TRIED={tried}: no Board item, so a release has no Apps')
+    # In a release candidate (each of these was refused before it opened Apps, and is refused at its start now)
     for first, what in (('empty', 'its folder with no pack'), ('link', 'a link to its folder'), ('packlink', 'a link to its pack'),
                         ('foreign', 'another app\'s pack'), ('huge', 'its pack with 16 MiB after it')):
-        lines, log, d = run(tmp, shell, None, tried='', image=IMAGE.replace('9.9.9', '9.9.9-rc.2'), first=first)
-        check(closed(lines, d) and 'no app was started on this handheld yet' in log and
-              not any(l.startswith('zyrun ') for l in lines),
-              f'a release candidate with {what} in Limit Test\'s place: no Apps')
+        lines, log, d = run(tmp, shell, None, tried='', image=IMAGE.replace('9.9.9', '9.9.9-rc.2'), first=first,
+                              request='limit-test	aspect')
+        check(not ran(lines) and 'app: limit-test not started' in log and back(lines) and
+              not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines),
+              f'a release candidate with {what} in Limit Test\'s place: nothing of it is opened or started')
     rc = IMAGE.replace('9.9.9', '9.9.9-rc.2')
     lines, log, d = run(tmp, shell, None, tried='', image=rc, first='pack', sums=False)
     check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
@@ -605,12 +615,13 @@ def gates(tmp, shell, name):
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Limit Test and Books: Books starts')
     lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=rc, first='pack', files='pack', request='files	aspect')
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Limit Test and Files: Files starts')
-    lines, log, d = run(tmp, shell, None, tried='', image=rc, files='pack', request='files	aspect')
-    check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines), 'a release candidate with Files and no Limit Test: no Apps')
+    lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=rc, books='pack', request='books	aspect')
+    check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Books and no Limit Test: Books starts')
     for req, more, what in (('block-drop	aspect', {}, 'another app'), ('books	aspect', {'books': 'foreign'}, 'another pack in Books\' folder'),
                             ('files	aspect', {'files': 'foreign'}, 'another pack in Files\' folder')):
         lines, log, d = run(tmp, shell, None, tried='', image=rc, first='pack', request=req, **more)
-        check(not ran(lines) and 'starts only the packs of its first test' in log and back(lines) and
+        check(not ran(lines) and 'starts only the first packs' in log and back(lines) and
+              said_no(d) == 'newer	' + req.split('	')[0] and
               not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines),
               f'a release candidate with Limit Test on the card and {what} asked for: nothing of it is opened or started')
     lines, log, d = run(tmp, shell, None, tried='', first='pack')
@@ -815,7 +826,7 @@ def one_shell(tmp, shell, name):
           'one that ends by itself: the shelf back, nothing TERMed')
     lines, log, d = run(tmp, shell, None, mode='refused')
     check('app: ended, 125' in log and 'app: block-drop did not start' in log and
-          'zyapp: block-drop needs API level 2' in log and back(lines),
+          'zyapp: block-drop needs API level 2' in log and back(lines) and said_no(d) == 'failed	block-drop',
           'one zyapp refuses (125): said, with zyapp\'s own line, and the shelf back')
 
     print(f'launch.sh run by {name}, a handheld with no portkeys:')
@@ -1157,6 +1168,8 @@ def launcher(tmp):
             if f.exists():
                 f.unlink()
         log.close()
+        no = flags / 'zyperos_app_no'
+        no.write_text('closed	block-drop\n')
         log = open(tmp / 'launcher-none.log', 'w')
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=dict(env, ZYPEROS_SYSTEM_FILE=str(none)),
                              stdout=log, stderr=subprocess.STDOUT)
@@ -1167,6 +1180,9 @@ def launcher(tmp):
               p.poll() is None,
               'a kernel that holds no box (the system file launch.sh wrote): Apps is on the home with nothing of '
               'the card\'s on it, and the card\'s Apps folder is not read')
+        check(dw.until(lambda: 'app: block-drop was not started (closed), said' in w.text()) and
+              not no.exists() and p.poll() is None,
+              'the app launch.sh could not start is said over the shelf, once: its file is gone')
     finally:
         if p.poll() is None:
             p.kill()
