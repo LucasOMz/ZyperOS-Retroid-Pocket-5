@@ -61,6 +61,11 @@ usbcable_choice usb_cable_now(void)
 	return usbcable_now(&f);
 }
 
+bool usb_cable_charges(void)
+{
+	return !plat_profile()->usb_port.no_charge;
+}
+
 const char *usb_cable_name(usbcable_choice c)
 {
 	switch (c) {
@@ -70,7 +75,7 @@ const char *usb_cable_name(usbcable_choice c)
 	case USBCABLE_CHARGE:
 	case USBCABLE_CHOICES: break;
 	}
-	return T(S_XFER_MODE_CHARGE);
+	return T(usb_cable_charges() ? S_XFER_MODE_CHARGE : S_MENU_OFF_TITLE);
 }
 
 static const char *line_of(usbcable_choice c)
@@ -82,7 +87,7 @@ static const char *line_of(usbcable_choice c)
 	case USBCABLE_CHARGE:
 	case USBCABLE_CHOICES: break;
 	}
-	return T(S_XFER_MODE_CHARGE_LINE);
+	return usb_cable_charges() ? T(S_XFER_MODE_CHARGE_LINE) : "";
 }
 
 void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
@@ -103,7 +108,7 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 			snprintf(line, sizeof line, T(S_XFER_SSH_ON), ssh);
 			under = line;
 		}
-		marks[i] = QUICKART_MARK + quickart_at(MARKS[list[i]]);
+		marks[i] = QUICKART_MARK + quickart_at(list[i] == USBCABLE_CHARGE && !usb_cable_charges() ? "cable" : MARKS[list[i]]);
 		rows[i] = (menu_row){ usb_cable_name(list[i]), under, true };
 	}
 	rows[n] = MENU_NOTE(list_hints(T(S_KEYHINT_CLOSE)));
