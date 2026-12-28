@@ -15,6 +15,7 @@ aout_on_shelf
 appearance_id
 appearance_parse
 apps_closed back from a port, whether Apps has a shelf to come back to: two looks into the has line, which is in memory
+apps_no_say why an app did not start, said once: only after a frame of the home (last_render), so none of it is before the first
 apps_tick before the start is over it only compares the look's number in memory: the store, the card and the packs' files wait for late_work_start_over() inside it
 art_begin
 art_es_media
