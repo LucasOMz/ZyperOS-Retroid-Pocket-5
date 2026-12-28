@@ -272,7 +272,8 @@ for p in mount umount flock usleep sync; do printf '#!/bin/sh\n' > "$Z/bin/$p"; 
 printf '#!/bin/sh\nfor d; do :; done\nfor f in "$d"/*; do echo "$(date -r "$f" "+%%Y-%%m-%%d %%H:%%M:%%S %%z") ${f##*/}"; done\n' > "$Z/bin/ls"
 printf '#!/bin/sh\necho "$1" >> "%s/said"\n[ "$1" != tree ] || echo tree > "$3"\n' "$Z" > "$Z/bin/write"
 chmod +x "$Z/bin/"*
-sed -e "s# /proc/# $Z/proc/#g; s#(cat /proc/#(cat $Z/proc/#g; s#/run/#$Z/run/#g; s#/sys/#$Z/sys/#g; s#/tmp/#$Z/tmp/#g; s#> $Z/proc/sys#> $Z/proc/sys#" "${ZYQUICK:-$(dirname "$Q")/zyquick.sh}" > "$Z/zyquick"
+# Its folders are the made-up ones: in one pass, as the made-up place may lie under /tmp itself
+sed -E "s#(^|[^A-Za-z0-9_.])/(proc|run|sys|tmp)/#\\1$Z/\\2/#g" "${ZYQUICK:-$(dirname "$Q")/zyquick.sh}" > "$Z/zyquick"
 zone() { : > "$Z/said"; (unset TZ; [ -z "$1" ] || export TZ="$1"; PATH="$Z/bin:$PATH" ZYQ_WRITE="$Z/bin/write" sh "$Z/zyquick" begin) 2> /dev/null; (export TZ=UTC0; PATH="$Z/bin:$PATH" ZYQ_WRITE="$Z/bin/write" sh "$Z/zyquick") 2> /dev/null; }
 for z in "" America/Sao_Paulo Asia/Tokyo Asia/Kolkata; do
 	zone "$z"; is "the session's end writes the record, the launcher's zone ${z:-not set}" '[ "$(tr "\n" " " < "$Z/said")" = "tree record " ]'
