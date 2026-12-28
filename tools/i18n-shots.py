@@ -1144,6 +1144,8 @@ EXTRA.setdefault("gamemenu-dual-stylus", ("demo", "PS1", ["--gamemenu", "4", "du
 # (src/shots.c's GM_SAID): four lines in English, German, French and
 # Portuguese, which three cut ("* ?...")
 EXTRA.setdefault("gm-said-7", ("demo", "PS1", ["--screen", "games", "--gm-said", "7"]))
+# Rename while Sync waits for the game's files: the longest of them, two sentences
+EXTRA.setdefault("gm-said-9", ("demo", "PS1", ["--screen", "games", "--gm-said", "9"]))
 # MENU's Shader, ZyperOS's own screens' (src/screenfx.h, SHOT_SETTINGS
 # below): CRT Curved on the menu itself, a system's own shader beside it
 # changing nothing
