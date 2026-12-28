@@ -42,6 +42,7 @@
 /* A step's number on its disc, and the air after it */
 #define HOT_DISC     DS_LINE_META
 #define HOT_DISC_GAP 12
+#define HOT_ROW_GAP   (2 * DS_GRID)  /* a row's name to its value, at the least */
 
 /* The tile, its side the same whatever its code is and before there is one:
  * all of the body's height the column leaves it, in the middle of what is
@@ -230,6 +231,11 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, bool sma
 			break;
 		case CODEPAGE_ADDRESS:
 			p->at = hotfit_address(q->value, room, f->address, f->ctx);
+			/* a column too full: whole on one line in **meta** */
+			if (small && p->at.lines == 2 && f->address(f->ctx, true, q->value) <= room) {
+				p->at = (hotfit){ .small = true, .lines = 1 };
+				snprintf(p->at.line[0], sizeof p->at.line[0], "%s", q->value);
+			}
 			if (!hotfit_words(p, q->more, room, small, f)) c->whole = false;
 			p->h = DS_LINE_META + p->at.lines * (p->at.small ? DS_LINE_META : DS_LINE_MENU) + p->n * lh;
 			break;

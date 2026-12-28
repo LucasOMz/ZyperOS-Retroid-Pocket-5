@@ -193,6 +193,12 @@ static int column(const face *f, const char *page, const codepage_part *q, int n
 		for (int k = 0; k < n; k++) {
 			char all[128] = "";
 
+			/* a row that waits stands still (only the news slides) */
+			if (q[k].kind == CODEPAGE_ROW) {
+				const int w = words_wide((void *)f, false, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, false, q[k].value);
+
+				check(w <= room, "%s, %s on %d: \"%s\" and \"%s\" are %d wide, the column %d", l, page, CANVAS[i].w, q[k].name, q[k].value, w, room);
+			}
 			if (q[k].kind != CODEPAGE_ADDRESS) continue;
 			for (int j = 0; j < c.part[k].at.lines; j++) {
 				const int w = typed_wide((void *)f, c.part[k].at.small, c.part[k].at.line[j]);
@@ -247,8 +253,11 @@ static int pages(const face *f)
 		snprintf(away, sizeof away, T(S_XFER_AWAY), "100.124.255.248");
 		smaller += column(f, "File Transfer on a network", (codepage_part[]){
 			{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), TYPED[i], away }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
-			{ CODEPAGE_ROW, T(S_XFER_STEP_BROWSER), T(S_XFER_WAITING), NULL } }, 3);
+			{ CODEPAGE_WORDS, NULL, T(S_MESH_STEP_SCAN), NULL } }, 3);
 	}
+	smaller += column(f, "File Transfer with the Wi-Fi gone", (codepage_part[]){
+		{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), "", "" }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
+		{ CODEPAGE_WORDS, NULL, T(S_PANEL_NEEDS_WIFI), NULL } }, 3);
 	smaller += column(f, "File Transfer's own network", (codepage_part[]){
 		{ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), "ZyperOS-7A2B", NULL }, { CODEPAGE_NAME, T(S_PANEL_PASSWORD), "q7mx-3kpa", NULL },
 		{ CODEPAGE_CELLS, "PIN", "4071", NULL }, { CODEPAGE_ROW, T(S_HOTPANEL_PHONES), T(S_XFER_WAITING), NULL } }, 4);

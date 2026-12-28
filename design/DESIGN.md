@@ -4390,7 +4390,7 @@ corner, and everything is 48 (6 grid steps) from the left and from the right.
 | Part | What it is |
 |---|---|
 | A name over a value | **meta** **text-dim** over **menu** **text**: a network, a password. One too long slides |
-| An address | the same, whole and still: on one line, else broken after the host, `192.168.1.45` over `:81`, and in **meta** only where the host alone is wider. The other way there is under it in **meta** **text-soft** |
+| An address | the same, whole and still: on one line, else broken after the host, `192.168.1.45` over `:81`. In **meta** only where the host alone is wider, or, on one line, where the column is too full. The other way there is under it in **meta** **text-soft** |
 | A PIN | its name over four cells across the column, 96 tall and 16 apart, **raised** in an **edge** frame with **radius.key**, a digit each in **title**. Empty before there is one. Only a PIN has cells |
 | A step | its number on a **raised** disc of 40, and its words |
 | Words | **meta** **text-soft**, on as many lines as they need |
@@ -4416,9 +4416,9 @@ stop" while files move (11.23).
 
 **On a joined network** the code opens the address the page is at. The column:
 the address with the handheld's name under it, or the address for the player's
-other networks while Private Network is up; the PIN; and a row with the step the
-link is on (11.35). With the Wi-Fi gone the tile is empty and the line under the
-title says so. Over the cable there is no code: a computer has no camera, and
+other networks while Private Network is up; the PIN; and "Scan the code on the
+same Wi-Fi." With the Wi-Fi gone the tile is empty, the line under the title
+says so, and the words are "Connect to Wi-Fi first." Over the cable there is no code: a computer has no camera, and
 what to type stays in the panel (11.35).
 
 - **The Wi-Fi's code** is the camera's form,

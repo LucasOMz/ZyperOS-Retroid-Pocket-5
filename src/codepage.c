@@ -135,7 +135,7 @@ static void column_draw(SDL_Renderer *r, const codepage *p, int x, int top, int 
 			break;
 		}
 		case CODEPAGE_ROW:
-			k = ui_text(r, fm, q->name, x, ui_line_y(UI_F_META, y), -1, UI_TEXT_SOFT) + DS_SECTION;
+			k = ui_text(r, fm, q->name, x, ui_line_y(UI_F_META, y), -1, UI_TEXT_SOFT) + HOT_ROW_GAP;
 			value_draw(r, UI_F_META, q->value, x + k, y, room - k, 1, now, UI_TEXT_DIM);
 			break;
 		case CODEPAGE_WORDS:

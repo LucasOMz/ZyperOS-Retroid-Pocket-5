@@ -269,8 +269,8 @@ bool xs_way_hint(int h)
 
 /* The way in over Wi-Fi as the page with a code to scan (hot_panel): the code
  * opens the address, which stands beside it with the other way there under
- * it, then the PIN, and the step the link is on. With the Wi-Fi gone the tile
- * is empty and the line under the title says it (`first`). */
+ * it, then the PIN, and what to do. With the Wi-Fi gone the tile is empty and
+ * the line under the title says it (`first`). */
 static void net_page(app *a, const menu_row *rows, int n)
 {
 	const bool here = g_way.url[0] != '\0';
@@ -279,7 +279,7 @@ static void net_page(app *a, const menu_row *rows, int n)
 		{ T(S_XFER_STEP_ADDRESS), here ? g_way.first : "", false },
 		{ "", g_way.second, false },
 		{ "PIN", g_way.pin, false },
-		rows[0],
+		{ T(here ? S_MESH_STEP_SCAN : S_PANEL_NEEDS_WIFI), "", false },
 		rows[n - 1],
 	};
 
@@ -517,7 +517,7 @@ int xs_step_rows(app *a, menu_row *out, char lines[3][LB_LINE], char *hint, size
  * copy kept as it leaves (snap_record) draws it whole: the code's text and the
  * line under the title, which waits while the row is live; the network and
  * its password, or under no name the address and the other way there; the
- * PIN; what is happening; the keys. */
+ * PIN; what is happening, or with no value what to do; the keys. */
 void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
                mm_pose pose)
 {
@@ -533,7 +533,8 @@ void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
 	p.part[p.n++] = (codepage_part){ net ? CODEPAGE_ADDRESS : CODEPAGE_NAME, rows[1].label, rows[1].value, net ? rows[2].value : NULL };
 	if (!net) p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, rows[2].label, rows[2].value, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[3].label, rows[3].value, NULL };
-	p.part[p.n++] = (codepage_part){ CODEPAGE_ROW, rows[4].label, rows[4].value, NULL };
+	p.part[p.n++] = rows[4].value && *rows[4].value ? (codepage_part){ CODEPAGE_ROW, rows[4].label, rows[4].value, NULL }
+	                                                : (codepage_part){ CODEPAGE_WORDS, NULL, rows[4].label, NULL };
 	if (posed) posed = panel_pass_begin(a);
 	codepage_draw(a, &p, anim_now());
 	if (posed) panel_pass_end(a, &screen, pose);
