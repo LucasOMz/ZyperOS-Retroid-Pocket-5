@@ -14,7 +14,10 @@ no path that leaves the folder. What stays where it is:
 
   - any other zip: half copied, a game's data, a port packed one folder too
     deep;
-  - one of a port that is there already, which PortMaster would write over;
+  - one of a port that is there already, or with a file that is, which
+    PortMaster would write over;
+  - all of them while an install of pm-drop.py's that was cut off waits to be
+    started again;
   - PortMaster's own and its runtimes' (PortMaster.zip, runtimes*.zip), which
     it does more with than install, and may delete;
   - one whose name is taken in autoinstall.
@@ -26,6 +29,8 @@ zip.
 import os
 import sys
 import zipfile
+
+NOTE = ".zyperos-port-install"            # pm-drop.py's
 
 
 def scripts(path):
@@ -43,10 +48,18 @@ def scripts(path):
     return [n for n in names if "/" not in n and n.lower().endswith(".sh")]
 
 
+def over(path, folder):
+    """Whether a file of the zip's folders is there"""
+    with zipfile.ZipFile(path) as z:
+        return any("/" in n and not n.endswith("/") and os.path.lexists(os.path.join(folder, n)) for n in z.namelist())
+
+
 def main():
     ports, *others = [p for p in sys.argv[1:] if p]
     to = os.path.join(ports, "PortMaster", "autoinstall")
     there = set()
+    if any(os.path.lexists(os.path.join(d, NOTE)) for d in [ports] + others):
+        return
     for folder in [ports] + others:
         try:
             there.update(n.lower() for n in os.listdir(folder))
@@ -62,6 +75,8 @@ def main():
         # Its stable release looks for ".zip" alone, in small letters
         new = os.path.join(to, name[:-4] + ".zip")
         if not found or any(s.lower() in there for s in found) or os.path.lexists(new):
+            continue
+        if any(over(path, d) for d in [ports] + others):
             continue
         try:
             os.makedirs(to, exist_ok=True)

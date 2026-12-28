@@ -32,6 +32,10 @@ into = os.environ["HM_PORTS_DIR"]
 assert into == os.environ["HM_SCRIPTS_DIR"] and os.environ["HM_TOOLS_DIR"] == os.path.dirname(top)
 if how == "crash":
     sys.exit(0)
+if how == "slow-refuse":
+    # As it does on a full card: what it added gone again, and 255
+    half = os.path.join(top, "half")
+    open(half, "w").close(); time.sleep(0.5); os.unlink(half); sys.exit(255)
 if how == "refuse":
     print("Port has no scripts, aborting."); sys.exit(255)
 with zipfile.ZipFile(sys.argv[-1]) as z:
@@ -357,6 +361,14 @@ def full_card(tmp):
           c.kinds() == ["no-room"] and int(c.lines()[0][2]) > 0xFFFFFFF0 and c.lines()[0][3] == "Star Farm"
           and c.calls() == 0 and list(c.tree()) == ["s.zip"], (c.lines(), sorted(c.tree())))
     c.zip("s.zip", *STAR)
+    c.how("slow-refuse")
+    c.more = ("class V: f_bavail, f_frsize = 1 << 20, 4096\n"
+              "class W: f_bavail, f_frsize = 10, 4096\n"
+              "half = %r\nos.statvfs = lambda p: W if os.path.exists(half) else V") % str(c.pm / "half")
+    c.run()
+    check("room taken by something else meanwhile is no room, and not a zip that is no port",
+          c.kinds()[-2:] == ["installing", "no-room"] and list(c.tree()) == ["s.zip"], c.lines())
+    c.how("")
     c.more = ""
     c.run()
     check("with room it goes in", c.kinds()[-1] == "installed", c.lines())

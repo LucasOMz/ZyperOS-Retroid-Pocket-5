@@ -108,6 +108,21 @@ def stays(tmp):
     check("and the log says nothing", c.said() == "", c.said())
 
 
+def over(tmp):
+    c = Card(tmp, "over")
+    (c.ports / "starfarm").mkdir()
+    (c.ports / "starfarm/a").write_text("the player's")
+    c.zip("s.zip", "Star Farm.sh", "starfarm/a")
+    c.zip("m.zip", "Moon.sh", "moon/a")
+    c.run()
+    check("one with a file that is there stays, its port's script gone or not",
+          (c.ports / "s.zip").exists() and os.listdir(c.auto) == ["m.zip"])
+    c.zip("n.zip", "N.sh", "n/a")
+    (c.ports / ".zyperos-port-install").write_text("{}")
+    c.run()
+    check("none goes while an install that was cut off waits", (c.ports / "n.zip").exists())
+
+
 def cannot(tmp):
     c = Card(tmp, "cannot")
     whole = c.zip("a.zip", "A.sh", "a/a")
@@ -120,7 +135,7 @@ def cannot(tmp):
 def main():
     print("check-pmzips:")
     with tempfile.TemporaryDirectory(prefix="zyperos-pmzips-") as t:
-        for part in (moves, stays, cannot):
+        for part in (moves, stays, over, cannot):
             part(Path(t))
     launch = (ROOT / "sd/zyperos/launch.sh").read_text()
     check("launch.sh runs it for PortMaster alone", launch.count('\t\tpm_zips "$pm_ports"\n') == 1

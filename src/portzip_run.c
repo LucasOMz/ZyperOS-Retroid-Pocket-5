@@ -3,6 +3,7 @@
  * did. See src/portzip.h. */
 #include <dirent.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +36,7 @@
 static bool g_due = true;          /* the start's own reading */
 static bool g_shelf;
 static unsigned g_started;         /* when it was started here, 0 for not */
+static long g_pid;                 /* ...and what was, for the moment before it has its lock */
 static char g_name[128];           /* the port going in, "" for none said */
 
 static void run_path(char *out, size_t n, const char *name)
@@ -64,6 +66,8 @@ bool portzip_busy(void)
 	int fd;
 
 	run_path(p, sizeof p, PZ_LOCK);
+	if (g_pid > 0 && kill((pid_t)g_pid, 0) == 0) return true;
+	g_pid = 0;
 	if ((fd = open(p, O_RDONLY | O_CLOEXEC)) < 0) return false;
 	busy = flock(fd, LOCK_SH | LOCK_NB) != 0;
 	close(fd);
@@ -154,7 +158,7 @@ static void start(app *a)
 	run[strlen(run) - 1] = '\0';
 	snprintf(said, sizeof said, "%s/port-zips", P_SHARED);
 	fprintf(stderr, "port zip: looking at the zips in %s\n", ports);
-	plat_spawn_detached(argv, NULL, P_ROOT);
+	g_pid = plat_spawn_detached_pid(argv, NULL, P_ROOT);
 	g_started = plat_now_ms();
 	if (!g_started) g_started = 1;
 }

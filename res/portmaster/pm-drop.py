@@ -50,6 +50,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 import zlib
@@ -286,10 +287,11 @@ class Run:
     def key(self, z):
         return "\t".join([z.name] + [str(n) for n in stamp(z.path)])
 
-    def once(self, z, kind, name, size=0):
-        """Said once for this zip: not at every reading of the shelves"""
+    def once(self, z, kind, name, size=0, started=False):
+        """Said once for this zip: not at every reading of the shelves. One
+        that was said to start is always said to end"""
         key = self.key(z)
-        if self.said.get(key) == kind:
+        if self.said.get(key) == kind and not started:
             return
         self.said[key] = kind
         if not kind.startswith("broke"):
@@ -323,6 +325,9 @@ class Run:
             [sys.executable, os.path.join(self.pm, "harbourmaster"), "--quiet", "--offline", "--no-check",
              "--no-colour", "--no-log", "install", path],
             cwd=self.pm, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        done = threading.Event()
+        watch = threading.Thread(target=self.watch_room, args=(done,), daemon=True)
+        watch.start()
         tail = []
         stop = signal.signal(signal.SIGALRM, lambda *_: child.kill())
         signal.alarm(LONGEST)
@@ -333,8 +338,20 @@ class Run:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, stop)
         child = None
+        done.set()
+        watch.join()
         self.tail = tail
         return code
+
+    def watch_room(self, done):
+        """The least room there was meanwhile. PortMaster answers a full card
+        as it answers a zip that is no port, its own files gone again: then
+        there is room, and nothing left to see"""
+        while not done.wait(0.05):
+            try:
+                self.least = min(self.least, self.room()[0])
+            except OSError:
+                pass
 
     def version(self):
         try:
@@ -362,7 +379,7 @@ class Run:
         new = [p for p, _ in places] + [z.first + "/port.json"]
         new = [p for p in dict.fromkeys(new) if not os.path.lexists(os.path.join(self.into, p))]
         note = {"zip": z.name, "stamp": stamp(z.path), "files": new, "done": False}
-        self.tail = []
+        self.tail, self.least = [], free
         path, given = os.path.join(self.into, NOTE), z.path
         if z.around:
             new.append(COPY + "/" + z.name)
@@ -394,10 +411,11 @@ class Run:
         remove_new(self.into, new)
         settle(self.into)
         os.unlink(path)
-        if self.room()[0] < need:
-            self.once(z, "no-room", z.title, need)
+        # MARGIN was free over all of it: under it, something else took room
+        if min(self.least, self.room()[0]) < MARGIN or self.room()[0] < need:
+            self.once(z, "no-room", z.title, need, started=True)
         elif code == 255:
-            self.once(z, "not-port", z.name)       # it looked, and refused
+            self.once(z, "not-port", z.name, started=True)       # it looked, and refused
         elif code is None:
             # The card's error, not PortMaster's: tried again next time
             log("PortMaster's installer did not run: %s is NOT installed, the zip is still there" % z.name)
