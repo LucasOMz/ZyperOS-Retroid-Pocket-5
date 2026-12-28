@@ -82,6 +82,7 @@ typedef enum {
 	CQ_UPDATE_TEST,          /* MENU > Update Channel going to Test */
 	CQ_STICKS_RESET,         /* START on Calibrate Sticks, a calibration kept */
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
+	CQ_IPHONE_NET,           /* an iPhone there, which has to trust the handheld first */
 	CQ_CARD2_ASK,            /* a second card not seen yet, in its slot (src/card2_shelf.h) */
 	CQ_STORE_BOTH,           /* Storage's Games on Both Cards: the second card's copies */
 	CQ_STORE_REPAIR,         /* Storage's Repair of the second card (cardslot's fsck) */
@@ -93,15 +94,19 @@ typedef enum {
 	CQ_TEST_START,           /* a test build's first start (src/testbuild_screen.h) */
 	CQ_TEST_DONE,            /* Test This Build's I'm Done, the logs to go */
 	CQ_TEST_DONE_OFF,        /* ...with no internet: the report without logs */
+	CQ_BT_STOP,              /* B or MENU while a Board Test runs (src/boardtest_screen.h) */
+	CQ_BT_EARLY,             /* a Board Test that was cut short: its answers, kept or not */
+	CQ_BT_DONE,              /* ...or that was done, and nobody said */
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_SHARE_LEAVE,          /* B on the home in Share Games' pick mode, with games picked */
-	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
+	CQ_DRIVE_SSH,            /* the USB cable's Flash Drive while Developer Mode's SSH runs on the cable */
 	CQ_PORT_QUIT_UNSAVED,    /* Quit over a port that cannot be saved now (src/port_saves.h) */
 	CQ_PORT_OFF_UNSAVED,     /* ...POWER */
 	/* A port that closed as it started, and why (src/portclosed.h): the
-	 * first four with Close alone, as no report can change them */
+	 * first five with Close alone, as no report can change them */
 	CQ_WHY_RETROARCH, CQ_WHY_MEMORY, CQ_WHY_PORTMASTER, CQ_WHY_FILES,
+	CQ_WHY_ROOM,
 	CQ_WHY_LIBRARY, CQ_WHY_OLD_SYSTEM, CQ_WHY_OLD_PORT, CQ_WHY_BAD_LIBRARY,
 	CQ_WHY_BAD_RUNTIME, CQ_WHY_PROGRAM, CQ_WHY_CRASH,
 	CQ_DL_METERED,           /* Downloads and Get What's Missing, online through a phone's tethering */
@@ -111,6 +116,10 @@ typedef enum {
 	CQ_APP_UPDATE,           /* Update App: an update that asks for more than the version on the card */
 	CQ_APP_STOPPED,          /* Stopped App: A on an app the catalog stopped, a safe version in the store */
 	CQ_APP_STOPPED_NONE,     /* ...and no safe version yet */
+	CQ_POWER_OFF,            /* turning the handheld off from the screen (src/powerask.h) */
+	CQ_WIFI_OFF_XFER,        /* Quick Settings' Wi-Fi off while File Transfer runs over it */
+	CQ_WIFI_OFF_SSH,         /* ...an SSH session */
+	CQ_WIFI_OFF_SHARE,       /* ...Share Screen, while somebody watches */
 	CQ_COUNT
 } cq_id;
 

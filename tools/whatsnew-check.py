@@ -107,9 +107,14 @@ ROWS = {
     "saver": (None, ["Clock screensaver"], None),
     "search": (None, ["Search page and All Games"], None),
     "share": (None, ["Share Games"], None),
+    "quick": (None, ["Quick Settings (SELECT)"], None),
     "mp4": (None, ["Music player"], None),
+    "shows": (None, ["Shows and films in MP4"], None),
     "album": (None, ["Album"], None),
     "psp": ("psp_has", ["PSP on Vulkan"], coreopt("coreopt.PSP.ppsspp_backend", "vulkan")),
+    "cover": (None, ["A screenshot as a game's cover"], None),
+    "pads": ("usb_has", ["USB pads and keyboards"], field("pads", "true")),
+    "phonenet": ("usb_has", ["A phone's internet over USB"], field("pads", "true")),
     "network": ("mesh_row_here", ["Private Network with Meshnet", "Private Network with Tailscale"], None),
     "player2": ("plat_player2", ["NES Player 2"], field("player2", "true")),
     "immich": (None, ["Album backup to Immich"], None),
@@ -136,8 +141,8 @@ def table(root, more):
 
 # What lives in a game or in a list, so that A has nowhere to go; and what has
 # no row of MENU by its own name: the rows that A goes to
-INSIDE = ("psp", "player2")
-UNDER = {}
+INSIDE = ("psp", "player2", "cover", "pads")
+UNDER = {"phonenet": ("PM_USB", "PM_WIFI")}
 
 
 # What a row's words say, and the code that makes it true: (the words in the
@@ -158,11 +163,17 @@ SAYS = {
     "allgames": [("Every game on one shelf", "src/*.c", r"\bS_HOME_ALL_GAMES\b")],
     "search": [("covers", "src/search_page.c", r"\btile_take\("),
                ("details", "src/search_page.c", r"\bdetails_open\(")],
+    "quick": [("Press SELECT on the home", "src/quick.c", r"\bbool quick_open\(")],
     "mp4": [("artists", "src/music_screen.c", r"\bartists_accept\("),
             ("playlists", "src/music_screen.c", r"\bnew_playlist\("),
             ("lyrics", "src/music_screen.c", r"\blyrics_draw\(")],
     "network": [("Tailscale", "src/meshsvc.c", r"&meshsvc_tailscale\b"),
                 ("Meshnet", "src/meshsvc.c", r"&meshsvc_meshnet\b")],
+    "shows": [("Series by season", "src/*.c", r"\bS_MP4_VID_SHOWS\b"),
+              ("Open MP4 on the home", "src/panel.h", r"\bmp4_open\(")],
+    "cover": [("screenshots as a game's cover", "src/*.c", r"\bS_MEDIA_SHOTS_ROW\b")],
+    "pads": [("controller or a keyboard", "src/usbport.c", r"\busb_port\.pads\b")],
+    "phonenet": [("Android", "src/phonelink.c", r'"rndis_host"')],
     "help": [("The controls, the tutorial and %s", "src/sys_menu.c", r"\bcase PT_HELP:")],
     "power": [("to turn on", "src/sysmenu_screen.c", r"\bplat_pwron_count\(")],
 }

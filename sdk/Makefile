@@ -25,7 +25,7 @@ endif
 # The system's typeface for a computer: the repository's own files, copied
 # beside the program, where libzyper looks with no ZY_FONTS (src/text.c)
 FONTS_FROM ?= ../design/fonts
-FONTS := menu.ttf title.ttf zh-menu.otf zh-title.otf ja-menu.otf ja-title.otf ko-menu.ttf ko-title.ttf
+FONTS := menu.ttf title.ttf zh-menu.otf zh-title.otf ja-menu.otf ja-title.otf ko-menu.ttf ko-title.ttf ru-menu.ttf ru-title.ttf
 
 # The system's art for a computer: the repository's own stills, copied
 # beside the program with the notice that says whose they are, where

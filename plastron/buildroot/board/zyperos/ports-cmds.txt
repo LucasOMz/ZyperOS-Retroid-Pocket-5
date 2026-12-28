@@ -20,14 +20,16 @@
 # goes on without it, or it is not the system's to have.
 #   jq (68 gmloader patchscripts): they read gmloader.json's save_dir with
 #     it, and take saves/ without it
-#   rsync (Revenge of the Titans): its saves are synced only when it is there
 #   ldd (Your Only Move Is HUSTLE Demo): a line in its log
 #   systemctl (Stardew Valley): restarts ArkOS's oga_events, not here
 #   swaymsg (Penumbra Overture): only under sway
 #   dotnet, mono (4 patchscripts): PortMaster's own runtimes, which the
 #     port mounts and puts on PATH first
 #   pm_platform_helper, pm_finish: shell functions of PortMaster's funcs.txt
-# And one run without looking, which the image lacked until 1.1.3: stat, as
+# Two run without looking, which the image lacked until 1.1.3. rsync, which
+# copies the port's files into place: AM2R (PortMaster's second repository,
+# PortMaster-MV-New), Aquaria and Max Payne. Revenge of the Titans looks for
+# it, and syncs its saves when it is there. And stat, as
 # "stat -c" in 8 ports: Quakespasm's mods test pak0.pak's size with it
 # (without it the test is false and they go on), six (Pigments, Spectrum
 # Forces and four more) pick their binary's patch by its size (and picked
@@ -74,6 +76,7 @@ stat         busybox   CONFIG_STAT          the port stores, for a download's si
 tac          busybox   CONFIG_TAC           a port store, putting back the clocks it raised
 tar          busybox   CONFIG_FEATURE_TAR_AUTODETECT  "tar -xf" of a .tar.gz, .tar.bz2 or .tar.xz (Enigma, a port store)
 sha256sum    busybox   CONFIG_SHA256SUM     a port store checking its updates, with --quiet (patches/busybox)
+rsync        rsync     BR2_PACKAGE_RSYNC    AM2R's patchscript, Aquaria and Max Payne, putting their files in place; Revenge of the Titans' saves
 7z           7zip      BR2_PACKAGE_7ZIP     the port stores, whose packages are .7z
 7za          7zip      BR2_PACKAGE_7ZIP     7z by p7zip's name, which their scripts look for next
 7zr          7zip      BR2_PACKAGE_7ZIP     7z by p7zip's other name

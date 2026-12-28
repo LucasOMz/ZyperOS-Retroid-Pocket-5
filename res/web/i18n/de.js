@@ -13,6 +13,8 @@ window.ZYPEROS_STRINGS = {
   "play.state.ended_sub": "Du kannst diese Seite schließen.",
   "play.pin_closed": "Zu viele falsche PINs. Bitte den Host, Spieler 2 zu beenden und neu zu starten, um einen neuen Code zu bekommen.",
   "play.old_browser": "Dieser Browser ist zu alt, um das Spiel anzuzeigen. Aktualisiere ihn oder öffne diese Seite in einem anderen Browser.",
+  "play.sound": "Ton",
+  "play.picture": "Bild",
   "play.picture_off": "Ohne Bild",
   "play.dpad": "Steuerkreuz",
   "play.keys.show": "Tasten",

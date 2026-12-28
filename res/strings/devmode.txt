@@ -59,7 +59,7 @@ ko = Wi-Fi로 SSH 연결
 ru = SSH по Wi-Fi
 
 [devmode.usb]
-note = The Developer page's row, between SSH over Wi-Fi and Developer Mode, shown only on a handheld whose USB port powers accessories by default (the R36S): on, the port stays a computer's while the handheld is on, so SSH over the USB cable is always there. On or Off, A switches it. Said as SSH over Wi-Fi is
+note = The Developer page's row, under SSH over Wi-Fi: SSH over the USB cable. On a handheld whose USB port powers accessories by default (the R36S), on also keeps the port a computer's while the handheld is on. On or Off, A switches it. Said as SSH over Wi-Fi is
 en = SSH over USB
 zh-Hans = 通过 USB 使用 SSH
 es = SSH por USB
@@ -87,7 +87,7 @@ ko = 켜져 있는 동안 USB 포트는 컴퓨터 전용입니다. Wi-Fi 어댑�
 ru = Пока он включён, USB-порт только для компьютера: Wi-Fi-адаптер, ЦАП и кабель связи не работают. Нужен кабель USB-A — USB-C.
 
 [devmode.drive_heading]
-note = The heading of the question Flash Drive asks on Computer Connected while Developer Mode's SSH runs on the cable: the action, in Title Case, never a question
+note = The heading of the question Flash Drive asks in the USB cable's list while Developer Mode's SSH runs on the cable: the action, in Title Case, never a question
 en = Turn SSH Off
 zh-Hans = 关闭 SSH
 es = Desactivar SSH

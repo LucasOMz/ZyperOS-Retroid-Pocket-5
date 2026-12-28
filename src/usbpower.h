@@ -33,7 +33,7 @@
  * SET_CONFIGURATION (the kernel's 9-px2-usbfed-3), and a computer the
  * first. So with power in from a data port, which a computer's and a
  * handheld's port both are to the PHY, the gadget's configuration is what
- * tells them apart, and Computer Connected waits for it (usblink.h). */
+ * tells them apart, and the word on a computer waits for it (usblink.h). */
 enum {
 	USBPOWER_FED_UNTOLD,    /* "-": a board without the gadget (the R36S), or an older usbrole */
 	USBPOWER_FED_NO,        /* "no": no power in from a data port, as usbrole saw last */
@@ -88,7 +88,8 @@ bool usbpower_waits(const usb_power *p);
  * network only with a computer it trusts (paired), which the handheld cannot
  * be: once it is seen on the bus, its own message (Wi-Fi File Transfer, or
  * an adapter and a USB-A to USB-C cable) takes the place of Phone's. */
-enum { USBPOWER_SAY_NONE, USBPOWER_SAY_COMPUTER, USBPOWER_SAY_PHONE, USBPOWER_SAY_IPHONE };
+enum { USBPOWER_SAY_NONE, USBPOWER_SAY_COMPUTER, USBPOWER_SAY_PHONE, USBPOWER_SAY_IPHONE,
+       USBPOWER_SAY_IPHONE_NET };
 
 /* The message `say` for plug `plug` is over: the cable out (the pin idle),
  * another plug or usbrole unread; Computer's also with power in (the

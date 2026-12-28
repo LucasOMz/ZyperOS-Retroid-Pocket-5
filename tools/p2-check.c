@@ -36,6 +36,8 @@ static bool     g_diatom_on;
 /* SETSAME's answer: 1 a Diatom that takes it while no guest has port 1,
  * 0 one that refuses it, -1 one that never answers (from before it) */
 static int      g_same_ans = 1;
+/* The pads on the USB port, as plat_usb_pad says them: 1, 0 for none */
+static int      g_fake_pad;
 static bool     g_resident_ok = true;
 static bool     g_hotspot_ok = true;
 static bool     g_mdns_ok = true;
@@ -89,6 +91,13 @@ static bool f_resident(const char *line)
 		bool on = strstr(line, "\ton=1") != NULL && g_same_ans == 1 && !g_diatom_on;
 
 		g_queue[g_queued++] = on ? "SAME\ton=1" : "SAME\ton=0";
+	}
+	/* SETUSB2, by the same answers: Diatom takes it with no pad plugged in
+	 * too, and refuses it only while a guest has port 1 */
+	if (!strncmp(line, "SETUSB2\t", 8) && g_same_ans >= 0 && g_queued < QUEUE_MAX) {
+		bool on = strstr(line, "\ton=1") != NULL && g_same_ans == 1 && !g_diatom_on;
+
+		g_queue[g_queued++] = on ? "USB2\ton=1" : "USB2\ton=0";
 	}
 	return true;
 }
@@ -189,6 +198,7 @@ static bool f_pin_wrong_clear(void)
 
 static bool g_turning;      /* the Wi-Fi on its way on */
 static bool f_net_turning(void) { return g_turning; }
+static int f_usb_pad(void) { return g_fake_pad; }
 
 static const p2_ops FAKE = {
 	f_resident, f_answer, f_theme,
@@ -199,6 +209,7 @@ static const p2_ops FAKE = {
 	f_now, f_sleep, f_guests, f_unshare, f_notice, f_lang,
 	f_net_addr, f_net_mdns_start, f_pin, f_pin_wrong, f_pin_wrong_clear,
 	f_net_turning,
+	f_usb_pad,
 	"/card/ZyperOS/p2d", "/card/ZyperOS/res/web", "10.42.0.1",
 };
 
@@ -213,6 +224,7 @@ static void fresh(void)
 	g_queued = 0;
 	g_diatom_on = false;
 	g_same_ans = 1;
+	g_fake_pad = 0;
 	g_resident_ok = g_hotspot_ok = g_mdns_ok = g_cable_ready = true;
 	g_ready_asks = 0;
 	g_spawn_fails = g_alive = g_ignores_term = false;
@@ -271,14 +283,15 @@ static void ticks(unsigned ms)
 /* ---- the checks --------------------------------------------------------- */
 
 /* The system table: the NES's core, with its buttons and two players and
- * its frames as they always were, and the Super Nintendo's two cores, with
+ * its frames as they always were, and the Super Nintendo's three cores, with
  * its buttons and its frames with moves; no other */
 static void offered_on_its_systems(void)
 {
-	const p2_system *s = p2_system_of("fceumm"), *t = p2_system_of("snes9x2010"), *u = p2_system_of("snes9x");
+	const p2_system *s = p2_system_of("fceumm"), *t = p2_system_of("snes9x2010"), *u = p2_system_of("snes9x"),
+	                *b = p2_system_of("snes9x_beehive");
 
 	CHECK(p2_offered("fceumm", true));
-	CHECK(p2_offered("snes9x2010", true) && p2_offered("snes9x", true));
+	CHECK(p2_offered("snes9x2010", true) && p2_offered("snes9x", true) && p2_offered("snes9x_beehive", true));
 	CHECK(!p2_offered("mgba", true) && !p2_offered("genesis_plus_gx", true) && !p2_offered("mednafen_pce_fast", true));
 	CHECK(!p2_offered("", true) && !p2_offered(NULL, true) && !p2_offered("fceumm2", true) && !p2_offered("snes9x2005", true));
 	/* ...and on a device that has it: not the Brick, which never ran it */
@@ -286,10 +299,55 @@ static void offered_on_its_systems(void)
 	CHECK(s && s->buttons == 0x01FDu && s->players == 2 && !s->moves);
 	CHECK(t && t->buttons == 0x0FFFu && t->players == 2 && t->moves);
 	CHECK(u && u->buttons == 0x0FFFu && u->players == 2 && u->moves);
+	CHECK(b && b->buttons == 0x0FFFu && b->players == 2 && b->moves);
 	/* Nothing starts on a core it is not offered on, or with no link */
 	fresh();
 	CHECK(!p2_start("mgba", P2_HOTSPOT) && p2_state_now() == P2_OFF && g_nlog == 0);
 	CHECK(!p2_start("fceumm", P2_NO_LINK) && p2_state_now() == P2_OFF && g_nlog == 0);
+}
+
+/* A shelf of config/systems.cfg with one core in the table has them all there,
+ * alike: a game's Core row moves it from one to the next, and its friend's
+ * phone must not go with the core. (Snes9x Beehive joined the SNES's shelf with
+ * no row, and Fetch on it said that a friend can play with no way to.) */
+static void offered_on_the_whole_shelf(void)
+{
+	char line[512];
+	FILE *f = fopen("config/systems.cfg", "r");
+	int shelves = 0;
+
+	CHECK(f != NULL);
+	while (f && fgets(line, sizeof line, f)) {
+		const char *core[16], *name = line + 4;
+		const p2_system *first = NULL;
+		char *p = line;
+		int field, n = 0, i;
+
+		if (strncmp(line, "sys|", 4)) continue;
+		for (field = 0; field < 3 && p; field++)
+			if ((p = strchr(p, '|')) != NULL) *p++ = '\0';
+		if (!p) continue;
+		p[strcspn(p, "|\n")] = '\0';
+		for (p = strtok(p, ","); p; p = strtok(NULL, ",")) {
+			CHECK(n < 16);
+			if (n < 16) core[n++] = p;
+		}
+		for (i = 0; i < n && !first; i++) first = p2_system_of(core[i]);
+		if (!first) continue;
+		shelves++;
+		for (i = 0; i < n; i++) {
+			const p2_system *s = p2_system_of(core[i]);
+
+			if (!s) printf("  %s: %s has a row in src/p2.c's SYSTEMS and %s has none\n",
+			               name, first->core, core[i]);
+			CHECK(s != NULL);
+			CHECK(!s || (s->buttons == first->buttons && s->players == first->players &&
+			             s->moves == first->moves));
+		}
+	}
+	if (f) fclose(f);
+	/* The NES's and the Super Nintendo's */
+	CHECK(shelves == 2);
 }
 
 /* Same Buttons' systems (p2.h): exactly the lab's list, by the system's
@@ -408,6 +466,108 @@ static void same_buttons(void)
 	/* This play only: the game's end takes it */
 	p2_game_over();
 	CHECK(!p2_same_on() && p2_choice_now() == P2_CHOICE_OFF);
+}
+
+/* The controller on the USB port as player 2: SETUSB2 and its USB2 answer by
+ * Same Buttons' rules, each of the two taking port 1 from the other, taken
+ * with none plugged in too, the phone winning, this play only; and while it
+ * is on, a controller pulled out and plugged in again said over the game */
+static void usb_controller(void)
+{
+	static const char *const on[] = { "resident SETUSB2\ton=1", "answer USB2\t", NULL };
+	static const char *const off[] = { "resident SETUSB2\ton=0", "answer USB2\t", NULL };
+	static const char *const silent[] = { "resident SETUSB2\ton=1", "answer USB2\t",
+	                                      "resident SETUSB2\ton=0", NULL };
+	static const char *const phone[] = { "resident SETUSB2\ton=0", "answer USB2\t", SET_ON,
+	                                     "answer PLAYER2\t", "theme", "hotspot_start", NULL };
+	static const char *const left[] = { "notice 2 left", NULL };
+	static const char *const joined[] = { "notice 2 joined", NULL };
+	int n;
+
+	fresh();
+	g_fake_pad = 1;
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_OFF);
+	CHECK(p2_usb_set(true) && log_is(0, on));
+	CHECK(p2_usb_on() && p2_choice_now() == P2_CHOICE_USB);
+	n = g_nlog;
+	CHECK(p2_usb_set(false) && log_is(n, off));
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_OFF);
+
+	/* One owner of port 1: each on is the other off, with no second line */
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_same_set(true) && p2_usb_set(true));
+	CHECK(p2_usb_on() && !p2_same_on() && p2_choice_now() == P2_CHOICE_USB);
+	CHECK(p2_same_set(true) && p2_same_on() && !p2_usb_on() && p2_choice_now() == P2_CHOICE_SAME);
+
+	/* A Diatom that refuses it, and one that never answers (told off) */
+	fresh();
+	g_same_ans = 0;
+	CHECK(!p2_usb_set(true) && !p2_usb_on() && log_is(0, on));
+	fresh();
+	g_same_ans = -1;
+	CHECK(!p2_usb_set(true) && !p2_usb_on() && log_is(0, silent));
+
+	/* Pulled out, it stays the choice and the game says so; plugged in
+	 * again, that too. Nothing is said of what was there as it started,
+	 * nor twice */
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_usb_set(true));
+	n = g_nlog;
+	ticks(2000);
+	CHECK(g_nlog == n);
+	g_fake_pad = 0;
+	ticks(1000);
+	CHECK(log_is(n, left) && p2_usb_on() && p2_choice_now() == P2_CHOICE_USB);
+	n = g_nlog;
+	ticks(2000);
+	CHECK(g_nlog == n);
+	g_fake_pad = 1;
+	ticks(1000);
+	CHECK(log_is(n, joined) && p2_usb_on());
+	/* Off: nothing more is said of the plug */
+	CHECK(p2_usb_set(false));
+	n = g_nlog;
+	g_fake_pad = 0;
+	ticks(2000);
+	CHECK(g_nlog == n);
+	/* Taken with none plugged in: it waits, and the first one in is said */
+	CHECK(p2_usb_set(true) && p2_usb_on());
+	n = g_nlog;
+	g_fake_pad = 1;
+	ticks(1000);
+	CHECK(log_is(n, joined));
+
+	/* The phone wins: the controller is player 1's again before Diatom
+	 * shares the game, and it is refused while a phone can join */
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_usb_set(true));
+	n = g_nlog;
+	CHECK(p2_start("fceumm", P2_HOTSPOT) && log_is(n, phone));
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_PHONE);
+	n = g_nlog;
+	CHECK(!p2_usb_set(true) && g_nlog == n && !p2_usb_on());
+	p2_stop();
+	CHECK(p2_choice_now() == P2_CHOICE_OFF && !p2_usb_on());
+	CHECK(p2_usb_set(true) && p2_usb_on());
+
+	/* This play only: the game's end takes it */
+	p2_game_over();
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_OFF);
+
+	/* The default is src/outpad.h's one line: player 1, so no RUN key, on a
+	 * system with a second controller too */
+	CHECK(!p2_usb_run_key("FC")[0] && !p2_usb_on());
+	CHECK(!p2_usb_run_key("GB")[0] && !p2_usb_on());
+
+	/* What is said as the game goes on: the row's words at each change, and
+	 * the controller back as player 1 when the phone took player 2 */
+	CHECK(p2_said(P2_CHOICE_OFF, P2_CHOICE_USB) == P2_SAY_ROW && p2_said(P2_CHOICE_USB, P2_CHOICE_OFF) == P2_SAY_ROW);
+	CHECK(p2_said(P2_CHOICE_SAME, P2_CHOICE_USB) == P2_SAY_ROW && p2_said(P2_CHOICE_USB, P2_CHOICE_USB) == P2_SAY_NOTHING);
+	CHECK(p2_said(P2_CHOICE_USB, P2_CHOICE_PHONE) == P2_SAY_USB_OFF);
+	CHECK(!p2_waiting_said(P2_CHOICE_USB, P2_OFF));
 }
 
 /* What is said over the game as it goes on after the menu: the pop-up at
@@ -1508,12 +1668,37 @@ static void theme_follows(void)
 	CHECK(g_nlog == 0);
 }
 
+/* "A friend can play": only Fetch's own file, by its name and then by the
+ * cartridge's, and no other game's start looks into its file */
+static void hint_only_fetch(void)
+{
+	char name[P2_HINT_NAME + 1] = "FETCH                ";
+
+	CHECK(p2_hint_named("SFC", "Fetch.sfc") && p2_hint_named("SFC", "Free Games/Fetch (World).SFC"));
+	CHECK(p2_hint_named("SFC", "ZyperOS - fetch v2.sfc"));
+	CHECK(!p2_hint_named("SFC", "Another Game.sfc") && !p2_hint_named("SFC", "Fetch/Another Game.sfc"));
+	CHECK(!p2_hint_named("SFC", "Fetch.zip") && !p2_hint_named("SFC", "Fetch") && !p2_hint_named("SFC", "a.fetch"));
+	CHECK(!p2_hint_named("NES", "Fetch.sfc") && !p2_hint_named(NULL, "Fetch.sfc") && !p2_hint_named("SFC", NULL));
+	CHECK(p2_hint_is(name));
+	name[5] = 'E';
+	CHECK(!p2_hint_is(name) && !p2_hint_is("ANOTHER GAME         "));
+	/* Only where its Player 2 page has the friend's phone: on the core it runs
+	 * on and on this device, or the pop-up says what nobody can do. Same
+	 * Buttons alone is no friend's phone */
+	CHECK(p2_hint_for("SFC", "Fetch.sfc", "snes9x2010", true) && p2_hint_for("SFC", "Fetch.sfc", "snes9x", true));
+	CHECK(p2_hint_for("SFC", "Fetch.sfc", "snes9x_beehive", true));
+	CHECK(!p2_hint_for("SFC", "Fetch.sfc", "snes9x2005", true) && !p2_hint_for("SFC", "Fetch.sfc", NULL, true));
+	CHECK(!p2_hint_for("SFC", "Fetch.sfc", "snes9x2010", false));
+	CHECK(!p2_hint_for("SFC", "Another Game.sfc", "snes9x2010", true));
+}
+
 int main(void)
 {
 	/* p2.c's lines are the launcher's log; the check says only what failed */
 	if (!freopen("/dev/null", "w", stderr)) return 1;
 	p2_use(&FAKE);
 	offered_on_its_systems();
+	offered_on_the_whole_shelf();
 	link_choice();
 	join_urls();
 	answers();
@@ -1537,7 +1722,9 @@ int main(void)
 	network_failures();
 	same_systems();
 	same_buttons();
+	usb_controller();
 	same_said();
+	hint_only_fetch();
 	if (fails) { printf("p2: %d failed\n", fails); return 1; }
 	printf("p2: ok\n");
 	return 0;

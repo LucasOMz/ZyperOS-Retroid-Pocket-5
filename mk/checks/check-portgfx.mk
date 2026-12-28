@@ -1,8 +1,8 @@
 CHECKS += check-portgfx
 #| a port's Graphics row (`src/portgfx.h`), over made-up ports in /tmp: an FNA game is a port with a
 #| libFNA3D.so.0 in its folder or one folder down, by its port.json or the folder its script names,
-#| never PortMaster; Celeste starts with Vulkan and every other port with OpenGL, the player's pick
-#| over both; a system has the choice only with ZyperOS's FNA3D in it; the key of a port whose
+#| never PortMaster; a port on its handheld's own list (Celeste on the Pixel 2) starts with Vulkan and
+#| every other with OpenGL, the player's pick over both; a system has the choice only with ZyperOS's FNA3D in it; the key of a port whose
 #| start with Vulkan drew nothing, read from its file, and no other line taken for one; ZyperOS's
 #| library stands in for a port's own only when it has every FNA3D function the port's has (small
 #| ELF files made for the check: the same, fewer, one more, none, no ELF)

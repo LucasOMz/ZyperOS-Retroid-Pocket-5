@@ -174,10 +174,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 BR2_PACKAGE_SYNCTHING=y
 # A Java phone game's save states (diatom/src/procstate.h): its game is a
 # process of its own, which CRIU writes to files and makes again from them,
-# on the kernel options board/px2/linux-px2.config has for it. Off until one
-# is saved and loaded on the image that has it: without it J2ME has no row
-# and no hotkey for states (src/procstates.h)
-# BR2_PACKAGE_ZYPEROS_CRIU is not set
+# on the kernel options board/px2/linux-px2.config has for it. Without it
+# J2ME has no row and no hotkey for states (src/procstates.h)
+BR2_PACKAGE_ZYPEROS_CRIU=y
 # And a port's (tools/portstate.c): an SDL2 of its own that lets go of the
 # display while the port is saved, for the ports on sd/zyperos/portstates.txt
 BR2_PACKAGE_SDL2_STATES=y
@@ -194,6 +193,11 @@ BR2_PACKAGE_WIRELESS_REGDB=y
 # ejects it and it comes back as the Wi-Fi device. There is no udev to run
 # the data's rule; usbrole runs the rule's program (package/usbrole)
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
+# An iPhone's internet over the USB cable: usbmuxd, which the iPhone has to
+# trust before its Personal Hotspot answers the kernel's ipheth
+# (package/usbmuxd). The launcher runs it only for an iPhone the player asked
+# to go online through
+BR2_PACKAGE_USBMUXD=y
 # AIC8800D80 USB adapters (a69c:8d80, Wi-Fi 6, such as the Tenda U11): AIC's
 # out-of-tree driver and the chip's USB firmware (package/aic8800), loaded by
 # the adapter's alias (usbrole), and a usb_modeswitch config for the USB drive

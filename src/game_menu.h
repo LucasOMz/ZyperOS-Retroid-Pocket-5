@@ -89,7 +89,7 @@ int  gm_quick_step(int slot, int d);
  * each, the products' own names in every language. A value it does not know
  * is the Rumble Pak. gm_pak_option is that option's name on the core given,
  * NULL for a core with no pak: ParallelN64's parallel-n64-pak1 and
- * Mupen64Plus-Next's mupen64plus-pak1. Pure, for tools/menu-check.c. */
+ * Mupen64Plus-Next's mupen64plus-pak1, arqN64's arq_n64_pak1. Pure, for tools/menu-check.c. */
 const char *gm_pak_option(const char *core);
 const char *gm_pak_value(const char *stored);          /* "rumble" | "memory" */
 const char *gm_pak_other(const char *value);           /* the one it steps to */

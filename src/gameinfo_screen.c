@@ -247,7 +247,7 @@ typedef struct {
 	 * games move. Opened on a game of its own (game_info_of) and not on the
 	 * shelf's cursor, `v` is NULL. */
 	char        tag[32], file[LIB_PATH];
-	unsigned    lib;  /* g_mp4_gen as `g` was found (info_here) */
+	unsigned    lib;  /* shelves_gen as `g` was found (info_here) */
 	game_info   gi;
 	menu_style  st;   /* the accent follows the OWNING system, which can move */
 	/* Delete Game took the game: the page closes, and this is said after */
@@ -335,14 +335,15 @@ static bool info_find(info_ctx *c)
 
 /* Every shelf may have been read again since `g` was found: SELECT opens MP4
  * over the page and over each page under it, and MP4's MENU has Rescan
- * Folder. The page's game then, found again and its facts read again; false
- * when the card has it no more, and the page closes. */
+ * Folder; and File Transfer's page renames games. The page's game then, found
+ * again and its facts read again; false when the card has it no more, and the
+ * page closes. */
 static bool info_here(info_ctx *c)
 {
 	app *a = c->a;
 
-	if (c->lib == g_mp4_gen) return true;
-	c->lib = g_mp4_gen;
+	if (c->lib == shelves_gen()) return true;
+	c->lib = shelves_gen();
 	if (c->v) {
 		/* The shelf's cursor stays on its game, and is on another when
 		 * that one is gone */
@@ -576,7 +577,7 @@ static void info_run(info_ctx *c)
 {
 	app *a = c->a;
 
-	c->lib = g_mp4_gen;
+	c->lib = shelves_gen();
 	snprintf(c->tag, sizeof c->tag, "%s", a->sys.systems[c->owner].tag);
 	snprintf(c->file, sizeof c->file, "%s", c->g->file);
 	gi_gather(a, c->owner, c->g, &c->gi);

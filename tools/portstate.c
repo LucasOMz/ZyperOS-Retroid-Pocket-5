@@ -65,12 +65,19 @@
 #ifndef CLONE_NEWTIME
 #define CLONE_NEWTIME 0x00000080
 #endif
+#ifndef SYS_pidfd_open
+#define SYS_pidfd_open 434
+#endif
+#ifndef SYS_pidfd_getfd
+#define SYS_pidfd_getfd 438
+#endif
 
 /* A port answers at its next frame; one that takes this long loads, or hangs */
 #define ANSWER_MS  4000
 /* What letting go and taking back may take: GL objects read back, 160 MB of
  * textures written to the card (12 s measured on the Pixel 2) */
 #define LETGO_MS   30000
+#define KEYS_MS    3000        /* for a gptokeyb to make its keyboard */
 /* A tree that does not end by itself after TERM is ended */
 #define TERM_MS    3000
 #define NO_GROUPS  "--manage-cgroups=ignore"
@@ -119,9 +126,16 @@ static char  g_keep[1024];        /* the port's files as they were before a load
 /* The files that the tree holds open for writing only, at the last save: its logs */
 static char  g_wronly[32][1024];
 static int   g_wronly_n;
-static pid_t g_keys;              /* gptokeyb, once the helper had to start it */
-static char *g_keys_line;         /* its folder, command line and environment */
-static size_t g_keys_n;
+/* The port's gptokeybs, once the helper had to end them: a script has one, and
+ * one that opens a picker has the picker's and the game's */
+#define MAX_KEYS 8
+typedef struct {
+	pid_t  pid;                   /* started by the helper; 0 while it does not run */
+	char  *line;                  /* its folder, command line and environment */
+	size_t n;
+} mapper;
+static mapper g_keys[MAX_KEYS];
+static int    g_keys_n;
 static char  g_note[64];          /* why a resume did not load, for the first that asks */
 static int   g_sig = -1;
 static bool  g_lost_both;
@@ -365,12 +379,54 @@ static size_t tree_resident(pid_t root)
 
 /* ---- files open for writing only ------------------------------------ */
 
-/* CRIU does not look at the size of a file that was open for writing only:
- * the script that starts a port makes its log new at each start, so the log
- * is never the size it was. Then the helper looks. Each such file of the
- * tree goes to the state with its size, but not the helper's own output and
- * errors, which a loaded tree gets from the helper again, and not a file
- * that has no name any more, which is in the images whole. */
+static bool file_is_log(const char *path);
+
+/* A port's log, held here with the flags it had while a state is written */
+static struct { int fd, flags; } g_logs[32];
+static int g_logs_n;
+
+/* CRIU makes a tree again only over files of the size they had, but for one
+ * that is open for writing at its end alone (O_APPEND), which is a log and
+ * may have grown. A port's log grows after every save, and a script opens it
+ * without that flag (tee LOG). So a log gets the flag for as long as the
+ * images are written: the port that goes on has its own flags back after it
+ * (logs_as_they_were), and the loaded one writes after what the log says by
+ * then, over nothing. Any other file keeps CRIU's rule. The flag belongs to
+ * the opened file, which every process that got it shares, so one hand on it
+ * is enough. */
+static void log_to_append(pid_t pid, int fd, const char *name)
+{
+	int p, mine = -1, flags = -1;
+
+	if (g_logs_n >= (int)(sizeof g_logs / sizeof g_logs[0])) return;
+	if ((p = (int)syscall(SYS_pidfd_open, pid, 0U)) >= 0) {
+		mine = (int)syscall(SYS_pidfd_getfd, p, fd, 0U);
+		close(p);
+	}
+	if (mine >= 0 && (flags = fcntl(mine, F_GETFL)) >= 0 && fcntl(mine, F_SETFL, flags | O_APPEND) == 0) {
+		g_logs[g_logs_n].fd = mine;
+		g_logs[g_logs_n++].flags = flags;
+		return;
+	}
+	say("%s stays as it was opened: %s", name, strerror(errno));
+	if (mine >= 0) close(mine);
+}
+
+static void logs_as_they_were(void)
+{
+	while (g_logs_n > 0) {
+		g_logs_n--;
+		fcntl(g_logs[g_logs_n].fd, F_SETFL, g_logs[g_logs_n].flags);
+		close(g_logs[g_logs_n].fd);
+	}
+}
+
+/* What the port's script makes new at each start, its log, is never the size
+ * it was, and CRIU does not look at it (log_to_append). Then the helper
+ * looks. Each file of the tree that is open for writing only goes to the
+ * state with its size, but not the helper's own output and errors, which a
+ * loaded tree gets from the helper again, and not a file that has no name
+ * any more, which is in the images whole. */
 static bool files_note(pid_t root)
 {
 	pid_t p[MAX_TREE];
@@ -411,6 +467,7 @@ static bool files_note(pid_t root)
 			if (strchr(link, '\n')) { say("a file open for writing has a line end in its name"); ok = false; continue; }
 			if (fprintf(out, "%lld %s\n", (long long)st.st_size, link) < 0) ok = false;
 			if (g_wronly_n < 32) snprintf(g_wronly[g_wronly_n++], sizeof g_wronly[0], "%s", link);
+			if (!(flags & O_APPEND) && file_is_log(link)) log_to_append(p[i], atoi(e->d_name), link);
 		}
 		closedir(d);
 	}
@@ -713,10 +770,10 @@ static const char *mounts_make(const char *work)
 
 /* ---- gptokeyb ------------------------------------------------------- */
 
-/* gptokeyb holds uinput, which CRIU cannot save. So the tree's own is ended
- * before the first save, and the helper starts it again, outside the tree,
- * with the folder, command line and environment it had; a state carries
- * them, for the load that has no script to start it. */
+/* gptokeyb holds uinput, which CRIU cannot save. So each of the tree's own is
+ * ended before a save, and the helper starts it again, outside the tree, with
+ * the folder, command line and environment it had; a state carries them, for
+ * the load that has no script to start them. */
 static char *slurp(const char *path, size_t *n)
 {
 	size_t cap = 1 << 16, len = 0;
@@ -735,12 +792,13 @@ static char *slurp(const char *path, size_t *n)
 	return b;
 }
 
-static pid_t keys_find(pid_t root)
+/* The tree's own, in `out`: how many */
+static int keys_find(pid_t root, pid_t *out, int max)
 {
 	pid_t p[MAX_TREE];
-	int   n = tree(root, p, MAX_TREE), i;
+	int   n = tree(root, p, MAX_TREE), i, k = 0;
 
-	for (i = 1; i < n; i++) {
+	for (i = 1; i < n && k < max; i++) {
 		char  path[64], name[32] = "";
 		FILE *f;
 
@@ -749,9 +807,24 @@ static pid_t keys_find(pid_t root)
 			if (!fgets(name, sizeof name, f)) name[0] = '\0';
 			fclose(f);
 		}
-		if (!strncmp(name, "gptokeyb", 8)) return p[i];
+		if (!strncmp(name, "gptokeyb", 8)) out[k++] = p[i];
 	}
-	return 0;
+	return k;
+}
+
+static void keys_drop(int i)
+{
+	free(g_keys[i].line);
+	memmove(&g_keys[i], &g_keys[i + 1], (size_t)(--g_keys_n - i) * sizeof g_keys[0]);
+}
+
+static bool keys_add(char *line, size_t n)
+{
+	if (g_keys_n == MAX_KEYS) return false;
+	g_keys[g_keys_n].pid = 0;
+	g_keys[g_keys_n].line = line;
+	g_keys[g_keys_n++].n = n;
+	return true;
 }
 
 /* The line: the folder, a NUL, the arguments each with its NUL, one more
@@ -778,10 +851,9 @@ static bool keys_read(pid_t pid)
 	b[nc + na + 1 + ne] = '\0';
 	free(args);
 	free(env);
-	free(g_keys_line);
-	g_keys_line = b;
-	g_keys_n = nc + na + 1 + ne;
-	return true;
+	if (keys_add(b, nc + na + 1 + ne)) return true;
+	free(b);
+	return false;
 }
 
 static void keys_stop(pid_t pid, bool ours)
@@ -810,49 +882,204 @@ static void keys_stop(pid_t pid, bool ours)
 	if (ours) waitpid(pid, NULL, 0);
 }
 
-static void keys_start(void)
+/* The same command line, whatever the folder and the environment */
+static bool keys_same(const char *a, size_t na, const char *b, size_t nb)
 {
-	char *av[64], *ev[512], *p, *end;
-	int   na = 0, ne = 0;
-	pid_t pid;
-
-	if (!g_keys_line || g_keys > 0) return;
-	end = g_keys_line + g_keys_n;
-	for (p = g_keys_line + strlen(g_keys_line) + 1; p < end && *p && na < 63; p += strlen(p) + 1) av[na++] = p;
-	av[na] = NULL;
-	for (p++; p < end && *p && ne < 511; p += strlen(p) + 1) ev[ne++] = p;
-	ev[ne] = NULL;
-	if (!na) return;
-	if ((pid = fork()) == 0) {
-		sigset_t none;
-
-		sigemptyset(&none);
-		sigprocmask(SIG_SETMASK, &none, NULL);
-		if (chdir(g_keys_line) != 0) _exit(126);
-		execve(av[0], av, ev);
-		execvpe(av[0], av, ev);
-		_exit(127);
-	}
-	if (pid > 0) g_keys = pid;
-	else say("gptokeyb could not be started: %s", strerror(errno));
+	return na == nb && !memcmp(a, b, na);
 }
 
-static bool keys_file(bool write)
+/* A script's game that ended and started again, from its picker, has a second
+ * gptokeyb with the same command line. PortMaster's script ends the first
+ * itself (pm_finish), but with the numbers of /proc, which are not those of
+ * the port's own number space, and it cannot reach the helper's at all. Two
+ * would type each key twice, so the earlier one is ended. */
+static void keys_once(pid_t root)
 {
-	char path[1100];
-	FILE *f;
+	pid_t  p[MAX_KEYS];
+	char  *args[MAX_KEYS] = { NULL };
+	size_t len[MAX_KEYS] = { 0 };
+	int    n = keys_find(root, p, MAX_KEYS), i, j;
 
-	snprintf(path, sizeof path, "%s/" F_KEYS, g_work);
-	if (write) {
-		if (!g_keys_line) return true;
-		if (!(f = fopen(path, "we"))) return false;
-		fwrite(g_keys_line, 1, g_keys_n, f);
-		return fclose(f) == 0;
+	for (i = 0; i < n; i++) {
+		char path[64];
+
+		snprintf(path, sizeof path, "/proc/%d/cmdline", (int)p[i]);
+		args[i] = slurp(path, &len[i]);
 	}
-	free(g_keys_line);
-	g_keys_line = slurp(path, &g_keys_n);
-	if (g_keys_line && !g_keys_n) { free(g_keys_line); g_keys_line = NULL; }
+	for (i = 0; i < n; i++) {
+		if (!args[i] || !len[i]) continue;
+		for (j = 0; j < n; j++)
+			if (p[j] > p[i] && args[j] && keys_same(args[i], len[i], args[j], len[j])) {
+				say("a second gptokeyb with the same keys: the first (process %d) is ended", (int)p[i]);
+				keys_stop(p[i], false);
+				break;
+			}
+		for (j = g_keys_n - 1; j >= 0; j--) {
+			const char *line = g_keys[j].line + strlen(g_keys[j].line) + 1;
+
+			if ((size_t)(line - g_keys[j].line) + len[i] >= g_keys[j].n || line[len[i]] ||
+			    !keys_same(args[i], len[i], line, len[i])) continue;
+			if (g_keys[j].pid > 0) keys_stop(g_keys[j].pid, true);
+			keys_drop(j);
+		}
+	}
+	for (i = 0; i < n; i++) free(args[i]);
+}
+
+/* The tree's own, written down and ended. One that cannot be written down
+ * goes on: its device is then the save's "held", and the port keeps it */
+static void keys_take(pid_t root)
+{
+	pid_t p[MAX_KEYS];
+	int   n, i;
+
+	keys_once(root);
+	n = keys_find(root, p, MAX_KEYS);
+	for (i = 0; i < n; i++)
+		if (keys_read(p[i])) keys_stop(p[i], false);
+		else say("a gptokeyb's command line could not be kept");
+}
+
+static void keys_stop_ours(void)
+{
+	int i;
+
+	for (i = 0; i < g_keys_n; i++)
+		if (g_keys[i].pid > 0) { keys_stop(g_keys[i].pid, true); g_keys[i].pid = 0; }
+}
+
+/* The event devices there are: a bit for each number. False: no folder of them */
+static bool events_now(uint8_t set[32])
+{
+	const char *at = getenv("PORTSTATE_INPUT");      /* the check's */
+	DIR *d = opendir(at ? at : "/dev/input");
+	struct dirent *e;
+
+	memset(set, 0, 32);
+	if (!d) return false;
+	while ((e = readdir(d))) {
+		int nr = strncmp(e->d_name, "event", 5) ? -1 : atoi(e->d_name + 5);
+
+		if (nr >= 0 && nr < 256) set[nr / 8] |= (uint8_t)(1 << (nr % 8));
+	}
+	closedir(d);
 	return true;
+}
+
+/* Until the gptokeyb `pid` has made its keyboard, a device that was not in
+ * `was`, or has ended. The port looks for its devices once, at "goon", by
+ * their names: a keyboard that comes later has the number of the one it lost,
+ * and SDL2 takes it for that one and never opens it. */
+static void keys_wait(pid_t pid, const uint8_t was[32])
+{
+	double end = now_ms() + KEYS_MS;
+
+	while (now_ms() < end) {
+		siginfo_t si = { 0 };
+		uint8_t now[32];
+		int i;
+
+		if (!events_now(now)) return;
+		for (i = 0; i < 32; i++)
+			if (now[i] & ~was[i]) return;
+		if (waitid(P_PID, (id_t)pid, &si, WEXITED | WNOHANG | WNOWAIT) != 0 || si.si_pid == pid) return;
+		usleep(5000);
+	}
+	say("a gptokeyb (process %d) made no keyboard in %d ms", (int)pid, KEYS_MS);
+}
+
+/* Each that does not run, one after the other in the order they came, so
+ * that each keyboard has its number again. Before the port goes on. */
+static void keys_start(void)
+{
+	int i;
+
+	for (i = 0; i < g_keys_n; i++) {
+		char *line = g_keys[i].line, *av[64], *ev[512], *p, *end = line + g_keys[i].n;
+		int   na = 0, ne = 0;
+		pid_t pid;
+		uint8_t was[32];
+		bool  known;
+
+		if (g_keys[i].pid > 0) continue;
+		for (p = line + strlen(line) + 1; p < end && *p && na < 63; p += strlen(p) + 1) av[na++] = p;
+		av[na] = NULL;
+		for (p++; p < end && *p && ne < 511; p += strlen(p) + 1) ev[ne++] = p;
+		ev[ne] = NULL;
+		if (!na) continue;
+		known = events_now(was);
+		if ((pid = fork()) == 0) {
+			sigset_t none;
+
+			sigemptyset(&none);
+			sigprocmask(SIG_SETMASK, &none, NULL);
+			if (chdir(line) != 0) _exit(126);
+			execve(av[0], av, ev);
+			execvpe(av[0], av, ev);
+			_exit(127);
+		}
+		if (pid > 0) {
+			g_keys[i].pid = pid;
+			if (known) keys_wait(pid, was);
+		} else say("gptokeyb could not be started: %s", strerror(errno));
+	}
+}
+
+/* One of the helper's that ended by itself, or by the script, which is done
+ * with it: it is not started again. True when `pid` was one. */
+static bool keys_ended(pid_t pid)
+{
+	int i;
+
+	for (i = 0; i < g_keys_n; i++)
+		if (g_keys[i].pid == pid) { keys_drop(i); return true; }
+	return false;
+}
+
+/* A file each: "keys", "keys1", ... */
+static void keys_path(char *path, size_t n, int i)
+{
+	if (i) snprintf(path, n, "%s/" F_KEYS "%d", g_work, i);
+	else snprintf(path, n, "%s/" F_KEYS, g_work);
+}
+
+static bool keys_write(void)
+{
+	char  path[1100];
+	FILE *f;
+	int   i;
+
+	for (i = 0; i < g_keys_n; i++) {
+		bool ok;
+
+		keys_path(path, sizeof path, i);
+		if (!(f = fopen(path, "we"))) return false;
+		ok = fwrite(g_keys[i].line, 1, g_keys[i].n, f) == g_keys[i].n;
+		if (fclose(f) != 0 || !ok) return false;
+	}
+	return true;
+}
+
+/* None is known any more: for a script that starts anew, with its own */
+static void keys_forget(void)
+{
+	keys_stop_ours();
+	while (g_keys_n) keys_drop(g_keys_n - 1);
+}
+
+/* The state's in the place of the ones known */
+static void keys_from_state(void)
+{
+	char   path[1100], *line;
+	size_t n;
+	int    i;
+
+	keys_forget();
+	for (i = 0; i < MAX_KEYS; i++) {
+		keys_path(path, sizeof path, i);
+		if (!(line = slurp(path, &n))) break;
+		if (!n || !keys_add(line, n)) free(line);
+	}
 }
 
 /* ---- the port's SDL2 ------------------------------------------------ */
@@ -1675,6 +1902,28 @@ static bool copy_file(const char *from, const char *to, bool sync)
 	return close(out) == 0 && ok;
 }
 
+/* Whether the file at `path` is a plain file with the bytes of `from` */
+static bool same_bytes(const char *from, const char *path)
+{
+	static char a[65536], b[65536];
+	struct stat sa, sb;
+	int     fa, fb;
+	ssize_t r = -1;
+
+	if (lstat(path, &sb) != 0 || !S_ISREG(sb.st_mode) || stat(from, &sa) != 0 || sa.st_size != sb.st_size) return false;
+	if ((fa = open(from, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	if ((fb = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0) { close(fa); return false; }
+	while ((r = read(fa, a, sizeof a)) > 0) {
+		ssize_t have = 0, got;
+
+		while (have < r && (got = read(fb, b + have, (size_t)(r - have))) > 0) have += got;
+		if (have != r || memcmp(a, b, (size_t)r) != 0) { r = -1; break; }
+	}
+	close(fa);
+	close(fb);
+	return r == 0;
+}
+
 typedef struct { FILE *list; const char *work; int n; uint64_t bytes; bool copy, fault; } saves_ctx;
 
 static bool saves_one(const char *path, const struct stat *st, void *ctx)
@@ -1809,6 +2058,15 @@ static const char *saves_back(const char *work)
 
 		if (!in_roots(path)) { say("the state names %s, which is not in the port's folders", path); no = "damaged"; break; }
 		snprintf(from, sizeof from, "%s/pfile.%d", work, num);
+		/* A file that is so already stays the one it is. Written anew it
+		 * would be another file of the same name: a load that fails lets
+		 * the port go on, which holds the first (its libraries among
+		 * them), and a tree with a deleted file mapped is in no state
+		 * that can come back on a card without hard links */
+		if (same_bytes(from, path)) {
+			if ((was = seen_find(path))) was->size = -1;
+			continue;
+		}
 		snprintf(tmp, sizeof tmp, "%s.zytmp", path);
 		/* Its folders, should the port have made them itself */
 		parent_of(path, dir, sizeof dir);
@@ -2145,7 +2403,7 @@ static void do_save(const char *path, char *out, size_t n)
 	struct statvfs vfs;
 	size_t need, bytes = 0;
 	double t0 = now_ms();
-	pid_t  keys, stopped[MAX_TREE];
+	pid_t  stopped[MAX_TREE];
 	int64_t own;
 	int    n_stopped;
 	bool   ok;
@@ -2168,13 +2426,11 @@ static void do_save(const char *path, char *out, size_t n)
 		snprintf(out, n, "no %s", no);
 		return;
 	}
-	if ((keys = keys_find(g_cur.root))) {
-		if (keys_read(keys)) keys_stop(keys, false);
-		else say("gptokeyb's command line could not be read");
-	}
+	keys_take(g_cur.root);
 	if (tree_holds(g_cur.root)) { snprintf(out, n, "no held"); return; }
-	ok = links_write(&g_cur) && keys_file(true) && text_file(g_work, F_PORT, (char *)g_script, 0, true) &&
+	ok = links_write(&g_cur) && keys_write() && text_file(g_work, F_PORT, (char *)g_script, 0, true) &&
 	     files_note(g_cur.root) && mounts_note() && dump(&g_cur);
+	logs_as_they_were();
 	/* The port's own files of this same moment, while its tree still stands stopped */
 	ok = ok && saves_note(g_work);
 	/* It goes on, to its read of the pipe: it waits there, let go, for "goon" */
@@ -2274,7 +2530,7 @@ static bool anew(const char *why)
 	bool gone;
 
 	say("the port could not go on after its save (%s)", why);
-	if (g_keys > 0) { keys_stop(g_keys, true); g_keys = 0; }
+	keys_forget();
 	gone = port_end(&g_cur);
 	mounts_undo();
 	g_cur = NO_PORT;
@@ -2290,20 +2546,27 @@ static void do_goon(char *out, size_t n)
 	const char *lost;
 
 	if (g_loaded) {
-		pid_t keys = keys_find(g_old.root);
+		mapper was[MAX_KEYS];
+		int    was_n;
 
-		/* The state's gptokeyb in the place of the old one's */
-		if (keys) keys_stop(keys, false);
-		if (g_keys > 0) { keys_stop(g_keys, true); g_keys = 0; }
-		keys_file(false);
+		/* The state's gptokeybs in the place of the old one's */
+		keys_take(g_old.root);
+		keys_stop_ours();
+		memcpy(was, g_keys, sizeof was);
+		was_n = g_keys_n;
+		g_keys_n = 0;
+		keys_from_state();
 		keys_start();
 		if ((lost = go_on(&g_cur, code, sizeof code))) {
 			const char *again;
 
-			if (g_keys > 0) { keys_stop(g_keys, true); g_keys = 0; }
+			keys_forget();
 			old_back();
 			if (!keep_back()) say("the port's files are still the state's; their copy stays in %s", g_keep);
-			/* The old one's own gptokeyb was ended above: the helper's now */
+			/* The old one's own gptokeybs were ended above: the helper's now */
+			memcpy(g_keys, was, sizeof was);
+			g_keys_n = was_n;
+			keys_start();
 			again = go_on(&g_cur, code2, sizeof code2);
 			if (again) snprintf(out, n, "lost %s\nlost %s", lost, again);
 			else snprintf(out, n, "lost %s\nback", lost);
@@ -2312,6 +2575,7 @@ static void do_goon(char *out, size_t n)
 			g_lost_both = again != NULL;
 			return;
 		}
+		while (was_n) free(was[--was_n].line);
 		port_end(&g_old);
 		g_loaded = false;
 		pf_folder_drop(g_work);
@@ -2384,7 +2648,7 @@ static int exit_code(int st)
 
 static void leave(int code)
 {
-	if (g_keys > 0) keys_stop(g_keys, true);
+	keys_stop_ours();
 	port_end(&g_old);
 	port_end(&g_cur);
 	saves_left();
@@ -2403,8 +2667,8 @@ static void reap(void)
 	int   st;
 
 	while ((pid = waitpid(-1, &st, WNOHANG)) > 0) {
-		if (pid == g_keys) g_keys = 0;
-		else if (pid == g_cur.root) {
+		if (keys_ended(pid)) continue;
+		if (pid == g_cur.root) {
 			g_cur.root = 0;
 			if (g_loaded && g_old.root) {
 				say("the loaded port ended before it went on; the one before goes on");
@@ -2452,10 +2716,10 @@ static int resume(const char *state)
 	}
 	if (no) mounts_undo();
 	if (!no) {
-		keys_file(false);
+		keys_from_state();
 		keys_start();
 		if ((no = go_on(&g_cur, code, sizeof code))) {
-			if (g_keys > 0) { keys_stop(g_keys, true); g_keys = 0; }
+			keys_forget();
 			port_end(&g_cur);
 			mounts_undo();
 		} else pid_note();   /* the group that plays, named only after "back" */
@@ -2583,6 +2847,7 @@ static int run(int argc, char **argv)
 
 			/* Its "ready" is taken inside; anything else was not asked for */
 			if (gate_line(&g_cur, said, sizeof said, 0) > 0) say("the port said \"%s\" unasked", said);
+			keys_once(g_cur.root);
 			/* Now, not when a state is first asked for: a file the port
 			 * wrote before that was taken for one it found */
 			roots_late();

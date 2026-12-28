@@ -9,7 +9,8 @@ CHECKS += check-screenshare-ways
 #| display refuses the pill, and no handheld with the
 #| senders whose Diatom port or whose launcher's platform layer has no layer for it, or that has no capture;
 #| and a share found where Share Screen was never set up ends too. And a recording that makes
-#| way for a share is stopped as a hold stops it, with no step that throws it away. And whether Immich's
+#| way for a share is stopped as a hold stops it, with no step that throws it away. And Wi-Fi off on Quick Settings' tile
+#| asks while somebody watches. And whether Immich's
 #| backup waits for who watches is asked at each pass of the launcher's screens and of a game. Then the check against
 #| itself: each way's call taken out, and a planted light turned off by a variable, a new restart,
 #| a program started by system(), popen() or spawn.c's helper, a way out in a header, a share ended

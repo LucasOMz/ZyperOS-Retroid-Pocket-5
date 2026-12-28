@@ -55,6 +55,7 @@ the boot loader and the closed parts.
 | jimtcl | 0.83 | BSD-2-Clause | https://github.com/msteveb/jimtcl/archive/0.83 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
 | jpeg-turbo (32-bit) | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
+| libcap | 2.78 | GPL-2.0 or BSD-3-Clause | https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2 |
 | libcurl | 8.20.0 | curl | https://curl.se/download |
 | libcurl (32-bit) | 8.20.0 | curl | https://curl.se/download |
 | libdrm | 2.4.131 | MIT | https://dri.freedesktop.org/libdrm |
@@ -67,13 +68,17 @@ the boot loader and the closed parts.
 | libglib2 (32-bit) | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libglvnd | 1.7.0 | libglvnd license, Apache-2.0 (Khronos headers), MIT (Xorg; mesa; cJSON), BSD-1=Clause (uthash) | https://gitlab.freedesktop.org/glvnd/libglvnd/uploads/c24806c283070dc70700234ca8ffacf8 |
 | libgomp | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
+| libimobiledevice | 1.4.0 | LGPL-2.1+ | https://github.com/libimobiledevice/libimobiledevice/releases/download/1.4.0 |
+| libimobiledevice-glue | 1.3.2 | LGPL-2.1+ | https://github.com/libimobiledevice/libimobiledevice-glue/releases/download/1.3.2 |
 | libmodplug | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libmodplug (32-bit) | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
+| libnet | 1.3 | BSD-2-Clause, BSD-3-Clause | https://github.com/libnet/libnet/releases/download/v1.3 |
 | libnl | 3.11.0 | LGPL-2.1+ | https://github.com/thom311/libnl/releases/download/libnl3_11_0 |
 | libogg | 1.3.6 | BSD-3-Clause | http://downloads.xiph.org/releases/ogg |
 | libogg (32-bit) | 1.3.6 | BSD-3-Clause | http://downloads.xiph.org/releases/ogg |
 | libopenssl | 3.6.2 | Apache-2.0 | https://github.com/openssl/openssl/releases/download/openssl-3.6.2 |
 | libopenssl (32-bit) | 3.6.2 | Apache-2.0 | https://github.com/openssl/openssl/releases/download/openssl-3.6.2 |
+| libplist | 2.7.0 | LGPL-2.1+ | https://github.com/libimobiledevice/libplist/releases/download/2.7.0 |
 | libpng | 1.6.58 | Libpng-2.0 | https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58 |
 | libpng (32-bit) | 1.6.58 | Libpng-2.0 | https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58 |
 | libpthread-stubs | 0.5 | MIT | http://xcb.freedesktop.org/dist |
@@ -82,11 +87,13 @@ the boot loader and the closed parts.
 | libpulse (32-bit) | 17.0 | LGPL-2.1+ | https://freedesktop.org/software/pulseaudio/releases |
 | libsndfile | 1.2.2 | LGPL-2.1+ | https://github.com/libsndfile/libsndfile/releases/download/1.2.2 |
 | libsndfile (32-bit) | 1.2.2 | LGPL-2.1+ | https://github.com/libsndfile/libsndfile/releases/download/1.2.2 |
+| libtatsu | 1.0.5 | LGPL-2.1+ | https://github.com/libimobiledevice/libtatsu/releases/download/1.0.5 |
 | libtheora | 1.2.0 | BSD-3-Clause | http://downloads.xiph.org/releases/theora |
 | libtheora (32-bit) | 1.2.0 | BSD-3-Clause | http://downloads.xiph.org/releases/theora |
 | libudev-zero | 1.0.5 | ISC | https://github.com/illiliti/libudev-zero/archive/1.0.5 |
 | libudev-zero (32-bit) | 1.0.5 | ISC | https://github.com/illiliti/libudev-zero/archive/1.0.5 |
 | libusb | 1.0.30 | LGPL-2.1+ | https://github.com/libusb/libusb/releases/download/v1.0.30 |
+| libusbmuxd | 2.1.1 | LGPL-2.1+ (library), GPL-2.0+ (tools, not in the image) | https://github.com/libimobiledevice/libusbmuxd/releases/download/2.1.1 |
 | libvorbis | 1.3.7 | BSD-3-Clause | https://downloads.xiph.org/releases/vorbis |
 | libvorbis (32-bit) | 1.3.7 | BSD-3-Clause | https://downloads.xiph.org/releases/vorbis |
 | libxcrypt | 4.5.2 | LGPL-2.1+ | https://github.com/besser82/libxcrypt/releases/download/v4.5.2 |
@@ -110,15 +117,19 @@ the boot loader and the closed parts.
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcre2 (32-bit) | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
+| popt | 1.19 | MIT | http://ftp.rpm.org/popt/releases/popt-1.x |
 | powerkey | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
+| protobuf-c | 1.5.2 | BSD-2-Clause | https://github.com/protobuf-c/protobuf-c/releases/download/v1.5.2 |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | quickload | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
 | rk915 | bf237144d8fde7dffaef1777350b23d5d40d0920 | GPL-2.0-only (driver), PROPRIETARY (rk915_fw.bin, rk915_patch.bin) | https://github.com/ImanolBarba/rk915/archive/bf237144d8fde7dffaef1777350b23d5d40d0920 |
+| rsync | 3.4.3 | GPL-3.0+ with exceptions | https://rsync.samba.org/ftp/rsync/src |
 | rtl8188eu | 2ef2819d2d3ef7701a739c66525bca4731c6abbf | GPL-2.0, proprietary (rtl8188eufw.bin firmware blob) | https://github.com/benetti-engineering/rtl8188eu/archive/2ef2819d2d3ef7701a739c66525bca4731c6abbf |
 | sbc | 2.1 | LGPL-2.1+ (library) | https://cdn.kernel.org/pub/linux/bluetooth |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |
+| sdl2-states | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2_gfx | 1.0.4 | Zlib | http://www.ferzkopp.net/Software/SDL2_gfx |
 | sdl2_image | 2.8.12 | Zlib | http://www.libsdl.org/projects/SDL_image/release |
 | sdl2_image (32-bit) | 2.8.12 | Zlib | http://www.libsdl.org/projects/SDL_image/release |
@@ -134,6 +145,7 @@ the boot loader and the closed parts.
 | usb_modeswitch | 2.6.2 | GPL-2.0+, BSD-2-Clause | http://www.draisberghof.de/usb_modeswitch |
 | usb_modeswitch_data | 20251207 | GPL-2.0+ | http://www.draisberghof.de/usb_modeswitch |
 | usbdrive | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
+| usbmuxd | 78a75a31a6c016782a7aeb82cc14b331a7adbc83 | GPL-2.0 or GPL-3.0 | https://github.com/libimobiledevice/usbmuxd/archive/78a75a31a6c016782a7aeb82cc14b331a7adbc83 |
 | usbrole | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
 | vulkan-headers | 1.4.317 | Apache-2.0, MIT | https://github.com/KhronosGroup/Vulkan-Headers/archive/v1.4.317 |
@@ -152,6 +164,7 @@ the boot loader and the closed parts.
 | zyper-meshnet | 6.2.6 | GPL-3.0-only, vendored dependencies licenses probably not listed | https://github.com/NordSecurity/libtelio/archive/v6.2.6 |
 | zyper-tailscale | 1.106.8 | GPL-3.0-only (the program), BSD-3-Clause (Tailscale), vendored dependencies licenses probably not listed | https://github.com/tailscale/tailscale/archive/v1.106.8 |
 | zyperos | from its repository | GPL-3.0+ | ZyperOS, https://github.com/tarikbc/ZyperOS |
+| zyperos-criu | 4.3.1 | GPL-2.0 | https://github.com/checkpoint-restore/criu/archive/v4.3.1 |
 | zyperos-eq | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |
 | zyperos-eq (32-bit) | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |
 | zystart | 1.0 | GPL-3.0 | plastron, https://github.com/ericreinsmidt/plastron |

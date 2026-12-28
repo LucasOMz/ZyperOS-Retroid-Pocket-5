@@ -123,6 +123,26 @@ static void refused(void)
 	refuse = false;
 }
 
+/* A game its core refuses: the core that runs one game per load is closed as
+ * after a game, or the next one starts on what the refused one left */
+static bool core_load(const struct retro_game_info *game) { (void)game; note('l'); return false; }
+static void refused_game(const char *name, const char *want, bool open, const char *what)
+{
+	diatom_core c = { .path = "made-up", .shipped = true, .initialized = true,
+	                  .get_system_info = core_info, .get_system_av_info = core_av, .load_game = core_load,
+	                  .unload_game = core_unload, .deinit = core_end, .run = core_run };
+	char line[200];
+
+	library = name;
+	c.handle = dlopen(NULL, RTLD_NOW);
+	memset(seq, 0, sizeof seq);
+	context_up = false;
+	CHECK(!diatom_core_start(&c, NULL), "a game its core refuses does not start");
+	diatom_core_stop(&c);
+	snprintf(line, sizeof line, "  %s: %s (%s, wanted %s)", name, what, seq, want);
+	CHECK(!strcmp(seq, want) && !!c.handle == open, line);
+}
+
 int main(void)
 {
 	printf("a game that drew with the GPU, put down\n");
@@ -132,6 +152,8 @@ int main(void)
 	game("PPSSPP", true, "udex", "ends with its context up, and stays open");
 	game("mGBA", false, "U", "a core that drew in software only unloads its game");
 	refused();
+	refused_game("ParaLLEl N64", "LE", false, "ends and is closed");
+	refused_game("mGBA", "L", true, "stays as it was");
 	if (failures) { printf("%d failed\n", failures); return 1; }
 	return 0;
 }

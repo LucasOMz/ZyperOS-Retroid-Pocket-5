@@ -46,7 +46,7 @@ ko = 앨범 목록
 ru = Альбомы
 
 [album.deleted]
-note = The album of the pictures Delete took away, kept 30 days before they go for good. As a phone's Recently Deleted. tight: under an album's picture, and a page's heading.
+note = The album of the pictures Delete took away, kept 30 days before they go for good. As a phone's Recently Deleted. tight: a page's heading, and the line under the grid of albums.
 en = Recently Deleted
 zh-Hans = 最近删除
 es = Borradas hace poco
@@ -58,6 +58,20 @@ it = Eliminate di recente
 vi = Đã xóa gần đây
 ko = 최근 삭제된 항목
 ru = Недавно удалённые
+
+[album.deleted_short]
+note = The same album's name under its small picture, where album.deleted does not fit. album.deleted stands in full under the grid when it is chosen, and over its page. tight: about nine letters.
+en = Deleted
+zh-Hans = 已删除
+es = Borradas
+pt-BR = Apagadas
+fr = Supprimées
+de = Gelöscht
+ja = 削除済み
+it = Eliminate
+vi = Đã xóa
+ko = 삭제됨
+ru = Удалённые
 
 [album.today]
 note = A heading over the pictures taken today, in the Library. A capital first. tight

@@ -99,7 +99,7 @@ home_step putdown_home(app *a)
 	const putdown_set set = { .saver_s = g_saver_s, .play_s = g_saver_play_s, .off_s = a->auto_off, .cable_on = g_saver_cable };
 	const unsigned now = plat_now_ms();
 	const putdown_stage was = g_pd.stage;
-	putdown_in in = { .input = pressed(a, was == PUTDOWN_SAVER), .cable = on_charger() };
+	putdown_in in = { .input = pressed(a, was == PUTDOWN_SAVER) || plat_lid_opened(), .cable = on_charger() };
 	int pct = -1;
 	bool charging = false, woke;
 

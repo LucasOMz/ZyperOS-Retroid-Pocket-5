@@ -370,6 +370,24 @@ int main(void)
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.sub, "It goes on from where it stopped when Wi-Fi is back."), "stopped offline: it goes on by itself");
 
+	/* What confirm leaves after the first good start of a new system: no
+	 * look, so no time, and what the other slot holds. Roll Back with no
+	 * network, and a look as soon as there is one */
+	v = base("state idle\nslot b\nother 0.1.0\nrollback-folder back\npid 9\n");
+	snprintf(v.prev, sizeof v.prev, "%s", v.st.other);
+	v.wifi = false;
+	su_page_build(&v, &pg);
+	CHECK(v.st.state == SU_IDLE && !v.st.time && !pg.to[0] && is(&pg, "Y", "Roll Back to 0.1.0", SUA_ROLLBACK) &&
+	      !btn(&pg, "A"), "after an update, no network: Y Roll Back to 0.1.0");
+	{
+		su_auto au;
+
+		memset(&au, 0, sizeof au);
+		su_auto_step(&au, &v, 1000, 1793900000LL);
+		v.wifi = true;
+		CHECK(su_auto_step(&au, &v, 3000, 1793900000LL) == SU_AUTO_CHECK, "  ...and Wi-Fi joined: a look at once");
+	}
+
 	/* What the launcher starts by itself (su_auto_step) */
 	{
 		su_auto au;

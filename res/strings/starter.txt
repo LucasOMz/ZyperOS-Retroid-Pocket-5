@@ -81,7 +81,7 @@ fr = Jeu gratuit de
 de = Gratis-Spiel von
 ja = 無料ゲームの作者
 it = Gioco gratis di
-vi = Trò chơi miễn phí của
+vi = Game miễn phí của
 ko = 무료 게임 제작자
 ru = Бесплатная игра от
 

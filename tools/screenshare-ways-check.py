@@ -72,26 +72,32 @@ WAYS = {
     ("putdown_home.c", "putdown_home", "dark", "home dark"): ("DARK", "after"),
     ("menukeys_screen.c", "lock_run", "dark", "lock dark"): ("DARK", "after"),
     ("xfer_screen.c", "xfer_screen_way", "dark", "file transfer dark"): ("DARK", "after"),
+    ("lidrun.c", "lid_shut", "dark", "lid shut"): ("LID", "after"),
     ("usbdrive_screen.c", "usb_drive", "the card to a computer", ""): ("DRIVE", "after"),
     ("launch_screen.c", "launch_port_core", "a port", ""): ("PORT", "after"),
     ("capjoin.c", "look", "a capture given up", ""): ("NO_ANSWER", "after"),
 }
 ELSEWHERE = {
     ("powerscreens.c", "charge_instead", "a power-off", ""): "power_off alone calls it, and ends the share first",
+    ("powerscreens.c", "charge_instead", "a restart", ""): "the same: power_off ended the share before the charging screen",
+    ("powerscreens.c", "charge_instead", "dark", "restart after a test"): "the same",
     ("powerscreens.c", "charging_run", "dark", "charging screen dark"): "the handheld is off: power_off ended it, or none was started yet",
     ("powerscreens.c", "chg_send_off", "dark", "charging power off"): "the handheld is off already, as above",
+    ("lidrun.c", "lid_run", "dark", "lid shut"): "dark again after POWER's light: lid_shut ended it as the lid shut",
     ("update_screen.c", "update_screen_body", "a program that has the display", ""): "Go Back's program draws nothing: the page stays up, and the launcher waits for it a moment",
 }
 # Files that become or start a program: each forks first, and the launcher stays
-FORKS = {"bt.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "spawnread.c", "sshlink.c",
+FORKS = {"bt.c", "crashcode.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "spawnread.c", "sshlink.c",
          "device/rg35xxsp.c", "device/usbhost.c", "mp4d/mp4d.c",
          "phoneclient.c"}             # the DHCP client of a phone on the cable, with no screen
 # Files that start a program through spawn.c's helpers, and why none of those
 # programs is a way out: the launcher stays on the screen beside each
 STARTS = {
     "albummend.c": "the encoder that makes a cut recording whole, with no screen",
+    "boardtest_screen.c": "a Board Test's helper, which asks through the launcher's own page and draws nothing",
     "bt.c": "bluetoothctl's connect to the last USB audio device, with no screen",
     "btjob.c": "bluetoothctl, asked and told, with no screen",
+    "crashcode.c": "a crash's code held beside the card's, once the crashed program is gone, with no screen",
     "device/brick.c": "the Wi-Fi radio's script",
     "device/pixel2.c": "the Wi-Fi radio's script",
     "launch_screen.c": "PortMaster's installer, which writes a status file for the launcher's own page",
@@ -120,6 +126,7 @@ SIGN = [
     ("src/shareview_screen.c", "code_show", "if (tv_now() != TV_OFF) p.look |= SHAREPANEL_HIDE;", "the code's page is hidden while a TV has the picture"),
     ("src/sharepanel.c", "code_draw", "if (look & SHAREPANEL_HIDE) private_mark();", "in every frame of it, those of a page that closes too"),
     ("src/putdown_home.c", "putdown_home", "in.hold = screenshare_watched() ||", "the home stays lit while somebody watches"),
+    ("src/quick_radio.c", "wifi_used", "if (screenshare_watched()) return CQ_WIFI_OFF_SHARE;", "Quick Settings' Wi-Fi off asks while somebody watches"),
     ("src/main.c", "port_menu_main", "\n\tscreenshare_beside();", "the menu over a port ends no share that portkeys holds"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "if (screenshare_hand()) left_keep(\"into\");", "a share goes into a port only in portkeys's hands"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "else screenshare_stop_now();", "or ends"),
@@ -140,6 +147,15 @@ SIGN = [
     ("src/device/pixel2.c", "device_display_release", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "taken down as a game gets the display"),
     ("src/device/pixel2.c", "take_back", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it comes back"),
     ("src/device/pixel2.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
+    ("diatom/port/brick.c", "rec_beside", "__atomic_store_n(&g_rec_refused, d.look.share && !up, __ATOMIC_RELAXED);", "the A133's engine: as the display itself said"),
+    ("diatom/port/brick.c", "rec_beside", "sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, d.look.share != 0);", "Diatom's pill says that it is a share's"),
+    ("diatom/port/brick.c", "give_display", "rec_beside_off();", "off as the GPU's path gives the display"),
+    ("diatom/port/brick.c", "cpu_present_stop", "rec_beside_off();", "and as the CPU's does"),
+    ("src/device/brick.c", "plat_sign_show", "sunxisign_show(&sign_panel, px, w, h, x, y, share);", "and so does the launcher's"),
+    ("src/device/brick.c", "device_display_release", "if (sign_on) plat_sign_show(NULL, 0, 0, 0, 0, false);", "taken down as a game gets the display"),
+    ("src/device/brick.c", "device_display_take", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it comes back"),
+    ("src/device/brick.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
+    ("tools/portkeys.c", "layer_put", "sc.layer[PK_LAYER_REC].px && P.share);", "the pill over a port on the A133's layer says that it is a share's"),
 ]
 # Where src/main.c asks whether Immich's backup waits: the function, the look it
 # comes after, and why there. A line of the function's own, in no `if`
@@ -150,12 +166,13 @@ BACKUP = [
 ]
 # What a Diatom port needs for a pill beside the frame, in its own file or one
 # of the ports it includes
-LAYER = ("diatom_port_rec_share", "recplane_show(", "\n\trec_beside();")
+SHOWS = "recplane_show( or sunxisign_show("      # the layer: a DRM display's cursor window, or the A133 engine's own
+LAYER = ("diatom_port_rec_share", SHOWS, "\n\trec_beside(")
 # And what the launcher's own platform layer (dev_build's backend) needs for the
 # pill over its screens: without these it has src/platform_default.c's, which
 # have no room for a sign and so refuse none: a viewer would have the card for
 # good, and the player no word of it
-PANEL = ("bool plat_sign_room(", "bool plat_sign_show(", "bool plat_sign_shown(", "recplane_show(")
+PANEL = ("bool plat_sign_room(", "bool plat_sign_show(", "bool plat_sign_shown(", SHOWS)
 # How near a dark panel's call is after it, and "just before": the same few
 # statements, with nothing drawn between
 NEAR = 4
@@ -220,8 +237,8 @@ def prove(real):
             ("diatom/port/pixel2.c", "\n\trec_beside();", "\n", "a Diatom port that never turns to it"),
             ("diatom/port/rec_host.h", "diatom_port_rec_share", "diatom_port_rec_other", "a Diatom port that does not take a share's word"),
             ("src/device/r36s_build.c", "DEV_HELPER_ZYCAP", "0", "a handheld with the senders and no capture"),
-            ("src/device/brick_build.c", "DEV_HELPER_PORTKEYS", "DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_HELPER_PORTKEYS", "a handheld that gets the senders with a port that has no layer"),
-            ("src/device/r36s_build.c", ".backend = \"r36s\"", ".backend = \"brick\"", "a handheld with the senders whose launcher has no layer for the sign"),
+            ("diatom/port/brick.c", "sunxisign_show(", "sunxisign_none(", "a handheld that has the senders with a port that has no layer"),
+            ("src/device/brick.c", "sunxisign_show(", "sunxisign_none(", "a handheld with the senders whose launcher has no layer for the sign"),
             ("src/device/pixel2.c", "bool plat_sign_room(", "bool plat_sign_other(", "a launcher's layer that never says there is room"),
             ("src/shareview_screen.c", "recording_first()", "false", "a share that does not ask after a recording"),
             ("src/shareview_screen.c", "\t\trecord_stop();", "\t\trecord_drop();", "a recording that makes way for a share and is thrown away"),
@@ -422,8 +439,10 @@ check(starts == [("shareview_screen.c", "browsers_start"), ("shareview_screen.c"
       "a share is started by browsers_start and tv_start alone (%s)" % ", ".join("%s, %s" % x for x in starts))
 where = body("shareview_screen.c", "where_page")
 check(-1 < at(where, "recording_first()") < at(where, "tv_start(a,"), "a place in the list asks after a recording before it starts a share")
-row = body("shareview_screen.c", "screenshare_row_open_over")
+row = body("shareview_screen.c", "row_open")
 check(-1 < at(row, "recording_first()") < at(row, "return screenshare_screen(a"), "and so does the row")
+for fn in ("screenshare_row_open_over", "screenshare_open_sheet"):
+    check(at(body("shareview_screen.c", fn), "return row_open(a, ") > -1, "which %s opens by the same way" % fn)
 page = body("shareview_screen.c", "screenshare_screen")
 check(-1 < at(page, "|| !recording_first())) {") < at(page, "at = CODE_STARTS;"), "and the page's own Share")
 
@@ -492,13 +511,13 @@ def handhelds():
         port = port.group(1) if port else "?"
         body_ = port_source(port + ".c")
         for need in LAYER:
-            if need not in body_:
+            if not any(x in body_ for x in need.split(" or ")):
                 bad.append("src/device/%s: Share Screen's senders, and diatom/port/%s.c has no layer for the sign (no %s)" % (n, port, need.strip()))
         backend = re.search(r"\.backend\s*=\s*\"(\w+)\"", text)
         backend = backend.group(1) if backend else "?"
         body_ = port_source(backend + ".c", "src/device")
         for need in PANEL:
-            if need not in body_:
+            if not any(x in body_ for x in need.split(" or ")):
                 bad.append("src/device/%s: Share Screen's senders, and src/device/%s.c has no layer for the sign (no %s)" % (n, backend, need.strip()))
     return bad, have
 

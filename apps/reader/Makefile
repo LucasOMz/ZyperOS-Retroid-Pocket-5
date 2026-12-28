@@ -114,7 +114,7 @@ $(BUILD)/other-check: check/other-check.c $(DOC_SRC) $(wildcard src/*.h)
 check-other: $(BUILD)/other-check
 	./$(BUILD)/other-check
 
-# Its words in the other nine languages, held to the source's keys
+# Its words in the other ten languages, held to the source's keys
 check-words: tools/words.py $(wildcard i18n/*.txt) $(wildcard src/*.c)
 	$(PYTHON) tools/words.py --check
 

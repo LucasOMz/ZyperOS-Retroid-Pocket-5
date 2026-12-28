@@ -8,9 +8,11 @@ CHECKS += check-menukeys
 #| full and done as it opens (`osd_done`, the tap said once); MENU Button on Hold SELECT: SELECT held
 #| fills the MENU pill, full and done at the second, the tap once, gone as MENU opens, and none under
 #| the lock; MENU > System > Hotkeys' footer says what the row under the
-#| cursor is, MENU's capture keeps MENU's glyph as it leaves, Hold to Unlock has 0.5 s; and the
+#| cursor is, MENU's capture keeps MENU's glyph as it leaves, Hold to Unlock has 0.5 s; a tile's lock, with no chord, is the same; and the
 #| tutorial pressed through: its lock lesson locks only the stage, its unlock lesson opens it with
 #| SELECT+START held, and Music takes SELECT alone; and in a game, Diatom's PAUSED for=lock locking
 #| over the paused frame its PREVIEW names (a green one), the frame round the pop-up as it locks
 #| and when a press lights it again, the pop-up over it, over the theme's ground with no preview;
-#| on the launcher's own screens over the screen as it was, blurred
+#| on the launcher's own screens over the screen as it was, blurred; and a lock that nobody opens,
+#| asked for as the in-game menu closes and over a question: Auto Off stops the game, which never
+#| goes on, and the handheld ends dark

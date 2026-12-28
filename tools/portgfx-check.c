@@ -13,6 +13,9 @@
 
 static int fails;
 
+/* A handheld's own list (its profile's vulkan_ports) */
+#define FASTER "Celeste.sh|Other.sh"
+
 #define CHECK(cond, what) do { if (!(cond)) { printf("  FAIL %s\n", what); fails++; } else printf("  ok   %s\n", what); } while (0)
 
 static void put(const char *dir, const char *rel, const char *text)
@@ -118,11 +121,16 @@ int main(void)
 	CHECK(!portgfx_fna(dir, "PortMaster.sh", NULL, 0), "PortMaster is no port");
 	CHECK(!portgfx_fna(dir, "Gone.sh", NULL, 0), "nor a script that is not there");
 
-	CHECK(!strcmp(portgfx_word(NULL, "Celeste.sh"), PORTGFX_VULKAN), "Celeste, measured faster, starts with Vulkan");
-	CHECK(!strcmp(portgfx_word("", "Brawl.sh"), PORTGFX_OPENGL), "a port not measured starts with OpenGL");
-	CHECK(!strcmp(portgfx_word("opengl", "Celeste.sh"), PORTGFX_OPENGL), "the player's OpenGL over Celeste's start");
-	CHECK(!strcmp(portgfx_word("vulkan", "Brawl.sh"), PORTGFX_VULKAN), "the player's Vulkan for another port");
-	CHECK(!strcmp(portgfx_word("metal", "Brawl.sh"), PORTGFX_OPENGL), "a word that is neither is the port's start");
+	CHECK(!strcmp(portgfx_word(NULL, FASTER, "Celeste.sh"), PORTGFX_VULKAN), "Celeste, measured faster, starts with Vulkan");
+	CHECK(!strcmp(portgfx_word(NULL, NULL, "Celeste.sh"), PORTGFX_OPENGL) && !strcmp(portgfx_word(NULL, "", "Celeste.sh"), PORTGFX_OPENGL),
+	      "and with OpenGL on a handheld where it was not");
+	CHECK(!strcmp(portgfx_word("vulkan", NULL, "Celeste.sh"), PORTGFX_VULKAN), "where the player's Vulkan is kept all the same");
+	CHECK(portgfx_measured("A.sh|Celeste.sh", "Celeste.sh") && !portgfx_measured(FASTER, "Celeste") &&
+	      !portgfx_measured("Celeste.sh.old", "Celeste.sh") && !portgfx_measured(FASTER, ""), "a whole name of the list, no part of one");
+	CHECK(!strcmp(portgfx_word("", FASTER, "Brawl.sh"), PORTGFX_OPENGL), "a port not measured starts with OpenGL");
+	CHECK(!strcmp(portgfx_word("opengl", FASTER, "Celeste.sh"), PORTGFX_OPENGL), "the player's OpenGL over Celeste's start");
+	CHECK(!strcmp(portgfx_word("vulkan", FASTER, "Brawl.sh"), PORTGFX_VULKAN), "the player's Vulkan for another port");
+	CHECK(!strcmp(portgfx_word("metal", FASTER, "Brawl.sh"), PORTGFX_OPENGL), "a word that is neither is the port's start");
 	CHECK(!strcmp(portgfx_other(PORTGFX_OPENGL), PORTGFX_VULKAN) && !strcmp(portgfx_other(PORTGFX_VULKAN), PORTGFX_OPENGL),
 	      "each steps to the other");
 	CHECK(!strcmp(portgfx_name(PORTGFX_VULKAN), "Vulkan") && !strcmp(portgfx_name(PORTGFX_OPENGL), "OpenGL"), "their names");

@@ -10,10 +10,15 @@
 #include "coreopts.h"
 #include "db.h"
 #include "i18n.h"
+#include "inmodel.h"
 #include "ingame_screen.h"
+#include "menubutton.h"
 #include "menu_panel.h"
+#include "menu_pick.h"
+#include "menukeys_screen.h"
 #include "panel.h"
 #include "platform.h"
+#include "shots.h"
 #include "ui.h"
 #include "uisound.h"
 #include "vkstart.h"
@@ -194,8 +199,44 @@ int coreopts_ui_count(const coreopts_ui *ui)
 	return ui->nopt;
 }
 
+/* The stick's press that is the player's MENU Button, by its word, or NULL.
+ * Diatom keeps it from the game (RUN menu=), so buttons together with it
+ * among them never reach the core. SELECT held is another matter: a press of
+ * it with other buttons is the game's. */
+static const char *taken_button(void)
+{
+	const mb_choice c = mk_menu_button();
+
+	return c == MB_R3 || c == MB_L3 ? mb_word(c) : NULL;
+}
+
+/* Option `i`'s row and list where some of its choices are buttons together
+ * with the MENU Button among them (the PlayStation's switch to analog on
+ * L3 + R3, R3 the MENU Button): each such choice says so in its own words,
+ * on the row and in the list, where the ones that work stand beside it.
+ * Nothing is changed for the player. False for an option with none. */
+static bool say_taken(coreopts_ui *ui, int i, int cur, menu_row *row)
+{
+	const char *word = taken_button(), *name;
+	const codef *o = &ui->defs.opt[i];
+	int k;
+	bool any = false;
+
+	if (!word) return false;
+	name = in_info_of(mb_stand_in(mk_menu_button()))->name;
+	for (k = 0; k < o->nvals && k < CODEFS_VALUES_MAX; k++) {
+		if (!codef_combo_has(o->vals[k], word)) continue;
+		snprintf(ui->taken[k], sizeof ui->taken[k], T(S_SYSMENU_CORE_OPT_MENU_HAS), codef_label(o, k), name);
+		ui->labels[i][k] = ui->taken[k];
+		any = true;
+	}
+	if (codef_combo_has(ui->cur[i], word)) row->value = ui->labels[i][cur];
+	return any;
+}
+
 int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 {
+	bool said = false;
 	int n = 0;
 
 	ui->nopt = codefs_rows(&ui->defs, ui->opt);
@@ -232,6 +273,7 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 			.cur = (unsigned char)v,
 			.labels = ui->labels[i],
 		};
+		if (!said) said = say_taken(ui, i, v, &rows[n]);
 		n++;
 	}
 	/* Last, as Cheats' Turn All Off is: live while some option has a pick
@@ -494,8 +536,21 @@ void coreopts_shot_draw(app *a, int row)
 	snprintf(ui.core, sizeof ui.core, "%s", s->core);
 	gather_shot(&ui);
 	n = coreopts_ui_rows(&ui, rows, CODEFS_MAX + 4);
-	if (n > 0) {
-		sel = row >= 0 && row < n ? row : 0;
+	sel = row >= 0 && row < n ? row : 0;
+	if (n > 0 && shot_pick_at >= 0 && shot_pick_at < ui.choice[sel].n) {
+		/* A on the row: its list, as menu_pick draws it */
+		const menu_choice *ch = &ui.choice[sel];
+		static char words[CODEFS_VALUES_MAX][64];
+		static menu_row pr[CODEFS_VALUES_MAX];
+		int k;
+
+		for (k = 0; k < ch->n; k++) {
+			menu_pick_word(ch->labels[k], words[k], (int)sizeof words[k]);
+			pr[k] = (menu_row){ words[k], k == ch->cur ? MENU_TICK : NULL, true };
+		}
+		ui_scrim(a->r, 0);
+		menu_draw(a, rows[sel].label, pr, k, shot_pick_at, gm_width(a), MENU_ZYPEROS);
+	} else if (n > 0) {
 		ui_scrim(a->r, 0);
 		menu_draw(a, T(S_SYSMENU_CORE_SETTINGS), rows, n, sel,
 		          gm_width(a), MENU_ZYPEROS);

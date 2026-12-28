@@ -12,6 +12,7 @@
 #include "card2lib.h"
 #include "card2_shelf.h"
 #include "hometoast.h"
+#include "menukeys_screen.h"   /* mk_card_full */
 #include "gamedel_screen.h"
 #include "gameinfo_screen.h"
 #include "home.h"
@@ -2340,13 +2341,13 @@ void storage_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { st_stop(); power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) {
-			const unsigned lib = g_mp4_gen;
+		{
+			const unsigned lib = shelves_gen();
 
-			mp4_open(a, NULL, NULL);
+			page_select(a, NULL);
 			/* Rescan in MP4's menu reads every shelf again, and the rows
 			 * hold games by their place in one */
-			if (g_mp4_gen != lib) library_moved(v);
+			if (shelves_gen() != lib) library_moved(v);
 		}
 		levels_keys(&a->in, BOOST_HIDE);
 
@@ -2800,6 +2801,7 @@ void storage_shot(app *a)
 			else hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
 		}
 	}
+	if (!strcmp(name, "full-pop")) mk_card_full();
 	store_draw(a, &v);
 	hometoast_shot(a->r);
 	if (v.card == STORE_SECOND && (!strcmp(name, "card2-both") || !strcmp(name, "card2-both-many"))) {

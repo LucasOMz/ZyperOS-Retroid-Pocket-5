@@ -10,8 +10,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
+#include "procclock.h"
 #include "procfile.h"
 #include "procrecords.h"
 #include "procstate.h"
@@ -22,6 +24,10 @@
  * this long is not going to */
 #define LET_GO_MS 4000
 
+/* A save or a load takes CRIU one to a few seconds, on a slow card some more.
+ * One that takes this long hangs, and it is ended, so the game goes on. */
+#define CRIU_MS 60000
+
 /* The cgroup a game runs in is the system's that runs it now, never the
  * one it was saved in: a load leaves it where Diatom is */
 #define NO_GROUPS "--manage-cgroups=ignore"
@@ -30,7 +36,6 @@
  * and stderr were, a line each, for the new ones to go in their places */
 #define LINKS "links"
 
-extern char **environ;
 
 static void say(diatom_log_level lvl, const char *fmt, ...)
 {
@@ -92,28 +97,59 @@ static bool write_records_of(const char *work, const char *records)
 	return fclose(f) == 0 && ok;
 }
 
-/* CRIU, run to its end: its exit code, or -1. Its own words go to `log` in
- * the work folder, and its errors on to Diatom's log when it fails. */
+static int64_t now_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+/* CRIU_MS, or a test's own */
+static int criu_ms(void)
+{
+	const char *p = getenv("DIATOM_CRIU_MS");
+
+	return p && atoi(p) > 0 ? atoi(p) : CRIU_MS;
+}
+
+/* CRIU, run to its end or to CRIU_MS: its exit code, or -1. Its own words go
+ * to `log` in the work folder, and its errors on to Diatom's log when it fails. */
 static int run_criu(char *const av[], const char *work, const char *log)
 {
 	posix_spawn_file_actions_t fa;
 	char  path[2048], line[512];
-	pid_t pid;
+	pid_t pid, got;
 	int   st = -1, rc;
+	bool  late = false;
+	int64_t end;
+	char **env = pc_environ();
 	FILE *f;
 
+	if (!env) return -1;
 	posix_spawn_file_actions_init(&fa);
 	posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
 	posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
-	rc = posix_spawn(&pid, av[0], &fa, NULL, av, environ);
+	rc = posix_spawn(&pid, av[0], &fa, NULL, av, env);
 	posix_spawn_file_actions_destroy(&fa);
+	free(env);
 	if (rc) {
 		say(DIATOM_LOG_ERROR, "state: %s: %s", av[0], strerror(rc));
 		return -1;
 	}
-	while (waitpid(pid, &st, 0) < 0)
-		if (errno != EINTR) return -1;
-	rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+	end = now_ms() + criu_ms();
+	while ((got = waitpid(pid, &st, late ? 0 : WNOHANG)) != pid) {
+		if (got < 0 && errno != EINTR) return -1;
+		if (late || got < 0) continue;
+		if (now_ms() < end) {
+			nanosleep(&(struct timespec){ .tv_nsec = 5000000 }, NULL);
+			continue;
+		}
+		say(DIATOM_LOG_ERROR, "state: criu did not end, so it was stopped");
+		kill(pid, SIGKILL);
+		late = true;
+	}
+	rc = !late && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 	if (rc) {
 		snprintf(path, sizeof path, "%s/%s", work, log);
 		if ((f = fopen(path, "re"))) {
@@ -195,6 +231,10 @@ bool ps_take(diatom_core *c, const char *work)
 			say(DIATOM_LOG_ERROR, "state: the game's records could not be copied");
 			ok = false;
 		}
+		if (ok && !pc_save(work)) {
+			say(DIATOM_LOG_ERROR, "state: the game's clock could not be kept");
+			ok = false;
+		}
 		kill(pid, SIGCONT);
 	}
 	c->proc_go_on();
@@ -209,6 +249,7 @@ static int restore(const char *work, int *to_app, int *from_app)
 	char  link[3][1024], arg[3][1100], path[2048];
 	int   in[2] = { -1, -1 }, out[2] = { -1, -1 }, fds[3], err = -1, pid = 0, i;
 	FILE *f;
+	bool ok;
 
 	snprintf(path, sizeof path, "%s/%s", work, LINKS);
 	if (!(f = fopen(path, "re"))) return 0;
@@ -231,14 +272,21 @@ static int restore(const char *work, int *to_app, int *from_app)
 	snprintf(path, sizeof path, "%s/pid", work);
 	unlink(path);
 	/* A sibling of CRIU's, so this process's child: the core waits on it */
-	if (run_criu((char *[]){ (char *)procstates_criu(), "restore", "-D", (char *)work, "-o", "restore.log",
+	ok = run_criu((char *[]){ (char *)procstates_criu(), "restore", "-D", (char *)work, "-o", "restore.log",
 	                         "--restore-detached", "--restore-sibling", "--pidfile", path,
 	                         "--inherit-fd", arg[0], "--inherit-fd", arg[1],
-	                         "--inherit-fd", arg[2], NO_GROUPS, NULL }, work, "restore.log") == 0 &&
-	    (f = fopen(path, "re"))) {
+	                         "--inherit-fd", arg[2], NO_GROUPS, NULL }, work, "restore.log") == 0;
+	if ((f = fopen(path, "re"))) {
 		if (fscanf(f, "%d", &pid) != 1) pid = 0;
 		fclose(f);
 	}
+	/* What a CRIU that failed or was stopped had made of it: only a child
+	 * of this process's is ended, whatever number the file has */
+	if (!ok && pid > 0 && waitpid(pid, NULL, WNOHANG) == 0) {
+		kill(pid, SIGKILL);
+		waitpid(pid, NULL, 0);
+	}
+	if (!ok || pid < 0) pid = 0;
 done:
 	if (in[0] >= 0) close(in[0]);
 	if (out[1] >= 0) close(out[1]);
@@ -256,7 +304,8 @@ done:
 bool ps_put(diatom_core *c, const char *work)
 {
 	char records[1024], note[2048];
-	int  old = 0, pid, to_app = -1, from_app = -1;
+	int  old = 0, pid = 0, to_app = -1, from_app = -1;
+	int64_t clock;
 	bool ok = false;
 
 	/* The one that runs lets go too: of the sound device, for the new one,
@@ -272,7 +321,11 @@ bool ps_put(diatom_core *c, const char *work)
 		return false;
 	}
 	kill(old, SIGSTOP);
-	if ((pid = restore(work, &to_app, &from_app))) {
+	/* The game's clock before the game: it runs as soon as it is made. The
+	 * one that stands still has it back below, if it is to go on */
+	if (!pc_load(work, &clock))
+		say(DIATOM_LOG_ERROR, "state: the game's clock could not be set");
+	else if ((pid = restore(work, &to_app, &from_app))) {
 		if (!records[0] || (records_note(records, note, sizeof note) && pr_put(work, records, note))) {
 			c->proc_take_up(pid, to_app, from_app);
 			ok = true;
@@ -285,6 +338,7 @@ bool ps_put(diatom_core *c, const char *work)
 		}
 	}
 	if (!ok) {
+		pc_back(clock);
 		kill(old, SIGCONT);
 		c->proc_go_on();
 	}

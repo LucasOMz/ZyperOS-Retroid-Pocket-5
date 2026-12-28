@@ -411,6 +411,21 @@ static void hidden_rows(void)
 	codefs_clear(&plain);
 }
 
+/* Buttons pressed together, and the MENU Button among them: the analog
+ * switch of PCSX ReARMed, its values as the core gives them */
+static void combos(void)
+{
+	printf("buttons together, one of them MENU:\n");
+	ck(codef_combo_has("l3+r3", "r3") && codef_combo_has("l3+r3", "l3") && codef_combo_has("l1+r1+r3", "r3"),
+	   "R3 is in L3 + R3 and L1 + R1 + R3, L3 in L3 + R3");
+	ck(!codef_combo_has("l1+r1+l3", "r3") && !codef_combo_has("l1+r1+start", "r3") &&
+	   !codef_combo_has("disabled", "r3"), "and in none of the others");
+	ck(!codef_combo_has("r3", "r3") && !codef_combo_has("", "r3") && !codef_combo_has(NULL, "r3") &&
+	   !codef_combo_has("l3+r3", NULL), "one button, no value and no button are none");
+	ck(!codef_combo_has("r3+turbo", "r3") && !codef_combo_has("r3+", "r3") && !codef_combo_has("+r3", "r3"),
+	   "a value with a word that is no button is no buttons together");
+}
+
 int main(void)
 {
 	parse_and_key();
@@ -421,6 +436,7 @@ int main(void)
 	long_lists();
 	full_list();
 	hidden_rows();
+	combos();
 	printf("%d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;
 }

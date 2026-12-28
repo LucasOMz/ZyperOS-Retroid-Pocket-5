@@ -5,9 +5,9 @@
 # hold it. The saves and loads themselves run in the Simulator VM, where a
 # real port is saved, loaded and resumed.
 #
-# 1. The image carries it where the handheld runs ports: mk/cross.mk builds
+# 1. The image carries it where it saves ports: mk/cross.mk builds
 #    it for the helper "ports", plastron's package/zyperos puts it in
-#    /usr/lib/zyperos.
+#    /usr/lib/zyperos of an image with the SDL2 it needs.
 # 2. On Linux, it and the check's two sides (tools/portstate-check.c) build
 #    with every warning an error, as the device's build does.
 # 3. On Linux: it ends with its script's exit status, with and without a
@@ -20,6 +20,7 @@
 #    system's or elsewhere cannot. Elsewhere it says what it skipped.
 set -u
 cd "$(dirname "$0")/.."
+. tools/check-as-root.sh
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
@@ -32,9 +33,9 @@ grep -q '^\$(BUILD)/portstate: \$(PORTSTATE_SRC) src/procstates.h src/leftover.h
 	bad "mk/cross.mk does not build portstate for the helper \"ports\""
 Z=plastron/buildroot/package/zyperos/zyperos.mk
 grep -q '$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR)/usr/lib/zyperos/portstate' $Z &&
-	grep -q '$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTSTATE))' $Z &&
-	ok "plastron's package/zyperos puts portstate in /usr/lib/zyperos for a device with ports" ||
-	bad "plastron's package/zyperos does not put portstate in /usr/lib/zyperos for a device with ports"
+	grep -q '$(if $(BR2_PACKAGE_SDL2_STATES),$(ZYPEROS_INSTALL_PORTSTATE))' $Z &&
+	ok "plastron's package/zyperos puts portstate in /usr/lib/zyperos beside sdl2-states" ||
+	bad "plastron's package/zyperos does not put portstate in /usr/lib/zyperos beside sdl2-states"
 
 if [ "$(uname -s)" != Linux ]; then
 	echo "  skipped: the build and the runs, portstate is a Linux program (this is $(uname -s))"
@@ -234,8 +235,40 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	rm "$P/Second.sh"
 	runs_with "save $T/Mine.sh.2.state" goon
 	gives "yes, saved, back" "and with that script gone it is saved again"
+	exec 8< "$P/Mine/save.txt"
 	runs_with "load $ST" goon
 	gives "yes, no failed, back" "a load whose CRIU makes nothing leaves the files and no copy"
+	[ "$(readlink /proc/$$/fd/8)" = "$P/Mine/save.txt" ] && ok "and a file that was as in the state is the same one, not a new one of its name" ||
+		bad "a load wrote a file anew that was as in the state: a port that has it open holds $(readlink /proc/$$/fd/8)"
+	exec 8<&-
+	# The port's log grows after a save, and tee opens it without O_APPEND:
+	# CRIU would hold it to its size. So it has that flag while CRIU writes the
+	# images, and only then; a file that is no log never gets it
+	cp "$P/Mine.sh" "$T/mine"
+	printf '%s\n' '#!/bin/bash' "cd \"$P/Mine\" || exit 1" 'exec > >(tee log.txt) 2>&1' 'exec 7> open.dat' \
+		"\"$PWD/$B/portstate-check\" port" true > "$P/Mine.sh"
+	open_as() { # each name's flags, as the kernel gives them
+		for f in log.txt open.dat; do
+			for l in /proc/[0-9]*/fd/*; do
+				[ "$(readlink "$l" 2> /dev/null)" = "$P/Mine/$f" ] || continue
+				case $(sed -n 's/^flags:.*\(.\)...$/\1/p' "${l%/fd/*}/fdinfo/${l##*/}") in 2 | 3 | 6 | 7) echo "$f end" ;; *) echo "$f any" ;; esac
+			done | sort -u
+		done | tr '\n' ' '
+	}
+	{ echo '#!/bin/sh'; echo "P='$P'"; sed -n '/^	open_as() {/,/^	}/p' tools/portstate-check.sh; echo "[ \"\$1\" != dump ] || open_as > '$T/open'"; } > "$T/criu"
+	$SUDO env $criu_env PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+	i=0
+	while [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	also="$(open_as)"
+	also="$also, $(ask "save $T/Mine.sh.5.state" | cut -d' ' -f1), $(cat "$T/open"), $(ask goon), $(open_as)"
+	[ "$also" = "log.txt any open.dat any , saved, log.txt end open.dat any , back, log.txt any open.dat any " ] &&
+		ok "a port's log is open to append while CRIU writes, and as it was after; a file that is no log is left alone" ||
+		bad "the port's log and a save: it said \"$also\""
+	$SUDO pkill -TERM -f "$B/portstate run .*--sock $T/r.sock" 2> /dev/null
+	wait 2> /dev/null
+	$SUDO rm -rf "$T/rwork" "$T/r.sock.pid" "$P/Mine/log.txt" "$P/Mine/open.dat"
+	printf '#!/bin/sh\nexit 0\n' > "$T/criu"
+	cp "$T/mine" "$P/Mine.sh"
 	# What the port wrote before anybody asked for a state: its folder is looked
 	# at as it draws first, not at the first question. "quiet" asks nothing
 	quiet=1
@@ -251,6 +284,50 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	grep -q "not in the port's folders" "$T/in.err" && bad "a load that is the first thing asked does not know the port's folder" || ok "a load that is the first thing asked knows the port's folder"
 	gives "quiet, no failed, back" "and says no as any whose CRIU makes nothing"
 	quiet=
+	# A script with a picker, as Tile World's: the picker's gptokeyb and the
+	# game's both hold uinput. Each is ended for the first save and runs again
+	# after it, once. The game that is started again from the picker brings its
+	# own: then the earlier one of the two with the same keys is ended
+	mkdir -p "$T/dev"
+	: > "$T/dev/uinput"
+	cp "$B/portstate-check" "$T/gptokeyb"
+	cp "$P/Mine.sh" "$T/mine"
+	printf '%s\n' '#!/bin/bash' "cd \"$P/Mine\" || exit 1" \
+		"\"$T/gptokeyb\" keys \"$T/dev\" 91 &" \
+		"\"$T/gptokeyb\" keys \"$T/dev\" 92 &" \
+		"\"$PWD/$B/portstate-check\" port > \"$T/two.log\" &" \
+		"while [ ! -e \"$T/again\" ]; do sleep 0.1; done" \
+		'kill $!; wait $!' \
+		"\"$T/gptokeyb\" keys \"$T/dev\" 92 &" \
+		"\"$PWD/$B/portstate-check\" port > /dev/null" true > "$P/Mine.sh"
+	typed() { # how many of each run
+		echo "$($SUDO pgrep -f "^$T/gptokeyb keys $T/dev 91" | wc -l) $($SUDO pgrep -f "^$T/gptokeyb keys $T/dev 92" | wc -l)" | tr -s ' '
+	}
+	rm -f "$T/again"
+	$SUDO env $criu_env PORTSTATE_INPUT="$T/dev" PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+	i=0
+	while { [ "$(ask can)" != yes ] || [ ! -e "$T/dev/event1" ]; } && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	also="$(typed), $(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(typed), $(ask goon), $(typed)"
+	[ "$also" = "1 1, saved, 0 0, back, 1 1" ] && ok "two gptokeybs, a picker's and its game's: the first save is made, and each runs again, once" ||
+		bad "two gptokeybs, a picker's and its game's: it said \"$also\""
+	also="$(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(ask goon), $(typed)"
+	[ "$also" = "saved, back, 1 1" ] && ok "and so after the next save" || bad "the next save with two gptokeybs: it said \"$also\""
+	also="$(ask "load $T/Mine.sh.4.state"), $(ask goon), $(typed)"
+	[ "$also" = "no failed, back, 1 1" ] && ok "and after a load that fails" || bad "a failed load with two gptokeybs: it said \"$also\""
+	got=$(grep -c "^back at .* with 2 keyboards" "$T/two.log")
+	[ "$got" = 3 ] && ok "each time both keyboards are there before the port is told to go on" ||
+		bad "the port went on before its keyboards were there: $(grep "^back" "$T/two.log" | tr '\n' ' ')"
+	: > "$T/again"
+	sleep 3
+	also=$(typed)
+	[ "$also" = "1 1" ] && ok "the game started again from the picker: one with its keys, not two" || bad "the game started again from the picker: \"$also\" run"
+	also="$(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(ask goon), $(typed)"
+	[ "$also" = "saved, back, 1 1" ] && ok "and that one is saved too" || bad "a save after the game started again: it said \"$also\""
+	$SUDO pkill -TERM -f "$B/portstate run .*--sock $T/r.sock" 2> /dev/null
+	wait 2> /dev/null
+	[ "$(typed)" = "0 0" ] && ok "none is left when the port ends" || bad "\"$(typed)\" gptokeybs are left after the port"
+	$SUDO rm -rf "$T/rwork" "$T/r.sock.pid"
+	cp "$T/mine" "$P/Mine.sh"
 	# The copy is the only one of those files: it waits for its card, and a load
 	# here neither empties it nor is held up by another card's
 	cut_load "$T/card2/Roms/Ports/Theirs"

@@ -93,7 +93,7 @@ def run_ports(tmp, tag):
         for pat in ('/mnt/SDCARD', '/tmp/', '--kernel-follow', 'run_port()'):
             if src.name == 'launch.sh' and pat not in text:
                 check(False, f'launch.sh has {pat!r}')
-        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card))
+        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card)).replace('/sys/', f'{d}/sys/')
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/zyperos/portroot', str(d / 'portroot')))
 

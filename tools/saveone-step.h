@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef SAVEONE_STEP_H
 #define SAVEONE_STEP_H
-/* Before every source of tools/saveone-check.c (mk/checks/check-saveone.mk):
+/* Before every source of tools/saveone-check.c and tools/syncpick-check.c (mk/checks/):
  * a move of src/safemove.h's, and each time it writes out, is a step the
  * program can end before, as each rename and unlink is. The names they call
  * are declared by the time they are used. */

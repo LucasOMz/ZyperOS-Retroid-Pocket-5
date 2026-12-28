@@ -6,6 +6,7 @@
 // system opens a disk are his, adapted for ZyperOS; the page is ZyperOS's own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod awake;
 mod cards;
 mod cardfile;
 mod carried;
@@ -647,9 +648,7 @@ fn write(
     // PortMaster's file only onto a started card's games partition, of a
     // device that runs ports: the page offers it for nothing else
     if portmaster {
-        if !device.spec().ports {
-            return Err(format!("{} runs no ports, so PortMaster isn't offered for it.", device_name(device)));
-        }
+        device.spec().require_offline_portmaster()?;
         if !action.updates() || !card.started {
             return Err(PM_NOT_STARTED.into());
         }
@@ -732,8 +731,8 @@ fn add(
     if zip.is_none() && !portmaster {
         return Err(NOTHING_TO_ADD.into());
     }
-    if portmaster && !card.device.is_some_and(|d| d.spec().ports) {
-        return Err("This card's handheld runs no ports, so PortMaster isn't offered for it.".into());
+    if portmaster {
+        card.device.ok_or("This card's handheld is not known.")?.spec().require_offline_portmaster()?;
     }
     games_volume(&card)?;
     let p8 = zip.map(pico8::load).transpose()?;
@@ -918,12 +917,16 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
         // installs in the app's own cache folder, so a second card needs no
         // download; never a shared one
         let cache = app.path().app_cache_dir().ok();
+        // The computer kept awake while the job runs, and given back as its
+        // result is in (awake.rs)
+        let awake = awake::hold();
         let result = match job {
             Job::Add => add(&card, size, &key, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
             Job::Drive => update_over_drive(&card, size, &key, device, cache.as_deref(), &mut progress, &cancel),
             Job::Write(action) => write(&card, size, &key, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
                                         cache.as_deref(), &mut progress, &cancel),
         };
+        drop(awake);
         // A card that finished well is ejected, ready to take out; one that
         // didn't stays, to be written again
         let eject = result.is_ok().then(|| {

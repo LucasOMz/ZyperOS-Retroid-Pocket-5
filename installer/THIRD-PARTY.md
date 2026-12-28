@@ -49,7 +49,7 @@ The page draws the handheld's 3D model with three.js 0.187.0 (MIT, <https://gith
 
 Every Rust crate compiled into the apps, one row for each name and version: what cargo resolves as normal dependencies for each app's targets, procedural macros and what they use among them (they write code into the apps as they build). Crates only build scripts or tests use are not in it, nor is the installer's own crate. The targets: the macOS app is one universal build of `aarch64-apple-darwin` (Apple Silicon) and `x86_64-apple-darwin` (Intel); the Windows app is `x86_64-pc-windows-msvc`; the Linux app is `x86_64-unknown-linux-gnu`.
 
-**361 crates in all**: 282 in the macOS app (282 for Apple Silicon and 282 for Intel, the same set), 279 in the Windows app and 275 in the Linux app.
+**362 crates in all**: 283 in the macOS app (283 for Apple Silicon and 283 for Intel, the same set), 280 in the Windows app and 276 in the Linux app.
 
 | Crate | Version | License | Repository | macOS | Windows | Linux |
 |---|---|---|---|:-:|:-:|:-:|
@@ -136,7 +136,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `foreign-types` | 0.5.0 | MIT/Apache-2.0 | <https://github.com/sfackler/foreign-types> | ✓ |  |  |
 | `foreign-types-macros` | 0.2.4 | MIT/Apache-2.0 | <https://github.com/sfackler/foreign-types> | ✓ |  |  |
 | `foreign-types-shared` | 0.3.1 | MIT/Apache-2.0 | <https://github.com/sfackler/foreign-types> | ✓ |  |  |
-| `form_urlencoded` | 1.2.2 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> | ✓ | ✓ | ✓ |
+| `form_urlencoded` | 1.2.3 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> | ✓ | ✓ | ✓ |
 | `futures-channel` | 0.3.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/futures-rs> | ✓ | ✓ | ✓ |
 | `futures-core` | 0.3.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/futures-rs> | ✓ | ✓ | ✓ |
 | `futures-executor` | 0.3.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/futures-rs> |  |  | ✓ |
@@ -207,6 +207,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `log` | 0.4.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/log> | ✓ | ✓ | ✓ |
 | `lzma-rust2` | 0.20.1 | Apache-2.0 | <https://github.com/hasenbanck/lzma-rust2/> | ✓ | ✓ | ✓ |
 | `markup5ever` | 0.39.0 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> | ✓ | ✓ | ✓ |
+| `md-5` | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | ✓ | ✓ | ✓ |
 | `memchr` | 2.8.3 | Unlicense OR MIT | <https://github.com/BurntSushi/memchr> | ✓ | ✓ | ✓ |
 | `memoffset` | 0.9.1 | MIT | <https://github.com/Gilnaa/memoffset> |  |  | ✓ |
 | `mime` | 0.3.17 | MIT OR Apache-2.0 | <https://github.com/hyperium/mime> | ✓ | ✓ | ✓ |
@@ -265,7 +266,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `rustls` | 0.23.46 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls> | ✓ | ✓ | ✓ |
 | `rustls-pki-types` | 1.15.1 | MIT OR Apache-2.0 | <https://github.com/rustls/pki-types> | ✓ | ✓ | ✓ |
 | `rustls-platform-verifier` | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/rustls/rustls-platform-verifier> | ✓ | ✓ |  |
-| `rustls-webpki` | 0.103.15 | ISC | <https://github.com/rustls/webpki> | ✓ | ✓ | ✓ |
+| `rustls-webpki` | 0.103.16 | ISC | <https://github.com/rustls/webpki> | ✓ | ✓ | ✓ |
 | `same-file` | 1.0.6 | Unlicense/MIT | <https://github.com/BurntSushi/same-file> | ✓ | ✓ | ✓ |
 | `schemars` | 0.8.22 | MIT | <https://github.com/GREsau/schemars> | ✓ | ✓ | ✓ |
 | `schemars_derive` | 0.8.22 | MIT | <https://github.com/GREsau/schemars> | ✓ | ✓ | ✓ |
@@ -279,7 +280,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `serde_core` | 1.0.229 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
 | `serde_derive` | 1.0.229 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
 | `serde_derive_internals` | 0.29.1 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
-| `serde_json` | 1.0.151 | MIT OR Apache-2.0 | <https://github.com/serde-rs/json> | ✓ | ✓ | ✓ |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | <https://github.com/serde-rs/json> | ✓ | ✓ | ✓ |
 | `serde_repr` | 0.1.21 | MIT OR Apache-2.0 | <https://github.com/dtolnay/serde-repr> | ✓ | ✓ | ✓ |
 | `serde_spanned` | 0.6.9 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> |  |  | ✓ |
 | `serde_spanned` | 1.1.1 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | ✓ | ✓ | ✓ |
@@ -331,7 +332,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `time-core` | 0.1.9 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | ✓ | ✓ | ✓ |
 | `time-macros` | 0.2.32 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | ✓ | ✓ | ✓ |
 | `tinystr` | 0.8.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
-| `tokio` | 1.53.2 | MIT | <https://github.com/tokio-rs/tokio> | ✓ | ✓ | ✓ |
+| `tokio` | 1.53.3 | MIT | <https://github.com/tokio-rs/tokio> | ✓ | ✓ | ✓ |
 | `tokio-rustls` | 0.26.6 | MIT OR Apache-2.0 | <https://github.com/rustls/tokio-rustls> | ✓ | ✓ |  |
 | `tokio-util` | 0.7.19 | MIT | <https://github.com/tokio-rs/tokio> | ✓ | ✓ |  |
 | `toml` | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | ✓ | ✓ | ✓ |
@@ -356,7 +357,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `untrusted` | 0.9.0 | ISC | <https://github.com/briansmith/untrusted> | ✓ | ✓ | ✓ |
 | `ureq` | 3.4.2 | MIT OR Apache-2.0 | <https://github.com/algesten/ureq> | ✓ | ✓ | ✓ |
 | `ureq-proto` | 0.6.4 | MIT OR Apache-2.0 | <https://github.com/algesten/ureq-proto> | ✓ | ✓ | ✓ |
-| `url` | 2.5.8 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> | ✓ | ✓ | ✓ |
+| `url` | 2.5.9 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> | ✓ | ✓ | ✓ |
 | `urlpattern` | 0.6.0 | MIT | <https://github.com/denoland/rust-urlpattern> | ✓ | ✓ | ✓ |
 | `utf8-zero` | 0.8.1 | MIT OR Apache-2.0 | <https://github.com/algesten/utf8-zero> | ✓ | ✓ | ✓ |
 | `utf8_iter` | 1.0.4 | Apache-2.0 OR MIT | <https://github.com/hsivonen/utf8_iter> | ✓ | ✓ | ✓ |
@@ -367,7 +368,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `web_atoms` | 0.2.6 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> | ✓ | ✓ | ✓ |
 | `webkit2gtk` | 2.0.2 | MIT | <https://github.com/tauri-apps/webkit2gtk-rs> |  |  | ✓ |
 | `webkit2gtk-sys` | 2.0.2 | MIT | <https://github.com/tauri-apps/webkit2gtk-rs> |  |  | ✓ |
-| `webpki-roots` | 1.0.9 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> | ✓ | ✓ | ✓ |
+| `webpki-roots` | 1.0.12 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> | ✓ | ✓ | ✓ |
 | `webview2-com` | 0.39.1 | MIT | <https://github.com/wravery/webview2-rs> |  | ✓ |  |
 | `webview2-com-macros` | 0.8.1 | MIT | <https://github.com/wravery/webview2-rs> |  | ✓ |  |
 | `webview2-com-sys` | 0.39.1 | MIT | <https://github.com/wravery/webview2-rs> |  | ✓ |  |

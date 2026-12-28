@@ -62,6 +62,9 @@ typedef struct {
 	 * battery, each go as it comes where it reaches them (toast_aside). */
 	int          toast_x0, toast_x1;
 	float        toast_k;
+	/* Not the launcher's corner but a drawing of its own into a picture,
+	 * with `still`: the corner's glide is left as it was */
+	bool         apart;
 } topbar;
 
 /* Where it drew, for the screens that place a line in its row
@@ -91,6 +94,10 @@ int topbar_clock(SDL_Renderer *r, const char *clock, int theme, float k);
  * MP4's album title on its shelf and a video's title over its frame. The
  * screen's half where neither was drawn. */
 int topbar_half(const topbar_drawn *d);
+/* All the room there is between them, clear of each by the same, for a line
+ * that may stand beside the middle (Album's tabs): from *x0 to *x1, inside
+ * the bar's own ends where one of them was not drawn. */
+void topbar_room(const topbar_drawn *d, int *x0, int *x1);
 
 /* The song's mark (status_note_render), STATUS_NOTE wide from x, in the
  * bar's row: two eighth notes while the song plays, a pause's two bars

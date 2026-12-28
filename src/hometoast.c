@@ -19,7 +19,7 @@
 #include "uisound.h"
 
 /* The key's glyph, a foot hint's */
-#define KEY_SIZE 36
+#define KEY_SIZE NOTICE_KEY_SIZE
 
 typedef struct {
 	toastart_id art;
@@ -33,6 +33,7 @@ static item g_q[1 + HOMETOAST_WAIT];   /* the one up, or next, first */
 static int g_n;
 static songpop g_life;                 /* the first one's: its times alone, no words */
 static bool g_said;                    /* the first one has come up */
+static bool g_stands;                  /* and was drawn at rest (hometoast_stands) */
 static Uint32 g_gone_at;               /* when the last one went; 0 none yet */
 
 /* A toast's pixels, for the theme and the words they were made for */
@@ -62,11 +63,28 @@ static void first_gone(void)
 {
 	px_drop();
 	songpop_hide(&g_life);
-	g_said = false;
+	g_said = g_stands = false;
 	if (g_n > 0) memmove(g_q, g_q + 1, (size_t)--g_n * sizeof *g_q);
 }
 
 bool hometoast_on(void) { return g_n > 0; }
+bool hometoast_stands(void) { return g_stands; }
+
+bool hometoast_drop(const char *head, const char *body)
+{
+	float k, rise;
+
+	for (int i = 0; i < g_n; i++) {
+		if (strcmp(g_q[i].head, head) || strcmp(g_q[i].body, body)) continue;
+		/* Its time over, and only not drawn since */
+		if (i == 0 && g_said && !songpop_at(&g_life, plat_now_ms(), &k, &rise)) return false;
+		if (i == 0) first_gone();
+		else memmove(g_q + i, g_q + i + 1, (size_t)(--g_n - i) * sizeof *g_q);
+		redraw_now();
+		return true;
+	}
+	return false;
+}
 
 void hometoast_clear(void)
 {
@@ -118,7 +136,10 @@ void hometoast_show(const notice *n, const char *key, const char *word, unsigned
 	for (i = 0; i < g_n; i++)
 		if ((g_q[i].quiet && it.quiet) || (!strcmp(g_q[i].head, it.head) && !strcmp(g_q[i].body, it.body))) {
 			g_q[i] = it;
-			if (i == 0) px_drop();
+			if (i == 0) {
+				px_drop();
+				g_stands = false;
+			}
 			if (i == 0 && g_said) songpop_show(&g_life, NULL, NULL, first_hold(), plat_now_ms());
 			return;
 		}
@@ -376,6 +397,13 @@ void hometoast_draw(SDL_Renderer *r)
 		return;
 	}
 	draw_first(r, alpha, rise);
+	if (alpha >= 1.0f && rise <= 0.0f && !g_stands) {
+		g_stands = true;
+#ifdef ZYPEROS_DESK
+		/* For a check: what stands, in the order it came */
+		fprintf(stderr, "desk: a toast stands: %s\n", g_q[0].head);
+#endif
+	}
 	wait = songpop_wait(&g_life, now);
 	redraw_at(now + (wait ? wait : 16));
 }

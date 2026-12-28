@@ -1064,23 +1064,23 @@ static void draw_tabs(album_state *st)
 	const int tabs = album_tabs();
 	SDL_Renderer *r = st->a->r;
 	TTF_Font *on = ui_face_at(34, true), *off = ui_face_at(34, false);
-	int cy = DS_ALBUM_TABS_Y + DS_ALBUM_TABS_H / 2, w[ALBUM_TABS], total = 0, x, gap = 30;
+	int cy = DS_ALBUM_TABS_Y + DS_ALBUM_TABS_H / 2, w[ALBUM_TABS], small[ALBUM_TABS], x, x0, x1;
 	const char *prev = abk_name(st->keys.key[ABK_PREV]), *next = abk_name(st->keys.key[ABK_NEXT]);
 	int bw = ui_button_width(prev, 32), nw2 = ui_button_width(next, 32);
+	alb_tabs_row row;
 
+	/* The top bar's row: what its clock and its marks leave of it */
+	header_room(&x0, &x1);
 	if (st->open >= 0) {
 		char count[32];
-		int nw, cw;
+		int full = ui_text_width(on, st->al_name[st->open]), nw = full, cw;
 
 		if (st->list_imm) album_imm_count(st, count, sizeof count);
 		else snprintf(count, sizeof count, "%d", st->lay.n);
-		int full = ui_text_width(on, st->al_name[st->open]);
-
-		nw = full;
 		cw = ui_text_width(off, count);
-		/* The room between the clock and the battery: a longer name slides */
-		if (nw > ZYPEROS_SCREEN_W - 460) nw = ZYPEROS_SCREEN_W - 460;
-		x = (ZYPEROS_SCREEN_W - nw - 16 - cw) / 2;
+		/* A name longer than that room slides */
+		if (nw > x1 - x0 - 16 - cw) nw = SDL_max(x1 - x0 - 16 - cw, 0);
+		x = alb_line_x(nw + 16 + cw, x0, x1, ZYPEROS_SCREEN_W);
 		if (full > nw) ui_text_marquee(r, on, st->al_name[st->open], x, ui_cap_y(on, cy), nw, anim_now(), UI_TEXT);
 		else ui_text(r, on, st->al_name[st->open], x, ui_cap_y(on, cy), -1, UI_TEXT);
 		ui_text(r, off, count, x + nw + 16, ui_cap_y(off, cy), -1, UI_TEXT_DIM);
@@ -1088,21 +1088,25 @@ static void draw_tabs(album_state *st)
 	}
 	for (int i = 0; i < tabs; i++) {
 		w[i] = ui_text_width(i == st->tab ? on : off, TAB[i]);
-		total += w[i] + gap;
+		small[i] = ui_text_width(ui_face_at(28, i == st->tab), TAB[i]);
 	}
-	total += bw + nw2 + gap;
-	x = (ZYPEROS_SCREEN_W - total) / 2;
-	ui_button(r, prev, x + bw / 2, cy, 32, UI_BUTTON_PLAIN);
-	x += bw + gap;
-	for (int i = 0; i < tabs; i++) {
+	alb_tabs_fit(w, small, tabs, st->tab, bw, nw2, x0, x1, ZYPEROS_SCREEN_W, &row);
+	if (row.small) on = ui_face_at(28, true), off = ui_face_at(28, false);
+	ui_button(r, prev, row.prev + bw / 2, cy, 32, UI_BUTTON_PLAIN);
+	for (int i = row.first; i < row.first + row.n; i++) {
 		TTF_Font *f = i == st->tab ? on : off;
+		char fit[64];
 
-		ui_text(r, f, TAB[i], x, ui_cap_y(f, cy), -1, i == st->tab ? UI_TEXT : UI_TEXT_DIM);
-		if (i == st->tab)
-			ui_round_rect(r, &(SDL_Rect){ x, DS_ALBUM_TABS_Y + DS_ALBUM_TABS_H - 7, w[i], 5 }, 2, ui_col(theme()->accent_ink, 255));
-		x += w[i] + gap;
+		x = row.x[i];
+		if (i != st->tab) {
+			ui_text(r, f, TAB[i], x, ui_cap_y(f, cy), -1, UI_TEXT_DIM);
+			continue;
+		}
+		ui_fit_text(f, TAB[i], fit, sizeof fit, row.w);
+		ui_text(r, f, fit, x, ui_cap_y(f, cy), -1, UI_TEXT);
+		ui_round_rect(r, &(SDL_Rect){ x, DS_ALBUM_TABS_Y + DS_ALBUM_TABS_H - 7, row.w, 5 }, 2, ui_col(theme()->accent_ink, 255));
 	}
-	ui_button(r, next, x + nw2 / 2, cy, 32, UI_BUTTON_PLAIN);
+	ui_button(r, next, row.next + nw2 / 2, cy, 32, UI_BUTTON_PLAIN);
 }
 
 /* An album with no picture of its own to show: its art, on its plate. */
@@ -1314,7 +1318,7 @@ static void draw_cells(album_state *st, int top)
 			const alb_item *it = album_at(st, i);
 			ui_glyph cloud = album_backup_mark(it);
 
-			if (it->kind == ALB_VIDEO && !it->lost) draw_length(r, it, &q, c->w < SMALL_TILE);
+			if (it->kind == ALB_VIDEO && !it->lost && !st->list_imm) draw_length(r, it, &q, c->w < SMALL_TILE);
 			if (cloud != UI_GLYPH_COUNT) album_backup_mark_draw(r, &q, cloud);
 			if (st->list_imm && album_imm_ms(st, i)) album_imm_video_mark(r, &q, album_imm_ms(st, i));
 			/* On the smallest tiles the days are the line's to say, under the grid */
@@ -1342,7 +1346,7 @@ static void draw_cells(album_state *st, int top)
 				snprintf(s, sizeof s, "%d", al->count);
 				draw_pill(r, s, q.x + q.w - 8, q.y + q.h - 40);
 			}
-			ui_fit_text(nf, st->al_name[i], name, sizeof name, c->w - 4);
+			ui_fit_text(nf, al->kind == ALB_A_DELETED ? T(S_ALBUM_DELETED_SHORT) : st->al_name[i], name, sizeof name, c->w - 4);
 			ui_text(r, nf, name, q.x + 2, ui_cap_y(nf, q.y + q.h + 26), -1, UI_TEXT_SOFT);
 		}
 	}
@@ -1916,8 +1920,9 @@ void album_screen(app *a)
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		levels_keys(&a->in, BOOST_HIDE);
 		if (st->rd && album_read_done(st->rd, 0)) card_in(st);
 		mended_in(st);

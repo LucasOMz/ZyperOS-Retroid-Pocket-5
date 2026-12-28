@@ -9,6 +9,7 @@
 #include "signin_screen.h"
 #include "ss.h"
 #include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "hotkeys_screen.h"
 #include "stickcal_screen.h"
 #include "dmodepreview.h"
@@ -44,6 +45,7 @@
 #include "devtools_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
+#include "boardtest_screen.h"
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
@@ -63,6 +65,7 @@
 #include "ds/hover.h"
 #include "hover_sweep.h"
 #include "lights_screen.h"   /* Language's page and what its cursor shows */
+#include "lightsdark.h"
 #include "nightkeep.h"
 #include "panelgamma.h"
 #include "powerhold.h"
@@ -74,7 +77,7 @@
 #include "dlq.h"
 #include "rafetch.h"
 #include "saver.h"
-#include "saver_pick.h"
+#include "saver_choice.h"
 #include "screencard.h"
 #include "search_screen.h"
 #include "sgdb.h"
@@ -608,7 +611,7 @@ static void pm_rumble_focus(void *app_, int k)
  * the thirteenth, and Card Picture's list said Border's Off and Blur
  * (1.1.0's test run). A new list takes a new name here. */
 enum {
-	PS_SHOW, PS_MSORT, PS_MVIEW, PS_LOOK, PS_TAPE, PS_REPEAT,   /* MP4's shelf */
+	PS_MSORT, PS_MVIEW, PS_LOOK, PS_TAPE, PS_REPEAT,   /* MP4's shelf */
 	PS_PICTURE,                     /* Recents' Card Picture */
 	PS_CORE, PS_DSLANG, PS_SGB, PS_PACE, PS_SORT, PS_CSORT, PS_DISPLAY, PS_BORDER, PS_BORDER_COLOR,
 	PS_SHADER, PS_STRENGTH, PS_VIEW,
@@ -737,40 +740,6 @@ static void view_undo(void *app_, int kept)
 	view_show(app_, kept);
 }
 
-/* Show's choices are the kinds the card has, then All (menu_choices):
- * choice k is the k-th of them. The album the shelf was on, back on undo. */
-static int g_show_cursor = -1;
-
-static void show_kind_show(void *app_, int k)
-{
-	app *a = app_;
-	sysview *v = &a->view[a->sys_cursor];
-	int i, n = 0;
-
-	if (g_show_cursor < 0) g_show_cursor = v->cursor;
-	for (i = 0; i <= ML_ALL; i++) {
-		if (!ml_count_kind(&g_mp4, (ml_kind)i)) continue;
-		if (n++ == k) {
-			mp4_show_only(v, (ml_kind)i);
-			break;
-		}
-	}
-	redraw_now();
-}
-
-static void show_kind_undo(void *app_, int kept)
-{
-	app *a = app_;
-	sysview *v = &a->view[a->sys_cursor];
-
-	show_kind_show(app_, kept);
-	if (g_show_cursor >= 0 && g_show_cursor < v->list.count) {
-		v->cursor = g_show_cursor;
-		cf_reset(&v->cf, v->cursor);
-	}
-	g_show_cursor = -1;
-}
-
 /* UI Sounds' and Audio Channels' lists: the cursor's click in the voice,
  * or through the channels, under it (own_sound: the list's moves are quiet
  * and the show plays them); in memory, saved only as A takes it */
@@ -813,18 +782,10 @@ static const ds_hover PM_CHANNELS_HOVER = { .show = channels_show, .undo = chann
 
 static const ds_hover SM_SORT_HOVER = { .show = sort_show, .undo = sort_undo, .rest_ms = 150 };
 static const ds_hover SM_VIEW_HOVER = { .show = view_show, .undo = view_undo };
-static const ds_hover SMM_SHOW_HOVER = { .show = show_kind_show, .undo = show_kind_undo };
 
 /* Rumble's list: felt as the cursor reaches each level (pm_rumble_focus,
  * told the cursor each pass) */
 static const ds_hover PM_RUMBLE_HOVER = { .at = pm_rumble_focus };
-
-static void saver_preview(void *app_, int k, int x, int y, int w, int h)
-{
-	saver_pick_draw(((app *)app_)->r, k, &(SDL_Rect){ x, y, w, h });
-}
-
-static const ds_hover PM_SAVER_HOVER = { .draw = saver_preview };
 
 menu_choice saver_shows_choice(void)
 {
@@ -842,7 +803,7 @@ menu_choice saver_shows_choice(void)
 	 * time is --status's; one with none has a clock that is set. */
 	notes[SAVER_SHOWS_CLOCK] = sys_menu_saver_clock_note(!shot_time(&at) || clock_is_set(at), clock_note, sizeof clock_note);
 	return (menu_choice){ .n = SAVER_SHOWS, .cur = (unsigned char)g_saver_shows, .labels = shows, .notes = notes,
-	                      .hover = &PM_SAVER_HOVER, .list = true };
+	                      .hover = &SAVER_CHOICE_HOVER, .list = true };
 }
 
 /* The pictures beside the shelf's lists, as hovers */
@@ -895,18 +856,6 @@ static void menu_choices(app *a, int sys, bool games)
 		sysview *v = &a->view[sys];
 
 		if (is_mp4(sc)) {
-			/* Show: the kinds the card has, then All, round (ML_ALL is
-			 * the number after the three) */
-			static const int show_text[ML_ALL + 1] = { S_SYSMENU_MP4_MUSIC, S_SYSMENU_MP4_AUDIOBOOKS,
-			                                           S_SYSMENU_MP4_VIDEOS, S_SYSMENU_MP4_ALL };
-
-			for (i = 0, n = 0, cur = 0; i <= ML_ALL; i++) {
-				if (!ml_count_kind(&g_mp4, (ml_kind)i)) continue;
-				if (i == (int)mp4_kind_shown()) cur = n;
-				P[PS_SHOW].lab[n++] = T(show_text[i]);
-			}
-			g_smm_choice[SMM_SHOW] = ch_make(&P[PS_SHOW], n, cur, false);
-			g_smm_choice[SMM_SHOW].hover = &SMM_SHOW_HOVER;
 			for (i = 0; i < ML_ORDERS; i++) P[PS_MSORT].lab[i] = ml_order_label_kind((ml_order)i, mp4_kind_shown());
 			g_smm_choice[SMM_SORT] = ch_make(&P[PS_MSORT], ML_ORDERS, v->sort, false);
 			g_smm_choice[SMM_SORT].hover = &SM_SORT_HOVER;
@@ -1351,14 +1300,30 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.mp4_books = u.mp4 && mp4_books_shown();
 		u.mp4_videos = u.mp4 && mp4_kind_shown() == ML_VIDEOS;
 		u.mp4_all   = u.mp4 && mp4_kind_shown() == ML_ALL;
-		u.mp4_songs = u.mp4 && ml_count_kind(&g_mp4, ML_MUSIC) > 0;
-		u.mp4_both  = u.mp4 && mp4_kinds() > 1;
 		u.mp4_playing = u.mp4 && lock_allowed();
 		u.mp4_look  = u.mp4 ? look_label(np_look()) : NULL;
 		u.mp4_tape  = u.mp4 ? tape_style_name(np_tape()) : NULL;
 		u.mp4_tape_live = u.mp4 && np_look() == MP4L_CASSETTE;
 		u.mp4_repeat = u.mp4 ? T(REPEAT_TEXT[repeat_at()]) : NULL;
 		u.mp4_sleep  = u.mp4 ? music_sleep_text() : NULL;
+		if (u.mp4) {
+			/* Over a song's Now Playing the two looks' rows say the keys
+			 * that turn them there, after their values: START, and L2 R2
+			 * while the look has styles (DESIGN.md 11.64) */
+			static char look[96], tape[96];
+			int place;
+
+			mp4_menu_facts(&place, &u.mp4_music, &u.mp4_vids);
+			u.mp4_place = place;
+			if (place == SMP_NOW && u.mp4_music) {
+				snprintf(look, sizeof look, "%s%sSTART", u.mp4_look, MENU_PARTNER_MARK);
+				u.mp4_look = look;
+				if (u.mp4_tape_live) {
+					snprintf(tape, sizeof tape, "%s%sL2 R2", u.mp4_tape, MENU_PARTNER_MARK);
+					u.mp4_tape = tape;
+				}
+			}
+		}
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
 		u.sort       = u.mp4 ? ml_order_label_kind((ml_order)a->view[sys].sort, mp4_kind_shown())
 		                      : sort_label(a->view[sys].sort);
@@ -1421,7 +1386,8 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.saver     = g_saver_s;
 		{
 			static char lv[16];
-			u.lights = u.no_lights ? NULL : side_lights_value(plat_side_lights(), plat_side_light_parts(), lv, sizeof lv);
+			u.lights = u.no_lights ? NULL
+			         : side_lights_value(side_lights_dark() ? 0 : plat_side_lights(), plat_side_light_parts(), lv, sizeof lv);
 		}
 		{
 			static char clk[32];
@@ -1471,6 +1437,7 @@ void look_bar_colors(void)
 
 	for (t = 0; t < DS_THEMES; t++)
 		osdbar_colors(t, look_is_default(look_now()) ? NULL : theme_at(t));
+	osdbar_square(look_square());
 }
 
 /* The look and Auto's hours as the database keeps them (src/look.h,
@@ -1724,7 +1691,8 @@ static menu_result night_page_key(app *a, void *ctx, in_button key, int sel)
 
 	(void)ctx;
 	if (sel == NP_MODE && (d || key == IN_ACCEPT)) {
-		c->mode = (night_mode)((nm_mode() + (d ? d : 1) + NM_MODES) % NM_MODES);
+		night_pick(c, (night_mode)((nm_mode() + (d ? d : 1) + NM_MODES) % NM_MODES));
+		return MENU_CHANGED;
 	} else if (sel == NP_WARMTH && d) {
 		int k = clampi(c->warmth + d, NM_WARMTH_MIN, NM_WARMTH_MAX);
 
@@ -1743,6 +1711,25 @@ static menu_result night_page_key(app *a, void *ctx, in_button key, int sel)
 	}
 	nm_keep();
 	return MENU_CHANGED;
+}
+
+/* Night Mode for another door to the same setting (Quick Settings' tile):
+ * what MENU holds, a press of the tile, kept and on the display at once as
+ * the row's own change is, and the page */
+const night_cfg *night_held(void)
+{
+	return nm_cfg();
+}
+
+void night_press(void)
+{
+	night_turn(nm_cfg(), time(NULL));
+}
+
+static void night_page(app *a);
+void night_page_open(app *a)
+{
+	night_page(a);
 }
 
 static void night_page(app *a)
@@ -2660,6 +2647,7 @@ static sys_ui menu_dev(void)
 	                 .no_devtools = !devtools_offered(),
 	                 .no_test_build = !testbuild_on(),
 	                 .no_news = !whatsnew_here(),
+	                 .no_board_tests = !boardtest_here(),
 	                 .no_lights = !plat_side_light_parts(),
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
@@ -2836,7 +2824,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		 * to the Sort By below like any shelf's. Album Art is a dead row off
 		 * the network, and the runner does not land on dead rows. */
 		if (is_mp4(&a->sys.systems[a->sys_cursor])) {
-			sm_mp4_row id = sel >= 0 && sel < c->bufs.n_ids ? (sm_mp4_row)c->bufs.id[sel] : SMM_COUNT;
+			sm_mp4_row id = sel >= 0 && sel < c->bufs.n_ids ? (sm_mp4_row)c->bufs.id[sel] : SMM_RULE;
 
 			/* Quit, or X from any row (DESIGN.md 11.14): closes the menu,
 			 * and MP4 after it, as the in-game menu's Quit and its X. A is
@@ -2881,11 +2869,6 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 					db_set_str(db_dev(), "video.mode", MP4_MODES[REPEAT_MODE[i]].key);
 				}
 				return MENU_STAY;
-			} else if (id == SMM_SHUFFLE) {
-				/* Closes the menu; Now Playing opens on the first song. */
-				if (key != IN_ACCEPT) return MENU_STAY;
-				mp4_ask_shuffle();
-				return MENU_DONE;
 			} else if (id == SMM_SLEEP) {
 				/* Off, 15, 30 and 60 minutes, End of Song: round either
 				 * way, and on with A */
@@ -2904,21 +2887,6 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				 * is dim otherwise and says no. */
 				if (np_look() != MP4L_CASSETTE) return MENU_STAY;
 				if (d) np_tape_set(mp4t_step(np_tape(), d));
-				return MENU_STAY;
-			} else if (id == SMM_SHOW) {
-				/* All, then the kinds the card has, round in either
-				 * direction (A opens their list, menu_choose). ML_ALL is the
-				 * number after the three, so the round is All, Music,
-				 * Audiobooks, Videos. */
-				if (d || key == IN_ACCEPT) {
-					int k = mp4_kind_shown(), step = d < 0 ? ML_ALL : 1, t;
-
-					for (t = 0; t <= ML_ALL; t++) {
-						k = (k + step) % (ML_ALL + 1);
-						if (ml_count_kind(&g_mp4, (ml_kind)k)) break;
-					}
-					mp4_show(&a->view[a->sys_cursor], (ml_kind)k);
-				}
 				return MENU_STAY;
 			} else {
 				if (key != IN_ACCEPT) return MENU_STAY;
@@ -3410,10 +3378,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	 * step that choice in place, A opens the page (DESIGN.md 11.3, 2026-12-13):
 	 * Night Mode's mode, Theme's accent, Screen Colors' look */
 	if (d && sel == PM_NIGHT) {
-		night_cfg *c = nm_cfg();
-
-		c->mode = (night_mode)((nm_mode() + d + NM_MODES) % NM_MODES);
-		nm_keep();
+		night_pick(nm_cfg(), (night_mode)((nm_mode() + d + NM_MODES) % NM_MODES));
 		return MENU_CHANGED;
 	}
 	if (d && sel == PM_THEME) {
@@ -3441,7 +3406,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		g_pick.hold_ms = 700;
 		return MENU_DONE;
 	/* With a computer on the cable that Flash Drive can take, the menu
-	 * closes and the shelf asks Web Portal or Flash Drive (usb_mode_ask);
+	 * closes and the cable's list stands over the shelf (usb_cable_ask);
 	 * otherwise File Transfer, over the cable or Wi-Fi, as always */
 	case PM_XFER:
 		if (usb_mode_offered()) {
@@ -3499,6 +3464,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		break;
 	case PM_REPORT:       report_screen(a); break;
 	case PM_IDEA:         idea_screen(a); break;
+	case PM_BOARDTEST:    boardtest_screen(a); break;
 	case PM_TEST:         testbuild_screen(a); break;
 	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
@@ -3576,7 +3542,7 @@ void zyperos_menu_for(app *a, int screen)
 	if (g_pick.shelf >= 0 && a->running && !want_quit) pick_launch(a);
 	g_pick.shelf = -1;
 	/* USB File Transfer's question, over the shelf the menu closed to */
-	if (g_usb_mode_due && a->running && !want_quit) usb_mode_ask(a);
+	if (g_usb_mode_due && a->running && !want_quit) (void)usb_cable_ask(a, NULL);
 	g_usb_mode_due = false;
 }
 

@@ -26,6 +26,14 @@
 #include "../src/device/brick_input.h"
 #include "../src/device/r36s_input.h"
 #include "../src/device/pixel2_levels.h"
+#include "../src/device/rg35xxsp_levels.h"
+
+static int pixel2_raw(int level) { return bright_ladder[level]; }
+static int h700_raw(int level)
+{
+	static const int pwm[] = RG35XXSP_BRIGHT_LADDER;
+	return pwm[level];
+}
 #include "../src/eqdsp.h"
 #include "../src/keyrepeat.h"
 #include "pkfeel.h"
@@ -766,7 +774,7 @@ static void the_database(bool boost)
 	/* portkeys opens it as main() does and loads the levels */
 	rig_init(&r, -1, -1);
 	ck(sqlite3_open_v2(path, &r.db, SQLITE_OPEN_READWRITE, NULL) == SQLITE_OK, "db: portkeys opens it");
-	pk_levels_load(r.db, bl, bright_ladder, &r.l);
+	pk_levels_load(r.db, bl, pixel2_raw, &r.l);
 	ck(r.l.vol == 4 && r.l.bright == 7, "db: portkeys loads 4 and 7; got %d and %d", r.l.vol, r.l.bright);
 	if (boost) {
 		pk_boost_init(&bo, share);
@@ -815,11 +823,18 @@ static void the_database(bool boost)
 		fclose(f);
 	}
 	sqlite3_open_v2(path, &r.db, SQLITE_OPEN_READWRITE, NULL);
-	pk_levels_load(r.db, bl, bright_ladder, &r.l);
+	pk_levels_load(r.db, bl, pixel2_raw, &r.l);
 	ck(r.l.bright == 9, "db: no brightness saved, the panel at %d: rung 9; got %d", bright_ladder[9] + 3, r.l.bright);
+	f = fopen(bl, "w");
+	if (f) {
+		fprintf(f, "%d\n", h700_raw(10) - 5);
+		fclose(f);
+	}
+	pk_levels_load(r.db, bl, h700_raw, &r.l);
+	ck(r.l.bright == 10, "db: nearest H700 PWM rung for 1848 must be 10, got %d", r.l.bright);
 	sqlite3_close(r.db);
 	unlink(bl);
-	pk_levels_load(NULL, bl, bright_ladder, &r.l);
+	pk_levels_load(NULL, bl, pixel2_raw, &r.l);
 	ck(r.l.vol == -1 && r.l.bright == BRIGHT_MAX / 2, "db: none at all: volume untouched, brightness the middle; got %d, %d",
 	   r.l.vol, r.l.bright);
 
@@ -1023,7 +1038,7 @@ static bool rig_boost(rig *r, pk_boost *bo, const scratch *sc)
 {
 	rig_init(r, -1, -1);
 	if (sqlite3_open_v2(sc->db, &r->db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK) return false;
-	pk_levels_load(r->db, "/nonexistent", bright_ladder, &r->l);
+	pk_levels_load(r->db, "/nonexistent", pixel2_raw, &r->l);
 	pk_boost_init(bo, sc->share);
 	r->bo = bo;
 	r->now = 10000;

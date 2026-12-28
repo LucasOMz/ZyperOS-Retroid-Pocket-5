@@ -196,6 +196,22 @@ void fop_set_clash(fop *job, fop_clash way);
 /* Do it, until it is done, stopped or failed. Once for a job. */
 fop_result fop_run(fop *job);
 
+/* What a move moved, for whoever keeps something by a path: where each thing
+ * was and where it is, in the order it went. Only what is wholly done is in
+ * it: a thing that failed or was stopped, or whose original is still there,
+ * is not. A folder that went whole is one entry for all that was in it; of
+ * one that did not (a stop, something left out, a folder of its name that
+ * took its files) each thing in it that went has an entry of its own.
+ * fop_keep_moves before fop_run, or nothing is kept: an unpack's move out of
+ * its part folder is nobody's. fop_moves once it has ended, good until
+ * fop_free: how many. */
+typedef struct {
+	char *from, *to;
+	bool  folder;
+} fop_moved;
+void fop_keep_moves(fop *job);
+int fop_moves(const fop *job, const fop_moved **moves);
+
 /* Ask a running job to stop, from any thread: it ends at its next piece
  * (one write to the card), or between two entries. The file in hand is as
  * if never started. */

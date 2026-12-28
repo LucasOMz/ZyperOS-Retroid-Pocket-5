@@ -86,7 +86,7 @@ ko = %s 삭제 실패
 ru = Не удалось забыть сеть %s
 
 [wifi.turning_on]
-note = One line on a panel while the radio comes up.
+note = The toast while the radio comes up, and one line on a panel.
 en = Turning Wi-Fi on...
 zh-Hans = 正在开启 Wi-Fi…
 es = Activando el Wi-Fi...
@@ -100,7 +100,7 @@ ko = Wi-Fi 켜는 중...
 ru = Включение Wi-Fi...
 
 [wifi.did_not_come_up]
-note = The message when the radio did not come up.
+note = The toast when the radio did not come up.
 en = Wi-Fi did not come up
 zh-Hans = Wi-Fi 未能开启
 es = No se pudo activar el Wi-Fi
@@ -128,7 +128,7 @@ ko = Wi-Fi를 끄지 못했습니다
 ru = Wi-Fi не выключился
 
 [wifi.connecting]
-note = One line on a panel while the handheld joins a network.
+note = The toast while the handheld joins a network, and one line on a panel.
 en = Connecting...
 zh-Hans = 正在连接…
 es = Conectando...
@@ -142,7 +142,7 @@ ko = 연결 중...
 ru = Подключение...
 
 [wifi.connected_to]
-note = The message after joining; %s is the network's name.
+note = The toast after joining; %s is the network's name.
 en = Connected to %s
 zh-Hans = 已连接到 %s
 es = Conectado a %s
@@ -156,7 +156,7 @@ ko = %s 연결됨
 ru = Подключено к %s
 
 [wifi.connect_failed]
-note = The message when joining did not work; %s is the network's name.
+note = The toast when joining did not work; %s is the network's name.
 en = Could not connect to %s
 zh-Hans = 无法连接到 %s
 es = No se pudo conectar a %s

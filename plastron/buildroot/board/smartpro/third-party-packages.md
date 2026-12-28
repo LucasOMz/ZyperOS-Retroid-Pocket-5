@@ -51,6 +51,7 @@ the boot loader and the closed parts.
 | icu | 78.2 | ICU License | https://github.com/unicode-org/icu/releases/download/release-78.2 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
 | jpeg-turbo (32-bit) | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
+| libcap | 2.78 | GPL-2.0 or BSD-3-Clause | https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2 |
 | libcurl | 8.20.0 | curl | https://curl.se/download |
 | libcurl (32-bit) | 8.20.0 | curl | https://curl.se/download |
 | libdrm | 2.4.131 | MIT | https://dri.freedesktop.org/libdrm |
@@ -63,6 +64,7 @@ the boot loader and the closed parts.
 | libgomp | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
 | libmodplug | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libmodplug (32-bit) | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
+| libnet | 1.3 | BSD-2-Clause, BSD-3-Clause | https://github.com/libnet/libnet/releases/download/v1.3 |
 | libnl | 3.11.0 | LGPL-2.1+ | https://github.com/thom311/libnl/releases/download/libnl3_11_0 |
 | libogg | 1.3.6 | BSD-3-Clause | http://downloads.xiph.org/releases/ogg |
 | libogg (32-bit) | 1.3.6 | BSD-3-Clause | http://downloads.xiph.org/releases/ogg |
@@ -93,13 +95,17 @@ the boot loader and the closed parts.
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | openal | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
 | openal (32-bit) | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
+| opus | 1.6.1 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
 | opusfile-compat | 0.12 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcre2 (32-bit) | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
+| popt | 1.19 | MIT | http://ftp.rpm.org/popt/releases/popt-1.x |
+| protobuf-c | 1.5.2 | BSD-2-Clause | https://github.com/protobuf-c/protobuf-c/releases/download/v1.5.2 |
 | pvr-ge8300 | 1.19.6345021 | PROPRIETARY | Imagination Technologies: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md) |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
+| rsync | 3.4.3 | GPL-3.0+ with exceptions | https://rsync.samba.org/ftp/rsync/src |
 | sbc | 2.1 | LGPL-2.1+ (library) | https://cdn.kernel.org/pub/linux/bluetooth |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |
@@ -132,5 +138,7 @@ the boot loader and the closed parts.
 | zyper-meshnet | 6.2.6 | GPL-3.0-only, vendored dependencies licenses probably not listed | https://github.com/NordSecurity/libtelio/archive/v6.2.6 |
 | zyper-tailscale | 1.106.8 | GPL-3.0-only (the program), BSD-3-Clause (Tailscale), vendored dependencies licenses probably not listed | https://github.com/tailscale/tailscale/archive/v1.106.8 |
 | zyperos | from its repository | GPL-3.0+ | ZyperOS, https://github.com/tarikbc/ZyperOS |
+| zyperos-criu | 4.3.1 | GPL-2.0 | https://github.com/checkpoint-restore/criu/archive/v4.3.1 |
 | zyperos-eq | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |
 | zyperos-eq (32-bit) | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |
+| zyperos-oneclock | 1.0 | GPL-3.0 | plastron, https://github.com/ericreinsmidt/plastron |

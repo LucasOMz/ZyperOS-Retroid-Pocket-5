@@ -266,9 +266,13 @@ system, or one custom color for all.)*
   a look of its own: `look_id` counts it, so a card drawn in another folder
   color is drawn again.
 - **Square** takes every radius under a pill's to 0: panels, the focus fill,
-  keys, chips, Highlight's ring. A pill stays a pill (the bar, a button
-  glyph, the bar under a tab, Highlight's bar), a circle a circle, and covers
-  keep their own corners.
+  keys, chips, Highlight's ring. The volume and brightness bar is square with
+  it wherever it is drawn: the keys' pill (11.6) on the shelf, over a game
+  and over a port, with the holds that fill the same pill, and the two levels
+  of Quick Settings (11.99); the game's reader has it from the theme file's
+  last line (themefile.h). Any other pill stays a pill (a button glyph, the
+  bar under a tab, Highlight's bar), a circle a circle, and covers keep their
+  own corners.
 - **Highlight** (src/ds/focus.h; my picks in the focus lab, 2026-11-19: the
   player picks the mark in the theme settings, none, a bar, a border or
   more; and the grid's focus made more polished, down to the details) marks the item in focus on the home (Spotlight,
@@ -371,8 +375,9 @@ Lexend has no Korean either. **한국어** is drawn in **Noto Sans KR**:
 the Korean characters ZyperOS writes, about 3 MB a weight
 (`design/fonts/KOREAN.md`, `design/fonts/OFL-NotoSansKR.txt`).
 
-Four characters no face here has are drawn as shapes, wherever they come
-from: the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
+Five characters no face here has are drawn as shapes, wherever they come
+from: the note **♪** (U+266A, and U+266B as it), which a subtitle puts at both
+ends of what is sung (11.93), and the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
 text's color at a capital's height, as the PlayStation's faces are
 (`src/padglyph.h`, ui.c's shape marks). Lexend, the Noto cuts and Caveat
 have none, and a core's own words carry them: mGBA names its Game Boy Color
@@ -391,7 +396,9 @@ Cyrillic; a line in it draws what Caveat has not run by run, on Caveat's
 baseline, in Lexend at the size whose x-height meets it, or where it is
 Chinese or Japanese in Noto, one cut for the line's ideographs as above
 (src/ui.c, `ui_hand_face`): a song in any language is itself on the
-label, never boxes. Everything else on the tape (the times, its place,
+label, never boxes. A video's subtitles (11.93) are drawn run by run in the
+same way, in **Lexend** SemiBold with Noto at its own size and Caveat for
+Cyrillic, which no other face here has (`ui_sub_face`). Everything else on the tape (the times, its place,
 the pause's word, the print) stays Lexend.
 
 <!-- generated:type -->
@@ -447,7 +454,7 @@ the pause's word, the print) stays Lexend.
 - Positions and sizes are multiples of 8 units where a value is new; the
   values below that are not (the rail's 23) are kept for the reason in the
   code beside them.
-- The menu panel is laid out from two tokens on the grid, **menu-row** 72 and
+- The menu panel (but a close one, 11.3) is laid out from two tokens on the grid, **menu-row** 72 and
   **menu-pad** 56 (45 and 35 whole pixels on the Pixel 2; 1.5 menu lines and
   0.75 of that until 1.0.6), and the rest follows them (label-to-value gap a
   row, heading `line(label) + pad`). The keyboard's padding is the same
@@ -470,6 +477,7 @@ the pause's word, the print) stays Lexend.
 | **rail-ends** | 90 | the rail's inset at both ends |
 | **rail-min** | 18 | the rail marker's least length |
 | **level-mark** | 42 | the volume and brightness bar's mark: its middle, in from the pill's left end |
+| **hold-mark** | 40 | a hold's mark on the bar (POWER, MENU, the unlock, Force Quit): its middle, in from the pill's left end |
 | **boost-gap** | 12 | the bar's gap at the top, its thin mark in the middle, before the boost cells |
 | **boost-charge-w** | 36 | the bar's charging cell before the boost opens, wide... |
 | **boost-charge-h** | 30 | ...and tall: big, so its fill is easy to see |
@@ -607,6 +615,7 @@ its own says why beside it.
 | **page-row-dead** | 45 | the art of a row that does not move, percent of its opacity |
 | **page-answers-w** | 912 | a page's two answers side by side, centered (a question's slabs: src/ds/confirm.h) |
 | **menu-row** | 72 | a menu's row: on the grid, 45 whole pixels on the Pixel 2 (1.5 menu lines, 73, until 1.0.6) |
+| **menu-row-close** | 64 | ...in a panel that gives its air before it hides a row (11.3), as a question with many answers |
 | **menu-pad** | 56 | a menu panel's padding: 35 whole pixels on the Pixel 2 (3/4 of a row, 54, until 1.0.6) |
 | **tab-move-name** | 96 | a tab's turn (L1, R1): the tab names move this far the press's way |
 | **tab-move-in** | 64 | ...and the new tab's rows come in from this far, the Controls tab's handheld with them |
@@ -814,6 +823,49 @@ its own says why beside it.
 | **rows-lead-gap** | 20 | ...and from it, or from a row's number, to the name |
 | **rows-plate-out** | 24 | A page's rows: the focus plate past the words at each side, as the List view's |
 | **music-cover** | 320 | MP4's album page: the cover beside its songs |
+| **video-thumb** | 100 | MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height |
+| **video-front** | 396 | MP4's Videos page: the picture beside its rows, 16:9 |
+| **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
+| **video-next** | 452 | MP4's player: the card that names the next episode |
+| **video-next-pic** | 176 | ...and its picture, 16:9 |
+| **video-sub-small** | 37 | A video's subtitles (src/ds/caption.h), Small: their letters' size |
+| **video-sub** | 49 | ...Medium, which they start at |
+| **video-sub-large** | 60 | ...and Large |
+| **quick-margin** | 64 | the sheet's sides: the inset |
+| **quick-gap** | 24 | between two tiles, and between two rows |
+| **quick-peek** | 24 | the screen under the sheet shows this much below it |
+| **quick-top-h** | 96 | the top line: the clock, the date, the battery |
+| **quick-dots-h** | 64 | the foot: the pages' dots with L1 and R1 at their ends |
+| **quick-pill-h** | 64 | a level's pill, as high as the keys' pill (11.6) |
+| **quick-tile-w** | 272 | a small tile's least width; the columns share the row |
+| **quick-wide-w** | 408 | a wide tile's least width |
+| **quick-tile-h** | 164 | a tile |
+| **quick-tile-tall** | 232 | a tile where every page has room for it |
+| **quick-small-pad** | 20 | a small tile's sides |
+| **quick-small-top** | 16 | a small tile's mark from its top, and its name from its foot |
+| **quick-wide-pad** | 24 | a wide tile's sides |
+| **quick-wide-text** | 120 | a wide tile's name from its left: past the drawing and a gap |
+| **quick-art** | 88 | a color drawing's box: 20 cells of 4 units, or the most whole pixels that fit |
+| **quick-art-mid** | 36 | that drawing's middle from its tile's side, and from a small tile's top, past the padding |
+| **quick-switch-w** | 66 | the room of a switch at its tile's top right: 15 cells of the drawings' size, 60 units, and 66 on a 720 x 720 panel |
+| **quick-switch-h** | 36 | its height, 9 cells |
+| **quick-switch-top** | 20 | a wide tile's switch from its top |
+| **quick-meter-w** | 14 | a step of Rumble's meter, 4 apart |
+| **quick-meter-h** | 16 | that step's height |
+| **quick-mark-gap** | 20 | a level's mark to its first step, as the keys' pill has it |
+| **quick-line** | 40 | a line of a tile's name (meta) |
+| **quick-tape-w** | 128 | the song's tape stands in the middle of this box |
+| **quick-tape-h** | 96 | that box's height |
+| **quick-song-mark** | 40 | the song's play mark: its middle from the tile's right edge, after Y |
+| **quick-song-rail** | 119 | the song's rail ends this far from the tile's right edge |
+| **quick-pill-mark** | 16 | a level's mark from its pill's end, as the keys' pill has it |
+| **quick-pill-end** | 30 | a level's last step from the pill's other end |
+| **quick-dot** | 10 | a page's dot |
+| **quick-dot-step** | 22 | from one dot to the next |
+| **quick-dot-now** | 26 | the dot of the page shown |
+| **quick-handle-w** | 48 | the handle at the sheet's foot |
+| **quick-handle-h** | 6 | its height |
+| **quick-date-gap** | 20 | the clock to the date, and the date to the marks |
 <!-- /generated:layout -->
 
 ---
@@ -917,6 +969,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **quick** | 120 | out | the focus fill between rows, the bar coming in, a check |
 | **move** | 160 | out | a card step, a panel opening |
 | **exit** | 140 | in | a panel closing |
+| **curtain** | 200 | out | the Quick Settings sheet coming down from the top; it goes up in exit |
 | **turn** | 300 | turn | the tutorial details panel |
 | **spin** | 900 | turn | the 3D handheld turning from its front to its back or back again, where the keys lit are on both |
 | **hold-spin** | 1800 | - | the 3D handheld held on its front or its back before it turns to the other |
@@ -951,6 +1004,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
 | **tour-told** | 2600 | - | the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step |
+| **hold-demo** | 2000 | - | the focus resting on a screensaver, in the tutorial and in MENU, a line filling its border, before that screensaver is shown (DESIGN.md 11.10) |
+| **demo-open** | 320 | out | ...and its square growing into the screensaver, on nine tenths of the screen |
+| **demo-shut** | 200 | out | ...and going back into its square |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
@@ -979,6 +1035,8 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
 | **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate, a second card read or checked before the home has a game, 11.19): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
+| **hold-tell** | 2500 | - | a screensaver's video or picture is whole, its card and the clock over it, before they go |
+| **tell** | 400 | out | ...and going, the card down and the clock up, or coming in with the next one |
 | **hold-show** | 6000 | - | Album's slideshow: a picture stays this long before the next |
 | **show-fade** | 800 | - | ...and fades into it, linear |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19) |
@@ -1464,13 +1522,12 @@ makes room in the same way when a start's read of the card brings systems
 (11.79).
 
 MENU remains at the left footer with START after it, the position in the
-middle, and A at the right. SELECT still opens the player without another footer caption.
-On Spotlight and Grid the foot's **SELECT MP4** stands at the right only
-while MP4 has something to play, as on the empty home (11.19): with nothing
-in Music/, Audiobooks/ or Videos/ SELECT plays **deny** and opens nothing,
-and a foot names no key that does nothing. *(2026-11-28: a Pixel 2 card
-with its Music folder misplaced showed "SELECT MP4" on the 1.1.1-rc.3
-home while SELECT did nothing; check-home-mp4hint.)*
+middle, and A at the right. SELECT opens Quick Settings (11.99) without another footer caption there.
+On Spotlight and Grid the foot's **SELECT Quick Settings** stands at the
+right, as on the empty home (11.19), with music on the card or none: the
+sheet always has something in it. A foot names no key that does nothing
+(check-home-select). *(2026-11-28: while SELECT was MP4's, a card with
+nothing to play named it and it did nothing.)*
 **L1**/**R1** jump three systems, coming round past either end as a step
 does, the row moving all three in the press's direction in **move** and
 **out**; on a games shelf they jump a screenful. **Up**/**Down** on the home
@@ -1653,6 +1710,17 @@ footer. The footer is the first rule of the rows' tail that holds only rules
 and notes, so a rule between two groups of rows above it stays the list's
 (the Hotkeys list's, 11.61); and the more mark under the window has its own
 room over the footer's rule, never on it. Elsewhere a long list's footer goes round with its rows.
+
+A **close** panel (`menu_style.close`, *2026-12-22*) gives its air before it
+hides a row, for a page whose rows must be in sight together, as a question's
+answers. Where its rows do not all fit it takes the first of these that is
+enough: the footer closes up, its key line **hints-row** (44) high with no
+rule over it, a sentence its own line under a rule 8 from the rows; then its rows are **menu-row-close** (64)
+high, 20 under the heading's rule, with **foot-gap** (24) at its foot. So
+seven rows and the key line fill the panel at its tallest. A longer list
+scrolls at that size, its footer pinned under its rule. Its text is the same
+size at each. Only Tests and Fixes (11.107) sets it.
+
 Opens and closes as 8.2 says.
 
 **Option rows, one rule (1.0.6).** A row whose value is one of several
@@ -1698,7 +1766,7 @@ Video Snaps, Menu Music:
     corner's battery), Night Mode and Night Warmth (the warmth that choice
     gives now), Screen Colors' Look, Language (every word, as the first
     start's language step), Time Zone (the corner's clock), and a system's
-    Sort By and View and MP4's Show, Sort By and View (the shelf behind the list,
+    Sort By and View and MP4's Sort By and View (the shelf behind the list,
     on the same game).
   - *In the speaker*: UI Sounds and Audio Channels (the cursor's own click
     in that voice, through those channels), Menu Music's Volume, and its
@@ -2005,6 +2073,36 @@ over anything else, the value clear of its words, and the cursor's row
 always among the six in sight.
 
 
+**The bottom menu.** What can be done with the thing on the screen - a
+picture in Album's viewer - without leaving it: **X** (Details) raises a panel
+from the screen's foot, over the thing itself. It is one drawer,
+`src/ds/bottom_menu.h`, for every page that has one.
+
+- **The panel** is **bottom-side** from the screen's sides, as a shelf's row,
+  and its foot is the screen's, so its lower corners are never seen. It is
+  as high as what it holds. **scrim** is over the page.
+- **Words.** A title of one line, 37 semibold, then up to three lines of
+  facts in **meta** **text-dim**, then a rule and the rows, 37 and
+  **bottom-row** apart, all on **bottom-pad**. A title too long is cut with an
+  ellipsis: the thing itself is on the screen over it.
+- **Rows.** The one under the cursor has the **accent** fill,
+  **bottom-fill-in** from the panel's sides. One that does nothing here is
+  **text-dim** and the cursor still stops on it. A row that is set to
+  something says what at its right end, **text-dim**, on **bottom-pad**, and
+  **on-accent** under the cursor; its words stop **bottom-value-gap** short of
+  it. Left and Right turn it with the menu still up.
+- **More rows** than **bottom-rows** (6) are gone through in a window of six,
+  so the panel never reaches a page's top line; the more marks (as a menu's)
+  say where there are others: under the rule, and under the last row.
+- **Motion.** It rises **bottom-rise** in **move**.
+- **The page under it** is the page's own, drawn first each frame: what moves
+  on it goes on moving.
+
+`check-bottom-menu` holds its places: the foot on the screen's, nothing
+over anything else, the value clear of its words, and the cursor's row
+always among the six in sight.
+
+
 **MENU's tabs.** MENU is in six tabs, **Games**, **Display**, **Sound**,
 **Connections**, **System** and **Help**, and **L1** and **R1** go round
 them (src/sys_menu.h, `sys_menu_tab_of`). The heading band is the tab row:
@@ -2048,7 +2146,7 @@ where it was.)*
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, Share Screen (11.96), USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while it is on, 11.80) |
-| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, What's New (11.94, where the handheld has any of it), Report a Bug (11.84), Suggest an Idea (11.86) |
+| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, What's New (11.94, where the handheld has any of it), Report a Bug (11.84), Suggest an Idea (11.86), Tests and Fixes (11.107, while a test is on the card) |
 
 *(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
 how the buttons work, telling us things and developer pages. It is **Help**
@@ -2148,7 +2246,7 @@ button once):
 | X | **Details**: what is known of the item under the cursor and what can be done with it. Favorite, Forget, Remove, Delete and Sign Out are rows there, never a button. X again closes it. Where an item has nothing more, X plays **deny** and the foot does not name it |
 | Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Never Favorite, and it deletes nothing |
 | START | the View on a shelf; Options, a list's order or Done on a page |
-| SELECT | MP4 |
+| SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
 | MENU | the settings of the place, and closes every screen |
 | L1/R1 | the tab, the page or the track before and after |
 | L2/R2 | the song before and after |
@@ -2168,15 +2266,42 @@ It is another thing only where its reason stands:
 | Where | What differs | Why |
 |---|---|---|
 | A game, its pad on a friend's phone (Player 2), and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
-| The keyboard (11.5) | X shift, Y the symbols, START Done | the pad types |
+| Quick Settings itself (11.99) | Y plays and pauses the song from any tile; X is Details where the tile has a page | the song is what is reached for most |
+| The keyboard (11.5) | X shift, Y the symbols, START Done, SELECT shows and hides a password | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
 | Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
+| A question, the keyboard, a message and a short wait | SELECT opens nothing | it waits for its answer, or goes by itself |
+| Immich while an account is being connected | SELECT plays **deny**; on its first pages and its last, and on what a connected account shows, it opens as anywhere | the server waits for the choice, and a key it made is not kept yet |
+| Share Screen (11.96) | SELECT plays **deny** | its list looks for TVs only while it is up, and its pages say themselves how a share starts and ends |
+| A test while it runs, in Tests and Fixes (11.107) | SELECT opens nothing | the test has the lights and the sound that the sheet changes |
+| Pairing in Sync, Link Cable, Share Games (11.101) | SELECT opens nothing | a code is compared, and another handheld waits for this one |
+| Cover and Video (11.31) | SELECT plays **deny** | its search and the video it gets go on only while the page steps them, on the network MP4's Album Art and Lyrics use: the sheet, and MP4 from it, would stop them |
+| Developer Tools, Calibrate Sticks, and a hotkey or a button of the Album being set | SELECT is one of the buttons they show or take | the pad is what the screen is about |
+| A recording open in the Album | SELECT plays **deny**; over a picture it opens as anywhere | the recording plays on MP4's own player, which the sheet's song would take from it |
+| The Album's slideshow | SELECT ends it, as any press does | nobody is at the buttons |
+| Achievements and Controls opened over a game | SELECT opens nothing; on the home the same achievements open the sheet | POWER there ends the game from the page itself, which a sheet over it could not do |
+| The lock, charging, an empty battery | SELECT opens nothing | nobody is in the menus |
+
+**SELECT is one function's**, `page_select` (src/mp4_screen.c): each page asks
+it once a pass, and it alone says what SELECT opens: Quick Settings, through
+the one door the launcher gives it (`sheet_door`, src/sheetdoor.h), and MP4
+where the sheet does not open. MP4's own screens ask it through `mp4_quick`
+(src/nowplaying_screen.c), as SELECT is let go: with START it is the lock.
+What runs on the page (a
+download, Sync, File Transfer, Report a Bug's logs) goes on under it, with its
+mark in the top bar as behind any screen, and B comes back to the page as it
+was. The lock over a page leaves downloads, Sync and File Transfer going the
+same way. A page whose own loop does the work gives it that step; one that must
+not be left says `stay`, and has its row above.
 
 `make check-buttonrule` holds it (tools/buttonrule-check.py): every place in
 the launcher that reads X or Y, and every hint that names one, is in its
-table with what it does, so a new screen says which of these it is or fails.
+table with what it does, so a new screen says which of these it is or fails;
+and every loop that takes the pad's input asks `page_select` or is in its
+second table with the reason. `make check-select-walk` walks the pages with
+something running.
 
 ### 11.5 Keyboard
 The whole keyboard of src/keyboard.c, every decision in it kept because each
@@ -2323,6 +2448,15 @@ and resolves Auto by the launcher's rule in the zone Date & Time saved, and
 reads the file only when the database cannot be read, so a hand edit of the
 file changes the bar over a port only then.
 
+**Pixel art.** The pill is a grid of cells, a cell a whole number of the
+panel's pixels (3 units, so 3 pixels at 1024 x 768 and 2 at 640 x 480): its
+ends are stepped (square with Corners: Square, 3.5), its segments square, and its marks are sprites of
+`design/pixel/marks` (`sun-0` to `sun-2`, `speaker-0` to `speaker-3`,
+`speaker-off`, and the holds' own), one flat color a cell, nothing
+antialiased. Quick Settings' two levels (11.99) are this pill's own drawing
+with no ground of its own (`osdbar_render_tile`), so a step is the same step
+in both.
+
 On the Pixel 2 brightness has twelve rungs, equal ratios from 9 to 255
 (src/device/pixel2_levels.h). The backlight itself goes no lower than 17, so
 the two bottom rungs keep it there and the display's gamma table takes the
@@ -2368,7 +2502,13 @@ launcher's own (tools/pkkeys.h's pk_buzz_pct; `check-pkkeys`). The opening fills
 and a key still held stops there: each further cell is a press. Each cell is
 a little taller than the one before, 16 to 28 units, so the boost reads by
 its shape too, with any accent (a Red, Orange or Pink accent's ink is near
-**warning**) and to a color-blind player. A cell fills from its left in
+**warning**) and to a color-blind player. **Under the cursor of Quick
+Settings** the bar lies on the accent itself, and with these three what it
+draws in **warning** would be lost there: it is in the light theme's
+**surface**, in both themes, for the volume and the brightness. The other
+seven accents, and every bar that lies on **surface**, the keys' own in all
+ten, keep **warning** (`osdbar_boost_on`; `check-osdbar` reads it in every
+accent, tone and theme). A cell fills from its left in
 **quick** and empties in **exit**; a press on a full boost pushes the end 6
 units out and back (**press**, then **exit**). The boost's parts of the mark
 are in **warning** too, so the mark keeps its color: a fourth wave, and
@@ -2632,7 +2772,14 @@ cells taller for each past the second, six at most. Held **hold-short** for one
 line, **hold-long** for two and **hold-line** more for each after. Where
 a button leads on from what it says, the button and one word for it are at the
 right, past a line of cells: a hint, the screen under it reads the press. The
-button is left out, and the slab shorter, where it would lead nowhere.
+button is left out, and the slab shorter, where it would lead nowhere. Over a
+game one toast has a button, with no word: "A friend can play" (11.43).
+
+A setting the player changes on a full card is not kept, and the page shows the
+old one again. The toast then says so over whatever is up, the card drawn on its
+tile and the warning sign: "The card is full. Make room on it, then try
+again." Once, and again only after a setting was kept with
+room on the card; what the start itself could not write is not said.
 
 An achievement's notice carries its badge on the tile when the card has it. A
 progress notice is the achievement's name over the count ("74 / 100"), with a
@@ -2689,6 +2836,10 @@ A menu panel over **scrim.menu**. One row holds for **hold.short**;
 two rows hold for **hold.long**. The hold starts after the panel opens.
 The panel fades in and out with the menu motion. B dismisses it early.
 Progress before a synchronous operation is one presented frame, without a hold.
+The Wi-Fi page's is the toast (11.7) over its list, with the Wi-Fi drawing:
+"Turning Wi-Fi on..." or "Connecting..." comes in first and stands for as long
+as it takes, and how it ended takes its place: "Connected to" the network with
+the check, as the page closes, or what failed with the cross.
 A result wider than the panel goes onto balanced lines at the menus' shared
 width, up to five, and is never cut: three cut Rename's refusal of a name in
 English, at the very characters it names (1.0.6).
@@ -2872,9 +3023,10 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
 | Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
+| Record a Game (only where the handheld records, 11.61) | the same two, both lit on the handheld | the stand-in game plays; the two held for **hold-record** bring the recording's own pill to the stage's top right, its dot, time and words; pressed again it goes, and the pop-up of the saved recording comes up in small. "On every screen, in a game too." where the whole screen is recorded, else "In a game, on some systems.": it promises no game, as which systems record is the handheld's list | the two held, which starts it (accept), then pressed, which ends it (the reward), as the real one. Nothing is recorded and no screenshot is taken in this step. Let go sooner is "Hold MENU+L1 longer.", MENU alone "That's MENU. Try MENU+L1.", L1 alone "That's L1. Hold MENU too." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
-| Music | SELECT, and L2/R2 lit on the handheld | MP4's Now Playing fades in; "L2/R2 play the previous or next song." under the line | SELECT, which opens nothing here |
+| Quick Settings | SELECT, and L2/R2 lit on the handheld | the sheet itself comes down over the stage, as it is on this handheld (`quick_scene`); "L2/R2 play the previous or next song." under the line, and once pressed "In a game, press MENU, then SELECT." | SELECT, which opens nothing here |
 | Volume | the VOL rocker | a stand-in bar slides onto the stage and steps up | VOL+ or VOL-, which change the real volume and show the real bar |
 | Brightness | MENU+VOL: the MENU pill, a plus and the rocker (F1 and F2 on the Brick) | the stand-in bar's sun steps up | the chord, which changes the real brightness |
 | Power | POWER | the shelf fades to the ground and the power-off's own frames play small, "Saved. See you soon." | POWER, which in this step only does not turn the handheld off; the line under it says so, and after the press it says to hold POWER for 10 s only if the screen stops answering |
@@ -2887,7 +3039,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Finish | A | Zyper hops among falling confetti, "You're all set!" in his bubble, "Every button is in MENU > Controls." | A |
 
 *(2026-11-26, the Pixel 2 test of 1.1.1-test.2: MENU's two other jobs got a
-lesson each, after Settings and before Music, so MENU is taught where it is
+lesson each, after Settings and before SELECT's, so MENU is taught where it is
 used: leaving a game with MENU then X, and the lock, MENU+L2 on every screen,
 opened with SELECT and START held. Settings' note keeps the screenshot. The
 Smart Pro and the R36S have the same keys and the same lessons, the R36S's
@@ -2903,7 +3055,7 @@ its own. Now the tutorial takes the lock's chord itself while it runs
 (`mk_tour`), locks a stand-in on the stage, and Unlock the Screen is a lesson
 of its own. Leave a Game's MENU shows a check once it counts, and the menu
 closes after 3 s with no X. And a lesson takes its own button and no other:
-Music, whose line asks for SELECT, had taken L2 and R2 too (from the Smart
+Quick Settings, whose line asks for SELECT, had taken L2 and R2 too (from the Smart
 Pro kit's notes), and a shoulder there read as a right answer;
 `check-tour` presses every key in every lesson.)*
 
@@ -3008,7 +3160,7 @@ of the player's own goes on from wherever the loop was.
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
   the last reward does not skip it.
-- **Progress**: a segment for each lesson and each choice (19, or 18 without menu music, and one more with the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
+- **Progress**: a segment for each lesson and each choice (19, or 18 without menu music, and one more with each of Record a Game and the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
 - **Stage**: 560 x 340 at (232, 84), **ground** mixed a third toward
@@ -3156,7 +3308,7 @@ of the player's own goes on from wherever the loop was.
     **quick** and the last one's goes out in **quick**.
   - **The shoulders** have no step of their own: each pair is a note on
     the lesson it belongs with and is lit beside that lesson's key, L1/R1
-    with the D-pad in Move Around and L2/R2 with SELECT in Music *(the
+    with the D-pad in Move Around and L2/R2 with SELECT in Quick Settings *(the
     follow-up to #90, which gave them the jump and the songs)*. Facing
     front, the shoulders show only their tops over the top edge, so a lit
     one stands up out of it 2.8 mm, as MENU and VOL stand out of theirs as
@@ -3219,6 +3371,26 @@ of the player's own goes on from wherever the loop was.
     The focus is a 6-unit **accent** ring 10 out from the choice, sliding to
     the next in **move** on **out**, the name's pill going with it. The
     reward's check sits on the kept choice's top right corner.
+  - **A screensaver shown** *(2026-12-23)*: the focus resting on one of
+    Screensaver's three for **hold-demo**, a line fills the ring round it from
+    the middle of its top, clockwise, the rest of the ring a track at 35%; then
+    its square grows in **demo-open** into that screensaver, running, on nine
+    tenths of the canvas whatever its shape, corners **radius.panel**, over
+    **scrim.menu**. It is the screensaver itself (11.37), at the panel's own
+    pixels: the clock from the start of one of Zyper's turns, the card's own
+    game videos (its covers with none), its own Album, and on a card with no
+    picture but ZyperOS's own screens (Take a Screenshot has just left one on
+    a new card), none of them a favorite, the tutorial's (`design/illustrations/tour/album/`), which are
+    never in the player's Album. Only the box of keys is left out, whose START
+    would play a game. Under it: A **Keep**, B **Back**. A keeps it, as in its
+    square; LEFT and RIGHT put it away and go on to the next, whose line starts;
+    any other button, START too, puts it back in its square in **demo-shut**,
+    with **back**, and it stays there until the focus moves. None of them is a
+    wrong press, and a wrong press in the square starts the line again. A
+    choice with nothing to show has no line, and none has once the chip is
+    getting hot (11.23): the one that runs goes back too. When there is a Reduce Motion
+    setting, the demo comes and goes in place, by its opacity alone. Host
+    shot: `--tour saver --tour-pick N --tour-demo MS`.
   - **The previews**: Theme shows the home screen in Spotlight in Light and
     in Dark, both, with the screen around them in the focused one; Home
     Screen shows Spotlight, Gallery and Grid in the theme that is on. They
@@ -3233,7 +3405,8 @@ of the player's own goes on from wherever the loop was.
     **surface** tile with a 3-unit **edge** (Off crossed through), the
     speaker's waves pinging as its voice plays.
   - **Progress**: the strip has a segment for each choice after the
-    lessons' fourteen, 19 (18 without tracks), filled as theirs are. On the
+    lessons' fourteen, 19 (18 without tracks, one more where the handheld
+    records), filled as theirs are. On the
     Pixel 2 the choices are centered, as on the Brick: the handheld is for
     buttons, and these steps teach none.
   - Each step is a few texture copies and the words, at the panel's 60 fps:
@@ -3274,7 +3447,7 @@ of the player's own goes on from wherever the loop was.
   (the table above); the lock's chord, in any other step, is nothing, and
   never locks the handheld while the tutorial runs. In Unlock the Screen
   SELECT and START are its hold, any other button a wrong press ("That's A.
-  Try SELECT+START."). L2 and R2 are wrong presses in every lesson, Music's too, whose note
+  Try SELECT+START."). L2 and R2 are wrong presses in every lesson, Quick Settings' too, whose note
   names them: no step waits for them, so Zyper answers "That's L2. Try
   SELECT." like any other misclick. The Pixel 2's device layer reads L2+R2
   together itself, outside a game, to flash the battery level on its side
@@ -3720,18 +3893,28 @@ library, a card's `.last` - moves to `MP4` once, at the first start, and the
 system art is `MP4` (my call, 2026-12-01: one name, inside and out). A book's and a video's places (`book.*`, `video.*`) are
 keyed by the file, not the tag, and keep their names.
 
-- **Shelf.** One card, three kinds: MENU > Show steps All, Music,
-  Audiobooks and Videos, only the kinds the card has, and is there with two
-  or more. All, where it starts (2026-11-09, "Tudo"), is every album, book and
-  video on one shelf, mixed: by Folder, the folders' names (a loose film's
-  own), or by Title; its count row is Total, and each card carries the art
-  badge (11.1) of its kind: an album, a book or a video. A film straight in
-  `Videos/` is a card of its own and A plays it; a folder of videos lists its
-  files like an album. A video's cover is a picture beside it with its name, else one of its
-  own frames (src/mp4d/cover.c). On videos, Sort By is Folder or Title and
-  there is no Album Art; Shuffle All and Album Art are on music, and on All
-  when the card has songs. MENU > View and START show the shelf in Covers,
-  Grid or List (11.67).
+- **Shelf.** One card, three kinds, and the Library's rows open them (11.92):
+  a shelf of covers for the albums and one for the books, which a card with
+  books alone opens on. *(Until 1.1.3 MENU > Show stepped one shelf between
+  All, Music, Audiobooks and Videos; the Library's rows took its
+  place, my pick in the MP4 Menu lab, 2026-12-23.)* The Videos row opens
+  the Videos page (11.93), and so does a card with videos alone. A video's
+  cover is a picture beside it with its name, a film's or a show's folder's
+  own, else one of its own frames (src/mp4d/cover.c). MENU > View and START show
+  the shelf in Covers, Grid or List (11.67).
+- **MENU** is MP4's menu on every MP4 screen, one order everywhere and only
+  the rows that mean something where it opens (`sys_menu_mp4_rows`,
+  src/sys_menu.h; my picks in the MP4 Menu lab, 2026-12-23), in four groups
+  with a rule between them: **Sort By** and **View**, on a shelf of covers
+  alone; **Player Look** and **Tape Style** (11.64), wherever songs are: the
+  Albums shelf, a page of a card with songs that is not one of videos, a
+  song's Now Playing, where the two say their keys after their values (START; L2 R2 while the look is
+  Cassette); **Sleep Timer** (songs), **Repeat** (the Videos pages and a
+  video playing), **Equalizer** and **Lock Screen**; **Album Art** and
+  **Get Lyrics** (songs, on a network) and **Rescan Folder**; and **Quit**
+  last, under its own rule. It has no count, no Show and no Shuffle All:
+  the Library has each kind's count on its row, a row for each kind and
+  Shuffle All as its last row.
 - **Video.** On Now Playing, one view, as a phone's or a TV's player
   (1.0.6; before, two views Y turned between, the smaller one giving up
   nothing to the keys but its frame): the picture as wide as the screen at
@@ -3742,12 +3925,12 @@ keyed by the file, not the tag, and keep their names.
   in every language (below). The controls come up on any
   key, which also does what it does (the first press too, as a remote's
   would), stay for **hold-controls** after the last press and for as long
-  as it is paused, in over **quick** and out over **fade-out**. Y turns
-  **Repeat** (MP4's MENU > Repeat on Videos and All: Off, One, All and
-  round), kept, and brings the controls up as any key does, Repeat's mark
-  beside the time when it is not Off; the keys say "Y Repeat" between X and
-  L1/R1 (2026-11-19: Y changes it; it showed or hid the
-  controls before). The header goes and comes with them, at the
+  as it is paused, in over **quick** and out over **fade-out**.
+  **Repeat** is MENU's on a video, and MP4's MENU > Repeat on the Videos pages
+  (Off, One, All and round), kept, its mark beside the time when it is not
+  Off; the keys say "Y Fill" or "Y Fit" (11.93) between X's Details and
+  L1/R1 (Episode on a show, else Video). *(2026-11-19 to 2026-12-23: Y turned
+  Repeat; before, it showed or hid the controls.)* The header goes and comes with them, at the
   same pace, and the ground around the picture eases with them from
   **ground** to pure black (#000): hidden, there is the picture and black,
   as a TV's player has it (2026-11-18: when the footer times out while a
@@ -3796,18 +3979,18 @@ keyed by the file, not the tag, and keep their names.
   (plat_video_under), so nothing scales it twice. A video keeps its place,
   per file, however it is left: another file by L1, R1 or a pick, a
   power-off. None is kept in its first or last minute, and one played out
-  has none: it starts from the top next time, as does one taken back to its
-  start (L1, the d-pad) and left there. A file the queue moves on to (L1,
-  R1, the next by itself) starts from the top, and the place it had stays
-  until it is past its first minute; only the file picked starts at its
-  place. While it plays it is written every thirty seconds, as a book's is,
+  has none: it starts from the top next time. A file starts at its place however
+  it is reached: picked, by L1 or R1, or the next by itself. One started from
+  the top (Play from Start), or taken back there (L1's Start Over, the d-pad),
+  keeps the place it had until it is past its first minute, so a key pressed
+  by mistake loses none. While it plays it is written every thirty seconds, as a book's is,
   so a battery that dies loses half a minute at most.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
   unlocks), or MENU > Lock Screen; and MENU+L2 (11.61) on any MP4 screen
   while something is playing or paused, the same lock over the same picture
   drawn live. It is the system's one lock (11.61), MP4's picture under it.
-  SELECT alone still closes MP4, as it is
+  SELECT alone is Quick Settings, as it is
   let go rather than pressed, since it may be the first of the pair. With
   music, a book or a video playing, a click of POWER locks too, on any screen, over a
   game and over your PICO-8 (11.47).
@@ -3840,12 +4023,12 @@ keyed by the file, not the tag, and keep their names.
   is dark again. A video playing stays in sight, and the bar comes over the
   picture with no panel; a video paused is a still picture, and the screen
   goes dark between as with music.
-- **Shuffle All.** MENU on the music shelf: every song on the card, the mode
+- **Shuffle All.** The Library's last row: every song on the card, the mode
   set to shuffle and kept.
-- **Player Look.** MENU on the music shelf, under Shuffle All: how Now
+- **Player Look.** MP4's MENU, wherever songs are: how Now
   Playing shows a song. Cassette is the default (since 1.1.3; Cover, the
   cover large as it always was, before); the looks are 11.64's.
-- **Repeat.** MP4's MENU on the shelves with videos (Videos, and All):
+- **Repeat.** MP4's MENU on the Videos shelf and over a video playing:
   videos' own play mode, **Off** (each once, in order, as before), **One**
   (the video playing, again and again) or **All** (its folder, round
   again), never shuffled; left and right step it round, A opens the three,
@@ -4332,59 +4515,44 @@ page itself was not used: the page is a full page with no rows and no
 cursor, and its foot has A, B and Y already; the switch is MENU's, where
 every setting is.
 
-### 11.18 Computer Connected
-The question the shelf asks when a computer is plugged into the Pixel 2,
-whose USB port only charges until then (src/usblink.h). Plugged in with a
-menu open, the menus close back to the shelf, which asks at once
-(usblink_wants_ask, 2026-11-12: the question had waited, unseen, for the
-menu to be closed by hand); over a game's or a port's menu nothing closes,
-and the shelf asks once the game is left. Three tiles side by
-side on a panel (11.3's slab, **elevation.panel**, over **scrim.menu**),
-heading **Computer Connected** in **label** **text-soft** over an **edge**
-rule. Each tile is **raised**, **radius.card**, 272 x 232, 24 apart: its
-mark (a bolt, a folder with an arrow up out of it, a terminal's prompt),
-72 across, and its name in **menu** on two lines, in **text-soft**; the
-focused tile is the **accent** fill with both in **on-accent**. The key
-button hints (11.4) "< > Move   A Choose   B Charge Only" are under the
-tiles in **meta** **text-dim**. The tiles are **Charge Only**, **Web
-Portal** (the globe, the name MENU > USB File Transfer's question gives the
-page; until 1.1.3 **File Transfer**, a folder) and, on a development image,
-**Developer (SSH)**; it starts on Charge Only, so a quick A keeps the port
-charging. B, MENU, or the cable
-coming out mean Charge Only. Asked once per plug, over the shelf when it
-is lit, never over a game; a wall charger is never asked. Where usbrole
-says which host configured the gadget (fed=, src/usbpower.h), asked once a
-computer has, and never for another ZyperOS handheld that powers this one
-(the Link Cable's power, its kernel's "Fed by a handheld" configuration,
-2026-12-03, #627): its menus stay open. Developer (SSH)
-answers with a one-line message (11.8): "Developer link on. Unplug to end
-it."
+### 11.18 A computer on the cable
+A computer plugged in gives the handheld power, and that is all it does by
+itself: nothing opens, and nothing covers what the player was doing. A toast
+(11.7) says so, over the home, a page, a menu, Quick Settings or MP4, which all
+stay as they were, the cursor too (`usb_computer_say`,
+src/usbdrive_screen.c): the cable's drawing, **Computer Connected**, and what
+the cable does now, "Charge Only". Where **SELECT** opens Quick Settings, the
+toast has its button: **SELECT** Files. The USB Cable tile there (11.99) says
+Charge Only at each plug, and its list has Web Portal and Flash Drive. No
+button is on it over the sheet itself, on a page the sheet opened, on a page
+where SELECT opens nothing, and while File Transfer runs over Wi-Fi and has the
+tile's place. It stays for the long hold.
 
-Developer Mode on a release image asks it too, at each plug of a computer
+Said once per plug, on a lit screen (a computer plugged in while it is dark is
+said as it lights up), and never over a game, a port or File Transfer's own
+page: the next screen of the launcher's says it. A wall charger is never told
+of. Where usbrole says which host configured the gadget (fed=,
+src/usbpower.h), it is said once a computer has, and never for another ZyperOS
+handheld that powers this one (the Link Cable's power, its kernel's "Fed by a
+handheld" configuration, #627) or for a plug half in. The link that answer came
+over is let go then, and the port only charges.
+
+**Developer Mode** on a release image says it too, at each plug of a computer
 (not at a launcher's start with one already on the cable: a restart is no
-plug), its link and SSH kept beside it whatever the answer: Charge Only and
-B keep them. While its SSH runs on the cable, a line in **meta**
-**text-soft** under the tiles says what to type, "SSH on: ssh
-root@10.42.77.229" (the tiles' panel's line under them, 11.36), and Flash
-Drive, which takes the card and SSH with it until the computer ejects it,
-asks first (11.3's two answers): **Turn SSH Off**, "Flash Drive gives the
-card to the computer, so SSH stops until you eject it.", **Cancel** (the
-cursor, back to the tiles) and **Flash Drive**. Host shot: `--usb-ask N
-plain drive ssh`. *(My picks in the USB SSH lab, 2026-12-19: asked at every
-plug, Web Portal, the address line, Charge Only as it is, a question before
-Flash Drive.)* Opens and closes as every panel does (8.2). A host shot:
-`--shot out.png --usb-ask [N]`, tile N focused. *(My picks in the USB
-lab, 2026-11-05: Three tiles, starting on
-Charge Only.)*
+plug), its link and SSH kept. The toast's line is then what to type alone, "ssh
+root@zyperos.local" (words before it are cut in five languages), and it waits up to 5 s for SSH to have the cable's
+address. Flash Drive, which takes the card and SSH with it until the computer
+ejects it, asks first (11.3's two answers): **Turn SSH Off**, "Flash Drive
+gives the card to the computer, so SSH stops until you eject it.", **Cancel**
+(the cursor) and **Flash Drive**. On a development image, whose link is the
+developer's, nothing is said. Host shots: `--cable-toast`,
+`--cable-toast-no-key` and `--cable-toast-ssh`; `make check-cable-menu` walks
+the plug over each kind of screen. *(My picks: the toast, 2026-12-28; the
+cable's tile and list, 2026-12-26.)*
 
 **Flash Drive** (2026-11-11; each language's everyday word for a USB
 stick: "Pen drive", "Clé USB", "USB-Stick", "USBメモリ"), UI_GLYPH_USB.
-With it the tiles go two to a row, a grid of TILE_W2 (408) by 164: Charge
-Only and File Transfer, then Flash Drive and, on a development image,
-Developer (SSH); a last row of one as wide as the grid (a release image's Flash Drive under Charge Only and Web Portal, 2026-11-12). A grid's tile has its mark at
-54 and its name on one line at 110 (its two lines joined, with no space
-after a hyphen), in **meta** where **menu** does not fit. Up and down move
-between the rows. It starts on Charge Only, the safe answer. Chosen, ZyperOS
+A row of the cable's list (11.99). Chosen, ZyperOS
 draws its full pages for plastron's usbdrive, which has no words or theme
 of its own, saves them in /tmp and leaves. Each page is the empty home's
 top (11.19): Zyper (124) at (123, 168) beside the heading in **title**
@@ -4445,7 +4613,7 @@ blocks, not files. Every slot edge is a multiple of 8 so it lands on a
 pixel of the saved 640 x 480. File Transfer's news (11.35) is this page too, the
 tiles drawn by the same code, with what File Transfer knows that Flash Drive
 does not: the file's name and the upload's bar. Without the atlas the page shows as drawn,
-both ways idle. Host shots: `--usb-ask N [plain] drive`, `--usb-drive N
+both ways idle. Host shots: `--usb-drive N
 [in|out|both|wide]` (a copy each way, both, the widest numbers), and
 `--usb-drive 3` for the question, `--usb-drive 4` for the card still
 shared, `--usb-drive 0 bright` with the bar,
@@ -4478,7 +4646,7 @@ two` as the R36S (`--device r36s`), with a stand-in state file
 (ZYPEROS_CARDSLOT_STATE): a card with a label, and one with none.
 
 **On a port that is a host from the start** (src/usbport.h: the R36S's,
-2026-12-04) no plug asks Computer Connected, and MENU's row cannot ask
+2026-12-04) no plug is told of, and MENU's row cannot ask
 first (below): nothing sees a computer on the port before File Transfer
 holds it. So a free port is the cable's only while Wi-Fi has no network:
 with Wi-Fi of the board's own beside the port (the R36 Ultra's RK915) and a
@@ -4513,27 +4681,24 @@ awake (package/usbdrive's drive.h, `drv_wait_bus`; hostport.h): no timer. A
 computer that goes to sleep suspends the bus too, and the card comes back to
 the handheld then as well. The image says it has this usbdrive (`has
 usbdrive-hold` in /etc/zyperos/system): with an image from before it, whose
-usbdrive has another handheld's facts, it is never asked. Host shots: MENU's
-(`--usb-mode 0` and `1`), the same panel; `make check-usbmode` walks it as
+usbdrive has another handheld's facts, it is never asked. Host shots:
+`--usb-mode 0` and `1`; `make check-usbmode` walks it as
 the R36S.
 
-**MENU > USB File Transfer asks first** (2026-12-09) where Flash Drive can
-take the card from there: a port that is a device first (not the R36S's,
-whose File Transfer asks, above), a computer on the cable (`usbpeer`, never
-a charger or a phone), usbdrive in the image, and File Transfer not already
-on behind the shelf (`usbport_drive_ask`, src/usb_mode_screen.c). Anywhere
-else the row opens File Transfer at once, as it always did. A closes the
-menu, and the question is up over the shelf, as What did you plug in?
-(11.36) is: a list panel headed with the row's name, two rows, each with
-its mark, its name in **menu** and a small line under it in **meta**:
-**Web Portal**, a globe (UI_GLYPH_GLOBE), "files in a browser, with the
-PIN", and **Flash Drive**, the tile's USB mark and word, "the card as a
-flash drive". It starts on Web Portal, so A, A is the page as before and
-the card never leaves on one quick press; Up and Down move round. Web
-Portal opens File Transfer; Flash Drive is the tile's (`usb_drive`, which
-ends File Transfer first). B, MENU, or the computer going close it back to
-the shelf with nothing opened. Asked on every press of the row, nothing
-remembered. Host shots: `--usb-mode 0` and `--usb-mode 1`. *(My picks in
+**MENU > USB File Transfer opens the cable's list** (2026-12-26, a question of
+two rows before) where Flash Drive can take the card from there: a port that
+is a device first (not the R36S's, whose File Transfer asks, above), a
+computer on the cable (`usbpeer`, never a charger or a phone), usbdrive in the
+image, and File Transfer not already on behind the shelf
+(`usbport_drive_ask`, src/usb_mode_screen.c). Anywhere else the row opens File
+Transfer at once, as it always did. A closes the menu, and the list is up over
+the shelf, the one Quick Settings' USB Cable tile opens (11.99). It starts on
+Web Portal, so A, A is the page and the card never leaves on one quick press.
+**Web Portal**, a globe (UI_GLYPH_GLOBE), "files in a browser, with the PIN",
+opens File Transfer; **Flash Drive**, the tile's USB mark and word, "the card
+as a flash drive", is the tile's (`usb_drive`). Asked on every press of the
+row, nothing remembered. The R36S's question inside File Transfer keeps its
+two rows; its host shots: `--usb-mode 0` and `--usb-mode 1`. *(My picks in
 the USB mode lab, 2026-12-08: Web Portal and Flash Drive, the portal with
 ZyperOS's globe, starting on Web Portal, B back to the shelf, asked every
 time.)*
@@ -4547,13 +4712,15 @@ value, no switch on its page.)*
 
 On a release image, the row opens **Developer (SSH)**, a menu panel (11.3):
 **SSH over Wi-Fi** (Off as it ships), turned over by A, Left or Right, and
-under it, on a handheld
-whose USB port is a host by default (the R36S's, src/usbport.h), **SSH over
-USB** (Off as it ships): on, the port is kept for a computer while the
+under it **SSH over USB**. On a port that is a device already (the Pixel 2's)
+it is On with Developer Mode, and Off ends SSH on the cable at once and keeps
+it off, the cable's link let go with it, over a port too. On a handheld
+whose USB port is a host by default (the R36S's, src/usbport.h) it is Off as
+it ships: on, the port is kept for a computer while the
 handheld is on (usbport_keep: launch.sh's id holds it, through a port, a
 restart and a power-off, the setting kept in the card's database), so
 Developer Mode's SSH is on the cable with no File Transfer open and a plug
-gets Computer Connected as on the Pixel 2; the port powers nothing
+is told of as on the Pixel 2; the port powers nothing
 meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
 "While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
 Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
@@ -4562,9 +4729,10 @@ turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
 keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
 this page with the cursor on SSH over USB, and B comes back to the row, which
 is Wi-Fi's own again once an adapter is up, or gone with none in the port; a rule; then up to three
-full-width **text-dim** lines, left-aligned: what to type (`ssh root@<address>`,
-the address first as Wi-Fi File Transfer has it, then over Wi-Fi
-`ssh root@zyperos.local`, or on the cable "Password: x7k4mq2d"), the keys
+full-width **text-dim** lines, left-aligned: what to type (over Wi-Fi
+`ssh root@<address>`, then `ssh root@zyperos.local`, as Wi-Fi File Transfer
+orders them; on the cable `ssh root@zyperos.local`, then "Password:
+x7k4mq2d"), the keys
 SSH takes, the Developer folder's and ssh-copy-id's alike ("1 key on the
 card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
@@ -4707,7 +4875,7 @@ was the focus's alone, with its videos on the card added in.)
   ScreenScraper lookup (snaps_covers, snaps_get); a system with no switch of
   its own follows 1.0.4's Fetch with Box Art and console switch, so a card
   that was getting videos still does.
-- **Videos for**: tiles over the page, as Computer Connected's (11.18):
+- **Videos for**: tiles over the page, 11.3's slab:
   **All Games**, **Favorites**, **Played** (a game with play time), each
   with "210 · 525 MB to fetch" (no-break spaces keep a number with its
   unit), and the systems they add up under the heading.
@@ -5252,7 +5420,8 @@ Lit for **hold-charge-lit** from the last button, then dark, the LEDs
 showing the charge; any button lights it again. POWER held for
 **hold-power**, one second, the same as Power Button's Hold (11.47; since
 1.0.6), starts ZyperOS: a start the charger made goes on, and a
-power-off on a charger starts afresh, back into a game as any start goes. The
+power-off on a charger starts afresh, back into a game as any start goes, or
+restarts the handheld when a test did not put all back (11.107). The
 hold counts only once POWER has been up on this screen: a POWER still down
 from the power-off that brought it is that power-off's, however long it
 lasts, and fills no bar. The
@@ -5496,14 +5665,30 @@ and the newest replaces the one before; then the wave, the bar or the battery
 level comes back. Files moving is over the charging bar and Battery Level for
 as long as they move. The low-battery red is laid over everything, a
 pattern included (it is the bottom light's red, which no pattern uses but
-silence), and is hidden only when Low Battery is off. L2+R2 flashes the
+silence), and is hidden only when Low Battery is off or every light is dark. L2+R2 flashes the
 battery level over all of it, four times in 2 s, in every setting.
 
-**Dark** (the FN switch on Lights Off, 11.82): while the switch is on, no
-light shows, the low battery's red included; MENU's previews on this page
-and L2+R2, which are asked for, still do. The launcher tells the gauge
-`dark on` and `dark off` on its FIFO, at its start and at each flip, and the
-gauge keeps it until told otherwise; an older gauge leaves both lines alone.
+**Dark**: no light shows, the low battery's red included; MENU's previews
+on this page and L2+R2, which are asked for, still do. One state with two
+that ask for it (`src/lightsdark.h`). A press keeps it, `lightsdark` in the
+device's database, over a restart too, and a press takes it back; so does
+any change on this page, since a light asked for is one to see. The FN
+switch on Lights Off (11.82) holds it while it is on, over that: a press
+cannot light them then, and as it goes off they are as the press left them.
+What each part and the look at rest are set to stays as it is. While it is
+dark MENU's row says Off. Dark by a press, each part, zone and Effect on this
+page that is on says **Lights Off**, the FN switch's words; A on such a row
+lights them all as they were, with nothing turned off by it. Dark by the
+switch, a note over the rows says so once ("The LED lights stay dark while the
+switch is on.") and each row is its own setting, stepped both ways as ever:
+what the lights are once the switch is off. The warning on the
+screen comes as ever: Lights Off quiets the lights alone. The launcher tells
+the gauge `dark on` and `dark off` on its FIFO, at its start and at each
+change, and the gauge keeps it until told otherwise; a gauge that starts again
+finds it in `/run/gauge-dark`; an older gauge leaves both lines alone. One light
+goes dark by the same rule where its board's tree says it can
+(`led-goes-dark`). The R36S's two colors are one line, so one of them is
+always lit and neither the switch nor a press offers the dark there.
 
 **LED Lights** in MENU, under Charge Limit, says how many parts are on ("All
 on", "3 on", "Off"); A opens its page ("A page of switches"): Charging Bar,
@@ -5785,8 +5970,8 @@ L1 under MENU is the DS's own L.
 My picks in the same lab. The home lists the systems **A to Z** by their
 full name, as the Gallery shows them, on a new card and after an upgrade:
 case and accents do not count, numbers count as numbers (3DO before 32X,
-Atari 2600 before Atari Lynx). **Favorites** stays first; **Ports** and **MP4**
-stay last, after the consoles; the arcade shelves (Arcade, MAME, NAOMI,
+Atari 2600 before Atari Lynx). **Favorites** stays first; **Ports**, **MP4**
+and **Album** stay last, after the consoles; the arcade shelves (Arcade, MAME, NAOMI,
 Atomiswave) take their places in A to Z with the rest. Sorted once when the
 card is read (`cfg_sort_systems`), never per frame.
 
@@ -6482,12 +6667,14 @@ Update's page (11.17) with its own words, and its own art.
   `src/portclosed.c` picks the question). 11.3's panel with the port's name
   for its heading and one sentence that says what happened. **Close** alone,
   the panel's width, where no report can change it: a port around RetroArch,
-  no memory left, no PortMaster, files the card could not read. **Close** and
+  no memory left, no PortMaster, files the card could not read, a full card
+  (a write that found no room with 64 MB or less free, or a crash with
+  nothing free; the words are a port's save's). **Close** and
   **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
   repair: a library ZyperOS does not have, or one too old, on either side, or
   one the port cannot use; a runtime the system cannot open; a program it
   cannot run; a crash. Nothing after a port that ran longer than 20 s (the
-  memory's end apart, at any time), that was quit, or whose log has no sure
+  memory's end and a full card apart, at any time), that was quit, or whose log has no sure
   cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of
@@ -6664,26 +6851,29 @@ Cover's page over the shot card's own screenshots, and `--info-cover` its row.
 ### 11.35 File Transfer's heading and steps
 The transfer panel (11.3) of USB and Wi-Fi File Transfer, 2026-11-10. Its
 heading, in **label** **text-soft**, has the handheld's name on the network
-beside its address and the PIN. The address comes first, over the cable as
-over Wi-Fi, and the name beside the PIN: "192.168.1.42" over "PIN 4071 ·
-zyperos.local", or on the cable "10.42.99.45" over "PIN 4071 ·
-pixel2-4f2a.local". Over Wi-Fi anyone on the network could
-answer for a name, and what a person types should come from the handheld's
-own screen. Over the cable the name came first until 2026-11-23, but
-Windows does not resolve it there (Discord: Edge, Chrome and Firefox could
-not open http://zyperos.local over the cable, and the address could), and
-the address works on every computer (`make check-xferway`). With a port
-other than 80 both carry it. Where the PIN and the name do not fit one line
-of the steps' heading (Chinese, with the cable's own name), the PIN moves up
-beside the address and the name has the line under it, so neither slides,
-as the hotspot's heading does. On the cable the address and the name are
-the handheld's own (2026-12-04, src/cableid.h), made from a SHA-256 of its
+beside its address and the PIN. Over Wi-Fi the address comes first and the
+name is beside the PIN: "192.168.1.42" over "PIN 4071 · zyperos.local".
+Anyone on the network could answer for a name, and what a person types
+should come from the handheld's own screen. Over the cable the name comes
+first, easy to type and the same on every handheld, and the address is
+beside the PIN: "zyperos.local" over "PIN 4071 · 10.42.99.45" (2026-12-27;
+the address first from 2026-11-23 until then). The address is always there,
+because Windows does not always resolve the name over the cable (Discord:
+Edge, Chrome and Firefox could not open http://zyperos.local, and the
+address could) and it works on every computer (`make check-xferway`). With a
+port other than 80 both carry it. Where the PIN and what is beside it do not fit one
+line of the steps' heading, the PIN moves up and the other has the line
+under it, so neither slides,
+as the hotspot's heading does. On the cable the address, and a name beside
+zyperos.local, are the handheld's own (2026-12-04, src/cableid.h), made from a SHA-256 of its
 chip's serial, so the serial cannot be read back from them: a /30 in
 10.42.2.0 to 10.42.255.255, the handheld first and the computer second, and
 the device's id with four hex digits of the hash ("pixel2-4f2a.local"). Two
 handhelds on one computer have two addresses and two names. Every handheld
-answers zyperos.local on the cable too, but with two on one computer that
-name reaches only one of them, so the screen shows the handheld's own. The
+answers zyperos.local on the cable, but with two on one computer that
+name reaches only one of them. Neither can know: the two cables are two
+links, and a computer passes no multicast DNS from one to the other. The
+screen's address reaches each of two, so the own name is not on it. The
 own name is the cable's alone: on Wi-Fi a name that is the same on every
 network would let others on a shared one follow the handheld, so there the
 name is zyperos.local, probed for and given up after three taken, as
@@ -6703,11 +6893,10 @@ that, never cut; the other way to reach it under it in **menu**
 **text-soft**; "PIN" in **meta** **text-dim**; and the PIN as one key a
 digit, 80 by 96, a **raised** fill in an **edge** frame (DS_FRAME) with
 DS_RADIUS_KEY, the digit in **title** **text**, as the page's four boxes
-take it. The order is the heading's: the address first and the name under
-it, over the cable as over Wi-Fi; over the cable the name is written with
-http://, "http://pixel2-4f2a.local", so a browser opens it rather than
-searching for it (the heading writes it bare: with http:// it did not fit
-beside the PIN). With no name the address is alone. Under the header one live row
+take it. The order is the heading's: over Wi-Fi the address first and the
+name under it, over the cable the name first and the address under it. There
+the name is written with http://, "http://zyperos.local", so a browser opens
+it rather than searching for it (the heading writes it bare). With no name the address is alone. Under the header one live row
 says where the link is (**Cable** "unplugged" or "waiting", **Wi-Fi** "not
 connected", **Address** "waiting", **Browser** "waiting", or **PIN**
 "waiting" once a browser has the page), then the rule and the key legend
@@ -6870,9 +7059,8 @@ what happened while it was off, so a computer put in its place gets the 2 s
 Automatic gives one). On a port that is powered only when asked (the G350's
 USB Accessories, Off and On) the port is On again at that start, once, when
 no power comes in, and Off again after 10 s when nothing is on it
-(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself, this one or
-Computer Connected (11.18), came while the player was pressing through the
-menus, and a press meant for them answered it (Discord, 2026-11-11): a
+(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself came while the player was pressing
+through the menus, and a press meant for them answered it (Discord, 2026-11-11): a
 button that was down as it appeared counts only once let go and pressed
 again, and so does one pressed in its first half second; after that a
 press answers at once, POWER always. Its button hints show from the half
@@ -6914,12 +7102,22 @@ name (no mDNS there), and the PIN; no steps (the link is there before it
 opens), no SSH. Only for the plug answered Phone: a USB network on a plug
 powered as USB Accessory or by Automatic gets no lease by itself (anything
 can say it is one). An **iPhone** shares its network over USB only with
-a computer it trusts (paired, through Apple's usbmuxd; Linux's ipheth answers
-nothing until then), which the handheld cannot be: once the bus shows one
-(Apple's and not "Mac", phonelink_is_iphone), its own message takes Phone's
-place: "An iPhone can't open the handheld's files on a USB-C to USB-C cable.
-Use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a
-USB-A to USB-C cable." (no smaller line: it names the adapter). The phone's
+a computer it trusts (Linux's ipheth answers nothing until then). Where the
+image can ask it to (plat_iphone_net: plastron's usbmuxd, run only for this),
+its own message takes Phone's place once the bus shows one (by its number
+there, phonelink_is_iphone: no other Apple accessory is taken for one): "On
+the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld
+then goes online through it. The iPhone asks again each time the handheld
+starts.", and under it, where Phone's smaller line goes, the way to its files:
+"For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone
+for Flash Drive." An address counts only while the iPhone shares (ipheth's
+carrier, phoneclient_linked). What the pairing leaves is a
+key to more of the iPhone than its internet: it stays in memory, in a folder
+only root opens (/run/iphone), and never goes on the card, so the iPhone asks
+again after the handheld was off, and both texts say so. An
+image that cannot pair says this alone, with no smaller line: "An iPhone can't
+open the handheld's files on a USB-C to USB-C cable. Use Wi-Fi File Transfer,
+or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable." The phone's
 messages stay while the port powers the phone, whose power reading is then
 the port's own, and go with the cable out, another plug, power in while the
 port is no host (usbpower_said_ends), or the phone's network having its
@@ -6941,7 +7139,18 @@ no route. Go Online does for it what Phone does for a plug: renamed `phone0`,
 brought up, a lease asked for, and the client gone with it. Another ZyperOS
 handheld's gadget on the port (its maker "ZyperOS", phonelink_is_handheld:
 the Link Cable's other end, whose network its own screen takes) is never
-asked about. Host shot: `--ask phone-net`.
+asked about. An iPhone there makes no network until it trusts the handheld,
+so the iPhone itself is asked about as it comes, where the image can pair
+with it: the same panel, "An iPhone is on the cable. Go online through it? On
+the iPhone, tap Trust and turn on Personal Hotspot. It asks again each time
+the handheld starts." Go Online starts the pairing,
+and the network it brings is not asked about again; Cancel only charges it. The
+answer holds while that iPhone stays on the port, through a port or a game. A
+minute after Go Online with no network yet (Don't Trust, or Personal Hotspot
+off) the same question comes again, and Go Online has the iPhone ask
+again. Personal Hotspot turned off later takes the handheld offline at once,
+and on again brings it back.
+Host shots: `--ask phone-net`, `--ask iphone-net`.
 
 **The phone's internet.** The phone's lease gives the handheld a default
 route through the phone (udhcpc's default script; the Pixel 9 Pro XL's,
@@ -7039,7 +7248,7 @@ USB-C cable connects every time." Some computers' USB-C ports take the side
 that waits for power at every plug, as a phone's does, and then the tries
 never end (a Windows 11 laptop with USB-C cables only, on Discord,
 2026-11-13); a USB-A port always gives power, so with USB-A at the
-computer's end the handheld gets power and Computer Connected asks at once.
+computer's end the handheld gets power and the toast (11.18) says so at once.
 Phone's message has no such line: it names the cable itself. The slab is
 drawn by every screen's frame, under the
 volume bar (plat_set_overlay), and last on a frame that skipped the bar
@@ -7050,7 +7259,8 @@ it shorter after 5 seconds (11.35), under its "waiting" row, in the
 hint's three lines: "Unplug the cable and plug it back in, or use a USB-A
 to USB-C cable: it connects every time." The user-facing words never say "power".
 *(My wording after the plug test, 2026-11-10.)* Host shots: `--usb-power
-[0|1|2|said|phone|iphone]`, `--replug [phone|iphone]`.
+[0|1|2|said|phone|iphone|iphone-net]`, `--replug
+[phone|iphone|iphone-net]`.
 
 ### 11.37 Screensaver
 After a while with nothing pressed on the shelf, the video snaps of random
@@ -7063,7 +7273,14 @@ videos from the collection, where Start on one boots that game.)* Host shot: `--
 **Shows**, on the screensaver's page (11.38), its list headed **Screensaver
 Shows** *(2026-12-22)*: **Clock**, as it ships, **Game Videos** or **Album**. A opens its list, each choice with its
 picture beside it and what it does under that: the clock is the clock
-itself, telling the time. The tutorial asks for it too (11.10). Album is the
+itself, telling the time. The cursor resting on a choice for **hold-demo**
+shows it, as the tutorial's step does (11.10) and by the same drawing: a
+line fills the border round its picture, which then grows into that
+screensaver, running, on nine tenths of the screen, the rest of it going to
+**ground**, as the shelf behind has keys of its own at its foot. A takes it, going back
+into its picture first; Up and Down go on to the next; any other button puts
+it back, and the list stays. The shelf behind plays no video of its own
+meanwhile. The tutorial asks for it too (11.10). Album is the
 card's favorites, every picture when there are none, as Album's slideshow
 (11.68) in an order of its own each time. The card is read off the frame as
 it comes due, the shelf staying until it is; a card with no picture has the
@@ -7279,8 +7496,22 @@ whose first picture does not come in 4 s is skipped. It is muted always,
 whatever Video Snaps' Sound says for the shelf: the snap is asked of the
 daemon the shelf's own snap uses (11.19), and a muted one opens no sound.
 
-Two boxes of pixel art on the clock's own cells (src/pixelbox.h), fading with
-the clip *(2026-12-22; slabs in the notice's shape until then)*: **surface**
+**What is said over it goes, and it has the whole screen** *(2026-12-23)*:
+the game's box with Zyper on it, the time and the keys come in as a clip
+fades up, whole as it is, the box up from under the screen's foot and the two
+at the top down from over it. They stay **hold-tell** (2.5 s), then go the way
+they came. Both ways take **tell** (400 ms, **out**, going it in reverse), and
+each goes as one picture, in whole pixels of the panel. The next clip has them
+again; one that loops does not. Album's pictures are the same, theirs in as
+the fade to them ends, and an Album of one picture says it once. They are one
+timing and one drawing for both (src/saver.h's `saver_tell`,
+src/saver_card.c), in MENU's and the tutorial's show of either too, where they
+come in as the picture has grown. START and every other button do the same
+while they are away. When there is a Reduce Motion setting they come and go in
+place. Host shot: `--saver-tell F`, how far in they are.
+
+Three boxes of pixel art on the clock's own cells (src/pixelbox.h)
+*(2026-12-22; slabs in the notice's shape until then)*: **surface**
 in a one-cell outline of the dark theme's **ink**, corners stepped in by two,
 a light row along the top, a shaded one along the foot, and a hard shadow a
 cell down and right. At the foot, eight cells from the left and the bottom,
@@ -7292,8 +7523,7 @@ most, in the game's own title (37, SemiBold). A system with no still has its
 words alone. **Zyper looks over the box** from behind it, at its right end:
 he stands there on the box's own cells with his head up, and the eleven
 cells of it that are over the box's top show, his ears, his eyes and his
-nose, his eyes shutting now and then. A new clip and he is
-down behind the box until it has faded in. A cover keeps clear of him as it
+nose, his eyes shutting now and then. He comes and goes with the box. A cover keeps clear of him as it
 does of the box, and a box too narrow to keep him clear of the console has
 no Zyper. *(My pick in the screensaver scenes lab, 2026-12-23.)* **Album's
 picture has the same box** (src/saver_card.c), in its slideshow too
@@ -7311,8 +7541,8 @@ handheld's own (11.9), and **Play** (the games shelf's word), over
 Lexend, as everywhere. At the top left, as tall as the keys' box, **the
 time** in pixel digits 11 cells high (`design/pixel/glyphs/time-*`, the
 clock's own shapes at two cells a stroke), 12-hour or 24-hour as **MENU >
-Clock** says, its colon beating once a second. It stays while one clip fades
-into the next, and is not there on a handheld whose clock was never set.
+Clock** says, its colon beating once a second. Album has it too. It is not there on a
+handheld whose clock was never set.
 
 **With no snap on the card** it shows the games' covers instead, one at a
 time, each for 8 s, the cover in its own shape at most a third larger than it
@@ -7320,7 +7550,8 @@ is, on the same ink, as large as it goes in the middle of the screen's
 width **without going under a box**, 12 clear of each (src/saver.h's
 `saver_art_place`: the band between the boxes, or the column between them
 when that is larger). A snap still plays over the whole screen, the boxes
-over it; only a cover keeps clear of them. *(2026-11-23: a tall cover ran
+over it; only a cover keeps clear of them, and it stays where it is and as
+large as it is as they go. *(2026-11-23: a tall cover ran
 under the keys' box; `check-saver-place` reads every frame's cover whole and
 every snap over the whole screen, three handhelds, eight languages, both
 themes.)* A game with no cover is not picked. With neither, **nothing**: it
@@ -8016,21 +8247,25 @@ once, still On while the switch is.
 ### 11.43 Player 2
 Who plays the game's second player, in one place: nobody (**Off**), the
 handheld's own buttons (**Same Buttons**, for a game played in turns, the
-players passing the handheld), or a friend in a browser, with nothing to
+players passing the handheld), a friend on a controller plugged into the
+handheld's USB port (**Controller**), or a friend in a browser, with nothing to
 install: a phone or a computer on the Wi-Fi network the handheld has
 joined, a phone on the handheld's own Wi-Fi (its radio makes it, as
 11.16's), or a computer on the USB cable. One name for it everywhere,
 **Player 2**: the row, the notices and the friend's page (never
 Multiplayer). *(The phone's Player 2 was approved on 2026-11-12; Same
 Buttons and the one page are my picks in the Take Turns and Player 2 Row
-labs, 2026-12-10.)*
+labs, 2026-12-10; Controller, its picture and its name are my yes of
+2026-12-24.)*
 
 **Where it is offered.** The friend's phone on the Pixel 2 and, from 1.1.1,
 the Brick, the Smart Pro and the R36S (`plat_player2`: the hotspot and the
 cable link it is built on; on the cable p2d binds the device's own address
 there, `plat_cable_addr`, the handheld's own on its cable, src/cableid.h),
 and only for a game on a core in the system table below: the NES's FCEUmm
-and the Super Nintendo's two, Snes9x 2010 and Snes9x. A Super Nintendo
+and the Super Nintendo's three, Snes9x 2010, Snes9x Beehive and Snes9x (a
+system has a row for every core of its shelf, which tools/p2-check.c holds to
+config/systems.cfg). A Super Nintendo
 game's pad on the page has Y, X, B and A as a diamond of smaller round keys
 and L and R as bars over the two halves, in the art of the NES's pad
 (design/pixel/pad), and its picture goes to the page whole, color math and
@@ -8046,11 +8281,18 @@ own), and none with one controller: the Game Boy, Game Boy Color and Game
 Boy Advance play two players over the Link Cable. A core may say nothing
 of its ports before a game loads, so the list is data, not a count read
 from the core; tools/p2-check.c holds every system of config/systems.cfg
-to one list or the other.
+to one list or the other. **Controller** is on a handheld whose USB port takes a pad (its profile's
+`usb_port.pads`, which `plat_usb_pad` answers -1 without; not the Smart
+Pro, the Smart Pro S or the RG35XX SP), on a game of
+Same Buttons' list: a console with one controller has nothing to choose,
+and there the controller plays player 1 beside the handheld's own buttons,
+as it does everywhere until this choice is taken (src/outpad.h's
+`OUTPAD_PLAYER`, the one place that default is said).
 
 **The row.** The in-game menu has a **Player 2** row on its Game tab, after
 Quick Slot, on a game where either is offered. Its value says who and the
-state *(my pick: who and the state)*: `Off`, `Same Buttons`, `Phone ·
+state *(my pick: who and the state)*: `Off`, `Same Buttons`,
+`Controller`, `Phone ·
 Waiting`, `Phone · Connected`, and `Cable · Waiting` or `Cable ·
 Connected` while the USB cable is the way. The cable's word is the way's,
 not a device's: on the cable the handheld is the USB device, and its port
@@ -8060,14 +8302,17 @@ knows. A phone on a USB-C to USB-C cable is never that host: it takes the
 waiting side and the handheld powers it, and Player 2 does not go over its
 USB tethering (File Transfer does). Left and Right on it turn
 Same Buttons on and off at once, as On-Screen Stats' row turns its line,
-move heard; deny while a friend's phone has player 2 (the phone wins). No
+move heard, going on from Same Buttons to Controller, then Off, while a
+controller is plugged in; deny while a friend's phone has player 2 (the
+phone wins). No
 hotkey.
 
 **The page.** A on the row opens one page over the paused game, a panel as
 the in-game menu's (11.3), always at the phone's code size (944 wide, the
 code's 333-unit square at the left) so it never changes size as the cursor
 moves. Its top is the choice, where a heading would be *(my pick: one page,
-the heading is the choice)*: **Off**, **Same Buttons** and, where the phone
+the heading is the choice)*: **Off**, **Same Buttons**, where the handheld
+reads a controller **Controller**, and, where the phone
 is offered, **Phone** (**Cable** while the USB cable is the way), raised
 slabs a row tall in **menu** type with their words, side by side across
 the panel's inner width so the row ends where the rule, the line and the
@@ -8076,7 +8321,8 @@ and the same more), as far from the panel's top as the body is from its
 sides, the cursor's filled
 with **accent** (gliding there in **quick**), the one in force with the
 option list's tick, and one that cannot be taken now in **text-dim** (Same
-Buttons while the phone is on, the phone with nothing to start it over);
+Buttons and Controller while the phone is on, the phone with nothing to
+start it over, Controller with none plugged in);
 a language whose words are long gets less air in the slabs, then **meta**
 type. A rule in **edge** under them. Left and Right move along the choices
 (round at the ends on a press, the edge heard on a held one), the body
@@ -8087,7 +8333,8 @@ as Quit ends it, which stops Player 2.
 
 The body: a line of two in **meta** **text-dim** under the rule that says
 what the choice is ("Nobody plays player 2.", "One handheld, two players,
-in turns.", "A friend plays player 2 on a phone."), a line of one in the
+in turns.", "A friend plays player 2 on a USB controller.", "A friend plays
+player 2 on a phone."), a line of one in the
 middle of the room for two, then at the left the
 code or, in its place, a **raised** tile with a picture of the choice: the
 handheld it runs on, its own 3D model as the tutorial and the Controls tab
@@ -8104,7 +8351,14 @@ the USB mark over it. "1P" and "2P" on one row over them, in
 **accent-ink** when played and **text-dim** when not; Off and Same
 Buttons show the handheld alone, both tags over its two sides, a curve
 from one to the other for Same Buttons. With nothing to start it over, the
-phone's screen is dark and the mark and "2P" in **text-dim**. Beside the
+phone's screen is dark and the mark and "2P" in **text-dim**. Controller's
+friend's device is a game pad in the same art (`TD_PEER_PAD`: a rounded
+slab, a d-pad, four round buttons and two small ones, nobody's shape and
+no logo), half the handheld's height, on the same line; its cord, as a
+pad's is, leaves its top, comes down between the two and goes under to the
+handheld's foot, where its plug is. With one plugged in the plug is in the
+port; with none the pad is faint, the plug a step short of the port, and
+"2P" in **text-dim**, as while the phone has player 2. Beside the
 tile a sentence in
 **menu** **text** with a smaller one under it in **meta** **text-dim**, the
 two in the middle of the tile's height when no player's line is under
@@ -8113,7 +8367,13 @@ them (Off:
 stops your friend's Player 2."; Same Buttons: "Your buttons play player 1
 and player 2 together." over "Pass the handheld at each turn; nothing to
 press.", or with the phone on "Your friend has player 2 now: choose Off
-first."; the phone before A: what it is on this way, over "A starts it; the
+first."; Controller: "The controller plays player 2, your buttons player
+1." over "Off: both play player 1.", before A and after it, so the
+sentence never moves; with none plugged in "Plug in a USB controller.",
+and under it, for one that was the choice and was pulled out, "It is
+player 2 again once plugged in."; with the phone on "Your buttons and the
+controller play player 1." over the same "choose Off first", and that
+first sentence is Off's own too while a controller is plugged in; the phone before A: what it is on this way, over "A starts it; the
 code shows here." or, on the cable, "the address shows here." and the
 port's word about which cable). The legend: **A** Choose on a choice that
 can be taken, **A** Start on the phone (it starts at once, no Turn On
@@ -8138,6 +8398,18 @@ there is deny; Off and Same Buttons work as ever. The page sees one
 plugged in while it is open. Continue goes back to the game with it as
 chosen.
 
+**A friend can play.** Fetch, a game for two, says so as it starts, alone:
+11.7's notice for 4 s, **Player 2** over **A friend can play**, with the key
+that opens the menu at its right end and the pad on its tile, the key as this
+handheld prints it (11.9: three dots on the Pixel 2, FN on the R36S, the word on the Brick)
+or the player's MENU Button *(my pick, 2026-12-26)*. After the achievements'
+own notice, if there is one. At the first two starts on a handheld, since
+one notice is easily missed, and never again once Player 2 was opened there,
+its row or its page. Only for Fetch, known by the name in its cartridge: a
+wrong hint is worse than none, and no other game's start reads its file. And
+only where the Player 2 page offers a friend's phone for it: on a core in the
+system table, on a handheld that has it.
+
 **This play only.** Same Buttons is off at every start, in the launcher
 (p2_game_over) and in Diatom (each RUN and each end), as the phone's Player
 2 and the Link Cable are *(my pick)*, so a player who plays the game alone
@@ -8147,13 +8419,22 @@ next time never meets it.
 (`SETSAME on=0`, then `SETPLAYER2 on=1`, which also turns it off in Diatom,
 the one owner of port 1 at both ends), and it does not come back when the
 phone stops; while the phone is on, Same Buttons is deny on the row and on
-the page.
+the page. Controller is the same (`SETUSB2 on=0` first): the controller is
+player 1's again beside the handheld's buttons, and Controller is deny
+while the phone is on. Same Buttons and Controller take port 1 from each
+other, the last one chosen has it.
+
+**A controller pulled out.** Controller stays the choice, this play of the
+game long: the notice a friend's phone makes says **Player 2** left the
+game, and joined it when a controller is plugged in again (src/p2.c looks
+at the plugs twice a second while it is the choice, never else).
 
 **Over the game.** As the game goes on after the menu, a change is said in
 the pop-up the FDS disk's and the Speed's are (11.22's kind, 11.58, 11.61:
 at once, a small line over a large one) *(my pick: a pop-up at each
-change)*: **Player 2** over **Same Buttons** or **Off**, and **Same
-Buttons** over **Off** when the phone took player 2 from it. A phone
+change)*: **Player 2** over **Same Buttons**, **Controller** or **Off**,
+and **Same Buttons** over **Off**, or **Controller** over **Player 1**,
+when the phone took player 2 from it. A phone
 started from Off has no pop-up; instead, each time the menu closes with the
 phone's Player 2 on and nobody joined, the notice (11.7) says **Player 2**
 over **Phone · Waiting**, so a game played on after B never hides that the
@@ -8214,7 +8495,7 @@ one, and a friend's page cannot follow it to a new one.
 (11.15): the same token block, Lexend from the card. The picture is the
 game's own, drawn as pixels, as large as its room takes it: whole device
 pixels unless that leaves it under 85% of the room, then the room itself.
-Held upright, the status and **Picture off** in a bar at the top, the
+Held upright, the status, **Sound** and **Picture** in a bar at the top, the
 picture right under it in an **ink** frame with the panel's lift, SELECT
 and START under the picture, out of the thumbs' way, and the pad low in
 the rest, where the thumbs rest: the d-pad left, B and A right on the
@@ -8301,7 +8582,7 @@ control's, comes on a finished tap, so on the lift. Nothing zooms the page
 (a double tap in iOS's sign-in sheet had zoomed it with no way back): the
 viewport's limits, which the sign-in sheet keeps and Safari drops;
 `touch-action: none` on every element; and play.js's noZoom, which cancels
-Safari's gesture events, a double tap's second tap (never on Picture off)
+Safari's gesture events, a double tap's second tap (never on a switch)
 and two fingers moving with one of them over the pad, and where the limits
 hold undoes a zoom that came anyway by putting them again. On its side,
 and on a computer, the picture takes the whole height between the pad's
@@ -8335,17 +8616,27 @@ that has the page open twice (the camera's own browser, then Safari) plays
 on the one it shows: the one it put to sleep gives up its place after a
 second.
 
-**Picture off** moves nothing: the picture's ink frame stays where it is,
+**Sound** and **Picture** are two switches at the bar's right, both on from
+the start *(my pick, 2026-12-24)*. A browser gives no sound before a touch,
+so Sound starts with the friend's first one, wherever it is; the phone keeps
+the switch as it was left (Picture is on again each time). Sound is there
+only when the handheld says that it sends it. Each piece of it is played
+where the last one ends, 60 ms behind what came, and never more than 0.3 s:
+two people beside one handheld hear both, and the guide says to switch one
+off. On a phone 400 px wide or less the words in the bar are 13 px, so the
+player's name stays whole beside both switches in every language.
+
+**Picture** off moves nothing: the picture's ink frame stays where it is,
 and Zyper falls asleep in it, as in Try It and on the clock: he lies down
 (**move**), his head goes down onto his paws over **zyper-doze** (out), his
 eyes shut at 60% of it, and at its end he curls up (10.1's curled sleep: a
 breath over **zyper-sleep**, his three z's over **zyper-z**, where the
 launcher has them). He is drawn in the picture's own pixels, so he is pixel
-art at the game's size, with the switch's name under him. With Reduce
+art at the game's size, with "Picture off" under him. With Reduce
 Motion he is curled up at once and lies still, a z in each lane. *(2026-12-24: the picture's place is never empty, and the pad never
 jumps under a thumb.)*
 
-Picture off switched off, or the tab shown again, the picture is back at
+Picture switched on, or the tab shown again, the picture is back at
 once: the page asks for a KEY (`'K'`, below) rather than wait for the next.
 A page left for another (Back, a link) closes its socket as it goes, so its
 place is free at once, and one that Back brings back from the browser's
@@ -8370,8 +8661,9 @@ handheld's language. The page is light or dark by the friend's own phone
 - **Diatom** (diatom/src/player2.c), on `SETPLAYER2 on=1` from the launcher
   while the game runs, makes the share, one file in /tmp mapped by both
   sides (src/p2share.h): three frame slots, each seqlocked, which it fills
-  after every frame it draws as XRGB8888, and a pad word for each guest's
-  port, which it reads once a frame. A frame copy and a word read, no
+  after every frame it draws as XRGB8888; a ring of the game's sound
+  (16-bit mono, a third of a second, written over whoever reads); and a pad
+  word for each guest's port, which it reads once a frame. A frame copy and a word read, no
   syscall and no lock: nothing on the game's thread waits for a guest. Off
   for every game until asked, and gone, the file removed, however the game
   ends. Off, nothing of it runs: a game without Player 2 polls and reads
@@ -8445,7 +8737,8 @@ handheld's language. The page is light or dark by the friend's own phone
   waits 30 s) or `{"state":"closed"}` (no PIN taken for this code), each
   closed.
 - *From the page*, binary only: `'A'` and a frame's number once that frame
-  is drawn (or skipped, with Picture off or the tab hidden), `'P'` and the
+  is drawn (or skipped, with Picture off or the tab hidden), `'U'` and 1 or 0
+  for the game's sound or no more of it (`src/p2d/sound.h`), `'P'` and the
   RetroPad bits held, on every change and every 100 ms while any is held,
   and `'K'` alone, one byte: a KEY next, from a page that drew nothing for
   a while and has no frame to add a delta to, sent as it draws again (and
@@ -9293,7 +9586,7 @@ File Transfer 2 lab)*:
 
 - **B with nothing moving** closes it, as before. The panel's legend says
   "B: Close".
-- **B while files move** asks, in three tiles as Computer Connected (11.18),
+- **B while files move** asks, in three tiles,
   heading **Files are still moving**, "Receiving Tobu Tobu Girl.gb" under the
   rule: **Keep Going** (two arrows: the screen goes and the files keep moving
   behind the shelf), **Stop After This File** (a page with a tick: nothing
@@ -10207,8 +10500,7 @@ the power-off. No save states: PICO-8 has none, so Save, Load, Undo Load and
 Resume stay fake08's. Full clocks, as every program of its own.
 
 **MP4 over it** *(2026-11-20: MP4 keeps playing while PICO-8
-runs, and MENU and SELECT open MP4, as over every other
-system)*, as over a Diatom game. What plays when a cart opens
+runs, and MENU and SELECT open MP4 there)*, as over a Diatom game. What plays when a cart opens
 plays on: launch.sh stops MP4 for every other program of its own (a port
 such as Stardew Valley needs the 1 GB) and not for this one, whose request
 says so (`port_keeps_mp4`, src/portmenu.h). Both sounds go into the same
@@ -11391,14 +11683,17 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   encoder's colors by the GPU, below everything the game asks of it. What is
   on a plane of its own is not in it: the volume bar over a port, a recording's
   pill. A handheld whose GPU cannot has its CPU read the panel, at three to
-  four times the cost.
+  four times the cost. On the TrimUI Brick, Brick Pro and Smart Pro the panel is
+  a framebuffer and the CPU reads it (src/zycap/fb/fbdev.c).
 - **Its pill is a game's** *(2026-12-24)*, in the top right of every screen,
   for as long as it runs. It is on the display's cursor window (src/recplane.h)
   and never in the frame, so it is not in the video. Whoever draws the screen
   puts it there: the launcher (src/recsign.h), Diatom, told how long it has run
   by `recms=` beside `recwhole=2`, and portkeys over a port, which borrows the
   port's display once to put it up and paints its changes into the picture that
-  shows. A display with no such window shows none. While the video has the
+  shows. On the TrimUI Brick, Brick Pro and Smart Pro it is on a layer of the
+  display engine's own (src/sunxisign.h), which portkeys has the volume bar on.
+  A display with neither shows none. While the video has the
   card in place of a private screen, the lock screen's padlock is where the dot
   was, in **text** and still, and the time does not move. The first time in a
   recording the pill opens again with it, for as long as with its first words:
@@ -11571,7 +11866,14 @@ the game behind it, as the in-game menu does)*. Diatom writes that preview
 at every pause already, so nothing more is spent while the game plays; the
 launcher reads it once as the lock opens, and hands the same frame back as
 the game goes on. With no preview, the ground.
-Auto Off while it is locked stops the game as POWER over its menu does. A
+Auto Off while it is locked stops the game as POWER over its menu does.
+MENU+SELECT pauses it the same way for Quick Settings (`menuquick=1`,
+`PAUSED for=quick`), which comes down over the paused frame, and the game goes
+on as the sheet closes; SELECT in the in-game menu opens the same sheet over
+the menu, which is still there after it (src/sheetdoor.h). A recording begun
+from the sheet, once Record Screen has its tile there, begins with the game's first frame after the pause (SETREC
+`begin=1`), so nothing of the pause is in it, and the in-game menu closes for
+it. RUN offers `menuquick` only while the sheet has its door over a game. A
 Diatom or a launcher from before sends or reads none of it, and MENU's
 buttons stay the game's. Over your PICO-8 and the ports nothing changes
 yet: their keys are portkeys'.
@@ -11677,7 +11979,9 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   back to MENU where the key is not there or does nothing and the tutorial
   is past. The two alone: another button with them, a game's soft reset,
   starts the wait again. zyhome judges it, as it reads the pad through all
-  three (`tools/zychord.h`'s `zyrescue`), and tells the launcher over its
+  three (`tools/zychord.h`'s `zyrescue`), and portkeys where it holds the
+  joypad over a program, which SELECT held then opens the menu of at once;
+  zyhome tells the launcher over its
   command socket (`menu-select`), which keeps it as a unit with no MENU key
   (above), says "MENU Button", "Hold SELECT", as the row in Hotkeys does
   (for **hold-long** on a screen, as the other pop-ups in a game) with the
@@ -11926,8 +12230,9 @@ Diatom and in the launcher's hash, and is not done.
 
 ### 11.64 Player Looks
 
-**Player Look**, in MP4's MENU on the music shelf (and on All when the card
-has songs) under Shuffle All, is how Now Playing shows a song
+**Player Look**, the first row of MP4's MENU wherever songs are (the Albums
+shelf under its Sort By and View, a page of the Library, a song's Now
+Playing), is how Now Playing shows a song
 (src/mp4look.h, src/nowplaying_looks.c). **Cassette** is the default
 (`MP4L_DEFAULT`, since 1.1.3; Cover before); **Cover**, the cover large as
 it always was, **Vinyl**, **Classic** and **Spectrum** beside it. A opens the list, its picture the look under the
@@ -11978,9 +12283,16 @@ running and its bars moving. Left and Right step it round. Kept as
   cells gone, scuffs, scratches and dust, at Medium, seeded by the album's
   name so an album keeps its wear). A tape keeps its own colors, as a cover
   does. A opens the list, its picture the tape in that style playing; Left
-  and Right step it; Up and Down on Now Playing step it too, its name in a
-  pill at the top for **hold-short**, in over **quick**, out over
-  **fade-out**. Kept as `mp4.tape`. A and a track change play the tape's
+  and Right step it; **L2 and R2 on a song's Now Playing step it too**, R2
+  the next and L2 the one before, round, one press one style (no repeat),
+  its name in a pill at the top for **hold-short**, in over **quick**, out
+  over **fade-out** *(my pick in the MP4 Menu lab, 2026-12-23; Up and Down
+  stepped it until they became Lyrics and Up Next, 11.92)*. They are the
+  style of a look that has several: on a look with one style, on a book and
+  on a video they are denied. MENU's Tape Style row says the two keys after
+  its value over a song's Now Playing while the look is Cassette, as Player
+  Look says START. On the home and the shelves L2 and R2 are the song
+  before and after (11.4); here L1 and R1 have the track. Kept as `mp4.tape`. A and a track change play the tape's
   click (tape-key, tape-wind) with the voice's sound; no hiss.
 - **The pixel art** (src/pixtape.h), drawn by code as the home's
   placeholders are: one dark outline cell round each part, a light row
@@ -12408,7 +12720,7 @@ pressed a moment before SELECT locks without turning anything first
 (src/mp4lock.h's mp4chord; check-mp4lock, and check-mp4views on the real
 launcher).
 
-- **The heading** is **MP4 / Music**, the kind Show shows, as a games shelf
+- **The heading** is **MP4 / Music**, the kind the shelf holds, as a games shelf
   names the folder it is in (MP4 alone when the card has one kind); the
   focused album's fact is its artist (an author, a series), where a
   Favorites game's system is - a finished book says **Finished** there,
@@ -12494,7 +12806,8 @@ resumed: it was not heard.
 - *(Mine, 2026-11-19: powered off while playing, it comes back with the
   media paused where it was. And from 1.1.0-rc.3: powered off with a video
   playing in MP4 over a Game Boy Color game, SELECT in the menu after the
-  power-on did not show that video, paused.)*
+  power-on did not show that video, paused. The way there is the sheet's song
+  now, 11.99.)*
 
 ### 11.68 Album
 *(Asked for on the Board as a photo viewer on the handheld, and to use a
@@ -12505,8 +12818,8 @@ its own, five pictures a row cut square, A hiding the bars, and Delete into
 Recently Deleted with no question. src/album.h is the model,
 src/album_screen.h the page, src/album_view.h the viewer.)*
 
-**A group on the home**, like Favorites, Recents and Collections, after them
-(first when there are none of the three), once the card has a picture Album
+**A group on the home**, right after MP4 *(my pick, 2026-12-28; after
+Collections before)*, and at the end where there is no MP4, once the card has a picture Album
 lists, or one in its Recently Deleted: no picture, no card, as an empty
 Favorites shows none. Named **Album**
 in the language that is on, "5 pictures" under its name, A's hint **Open**.
@@ -12562,7 +12875,13 @@ the grid's window under it; then the line about the focused picture and the
 keys. Two tabs, **Library** and **Albums**, L1 and R1 turning them round,
 each keeping its place. A third, **Immich**, comes with the player's own photo
 server, once one is connected, and not before *(my pick: the tab after the
-connection)*; "Immich", below.
+connection)*; "Immich", below. The row is the top bar's, so the tabs have
+the room its clock and its marks leave (`topbar_room`), 24 clear of each: in
+the middle of the screen, or as near to it as that room lets them. Where they
+are too wide for it they close up from 30 apart to 16, then go from 34 to 28,
+and last the open tab stands alone between L1 and R1 (`alb_tabs_fit`). An open
+album's name has the same room, and slides where it is longer *(2026-12-28:
+with the time left on, the icons stood on "Immich" on a 4:3 screen)*.
 
 - **Library**: every picture, the newest first, **five a row** as it ships on a 1024
   canvas (`album-tile` 174, `album-gap` 6; a wider canvas has as many of
@@ -12690,6 +13009,21 @@ file's own boxes on the art worker and as the card is read
 there is no cache of them; and a still is decoded only when it is a PNG or a
 JPEG no larger than a video's frame. The slideshow passes recordings by.
 
+**A video of Immich's in the viewer** *(2026-12-27)* has the same mark, keys,
+bar and end as a recording. Its bytes come from the server in parts as it
+plays, 32 MB of them in memory at most and none on the card: the launcher asks
+(src/farvid.h, src/immichvid.h: the address, the key and the network's rules
+are its own), MP4's player reads what is there (src/farwin.h,
+src/mp4d/far.h), and one request goes on from where it plays, waiting while the
+window is full. The player is held as what is here runs out, and goes on by
+itself with three seconds of it. While it waits, after **400 ms**, eight dots
+turn once in **1200 ms** on the mark's disc; with no answer from the server
+"Waiting for Immich" stands under it. A while it waits holds it, or before it
+opened puts it off; B, Left and Right leave at once. A video the handheld is
+too slow for, or has no picture of, says what MP4 says of one (11.14). The key
+goes to the server alone, never with a redirect, and a request ends as the
+network changes.
+
 A still picture does not hold the screensaver.
 
 **A recording still to be repaired** (11.61) *(2026-12-24)* is in Album from the
@@ -12746,12 +13080,13 @@ that)*. A screenshot that does not come out at a whole number is made larger
 by the next one, pixel by pixel, and that is fitted, so its pixels keep their
 edges as Sharp keeps a game's. One stays **hold-show** (6 s) and fades into the next in
 **show-fade** (800 ms), round the list (src/albumshow.h). Its name and its
-system and day are in the screensaver's box at the lower left (11.37), going
-with the one and coming with the other. The next is read while one stays,
+system and day are in the screensaver's box at the lower left and the time at
+the top left, coming in with each picture and going after **hold-tell** (11.37). The next is read while one stays,
 and one that cannot be read is passed over. No slow zoom: pixel art flickers
 as it scales. Any button ends it, the volume and brightness keys aside, on
 the picture that was on. It holds Auto Off for its first 30 minutes, as a
-video that plays does; a still picture is one drawn frame.
+video that plays does; a still picture is one drawn frame, and one a second
+while the time is over it.
 
 **Its menu** (MENU on the page) has four rows under its name: **Play
 Slideshow**, dead with no picture in sight; **Sort By**,
@@ -12765,7 +13100,7 @@ as the Hotkeys list is (11.61): Zoom Out **L2**, Zoom In **R2**, Previous Tab or
 START, and puts the action on it; one that another action has asks to trade
 the two, the cursor on Cancel. **Reset Shortcuts** puts them back at once.
 Each is said on the page and in the viewer by the button it is on. A, B, X, Y,
-MENU, SELECT (MP4's) and the d-pad are the same everywhere and never one of
+MENU, SELECT (Quick Settings') and the d-pad are the same everywhere and never one of
 them. Kept on the handheld (`album.keys`).
 
 **What it costs.** Nothing per frame on the home and nothing in a game. The
@@ -13252,7 +13587,7 @@ Zyper's bubble on the home, the report and the Discord, the code "K1W ·
 0.6 s", also a freeze while playing, a row in About ZyperOS. 2026-12-22, my
 picks in the restart report lab, now that the Board takes reports: the bubble has one
 key, X, which opens Report a Bug, in place of the Discord's sentence; he
-waits for a press; A on About's first page opens it too; a crash of ZyperOS
+waits for a press; A on About ZyperOS's first page opens it too; a crash of ZyperOS
 itself is said the same way; no logs sent without a press.)*
 
 A start that stops in the kernel (a GKD Pixel 2 that stays black after a
@@ -15308,7 +15643,8 @@ with a switch gives its reading and the profile's two fields. The setting is
 the start and at each flip or change.
 
 **Checks.** `check-fnswitch` (the words, the jobs a handheld is offered,
-their names and notes in every language, each step of the switch),
+their names and notes in every language, each step of the switch, and the
+dark it shares with a press),
 `check-menus` (the row's place and value), `check-fnswitch-walk` (in the real
 launcher, with a switch and without one: the keys act on the rows drawn, A on
 Storage opens Storage), `check-mute` (the switch on Mute
@@ -15583,7 +15919,9 @@ framed in **accent-ink**, the other at 60%; a version with no picture is the
 same frame with "Save only" in **meta** **text-dim**. Under them a row each,
 in the pictures' order: the handheld that played it, by its name, this one's
 too ("Pixel 2 7F2A"), or "Unknown device" when no handheld's Play Time holds
-it; and when it was left ("3 min ago"). Under the rule, what A on the
+it; and when it was left ("3 min ago"; where
+both rows would read the same, two by one handheld on one day, the day and
+the time of each, "Dec 26, 06:53"). Under the rule, what A on the
 cursor's does ("Goes on where it was left." or "Starts from the game's
 save.") and "The other one is kept for 30 days." A plays the one picked, B
 leaves the game unstarted.
@@ -15597,8 +15935,15 @@ a computer in between makes copies too. So who played a version is Play
 Time's record, never a name: the handheld one of whose sessions of the game
 held the moment it was written, 2 s either side (FAT's step, the folders'
 modTimeWindowS); none, or two at once, is Unknown device. Each handheld's
-newest version only; one that goes on from a state before a save alone,
-then newer first; two copies of one file count once. The pick puts that
+newest version only, so an older one of the same handheld, which a computer
+in between can leave, takes neither of the two places from another
+handheld's; but the version in use is always one of the two, and when all are
+by one handheld it is asked about with the first other one (2026-12-26: that
+rule had ended the question there, and the game started from the file in use
+with the other one said nowhere). Two by one handheld that are the same
+bytes, which are read once, or that differ in a state the start would refuse
+are no question. One that goes on from a state before a save alone, then newer first; two copies
+of one file count once. The pick puts that
 version's save, state and picture under the game's names, so Continue goes
 on from where it was played there; a save alone takes every state away with
 it, and the game starts from that save. Every other copy goes to the older
@@ -15609,11 +15954,35 @@ so it stays under its name, and is not asked about again once another one
 was picked. A save in use that can't be read is kept beside the picked one,
 hidden (`.<name>.zyperos-kept`); either of them picked itself starts nothing
 and changes nothing, and where neither can be read the next start is as with
-no conflict copy. A file gone since the question moves nothing
+no conflict copy. Where a save, or the auto state of the one there is, is only
+there as a conflict copy, with nothing under the game's own name (one
+device deleted it as another changed it), there is one answer and no
+question: it is the game's before the start, which would have nothing. A
+file gone since the question moves nothing
 (2026-12-12: a pick took the save only, and Continue started a race from the
 title; 2026-12-17: on an R36S the row named "Pixel 2" was the R36S's own
 menu, its copies named after the Pixel, and the Pixel's race was the row
 named "Syncthing"; picked, it started at the menu).
+**The files a core keeps itself are part of the version**
+(`src/coresave.h`): an arcade game's settings memory and high scores (FBNeo,
+MAME, the NAOMI and Atomiswave core, OpenBOR), in the core's own folder of
+`Saves/`. The page and its words are the same. Two versions of them alone
+are the question too, but for a file of buttons or options alone (`.cfg`,
+`.inp`, `.controls`), which goes along with the others. The auto state there
+is goes with the handheld that made it, the other version is "Save only". A
+file with no conflict copy is both's and stays: Syncthing makes no copy where
+the two have the same bytes, and gives the file the winner's time alone
+(2.2.0, `shortcutFile`), so the card can't say that only one had it. Whose a
+file is comes from whose change won against its copy and who played: a third
+handheld's, two copies of one file, other handhelds than the page's two, or a
+state nobody is known to have played, and all of the core's files stay as they
+are, with a line in the log. High scores are not joined. They are moved after the state, all of them by one note
+(`src/saveone.h`), so a power cut leaves the question to come again or the
+note to be ended: before Syncthing looks at the folder, and before the game
+starts. While that can't be done, that game does not start; the core's other
+games do, with none of its files moved. A note that can't be read to its end
+may be any game's, and none of that core's starts. A memory card
+that every game of a core shares is no game's version, and is not in this.
 **A resume not handed to Diatom is kept.** One the start does not resume
 (another language, another core, another BIOS, another battery save, below)
 goes to the same older copies with its picture before the game starts: the
@@ -16013,8 +16382,8 @@ feature?". My ask, the same night: "A menu option like
 favorites/recents/screenshots. Off by default". My picks in the All Games
 lab, 2026-12-16.)*
 
-**A group on the home**, like Favorites, Recents, Collections and
-Screenshots, **after them** and before the first system (first when there
+**A group on the home**, like Favorites, Recents and
+Collections, **after them** and before the first system (first when there
 is none of them): the last of the groups, where the games of many systems
 end and one system's begin. Favorites stays first. Named **All Games** in
 the language that is on, its count under it ("10312 games"), A's hint
@@ -16186,7 +16555,7 @@ Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
 MP4 opened on its shelf of albums, and an album was the only way to a song.
 Music now has a first page, and pages behind it, picked in the Music Player
 lab (2026-12-22): a Library, with a row for each way to browse; Up and Down
-on Now Playing for a song's two pages; X for a song's details, with its
+on Now Playing for a song's two pages; X for a song's Details, with its
 favorite inside. `src/music_screen.c`; the shelf is 11.67's, reached as Albums.
 
 **What the pages are built from.** The card's folders are still the library
@@ -16204,8 +16573,9 @@ their numbers when every one has one, else in the folder's order; Singles'
 songs are each by their own artist. **No page waits for the index**: a song
 it does not have yet is its file's name with no length.
 
-**The Library** (`MP4 / Library`) is MP4's front on a card with music; a
-card of books or videos alone opens on their shelf as before. The List
+**The Library** (`MP4 / Library`) is MP4's front on a card with music, and
+on one with books and videos and no music, whose two kinds are its rows; a
+card of books alone or videos alone opens on their shelf as before. The List
 view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
 a word each with its count at the end, in this order and only those the card
 has: **Now Playing** while something plays or is paused, **Playlists**,
@@ -16248,9 +16618,10 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   songs it has. A playlist opens as an album's page does, "Playlist" where
   the artist stands; one with no songs says "No songs yet" in its rows'
   place, its mark on a tile where a cover would be. On a playlist's page a
-  song's details have **Move Up** and **Move Down** (where a song is over or
+  song's Details have **Move Up** and **Move Down** (where a song is over or
   under it), and the cursor goes with the song. X on one of the card's own
-  playlists opens a list under its name, **Rename Playlist** (the keyboard,
+  playlists opens the bottom menu under its name, how many songs it has on
+  the line under it: **Rename Playlist** (the keyboard,
   its name in it) and **Delete Playlist**, which asks first ("Delete Road
   Trip? Its songs stay on the card.", Cancel under the cursor) and takes
   the file away, never a song; the lists ZyperOS keeps, the favorites and
@@ -16262,46 +16633,54 @@ mark before them in **accent-ink** (the song that plays; a favorite).
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
-(Artists, Songs) and a page elsewhere; **X is the focused song's details**,
-and what is done to a song is a row of it: **Favorite** makes it one, or no
+(Artists, Songs) and a page elsewhere; **X is the focused song's Details**,
+and what is done to a song is a row of them: **Favorite** makes it one, or no
 longer one, heard as a game's favorite is (reward, back) and said in the
 pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
 screen, and a favorite is never a key of its own);
-SELECT opens Now Playing while something plays or is paused, and on Now
-Playing closes it back to the page (opened straight onto Now Playing, MP4
-closes, one button in and the same button out); MENU is MP4's menu; SELECT
-with START, and a short press on POWER, lock. A on the song that plays opens
+SELECT is Quick Settings (11.99), whose song is Now Playing while something
+plays or is paused, and B on Now Playing goes back to the page; MENU is MP4's menu; SELECT with START, and a short press on POWER,
+lock. A on the song that plays opens
 Now Playing and does not start it over.
 
-**Details** is a panel over the page, headed with the song: **Play Next** and
+**Details** are the bottom menu (11.3, `ds_bottom_menu`; the Album's Details
+are the same part) over the page, which goes on moving under it, Now
+Playing's tape too *(my pick in the MP4 Menu lab, 2026-12-23: a panel in the
+middle until then)*. The heading is the song; under it, who it is by and its
+album, then, with no words, its place in what plays (for the song that
+plays), its length and its album's year where they are known. The rows:
+**Play Next** and
 **Add to Up Next** (left out for the song that plays), **Add to Playlist**,
 **Favorite** (Remove Favorite on one), **Remove from Playlist** on a
 playlist's own page, **Go to Artist**, **Go to Album**, and for the song that
-plays **Mode**, whose value turns on A where it is read (In Order, Repeat
-All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
-list of choices (11.3), New Playlist first; New Playlist asks its name with
+plays **Mode**, whose value turns where it is read on A, Left and Right (In
+Order, Repeat All, Repeat One, Shuffle), and **Sleep Timer**, which turns the
+same way. Add to Playlist is the bottom menu again, headed Add to Playlist
+with the song under it, the card's playlists its rows, New Playlist first
+and the cursor on the first playlist; B, X or MENU there are the song's
+rows again; New Playlist asks its name with
 the keyboard (11.5), a capital first, and a name a file cannot have or a
 playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
 a toast (11.7) with the cassette: "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
 **Now Playing** keeps its looks (11.64). On a song, X is Details, with
-Favorite inside; Y is the play mode, as it was (its details have a Mode row too);
+Favorite inside; Y is the play mode, as it was (Details have a Mode row too);
 **Up is Lyrics** and **Down
 is Up Next**: the words are over the tape and the queue under it, as pages
 on a phone. The top bar's middle says so, as a hint: the d-pad with its up
 and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
 to the tape; from Up Next, Up on its first row, B or SELECT go back to the
-tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
-alone. In Up Next A plays the focused song now, the list going on from it,
-and X opens the song's details, as on every list of songs: on a song that waits
-its first row is Remove from Up Next ("Removed from Up Next"), and it has no
-Add to Up Next; on the song that plays it is Now Playing's details, and A pauses
+tape. The tape's style, which Up and Down stepped, is L2's and R2's on the
+tape (11.64), and MENU's Tape Style row. In Up Next A plays the focused song now, the list going on from it,
+and X opens the song's Details, as on every list of songs: on a song that waits
+their first row is Remove from Up Next ("Removed from Up Next"), and they have no
+Add to Up Next; on the song that plays they are Now Playing's Details, and A pauses
 and plays. A book and a video have neither page. Where X was the lock
 itself - a book's Now Playing, an album's old track list, the cover shelves -
-it opens Details, what plays for its heading and **Lock Screen** for its row
+it opens Details, what plays for the heading and **Lock Screen** for the row
 (`mp4_keys`); with nothing playing there is nothing to lock over, and X says
-so with a sound. A video keeps the lock on X until it has details of its own.
+so with a sound. A video's Details are 11.93's, the lock its last row.
 SELECT with START, MENU+L2 and POWER lock as before.
 
 **Lyrics** (`music_lyrics`, `src/lyrics.h`): the song and who it is by on
@@ -16349,11 +16728,13 @@ is in its title, or in its artist, album and title together, accents and
 case aside, the best first as Search Games ranks games. What it found is a
 list of songs as any other (`Music / Search`, the words typed under the
 cover, "Search" and the count under them): A plays the list from the song, X
-is Details, Y the favorite. B on the list is the keyboard again with the words
-in it; nothing found says so (`No songs match "..."`) and asks again.
+is Details. B on the list is the keyboard again with the words
+in it; nothing found says so (`No songs match "..."`) and asks again. Videos
+it finds have a tab beside the songs' (11.93).
 
-**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu under Shuffle All,
-and the last row of Now Playing's details. Off, 15 min, 30 min, 60 min, End of
+**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu, the first of its
+third group,
+and the last row of Now Playing's Details. Off, 15 min, 30 min, 60 min, End of
 Song, round with Left and Right and on with A, as a ring row turns. Its
 value is the minutes it has left. When it is due the music pauses, and is
 not stopped: the song is where it was, and Auto Off turns the handheld off
@@ -16369,7 +16750,7 @@ has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
 playlists, the note its mark and its count at the end. A plays the folder's
 songs from the first and opens Now Playing; they need not be in Music too.
 They are no songs of the library: no page lists them, they are no favorite
-(Y denies), and their details have Mode and Sleep Timer alone.
+(Y denies), and their Details have Mode and Sleep Timer alone.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.
@@ -16417,6 +16798,238 @@ model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
 `check-lyrics` (a song's words, timed and plain), and
 `check-music-pages`, the pages walked on the real launcher.
 
+### 11.93 MP4's video pages
+
+`Videos/` was read as `Music/` is: a folder a card, a season a card of its
+own, and its episodes a list of file names. Shows are what many people watch,
+so a show is now one card with one page, its episodes in the order they are
+watched. Picked in the video lab (2026-12-23). `src/video_screen.c`; the pages
+are `src/mpage.h`'s, as the music pages' are (11.92).
+
+**What is a show** (`src/mp4lib.h`, `src/vidname.h`). `Videos/` is read at any
+depth. A folder is a show when it has season folders ("Season 2", "S02",
+"Specials", in any of the launcher's languages) or when its files say which
+episode they are ("S01E03", "1x03", or more than half say "Episode 3"). Numbers alone
+("03 Harbor Watch", "1071 Harbor Watch") are episodes only where they are a
+season's: more than half of the files have one in the same place, and they are
+written with a zero, begin at 1 with few left out, or follow each other, four
+or more of them or in the thousands. Else they are films' names ("12 Angry
+Men", "Ocean's 11"), and four digits that are a year always are. A folder
+named by a number alone is a season by the same rule, or by what its own files
+say: a film called "9" in a folder of its own makes no show of the films
+around it. Where it is not sure that a folder is a show, its videos are films:
+a film too many in a list is found, and one made an episode of a show that is
+none is not. Season folders with the show's name in front
+("Night Ferry S02") beside each other are one show, as are one show's files
+in a folder of several. Every other video is a film. A folder that holds only
+folders is no card; what is in it is. Two shows of one name are told
+apart by their years, and wear them ("Star Dock (1978)", "Star Dock (2003)").
+**Every video is in a list**: a release's sample ("sample.mkv", or a video's
+name and "sample") is no episode, but it plays, so it is a film. A name is
+said without what a release adds to it ("720p", "x264", a group's name), a
+film's year apart from its title, and a file with no number keeps its name, after the ones with one.
+A number is ordered as a number, 9 before 10.
+
+**The queue is the show**: every episode of every season, Specials last, so a
+season's last episode is followed by the next one's first.
+
+**A film's queue is the films of the list it was opened from**, in that list's
+order: Films, Recently Added, Continue Watching, or what Search found. L1 and
+R1 go from one to the next, each from its own place and at its
+own speed, and on the last R1 goes nowhere, as on the last song of an album.
+No film follows another by itself: the end of one is the end, there is no next
+card, and Repeat All plays the film again as Repeat One does. After a
+power-off the queue is every film. B goes back to the list, on the film the
+player reached.
+
+**The Videos page** is to `Videos/` what the Library is to the music (11.92):
+MP4's first page on a card of videos alone, and the Library's Videos row on
+any other (a card with books and videos has the Library too). Rows of
+**list-row** with a mark: **Continue Watching**, **Shows**, **Films** and
+**Recently Added**, each with how many it has, and **Search**; a kind the card has none of has
+no row. At the right, **video-front** 396 wide at 16:9, what the focused row
+holds: the first of Continue Watching with its episode, what is left of it and
+how many others there are; four of the shows or of the films, and their count;
+the newest file. With nothing started it says so ("Nothing started", "A video
+you start shows here"), and A plays **deny**.
+
+**Its lists** are full-width rows, a 16:9 picture **video-thumb** wide before
+the name. Continue Watching and Recently Added name the show, the episode at
+the row's end ("S1 E3 · 12 min left"); a show's row says how many are watched
+("3 / 11"), or how many it has before the first; a film's its year. A opens a
+show and plays anything else.
+
+**What a row says of a video**, at its end: a tick and the name in
+**text-dim** when it is watched; "12 min left" in **accent-ink** when it is
+started; "Too big" in **warning** when this handheld is known not to keep up
+with it; else how long it is. Lengths, sizes and tracks are the daemon's, read
+once into `Videos/.media/index.tsv` (`src/mp4index.h`), before the songs', and
+saved every 15 seconds on the way. Nothing waits for it: a row it has not read
+says no length.
+
+**Watched, started, next** (`src/vidwatch.h`, kept by `src/vidstate.c`). A
+video is watched once it has played into its last minute, or by hand; it is
+started while it has a place (11.14). Each one that plays takes the
+next number, so the order needs no clock. A show's next episode is the last
+one played while it is unfinished, else the one after it. A mark by hand is no
+place in the show: it moves nothing that is next, and an episode that has only
+a mark is passed over. It takes the video's place away, on the player too: one
+that is paused, or plays its last minutes under the mark, writes none until
+somebody goes on with it. Continue Watching
+is the films that are started and the next episode of each show in progress,
+the newest first; a show leaves it with its last episode.
+
+**One that does not play** stops there, on the player as in the queue: the
+player leaves with the toast (11.7) "Cannot play Harbor Watch", and nothing after it
+starts. Music goes on to the next song (11.14); the next episode in place of
+the one asked for would tell what was not seen yet. A place past the end of a
+file, kept from a longer one that had its name, plays it from its start.
+
+**Too big, before it is started.** Never by a guess: the daemon says a video
+is too big as it plays (11.14), and the smallest that was, in pixels a second,
+is kept for each format; another as big or bigger is marked. One as big that
+plays for a minute with its pictures up and nothing said takes the mark
+away; under a panel or the lock none are decoded, and that minute counts for
+nothing. A handheld that was
+measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
+1920x1080 and 60 a second).
+
+**The start does not read Videos/.** It is read at any depth, so the shelf
+comes up with the videos of the last read, kept in `saved-videos`, and the
+folders are read again after the first frame, with the saved library's own
+check (`lib_check`). A video that came or went since builds the shelves again
+in place, as a game does. With no video in the list Videos/ is read before the
+frame: a folder with none costs nothing, and a filled one never shows as empty.
+
+**Y** on a video marks it watched, or not any more, and says it on a toast.
+The foot has the word for what Y will do: **Watched**, and **Not Watched** on a
+watched one. A show's row in Continue Watching, Shows and Search has neither X
+nor Y: the foot leaves them out, and both are **deny**.
+**X** is Details: **Play from Start** while it is started, **Mark as Watched** (or
+**Mark as Not Watched**), and on an episode **Mark Season as Watched**. They
+are the bottom menu over the page, as a song's are (11.92): the heading is the
+video's name; under it, the show and which episode it is ("Night Ferry · S1
+E3") or a film's year, then what is left of it, how long it is, or Watched.
+
+**A show's page.** With two seasons or more, a tab for each in the heading's
+place (`src/ds/tabs.h`, a row that ends): **Season 1**, **Season 2**,
+**Specials**, turned with L1 and R1, the show's name in the top bar's middle.
+With one season, the heading ("MP4 / Videos / Rusty") and the place, as every
+page. Under them, from the left margin, the season's episodes, rows of
+**list-row**: the number in **look-list-num**, then the title, or
+"Episode 4" for one with none. At the right the focused one's picture,
+**video-pane** 352 wide at 16:9 (its own frame, or a picture beside it), its
+title in **meta** **text**, "Episode 3 · 12 min left" in **chrome**
+**text-soft**, and on the last row's line A's hint, lit: Continue on one that
+is started. Under tabs the list stands lower by its up mark, which else
+touches the focused tab's line. With no picture the box is **raised** with
+the film mark. The page opens on the episode that plays, else on the show's next; after the player it
+is on the one the player reached, in that season's tab. A plays from the
+focused episode on, and opens the player without starting over the one that
+plays. The keys are every page's (11.92), L1 and R1 the seasons.
+
+**Over the picture** a video is named by the library, not by its file's title
+tag, which on a download is as often the site it came from: "S1 E3 · Harbor
+Watch", or a film's title.
+
+**The end of an episode** (`src/nextcard.h`, `src/video_player.c`). In its last
+20 seconds a card names the next one at the right, over the controls or in the
+screen's corner without them: **video-next** 452 wide, a picture
+**video-next-pic** wide, "Next in 12 s", the episode's number and title (its
+season before them where it is another), and a bar filling to the end. It
+comes in from the right over **quick**. A plays the next at once; B hides the
+card, and the video then stops at its end; with neither the next one starts.
+The controls' hints say Play Next and Hide while it is up, and the card says
+them itself where the controls are away. There is none with Repeat One, with
+the Sleep Timer at the end of the episode, after the show's last, or on a
+video not twice as long as the card's time. Going back before the last 20
+seconds takes a Hide back; the lock, or a page over the player, does not.
+
+A season's last episode is followed by the next season's first, and the
+Specials last; a toast says the season's name as it begins. A video that
+stops at its end closes the player, back to the page under it, and a toast
+says "Next: 3 · Harbor Watch", or that the show or the film is finished.
+
+**A started video goes on** where it was left, on every way of playing it, and
+a toast says "From 18:20" with L1's **Start Over** as it opens; a place in the
+first minute is the start and says nothing. A file that moves on the card, or
+its folder, takes its place, its mark, its speed and its subtitles' delay with
+it (`src/pathrows.h`), in Wi-Fi File Transfer too, and one deleted on the
+handheld leaves none of them.
+
+**Subtitles** (`src/subs.h`, `src/vidsubs.h`, drawn by `src/ds/caption.h`) are
+the `.srt` files beside a video with its name (`Low Tide.srt`,
+`Low Tide.pt-BR.srt`, `Low Tide.en.forced.srt`), and the text tracks in it,
+which the player's program reads as the picture reaches them, and after a seek
+the line that was being said there. Only the words:
+a track's own fonts, colors and places are dropped, and tracks that are
+pictures (PGS, VobSub) are not listed. They are white with a black edge in
+either theme, since what is under them is the picture: SemiBold, centered,
+**video-sub-small** 37, **video-sub** 49 (where they start) or
+**video-sub-large** 60, their last line's foot **inset** over the foot of a
+16:9 picture. The controls push them up, and the next card too. A line too
+wide for the screen is parted again with the ones beside it, but for two
+people's lines, which start with a dash.
+
+**Up on a video is Subtitles**, said by a pill at the picture's top right with
+the controls: a panel of **Off**, each language in its own name with where it
+is from ("Beside the file", "In the file"), a tick at the one that is on, then
+**Size** and **Delay**, a quarter of a second a press and five seconds each
+way. A language whose letters no face here has (Arabic, Thai, Traditional
+Chinese) says "No font for it" and is not chosen. A video with none says so on
+a toast. What is chosen is kept for every video by its language and its
+title, so the next episode opens with it; the delay is the video's own. The
+**CC** mark stands by the time while they are on, and a show's page says which
+languages an episode has.
+
+**Down on an episode is Episodes**, its pill under Subtitles': the season's
+episodes in a panel, by number and title, each with what is left of it, how
+long it is or a tick, and "Playing" at the one that plays, where the cursor
+starts. A plays one from where it was left. On a film there is no pill, and
+Down plays **edge**.
+
+**Y is Fit and Fill**, its word what it makes of the picture. Fit is the whole
+picture; Fill covers the screen with its middle, the sides cut (the top and
+the foot of one taller than the screen), and goes there and back over
+**turn**. Filled, the picture stays where it is under the controls, and the
+header comes down over it on **surface** at 92%, as the controls' band is.
+Kept for every video. A picture of the screen's shape has neither, and Y plays
+**edge**.
+
+**X on a video is Details**, the bottom menu over its picture, which goes on
+under it: its name, its show and which episode it is, and what is left of it,
+then **Subtitles**, the same panel, and B from it is Details again; **Audio**,
+the file's sound tracks, kept as the subtitles are; **Speed**, 1x, 1.25x, 1.5x, 2x and
+0.75x, kept for the show or the film as a book's is, "1.5x" before the time
+left when it is not 1x; **Picture**, Fit or Fill; the **Sleep Timer** (Off, 15,
+30 and 60 min, End of Episode, or End of Film) and **Lock Screen**. Audio,
+Speed, Picture and the Sleep Timer turn where they are read, on A, Left and
+Right, and the menu stays. Subtitles and Episodes stay panels in the middle:
+the words said are at the picture's foot, where Size and Delay show what they
+do.
+
+Faster is more pictures to decode a second: at 2x a film at 24 is one at 48.
+The Pixel 2 decodes H.264 at 242 a second at 640x360, 142 at 854x480 and 68 at
+1280x720 with all four cores (`src/mp4d/vid.c`), so it has room to 480p at 2x
+and little at 720p. Where it falls behind, pictures are dropped and the sound
+goes on, and nothing is said of the file: only at 1x or slower does it say Too
+big. The next card counts the seconds that pass, not the video's.
+
+**MENU on a video** is the video's, over its picture: **Repeat**,
+**Equalizer**, **Lock Screen**, **Rescan Folder** and **Quit**. On a Videos page
+it has the same rows, Repeat first, and none of the songs' (11.14).
+
+**Search**, the Videos page's last row, finds shows and films by name, and an
+episode by its title or with its show's name and number ("night ferry s1 e3"),
+as the Library's finds songs (11.92). What it found is a list as Films is, an
+episode with its show and number at the row's end. The Library's Search looks
+through both: where it finds songs and videos, each has a tab, on L1 and R1.
+
+**Checks.** `check-nextcard` (when the card is up), `check-subs` (what a file
+and a track say, and when), `check-vidname` (what a name says), `check-vidwatch` (watched, next,
+Continue Watching, too big), `check-mp4index` (the index's file), `check-mp4lib` (shows, seasons
+and films at any depth), and on the real launcher `check-video-pages`, the
+pages walked, and `check-film-next`, L1 and R1 on a film from each list.
 ### 11.95 Private screens
 
 A recording or a stream of the whole system never holds what lets somebody in,
@@ -16730,7 +17343,7 @@ start left on the card (src/starter.h), and a file of another size under the
 same name is the player's own. A System Update adds none, and one deleted
 does not come back.
 
-**Add your games** is the home's last card, after MP4, in all three layouts.
+**Add your games** is the home's last card, after MP4 and Album, in all three layouts.
 It is there while the free games are the only ones: it goes with the first
 game of the player's own, and is back when the last of those is deleted.
 The home starts on it once, right after the tutorial *(mine, after trying the
@@ -16754,7 +17367,7 @@ with Zyper: **Add your games** in **title**, "From a computer or a phone." in
 ways, live with the port, as there. Back from a transfer that brought games,
 the page is gone, and Zyper cheers over the home with the count of the
 player's own.
-MENU and SELECT are the empty home's too, the home's menu and MP4, and B on
+MENU and SELECT are the empty home's too, the home's menu and Quick Settings, and B on
 them comes back to the page. Games that came by the menu's File Transfer end
 the page in the same way, and a game picked in the menu starts on its own
 shelf. X says no.
@@ -16787,6 +17400,184 @@ picture. `check-i18n-shots`: `starter-home`, `starter-home-gallery`,
 `starter-page-after`, `starter-info`, `starter-storage`,
 `ask-storage-free-games` and `ask-storage-free-games-sync`. Host shots:
 `--ways both,add`, `--ways both,after` and `--storage main free`.
+
+
+### 11.99 Quick Settings
+
+SELECT pulls a sheet down from the top of the screen (src/quick.c, quick.h's
+table of tiles): the song, the two levels, and a tile for each control that
+one press switches, or whose page one press opens (a radio's, where the
+handheld does not switch it from here). A tile is a second door, never a second setting: it
+changes the value MENU's row changes, and **X** (Details) opens that row's
+page. Over a paused game X is denied: those pages do not know the game yet, so
+POWER on one would not save it first, and B would go back to the game and not
+to the sheet. A tile's page opens there once it says that it does
+(`page_over_game`, src/quick.h). *(My picks, 2026-12-24.)*
+
+**Where it opens.** SELECT, on every screen of the launcher: the home, a
+shelf, every page and menu, and the in-game menu; and MENU held with SELECT
+in a game, which pauses it for the sheet and goes on as the sheet closes
+(11.61). SELECT alone stays the game's. A page's work goes on under it, and
+B, SELECT or MENU take it up again, back to what was there. MP4 opened from
+it is over the same screen: B out of MP4 is that screen, not the sheet. In MP4
+it opens over MP4's own screens, its menu too; its song there is Now Playing,
+never a second MP4, POWER is MP4's, and a recording of the game under them,
+once Record Screen has its tile, closes MP4 and begins as the game goes on. The
+screens where SELECT waits are 11.4's table. MP4 is one press further than
+when SELECT was its own key, and the cursor begins on it for that.
+
+**The sheet.** The **ground**, the screen's width, down to **quick-peek**
+above the screen's foot, where the screen under it shows through the scrim
+(the menu's, no blur); its foot's corners in **radius.panel** with the 3-unit
+**edge**, and a handle (**quick-handle-w** x **quick-handle-h**) in the
+middle of the foot. It comes down in **curtain** (200 ms, out) and goes up in
+**exit**; both can be cut short by the next press. No foot of keys.
+
+**The top line** (**quick-top-h**). The clock as the top bar has it, then the
+date in full ("Thursday, December 24"; `quick.date`, the days and months in
+the ten languages), and at the right the top bar's own marks and its battery
+as *Both*, whatever the home's setting is. The top line is the top bar
+itself (11.12): its icons are the ones every screen shows, and they are not
+redrawn as sprites. The sheet's pixel art is in its tiles.
+
+**The tiles**, on **raised** in **radius.card**, a gap of **quick-gap**,
+the sheet's sides **quick-margin**:
+
+| Form | Size | What is in it |
+|---|---|---|
+| The song | a wide tile | MP4's small tape in the style of Now Playing's Cassette, its reels turning at the song's time; the title (game-title) and the artist (meta, **text-soft**); a rail of the played share; at its right **Y**, then the mark of what Y does (play or pause). **A** opens MP4, **Y** plays and pauses from every tile. With no song: "MP4" alone. Over a paused game too; not over a port, and not on a card with nothing to play. |
+| A wide tile | **quick-wide-w** at least | the drawing, the name (on two lines where one is too short), the state's line under it (meta, **text-soft**; a failure in **warning**; a switch with no line of its own says On or Off in MENU's words), and a switch's small switch at the top right |
+| A level | the page's width x **quick-pill-h** | Brightness and Volume as the keys' pill (11.6): the mark, one segment a step, no word and no number. Left and Right change the level at once; a held direction repeats and plays *edge* once at the end. Right is the level's own key past the top too: held a second there, or pressed three times, it opens the boost (11.6), where the key would. In its tile the steps draw in to make the room the pill grows for: the charging cell comes out of the tile's end first, then the boost's cells at the same heights and times, with the mark in **text-dim** before them; a press under the top gives the steps their room back in **exit**. The cells keep **warning**; under the cursor each stands in a frame of **on-accent**, thin (28%) while it is empty, so it reads on every accent. There is no flash of the rim and no push of the end: a press on a full boost plays *edge*. With the boost closed, and on a handheld or a screen with none, the tile is the level alone. |
+| A small tile | **quick-tile-w** at least x **quick-tile-h** | the mark at the top left; at the top right a switch's small switch, Rumble's meter (a step a level, **quick-meter-w** x **quick-meter-h**), or a value's word (meta, **text-soft**); the name at the foot |
+
+**The drawing says what a tile is, and its color that it is on.** Every tile
+has a full-color drawing of `design/pixel/color` (src/quickart.h) with no
+square round it: 20 cells of 4 units in a box of **quick-art**, its middle
+**quick-art-mid** past the tile's padding. A cell is whole pixels of the
+panel: 4 on a 1024 x 768 one, 3 on 720 pixels, and 2 on a 640 x 480 one, where
+3 would leave the box. **Gray is off**: the same drawing in grays, computed
+(light = 0.3 r + 0.59 g + 0.11 b, then 86 + 0.58 of it, the blue at 0.97), for a
+switch that is not on and for Rumble with no level. A switch says it a second
+time with its small switch, a slide switch of 15 x 9 cells of the drawings'
+size: the key at the right of its slot for on and at the left for off, so it
+reads without its color. The key stands a cell above and below the slot, and the
+tile shows there. It has its final colors in four drawings (`switch-*`), and a
+press changes it at once. Rumble says it with its meter. What has no off
+(Appearance, Auto Off, File Transfer, Share Screen, USB Cable, Lock Screen, Power Off) keeps
+its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
+turn cream and its outline stays.
+
+**A drawing has the steps of its level.** Wi-Fi has four: the dot alone while it
+is on and on no network, then one, two and three arcs, the arcs out of reach in
+gray. A level's mark is 16 cells of 3 units: the sun has six steps and the
+speaker eight, the first only at 0 and the last only at the top, the others in
+equal parts between them; the speaker is crossed out while the side switch
+mutes, and both have a drawing of their own past the top. The speaker's waves are
+in **accent-ink**, under the cursor in cream as every lime part. The keys' pill over
+a game (11.6) keeps its one-color marks, and so do the song's play and pause.
+*(My picks, 2026-12-26: the large drawings with no tile round them, gray for
+off, and the finer steps.)*
+
+A switch at work (Wi-Fi turning on) steps its mark every 400 ms; a
+press on it plays *deny* and the cursor stays free.
+
+**The cursor** is the tile filled with the **accent**, its words in
+**on-accent**; a switch under it has its own drawing. It glides in **quick**, seen in the tiles
+it crosses and never on the ground between them; a press dips the tile in
+**press**. The d-pad moves by place (a row's neighbor, the nearest tile above
+and below); at a page's side it goes on to the next page's nearest tile.
+
+**Night Mode** has three modes and its tile two. A tile that is turned off
+gives back what it was turned off from: By Hours comes back as By Hours, in
+the day too, where the screen warms at the hour, and after a restart. By Hours
+outside its hours is not warm, so a press there warms the screen now, On, and
+the next one is By Hours again. A mode chosen in MENU between two presses is
+the setting, and the tile has nothing to give back.
+
+**Pages.** The tiles are in pages, never a list that scrolls. The dots are at
+the foot (**quick-dot**, the page shown **quick-dot-now** wide in
+**accent-ink**, the others **track**), with **L1** and **R1** as glyphs at
+their two ends: the keys are on the thing they move. A turn slides both
+pages in **move**. With one page there are no dots.
+
+**No page has a hole** (src/quick_layout.c), and this wins over a tile's
+size: a row with fewer tiles than its columns shares the page's width; the
+tiles are **quick-tile-tall** only where every page has room for it; and
+Appearance and Auto Off come onto a page only to fill its last row. The same
+rule on all four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
+912).
+
+**No word is cut** (the same file). A small tile has its name on one line
+and a value's word beside its mark. A tile whose name or whose longest word
+does not fit so (Auto Off in Portuguese, Never in Vietnamese) takes a wide
+place at its page's end: the name beside the mark, on two lines where one
+is too short, the state's word under it. A place is made for the longest
+word the tile's state can say, so a tile does not move when its state
+changes. A network's or a headset's name is no word: it is cut to its room,
+as a game's name is. No text is under **meta**.
+
+**What has a tile.** Only what works now on this handheld: no tile for a part
+that is not there (no Wi-Fi tile until the adapter is in, no Rumble without
+a motor, no LED Lights where they cannot all go dark), and SSH only once
+Developer Mode is unlocked. **SSH** is one switch for both of the Developer
+page's: On while either is on, and Off turns both off. On turns both on, but
+not SSH over USB while something is in a port it would take the power from
+(the R36S's Wi-Fi adapter). **Over a port** SELECT in its menu opens the sheet
+as in a game's: Lock Screen is the port's own lock, with the menu back once it
+is opened, Power Off ends the port as POWER in the menu does, and the song is
+there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
+SSH have no tile there. Over a paused game Wi-Fi and File
+Transfer have none, and Bluetooth only where its tile can switch it there
+(`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
+
+**Share Screen** stands after File Transfer: both are for another screen. Its
+line is its row's in MENU (Off, On, Needs Wi-Fi, "2 watching", a TV's name,
+which is private). **A** opens the row's own page over the sheet at rest, at
+home and over a paused game, to start a share or to stop the one that runs; X
+is no Quit there, and B is the sheet again. Over a port the tile is there only
+while a share that went into it runs, as the in-game menu's row is.
+
+**USB Cable** stands beside the song, and Wi-Fi after it, while a computer is
+on the cable; File Transfer has no tile then, unless it runs over Wi-Fi, which
+keeps its tile and leaves the cable without one. The line says what the cable
+does now: **Charge Only**, **Web Portal**, **Developer (SSH)**. **A** opens
+the cable's list over the sheet at rest (src/usbcable_screen.c), a list panel
+as What did you plug in? is (11.36): Charge Only, Web Portal, Flash Drive where
+the image has it, and Developer (SSH) on a development image, whose Developer
+Mode takes Charge Only off the list. The row that is on says "now" under its
+name in place of its own line; with Developer Mode's SSH on the cable, Charge
+Only says what to type there. The cursor starts on Web Portal. B, MENU or the
+cable coming out choose nothing. While files move, a choice that would end
+them asks first (11.14), and Flash Drive asks before it ends SSH. Which of the
+two tiles there is, is settled as the sheet opens: a cable put in or pulled out
+under an open sheet changes what a tile says (Unplugged), and no tile moves
+until the next opening. Not on a port that is a host by default (the R36S's),
+which sees a computer only while File Transfer holds it, unless SSH over USB
+keeps the port. Host shots: `--usb-cable 0` to `2`, and `ssh` after it;
+`make check-usbcable` holds the rules. *(My picks, 2026-12-26.)*
+
+**Questions.** Power Off asks as POWER's own power-off does, the cursor on
+Cancel, over the sheet at rest; Wi-Fi off asks only while File Transfer runs
+over it, an SSH session is open or somebody watches Share Screen (11.96): a
+share that nobody watches ends with no question. Lock Screen takes the sheet up first and then locks; a yes to
+Power Off is POWER's own way off, with no second one built.
+
+**A name is private.** A line that names a network, a headset or an address
+marks its frame (src/private.h), so a recording or a share of the whole
+screen shows its card and not the name.
+
+**Speed.** What stands still is made before the frame it is first in (the
+sheet's ground with its top line, each page, the tile under the cursor, the
+levels' steps) and a frame is copies of those, the cursor's fill, a busy
+mark's step and the dots; a frame comes only when the picture changed.
+Once SELECT is the sheet's door, the still home makes the first frame's
+pictures ahead.
+
+**Checks.** `check-quick`: every set of tiles on every screen shape, with
+short and long names and words (no hole, no cut name or word, no tile off
+its page, the cursor reaches every tile); then the launcher lays the real
+tiles out in each of the ten languages on every handheld
+(`--quick-fit`), and no name and no state's word is cut.
 
 ### 11.100 Save states of a port
 
@@ -18099,3 +18890,90 @@ Checks: `check-sdk` holds both: the keyboard's `check` asked at each Done,
 a text it refuses kept with its line in the warning's color inside the
 keys' width on a 4:3 and a 1:1 screen, gone at the next press, a longer
 line cut there; and the notice with one answer closed by A and by B.
+
+### 11.107 Tests and Fixes
+
+MENU > Help's last row (*2026-12-22*), on every image with a key to check a
+test with (`/etc/zyperos/update-keys/`), while the card's `Tests` folder has a
+test. With none, MENU has no such row. It has the signed tests in that folder, a
+row each: its name, and the number of its Board item (`#220`). *(My picks in the board tests lab, but for
+its place in MENU, which is Help's now.)*
+
+**The page.** A test that does not run here is a quiet row the cursor passes,
+its value the reason: Other handheld, Update ZyperOS, Older ZyperOS, Ended or
+Damaged. Under the rows "Nothing runs until you start it.", and with no test
+"Copy a test into the card's Tests folder.". The tests are read and their
+signatures checked beside the launcher; until they are, the note is "Reading
+the card's tests.".
+
+**A test's page** has the test's name for its heading, what it does over the
+rows in **text-soft**, and three rows: **Start Test** (the most minutes it can
+take), **Read the Script** (its lines) and **What It Sends**. *The Script* is
+the whole script in the **meta** role, a line at a time with Up and Down, the
+more marks above and below it, and a byte that is no letter drawn as `?`, so
+nothing in it is hidden. *What It Sends* is read-only, with **B** Back: the
+handheld, the version, your answers, this test's log. Start Test
+says why where it cannot: the battery under 20% with no charger, a game open,
+an update downloading, the last test still ending. Where the file on the card
+is not the one listed any more, signed or not, Start Test and Read the Script
+say "The test has changed on the card. Open it again.", the page closes and
+the tests are read anew.
+
+**A running test** is one panel:
+
+| Moment | Panel |
+|---|---|
+| A step | "Step 3 of 5", its words centered in **text**, the progress bar (**accent-ink** on **track**) at the step; **B** Stop |
+| A question | its words as the heading, its answers centered, Not Sure always last; **A** Choose, **Y** Again (the step runs again), **B** Stop. Every answer is in sight: the panel is a close one (11.3), and seven fit. Words too long for a heading stand over the answers, under the step's heading, in **meta** past two lines or where the answers need the room; only then can they scroll |
+| Stop | a question with two answers (11.3), **Stop the Test**: "Everything goes back as it was.", **Go On** (the cursor on it) or Stop. The test goes on behind it |
+| The undo | **Putting It Back**, "This takes a few seconds.", no keys |
+
+MENU is B here: it asks to stop, and never leaves a running test. POWER, and
+the battery at its end, stop the test with no question; Putting It Back
+stands until all is back, and then the handheld goes off. A test that cannot
+end holds the power-off no longer than its own bounds and 2 seconds
+(`BTEST_END_S`, 35 seconds in all), and the log says so.
+
+**Nothing else starts while a test runs**: no screensaver, no Auto Off, no
+question about a cable or an update, no MP4, no game asked for from a
+computer; Downloads, Sync, Immich's backup and Private Network wait. The lights are the test's: the launcher
+says nothing to them until it ends, and then what they last missed.
+
+**Your Answers** has a row for each question the script asks, `Not run` for
+one it did not reach, and over them in **meta** "Report a Bug sends them with
+your logs.", or that the test took too long or had a problem, or, where it
+could not put back all it changed, "Restart the handheld to put all back as it
+was.". More than fit
+have the cursor, and the keys stay under them. **A** Keep writes them to
+`board-tests.log` beside the logs, then says "Kept on the card."; "Not kept.
+The card did not take it." has **A** Try Again. **B** Don't Keep drops them ("Clearing them from the card").
+
+**Answers nobody decided about** stay on the card until they are kept or not:
+a test a restart or POWER cut short, one whose program was killed, and one that
+was done as the handheld went off. They are asked about once, as soon as it can be:
+at the next start, on the shelf, after Test This Build's own first question; at
+Start Test, before another test runs; at once where the program was killed;
+and after a launcher that crashed, once the test it left behind has put
+everything back.
+
+- **The Test Stopped Early**: "The test stopped at step 4. All is back as it
+  was. Keep the answers?". Where the test could not put everything back (its
+  program killed, or its undo failed) and the handheld has not restarted since,
+  the middle sentence is "Restart the handheld to put all back as it was.".
+- **Your Answers**, for one that was done: "The test is done. Keep the
+  answers?".
+
+**Don't Keep** is at the left and B's, and gives them up; **Keep** has the
+cursor. MENU and POWER decide nothing, so the next start asks again.
+
+**Motion and sound.** The panels swap as MENU's pages do. **accept** on an
+answer, **deny** on a key with nothing to do or an answer already given,
+**reward** once the answers are kept.
+
+**Checks.** `check-board-test`: the helper, what the launcher reads of it and
+says to it, and the questions a script names. `check-menus`: the row.
+`check-board-test-walk`: all of it in the real launcher.
+`check-confirm`: the three questions. `check-sidelights`: the lights held.
+`check-taskhold`: Auto Off held. The i18n shots `boardtest-*`,
+`ask-boardtest-stop`, `ask-boardtest-early` and `ask-boardtest-done`. Host shots: `--boardtest
+STATE` (src/main.c lists them).

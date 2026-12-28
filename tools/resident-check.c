@@ -76,6 +76,7 @@ bool device_power_pressed(void)
 /* POWER's hold (src/powerhold.h): none under way, and no click with music */
 int plat_power_hold(void) { return -1; }
 bool plat_power_clicked(void) { return false; }
+bool plat_display_changed(void) { return false; }
 bool plat_power_by_music(void) { return false; }
 int  plat_brightness_get(void) { return -1; }
 void plat_brightness_set(int level) { (void)level; }
@@ -196,7 +197,7 @@ static const char *const ANSWERS[] = {
 	"PREVIEW\tpath=/tmp/resident-check.png\nREFUSED\tpath=/tmp/Game One.auto.state\nSHOWN\n"
 	"PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2\n",
 	/* SETPLAYER2 on=1 again: the game ended first */
-	"EXIT\treason=user\n",
+	"EXIT\treason=user\tstate=none\n",
 	/* the third: nothing at all */
 	"",
 	/* SETSTICK from the Controls tab: its answer; then RESUME, and R2 turns
@@ -258,16 +259,19 @@ static const char *const GAME_ANSWERS[] = {
 	"HOTKEY\tkey=shot\nSHOT\tpath=/tmp/Screenshots/SNES/Game 2026-11-20 21.40.05.png\n"
 	"HOTKEY\tkey=shot\nPAUSED\n",
 	/* the game's own save, which the card did not take: in play, a state's
-	 * failure after it, and as a game ends; then MENU. RUNNING first, as a
+	 * failure after it, and as a game ends, with the state it leaves; then MENU. RUNNING first, as a
 	 * game says it: an ERROR before it is a game that did not start */
 	"RUNNING\n"
 	"ERROR\tcode=srm_failed\tended=0\tmsg=/tmp/Saves/GB/Game One.srm\n"
 	"ERROR\tcode=save_failed\tmsg=/tmp/Game One.2.state\n"
-	"ERROR\tcode=srm_failed\tended=1\tmsg=/tmp/Saves/GB/Game One.srm\nPAUSED\n",
+	"ERROR\tcode=srm_failed\tended=1\tmsg=/tmp/Saves/GB/Game One.srm\n"
+	"ERROR\tcode=state_failed\tmsg=/tmp/Game One.auto.state\nPAUSED\n",
 	/* each pause Diatom says what it is for (PAUSE_FOR below), one a RESUME */
 	"PAUSED\tfor=quit\n", "PAUSED\tfor=reset\n", "PAUSED\tfor=lock\n", "PAUSED\tfor=link\n",
 	"PAUSED\tfor=linklost\n", "PAUSED\tfor=abcdefghijklmno\trumble=1\n",
 	"PAUSED\tfor=abcdefghijklmnop\n",
+	/* the launcher's own PAUSE, for the lid: a RESUME, then nothing until it */
+	"",
 };
 /* What each of those pauses is for, as plat_resident_paused_for gives it:
  * every reason diatom/src/main.c sets in g_pause_for (16 bytes), the longest
@@ -275,6 +279,13 @@ static const char *const GAME_ANSWERS[] = {
 static const char *const PAUSE_FOR[] = {
 	"quit", "reset", "lock", "link", "linklost", "abcdefghijklmno", "",
 };
+
+/* The lid, shut from the game's first tick on (src/lidrun.c asks likewise) */
+static int g_lid_asked;
+static void lid_shuts(void)
+{
+	if (plat_resident_pause_for("lid")) g_lid_asked++;
+}
 
 static void fake_game(int listener)
 {
@@ -293,6 +304,20 @@ static void fake_game(int listener)
 		while ((nl = memchr(buf, '\n', used))) {
 			size_t len = (size_t)(nl - buf) + 1;
 
+			/* The lid's save flush, answered once the SRAM is written */
+			if (!strncmp(buf, "FLUSH", 5)) {
+				if (write(c, "FLUSHED\n", 8) != 8) _exit(1);
+			}
+			/* ...its state, with a level said before the answer; and one
+			 * that cannot be written */
+			if (!strncmp(buf, "SAVE\t", 5)) {
+				const char *a = strstr(buf, "full.state") && strstr(buf, "full.state") < nl
+				    ? "ERROR\tcode=save_failed\tmsg=/tmp/full.state\n"
+				    : VOL_LEVEL(2) "SAVED\tpath=/tmp/lid.state\n";
+
+				if (write(c, a, strlen(a)) != (ssize_t)strlen(a)) _exit(1);
+			}
+			if (!strncmp(buf, "PAUSE\n", 6) && write(c, "PAUSED\n", 7) != 7) _exit(1);
 			if (!strncmp(buf, "RESUME", 6) && k < (int)(sizeof GAME_ANSWERS / sizeof GAME_ANSWERS[0])) {
 				const char *a = GAME_ANSWERS[k++];
 
@@ -890,6 +915,7 @@ int main(int argc, char **argv)
 	 * 500 ms of 1000 (2026-11-24). */
 	CHECK(plat_now_ms() - t0 < SYNC_MS / 2, "and it does not wait out its time for one");
 	CHECK(plat_resident_wait() == RES_EXIT, "the EXIT is left for the wait loop, which ends the game");
+	CHECK(plat_resident_left_none(), "and it says that the game left no state (state=none)");
 
 	printf("nothing at all:\n");
 	CHECK(plat_resident_line("SETPLAYER2\ton=0"), "the line goes");
@@ -957,6 +983,10 @@ int main(int argc, char **argv)
 		kept_vol_boost = 0;
 		n_game_boosts = 0;
 		boosts_at_take = -1;
+		CHECK(plat_resident_ready(), "the resident is there");
+		/* The lid's save flush: FLUSH sent, FLUSHED taken, and nothing of
+		 * the game's own lines disturbed */
+		CHECK(plat_resident_flush(500), "the lid's save flush is answered");
 		CHECK(plat_resident_line("RESUME"), "RESUME");
 		CHECK(plat_resident_wait() == RES_PAUSED, "the game plays, then MENU pauses it");
 		CHECK(boosts_were(first, 6),
@@ -987,8 +1017,8 @@ int main(int argc, char **argv)
 	plat_resident_on_quick(heard_quick);
 	CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED, "the game goes on, then MENU pauses it");
 	CHECK(!strcmp(quick_heard, "srm:/tmp/Saves/GB/Game One.srm state:/tmp/Game One.2.state "
-	                           "lost:/tmp/Saves/GB/Game One.srm"),
-	      "heard as it is in play and as the game ends, and apart from a state's");
+	                           "lost:/tmp/Saves/GB/Game One.srm lost:/tmp/Game One.auto.state"),
+	      "heard as it is in play and as the game ends, apart from a slot's, and the state it leaves");
 	if (!quick_heard[0]) printf("         heard nothing\n");
 	plat_resident_on_quick(NULL);
 	/* What a pause is for decides what the launcher opens over it
@@ -1005,6 +1035,20 @@ int main(int argc, char **argv)
 		if (strcmp(plat_resident_paused_for(), PAUSE_FOR[i]))
 			printf("         read: \"%s\"\n", plat_resident_paused_for());
 	}
+	/* The lid shut over the game: the launcher's own PAUSE, whose PAUSED names
+	 * no reason; the save and the state, each answered, the level said on the
+	 * way kept for the next wait; and a state that could not be written said */
+	plat_resident_on_tick(lid_shuts);
+	g_lid_asked = 0;
+	CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED &&
+	      !strcmp(plat_resident_paused_for(), "lid"), "the lid's pause is read as the lid's");
+	CHECK(g_lid_asked == 1, "  ...asked once, not at every tick");
+	n_game_boosts = 0;
+	CHECK(plat_resident_save("/tmp/lid.state", 2000), "the paused game's state is written, a level said before it");
+	CHECK(!plat_resident_save("/tmp/full.state", 2000), "a state that cannot be written is no success");
+	CHECK(plat_resident_flush(2000), "and the save after both is still answered");
+	CHECK(!plat_resident_save("", 2000), "no path: nothing asked");
+	plat_resident_on_tick(NULL);
 	kill(pid, SIGTERM);
 	waitpid(pid, NULL, 0);
 	unlink(path);
@@ -1140,8 +1184,12 @@ int main(int argc, char **argv)
 		refusing_ready = "READY\tproto=14\tstate=idle\tshown=1\n";
 		refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0);
 		CHECK(!plat_resident_shown(), "one that says shown=1: RUNNING alone is not its first frame");
+		CHECK(!plat_resident_begins(), "and one that does not say begins=1 is not asked to begin a recording");
 		refused_by("RUNNING\nSHOWN\nEXIT\treason=user\n", &e, &got, 0);
 		CHECK(plat_resident_shown(), "  ...its SHOWN is");
+		refusing_ready = "READY\tproto=14\tstate=idle\tshown=1\tbegins=1\n";
+		refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0);
+		CHECK(plat_resident_begins(), "one that says begins=1 is");
 		refusing_ready = "READY\tproto=14\tstate=idle\n";
 	}
 

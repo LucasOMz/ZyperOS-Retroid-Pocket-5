@@ -137,10 +137,16 @@ void wifi_list(wifi_ui *w, const wifi_net *nets, int n)
  * to nine seconds, because a scan settles slowly on purpose. The saved networks
  * need no scan at all - the supplicant is holding them - so they go up
  * immediately and the scan fills in around them. */
+/* The scans asked for by any Wi-Fi page: there is one at a time (wifi.h), and
+ * a page over another page takes it */
+static unsigned g_scan_no;
+
 void wifi_begin_scan(wifi_ui *w)
 {
 	wifi_net saved[WIFI_MAX_NETS];
 
+	w->scan_no = ++g_scan_no;
+	w->scan_due = false;
 	w->scanned = false;
 	w->dual = wifi_dual_band();
 	if (!w->dual) w->band = WIFI_AUTO;
@@ -149,15 +155,47 @@ void wifi_begin_scan(wifi_ui *w)
 	w->scanning = wifi_scan_start();
 }
 
+void wifi_follow(wifi_ui *w, bool on, bool answers)
+{
+	if (on != w->turn_on) {
+		w->turn_on = on;
+		/* The page's own switch has said so already */
+		if (on && !w->on) {
+			w->on = w->scanning = w->scan_due = true;
+			w->n = 0;
+		} else if (!on && w->on) {
+			wifi_scan_cancel();
+			w->on = w->scanning = w->scan_due = false;
+			w->band = WIFI_AUTO;
+			w->n = 0;
+		}
+	}
+	if (w->on && w->scan_due && answers) wifi_begin_scan(w);
+}
+
 /* The live screen advances the radio. Row building itself only reads
  * the supplied state, including a scan that is still in progress. */
 int wifi_frame(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	wifi_ui *w = ctx;
 
-	/* A failed scan leaves the saved list intact. */
-	int scan = w->scanning ? wifi_scan_poll() : 0;
-	if (scan < 0) w->scanning = false;
+	/* A few times a second, as it reads two small files */
+	const unsigned now = wifi_now_ms();
+	if (!w->turn_at) {
+		w->turn_on = wifi_to_be_on();
+		w->turn_at = now ? now : 1;
+	} else if (now - w->turn_at >= 200) {
+		w->turn_at = now ? now : 1;
+		wifi_follow(w, wifi_to_be_on(), w->scan_due && wifi_running());
+	}
+
+	/* A failed scan leaves the saved list intact. One that a second Wi-Fi
+	 * page took, opened over this one, is asked for again. */
+	int scan = w->scanning && !w->scan_due ? wifi_scan_poll() : 0;
+	if (scan < 0) {
+		w->scanning = false;
+		if (w->scan_no != g_scan_no) wifi_begin_scan(w);
+	}
 	if (scan == 1) {
 		wifi_net heard[WIFI_MAX_NETS];
 		int got = wifi_scan_take(heard, WIFI_MAX_NETS);

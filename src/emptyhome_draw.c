@@ -2,6 +2,7 @@
 /* The empty home drawn: see emptyhome.h. Its words are emptyhome.c's, which
  * needs no screen, so tools/emptyhome-check.c holds them on their own. */
 #include "emptyhome.h"
+#include "canvas.h"
 #include "design.h"
 #include "home.h"       /* page_font, page_hint: the home's own type and keys */
 #include "theme.h"
@@ -60,10 +61,11 @@ static void card(SDL_Renderer *r, const eh_state *s, eh_way w, int x)
 }
 
 /* The home's keys, which work whatever the empty home says */
-static void foot(SDL_Renderer *r, const eh_state *s)
+static void foot(SDL_Renderer *r)
 {
 	page_hint(r, "MENU", T(S_EMPTYHOME_SETTINGS), 64, canvas_foot_y(), false, false);
-	if (s->music) page_hint(r, "SELECT", "MP4", 784, canvas_foot_y(), false, false);
+	page_hint(r, "SELECT", T(S_QUICK_NAME), canvas_w - 64 - page_hint_width("SELECT", T(S_QUICK_NAME), false), canvas_foot_y(),
+	          false, false);
 }
 
 /* Waiting for the second card: Zyper, what is done with it, the bar once the
@@ -133,11 +135,11 @@ void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn z
 
 	if (eh_waits(s, &line, &sub)) {
 		waiting(r, line, sub, w, zyper);
-		foot(r, s);
+		foot(r);
 		return;
 	}
 	ways_draw(r, s, T(S_EMPTYHOME_NO_GAMES_YET), T(S_EMPTYHOME_ADD_THEM), zyper);
-	foot(r, s);
+	foot(r);
 }
 
 /* The cheer's times, on DESIGN.md's tokens: in on **move**, the tutorial's

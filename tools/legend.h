@@ -23,7 +23,7 @@ static const char *const BUTTONS[] = {
 	/* Held a second, the way back to the home (tools/zyhome.c, 2026-11-09) */
 	"MENU+START",
 	/* One after the other: X in the in-game menu, its Quit (2026-11-08) */
-	"MENU, X",
+	"MENU, X", "MENU, SELECT",
 	/* The hotkeys in a game: SELECT held and a shoulder (2026-11-07) */
 	"SELECT+R1", "SELECT+L1", "SELECT+R2", "SELECT+L2",
 };

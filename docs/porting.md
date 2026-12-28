@@ -230,6 +230,12 @@ the GPU driver exists as 64-bit only, as on the TrimUI handhelds, the
 fragment is `zyperos/ports-lib32gl.config`: the same libraries, with `gl32/`
 in the place of Mesa.
 
+`HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
+A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
+to its top clock sooner and keeps it there longer (`port_clocks_hold`), and
+`cpu_back` writes both values back after it. Measure a port with it and without it before
+you turn it on: frames, heat and the battery's drain.
+
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
 partition table and numbers, and the helpers its payload carries. Start with
@@ -906,7 +912,8 @@ check-tour-chords`, `make check-capture-glyphs`, `make check-hotkeys`.
 A string must fit on every handheld it is drawn on. `tools/i18n-shots.py`
 shoots every screen in every language as each handheld in
 `config/handhelds`, and so do the other shot checks (`about-shot-check`,
-`confirm-fit-check`, `capture-glyphs-check`, `tour-chords-check`,
+`confirm-fit-check`, `quick-fit-check`, `capture-glyphs-check`,
+`tour-chords-check`,
 `saver-place-check`, `tour-shot-check`'s Leave a Game): they read the
 list through `tools/handhelds.py`, so a handheld is shot from the day it
 is listed. The boot screen's checks (`tools/bootslow-check.c`,
@@ -1109,6 +1116,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **USB Wi-Fi adapter turned off with the handheld.** Add the kernel's patch, where its Wi-Fi is a USB adapter.
 - **Flash Drive.** Add `usbdrive` in its image, with its board's facts where its port is a host by default (`USBDRIVE_FACTS`), and `HAS_USBDRIVE=1` in `sd/<id>/device.sh`. Check: `make check-usbdrive`, `make check-usbhold`. Say it in [the guide](guide.md#plugging-into-a-computer).
 - **A phone's internet over USB.** Add `CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its platform layer (`src/device/usbhost.c`). Check: `make check-usbrole`. Say it in [the guide](guide.md#plugging-something-in).
+- **An iPhone's internet over USB.** Add what an Android phone's needs, `BR2_PACKAGE_USBMUXD` in its defconfig and `CONFIG_USB_IPHETH` in its kernel. Check: `make check-phonelink`. Say it in [the guide](guide.md#plugging-something-in).
 - **USB pads and keyboards.** Add `CONFIG_USB_HID` in its kernel, a port that powers one, and `usb_port.pads` in its profile. Check: `make check-outpad`, `make check-ownkeys`. Say it in [the guide](guide.md#a-usb-pad-or-keyboard).
 - **Sound on a USB-C DAC.** Add `CONFIG_SND_USB_AUDIO` in its kernel, a port that powers one, and `plat_usb_audio_present` in its platform layer. Check: `make check-audioout`.
 - **File Transfer over the cable.** Add its board's `etc/init.d/S*usbgadget`; `plat_cable_link` in its platform layer. Check: `make check-cableway`. Say it in [the guide](guide.md#file-transfer).
@@ -1118,6 +1126,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Battery on the lights (L2+R2).** Add `chords.battery_chord` (and `lr2_taps`). Check: `make check-inmodel`.
 - **Stick calibration.** Add the profile's `stick_gains`; a sticks reader, `src/device/<name>_sticks.c`, named by its build's `sticks`. Check: `make check-stickcal`, `make check-platform-hooks`.
 - **Rumble.** Add the profile's `rumble`; `plat_rumble_buzz` in its platform layer and `diatom_port_rumble` in its Diatom port. Check: `make check-rumble`, `make check-devices`. Say it in [the guide](guide.md#rumble).
+- **Quick Settings (SELECT).** Add the profile's `tile_switches`, each once its tile's switch was seen on one. Check: `make check-quick`, `make check-quick-fit`, `make check-select-walk`. Say it in [the guide](guide.md#quick-settings).
 - **MENU on a handheld with no MENU key.** Add nothing: it comes with the launcher. Check: `make check-menubutton`.
 - **FN Switch.** Add the profile's `fn_switch` and `fn_switch_job`; `plat_fn_switch` in its platform layer. Check: `make check-fnswitch`, `make check-fnswitch-walk`.
 - **Screen.** Add the profile's `screen`. Check: `make check-devices`, `make check-canvasfit`, `make check-shaderdemo`.
@@ -1126,11 +1135,12 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
 - **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
 - **Album.** Add nothing. Check: `make check-album`, `make check-album-walk`.
-- **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel. Check: `make check-zycap`, `make check-sysrec`.
+- **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer. Check: `make check-zycap`, `make check-sysrec`.
 - **Clock screensaver.** Add nothing. Check: `make check-saver`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Russian language.** Add nothing: it comes with the launcher. Check: `make check-strings`, `make check-i18n-shots`.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
+- **Shows and films in MP4.** Add nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured. Check: `make check-video-pages`, `make check-vidwatch`.
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
 - **Volume boost.** Add `boost_vol_cells` where its speaker takes fewer cells than the rest. Check: `make check-boost`. Say it in [the guide](guide.md#past-the-top-the-boost).
@@ -1149,7 +1159,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Temperature.** Add the profile's `thermal_zones`, by its device tree's names. Check: `make check-devices`.
 - **Slow Down At.** Add the profile's `throttle`, by its device tree's cooling maps (an RK3326's is `DEV_THROTTLE_PX30`, a TrimUI A133P's `DEV_THROTTLE_A133P`). Check: `make check-devices`, `make check-throttle-trees`.
 - **Zyper's bubble after a restart opens Report a Bug.** Add nothing: it comes with the launcher. Check: `make check-restart-key`.
-- **Closing the lid.** Add its lid's switch, where it has a lid, once the shared hook is there (Known gaps).
+- **Closing the lid.** Add its lid's switch where it has a lid (`plat_lid_event`, `plat_lid_suspend`), and `lid` and `lid_off_s` in its profile. Check: `make check-lid check-lidrun`.
 - **A card without its closed files says what to do.** Add the picture at its panel's size (`design/tools/genclosed.py`). Check: `make check-closedpic`, `make check-brick-closed`.
 - **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.
@@ -1171,6 +1181,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **A screenshot as a game's cover.** Add nothing. Check: `make check-media`.
 - **Screen recording.** Add `rec_systems`, each system in it measured on one.
 - **System Update.** Add `DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`. Check: `make check-sysupdate`, `make check-update`. Say it in [the guide](guide.md#system-update).
+- **Board Tests.** Add `DEV_HELPER_TESTS` in its build. Check: `make check-board-test`, `make check-board-test-walk`.
 - **GPIO page.** Add `src/device/<id>_gpio.h`, read from its device tree line by line; the profile's `gpio` and `n_gpio`. Check: `make check-devtools`, `make check-devtools-shots`.
 - **The USB port's 5 V.** Add the profile's `usb_5v`, its tree's `regulator-name`. Check: `make check-devtools`.
 - **Chip.** Add `SOC` in its image's flavor.
@@ -1205,12 +1216,17 @@ yet. Each is said here so a port does not take it for a rule.
   the art switch in `src/tourdevice.c` (`slab_draw`, `land_draw`, the
   Pixel 2's) name each art. A handheld shaped like one of them takes that
   art with its own measures; a new shape adds an art there (step 5).
-- **No lid.** A clamshell's lid has no profile field and no hook yet, so
-  nothing in the launcher can ask whether it is closed. The RG35XX SP came in
-  without it: its device tree has the lid's switch, and nothing reads it. It
-  needs a design decision first (what a closed lid does to a game, to sleep
-  and to a download, DESIGN.md's sleep rules). Say so on the handheld's Board
-  item rather than reading the switch in the platform file.
+- **A lid is a profile field and two hooks.** `lid` in the profile says what a
+  close does: nothing (`DEV_LID_NONE`), the switch read and logged only
+  (`DEV_LID_WATCHED`, what a new clamshell starts with), or the sleep
+  (`DEV_LID_SLEEPS`), once a unit has been through the steps in
+  devices/rg35xxsp.md. The platform file gives `plat_lid_event` (the switch)
+  and `plat_lid_suspend` (one sleep, with an alarm and what woke it;
+  src/lid.h has the kernel's part). What a shut lid does is src/lid.h's and
+  src/lidrun.c's, the same on every clamshell. The switch's bounce belongs in
+  the device tree's `debounce-interval`; a node that probes late is looked for
+  again. Look at what stops with the processors and what does not: a chip's
+  watchdog that counts on through a sleep restarts the handheld in it.
 - **Some of plastron's packages still name a device:** `package/usbdrive`
   takes the Brick's facts with `-DUSBDRIVE_BRICK` (`devices-lint` counts
   those five conditions as known, so they only go down),

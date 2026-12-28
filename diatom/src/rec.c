@@ -1,6 +1,7 @@
 /* See rec.h. */
 #include "rec.h"
 
+#include "procclock.h"
 #include "recproto.h"
 
 #include <errno.h>
@@ -14,8 +15,6 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-
-extern char **environ;
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0           /* a Mac's sockets take an option (go) */
@@ -56,6 +55,7 @@ static struct {
 	char     bin[1024];
 	char     arg[3][32];
 	char     min_free[32];
+	char   **env;                /* the encoder's, taken where games start and end */
 	atomic_int over;             /* the encoder is through: 1 full, 2 an error, 3 the file's size */
 	atomic_bool done;            /* the thread's last word is in `res` */
 	bool own;                    /* the encoder said that it made its file */
@@ -148,7 +148,7 @@ static pid_t go(char *const argv[], int *fd)
 #endif
 	posix_spawn_file_actions_init(&fa);
 	posix_spawn_file_actions_adddup2(&fa, sv[1], RECP_FD);
-	r = posix_spawn(&pid, R.bin, &fa, NULL, argv, environ);
+	r = posix_spawn(&pid, R.bin, &fa, NULL, argv, R.env);
 	posix_spawn_file_actions_destroy(&fa);
 	close(sv[1]);
 	if (r != 0) {
@@ -254,7 +254,12 @@ bool rec_start(const rec_spec *s)
 	if ((e = getenv("DIATOM_REC_RING")) && atoi(e) > 0) R.cap = one * (size_t)atoi(e);
 	if (R.cap < big * 2) R.cap = big * 2;
 	R.cap += RING_SOUND;
-	if (!(R.ring = malloc(R.cap))) return false;
+	if (!(R.env = pc_environ())) return false;
+	if (!(R.ring = malloc(R.cap))) {
+		free(R.env);
+		R.env = NULL;
+		return false;
+	}
 	R.head = R.used = 0;
 	R.closing = false;
 	R.sound = R.seen = 0;
@@ -288,6 +293,8 @@ bool rec_start(const rec_spec *s)
 	if (pthread_create(&R.th, NULL, run, NULL) != 0) {
 		free(R.ring);
 		R.ring = NULL;
+		free(R.env);
+		R.env = NULL;
 		return false;
 	}
 	R.made = true;
@@ -410,6 +417,8 @@ static void taken(rec_result *out)
 	R.made = false;
 	free(R.ring);
 	R.ring = NULL;
+	free(R.env);
+	R.env = NULL;
 	*out = R.res;
 }
 

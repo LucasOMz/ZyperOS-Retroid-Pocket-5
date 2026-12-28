@@ -648,6 +648,33 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 	g_on_glass = true;
 }
 
+/* A buffer kept here and the host's exchanged, as a handheld's port does, so
+ * what the host does with a frame it gave away is the same in a check. The
+ * one given back is filled with 0xA5 under DIATOM_TEST_SWAP=1: read as a
+ * frame, it shows (test/frameswap.py); so is the one taken last once the
+ * presents stop, when a handheld's port may let it go. */
+static void  *g_swap_kept;
+static size_t g_swap_cap;
+static bool   g_swap_test;
+
+const void *diatom_port_present_swap(void **pixels, size_t *cap, int w, int h, size_t pitch,
+                                     diatom_pixfmt fmt, diatom_rect dst, diatom_filter filter)
+{
+	void *const took = *pixels;
+	const size_t took_cap = *cap;
+	const char *e = getenv("DIATOM_TEST_SWAP");
+
+	g_swap_test = e && *e == '1';
+
+	diatom_port_present(took, w, h, pitch, fmt, dst, filter);
+	*pixels = g_swap_kept;
+	*cap = g_swap_cap;
+	g_swap_kept = took;
+	g_swap_cap = took_cap;
+	if (g_swap_test && *pixels) memset(*pixels, 0xA5, *cap);
+	return took;
+}
+
 /* DIATOM_AUDIO_LOG=path, for a test: each write the game's sound makes, a
  * line "frames loudest" (the frames taken, the loudest sample of them), so a
  * check sees the game's own sound go on as it was, with nothing added to it
@@ -1189,7 +1216,13 @@ bool diatom_port_rec_refused(void) { return getenv("DIATOM_PILL_REFUSED") != NUL
  * so there is never a flip in flight to wait for. The definition exists
  * because the seam is part of the port interface, and a port that silently
  * lacked it would fail at link time on the day someone needed it. */
-void diatom_port_present_stop(diatom_park park) { (void)park; g_on_glass = false; }
+void diatom_port_present_stop(diatom_park park)
+{
+	(void)park;
+	g_on_glass = false;
+	/* The buffer taken last is no one's to read from here on (below) */
+	if (g_swap_test && g_swap_kept) memset(g_swap_kept, 0xA5, g_swap_cap);
+}
 bool diatom_port_on_glass(void) { return g_on_glass; }
 
 /* No analog stage on a desktop, so there is nothing to hold off. Kept as state

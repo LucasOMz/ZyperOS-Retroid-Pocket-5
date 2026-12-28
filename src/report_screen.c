@@ -178,6 +178,14 @@ static void logs_step(void)
 	}
 }
 
+/* The same under what SELECT opens: the pack made meanwhile goes at once,
+ * and its ticket is in the code when the player is back */
+static void logs_under(app *a)
+{
+	(void)a;
+	logs_step();
+}
+
 static void logs_end(void)
 {
 	reportsend_end();
@@ -352,6 +360,7 @@ static bool sends_screen(app *a)
 			uisound_play(DS_SOUND_BACK);
 			done = true;
 		}
+		page_select(a, &(select_page){ .step = logs_under });
 		levels_keys(&a->in, BOOST_HIDE);
 		logs_step();
 
@@ -396,7 +405,7 @@ static void code_screen(app *a, bool idea)
 			return;
 		}
 		if (menu_leaving(a)) done = true;
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, &(select_page){ .step = logs_under });
 		if (!done && !idea && a->in.pressed[IN_X]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (sends_screen(a)) return;

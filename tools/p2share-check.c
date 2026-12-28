@@ -250,6 +250,67 @@ static void slow_reader_costs_nothing(void)
 	free(g_slow.base);
 }
 
+/* The sound's ring: what Diatom writes is what p2d reads, as mono, in
+ * order, across the ring's end; a reader that is late skips to now and says
+ * so; and the writer never waits for one */
+static void sound_ring(void)
+{
+	void *b = fresh();
+	p2s_head *hd = b;
+	static int16_t in[2 * 40000], out[40000];
+	uint32_t at = 0, rate = 0;
+	bool lost = true;
+	size_t n;
+
+	hd->version = P2S_VERSION;
+	hd->magic = P2S_MAGIC;
+	CHECK(P2S_SIZE == P2S_SOUND_AT + P2S_SOUND * 2u && (P2S_SOUND & (P2S_SOUND - 1u)) == 0);
+	/* nothing written: nothing to read, no rate */
+	CHECK(p2s_sound_read(b, &at, out, 40000, &rate, &lost) == 0 && !lost);
+	/* stereo in, its two sides' mean out */
+	for (int i = 0; i < 1000; i++) { in[2 * i] = (int16_t)(i * 2); in[2 * i + 1] = (int16_t)(i * 4); }
+	p2s_sound_write(b, in, 1000, 48000);
+	n = p2s_sound_read(b, &at, out, 40000, &rate, &lost);
+	CHECK(n == 1000 && rate == 48000 && !lost && at == 1000);
+	CHECK(out[0] == 0 && out[1] == 3 && out[999] == 999 * 3);
+	CHECK(p2s_sound_read(b, &at, out, 40000, &rate, &lost) == 0);
+	/* a small buffer takes its part, and the rest the next time */
+	p2s_sound_write(b, in, 300, 48000);
+	CHECK(p2s_sound_read(b, &at, out, 100, &rate, &lost) == 100 && out[99] == 99 * 3 && at == 1100);
+	CHECK(p2s_sound_read(b, &at, out, 40000, &rate, &lost) == 200 && out[0] == 100 * 3 && at == 1300);
+	/* across the ring's end, many times round, in order */
+	for (int round = 0; round < 40; round++) {
+		for (int i = 0; i < 997; i++) in[2 * i] = in[2 * i + 1] = (int16_t)((round * 997 + i) & 0x7fff);
+		p2s_sound_write(b, in, 997, 48000);
+		n = p2s_sound_read(b, &at, out, 40000, &rate, &lost);
+		CHECK(n == 997 && !lost && out[0] == (int16_t)((round * 997) & 0x7fff) && out[996] == (int16_t)((round * 997 + 996) & 0x7fff));
+	}
+	/* a reader that stood still while the ring went round: it skips to a
+	 * little before now, says it lost its place, and goes on from there */
+	for (int i = 0; i < 30000; i++) in[2 * i] = in[2 * i + 1] = (int16_t)(i & 0x7fff);
+	p2s_sound_write(b, in, 30000, 48000);
+	n = p2s_sound_read(b, &at, out, 40000, &rate, &lost);
+	CHECK(lost && n == P2S_SOUND / 32u && at == hd->sound_at && out[n - 1] == (int16_t)(29999 & 0x7fff));
+	CHECK(p2s_sound_read(b, &at, out, 40000, &rate, &lost) == 0 && !lost);
+	/* the count goes round at 2^32 and nothing is lost by it */
+	hd->sound_at = 0xffffff00u;
+	at = 0xffffff00u;
+	for (int i = 0; i < 1000; i++) in[2 * i] = in[2 * i + 1] = (int16_t)i;
+	p2s_sound_write(b, in, 1000, 44100);
+	n = p2s_sound_read(b, &at, out, 40000, &rate, &lost);
+	CHECK(n == 1000 && !lost && rate == 44100 && out[0] == 0 && out[999] == 999 && at == 0xffffff00u + 1000u);
+	/* no rate, no frames, no data: nothing written */
+	p2s_sound_write(b, in, 10, 0);
+	p2s_sound_write(b, in, 0, 48000);
+	p2s_sound_write(b, NULL, 10, 48000);
+	CHECK(p2s_sound_read(b, &at, out, 40000, &rate, &lost) == 0);
+	/* a file that is not a game's any more gives nothing */
+	p2s_sound_write(b, in, 10, 48000);
+	hd->magic = 0;
+	CHECK(p2s_sound_read(b, &at, out, 40000, &rate, &lost) == 0);
+	free(b);
+}
+
 int main(void)
 {
 	write_then_read();
@@ -262,6 +323,7 @@ int main(void)
 	layout();
 	buttons_and_players();
 	slow_reader_costs_nothing();
+	sound_ring();
 	if (fails) return 1;
 	printf("p2share: ok\n");
 	return 0;

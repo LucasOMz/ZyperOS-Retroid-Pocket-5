@@ -13,6 +13,8 @@ window.ZYPEROS_STRINGS = {
   "play.state.ended_sub": "你可以关闭此页面了。",
   "play.pin_closed": "PIN 错误次数过多。请让主机停止玩家 2 后再开始，以获取新的代码。",
   "play.old_browser": "此应用版本过旧，无法显示游戏。请更新后再试，或用其他应用打开此页面。",
+  "play.sound": "声音",
+  "play.picture": "画面",
   "play.picture_off": "关闭画面",
   "play.dpad": "方向键",
   "play.keys.show": "键位",

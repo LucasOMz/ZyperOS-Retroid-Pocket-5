@@ -64,7 +64,7 @@ static bool read_log(const char *log, portwhy *w)
 	return true;
 }
 
-cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, char *name, int n)
+cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, long long room, char *name, int n)
 {
 	portwhy w = { 0 };
 	portwhy_cause cause;
@@ -87,7 +87,8 @@ cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, char
 	case PORTWHY_PORTMASTER:  return CQ_WHY_PORTMASTER;
 	case PORTWHY_MEMORY:      return CQ_WHY_MEMORY;
 	case PORTWHY_FILES:       return CQ_WHY_FILES;
-	case PORTWHY_CRASH:       return CQ_WHY_CRASH;
+	case PORTWHY_ROOM:        return room >= 0 && room <= PORT_ROOM ? CQ_WHY_ROOM : CQ_COUNT;
+	case PORTWHY_CRASH:       return room >= 0 && room <= PORT_ROOM_NONE ? CQ_WHY_ROOM : CQ_WHY_CRASH;
 	}
 	return CQ_COUNT;
 }

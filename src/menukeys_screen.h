@@ -56,6 +56,8 @@ void mk_overlay(SDL_Renderer *r);
  * screen (popup_say and notice_queue_art then). False with no display to show
  * it on. */
 bool mk_say(toastart_id art, toast_tone tone, const char *head, const char *body);
+/* That a setting was not kept, as the card is full */
+void mk_card_full(void);
 /* The newest toast, if its time is not over, drawn whole at the top of the
  * frame being made and let go of: for a page that stays on the panel when the
  * launcher is gone (a port's loading page, whose foot is taken). False for
@@ -68,6 +70,18 @@ bool mk_say_into(SDL_Renderer *r);
 void mk_note(toast_tone tone, const char *head, const char *body, const char *picture);
 /* The same for four seconds: one that nobody waits for */
 void mk_note_long(toast_tone tone, const char *head, const char *body, const char *picture);
+/* The one just said is of the paused game's: where it still stands as the game
+ * goes on (mk_note_resume, before RESUME), it is said over the game. A
+ * recording's end, which the player is waiting to hear of */
+void mk_note_follows(void);
+void mk_note_resume(void);
+/* The next frame that goes up, kept for Quick Settings, which comes down over
+ * it (src/sheetdoor.c): asked for; whether it was read; the picture (NULL: it
+ * could not be), the caller's, and whether it had a secret in it; or let go */
+void mk_frame_ask(void);
+bool mk_frame_there(void);
+SDL_Surface *mk_frame_take(bool *secret);
+void mk_frame_drop(void);
 /* The folder of the launcher's own shots and recordings on the card, made
  * where there is none */
 bool mk_shot_dir(char *to, size_t n);
@@ -145,8 +159,29 @@ bool mk_lock_port(app *a, SDL_Texture *frame);
  * over a game as Diatom paused for it (PAUSED, "power"). The next lock is
  * that one's, for the log */
 void mk_lock_by_power(void);
+/* ...or Quick Settings' over a port's menu */
+void mk_lock_by_tile(void);
+/* A tile of Quick Settings' locks a screen of the launcher's as MENU+L2 does,
+ * whatever keys the chord has. Asked once the sheet has gone: the lock is over
+ * the next frame drawn, blurred, and comes at the first poll after it; over
+ * MP4's picture, live, at the next poll. Over a paused
+ * game that goes on before a frame of the launcher's, it comes before the
+ * game does (mk_lock_take): the game never runs under a lock that was asked
+ * for. False with nothing done where it is locked, about to be, or in the
+ * tutorial. */
+bool mk_lock_now(void);
+/* A lock asked for and not up yet, taken by the caller, who locks here and
+ * now (mk_lock_game, mk_lock_port): what a paused game's way back and a
+ * program's ask first. False with none. */
+bool mk_lock_take(void);
+/* The lid shut with music playing (src/lidrun.c): the lock over whatever
+ * screen `st` is read for, which opens as the lid does; nothing under a lock
+ * already */
+void mk_lock_by_lid(in_state *st);
 /* How many times the lock has been opened again since the start */
 unsigned mk_unlocks(void);
+/* Locked now: the lock is over the screen that was up */
+bool mk_locked(void);
 /* While the tutorial runs: the lock's chord locks nothing, and is counted
  * for its lock lesson instead (mk_tour_locks), which locks a stand-in on its
  * stage (the Pixel 2 test of 1.1.1-test.3: the lesson locked the launcher).
@@ -154,6 +189,9 @@ unsigned mk_unlocks(void);
  * (mk_tour_shots): it is MENU pressed, which Settings asks for, and a chord
  * leaves no MENU press of its own (the Brick test of 1.1.1-rc.3). */
 void mk_tour(bool on);
+/* While its Record a Game is on: the screenshot's chord is the lesson's,
+ * counted and nothing taken. A recording that runs is still ended by it */
+void mk_tour_record(bool on);
 unsigned mk_tour_locks(void);
 unsigned mk_tour_shots(void);
 

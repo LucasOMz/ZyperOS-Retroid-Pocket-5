@@ -26,19 +26,41 @@ static inline const char *procstates_criu(void)
 	return p && p[0] ? p : "/usr/sbin/criu";
 }
 
-/* With CRIU at `criu` and /proc at `proc` */
-static inline bool procstates_at(const char *criu, const char *proc)
+/* The library that lets a saved game's clocks go on after a restart where the
+ * kernel cannot (diatom/src/procclock.h), or another one a test names */
+static inline const char *procstates_clock(void)
+{
+	const char *p = getenv("DIATOM_CLOCK");
+
+	return p && p[0] ? p : "/usr/lib/zyperos/oneclock.so";
+}
+
+/* The kernel with /proc at `proc` has time namespaces: CRIU keeps the clocks */
+static inline bool procstates_time_at(const char *proc)
+{
+	char ns[512];
+
+	snprintf(ns, sizeof ns, "%s/self/ns/time", proc);
+	return !access(ns, F_OK);
+}
+
+/* With CRIU at `criu`, /proc at `proc` and the clock library at `clock`,
+ * which only a kernel with no time namespaces needs: without either, a game
+ * loaded after a restart would stand still for as long as the handheld had
+ * been on, so it has no states */
+static inline bool procstates_at(const char *criu, const char *proc, const char *clock)
 {
 	char ns[512], timers[512];
 
 	snprintf(ns, sizeof ns, "%s/self/ns/pid", proc);
 	snprintf(timers, sizeof timers, "%s/self/timers", proc);
-	return !access(criu, X_OK) && !access(ns, F_OK) && !access(timers, F_OK);
+	return !access(criu, X_OK) && !access(ns, F_OK) && !access(timers, F_OK) &&
+	       (procstates_time_at(proc) || !access(clock, F_OK));
 }
 
 static inline bool procstates_here(void)
 {
-	return procstates_at(procstates_criu(), "/proc");
+	return procstates_at(procstates_criu(), "/proc", procstates_clock());
 }
 
 #endif

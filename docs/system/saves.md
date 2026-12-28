@@ -97,7 +97,7 @@ A game goes back to its resume point unless something says that the point is sta
 
 ### Systems with no save states
 
-Three systems have none: ScummVM, TIC-80 and J2ME. J2ME gets them on a handheld whose image carries CRIU, and no image does yet. A port and a standalone emulator have none either, since they do not run in Diatom.
+Two systems have none: ScummVM and TIC-80. J2ME has them on a handheld whose image carries CRIU, and all of them do. On the A133's Linux 4.9, which has no time namespaces, the game starts with a small library that keeps its clocks over a restart (`package/zyperos-oneclock`). A standalone emulator has none, since it does not run in Diatom. A port runs outside Diatom too, and has them where the image carries CRIU and an SDL2 that lets go of the display (`package/sdl2-states`: the RK3326 handhelds), and the port is on `sd/zyperos/portstates.txt`.
 
 ## Going back into a game after a power off
 

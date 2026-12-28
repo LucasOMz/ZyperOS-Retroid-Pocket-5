@@ -95,8 +95,9 @@ A handheld says what it has in its own file on the card, `device.sh`, with a swi
 | `HAS_ZYHOME` | **MENU** and **START** held, back to the home. |
 | `HAS_USBDRIVE` | The card as a USB drive on a computer. |
 | `HAS_OFF_PENDING` | The mark that lets a charger, plugged in during a power off, start the charging screen. |
+| `HAS_PORT_CLOCKS` | The CPU's clock goes to its top sooner, and stays there longer, while a port runs. |
 
-`sd/pixel2/device.sh` has all eight on. `sd/r36s/device.sh` has `HAS_PORT_TURN` off: its panel is not turned.
+`sd/pixel2/device.sh` has all nine on. `sd/r36s/device.sh` has `HAS_PORT_TURN` off: its panel is not turned.
 
 ## A power off
 

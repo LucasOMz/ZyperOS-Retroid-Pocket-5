@@ -102,4 +102,6 @@ const device_profile device_profile_r36ultrax = {
 	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (the
 	 * clone tree's) */
 	.usb_5v = "vcc_host",
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 };

@@ -228,10 +228,10 @@ mb_choice pk_menu_button_load(sqlite3 *db, const device_profile *p);
 void pk_db_set(sqlite3 *db, const char *key, int v);
 
 /* As the launcher starts: the saved levels, or for the backlight, the rung
- * of `ladder` (the handheld's, PK_BRIGHT_MAX + 1 of them, tools/pkdev.h)
+ * from `raw_for_level` (the handheld's, PK_BRIGHT_MAX + 1 of them, tools/pkdev.h)
  * nearest what the panel is at (the sysfs file at `backlight`, NULL for a
  * backlight with none), or the middle. */
-void pk_levels_load(sqlite3 *db, const char *backlight, const unsigned char *ladder, pk_levels *l);
+void pk_levels_load(sqlite3 *db, const char *backlight, int (*raw_for_level)(int), pk_levels *l);
 
 /* One step on the levels, saved when it moved the level; a volume never saved
  * starts from the middle. Writes the log line for it into `line`, as

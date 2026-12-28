@@ -143,6 +143,11 @@ int codef_value_index(const codef *o, const char *value);
 /* Step `cur` by `dir` (+1 / -1) round the values; returns the new index. */
 int codef_value_step(const codef *o, int cur, int dir);
 
+/* Whether `value` is buttons pressed together, joined by "+" ("l1+r1+l3",
+ * as PCSX ReARMed names its analog switch's), with `button` ("l3", "r3")
+ * one of them. False for any value with a word that is no button. */
+bool codef_combo_has(const char *value, const char *button);
+
 /* Database key "coreopt.<tag>.<option>" into `out`. */
 void codef_db_key(const char *tag, const char *option, char *out, size_t n);
 

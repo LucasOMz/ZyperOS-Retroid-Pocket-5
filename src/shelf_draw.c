@@ -3,6 +3,7 @@
 #include "hometoast.h"
 #include "startearly.h"
 #include "startword.h"
+#include "boardtest_screen.h"
 #include "ds/hover.h"
 #include "link_screen.h"
 #include "levels.h"
@@ -26,6 +27,7 @@
 #include "bgm.h"
 #include "biosfile.h"
 #include "boottheme.h"
+#include "bootwrite.h"
 #include "cheevos.h"
 #include "clock.h"
 #include "clock_screen.h"
@@ -64,6 +66,8 @@
 #include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
+#include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "usbport.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
@@ -243,23 +247,36 @@ static unsigned g_boot_theme_at;
  * it to the splash, so "Updating ZyperOS on this card" is in it on a card
  * whose boot.scr is older than zylang (src/boottheme.h). Written only when it
  * says something else, so a normal start reads a few bytes 10 s in and
- * writes nothing. */
-static void lang_file_keep(void)
+ * writes nothing. On bootwrite's thread, the look and the write: an open of
+ * a file to write it waits for the card as the write does (3 s beside a big
+ * copy, an R36S, 2026-12-28). */
+typedef struct { char path[512], want[32]; } small_file;
+
+static void small_file_write(const void *data, size_t n)
 {
-	char path[512], had[32] = "", want[32];
+	const small_file *s = data;
+	char had[32] = "";
 	FILE *f;
 
-	snprintf(path, sizeof path, "%s/%s", P_USERDATA, LANG_FILE);
-	snprintf(want, sizeof want, "%s\n", lang_code(i18n_lang()));
-	if ((f = fopen(path, "r"))) {
+	(void)n;
+	if ((f = fopen(s->path, "r"))) {
 		if (!fgets(had, sizeof had, f)) had[0] = '\0';
 		fclose(f);
 	}
-	if (!strcmp(had, want)) return;
-	if ((f = fopen(path, "w"))) {
-		fputs(want, f);
+	if (!strcmp(had, s->want)) return;
+	if ((f = fopen(s->path, "w"))) {
+		fputs(s->want, f);
 		fclose(f);
 	}
+}
+
+static void lang_file_keep(void)
+{
+	small_file s = { "", "" };
+
+	snprintf(s.path, sizeof s.path, "%s/%s", P_USERDATA, LANG_FILE);
+	snprintf(s.want, sizeof s.want, "%s\n", lang_code(i18n_lang()));
+	bootwrite_keep(BOOTWRITE_LANG, &s, sizeof s, small_file_write);
 }
 
 /* And the brightness on the card too, P_USERDATA/BOOT_BRIGHT_FILE: the
@@ -273,26 +290,41 @@ static void lang_file_keep(void)
 
 static void bright_file_keep(int bright)
 {
-	char path[512], had[32] = "", want[32];
-	FILE *f;
+	small_file s = { "", "" };
 
 	if (bright < 1) return;
-	snprintf(path, sizeof path, "%s/%s", P_USERDATA, BOOT_BRIGHT_FILE);
-	snprintf(want, sizeof want, "%d\n", bright);
-	if ((f = fopen(path, "r"))) {
-		if (!fgets(had, sizeof had, f)) had[0] = '\0';
-		fclose(f);
-	}
-	if (!strcmp(had, want)) return;
-	if ((f = fopen(path, "w"))) {
-		fputs(want, f);
-		fclose(f);
-	}
+	snprintf(s.path, sizeof s.path, "%s/%s", P_USERDATA, BOOT_BRIGHT_FILE);
+	snprintf(s.want, sizeof s.want, "%d\n", bright);
+	bootwrite_keep(BOOTWRITE_LIGHT, &s, sizeof s, small_file_write);
 }
 
 void boot_theme_changed(void)
 {
 	g_boot_theme_at = plat_now_ms() ? plat_now_ms() : 1;
+}
+
+/* On bootwrite's thread: the partition's file, then the card's note of it */
+static void boot_theme_write(const char *file, const char *line)
+{
+	int r = plat_boot_theme(file);
+	char note[512];
+	FILE *f;
+
+	if (r > 0) {
+		fprintf(stderr, "boot theme: %s, for the next start\n", line);
+		snprintf(note, sizeof note, "%s/boot-theme", P_USERDATA);
+		if ((f = fopen(note, "w"))) { fprintf(f, "%s\n", line); fclose(f); }
+	} else if (r < 0) {
+		fprintf(stderr, "boot theme: could not write %s on the boot partition\n", line);
+	}
+}
+
+static bool g_boot_theme_here;
+
+void boot_theme_begin(void)
+{
+	g_boot_theme_here = true;
+	bootwrite_begin();
 }
 
 static void tick_boot_theme(void)
@@ -303,8 +335,12 @@ static void tick_boot_theme(void)
 	char line[BOOTTHEME_MAX], file[BOOTTHEME_MAX], zone[64];
 	unsigned now = plat_now_ms();
 	const int bright = plat_brightness_raw(plat_brightness_get());
-	int r;
 
+	/* The launcher's alone: the menu over a port and an app's list of folders
+	 * end at once, and the launcher after them writes what they changed */
+	if (!g_boot_theme_here) return;
+	/* No settings: these are the shipped ones, and the card has the player's */
+	if (!db_dev() || !db_lib()) return;
 	/* A brightness changed (MENU, the chord, a game's) is a change of the
 	 * boot screen's words too, kept 2 s after the last one as the others are */
 	if (bright != bright_seen) {
@@ -357,17 +393,36 @@ static void tick_boot_theme(void)
 				return;
 			}
 		}
-		r = plat_boot_theme(file);
-		if (r > 0) {
-			fprintf(stderr, "boot theme: %s, for the next start\n", line);
-			if ((f = fopen(note, "w"))) { fprintf(f, "%s\n", line); fclose(f); }
-		} else if (r < 0) {
-			fprintf(stderr, "boot theme: could not write %s on the boot partition\n", line);
-		}
 	}
+	/* On a thread of its own: this one draws, and the card can take a minute
+	 * (src/bootwrite.h) */
+	bootwrite_put(file, line, boot_theme_write);
 	/* Once either way: a boot partition that will not take it is not asked
 	 * again every frame */
 	snprintf(said, sizeof said, "%s", line);
+}
+
+void boot_theme_last(void)
+{
+	boot_theme_begin();
+	tick_boot_theme();
+	bootwrite_wait();
+}
+
+void tick_behind(app *a)
+{
+	xs_tick_behind(a);
+	page_under_tick(a);
+	/* Sync's engine (src/syncd.h), on every screen out of a game: started,
+	 * stopped as the battery, the heat and the network say, its events for
+	 * the top bar; another handheld's ask opens on the shelf's own pass */
+	sync_tick(a, g_ctl_shelf_pass);
+	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
+	/* Immich's (src/immichd.h): nothing until the player connects one */
+	immich_tick(a, g_ctl_shelf_pass);
+	/* Share Games' (src/share_screen.h): it listens while the home shows,
+	 * and another handheld's offer opens on the shelf's own pass */
+	share_tick(a, g_ctl_shelf_pass);
 }
 
 /* Date & Time's Auto, with its screen: true when it set a new zone */
@@ -386,7 +441,7 @@ bool tick_theme(app *a)
 		for (b = 0; b < IN_COUNT && !held; b++) held = a->in.down[b];
 		if (!held) dlq_tick();
 	}
-	xs_tick_behind(a);
+	tick_behind(a);
 	dev_ssh_tick();
 	/* NES Player 2's, in the screens over a paused game (its page, the
 	 * in-game menu): on with the game, nothing on the shelf */
@@ -396,16 +451,6 @@ bool tick_theme(app *a)
 	/* The Link Cable's, the same way: its beat goes on while the game is
 	 * paused, so a menu open is never a lost link */
 	link_tick(plat_now_ms());
-	/* Sync's engine (src/syncd.h), on every screen out of a game: started,
-	 * stopped as the battery, the heat and the network say, its events for
-	 * the top bar; another handheld's ask opens on the shelf's own pass */
-	sync_tick(a, g_ctl_shelf_pass);
-	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
-	/* Immich's (src/immichd.h): nothing until the player connects one */
-	immich_tick(a, g_ctl_shelf_pass);
-	/* Share Games' (src/share_screen.h): it listens while the home shows,
-	 * and another handheld's offer opens on the shelf's own pass */
-	share_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	/* A device's own work that can wait, started once (src/latework.h) */
 	late_work_tick();
@@ -418,7 +463,9 @@ bool tick_theme(app *a)
 	 * them writes the shown one down */
 	if (ds_hover_showing()) return false;
 	tick_boot_theme();
-	tick_update_daily(false);
+	/* No look for an update, and no download gone on with, while a Board
+	 * Test runs: its script has the handheld to itself */
+	if (!boardtest_on()) tick_update_daily(false);
 	/* Night Mode's hour: the table, not the theme, so nothing to redraw */
 	plat_night_tick();
 	turned = theme_tick();
@@ -515,7 +562,6 @@ static void home_words_of(app *a, int at, home_words *o)
  * being read, and drawn again from the library when that says another thing
  * (soft_home). NULL: from the library, as ever. */
 static const home_words *g_saved_words;
-static bool g_saved_mp4;
 static char *g_saved_text;             /* the file as read or written last */
 
 /* False when a home cannot be kept so: none, or a name with a tab in it */
@@ -525,8 +571,8 @@ static char *home_text(app *a)
 	char *t = a->sys.count > 0 && !no_games(a) ? malloc(cap) : NULL;
 
 	if (!t) return NULL;
-	n = (size_t)snprintf(t, cap, "ZyperOS home 1\t%s\t%d\t%d\t%d\n", ZYPEROS_VERSION, (int)i18n_lang(),
-	                     g_mp4.ntracks > 0, a->sys.count);
+	n = (size_t)snprintf(t, cap, "ZyperOS home 2\t%s\t%d\t%d\n", ZYPEROS_VERSION, (int)i18n_lang(),
+	                     a->sys.count);
 	for (int i = 0; i < a->sys.count; i++) {
 		const system_cfg *s = &a->sys.systems[i];
 		home_words w;
@@ -678,9 +724,8 @@ app *home_saved_app(const char *text, int cursor, const char *last, const char *
 	g_saved_text = strdup(t);
 	at = t;
 	line = field(&at);
-	if (strcmp(line, "ZyperOS home 1") || strcmp(field(&at), ZYPEROS_VERSION) ||
+	if (strcmp(line, "ZyperOS home 2") || strcmp(field(&at), ZYPEROS_VERSION) ||
 	    atoi(field(&at)) != (int)i18n_lang()) goto none;
-	g_saved_mp4 = atoi(field(&at)) != 0;
 	count = atoi(field(&at));
 	if (count < 1 || count > CFG_MAX_SYSTEMS || !(s = calloc(1, sizeof *s))) goto none;
 	for (int i = 0; i < count; i++) {
@@ -752,9 +797,6 @@ static void draw_systems(app *a)
 	/* A menu over the home: the Grid holds a glide to a new shape until the
 	 * menu goes, and starts it as the menu leaves (DESIGN.md 11.1) */
 	a->home.covered = mm_depth() > 0;
-	/* SELECT in the foot only when it opens MP4, the empty home's rule
-	 * (eh_state.music): on a card with nothing to play mp4_open only denies */
-	a->home.mp4 = g_saved_words ? g_saved_mp4 : g_mp4.ntracks > 0;
 	uint32_t now = g_home_phase >= 0 ? a->home.animation + (uint32_t)g_home_phase : anim_now();
 	uint32_t wait = home_draw(&a->home, a->r, a->home_layout, items,
 	                          a->sys.count, a->sys_cursor, w.line, w.open, now,
@@ -1065,9 +1107,30 @@ void snap_off(void)
 	fx_off();
 }
 
+/* A screensaver shown over the shelf (src/saver_screen.h's demo) has the snap */
+static bool g_snap_lent;
+
+void snap_lend(bool lent)
+{
+	g_snap_lent = lent;
+}
+
+/* The shelf with no snap of its own to show: whatever plays goes, unless it
+ * is lent, the shelf being drawn again behind whoever has it */
+static void shelf_snap_off(void)
+{
+	if (!g_snap_lent) snap_off();
+}
+
 static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool settled,
                        games_info *info)
 {
+	if (g_snap_lent) {
+		info->snap_wait = 0;
+		info->snap = NULL;
+		info->snap_k = 0;
+		return;
+	}
 	unsigned now = plat_now_ms();
 	const char *req;
 	float k = 0;
@@ -1551,12 +1614,14 @@ static void grid_ask_ahead(app *a, sysview *v)
  * kind's badge on All, and A opens an album (plays a film). No play time,
  * achievements, resume or heart: those are a game's. The foot is B and
  * START, as MP4 has no X Details or Y on its shelf. */
-/* What is said of album k under its name: its artist, whom the letter jump
+/* What is said of album k under its name: a show's episodes, counted; else
+ * its artist, whom the letter jump
  * goes by; a finished book says so instead; and a book or a folder of
  * videos with no author or series above it says nothing, rather than its
  * own name again. NULL for nothing. */
 static const char *album_fact(const sysview *v, int k)
 {
+	static char episodes[64];
 	const game_entry *g = k >= 0 && k < v->list.count ? sv_game(v, k) : NULL;
 	int al = g && v->album ? v->album[k] : -1;
 
@@ -1564,6 +1629,9 @@ static const char *album_fact(const sysview *v, int k)
 	if (g_mp4.albums[al].book) {
 		if (g_book_done && g_book_done[al]) return T(S_BOOKS_FINISHED);
 		if (!strcmp(g->name, g->title)) return NULL;
+	} else if (g_mp4.albums[al].show) {
+		snprintf(episodes, sizeof episodes, TN(S_MP4_N_EPISODES, g_mp4.albums[al].n), g_mp4.albums[al].n);
+		return episodes;
 	} else if (g_mp4.albums[al].kind == ML_VIDEOS && !strcmp(g->name, g->title)) {
 		return NULL;
 	}
@@ -1705,7 +1773,7 @@ static void draw_games(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
 	const system_cfg *s = &a->sys.systems[a->sys_cursor];
-	if (is_mp4(s)) { snap_off(); draw_album_views(a, v, s); return; }
+	if (is_mp4(s)) { shelf_snap_off(); draw_album_views(a, v, s); return; }
 	unsigned now = g_games_phase >= 0 ? v->row.moved + g_games_phase : plat_now_ms();
 	char head[LIB_PATH + CFG_STR + 64];
 
@@ -2006,7 +2074,6 @@ static void eh_poll(bool force)
 	at = now;
 	memset(&s, 0, sizeof s);
 	s.card2 = card2;
-	s.music = g_mp4.ntracks > 0;
 	if (g_eh_shot >= 0) {
 		s.ok[EH_USB] = g_eh_shot & (1 << EH_USB);
 		s.ok[EH_WIFI] = g_eh_shot & (1 << EH_WIFI);
@@ -2124,6 +2191,15 @@ static void empty_cheer(app *a)
 	redraw_now();
 }
 
+/* The way chosen on the empty home. With a computer on the cable that Flash
+ * Drive can take, the cable's list first, on Web Portal, as MENU's USB File
+ * Transfer has it */
+static void eh_start(app *a, int w)
+{
+	if (w == EH_USB && usb_mode_offered()) usb_cable_ask(a, NULL);
+	else xfer_screen_way(a, w == EH_USB ? 1 : 0);
+}
+
 /* A and Y on the empty home: the way, if it can start; deny if not */
 void empty_keys(app *a)
 {
@@ -2139,7 +2215,7 @@ void empty_keys(app *a)
 	uisound_play(DS_SOUND_ACCEPT);
 	/* The screen rescans the card on its way out when anything changed, and
 	 * the home is then the games' (draw_shelf asks no_games every frame) */
-	xfer_screen_way(a, w == EH_USB ? 1 : 0);
+	eh_start(a, w);
 	if (a->running && !no_games(a)) {
 		empty_arrived(a);
 		empty_cheer(a);
@@ -2190,9 +2266,8 @@ void add_page(app *a, bool after)
 		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
 		/* SELECT and MENU as on the empty home, and over this page. Its
 		 * MENU is the home's, whatever is under the page */
-		if (a->in.pressed[IN_SELECT] || a->in.pressed[IN_MENU]) {
-			if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
-			else zyperos_menu_for(a, SCREEN_SYSTEMS);
+		if (a->in.pressed[IN_MENU] || page_select(a, NULL)) {
+			if (a->in.pressed[IN_MENU]) zyperos_menu_for(a, SCREEN_SYSTEMS);
 			if (!g_add_up || add_page_done(a)) break;
 			continue;
 		}
@@ -2206,7 +2281,7 @@ void add_page(app *a, bool after)
 			/* As from the empty home: the card is read again on the way
 			 * out, and games of the player's own are what this was for */
 			g_add_up = false;
-			xfer_screen_way(a, w == EH_USB ? 1 : 0);
+			eh_start(a, w);
 			if (!a->running || want_quit || add_page_done(a)) break;
 			g_add_up = true;
 		}
@@ -2366,8 +2441,8 @@ void draw_shelf(app *a)
 	/* MP4 opened over the page draws its own shelf (a card with films or
 	 * books and no music): the page is back when MP4 closes */
 	if (!g_saved_words && g_add_up && !mp4_up()) draw_add_page(a->r);
-	else if (!g_saved_words && no_games(a)) { snap_off(); draw_no_games(a); }
-	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
+	else if (!g_saved_words && no_games(a)) { shelf_snap_off(); draw_no_games(a); }
+	else if (a->screen == SCREEN_SYSTEMS) { shelf_snap_off(); draw_systems(a); }
 	else draw_games(a);
 	draw_status(a);
 	if (a->screen == SCREEN_SYSTEMS) g_title_caps = (SDL_Rect){0};
@@ -3283,6 +3358,24 @@ void power_off_with(app *a, void (*anim)(app *a))
 	 * unmounting it - and the shell stayed lit through all of it. Eric's
 	 * call, 2026-10-02, for both devices. */
 	plat_backlight(false, "power off");
+	a->running = false;
+}
+
+/* A TV came or went (plat_display_changed): what a power-off keeps is kept -
+ * the place, the book, a game left running to continue (its state was saved
+ * as it stopped) - and launch.sh, finding ZYPEROS_DISPLAY_FLAG, starts Diatom
+ * and the launcher again on the display there is now. No send-off and no
+ * dark panel: it is not an end. */
+void display_handoff(app *a)
+{
+	if (!a->running) return;
+	dlq_stop_all();
+	xs_end();
+	snap_off();
+	remember_place(a);
+	book_keep(true);
+	playing_mark_clean();
+	plat_request_display();
 	a->running = false;
 }
 

@@ -5,7 +5,8 @@ port's pad told to launch.sh (pc_start), an app's pause before the stop (app_pau
 for an app from the pipe it writes its wishes into (rumble_tick, with the real rules,
 tools/pkrumble.c), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
 And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
-program of its own (portkeys-rec-check.c)."""
+program of its own (portkeys-rec-check.c), and the holds judged while the joypad is held, START+
+SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c)."""
 from pathlib import Path
 import os
 import shlex
@@ -49,6 +50,15 @@ rec = source.index(last, state_end) + len(last)
 rec_end = source.index('/* What the capture may see here (src/capshare.h)', rec)
 tick = source.index('/* The chord pressed */\nstatic void shot_pressed(void)', rec_end)
 tick_end = source.index("/* ---- MENU's chords over a port", tick)
+# And the holds judged while portkeys holds the joypad: their acts and the joypad's events to
+# them, the turns that take the joypad and judge, and the same over the port's copy
+holds = []
+for a, b in (("/* MENU+START held while the joypad is held", '/* The joypad gone (drop_device): its grab went'),
+             ("static int vpad_poll(long now", "/* ---- the port's pad, a copy of the joypad"),
+             ('static bool pc_held;', '/* The joypad gone (drop_device): its grab went'),
+             ("/* Once a pass: the joypad held again after the launcher was up", "/* The copy's file, for the port's rumble")):
+    i = source.index(a)
+    holds.append((i, source.index(b, i)))
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -93,3 +103,10 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     subprocess.run(cc + ['-std=gnu11', '-I' + tmp, '-I' + str(root / 'src'), '-I' + str(root / 'tools'),
                          str(root / 'tools/portkeys-rec-check.c'), '-o', recs], check=True)
     subprocess.run([recs], check=True, timeout=15)
+    (Path(tmp) / 'portkeys-hold.inc').write_text(''.join(
+        f'#line {source[:a].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[a:b] for a, b in holds))
+    held = str(Path(tmp) / 'hold-check')
+    subprocess.run(cc + ['-std=gnu11', '-I' + tmp, '-I' + str(root / 'src'), '-I' + str(root / 'tools'),
+                         '-I' + str(root / 'diatom/src'), '-I' + str(root / 'diatom/include'),
+                         str(root / 'tools/portkeys-hold-check.c'), str(root / 'src/ctl.c'), '-o', held], check=True)
+    subprocess.run([held], check=True, timeout=15)

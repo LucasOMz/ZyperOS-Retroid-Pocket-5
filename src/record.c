@@ -45,6 +45,7 @@
 
 static bool g_refused;
 static bool g_own;                    /* Diatom records the game that is up */
+static bool g_own_can;                /* RUN named the encoder for it */
 static char g_shots[CFG_STR * 4];     /* the game's, for the whole screen's recording */
 static int  g_told;                   /* recwhole= as Diatom has it */
 static bool g_timed;                  /* ...and recms= from its first picture on */
@@ -59,12 +60,28 @@ static void key_on(char *keys, size_t n, const char *add)
 	if (at + strlen(add) + 2 <= n) snprintf(keys + at, n - at, "%s%s", at ? "\t" : "", add);
 }
 
+/* The encoder's path. A card with none (its ZyperOS folder an older one's)
+ * records as a handheld with none does */
+static bool encoder(char *bin, size_t n)
+{
+	snprintf(bin, n, "%s/zyrec", P_ROOT);
+	return access(bin, X_OK) == 0;
+}
+
+record_what record_here(void)
+{
+	char bin[512];
+
+	if (sysrec_can()) return RECORD_SCREEN;
+	return recsys_any() && encoder(bin, sizeof bin) ? RECORD_GAMES : RECORD_NONE;
+}
+
 void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t n)
 {
 	const recsys on = recsys_of(s->tag);
 	char bin[512], add[560];
 
-	g_own = false;
+	g_own = g_own_can = false;
 	snprintf(g_shots, sizeof g_shots, "%s", shots);
 	g_told = whole_now();
 	g_timed = sysrec_ms() > 0;
@@ -72,13 +89,10 @@ void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t 
 		snprintf(add, sizeof add, "recwhole=%d\trecms=%ld", g_told, sysrec_ms());
 		key_on(keys, n, add);
 	}
-	if (on == RECSYS_NONE) return;
-	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
-	/* A card with no encoder (its ZyperOS folder an older one's) records as
-	 * a handheld with none does */
-	if (access(bin, X_OK) != 0) return;
+	if (on == RECSYS_NONE || !encoder(bin, sizeof bin)) return;
 	if (on == RECSYS_OFF) snprintf(add, sizeof add, "rec=off");
 	else snprintf(add, sizeof add, "rec=%s%s", bin, on == RECSYS_ALL ? "\trecgpu=1" : "");
+	g_own_can = on != RECSYS_OFF;
 	key_on(keys, n, add);
 }
 
@@ -176,26 +190,69 @@ SDL_Surface *record_words(SDL_Renderer *r) { return words_make(r, stop_line); }
 SDL_Surface *record_words_half(SDL_Renderer *r) { return words_make(r, half_line); }
 SDL_Surface *record_words_hidden(SDL_Renderer *r) { return words_make(r, hidden_line); }
 
-static void pill_shot(SDL_Renderer *r, const recpill_look *l, const SDL_Surface *words, bool bar)
+/* The pill as a picture, w x h: the caller's to destroy, NULL for none */
+static SDL_Texture *pill_pic(SDL_Renderer *r, const recpill_look *l, const SDL_Surface *words, int *w, int *h)
 {
 	SDL_Surface *s;
 	SDL_Texture *t;
-	int w, h, x, y;
 
-	recpill_size(1, l, words ? words->w : 0, &w, &h);
+	recpill_size(1, l, words ? words->w : 0, w, h);
+	if (!(s = SDL_CreateRGBSurfaceWithFormat(0, *w, *h, 32, SDL_PIXELFORMAT_ARGB8888))) return NULL;
+	recpill_render(s->pixels, *w, *h, s->pitch / 4, 1, l, words ? words->pixels : NULL, words ? words->w : 0,
+	               words ? words->h : 0, theme());
+	if ((t = SDL_CreateTextureFromSurface(r, s))) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+	SDL_FreeSurface(s);
+	return t;
+}
+
+static void pill_shot(SDL_Renderer *r, const recpill_look *l, const SDL_Surface *words, bool bar)
+{
+	int w, h, x, y;
+	SDL_Texture *t = pill_pic(r, l, words, &w, &h);
+
+	if (!t) return;
 	if (bar) recsign_place(1, w, h, canvas_w, corner_left(), &x, &y);
 	else recpill_place(1, w, ZYPEROS_SCREEN_W, 0, false, &x, &y);
-	s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
-	if (s) {
-		recpill_render(s->pixels, w, h, s->pitch / 4, 1, l, words ? words->pixels : NULL, words ? words->w : 0,
-		               words ? words->h : 0, theme());
-		if ((t = SDL_CreateTextureFromSurface(r, s))) {
-			SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-			SDL_RenderCopy(r, t, NULL, &(SDL_Rect){ x, y, w, h });
-			SDL_DestroyTexture(t);
-		}
-		SDL_FreeSurface(s);
+	SDL_RenderCopy(r, t, NULL, &(SDL_Rect){ x, y, w, h });
+	SDL_DestroyTexture(t);
+}
+
+/* The pill drawn last on the tutorial's stage: its words, and its picture as
+ * it was then */
+static struct {
+	SDL_Surface  *words;
+	SDL_Texture  *pic;
+	recpill_look  look;
+	int           w, h, lang, theme;
+} g_pill;
+
+void record_pill_free(void)
+{
+	if (g_pill.words) SDL_FreeSurface(g_pill.words);
+	if (g_pill.pic) SDL_DestroyTexture(g_pill.pic);
+	memset(&g_pill, 0, sizeof g_pill);
+}
+
+void record_pill_draw(SDL_Renderer *r, float right, float y, float k, unsigned ms, float op)
+{
+	recpill_look l;
+
+	if (g_pill.words && (g_pill.lang != (int)i18n_lang() || g_pill.theme != theme_index())) record_pill_free();
+	if (!g_pill.words) {
+		g_pill.words = record_words(r);
+		g_pill.lang = (int)i18n_lang();
+		g_pill.theme = theme_index();
 	}
+	recpill_at(ms, &l);
+	if (!g_pill.pic || l.secs != g_pill.look.secs || l.lit != g_pill.look.lit || l.open != g_pill.look.open) {
+		if (g_pill.pic) SDL_DestroyTexture(g_pill.pic);
+		g_pill.look = l;
+		if (!(g_pill.pic = pill_pic(r, &l, g_pill.words, &g_pill.w, &g_pill.h))) return;
+		SDL_SetTextureScaleMode(g_pill.pic, SDL_ScaleModeLinear);
+	}
+	SDL_SetTextureAlphaMod(g_pill.pic, (Uint8)(op <= 0 ? 0 : op >= 1 ? 255 : op * 255 + 0.5f));
+	SDL_RenderCopyF(r, g_pill.pic, NULL,
+	                &(SDL_FRect){ right - (float)g_pill.w * k, y, (float)g_pill.w * k, (float)g_pill.h * k });
 }
 
 void record_pill_shot(SDL_Renderer *r, unsigned ms, bool bar, int which)
@@ -245,6 +302,7 @@ void record_half_over(void)
 }
 
 bool record_games(void) { return g_own; }
+bool record_games_can(void) { return g_own_can; }
 bool record_runs(void) { return g_own || sysrec_runs(); }
 void record_game_over(void) { g_own = false; }
 
@@ -252,8 +310,12 @@ void record_game_over(void) { g_own = false; }
  * once it is over */
 static void say(bool over, toast_tone tone, const char *head, const char *body, const char *picture)
 {
-	if (!over) mk_note(tone, head, body, picture);
-	else popup_picture(tone, head, body, picture);
+	if (!over) {
+		mk_note(tone, head, body, picture);
+		mk_note_follows();
+	} else {
+		popup_picture(tone, head, body, picture);
+	}
 }
 
 void record_shared(bool over)
@@ -261,6 +323,8 @@ void record_shared(bool over)
 	if (!over) uisound_play(DS_SOUND_DENY);
 	say(over, TOAST_WARNING, T(S_HOTKEYS_REC_SHARED), T(S_HOTKEYS_REC_SHARED_LINE), NULL);
 }
+
+void record_say_failed(void) { say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), "", NULL); }
 
 /* In the game's menu: Diatom answers once the file is whole */
 static void stop_paused(void)
@@ -275,7 +339,7 @@ static void stop_paused(void)
 	}
 	if (strstr(l, "path=")) record_said(NULL, strstr(l, "end=room") ? "rec-saved-full" : strstr(l, "end=size") ? "rec-saved-big" : "rec-saved",
 	                                    strstr(l, "path=") + 5);
-	else say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), "", NULL);
+	else record_say_failed();
 }
 
 void record_stop(void)

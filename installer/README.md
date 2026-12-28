@@ -312,6 +312,13 @@ page.
   `pkexec` (polkit asks for the password), in a helper mode with no window
   that writes the card and reports its progress.
 
+From the start of a write to its end, its downloads too, the computer
+doesn't go to sleep by itself: on macOS through a power assertion (the one
+`caffeinate -i` takes), on Linux through logind's lock (`systemd-inhibit
+--what=idle:sleep`), on Windows through the thread's execution state
+(`SetThreadExecutionState`). It is given back as the write ends, however it
+ends, and by the system if the installer is closed by force.
+
 ## Building
 
 Everything is built on a Mac: the macOS app natively, the Windows exe and the

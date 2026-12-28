@@ -77,17 +77,8 @@ static void merge(void)
 	sent(NULL, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=disabled") && has(line, "ppsspp_auto_frameskip=disabled") &&
 	   has(line, "ppsspp_frame_duplication=disabled"), "the PSP draws every frame (the Pixel 2's)");
-	ck(!strstr(line, "ppsspp_gow_half_rate") && has(line, "ppsspp_frame_rate=60"),
-	   "Frame Rate at up to 60, and no God of War row");
-	{
-		static const char *const picked[] = { "coreopt.PSP.ppsspp_frame_rate", "auto", NULL };
-
-		sent(picked, dev_coreopts_pixel2, "PSP", line, sizeof line);
-		ck(has(line, "ppsspp_frame_rate=auto") && !has(line, "ppsspp_frame_rate=60"),
-		   "a player's Auto over it");
-	}
-	sent(NULL, NULL, "PSP", line, sizeof line);
-	ck(has(line, "ppsspp_frame_rate=60"), "up to 60 on every device, the Brick's too");
+	ck(!strstr(line, "ppsspp_gow_half_rate") && !strstr(line, "ppsspp_frame_rate"),
+	   "Frame Rate at the core's own Auto, and no God of War row");
 	sent(mine, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=1") && !has(line, "ppsspp_frameskip=disabled"),
 	   "a player's PSP frameskip over the device's");
@@ -102,7 +93,7 @@ static void merge(void)
 	   (given = strstr(line, "genesis_plus_gx_cart_size=disabled;")) && own > given,
 	   "and the one a player asks for on that shelf, sent last");
 	sent(NULL, NULL, "PSP", line, sizeof line);
-	ck(!strstr(line, "ppsspp_frameskip") && has(line, "mgba_frameskip=auto"),
+	ck(!strstr(line, "ppsspp_") && has(line, "mgba_frameskip=auto"),
 	   "no device's own: every device's alone (the Brick's today)");
 	sent(NULL, NULL, "SATURN", line, sizeof line);
 	ck(has(line, "yabasanshiro_rbg_use_compute_shader=disabled"),
@@ -110,6 +101,9 @@ static void merge(void)
 	sent(NULL, dev_coreopts_pixel2, "N64", line, sizeof line);
 	ck(has(line, "parallel-n64-pak1=rumble") && has(line, "mupen64plus-EnableFBEmulation=False"),
 	   "the N64's on the Pixel 2");
+	ck(has(line, "arq_n64_renderer=vulkan") && has(line, "arq_n64_pak1=rumble") && has(line, "arq_n64_rumble=enabled") &&
+	   has(line, "arq_n64_swap_hotkeys=disabled"),
+	   "and its Vulkan core's, with the motor on and no hotkey on START with the d-pad");
 	{
 		static const dev_default dev[] = { { "coreopt..picodrive_aspect", "PAR" }, { NULL, NULL } };
 

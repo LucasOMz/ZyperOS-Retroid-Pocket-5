@@ -211,11 +211,26 @@ def closes(w, base, ck):
     ck(w.step('menu', 'Zap', 'Rename'), f'MENU gives the name up ({brief(w)})')
 
 
+def foot(w, base):
+    """The keys' line at the foot of the screen as it is now, its bottom 48 rows"""
+    path = base / 'foot.png'
+    dw.ask(w.sock, f'shot {path}')
+    with Image.open(path) as im:
+        im = im.convert('RGB')
+        return im.crop((0, im.height - 48, im.width, im.height)).tobytes()
+
+
 def mp4_closes(w, base, ck):
     """MP4's Search, a row of its Library: what it finds, and B with nothing
     left to delete back on the Library, the words not in it the next time"""
-    ck(w.step('select', 'MP4 / Library'), f'SELECT opens MP4 on its Library ({brief(w)})')
+    ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 on its Library ({brief(w)})")
     ck(w.to('down', 'Search', 'MP4 / Library'), f'Down to Search ({brief(w)})')
+    was = foot(w, base)
+
+    def gone():
+        """The Library is named while the keyboard still goes down over it, and a press then is let go by"""
+        return dw.until(lambda: max(abs(a - b) for a, b in zip(foot(w, base), was)) <= 48)
+
     ck(w.step('a', 'Search', '', lambda: key(w) == 10), f'A opens the keyboard ({brief(w)})')
     types_z(w, 'Search', ck)
     ck(w.step('start', 'Music / Search') and 'Zulu' in w.state().get('focus', ''),
@@ -226,8 +241,10 @@ def mp4_closes(w, base, ck):
     ck(shut, f'B with nothing left closes the search, on the Library ({brief(w)})')
     if not shut:
         return
+    ck(gone(), 'the keyboard is gone')
     ck(w.step('a', 'Search', ''), f'A opens it again, empty ({brief(w)})')
     ck(w.step('b', 'MP4 / Library', 'Search'), f'and B closes it at once ({brief(w)})')
+    ck(gone(), 'the keyboard is gone')
     ck(w.step('b', 'systems'), f'B on the Library: the home ({brief(w)})')
 
 
@@ -319,7 +336,7 @@ def hidden(w, base, ck):
 
 
 def rescan(w, base, ck, gone):
-    """SELECT over what is up, and MP4's MENU, Rescan, with `gone` off the
+    """MP4 over what is up, and its MENU, Rescan, with `gone` off the
     card since; then B out of MP4, back to what was under it. MP4's shelf says
     nothing to the desk: a press there is waited for as Walk.rows waits, and
     the card read by its line in the log."""
@@ -329,10 +346,8 @@ def rescan(w, base, ck, gone):
     for g in gone:
         (base / 'Roms' / g).unlink(missing_ok=True)
     was = reads()
-    w.press('select')
-    w.state()
-    w.state()
-    ck(w.step('menu', 'MP4'), f"SELECT opens MP4, and MENU its menu ({brief(w)})")
+    ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 ({brief(w)})")
+    ck(w.step('menu', 'MP4'), f'MENU, its menu ({brief(w)})')
     ck(w.to('down', 'Rescan Folder', 'MP4'), f'Down to Rescan Folder ({brief(w)})')
     w.press('a')
     ck(dw.until(lambda: reads() > was or w.proc.poll() is not None) and reads() > was, 'A reads the card again')
@@ -415,12 +430,15 @@ def held(w, base, ck):
     def tiles():
         return w.state().get('tiles') or [None, None]
 
-    art = base / 'Roms/NES/.media'
+    # Filled under another name: the launcher takes an empty .media away a few
+    # seconds after its start, and a busy computer is slower than that
+    art = base / 'Roms/NES/.media-new'
     art.mkdir()
     cover = Image.effect_noise((420, 580), 90).convert('RGB')
     cover.save(art / 'Zed 000.png')
     for g in MANY[1:]:
         shutil.copy(art / 'Zed 000.png', art / f'{Path(g).stem}.png')
+    art.rename(base / 'Roms/NES/.media')
     w.step('menu', None, 'Search Games')
     search(w, ck)
     ck(dw.until(lambda: (tiles()[1] or 0) >= 4), f'the covers in sight are in ({tiles()})')

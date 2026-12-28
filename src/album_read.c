@@ -34,8 +34,15 @@ struct album_reader {
 	int n, ndel;
 };
 
+/* --album-day YYYY-MM-DD: the day the Album counts from in a shot, late in the
+ * evening, so its headings do not follow the computer's own date */
+int shot_album_day[3];
+
 long album_now(void)
 {
+	if (shot_album_day[0])
+		return shot_secs(shot_album_day[0], shot_album_day[1], shot_album_day[2], 22, 0, 0);
+
 	time_t t = time(NULL);
 	struct tm tm;
 	long s;

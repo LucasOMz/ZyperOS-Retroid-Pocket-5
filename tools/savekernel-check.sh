@@ -80,6 +80,31 @@ for name in $(kernel_handhelds); do
 done
 [ "$seen" -gt 0 ] || bad "no handheld in config/handhelds: this check read no kernel"
 
+# A saved program's clocks: the kernel's own time namespaces, or the library
+# (package/zyperos-oneclock) in an image whose kernel has none, never both
+echo "an image that saves programs has the clock library where its kernel has no TIME_NS, and only there"
+saves=0
+for name in $(kernel_handhelds); do
+	fl=$(flavor_of_device "$(handheld_image "$name")")
+	[ -f "$fl" ] || continue
+	def=plastron/buildroot/configs/$(flavor_get "$fl" DEFCONFIG)
+	[ -f "$def" ] || def=${def}_defconfig
+	grep -qx 'BR2_PACKAGE_ZYPEROS_CRIU=y' "$def" 2> /dev/null || continue
+	kernel_configs "$name" "$T" || continue
+	saves=$((saves + 1))
+	lib=no
+	grep -qx 'BR2_PACKAGE_ZYPEROS_ONECLOCK=y' "$def" && lib=yes
+	# shellcheck disable=SC2086 # paths of plastron's, no spaces
+	time=$(kernel_unset TIME_NS -- $KCFG)
+	case "$lib:${time:+none}" in
+	yes:none) ok "$name: no time namespaces, the library" ;;
+	no:)      ok "$name: time namespaces, no library" ;;
+	yes:)     bad "$name has time namespaces and the clock library too" ;;
+	*)        bad "$name's kernel has no time namespaces and its image no clock library" ;;
+	esac
+done
+[ "$saves" -gt 0 ] || bad "no image saves programs: this check read none"
+
 # The RK3326's config as it was before states
 C=plastron/buildroot/board/px2/linux.config
 W="CHECKPOINT_RESTORE NAMESPACES CGROUPS UNIX_DIAG INET_UDP_DIAG NETLINK_DIAG TIME_NS"

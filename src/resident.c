@@ -8,6 +8,7 @@
 #include "fnswitch.h"   /* the FN switch: read in the game's wait, its Fast Forward at RUN */
 #include "i18n.h"
 #include "levels.h"
+#include "lid.h"        /* lid_boot_ms: the clock since the kernel */
 #include "platform.h"
 #include "powerhold.h"
 #include "wdog.h"
@@ -113,6 +114,8 @@ static bool d_shown;
  * beside this launcher in a folder whose copy was cut short, never does: its
  * RUNNING is taken instead, or a recording would keep the game black. */
 static bool d_says_shown;
+static bool d_begins;                 /* READY's begins=1 (plat_resident_begins) */
+static bool d_left_none;         /* its EXIT said state=none */
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
@@ -317,6 +320,7 @@ static bool dconnect(void)
 	while ((l = dline(400))) {
 		if (strncmp(l, "READY", 5) == 0) {
 			d_says_shown = strstr(l, "\tshown=1") != NULL;
+			d_begins = strstr(l, "\tbegins=1") != NULL;
 			if (strstr(l, "state=running")) {
 				unsigned t0 = plat_now_ms();
 				fprintf(stderr, "diatom: had a game running; stopping it\n");
@@ -566,7 +570,7 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path)) { d_
 /* What the last PAUSED was for: "reset" or "quit" from a hotkey, "lock"
  * from MENU's lock chord, "link" and "linklost" from the Link Cable's holds,
  * "power" for the launcher's own pause for POWER's click with music playing
- * (d_lock_asked), "" for MENU's (plat_resident_paused_for). As long as Diatom's own
+ * and "lid" for the shut lid's (d_pause_asked), "" for MENU's (plat_resident_paused_for). As long as Diatom's own
  * (diatom/src/main.c's g_pause_for): at 8 it held "linklost" as "linklos",
  * which no reason matched, and a pulled cable opened the in-game menu
  * instead of the Link Lost question. */
@@ -574,10 +578,18 @@ static char d_pause_for[16];
 
 const char *plat_resident_paused_for(void) { return d_pause_for; }
 
-/* POWER clicked with music playing over the game (src/powerhold.h): the
- * launcher asked Diatom to pause (PAUSE), and the PAUSED that answers it,
- * which names no reason of Diatom's own, is the lock's: "power" */
-static bool d_lock_asked;
+/* The launcher's own PAUSE of a running game, and what for: "power", POWER
+ * clicked with music playing (src/powerhold.h), its lock; "lid", the lid shut
+ * over it (src/lidrun.c). The PAUSED that answers it names no reason of
+ * Diatom's own, so it is this one. NULL for none asked. */
+static const char *d_pause_asked;
+
+bool plat_resident_pause_for(const char *why)
+{
+	if (d_pause_asked || d_stop_asked || !dsend("PAUSE")) return false;
+	d_pause_asked = why;
+	return true;
+}
 
 static void (*d_on_progress)(int id, const char *text, int value, int target);
 
@@ -773,7 +785,8 @@ bool plat_resident_send(const plat_game_run *run)
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
 	d_vk_crashed = false;
-	d_lock_asked = d_stop_asked = false;
+	d_pause_asked = NULL;
+	d_stop_asked = false;
 
 	{
 		char *l;
@@ -782,6 +795,7 @@ bool plat_resident_send(const plat_game_run *run)
 		if (!dconnect()) return false;
 		while ((l = dline(0))) { }                 /* drop stale events */
 		d_refused_new = false;
+		d_left_none = false;
 		/* The drain is also what finds a connection Diatom closed under us:
 		 * it reads the EOF and closes our end. Connect again rather than
 		 * send a game into nothing - which failed the first launch after
@@ -1215,6 +1229,8 @@ void plat_resident_opt(const char *key, const char *value)
 		d_opt[0] = '\0';
 }
 
+bool plat_resident_left_none(void) { return d_left_none; }
+
 bool plat_resident_refused(char *out, size_t n)
 {
 	if (!d_refused[0]) return false;
@@ -1222,6 +1238,8 @@ bool plat_resident_refused(char *out, size_t n)
 	d_refused[0] = '\0';
 	return true;
 }
+
+bool plat_resident_begins(void) { return d_begins; }
 
 bool plat_resident_shown(void)
 {
@@ -1477,6 +1495,61 @@ bool plat_resident_crashed(void) { return d_crashed; }
 #define STOP_TERM_MS    2500
 #define STOP_KILL_MS    5000
 #define STOP_WRITING_MS 30000
+/* ---- a paused game made safe, before the handheld sleeps (src/lidrun.c) ---- */
+
+/* The answer to something just asked: the line `yes` (1), one that starts
+ * with `no` (-1; NULL, none does), or neither in timeout_ms (0). The lines
+ * that come before it go back in front of the buffer, in their order, for
+ * whoever reads next: a level, a hotkey. The game's EXIT ends the wait. */
+static int d_answer(const char *yes, const char *no, unsigned timeout_ms)
+{
+	unsigned t0 = plat_now_ms(), waited;
+	char keep[4096];
+	size_t kept = 0;
+	int how = 0;
+
+	while (!how && (waited = plat_now_ms() - t0) < timeout_ms) {
+		char *l = dline((int)(timeout_ms - waited));
+		size_t len;
+
+		if (!l) break;
+		if (!strcmp(l, yes)) { how = 1; break; }
+		if (no && !strncmp(l, no, strlen(no))) { how = -1; break; }
+		len = strlen(l);
+		if (kept + len + 1 > sizeof keep) {
+			fprintf(stderr, "resident: no room for a line that came before %.40s: %.60s\n", yes, l);
+		} else {
+			memcpy(keep + kept, l, len);
+			kept += len;
+			keep[kept++] = '\n';
+		}
+		if (!strncmp(l, "EXIT", 4)) break;
+	}
+	if (kept && kept <= sizeof dbuf - dused) {
+		memmove(dbuf + kept, dbuf, dused);
+		memcpy(dbuf, keep, kept);
+		dused += kept;
+	} else if (kept) {
+		fprintf(stderr, "resident: %zu bytes that came before %.40s dropped, the buffer full\n", kept, yes);
+	}
+	return how;
+}
+
+bool plat_resident_flush(unsigned timeout_ms)
+{
+	if (dsock < 0) return true;   /* no resident: nothing to ask */
+	return dsend("FLUSH") && d_answer("FLUSHED", "ERROR\tcode=flush_failed", timeout_ms) == 1;
+}
+
+bool plat_resident_save(const char *path, unsigned timeout_ms)
+{
+	char yes[1100], no[1100];
+
+	if (dsock < 0 || !path || !*path) return false;
+	snprintf(yes, sizeof yes, "SAVED\tpath=%s", path);
+	snprintf(no, sizeof no, "ERROR\tcode=save_failed\tmsg=%s", path);
+	return plat_resident_line("SAVE\tpath=%s", path) && d_answer(yes, no, timeout_ms) == 1;
+}
 
 static int diatom_wait(void)
 {
@@ -1531,7 +1604,14 @@ static int diatom_wait(void)
 		while ((l = dline((int)device_game_wait(100)))) {
 			wdog_feed();
 			if      (strncmp(l, "RUNNING", 7) == 0) {
+				static bool said;
+
 				d_got_running = 1;
+				/* With the device's "first frame" line, how long a
+				 * start takes until the game it went back into runs */
+				if (!said) fprintf(stderr, "start: the first game runs, %u ms after the kernel's start\n",
+				                   lid_boot_ms());
+				said = true;
 				if (!d_says_shown) d_shown = true;
 			}
 			/* The menu is the launcher's, and so are the levels while it is
@@ -1552,10 +1632,10 @@ static int diatom_wait(void)
 						fl = 0;
 					}
 					snprintf(d_pause_for, sizeof d_pause_for, "%.*s", fl, f ? f + 5 : "");
-					/* The pause the launcher asked for its lock: no reason
+					/* The pause the launcher asked for itself: no reason
 					 * of Diatom's own, so it is that one */
-					if (d_lock_asked && !fl) snprintf(d_pause_for, sizeof d_pause_for, "%s", "power");
-					d_lock_asked = false;
+					if (d_pause_asked && !fl) snprintf(d_pause_for, sizeof d_pause_for, "%s", d_pause_asked);
+					d_pause_asked = NULL;
 				}
 				d_rumble_asked = strstr(l, "\trumble=1") != NULL;
 				d_shown = false;        /* the launcher draws from here */
@@ -1686,6 +1766,7 @@ static int diatom_wait(void)
 					fprintf(stderr, "diatom: %s\n", l);
 				d_crashed = strstr(l, "reason=crash") != NULL;
 				if (d_crashed) d_note_vulkan(l);
+				d_left_none = strstr(l, "\tstate=none") != NULL;
 				d_apply_levels();
 				/* The crashed one is on its way out, and its socket stays
 				 * open until it is gone. Kept, it is a resident that
@@ -1712,6 +1793,9 @@ static int diatom_wait(void)
 						d_on_quick(strstr(l, "\tended=1\t") ? PLAT_QUICK_SRM_LOST : PLAT_QUICK_SRM_FAILED, m + 5);
 					else if (strstr(l, "code=save_failed") && m)
 						d_on_quick(PLAT_QUICK_SAVE_FAILED, m + 5);
+					/* The state as the game ended: on the shelf, as its save */
+					else if (strstr(l, "\tcode=state_failed\t") && m)
+						d_on_quick(PLAT_QUICK_SRM_LOST, m + 5);
 					else if (strstr(l, "code=state_rejected") && m)
 						d_on_quick(PLAT_QUICK_LOAD_FAILED, m + 5);
 				}
@@ -1762,12 +1846,19 @@ static int diatom_wait(void)
 			dsend("STOP");
 		}
 		power = false;
+		/* A TV came or went: the game saves and ends, and starts again on
+		 * the display there is now (launch_screen.c, display_handoff), as a
+		 * game left by a power-off does. Nothing goes off. */
+		if (!sent_stop && plat_display_changed()) {
+			fprintf(stderr, "display: a TV came or went, ending the game to move it\n");
+			sent_stop = 1;
+			stop_at = plat_now_ms();
+			dsend("STOP");
+		}
 		/* A click with music playing: the game pauses as for MENU's lock
 		 * chord, and the launcher locks over it (PAUSED, "power") */
-		if (plat_power_clicked() && !sent_stop && !d_lock_asked && dsend("PAUSE")) {
+		if (plat_power_clicked() && !sent_stop && plat_resident_pause_for("power"))
 			fprintf(stderr, "resident: POWER clicked with music playing: paused for the lock\n");
-			d_lock_asked = true;
-		}
 		/* The battery about to run out: as the power button, so the game
 		 * saves on its way out rather than the PMIC cutting it off. */
 		if (!sent_stop && d_battery_empty && d_battery_empty()) {

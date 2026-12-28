@@ -9,7 +9,8 @@ ZYPEROS_SITE = /zyperos
 ZYPEROS_SITE_METHOD = local
 # diatom too: its binary goes on the card with ZyperOS's (see the install)
 ZYPEROS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg x264 sqlite alsa-lib zlib xz diatom
-# System Update's program (zyperos-update): its download, its signature check
+# System Update's program (zyperos-update): its download, its signature check.
+# Board Tests' (zyperos-tests) has the same signature check
 ZYPEROS_DEPENDENCIES += libcurl openssl
 # (the app store's engine, zystore, links the same two)
 # libdbus for btplayer, where the device's payload carries it (below)
@@ -19,8 +20,9 @@ ZYPEROS_DEPENDENCIES += $(if $(filter btplayer,$(ZYDEV_HELPERS)),dbus)
 # sharescreen.config in its flavor stops here: Buildroot refuses a dependency
 # its config does not select
 ZYPEROS_DEPENDENCIES += $(if $(filter zystream zycast,$(ZYDEV_HELPERS)),opus)
-# The GPU for zycap, and drm.h's own folder
-ZYPEROS_DEPENDENCIES += $(if $(filter zycap,$(ZYDEV_HELPERS)),libegl libgles libgbm libdrm)
+# The GPU for zycap, and drm.h's own folder; not on the A133 handhelds, whose
+# panel it reads by the CPU (mk/cross.mk)
+ZYPEROS_DEPENDENCIES += $(if $(filter zycap,$(ZYDEV_HELPERS)),$(if $(filter brick,$(ZYDEV_BACKEND)),,libegl libgles libgbm libdrm))
 ZYPEROS_LICENSE = GPL-3.0+
 ZYPEROS_LICENSE_FILES = LICENSE THIRD-PARTY-LICENSES.md
 # Its source is public (github.com/tarikbc/ZyperOS), so legal-info names
@@ -77,7 +79,7 @@ endef
 # portkeys, System Update (update/), zyhome (MENU+START home), p2d (NES
 # Player 2's server, src/p2d/; zlib, which it links, is in the dependencies
 # above) and p8fx.so (your PICO-8's Shader and Border, src/p8fx/, a library
-# its script loads before SDL), zycap (the picture and sound of a
+# its script loads before SDL), Board Tests (boardtest/), zycap (the picture and sound of a
 # recording of the whole system, src/zycap/), and zystream (Share Screen's
 # sender, src/zystream/) with zycast (the one to a TV, src/zycast/). Each helper's program goes into the payload
 # the same way:
@@ -90,6 +92,7 @@ ZYPEROS_HELPER_ENV_zystream = ZYSTREAM_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zystream
 ZYPEROS_HELPER_ENV_zycast = ZYCAST_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zycast
 ZYPEROS_HELPER_ENV_p8fx = P8FX_SO=$(@D)/$(ZYPEROS_BUILD_DIR)/p8fx.so
 ZYPEROS_HELPER_ENV_zycap = ZYCAP_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zycap
+ZYPEROS_HELPER_ENV_tests = TESTS_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zyperos-tests
 
 # ZyperOS runs from the card's games partition, as on the Brick, so it can be
 # updated by copying files onto the card. What goes there is ZyperOS's own
@@ -120,7 +123,7 @@ define ZYPEROS_INSTALL_TARGET_CMDS
 	$(if $(filter update,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_UPDATE))
 	$(if $(filter sppad,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_SPPAD))
 	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTROOT))
-	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTSTATE))
+	$(if $(BR2_PACKAGE_SDL2_STATES),$(ZYPEROS_INSTALL_PORTSTATE))
 	$(if $(filter apps,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_ZYAPP))
 	$(if $(filter store,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_ZYSTORE))
 endef
@@ -217,7 +220,9 @@ endef
 
 # A port's save states (ZyperOS's tools/portstate.c): it runs CRIU, which is
 # the image's, on the port's whole tree, so it is part of the system beside
-# portroot. The card's launch.sh starts a port through it only when the
+# portroot. Only beside the SDL2 that lets go of the display for it
+# (package/sdl2-states): an image without it saves no port, a Java game's
+# states or not. The card's launch.sh starts a port through it only when the
 # image has it
 define ZYPEROS_INSTALL_PORTSTATE
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR)/usr/lib/zyperos/portstate

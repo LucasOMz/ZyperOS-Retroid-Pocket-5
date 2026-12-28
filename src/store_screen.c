@@ -26,6 +26,7 @@
 #include "listbox.h"
 #include "look.h"
 #include "panel.h"
+#include "sheetdoor.h"
 #include "store_art.h"
 #include "shelf_draw.h"    /* g_songpop, g_heatpop */
 #include "store_pic.h"
@@ -973,10 +974,8 @@ static void front_run(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) {
-			mp4_open(a, NULL, NULL);
-			redraw_now();
-		}
+		if (page_select(a, NULL) || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		if (!a->running) break;             /* POWER there */
 		levels_keys(&a->in, BOOST_HIDE);
 		now = anim_now();
 		state = front_state_of();
@@ -1075,10 +1074,8 @@ static void store_closed_run(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) {
-			mp4_open(a, NULL, NULL);
-			redraw_now();
-		}
+		if (page_select(a, NULL) || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		if (!a->running) break;             /* POWER there */
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {
 			uisound_play(DS_SOUND_BACK);

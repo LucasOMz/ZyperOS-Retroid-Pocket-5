@@ -24,7 +24,8 @@ void ctl_set_chords(const dev_chords *c)
  * once so the two cannot come to disagree. A button is named as it is
  * printed, in every language; what it does is in the language that is on. */
 static menu_row row_menu(void)   { return (menu_row){ "MENU", T(S_CONTROLS_INGAME_MENU), false }; }
-static menu_row row_mp4(void)    { return (menu_row){ "SELECT", T(S_CONTROLS_MP4_MENU), false }; }
+/* SELECT in the in-game menu; MENU+SELECT in the game opens it at once, but not where SELECT held is MENU */
+static menu_row row_quick(void)  { return (menu_row){ "MENU, SELECT", T(S_QUICK_NAME), false }; }
 /* POWER's rows say a hold when MENU > Power Button is Hold (src/powerhold.h) */
 static menu_row row_save_off(void)
 {
@@ -200,7 +201,7 @@ static int game(menu_row *out)
 	 * 2026-10-01, SELECT's with it. */
 	out[n++] = row_menu();
 	out[n++] = row_quit();
-	out[n++] = row_mp4();
+	out[n++] = row_quick();
 	/* X and Y are Diatom's turbo on the nine two-button systems; L2 and R2
 	 * are mGBA's own Turbo L and R, which work on GBA and do nothing on GB and
 	 * GBC, which have no shoulders (found 2026-09-30, choosing a fast-forward
@@ -307,7 +308,7 @@ static int anywhere(menu_row *out)
 {
 	int n = 0;
 
-	out[n++] = (menu_row){ "SELECT", "MP4", false };   /* the player's name, in every language */
+	out[n++] = (menu_row){ "SELECT", T(S_QUICK_NAME), false };
 	/* MENU is here rather than on a shelf page because it is the same promise
 	 * wherever you are: the settings for whatever is in front of you. In a
 	 * game it is a different menu, and that page says so. */
@@ -854,9 +855,10 @@ bool ctl_pair_value(const char *a, const char *b, char *out, int cap)
 	return n >= 0 && n < cap;
 }
 
-/* A value has room for the longest a language says: VAL_MAX is English's,
- * and what pairs two rows, in bytes */
-typedef struct { char key[16]; char val[64]; int pair; } crow;
+/* A button's name and a value have room for the longest a language says, a
+ * port's four d-pad words among them (make check-strings, tools/i18n-fit.py):
+ * VAL_MAX is English's, and what pairs two rows, in bytes */
+typedef struct { char key[48]; char val[160]; int pair; } crow;
 
 /* How two rows may become one */
 enum { MERGE_ANY, MERGE_CLEAR, MERGE_PLAIN };
@@ -1003,7 +1005,7 @@ static int pad_rows(const ctl_game *g, crow *r)
 	 * none */
 	static const int PAIR[P_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5 };
 	ctl_pad keymap;
-	char dpad[48];
+	char dpad[128];
 	const ctl_pad *pd = pad_for(g->tag, g->ext, g->core);
 	int to[P_COUNT], k, n = 0;
 	bool turbo[P_COUNT] = { false };
@@ -1170,7 +1172,7 @@ static int in_a_game(menu_row *out)
 {
 	int n = 0;
 
-	/* SELECT is the game's own in a game; MP4 is in the menu this page is
+	/* SELECT is the game's own in a game; Quick Settings is in the menu this page is
 	 * read from, which says so on the home's In a game page */
 	out[n++] = row_menu();
 	out[n++] = row_quit();

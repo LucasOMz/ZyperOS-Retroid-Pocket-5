@@ -35,7 +35,7 @@
 /* Collections (src/collect.h, 1.0.7): the player's own lists, after Recents */
 #define HOMESYS_COLL    "COLL"
 /* Screenshots (src/shotname.h, DESIGN.md 11.68): the Screenshot hotkey's
- * pictures, after Collections, once the card has one */
+ * pictures, right after MP4, once the card has one */
 #define HOMESYS_SHOT    "SHOT"
 /* All Games (DESIGN.md 11.88): every game on the card in one shelf, after
  * the other groups. The one shelf that is Off as it ships (my ask,

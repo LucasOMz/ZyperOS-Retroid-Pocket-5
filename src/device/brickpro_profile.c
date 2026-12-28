@@ -88,6 +88,8 @@ const device_profile device_profile_brickpro = {
 	.n_buttons = (int)(sizeof brickpro_buttons / sizeof brickpro_buttons[0]),
 	.model = &td_model_brickpro,
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,
@@ -135,6 +137,8 @@ const device_profile device_profile_brickpro = {
 	/* The Brick's 3.40 V: the same AXP2202 and a 4.2 V cell; nothing
 	 * measured on a Brick Pro */
 	.batt_empty_mv = 3400,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	/* Its GPIO lines: its own tree's keys, the sticks' 5 V and backlight
 	 * pin, and the Brick's on the same pins (brickpro_gpio.h) */
 	.gpio = BRICKPRO_GPIO,

@@ -152,7 +152,7 @@ int main(void)
 	 * their point and keeps them, its power reading then the port's own. They
 	 * end with the cable out, another plug, usbrole unread, or power in while
 	 * the port is no host (the phone on an adapter, a new plug anyway). */
-	for (int say = USBPOWER_SAY_PHONE; say <= USBPOWER_SAY_IPHONE; say++) {
+	for (int say = USBPOWER_SAY_PHONE; say <= USBPOWER_SAY_IPHONE_NET; say++) {
 		usbpower_parse("plug=4 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0", &p);
 		CHECK(!usbpower_said_ends(say, 4, &p), "Phone's message gone while the phone waits for power");
 		CHECK(usbpower_said_ends(say, 5, &p), "Phone's message kept for another plug");

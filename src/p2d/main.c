@@ -78,8 +78,10 @@
 #include "codec.h"
 #include "door.h"
 #include "guest.h"
+#include "sound.h"
 #include "ws.h"
 
+#define SOUND_SAID    6      /* the times a player's sound goes on or off in the log */
 #define REFUSING      3      /* slots for newcomers being told every port is taken */
 #define GUESTS        (P2S_GUESTS + REFUSING)
 #define SHARE_WAIT_MS 5000   /* the launcher sends SETPLAYER2 just before it starts p2d */
@@ -147,6 +149,13 @@ typedef struct {
 	unsigned sent_frames;
 	unsigned long sent_bytes;
 	uint32_t sent_from;            /* the game's frame number then */
+	/* The game's sound, once it asked ('U'): its own place in the share's
+	 * ring, and the packer's state */
+	bool     sound;
+	bool     sound_new;            /* the next piece is the first: the page queues afresh */
+	uint32_t sound_at;
+	unsigned sound_said;           /* the changes the log has: a page may change it without end */
+	p2snd    snd;
 } place;
 
 /* How often the log says what a player was sent: its frames, the frames the
@@ -311,7 +320,9 @@ static void seat(guest *g)
 		/* A new browser has no palette: only a reset sends one (codec.h) */
 		p2c_reset(g_place[k].enc);
 		g_place[k].sent_ms = 0;
-		snprintf(st, sizeof st, "S{\"state\":\"playing\",\"player\":%d,\"buttons\":%u}",
+		g_place[k].sound = false;
+		g_place[k].sound_said = 0;
+		snprintf(st, sizeof st, "S{\"state\":\"playing\",\"player\":%d,\"buttons\":%u,\"sound\":1}",
 		         k + 2, (unsigned)g_buttons);
 		guest_text(g, st);
 		guests_set();
@@ -460,6 +471,40 @@ static bool send_frames(void)
 	return moved;
 }
 
+/* The game's sound to each guest that asked: what the ring has since its
+ * last piece, once that is a fiftieth of a second or more, so a piece is
+ * small and the page's queue short. With the last piece still on its way
+ * nothing is made: the samples wait in the ring, and a guest that falls
+ * behind it is brought to now, and told so (p2s_sound_read). A paused game
+ * makes none, and none is sent. */
+static bool send_sound(void)
+{
+	bool moved = false;
+
+	for (int k = 0; k < g_places; k++) {
+		place *pl = &g_place[k];
+		int16_t pcm[P2SND_SAMPLES];
+		uint32_t rate = __atomic_load_n(&g_share->sound_rate, __ATOMIC_RELAXED);
+		uint32_t have = __atomic_load_n(&g_share->sound_at, __ATOMIC_ACQUIRE) - pl->sound_at;
+		uint8_t *room;
+		bool lost;
+		size_t n;
+
+		if (pl->guest < 0 || !pl->sound || !rate || rate > 0xFFFFu || have < rate / 50u) continue;
+		if (!(room = guest_sound_room(&g_guest[pl->guest]))) continue;
+		n = p2s_sound_read(g_share, &pl->sound_at, pcm, P2SND_SAMPLES, &rate, &lost);
+		/* Two samples a byte: an odd one waits for the next piece */
+		if (n & 1u) { n--; pl->sound_at--; }
+		if (lost) pl->sound_new = true;
+		if (!n || !(n = p2snd_pack(&pl->snd, pcm, n, rate, pl->sound_new, room))) continue;
+		pl->sound_new = false;
+		guest_sound_put(&g_guest[pl->guest], n);
+		pl->sent_bytes += (unsigned long)n;
+		moved = true;
+	}
+	return moved;
+}
+
 static bool guests_poll(long now)
 {
 	bool moved = false;
@@ -502,6 +547,18 @@ static bool guests_poll(long now)
 		if (k >= 0 && news.key) {
 			p2c_reset(g_place[k].enc);
 			g->last_frame = 0;
+		}
+		if (k >= 0 && news.sound >= 0 && g_place[k].sound != (news.sound == 1)) {
+			place *pl = &g_place[k];
+
+			pl->sound = news.sound == 1;
+			pl->sound_new = true;
+			pl->sound_at = __atomic_load_n(&g_share->sound_at, __ATOMIC_ACQUIRE);
+			memset(&pl->snd, 0, sizeof pl->snd);
+			if (pl->sound_said < SOUND_SAID) {
+				pl->sound_said++;
+				fprintf(stderr, "p2d: player %d: sound %s at %ld ms\n", k + 2, pl->sound ? "on" : "off", now - g_start_ms);
+			}
 		}
 		if (!live) guest_drop(g);
 		/* A player the moment its close starts, not when it ends: its
@@ -951,6 +1008,7 @@ int main(int argc, char **argv)
 		g_pass_before = now;
 		now = now_ms();
 		if (guests_poll(now)) moved = true;
+		if (send_sound()) moved = true;
 		if (send_frames()) moved = true;
 		/* A phone that locked or walked out of range mid-press */
 		for (int k = 0; k < g_places; k++)

@@ -137,8 +137,7 @@ def run(desk, tmp, card):
                   # for a shelf to take it, the Library takes none, and `art` stays false over it
                   waited(settled, 'the home\'s pictures in'))
             if ok:
-                w.press('select')
-                ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library') and \
+                ok = w.mp4() and waited(lambda: drawn('MP4 / Library'), 'SELECT, A on the song: MP4 on its Library') and \
                     waited(on_screen('library'), 'the Library on the screen')
             if ok:
                 ok = w.to('down', 'Albums', 'MP4')

@@ -171,6 +171,38 @@ static void scanned_state(void)
 	ck(!strcmp(w.vals[0], "5 GHz only - saved"), "a network kept to a band says which");
 }
 
+/* Wi-Fi turned on and off in Quick Settings, over the page */
+static void wifi_changed_elsewhere(void)
+{
+	wifi_ui w = { .on = true, .turn_on = true, .scanning = false, .band = WIFI_5 };
+	wifi_net saved = { .ssid = "Home", .known = true };
+	menu_row rows[64];
+	const char *heading;
+
+	printf("Wi-Fi changed over its page:\n");
+	wifi_list(&w, &saved, 1);
+	wifi_follow(&w, true, true);
+	ck(w.on && w.n == 1 && !w.scan_due, "nothing changed: the page stays as it is");
+	wifi_follow(&w, false, false);
+	wifi_build(&w, rows, 64, &heading);
+	ck(!w.on && !w.n && w.band == WIFI_AUTO && !strcmp(rows[0].value, "Off"),
+	   "turned off elsewhere: the switch says Off, and A turns it on");
+	wifi_follow(&w, true, false);
+	wifi_build(&w, rows, 64, &heading);
+	ck(w.on && w.scan_due && w.scanning && !strcmp(rows[0].value, "On"),
+	   "turned on elsewhere: On at once, the scan once it can be asked for");
+	wifi_follow(&w, true, true);
+	ck(w.on && !w.scan_due, "the supplicant answers: the scan is asked for, once");
+	w.scan_due = w.scanning = true;
+	wifi_follow(&w, false, false);
+	ck(!w.on && !w.scan_due && !w.scanning, "it did not come up: Off again, no scan left to come");
+	/* The page's own switch, which the look sees after it */
+	w.on = true;
+	w.n = 1;
+	wifi_follow(&w, true, true);
+	ck(w.on && w.n == 1 && !w.scan_due, "the page's own press is not done twice");
+}
+
 static void wifi_band_picker(void)
 {
 	wifi_ui w = { .on = true, .scanning = true, .dual = true };
@@ -1290,9 +1322,30 @@ static void zyperos_menu_online(void)
 	printf("the Suggest an Idea row:\n");
 	ck(!strcmp(rows[PM_IDEA].label, "Suggest an Idea"), "it is there");
 	ck(rows[PM_IDEA].live && !rows[PM_IDEA].value, "live, and nothing in its value column");
-	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_HELP && PM_IDEA == PM_ROWS - 1,
-	   "and sits right after Report a Bug, closing Help, the last tab");
+	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_HELP,
+	   "and sits right after Report a Bug, in Help");
 	ck(b.sound[PM_IDEA] == 0, "a row that opens a screen is plain");
+
+	/* Tests and Fixes (src/boardtest_screen.h, DESIGN.md 11.107): Help's
+	 * last row, live, nothing in its value column, a screen, so plain */
+	printf("the Tests and Fixes row:\n");
+	ck(!strcmp(rows[PM_BOARDTEST].label, "Tests and Fixes"), "it is there");
+	ck(rows[PM_BOARDTEST].live && !rows[PM_BOARDTEST].value, "live, and nothing in its value column");
+	ck(PM_BOARDTEST == PM_IDEA + 1 && sys_menu_tab_of(PM_BOARDTEST) == PT_HELP && PM_BOARDTEST == PM_ROWS - 1,
+	   "and sits right after Suggest an Idea, closing Help, the last tab");
+	ck(b.sound[PM_BOARDTEST] == 0, "a row that opens a screen is plain");
+	{
+		menu_row tr[MENU_MAX_ROWS];
+		menu_bufs tb;
+		const char *th;
+		int tn;
+
+		u.no_board_tests = true;
+		tn = sys_menu_build(&u, tr, &tb, &th);
+		ck(tn == n - 1 && !has_label(tr, tn, "Tests and Fixes") && has_label(tr, tn, "Test This Build"),
+		   "no test on the card: no row, and Test This Build stays");
+		u.no_board_tests = false;
+	}
 
 	/* Test This Build (src/testbuild_screen.h, DESIGN.md 11.85): Help's
 	 * first row on a test build alone, live, its value the build's name in
@@ -1379,7 +1432,7 @@ static void zyperos_menu_online(void)
 	{
 		/* Help and System's end, with and without a test build, and on a
 		 * release image with Developer Mode locked and unlocked */
-		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA };
+		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA, PM_BOARDTEST };
 		menu_row dr[MENU_MAX_ROWS];
 		menu_bufs db2;
 		const char *dh;
@@ -1394,10 +1447,10 @@ static void zyperos_menu_online(void)
 				u.no_devtools = !dev;
 				u.no_developer = !dev;
 				tn = sys_menu_tab_rows(&u, PT_HELP, tab);
-				ok = tn == 5 + test;
+				ok = tn == 6 + test;
 				for (k = 0; ok && k < tn; k++) ok = tab[k] == help[k + !test];
 				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, What's New, "
-				   "Report a Bug, Suggest an Idea");
+				   "Report a Bug, Suggest an Idea, Tests and Fixes");
 				tn = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 				ck(tn > 3 && (dev ? tab[tn - 1] == PM_DEVTOOLS && tab[tn - 2] == PM_DEVELOPER &&
 				                    tab[tn - 3] == PM_ABOUT && tab[tn - 4] == PM_CHANNEL
@@ -1657,56 +1710,63 @@ static void system_menu(void)
 		m.game_count = 7;
 		m.sort = NULL;
 		m.wifi = WIFI_CONNECTED;     /* the case above left the radio down */
+		m.mp4_place = SMP_SHELF;
+		m.mp4_music = true;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		printf("MP4's shelf menu:\n");
-		ck(mn == 13, "thirteen rows with only music, Quit last");
-		ck(!strcmp(mrows[0].label, "Albums") && !strcmp(val(&mrows[0]), "7"),
-		   "how many albums");
-		ck(!strcmp(mrows[1].label, "Sort By") && mrows[1].live &&
-		   !strcmp(val(&mrows[1]), "Artist"),
-		   "Sort By, and by artist when nothing says otherwise");
-		ck(!strcmp(mrows[2].label, "View") && mrows[2].live && !strcmp(val(&mrows[2]), "Covers") &&
-		   menu_sound_at(mb.sound, mn, 2) == MENU_SND_RING,
-		   "View, Covers when nothing says otherwise, turning over (DESIGN.md 11.67)");
-		ck(!strcmp(mrows[3].label, "Shuffle All") && mrows[3].live && !val(&mrows[3])[0],
-		   "Shuffle All, live whether or not anything plays");
-		ck(!strcmp(mrows[4].label, "Sleep Timer") && mrows[4].live && !strcmp(val(&mrows[4]), "Off") &&
-		   menu_sound_at(mb.sound, mn, 4) == MENU_SND_RING,
-		   "Sleep Timer under Shuffle All, Off until it is set, turning over (DESIGN.md 11.92)");
-		ck(!strcmp(mrows[5].label, "Player Look") && mrows[5].live &&
-		   !strcmp(val(&mrows[5]), "Cover"),
+		printf("MP4's menu:\n");
+#define MP4_IS_RULE(k) (!mrows[k].label && !mrows[k].value && !mrows[k].live)
+		/* The Albums shelf: Sort By, View | Player Look, Tape Style | Sleep
+		 * Timer, Equalizer, Lock Screen | Album Art, Get Lyrics, Rescan
+		 * Folder | Quit (my picks in the MP4 Menu lab, 2026-12-23) */
+		ck(mn == 15, "eleven rows in four groups and Quit on the Albums shelf");
+		ck(MP4_IS_RULE(2) && MP4_IS_RULE(5) && MP4_IS_RULE(9) && MP4_IS_RULE(13),
+		   "a rule between the groups, and over Quit");
+		ck(!strcmp(mrows[0].label, "Sort By") && mrows[0].live &&
+		   !strcmp(val(&mrows[0]), "Artist"),
+		   "Sort By first on a shelf, and by artist when nothing says otherwise");
+		ck(!strcmp(mrows[1].label, "View") && mrows[1].live && !strcmp(val(&mrows[1]), "Covers") &&
+		   menu_sound_at(mb.sound, mn, 1) == MENU_SND_RING,
+		   "View under it, Covers when nothing says otherwise, turning over (DESIGN.md 11.67)");
+		ck(!strcmp(mrows[3].label, "Player Look") && mrows[3].live &&
+		   !strcmp(val(&mrows[3]), "Cover"),
 		   "Player Look, Cover when nothing says otherwise (DESIGN.md 11.64)");
-		ck(!strcmp(mrows[6].label, "Tape Style") && !mrows[6].live && !strcmp(val(&mrows[6]), "Pinstripe") &&
-		   menu_sound_at(mb.sound, mn, 6) == MENU_SND_RING,
+		ck(!strcmp(mrows[4].label, "Tape Style") && !mrows[4].live && !strcmp(val(&mrows[4]), "Pinstripe") &&
+		   menu_sound_at(mb.sound, mn, 4) == MENU_SND_RING,
 		   "Tape Style under Player Look, Pinstripe when nothing says otherwise, dead while the look is not"
 		   " Cassette (the Tape Styles lab)");
+		ck(!strcmp(mrows[6].label, "Sleep Timer") && mrows[6].live && !strcmp(val(&mrows[6]), "Off") &&
+		   menu_sound_at(mb.sound, mn, 6) == MENU_SND_RING,
+		   "Sleep Timer, Off until it is set, turning over (DESIGN.md 11.92)");
 		ck(!strcmp(mrows[7].label, "Equalizer") && mrows[7].live && !strcmp(val(&mrows[7]), "Off"),
 		   "Equalizer, MENU's own row, Off until it is set");
 		ck(!strcmp(mrows[8].label, "Lock Screen") && !mrows[8].live &&
 		   !strcmp(val(&mrows[8]), "While playing"),
 		   "Lock Screen, dead and saying why with nothing playing");
-		ck(!strcmp(mrows[9].label, "Album Art") && mrows[9].live,
+		ck(!strcmp(mrows[10].label, "Album Art") && mrows[10].live,
 		   "covers to fetch, on a network");
-		ck(!strcmp(mrows[10].label, "Get Lyrics") && mrows[10].live,
+		ck(!strcmp(mrows[11].label, "Get Lyrics") && mrows[11].live,
 		   "lyrics to get under it, on a network (DESIGN.md 11.92)");
-		ck(!strcmp(mrows[11].label, "Rescan Folder") && mrows[11].live,
+		ck(!strcmp(mrows[12].label, "Rescan Folder") && mrows[12].live,
 		   "and a rescan that works");
+		ck(!has_label(mrows, mn, "Albums") && !has_label(mrows, mn, "Show") &&
+		   !has_label(mrows, mn, "Shuffle All"),
+		   "no count, no Show and no Shuffle All: the Library has them");
 		m.grid = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[2]), "Grid"), "View says the Grid");
+		ck(!strcmp(val(&mrows[1]), "Grid"), "View says the Grid");
 		m.grid = false;
 		m.listed = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[2]), "List"), "and the List");
+		ck(!strcmp(val(&mrows[1]), "List"), "and the List");
 		m.listed = false;
 		m.mp4_look = "Spectrum";
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[5]), "Spectrum"), "Player Look says the look that is on");
+		ck(!strcmp(val(&mrows[3]), "Spectrum"), "Player Look says the look that is on");
 		m.mp4_look = NULL;
 		m.mp4_tape = "Metal";
 		m.mp4_tape_live = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[6]), "Metal") && mrows[6].live,
+		ck(!strcmp(val(&mrows[4]), "Metal") && mrows[4].live,
 		   "Tape Style says the style that is on, live on the Cassette look");
 		m.mp4_tape = NULL;
 		m.mp4_tape_live = false;
@@ -1721,141 +1781,140 @@ static void system_menu(void)
 		m.sort = "Album";
 		m.wifi = WIFI_OFF;
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[1]), "Album"), "the order it is in");
-		ck(!mrows[9].live && !strcmp(val(&mrows[9]), "Needs Wi-Fi"),
+		ck(!strcmp(val(&mrows[0]), "Album"), "the order it is in");
+		ck(!mrows[10].live && !strcmp(val(&mrows[10]), "Needs Wi-Fi"),
 		   "Album Art says why it cannot, off the network");
-		ck(!mrows[10].live && !strcmp(val(&mrows[10]), "Needs Wi-Fi"), "and so does Get Lyrics");
-		ck(mrows[1].live && mrows[2].live && mrows[3].live && mrows[5].live && mrows[7].live &&
-		   mrows[11].live,
-		   "and neither Sort By, View, Shuffle All, Player Look, Equalizer nor Rescan Folder needs one");
+		ck(!mrows[11].live && !strcmp(val(&mrows[11]), "Needs Wi-Fi"), "and so does Get Lyrics");
+		ck(mrows[0].live && mrows[1].live && mrows[3].live && mrows[6].live && mrows[7].live &&
+		   mrows[12].live,
+		   "and neither Sort By, View, Player Look, Sleep Timer, Equalizer nor Rescan Folder needs one");
 		for (k = 0; k < mn; k++) {
 			ck(strcmp(lbl(&mrows[k]), "Core") != 0, "no Core: it has none");
 			ck(strcmp(lbl(&mrows[k]), "Display Mode") != 0, "no Display Mode");
 		}
 
-		/* Music and books on one card: Show, between the count and the
-		 * order, and on books no Album Art and the orders a book goes by. */
+		/* A page of the Library: the shelf's two rows are not there, and
+		 * Player Look is the first row */
 		m.sort = NULL;
 		m.wifi = WIFI_CONNECTED;
-		m.mp4_both = true;
+		m.mp4_place = SMP_PAGE;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(mn == SM_MP4_ROWS - 1, "every row but Repeat with more than one kind on music");
-		ck(!strcmp(mrows[1].label, "Show") && mrows[1].live &&
-		   !strcmp(val(&mrows[1]), "Music"), "Show, on music");
-		ck(!strcmp(mrows[2].label, "Sort By") && !strcmp(mrows[3].label, "View") &&
-		   !strcmp(mrows[4].label, "Shuffle All") && !strcmp(mrows[5].label, "Sleep Timer") &&
-		   mrows[4].live && !strcmp(mrows[6].label, "Player Look") && !strcmp(mrows[7].label, "Tape Style") &&
-		   !strcmp(mrows[8].label, "Equalizer") && !strcmp(mrows[9].label, "Lock Screen") &&
-		   !strcmp(mrows[10].label, "Album Art") && !strcmp(mrows[11].label, "Get Lyrics"),
-		   "Sort By, View, Shuffle All, Sleep Timer, Player Look, Tape Style, Equalizer, Lock Screen, then Album Art"
-		   " and Get Lyrics");
+		ck(mn == 12 && !strcmp(mrows[0].label, "Player Look") && !strcmp(mrows[1].label, "Tape Style") &&
+		   MP4_IS_RULE(2) && !strcmp(mrows[3].label, "Sleep Timer") && !strcmp(mrows[4].label, "Equalizer") &&
+		   !strcmp(mrows[5].label, "Lock Screen") && MP4_IS_RULE(6) && !strcmp(mrows[7].label, "Album Art") &&
+		   !strcmp(mrows[8].label, "Get Lyrics") && !strcmp(mrows[9].label, "Rescan Folder") &&
+		   MP4_IS_RULE(10) && !strcmp(mrows[11].label, "Quit"),
+		   "on a page: Player Look, Tape Style, Sleep Timer, Equalizer, Lock Screen, Album Art, Get Lyrics,"
+		   " Rescan Folder, Quit");
+		ck(!has_label(mrows, mn, "Sort By") && !has_label(mrows, mn, "View"),
+		   "Sort By and View are a shelf's alone");
+		/* A song's Now Playing: the same rows, and the two looks' rows say
+		 * their keys after their values, as the screen gives them */
+		m.mp4_place = SMP_NOW;
+		m.mp4_look = "Cassette" MENU_PARTNER_MARK "START";
+		m.mp4_tape = "Pinstripe" MENU_PARTNER_MARK "L2 R2";
+		m.mp4_tape_live = true;
+		mn = sys_menu_build(&m, mrows, &mb, &mhead);
+		ck(mn == 12 && !strcmp(mrows[0].label, "Player Look") && mrows[0].value &&
+		   strstr(mrows[0].value, MENU_PARTNER_MARK "START") &&
+		   mrows[1].value && strstr(mrows[1].value, MENU_PARTNER_MARK "L2 R2") && mrows[1].live,
+		   "over a song: the page's rows, START after the look and L2 R2 after the tape");
+		m.mp4_look = NULL;
+		m.mp4_tape = NULL;
+		m.mp4_tape_live = false;
+		/* The Audiobooks shelf: no row of the songs', and the orders a
+		 * book goes by */
+		m.mp4_place = SMP_SHELF;
+		m.mp4_music = false;
 		m.mp4_books = true;
 		m.game_count = 2;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(mn == 8 && !strcmp(mrows[3].label, "View") && !strcmp(mrows[4].label, "Equalizer"),
-		   "eight rows on books, View and the Equalizer among them");
-		ck(!strcmp(mrows[0].label, "Books") && !strcmp(val(&mrows[0]), "2"),
-		   "how many books");
-		ck(!strcmp(val(&mrows[1]), "Audiobooks"), "Show, on books");
-		ck(!strcmp(val(&mrows[2]), "Author"), "by author when nothing says otherwise");
+		ck(mn == 9 && !strcmp(mrows[0].label, "Sort By") && !strcmp(val(&mrows[0]), "Author") &&
+		   !strcmp(mrows[1].label, "View") && MP4_IS_RULE(2) && !strcmp(mrows[3].label, "Equalizer") &&
+		   !strcmp(mrows[4].label, "Lock Screen") && MP4_IS_RULE(5) && !strcmp(mrows[6].label, "Rescan Folder") &&
+		   MP4_IS_RULE(7) && !strcmp(mrows[8].label, "Quit"),
+		   "on books: Sort By (by author), View, Equalizer, Lock Screen, Rescan Folder, Quit");
 		for (k = 0; k < mn; k++)
-			ck(strcmp(lbl(&mrows[k]), "Album Art") != 0 &&
-			   strcmp(lbl(&mrows[k]), "Shuffle All") != 0 &&
+			ck(strcmp(lbl(&mrows[k]), "Album Art") != 0 && strcmp(lbl(&mrows[k]), "Get Lyrics") != 0 &&
+			   strcmp(lbl(&mrows[k]), "Sleep Timer") != 0 && strcmp(lbl(&mrows[k]), "Repeat") != 0 &&
 			   strcmp(lbl(&mrows[k]), "Player Look") != 0 && strcmp(lbl(&mrows[k]), "Tape Style") != 0,
-			   "no Album Art on books (MusicBrainz knows records), no Shuffle All, no Player Look or Tape Style");
-		/* Videos: their own count and orders, and like books no Album Art
-		 * and no Shuffle All. */
+			   "no Album Art on books (MusicBrainz knows records), no Get Lyrics, Sleep Timer, Repeat,"
+			   " Player Look or Tape Style");
+		/* The Videos shelf: their own orders, and Repeat */
 		m.mp4_books = false;
 		m.mp4_videos = true;
+		m.mp4_vids = true;
 		m.game_count = 3;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(mn == 9 && !strcmp(mrows[0].label, "Videos") && !strcmp(val(&mrows[0]), "3") &&
-		   !strcmp(val(&mrows[1]), "Videos") && !strcmp(val(&mrows[2]), "Folder"),
-		   "on videos: how many, Show, by folder");
-		ck(!strcmp(mrows[4].label, "Repeat") && !strcmp(val(&mrows[4]), "Off") && mrows[4].live &&
-		   menu_sound_at(mb.sound, mn, 4) == MENU_SND_RING,
+		ck(mn == 10 && !strcmp(val(&mrows[0]), "Folder") && !strcmp(mrows[1].label, "View") &&
+		   !strcmp(mrows[4].label, "Equalizer"),
+		   "on videos: by folder, View, and Repeat over the Equalizer");
+		ck(!strcmp(mrows[3].label, "Repeat") && !strcmp(val(&mrows[3]), "Off") && mrows[3].live &&
+		   menu_sound_at(mb.sound, mn, 3) == MENU_SND_RING,
 		   "on videos: Repeat, Off to start with, steps round");
 		m.mp4_repeat = "One";
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[4]), "One"), "Repeat says what it is");
+		ck(!strcmp(val(&mrows[3]), "One"), "Repeat says what it is");
 		m.mp4_repeat = NULL;
 		for (k = 0; k < mn; k++)
 			ck(strcmp(lbl(&mrows[k]), "Album Art") != 0 &&
-			   strcmp(lbl(&mrows[k]), "Shuffle All") != 0 &&
 			   strcmp(lbl(&mrows[k]), "Player Look") != 0 && strcmp(lbl(&mrows[k]), "Tape Style") != 0,
-			   "no Album Art, Shuffle All, Player Look or Tape Style on videos");
-		/* All, where Show starts: the count is the Total, the orders the
-		 * videos', and Shuffle All and Album Art when there are songs */
+			   "no Album Art, Player Look or Tape Style on videos");
+		/* A video playing: Repeat first, and nothing of a shelf */
+		m.mp4_place = SMP_NOW;
+		mn = sys_menu_build(&m, mrows, &mb, &mhead);
+		ck(mn == 7 && !strcmp(mrows[0].label, "Repeat") && !strcmp(mrows[1].label, "Equalizer") &&
+		   !strcmp(mrows[2].label, "Lock Screen") && !strcmp(mrows[4].label, "Rescan Folder") &&
+		   !strcmp(mrows[6].label, "Quit"),
+		   "over a video: Repeat, Equalizer, Lock Screen, Rescan Folder, Quit");
+		/* A book playing */
 		m.mp4_videos = false;
-		m.mp4_all = true;
-		m.mp4_songs = true;
-		m.game_count = 7;
+		m.mp4_vids = false;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(mn == SM_MP4_ROWS && !strcmp(mrows[0].label, "Total") &&
-		   !strcmp(val(&mrows[0]), "7") && !strcmp(val(&mrows[1]), "All") &&
-		   !strcmp(val(&mrows[2]), "Folder") && !strcmp(mrows[3].label, "View") &&
-		   !strcmp(mrows[4].label, "Shuffle All") && !strcmp(mrows[5].label, "Sleep Timer") &&
-		   !strcmp(mrows[6].label, "Player Look") && !strcmp(mrows[7].label, "Tape Style") &&
-		   !strcmp(mrows[8].label, "Repeat") && !strcmp(mrows[9].label, "Equalizer") &&
-		   !strcmp(mrows[11].label, "Album Art"),
-		   "on All: the Total, Show All, by folder, View, Shuffle All, Player Look, Tape Style, Repeat, Equalizer"
-		   " and Album Art");
-		m.mp4_songs = false;
-		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		for (k = 0; k < mn; k++)
-			ck(strcmp(lbl(&mrows[k]), "Album Art") != 0 &&
-			   strcmp(lbl(&mrows[k]), "Shuffle All") != 0 &&
-			   strcmp(lbl(&mrows[k]), "Player Look") != 0 && strcmp(lbl(&mrows[k]), "Tape Style") != 0,
-			   "All with no songs: no Album Art, Shuffle All, Player Look or Tape Style");
-		m.mp4_all = false;
-		m.mp4_books = true;
+		ck(mn == 6 && !strcmp(mrows[0].label, "Equalizer") && !strcmp(mrows[5].label, "Quit"),
+		   "over a book: Equalizer, Lock Screen, Rescan Folder, Quit");
 		{
-			sm_mp4_row ids[SM_MP4_ROWS];
+			sm_mp4_row ids[SM_MP4_ROWS + 4];
 
-			ck(sys_menu_mp4_rows(3, true, false, ids) == SM_MP4_ROWS && ids[3] == SMM_VIEW &&
-			   ids[4] == SMM_SHUFFLE,
-			   "All with songs has every row, View under Sort By");
-			/* View under Sort By on every shelf of MP4's (DESIGN.md 11.67) */
-			for (int kind = 0; kind <= 3; kind++)
-				for (int both = 0; both <= 1; both++) {
-					int q = sys_menu_mp4_rows(kind, both, false, ids), at = -1;
+			ck(sys_menu_mp4_rows(SMP_SHELF, true, true, false, ids) == SM_MP4_ROWS,
+			   "SM_MP4_ROWS holds the longest menu there can be");
+			for (int place = SMP_SHELF; place <= SMP_NOW; place++)
+				for (int f = 0; f < 8; f++) {
+					const bool music = f & 1, vids = f & 2, nw = f & 4;
+					int q = sys_menu_mp4_rows((sm_mp4_place)place, music, vids, nw, ids);
+					int view = -1, rep = 0, art = -1, lyr = -1, j;
 
-					for (int j = 0; j < q; j++) if (ids[j] == SMM_VIEW) at = j;
-					ck(at > 0 && ids[at - 1] == SMM_SORT, "View under Sort By on every MP4 shelf");
-				}
-
-			/* Repeat on the shelves with videos (Videos, All), not on
-			 * music or books, after Shuffle All where that is */
-			for (int kind = 0; kind <= 3; kind++) {
-				int q = sys_menu_mp4_rows(kind, true, false, ids), has = 0;
-
-				for (int j = 0; j < q; j++) if (ids[j] == SMM_REPEAT) has = 1;
-				ck(has == (kind == 2 || kind == 3), "Repeat on Videos and All alone");
-			}
-			ck(sys_menu_mp4_rows(true, false, false, ids) == 7 && ids[1] == SMM_SORT &&
-			   ids[2] == SMM_VIEW && ids[3] == SMM_EQ && ids[4] == SMM_LOCK && ids[5] == SMM_RESCAN &&
-			   ids[6] == SMM_QUIT,
-			   "books alone: the count, Sort By, View, Equalizer, Lock Screen, Rescan Folder and Quit");
-			/* Quit last on every shelf of MP4's, live, X's glyph its
-			 * value: X does it from any row (DESIGN.md 11.14) */
-			for (int kind = 0; kind <= 3; kind++)
-				for (int both = 0; both <= 1; both++)
-					for (int nw = 0; nw <= 1; nw++) {
-						int q = sys_menu_mp4_rows(kind, both, nw, ids);
-						ck(q > 0 && ids[q - 1] == SMM_QUIT,
-						   "Quit is the last row on every MP4 shelf");
+					ck(q > 0 && q <= SM_MP4_ROWS && ids[q - 1] == SMM_QUIT && ids[q - 2] == SMM_RULE,
+					   "Quit is the last row of every MP4 menu, under a rule");
+					ck(ids[0] != SMM_RULE, "no menu starts with a rule");
+					for (j = 0; j + 1 < q; j++)
+						ck(ids[j] != SMM_RULE || ids[j + 1] != SMM_RULE, "no two rules together");
+					for (j = 0; j < q; j++) {
+						if (ids[j] == SMM_VIEW) view = j;
+						if (ids[j] == SMM_REPEAT) rep = 1;
+						if (ids[j] == SMM_ART) art = j;
+						if (ids[j] == SMM_LYRICS) lyr = j;
 					}
+					/* View under Sort By, on a shelf alone (DESIGN.md 11.67) */
+					ck((view == 1 && ids[0] == SMM_SORT) == (place == SMP_SHELF) && (view >= 0) == (place == SMP_SHELF),
+					   "Sort By and View first on a shelf, and nowhere else");
+					ck(rep == vids, "Repeat where videos are, alone");
+					ck((art >= 0) == (music && !nw) && (lyr >= 0) == (music && !nw) && (art < 0 || lyr == art + 1),
+					   "Album Art and Get Lyrics under it where songs are, on a network");
+				}
 		}
 		{
 			int q;
 
-			m.mp4_books = false;
+			m.mp4_place = SMP_SHELF;
+			m.mp4_music = true;
 			mn = sys_menu_build(&m, mrows, &mb, &mhead);
 			q = mn - 1;
 			ck(mn > 0 && !strcmp(mrows[q].label, "Quit") && mrows[q].value == MENU_KEY_X &&
 			   mrows[q].live && !menu_sound_at(mb.sound, mn, q),
 			   "MP4's Quit: last, live, X's glyph at its right, plain to the ear");
 		}
+#undef MP4_IS_RULE
 	}
 }
 
@@ -2229,7 +2288,7 @@ static void radio_less(void)
 	   "the rest is all there, Date & Time with it");
 	ck(!has_label(rows, n, "Card Style") && has_label(rows, n, "Appearance"),
 	   "Appearance stays; Card Style is absent");
-	ck(pm[n - 1] == PM_IDEA && !strcmp(rows[n - 1].label, "Suggest an Idea") &&
+	ck(pm[n - 1] == PM_BOARDTEST && !strcmp(rows[n - 1].label, "Tests and Fixes") &&
 	   pm[0] == PM_SEARCH && !strcmp(rows[0].label, "Search Games") &&
 	   pm[1] == PM_STATS && !strcmp(rows[1].label, "Play Time"),
 	   "and the list names the rows the build drew, first to last");
@@ -2330,10 +2389,10 @@ static void radio_less(void)
 	ck(sm[n - 1] == SM_RESCAN && !strcmp(rows[n - 1].label, "Rescan Folder"),
 	   "Rescan Folder last");
 
-	k = sys_menu_mp4_rows(false, false, true, mu);
+	k = sys_menu_mp4_rows(SMP_SHELF, true, false, true, mu);
 	for (i = 0, ok = true; i < k; i++) if (mu[i] == SMM_ART || mu[i] == SMM_LYRICS) ok = false;
 	ck(ok, "MP4 loses Album Art and Get Lyrics too");
-	k = sys_menu_mp4_rows(false, false, false, mu);
+	k = sys_menu_mp4_rows(SMP_SHELF, true, false, false, mu);
 	for (i = 0, ok = false; i + 1 < k; i++) if (mu[i] == SMM_ART && mu[i + 1] == SMM_LYRICS) ok = true;
 	ck(ok, "with Wi-Fi, Get Lyrics is under Album Art");
 
@@ -2413,7 +2472,7 @@ static void cursor_keeps_its_row(void)
 	{
 		sm_mp4_row want[] = { SMM_RESCAN, SMM_QUIT };
 
-		u.mp4 = u.mp4_songs = true;
+		u.mp4 = u.mp4_music = true;
 		for (k = 0; k < 2; k++) {
 			u.no_wifi = true;
 			n = sys_menu_build(&u, rows, &b, &heading);
@@ -3205,14 +3264,16 @@ static void ingame_rows(void)
 
 		if (!mkdtemp(d)) { ck(false, "a folder to look in"); return; }
 		snprintf(cmd, sizeof cmd, "mkdir -p %s/self/ns && : > %s/self/ns/pid", d, d);
-		none = system(cmd) == 0 && procstates_at("/bin/sh", d);
+		none = system(cmd) == 0 && procstates_at("/bin/sh", d, "/bin/sh");
 		snprintf(p, sizeof p, "%s/self/timers", d);
 		fclose(fopen(p, "w"));
-		some = procstates_at("/no/criu", d);
-		all = procstates_at("/bin/sh", d);
+		some = procstates_at("/no/criu", d, "/bin/sh") || procstates_at("/bin/sh", d, "/no/clock");
+		all = procstates_at("/bin/sh", d, "/bin/sh");
+		snprintf(cmd, sizeof cmd, ": > %s/self/ns/time", d);
+		all = all && system(cmd) == 0 && procstates_at("/bin/sh", d, "/no/clock");
 		snprintf(cmd, sizeof cmd, "rm -r %s", d);
 		ck(system(cmd) == 0 && !none && !some && all,
-		   "a Java game's states need CRIU and the kernel's checkpoints, both");
+		   "a Java game's states need CRIU, the kernel's checkpoints, and its time namespaces or the clock library");
 		ck(ctl_has_states("J2ME") == procstates_here(), "and J2ME has its rows where they are");
 	}
 	u.quick = 2;
@@ -3486,6 +3547,7 @@ static void n64_pak(void)
 	ck(!strcmp(key, "pak.N64.Mario Kart 64 (USA).z64"), "kept per game, as pak.<TAG>.<file>");
 	ck(!strcmp(gm_pak_option("parallel_n64"), "parallel-n64-pak1"), "ParallelN64's player 1 pak option");
 	ck(!strcmp(gm_pak_option("mupen64plus_next"), "mupen64plus-pak1"), "Mupen64Plus-Next's");
+	ck(!strcmp(gm_pak_option("arq_n64"), "arq_n64_pak1"), "arqN64's, the same two values");
 	ck(!gm_pak_option("flycast2021") && !gm_pak_option(NULL), "no pak on any other core");
 }
 
@@ -5078,12 +5140,10 @@ static void row_sounds(void)
 	ck(!rows[1].live && !rows[5].live, "with no game, nothing to pick or take out");
 
 	memset(&u, 0, sizeof u);
-	u.games = true; u.mp4 = true; u.mp4_both = true;
+	u.games = true; u.mp4 = true; u.mp4_music = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
-	sys_menu_mp4_rows(false, true, false, mids);
+	sys_menu_mp4_rows(SMP_SHELF, true, false, false, mids);
 	for (i = 0; i < n; i++) {
-		if (mids[i] == SMM_SHOW)
-			ck(b.sound[i] == MENU_SND_RING, "MP4's Show turns over");
 		if (mids[i] == SMM_SORT)
 			ck(b.sound[i] == (MENU_SND_RING | MENU_SND_NO_A),
 			   "MP4's Sort By steps round and does nothing with A");
@@ -5198,6 +5258,7 @@ int main(void)
 	off_state();
 	scanning_state();
 	scanned_state();
+	wifi_changed_elsewhere();
 	wifi_band_picker();
 	not_seen_whole();
 	scan_under_the_cursor();

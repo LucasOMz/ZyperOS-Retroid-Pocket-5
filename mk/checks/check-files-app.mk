@@ -104,7 +104,12 @@ CHECKS += check-files-app
 #| and never where the file has its new text; and changed lines that a pause, a quit or no word at
 #| all came before a save of: a copy of them in the app's own folder, asked about as the file is
 #| opened again, brought back as lines still to be saved, deleted, or left with B for the next time,
-#| gone with a save, with Don't Save and with the change taken back. Under the sanitizers
+#| gone with a save, with Don't Save and with the change taken back; and what Files says to the
+#| system that it moved (`zy_moved`, named `check_moved` in this build, which keeps the word and
+#| gives it to the library's own): a rename, a file and a folder moved, one to a card's top and
+#| from it, one by a copy, each said once; a copy, an unpack, a rename to its own name and a move
+#| that failed not said; a hidden file never said; of a folder that a failing card stopped, the
+#| file that went. Under the sanitizers
 #| where the compiler has them (on a Mac the undefined-behavior one alone); skipped without SDL2
 #| and SDL2_ttf
 
@@ -116,7 +121,7 @@ FILES_APP_SDK := build-native/files-sdk
 # which loads the SDL3 beside it as it starts) then stops in a dialog before
 # main runs. The undefined-behavior one loads nothing, and stays.
 FILES_APP_COMMA := ,
-FILES_APP_SAN = $(if $(filter Darwin,$(shell uname -s)),$(subst address$(FILES_APP_COMMA),,$(MEDIA_SAN)),$(MEDIA_SAN))
+FILES_APP_SAN = $(if $(filter Darwin,$(shell uname -s)),$(subst address$(FILES_APP_COMMA),,$(CHECK_SAN)),$(CHECK_SAN))
 
 # GCC's word for text that could be cut (mk/cross.mk builds the store so too).
 # A path that is written to is looked at in the code, and one too long is
@@ -133,7 +138,7 @@ check-files-app:
 	@if [ -z "$(FILES_APP_SDL_CFLAGS)" ]; then echo "check-files-app: skipped: no SDL2 and SDL2_ttf here"; \
 	 else python3 -B design/tools/pixelart.py files --check && python3 apps/files/make-card.py --check && python3 apps/files/make-icon.py --check && \
 	      $(MAKE) --no-print-directory build-native/files-app-plain build-native/files-app-check && \
-	      { red=0; for part in "" cards top bios box edit; do $(FILES_APP_ENV) ./build-native/files-app-check $$part || red=1; done; exit $$red; }; fi
+	      { red=0; for part in "" cards top bios moves box edit; do $(FILES_APP_ENV) ./build-native/files-app-check $$part || red=1; done; exit $$red; }; fi
 
 # The SDK's library, the system's faces and its art, as an app's maker builds them
 # (sdk/Makefile), in a folder of this check's own
@@ -159,10 +164,14 @@ build-native/files-app-plain: apps/files/main.c $(wildcard apps/files/src/*.c ap
 # Every source of the app but its main.c, with the check in its place. The
 # send call's three functions are the check's own in this program, under names
 # of their own, so that the library's stay whole beside them (app-check.c)
+FILES_APP_MOVED = -Dzy_moved=check_moved
+# The program's name, and FILES_APP_SDK above: check-files-moves builds this
+# same program in places of its own, so that the two can run at one time
+FILES_APP_CHECK := build-native/files-app-check
 FILES_APP_SEND = -Dzy_send_can=check_send_can -Dzy_send=check_send -Dzy_send_result_text=check_send_result_text
-build-native/files-app-check: apps/files/check/app-check.c $(wildcard apps/files/src/*.c apps/files/src/*.h) \
+$(FILES_APP_CHECK): apps/files/check/app-check.c $(wildcard apps/files/src/*.c apps/files/src/*.h) \
                               $(FILES_APP_SDK)/libzyper.a
 	@mkdir -p build-native
-	@$(CC) -std=gnu11 -Wall -Wextra -Werror $(FILES_APP_WARN) -O1 -g $(FILES_APP_SAN) $(FILES_APP_SEND) -pthread -Isdk/include -Iapps/files/src \
+	@$(CC) -std=gnu11 -Wall -Wextra -Werror $(FILES_APP_WARN) -O1 -g $(FILES_APP_SAN) $(FILES_APP_SEND) $(FILES_APP_MOVED) -pthread -Isdk/include -Iapps/files/src \
 	      $(FILES_APP_SDL_CFLAGS) -o $@ apps/files/check/app-check.c $(wildcard apps/files/src/*.c) \
 	      $(FILES_APP_SDK)/libzyper.a $(FILES_APP_SDL_LIBS) -lm

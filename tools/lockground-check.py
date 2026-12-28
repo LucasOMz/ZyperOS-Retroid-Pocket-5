@@ -290,11 +290,11 @@ class Launcher:
 
 
 def to_shelf(L):
-    """SELECT opens MP4 on its Library; Albums, its third row with nothing
+    """SELECT, then A on the song's tile, opens MP4 on its Library; Albums, its third row with nothing
     playing (Playlists, Artists, Albums), is the shelf, whose START word only
     it draws"""
-    L.key('select')
-    ok = L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
+    ok = (walk.to_mp4(L.sock) and
+          L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT, A on the song: MP4\'s Library drawn'))
     if ok:
         # Each row waited for: two presses read in one late pass are one step
         for row in ('Artists', 'Albums'):
@@ -464,6 +464,16 @@ def video(binary, desk, tmp):
         check(L.waited(L.sent('VIDEO\tshow=0', got), 'VIDEO show=0 while dark'),
               'and the daemon is told nobody sees its picture (VIDEO show=0)')
         check(L.unlock(), 'SELECT+START held for Hold to Unlock opens it')
+        k = L.locks()
+        L.key('x')
+        ok = L.waited(lambda: L.drawn('Lock Screen'), 'X on the video: Details, with Lock Screen')
+        check(ok and L.locks() == k, 'X on a video opens Details, with Lock Screen as its row, and locks nothing by itself')
+        if not ok:
+            return
+        L.key('up')                # round to the last row
+        L.key('a')
+        check(L.waited(lambda: L.locks() > k, 'A on Lock Screen: locked'), 'Lock Screen in a video\'s Details locks')
+        check(L.unlock(), 'and SELECT+START opens it')
     finally:
         L.end()
 
@@ -489,8 +499,8 @@ def main():
     if fails:
         print(f'check-lockground: {len(fails)} failed (logs and shots in {tmp})')
         return 1
-    print('ok: the lock is over the home\'s picture blurred, over MP4 drawn live, a row of Details on a cover shelf, '
-          'and lit over a video playing')
+    print('ok: the lock is over the home\'s picture blurred, over MP4 drawn live, a row of Details on a cover shelf '
+          'and a video, and lit over a video playing')
     return 0
 
 

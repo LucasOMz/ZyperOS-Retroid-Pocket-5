@@ -168,7 +168,8 @@ static unsigned lit_raw(const tour *t, tour_step s)
 	case TOUR_FAV:    return 1u << TD_A;
 	case TOUR_MENU:   return 1u << TD_MENU;
 	case TOUR_QUIT:   return 1u << TD_MENU | 1u << TD_X;
-	case TOUR_SHOT:   return 1u << TD_MENU | chord_key_bit(0);
+	case TOUR_SHOT:
+	case TOUR_RECORD: return 1u << TD_MENU | chord_key_bit(0);
 	case TOUR_LOCK:   return 1u << TD_MENU | chord_key_bit(1);
 	case TOUR_UNLOCK: return 1u << TD_SELECT | 1u << TD_START;
 	case TOUR_SELECT: return 1u << TD_SELECT | 1u << TD_L2 | 1u << TD_R2;
@@ -1149,6 +1150,8 @@ static float tourdev_fit(const td_model *m, float *cx, float *cy)
 static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 {
 	const td_model *m = t->model;
+	/* (Record a Game lights what Take a Screenshot does, so the lock's last
+	 * keys are the same whether it came or not) */
 	const tour_step prev = t->step > TOUR_FIRST_LESSON ? (tour_step)(t->step - 1) : t->step;
 	const unsigned f0 = faces_of(m, lit_of(t, prev)), f1 = faces_of(m, lit_of(t, t->step));
 	/* From where the last lesson's was as this one came on, a spinning one
@@ -3671,11 +3674,18 @@ int tourdev_box_check(const td_model *m, int *measured)
 #define LT_LID   98.0f
 #define LT_LEAN  0.21f   /* the lid leant back, radians (12 degrees) */
 #define LT_LOW   (-46.0f) /* the base's underside: the whole about its middle */
+/* The game pad: a rounded slab, nobody's shape */
+#define GP_W     118.0f
+#define GP_H     58.0f
+#define GP_D     16.0f
+#define GP_R     20.0f
+#define GP_FAINT 0.4f    /* with none plugged in */
 
 static void peer_view(view *v, const td_peer *o)
 {
 	const float phi = o->deg * (float)M_PI / 180.0f;
-	const float w = o->kind == TD_PEER_PHONE ? PH_W : LT_W, h = o->kind == TD_PEER_PHONE ? PH_H : LT_LID;
+	const float w = o->kind == TD_PEER_PHONE ? PH_W : o->kind == TD_PEER_PAD ? GP_W : LT_W;
+	const float h = o->kind == TD_PEER_PHONE ? PH_H : o->kind == TD_PEER_PAD ? GP_H : LT_LID;
 
 	memset(v, 0, sizeof *v);
 	v->cx = o->cx;
@@ -3690,7 +3700,7 @@ static void peer_view(view *v, const td_peer *o)
 	v->ey = -v->eye * v->cq * v->yc;
 	v->ez = v->eye * v->ps;
 	v->cp = faces(v, 0.0f, -1.0f, 0.0f, 0.0f);
-	v->op = 1.0f;
+	v->op = o->kind == TD_PEER_PAD && !o->on ? GP_FAINT : 1.0f;
 	td_colors(v);
 }
 
@@ -3809,6 +3819,34 @@ static void peer_laptop(view *v, bool on)
 	}
 }
 
+/* A game pad, its face to the eye: the d-pad at the left, four round buttons
+ * as a diamond at the right, two small ones between them */
+static void peer_pad(view *v)
+{
+	float ab[MAXP * 2];
+	SDL_FPoint p[MAXP];
+	const float front = -GP_D / 2.0f, y = front - 0.1f;
+	const float lx = -GP_W / 4.0f - 3.0f, rx = GP_W / 4.0f + 3.0f;
+	int n = rrect(GP_W, GP_H, GP_R, 0.0f, 5, ab), k;
+
+	block(v, ab, n, front, GP_D / 2.0f, GP_H / 2.0f, GP_W / 2.0f - GP_R, true, false);
+	if (v->cp <= 0.0f) return;
+	n = front_rr(v, 24.0f, 8.0f, 1.5f, lx, y, 0.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 8.0f, 24.0f, 1.5f, lx, y, 0.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	for (k = 0; k < 4; k++) {
+		const float dx = k == 0 ? -10.0f : k == 1 ? 10.0f : 0.0f, dz = k == 2 ? 10.0f : k == 3 ? -10.0f : 0.0f;
+
+		n = front_rr(v, 10.0f, 10.0f, 5.0f, rx + dx, y, dz, p);
+		fill(v->r, p, n, col(v, v->key, 1.0f));
+	}
+	for (k = 0; k < 2; k++) {
+		n = front_rr(v, 9.0f, 3.5f, 1.75f, k ? 6.5f : -6.5f, y, -7.0f, p);
+		fill(v->r, p, n, col(v, v->key, 1.0f));
+	}
+}
+
 static void peer_draw(SDL_Renderer *r, const td_peer *o)
 {
 	view v;
@@ -3816,6 +3854,7 @@ static void peer_draw(SDL_Renderer *r, const td_peer *o)
 	peer_view(&v, o);
 	v.r = r;
 	if (o->kind == TD_PEER_PHONE) peer_phone(&v, o->on);
+	else if (o->kind == TD_PEER_PAD) peer_pad(&v);
 	else peer_laptop(&v, o->on);
 	flush(r);
 }

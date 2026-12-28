@@ -762,7 +762,7 @@ ja = 空き %s + %s
 it = %s + %s
 vi = %s + %s trống
 ko = 여유 공간 %s + %s
-ru = %s + %s свободно
+ru = %s + %s своб.
 
 [storage.card2_use]
 note = The second card's first row: whether its games are in the library (value On or Off). A row, the action.

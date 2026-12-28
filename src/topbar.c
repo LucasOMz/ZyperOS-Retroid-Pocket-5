@@ -210,11 +210,12 @@ static bool cell_digits(int pct, status_digits *d)
  * left's room and its gap. One corner for the launcher, as the marks'
  * texture is: a screen that draws it next goes on from where the last one
  * left it. */
-static struct {
+typedef struct {
 	bool  primed;
 	tween beside, batt, room;
 	bool  held;    /* the plug rather than the bolt, the last one shown */
-} glide;
+} corner_glide;
+static corner_glide glide;
 
 void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out)
 {
@@ -245,6 +246,12 @@ void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out)
 		cw_to = out->batt_w - bw_to;
 		room_to = t->marks.pct_w > 0 ? t->marks.pct_w + STATUS_PCT_GAP : 0;
 	}
+	/* A drawing apart from the launcher's corner (Quick Settings' top
+	 * line, into its own picture, with other marks) rests where it is and
+	 * leaves the corner's widths as they are: the home's next frame goes
+	 * on from its own, and does not glide back from this one's. */
+	const corner_glide corner = glide;
+
 	if (bw_to) glide.held = t->marks.held;
 	if (t->still || !glide.primed) {
 		tween_snap(&glide.beside, (float)bw_to);
@@ -313,6 +320,7 @@ void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out)
 
 		out->clock = (SDL_Rect){ TOPBAR_CLOCK_X, TOPBAR_TOP, w, STATUS_ROW };
 	}
+	if (t->apart) glide = corner;
 }
 
 int topbar_clock(SDL_Renderer *r, const char *clock, int theme, float k)
@@ -323,6 +331,15 @@ int topbar_clock(SDL_Renderer *r, const char *clock, int theme, float k)
 	/* Digits in cells, so 9:59 to 10:00 moves nothing but the hour */
 	return ui_text_tabular(r, fc, clock, TOPBAR_CLOCK_X, ui_cap_y(fc, TOPBAR_MID), -1,
 	                       ui_fade(ui_col(theme_at(theme)->text, 255), k));
+}
+
+void topbar_room(const topbar_drawn *d, int *x0, int *x1)
+{
+	const int gap = DS_GRID * 3;
+
+	*x0 = d->clock.w ? d->clock.x + d->clock.w + gap : TOPBAR_CLOCK_X;
+	*x1 = d->marks.w ? d->marks.x - gap : TOPBAR_RIGHT;
+	if (*x1 < *x0) *x1 = *x0;
 }
 
 int topbar_half(const topbar_drawn *d)

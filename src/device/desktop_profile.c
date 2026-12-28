@@ -70,6 +70,7 @@ const device_profile device_profile_desktop = {
 	.model = &td_model_pixel2,
 	.model_borrowed = true,
 	.bluetooth = true,
+	.tile_switches = { .wifi = true, .bluetooth = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_pixel2,
@@ -88,4 +89,6 @@ const device_profile device_profile_desktop = {
 	/* None: the computer has no battery of the launcher's (a test file's
 	 * level alone, plat_battery) */
 	.batt_empty_mv = 0,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 };

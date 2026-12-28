@@ -8,6 +8,7 @@
  *   'P' + u16   the buttons it holds now, RetroPad bits
  *   'K'         a KEY next: it drew nothing for a while (Picture off, the
  *               tab hidden), so it has no frame to add a delta to
+ *   'U' + u8    1: the game's sound too (sound.h); 0: no more of it
  *   'N' + 1..8  the game's PIN, its digits as text, once p2d asked for it
  *               (main.c's --pin: on the network the handheld has joined)
  *
@@ -16,8 +17,11 @@
  * never send is a page that is not ours. A ping gets its pong and a close its
  * close here, without the caller.
  *
- * What goes to it: status as text (main.c's "S" and a line of JSON), and
- * frames as binary (codec.h). Two frames at most wait for an ack, so a slow
+ * What goes to it: status as text (main.c's "S" and a line of JSON),
+ * frames as binary (codec.h), and the sound of a guest that asked, binary
+ * too. A piece of sound is small and late at once, so it goes before a frame
+ * that has not started; one that finds the last one still here is not made,
+ * and its samples wait in the share. Two frames at most wait for an ack, so a slow
  * link gets fewer frames rather than a queue of old ones, and Diatom never
  * waits whatever the guest does. A frame is encoded only when the socket can
  * take it now (guest_ready), so the one waiting is the share's newest and a
@@ -49,6 +53,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "sound.h"
+
 #define GUEST_HEAD     10    /* the longest frame head, ws_frame_head's */
 #define GUEST_FLIGHT   2     /* frames sent and not acked, at most */
 #define GUEST_QUIET_MS 5000  /* a frame unacked and not a byte from it */
@@ -65,6 +71,8 @@ typedef struct {
 	size_t   out_cap;               /* the message's most bytes */
 	size_t   out_start;             /* where the frame's head begins in out */
 	size_t   out_at, out_end;       /* still to go; out_end 0 for no frame */
+	uint8_t  snd[GUEST_HEAD + P2SND_MAX];  /* a piece of sound, its head before it */
+	size_t   snd_start, snd_at, snd_end;   /* as out's; snd_end 0 for none */
 	uint32_t last_frame;            /* the newest frame put to it */
 	uint32_t flight[GUEST_FLIGHT];  /* sent and not acked */
 	int      nflight;
@@ -82,6 +90,7 @@ typedef struct {
 typedef struct {
 	int  pad;                       /* the last 'P' read, -1 when none came */
 	bool key;                       /* a 'K' came */
+	int  sound;                     /* the last 'U' read, 0 or 1, -1 when none came */
 	bool moved;                     /* a byte went either way */
 	bool pin_said;                  /* an 'N' came: the first one's digits */
 	char pin[GUEST_PIN_MAX];        /* ...as it sent them, not terminated */
@@ -128,6 +137,11 @@ bool guest_ready(guest *g);
  * with its length sends it on its way */
 uint8_t *guest_frame_room(guest *g, size_t *cap);
 void guest_frame_put(guest *g, size_t len, uint32_t frame, long now_ms);
+
+/* Where a piece of sound goes (P2SND_MAX bytes), NULL while the last one is
+ * still here or the guest is closing; then guest_sound_put with its length */
+uint8_t *guest_sound_room(guest *g);
+void guest_sound_put(guest *g, size_t len);
 
 /* Moves the guest along: writes what is queued, reads what came, answers
  * pings and closes, counts acks. The newest pad in `news`. False when the

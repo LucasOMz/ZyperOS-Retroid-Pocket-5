@@ -70,6 +70,7 @@ soc_driver() {
 chip_cut_ms() {
 	case $1 in
 	rk3326) echo 6000 ;;            # the RK817's 0xF7 bits 5:4 at reset, its shortest
+	h616) echo 6000 ;;              # the AXP717's 0x26 bits 3:2 at reset, where 0x22 has the cut on
 	a133 | a523) echo 10000 ;;      # the AXP's pmu_powkey_off_time in the boards' trees
 	esac
 }
@@ -197,7 +198,12 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 		elif [ -z "$cut" ]; then
 			bad "$name: POWER held $hold ms, and no power chip's cut known for SOC=$soc in this check"
 		elif [ "$hold" -ge 4000 ] && [ "$hold" -le $((cut - 2000)) ]; then
-			ok "$name: POWER held $hold ms turns it off safely, ahead of the power chip's $cut ms"
+			# shellcheck disable=SC2086
+			if [ "$(last BR2_PACKAGE_HWDOG_POWER_LOOK $BRFILES)" = BR2_PACKAGE_HWDOG_POWER_LOOK=y ]; then
+				ok "$name: POWER held $hold ms is only said in the log (BR2_PACKAGE_HWDOG_POWER_LOOK): the power chip's $cut ms is not read on a unit yet"
+			else
+				ok "$name: POWER held $hold ms turns it off safely, ahead of the power chip's $cut ms"
+			fi
 		else
 			bad "$name: POWER held $hold ms is not from 4000 ms (past a normal power-off) to 2 s before the power chip's $cut ms"
 		fi
@@ -338,6 +344,11 @@ for d in HOLD_MS:BR2_PACKAGE_HWDOG_POWER_MS HOLD_LATE_MS:BR2_PACKAGE_HWDOG_POWER
 		bad "hwdog.mk does not build ${d#*:} in (-D${d%%:*}): the board's time would do nothing"
 	fi
 done
+if grep -q -F -- "-DHOLD_LOOK=\$(if \$(BR2_PACKAGE_HWDOG_POWER_LOOK),1,0)" $B/package/hwdog/hwdog.mk; then
+	ok "hwdog.mk builds BR2_PACKAGE_HWDOG_POWER_LOOK in"
+else
+	bad "hwdog.mk does not build BR2_PACKAGE_HWDOG_POWER_LOOK in: a board that only looks would be turned off"
+fi
 [ "$seen" -gt 0 ] || bad "config/handhelds names no handheld: this check read nothing"
 
 echo "hwdog-devices: $fails failed"

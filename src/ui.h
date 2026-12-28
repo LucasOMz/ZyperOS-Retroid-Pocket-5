@@ -106,6 +106,9 @@ typedef enum {
  * whose x-height meets Caveat's, or in Noto where Chinese or Japanese, on
  * Caveat's baseline: never boxes. Opened once a size, kept until ui_quit. */
 TTF_Font *ui_hand_face(int pt, bool bold);
+/* A video's subtitles' face at `pt`: Lexend SemiBold, each run of characters
+ * it lacks in the face that has them, whatever language is on */
+TTF_Font *ui_sub_face(int pt);
 /* A line's runs in a hand face, for a check: 0 Caveat, 1 Lexend, 2 Noto
  * Sans SC, 3 Noto Sans JP, 4 a shape no face has (padglyph.h: an arrow or a
  * PlayStation face), up to `max`; how many runs */
@@ -614,6 +617,12 @@ void ui_button(SDL_Renderer *r, const char *label, int cx, int cy, int size,
 /* How wide ui_button draws `label` at `size`: `size` for a circle, and for a
  * pill the label and its two ends. For laying a glyph out beside a label. */
 int ui_button_width(const char *label, int size);
+/* The same glyph, UI_BUTTON_PLAIN in theme `t`, as pixels and not on a
+ * renderer, for a notice over a game, which has none (src/notice.c): ARGB8888,
+ * straight alpha, clear round it, ui_button_width wide and `size` tall. For
+ * one button that is a circle or a pill; NULL for the d-pad, the volume
+ * keys and a chord. The caller frees it. */
+SDL_Surface *ui_button_surface(const char *label, int size, const ds_theme *t);
 
 /* The glyph pressed, 11.9: `press` 0 up to 1 down, eased by the caller in
  * **press**, draws it at 92% of its size, its ring from **edge** toward

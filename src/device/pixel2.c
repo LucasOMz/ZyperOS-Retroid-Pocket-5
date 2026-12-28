@@ -15,6 +15,7 @@
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
  * launcher has the screen back. */
+#include "../bootwrite.h"
 #include "../startearly.h"
 #include "startword.h"
 #include "portpad.h"
@@ -303,10 +304,9 @@ int plat_boot_theme(const char *text)
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
 	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
-	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
-	wdog_hold("the card's sync");
-	sync();
-	wdog_release();
+	/* No sync(), which waits for all the card has to take: safe_rename wrote
+	 * the file, its new name and the folder, in that order (src/safemove.h),
+	 * and what is left of this partition goes with the let-go */
 	if (!reuse) boot_theme_let_go();
 	else if (mount(dev, at, "vfat", MS_REMOUNT | MS_RDONLY | flags, ""))
 		boot_theme_failed("remount read-only", at);
@@ -397,6 +397,10 @@ extern bool g_port_menu;
  * process holds the display (below, after the levels) */
 static bool display_held;
 static void display_gamma(const char *when);
+/* The player's colors and Night Mode are read (plat_settings_init). A fast
+ * start's first frame comes before that, over the colors its first program put
+ * on the display (zystart's color_set, the same ones, kept by the last run). */
+static bool screen_read;
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -424,7 +428,9 @@ static void take_from_splash(void)
 	 * zybright or by plat_settings_init. With the table already right, a
 	 * few ioctls; else a refresh's wait while the controller loads it. */
 	display_held = true;
-	display_gamma("taking the display from the splash");
+	/* With nothing read yet the table stays as the first program left it: it
+	 * was emptied here, and Night Mode blinked off until the settings came */
+	if (screen_read) display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log; and with the start's marks in
 	 * /tmp/boot-times, the system's start script's (the Smart Pro S's: U-Boot's
@@ -1899,17 +1905,35 @@ static Uint32 screen_loaded_at;
  * before this program is (the start's first program loads them): the table
  * finished, without the night's warmth and with it, the nights it holds in,
  * and the saturation. In the room behind the image (src/startword.h), written
- * only when it has another content. */
+ * only when it has another content. The look and the write are on
+ * bootwrite's thread (src/bootwrite.h): the fsync waits for whatever else the
+ * card is taking. */
 typedef struct room_colors screen_first;
 _Static_assert(PANELGAMMA_NIGHTS == 3, "startword.h has three nights");
 
+_Static_assert(sizeof(screen_first) <= BOOTWRITE_MOST && BOOTWRITE_MOST == 4096, "one block of the room");
+
+static void screen_first_write(const void *now, size_t n)
+{
+	uint8_t was[BOOTWRITE_MOST];
+	int fd = start_state_open();
+
+	if (fd < 0) return;
+	if (pread(fd, was, n, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)n && memcmp(was, now, n)) {
+		if (pwrite(fd, now, n, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)n || fsync(fd))
+			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
+		else fprintf(stderr, "settings: the first picture's colors kept\n");
+	}
+	close(fd);
+}
+
 static void screen_first_keep(void)
 {
-	static union { screen_first f; uint8_t raw[4096]; } now, was;
+	static union { screen_first f; uint8_t raw[BOOTWRITE_MOST]; } now;
 	panelgamma_color c = screen_kept;
-	int raw = backlight_level_now(), fd;
+	int raw = backlight_level_now();
 
-	if (raw < 0 || (fd = start_state_open()) < 0) return;
+	if (raw < 0) return;
 	memset(&now, 0, sizeof now);
 	now.f.magic = COLORS_MAGIC;
 	now.f.saturation = 256 + 256 * 5 * (screen_saturation_on > SCREEN_COLORS_RANGE ? 0 : screen_saturation_on) / 100;
@@ -1928,12 +1952,7 @@ static void screen_first_keep(void)
 	}
 	now.f.sum = 2166136261u;
 	for (size_t i = 8; i < sizeof now.f; i++) now.f.sum = (now.f.sum ^ now.raw[i]) * 16777619u;
-	if (pread(fd, was.raw, sizeof was, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)sizeof was && memcmp(&was, &now, sizeof now)) {
-		if (pwrite(fd, now.raw, sizeof now, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)sizeof now || fsync(fd))
-			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
-		else fprintf(stderr, "settings: the first picture's colors kept\n");
-	}
-	close(fd);
+	bootwrite_keep(BOOTWRITE_COLORS, now.raw, sizeof now, screen_first_write);
 }
 
 static void screen_colors_load(void)
@@ -2103,6 +2122,7 @@ void plat_settings_init(void)
 	night_kept = night_load();
 	night_plan(time(NULL), true);
 	screen_color.night = night_now(time(NULL));
+	screen_read = true;
 	screen_want = screen_color;
 	/* Written whatever the knob holds: a launcher started again keeps
 	 * nothing of the last one's (screen_saturation_on starts at 0) */
@@ -2253,6 +2273,7 @@ void plat_audio_jack_poll(void)
 }
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_known(void) { return jack_state() >= 0; }
 
 /* The RK817 is card 0, so a card 1 that has a USB id is a USB-C DAC: plastron's
  * usbrole makes the port a host when one is plugged in, and the kernel's USB

@@ -73,6 +73,7 @@ import contextlib
 import hashlib
 import http.client
 import itertools
+import math
 import mmap
 import os
 from pathlib import Path
@@ -103,7 +104,7 @@ PAD_MASK = 0x01FD
 PAD_AT, BEAT_AT, GUESTS_AT, SLOT_AT = 24, 36, 40, 44   # tools/p2share-check.c holds them
 
 # What the first guest of an NES game is told
-PLAYER2 = 'S{"state":"playing","player":2,"buttons":509}'
+PLAYER2 = 'S{"state":"playing","player":2,"buttons":509,"sound":1}'
 TAKEN = 'S{"state":"taken"}'
 # ...and with --pin, at the door (src/p2d/main.c)
 PIN_ASK = 'S{"state":"pin"}'
@@ -301,6 +302,9 @@ class WS:
 
     def pad(self, mask):
         self.send(2, b'P' + struct.pack('<H', mask))
+
+    def sound(self, on):
+        self.send(2, b'U' + bytes([on]))
 
     def pin(self, digits):
         self.send(2, b'N' + digits.encode())
@@ -712,6 +716,107 @@ def frames_flow_with_acks(tmp):
         check(ws.frame() is not None, 'frames did not start again after an ack')
 
 
+@test
+def sound(tmp):
+    """'U': the game's sound to the guest that asked and to no other, whole
+    and in order, as small as it is meant to be; the first piece says that
+    it is the first; it stops when the guest says so, and frames go on"""
+    with Rig(tmp, feed_args=['--sound', '32040', '--players', '3']) as r:
+        a, b = WS(r.port), WS(r.port)
+        a.status(), b.status()
+        a.sound(True)
+        pieces, frames, other = [], 0, 0
+        end = time.monotonic() + WAIT
+        while len(pieces) < 60 and time.monotonic() < end:
+            m = a.until(2, end - time.monotonic())
+            if m is None:
+                break
+            if m[0] == ord('U'):
+                pieces.append(m)
+            else:
+                frames += 1
+                a.ack(struct.unpack_from('<I', m, 6)[0])
+            while (n := b.recv(0)) is not None and n[0] == 2:
+                other += n[1][0] == ord('U')
+                b.ack(struct.unpack_from('<I', n[1], 6)[0])
+        check(len(pieces) >= 60, f'{len(pieces)} pieces of sound came, wanted 60')
+        check(other == 0, 'the guest that did not ask was sent sound')
+        check(frames >= 10, f'only {frames} frames came beside the sound')
+        check(pieces[0][1] == 1, 'the first piece does not say that it is the first')
+        # Each says its own start; whole, they are the tone the feed wrote.
+        # A piece after one left out (a loaded machine) starts a stretch anew
+        pcm, stretch, best = [], [], []
+        for m in pieces:
+            rate = struct.unpack_from('<H', m, 2)[0]
+            check(rate == 32040, f'a piece at {rate} samples a second')
+            check(len(m) <= 8 + 512, f'a piece of {len(m)} bytes')
+            if m[1]:
+                stretch = []
+            stretch += adpcm(m)
+            best = stretch if len(stretch) > len(best) else best
+        # Samples of a sine: x[n+1] + x[n-1] = 2 cos(w) x[n]
+        w = 2 * math.pi * 441 / 32040
+        x = best[400:]
+        check(len(x) > 2000, f'the longest whole stretch has {len(best)} samples')
+        s = math.sqrt(sum(v * v for v in x) / len(x)) * math.sqrt(2)
+        check(abs(s - 12000) < 400, f'the tone is {s:.0f} high, wanted 12000')
+        ups = sum(1 for p, q in zip(x, x[1:]) if p < 0 <= q)
+        check(abs(ups - len(x) * w / 2 / math.pi) <= 1.5, f'{ups} waves in {len(x)} samples: a piece is missing or twice there')
+        a.sound(False)
+        check(r.logged(r'(p2d: player 2: sound off)', WAIT) is not None, 'p2d did not hear that the sound goes')
+        late, end = 0, time.monotonic() + WAIT
+        got = 0
+        while got < 20 and time.monotonic() < end:
+            m = a.until(2, end - time.monotonic())
+            if m is None:
+                break
+            if m[0] == ord('U'):
+                late += got > 3
+            else:
+                got += 1
+                a.ack(struct.unpack_from('<I', m, 6)[0])
+        check(got >= 20 and not late, f'after it was turned off: {got} frames and {late} pieces of sound')
+        # A page that changes it without end: the log, a file in /tmp, says
+        # the first few and no more
+        for i in range(200):
+            b.sound(i % 2 == 0)
+            time.sleep(0.002)
+        b.pad(1)
+        sh = r.mapped()
+        check(wait_for(lambda: sh.pad_of(1) == 1, WAIT), f'the pad after it is {sh.pad_of(1):#06x}')
+        sh.close()
+        said = len(re.findall(r'player 3: sound', r.log.read_text(errors='replace')))
+        check(1 <= said <= 6, f'the log has {said} lines of a sound changed 200 times')
+    # A game with no sound yet: asked for, nothing comes, and frames do
+    with Rig(tmp) as r:
+        a = WS(r.port)
+        a.status()
+        a.sound(True)
+        for _ in range(10):
+            m = a.until(2, WAIT)
+            check(m is not None and m[0] == ord('F'), 'something else than a frame came from a game with no sound')
+            a.ack(struct.unpack_from('<I', m, 6)[0])
+
+
+STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
+         157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411,
+         1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493,
+         10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+
+
+def adpcm(m):
+    """a piece's samples (src/p2d/sound.h), this check's own reader"""
+    p, i = struct.unpack_from('<h', m, 4)[0], m[6]
+    out = []
+    for byte in m[8:]:
+        for c in (byte & 15, byte >> 4):
+            st = STEPS[i]
+            d = (st >> 3) + (st if c & 4 else 0) + (st >> 1 if c & 2 else 0) + (st >> 2 if c & 1 else 0)
+            p = max(-32768, min(32767, p - d if c & 8 else p + d))
+            i = max(0, min(88, i + (-1, -1, -1, -1, 2, 4, 6, 8)[c & 7]))
+            out.append(p)
+    return out
+
 def exact(v):
     """a color a 5-6-5 pixel holds exactly, as R, G, B"""
     r, g, b = v >> 11 & 31, v >> 5 & 63, v & 31
@@ -911,7 +1016,7 @@ def buttons_from_the_share(tmp):
         sh = r.mapped()
         ws = WS(r.port)
         st = ws.status()
-        check(st == 'S{"state":"playing","player":2,"buttons":3843}', f'the guest was told {st!r}')
+        check(st == 'S{"state":"playing","player":2,"buttons":3843,"sound":1}', f'the guest was told {st!r}')
         ws.pad(0xFFFF)
         check(wait_for(lambda: sh.pad == 0x0F03, WAIT), f'pad is {sh.pad:#06x} for 0xffff, wanted 0x0f03')
         ws.close()
@@ -930,7 +1035,7 @@ def more_players(tmp):
         play(a, pa, 10)
         b, pb = WS(r.port), Picture()
         st = b.status()
-        check(st == 'S{"state":"playing","player":3,"buttons":509}', f'the second guest was told {st!r}')
+        check(st == 'S{"state":"playing","player":3,"buttons":509,"sound":1}', f'the second guest was told {st!r}')
         check(wait_for(lambda: sh.guests == 0b11, WAIT), f'guests is {sh.guests:#b}, wanted 0b11')
         f = b.frame(picture=pb)
         check(f is not None and f[0] & 3 == 3, f'player 3\'s first frame has flags {f and f[0]}, wanted KEY and PAL')

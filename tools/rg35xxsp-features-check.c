@@ -158,6 +158,27 @@ int main(int argc, char **argv)
 	         "USB Playback Volume", "sp-features: its USB-C DAC keeps the software volume");
 	has_file(root, "plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts",
 	         "/delete-property/ hp-det-gpios", "sp-features: the codec's headphone switch is deleted");
+	has_file(root, "plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts",
+	         "debounce-interval = <300>",
+	         "sp-features: the lid's bounce is debounced in the tree, not in the launcher");
+	/* The way out for a tester, and a TV that plays on over a shut lid */
+	has_file(root, "sd/rg35xxsp/device.sh",
+	         "if [ -e \"$SDCARD/lid-off.txt\" ]; then export ZYPEROS_LID=watch; fi",
+	         "sp-features: lid-off.txt on the card turns the lid's sleep off");
+	has_file(root, "src/device/rg35xxsp.c", "if (out_tv && lid_closed) return LID_NO_LID;",
+	         "sp-features: with the picture on a TV, a shut lid sleeps nothing");
+	/* The lid's sleep: the kernel's own, the chip's watchdog stopped for it
+	 * (it turned a sleep over 16 s into a restart), and the clock that wakes
+	 * it to look at the battery */
+	has_file(root, "plastron/buildroot/board/rg35xxsp/patches/linux/series",
+	         "0054-watchdog-sunxi-stop-the-watchdog-across-a-system-sleep.patch",
+	         "sp-features: the patch that stops the watchdog for a sleep is applied");
+	has_file(root, "plastron/buildroot/board/rg35xxsp/patches/linux/0054-watchdog-sunxi-stop-the-watchdog-across-a-system-sleep.patch",
+	         ".pm\t\t= pm_sleep_ptr(&sunxi_wdt_pm_ops)",
+	         "sp-features: the watchdog's driver has its sleep");
+	has_file(root, "plastron/buildroot/board/rg35xxsp/linux-rg35xxsp.config", "CONFIG_SUSPEND=y", "sp-features: the kernel sleeps");
+	has_file(root, "plastron/buildroot/board/rg35xxsp/linux-rg35xxsp.config", "CONFIG_RTC_DRV_SUN6I=y",
+	         "sp-features: the chip's own clock, whose alarm wakes it");
 	has_file(root, "plastron/buildroot/board/rg35xxsp/rg35xxsp.config",
 	         "BR2_PACKAGE_HOSTAPD=y", "sp-features: the board config carries hostapd");
 	has_file(root, "plastron/buildroot/board/rg35xxsp/rg35xxsp.config",

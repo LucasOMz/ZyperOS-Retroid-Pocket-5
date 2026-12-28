@@ -1648,6 +1648,182 @@ int main(int argc, char **argv)
 			unlink(p);
 			unlink(q);
 		}
+		/* A save there only as a conflict copy, nothing under the game's own
+		 * name: a device deleted it as another one changed it. It is the
+		 * game's before the start, with its state (k & 1), also where the
+		 * state is there under its own name (k & 2) and after an end between
+		 * the save and the state (k == 4). What the player deleted, with no
+		 * copy left, stays deleted */
+		{
+			char state[1300], own[1300], copy[1300];
+			struct stat st;
+			int k, found;
+
+			snprintf(own, sizeof own, "%s/Lone.srm", sd);
+			snprintf(copy, sizeof copy, "%s/Lone.sync-conflict-20261225-120000-MFZWI3D.srm", sd);
+			snprintf(state, sizeof state, "%s/Lone.zip.auto.state", td);
+			for (k = 0; k < 5; k++) {
+				const bool with = k & 1 || k == 4;
+
+				put(k == 4 ? own : copy, "played there", 300);
+				snprintf(p, sizeof p, "%s/Lone.zip.auto.sync-conflict-20261225-120001-MFZWI3D.state", td);
+				if (with) put_state(p, "left there", 290, k == 4 ? own : copy);
+				if (k == 2) put_state(state, "left there", 290, copy);
+				if (k == 3) {
+					unlink(p);
+					put_state(state, "left there", 290, copy);
+				}
+				memset(none, 0, sizeof none);
+				found = syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none);
+				CHECK(found == 1, "only a copy is there (%d): %d", k, found);
+				if (found == 1) {
+					CHECK(!syncd_conflict_starts("Nintendo DS", "Lone", "Lone.zip", 1, NULL), "no start without it (%d)", k);
+					CHECK(syncd_conflict_pick("Nintendo DS", "Lone", "Lone.zip", &none[0]) &&
+					      syncd_conflict_starts("Nintendo DS", "Lone", "Lone.zip", 1, &none[0]), "it is the game's (%d)", k);
+				}
+				CHECK(holds(own, "played there") && lstat(copy, &st), "the save, whole and once (%d)", k);
+				CHECK(k ? begins(state, "left there") : access(state, F_OK) != 0, "its state with it, or none (%d)", k);
+				CHECK(!syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none), "and that is all (%d)", k);
+				unlink(own);
+				unlink(copy);
+				unlink(state);
+				unlink(p);
+				CHECK(!syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none), "deleted, no copy: a delete (%d)", k);
+			}
+			/* One that can't be read closes no game, and stays */
+			snprintf(key, sizeof key, "%s/far-lone.bin", card);
+			put(key, "can't be read", 200);
+			CHECK(!symlink(key, copy), "a copy that can't be read");
+			for (k = 0; k < 2; k++) {
+				found = syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none);
+				CHECK(!found && !lstat(copy, &st), "a start, and it stays: %d", found);
+			}
+			unlink(copy);
+			/* Nor does a state that can't be read keep the save back */
+			put(copy, "played there", 300);
+			put_state(key, "left there", 290, copy);
+			CHECK(!symlink(key, p), "a state that can't be read");
+			found = syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none);
+			if (found == 2) found = strcmp(none[0].save, "") && !none[0].state[0] ? 1 : 2;
+			CHECK(found == 1 && syncd_conflict_pick("Nintendo DS", "Lone", "Lone.zip", &none[0]) && holds(own, "played there") &&
+			      !lstat(p, &st), "the save goes alone, the state stays: %d", found);
+			unlink(own);
+			unlink(p);
+			/* A save Diatom wrote whole that has not got its name is the
+			 * game's: its start takes it, and the copy is not put over it */
+			snprintf(p, sizeof p, "%s.tmp", own);
+			put(p, "newer", 100);
+			put(copy, "played there", 300);
+			CHECK(!syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none) && holds(p, "newer") &&
+			      access(own, F_OK) != 0 && holds(copy, "played there"), "a save with no name yet goes before the only copy");
+			unlink(p);
+			/* A copy beside a save in use is the question it was, never taken */
+			put(own, "in use", 100);
+			put(copy, "played there", 300);
+			CHECK(syncd_conflict_find("Nintendo DS", "Lone", "Lone.zip", "NDS", "Lone.zip", none) != 1 && holds(own, "in use"),
+			      "a save in use is not replaced unasked");
+			unlink(own);
+			unlink(copy);
+		}
+		/* Two versions by one handheld, with none by another: asked as well,
+		 * the newer first, whichever of the two has the game's name; and
+		 * once, as the one not picked is one of the older copies then.
+		 * Copies that are the same bytes at another time are no question */
+		{
+			static const struct { const char *file, *copy; long file_ago, copy_ago; bool ask; const char *what; } c[] = {
+				{ "solo, before", "solo, after", 400, 100, true, "the copy newer than the save in use" },
+				{ "solo, last", "solo, first", 100, 400, true, "the save in use newer than the copy" },
+				{ "solo, one", "solo, one", 100, 400, false, "the same bytes, an older copy" },
+				{ "solo, one", "solo, one", 400, 100, false, "the same bytes, a newer copy" },
+			};
+			syncconfl_file old[SYNCCONFL_MAX];
+			syncd_conflict pair[2] = { 0 };
+			size_t i;
+			int found, k, v, kept;
+
+			snprintf(key, sizeof key, "sess.%lld.95.NDS\tSolo.zip", now - 450);
+			db_set_str(db_lib(), key, "400\tquit");
+			for (i = 0; i < sizeof c / sizeof c[0]; i++) {
+				snprintf(p, sizeof p, "%s/Solo.srm", sd);
+				put(p, c[i].file, c[i].file_ago);
+				snprintf(q, sizeof q, "%s/Solo.sync-conflict-20261218-080001-3TAAKFN.srm", sd);
+				put(q, c[i].copy, c[i].copy_ago);
+				found = syncd_conflict_find("Nintendo DS", "Solo", "Solo.zip", "NDS", "Solo.zip", pair);
+				CHECK(found == (c[i].ask ? 2 : 0), "one handheld's two, %s: %d", c[i].what, found);
+				if (found != 2) { unlink(q); continue; }
+				CHECK(pair[0].mine && pair[1].mine && pair[0].f.mtime > pair[1].f.mtime, "both by it, the newer first");
+				k = i % 2;
+				CHECK(syncd_conflict_pick("Nintendo DS", "Solo", "Solo.zip", &pair[k]) &&
+				      syncd_conflict_starts("Nintendo DS", "Solo", "Solo.zip", found, &pair[k]), "picked, and it starts");
+				CHECK(holds(p, !strcmp(pair[k].f.name, "Solo.srm") ? c[i].file : c[i].copy),
+				      "from the one picked");
+				v = syncconfl_versions(sd, "Solo.srm", old, SYNCCONFL_MAX);
+				for (kept = 0; v > 0; v--) kept += old[v - 1].mtime == pair[!k].f.mtime;
+				CHECK(kept == 1, "the other one is an older copy: %d", kept);
+				CHECK(!syncd_conflict_find("Nintendo DS", "Solo", "Solo.zip", "NDS", "Solo.zip", none), "and is not asked about again");
+			}
+			/* Two states of the save in use. The same bytes at another time
+			 * are nothing to choose, and are read once: two states are 34 MB
+			 * and more, and each start of the game would read them. So a
+			 * byte changed behind the name, the length and the time is not
+			 * seen; another time says that it is */
+			snprintf(q, sizeof q, "%s/Solo.srm", sd);
+			put(q, "solo, one", 220);
+			snprintf(p, sizeof p, "%s/Solo.zip.auto.state", td);
+			put_state(p, "solo", 200, q);
+			snprintf(p, sizeof p, "%s/Solo.zip.auto.sync-conflict-20261218-080002-3TAAKFN.state", td);
+			put_state(p, "solo", 150, q);
+			found = syncd_conflict_find("Nintendo DS", "Solo", "Solo.zip", "NDS", "Solo.zip", none);
+			CHECK(!found, "a copy of the state in use, another time: %d", found);
+			{
+				struct stat was;
+				struct timeval tv[2];
+
+				CHECK(!stat(p, &was), "its time");
+				put_state(p, "sole", 150, q);
+				tv[0] = tv[1] = (struct timeval){ was.st_mtime, 0 };
+				utimes(p, tv);
+				found = syncd_conflict_find("Nintendo DS", "Solo", "Solo.zip", "NDS", "Solo.zip", none);
+				CHECK(!found, "the pair is not read at the next start: %d", found);
+				tv[0].tv_sec = tv[1].tv_sec += 4;
+				utimes(p, tv);
+			}
+			found = syncd_conflict_find("Nintendo DS", "Solo", "Solo.zip", "NDS", "Solo.zip", pair);
+			CHECK(found == 2 && strstr(pair[0].state, "sync-conflict") && !strcmp(pair[1].state, "Solo.zip.auto.state"),
+			      "one of the two changed: read again, and asked: %d", found);
+			/* States no start would go on from, as another save made them:
+			 * either answer is the save in use */
+			snprintf(q, sizeof q, "%s/Race.srm", sd);
+			put_state(p, "solo, later", 150, q);
+			snprintf(p, sizeof p, "%s/Solo.zip.auto.state", td);
+			put_state(p, "solo", 200, q);
+			found = syncd_conflict_find("Nintendo DS", "Solo", "Solo.zip", "NDS", "Solo.zip", none);
+			CHECK(!found, "two states that are refused both: %d", found);
+			unlink(p);
+			snprintf(p, sizeof p, "%s/Solo.zip.auto.sync-conflict-20261218-080002-3TAAKFN.state", td);
+			unlink(p);
+			/* Two older versions with a state each, which come first, and the
+			 * save in use with none: it is one of the two all the same, also
+			 * where the other one is another handheld's */
+			for (i = 0; i < 2; i++) {
+				snprintf(q, sizeof q, "%s/Three.srm", sd);
+				put(q, "three, in use", 60);
+				snprintf(q, sizeof q, "%s/Three.sync-conflict-20261218-090001-3TAAKFN.srm", sd);
+				put(q, "three, a", 300);
+				snprintf(p, sizeof p, "%s/Three.zip.auto.sync-conflict-20261218-090002-3TAAKFN.state", td);
+				put_state(p, "three, a", 290, q);
+				snprintf(q, sizeof q, "%s/Three.sync-conflict-20261218-100001-3TAAKFN.srm", sd);
+				put(q, "three, bb", i ? 5000 : 200);
+				snprintf(p, sizeof p, "%s/Three.zip.auto.sync-conflict-20261218-100002-3TAAKFN.state", td);
+				put_state(p, "three, bb", i ? 4990 : 190, q);
+				snprintf(key, sizeof key, "sess.%lld.96.NDS\tThree.zip", now - 350);
+				db_set_str(db_lib(), key, "340\tquit");
+				found = syncd_conflict_find("Nintendo DS", "Three", "Three.zip", "NDS", "Three.zip", pair);
+				CHECK(found == 2 && pair[0].state[0] && !pair[1].state[0] && !strcmp(pair[1].save, "Three.srm"),
+				      "three versions, by %s: the save in use is one of the two (%s, %s)", i ? "two" : "one",
+				      found == 2 ? pair[0].save : "-", found == 2 ? pair[1].save : "-");
+			}
+		}
 		/* A new game on a new card: no folder yet, for its saves or its
 		 * states, and it starts */
 		{

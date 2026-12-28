@@ -14,6 +14,7 @@
 #include "startearly.h"
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
+#include "crashcode.h"  /* ...and whether the code was still the card's */
 #include "jumppop.h"
 #include "lastboot.h"
 #include "latework.h"
@@ -72,6 +73,7 @@
 #include "sharepanel.h"
 #include "syncd.h"
 #include "coverflow.h"
+#include "lidrun.h"
 #include "library.h"
 #include "nightkeep.h"
 #include "platform.h"
@@ -149,12 +151,18 @@
 #include "mp4idx.h"
 #include "music_screen.h"
 #include "musicdl.h"
+#include "video_player.h"
+#include "vidsubs.h"
+#include "video_screen.h"
 #include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "putdown_home.h"
+#include "quickart_tex.h"
+#include "quick.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
+#include "vidstate.h"    /* what is watched and started (DESIGN.md 11.93) */
 #include "vidplace.h"    /* when a video's place is written (DESIGN.md 11.14) */
 #include "alsatry.h"     /* --alsa-try: a port's ALSA chain opened as PICO-8 opens it */
 #include "topbar.h"
@@ -233,8 +241,11 @@
 #include "panel.h"
 #include "place.h"
 #include "startwrites.h"
+#include "bootwrite.h"
+#include "safemove.h"
 #include "pminstall.h"
 #include "portclosed.h"
+#include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -242,6 +253,7 @@
 #include "shelfbuild.h"
 #include "shelfdir.h"
 #include "record.h"
+#include "shotname.h"
 #include "shots_screen.h"
 #include "esmedia.h"
 #include "gamern.h"
@@ -258,6 +270,8 @@
 #include "player2_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
+#include "boardtest.h"
+#include "boardtest_screen.h"
 #include "link_screen.h"
 #include "tour_screen.h"
 #include "devmode_screen.h"
@@ -273,10 +287,12 @@
 #include "search_page.h"
 #include "gameinfo_screen.h"
 #include "lights_screen.h"
+#include "lightsdark.h"
 #include "shots.h"
 #include "cheats_screen.h"
 #include "menu_runner.h"
 #include "shelf_keys.h"
+#include "sheetdoor.h"
 #include "shelf_draw.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
@@ -820,7 +836,7 @@ const char *strength_row_label(const app *a, int sys)
 
 /* A shelf whose core field lists more than one core, the first the default -
  * the Dreamcast: flycast2021, a libretro core run in Diatom with ZyperOS's own
- * in-game menu, and the standalone Flycast 2.7, a program run through a
+ * in-game menu, and the standalone Flycast, a program run through a
  * script. The shelf's Core row chooses (core_step, from the system menu), and
  * the choice is kept per system under core.<TAG>, beside display.<TAG>.
  * Everything that runs a game reads s->core, so choosing is writing that
@@ -828,10 +844,10 @@ const char *strength_row_label(const app *a, int sys)
  * a fact rather than a choice: it names the core.
  *
  * A core that is not on the card is passed over when there is no choice on
- * record: a card without flycast2021 plays its Dreamcast games on Flycast
- * 2.7, if that is there, without anyone visiting a menu, and the row offers
+ * record: a card without flycast2021 plays its Dreamcast games on the
+ * standalone Flycast, if that is there, without anyone visiting a menu, and the row offers
  * both. A choice on record is kept even if its core has gone, so taking
- * Flycast 2.7 off for a while does not lose it. A choice on record of a core
+ * the standalone Flycast off for a while does not lose it. A choice on record of a core
  * the shelf no longer lists is passed over the same way: the Nintendo DS's
  * core.NDS, which named DraStic's script on a card that chose it before
  * 2026-11-08, is never read, since the DS has one core now. */
@@ -1265,11 +1281,18 @@ bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,
  * auto state `st` was written by another core of the shelf than the one the
  * game starts on now, so it starts fresh instead of having Diatom refuse the
  * state without a word. The N64's: a game left on Mupen64Plus-Next, before
- * ParallelN64 was the default, or on whichever the Core row chose then. */
+ * ParallelN64 was the default, or on whichever the Core row chose then. And
+ * the Dreamcast's: a game left on Flycast 2.7, which a test image before
+ * 1.1.3-rc.1 had. */
 bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 {
 	char who[96];
 
+	if (cst_replaced_core(st, s->core)) {
+		fprintf(stderr, "corestate: %s: its auto state was left by another core than %s: "
+		        "starting it fresh\n", romfile, s->core);
+		return true;
+	}
 	if (cfg_core_count(s) < 2 || !cst_writer(st, who, sizeof who)) return false;
 	if (!cst_other_core(who, s->core, s->cores)) return false;
 	fprintf(stderr, "corestate: %s: its auto state was left by %s, the game runs on %s now: "
@@ -1467,7 +1490,7 @@ static struct {
  * the game that needs one or the other, and kept in the library's database
  * as pak.<TAG>.<file>, beside the system's core options; a game never chosen
  * for has the system's (coreopt.N64.parallel-n64-pak1, or
- * coreopt.N64.mupen64plus-pak1 on the shelf's other core). Both cores read
+ * coreopt.N64.mupen64plus-pak1 on the shelf's other core). The cores read
  * their option again whenever one changes and swap the pak in the controller
  * there and then, so the row works while the game runs, and the Controller
  * Pak's contents live in the game's own save RAM, its .srm, whichever is in.
@@ -1895,8 +1918,19 @@ void sort_all(app *a)
 	/* All Games' places follow once, after every system's order */
 	allgames_hold(true);
 	stats_hold(true);
-	for (i = 0; i < a->sys.count; i++)
-		if (!a->view[i].ref) sort_shelf(a, i);
+	for (i = 0; i < a->sys.count; i++) {
+		sysview *v = &a->view[i];
+
+		/* Recents in its own order: every caller has just built it, each
+		 * game with when it was played last, so the sessions are not read
+		 * once more for that */
+		if (v->owner && v->sort == sort_index("recent") && !strcmp(a->sys.systems[i].tag, HOMESYS_RECENT)) {
+			v->nfav = 0;
+			sort_owned_as_held(v->list.items, v->owner, v->list.count, v->sort);
+			continue;
+		}
+		if (!v->ref) sort_shelf(a, i);
+	}
 	stats_hold(false);
 	allgames_hold(false);
 	allgames_follow(a);
@@ -2017,18 +2051,43 @@ ml_kind mp4_kind_shown(void)
 
 bool mp4_books_shown(void) { return mp4_kind_shown() == ML_BOOKS; }
 
-/* The kind MP4's menu has the rows of (sys_menu_mp4_rows): the shelf's,
- * but All on a card with no songs has the videos' - no Shuffle All, no Album
- * Art - as sys_menu_build makes of the same facts */
-int mp4_rows_kind(void)
+/* What MP4's menu has rows for, where it is open (sys_menu_mp4_rows): on a
+ * shelf, the kind it shows; on a page of the Library, the songs' rows when
+ * the card has songs; over Now Playing, what plays. */
+void mp4_menu_facts(int *place, bool *music, bool *videos)
 {
-	ml_kind k = mp4_kind_shown();
+	const sm_mp4_place at = mp4_menu_place();
+	const ml_kind k = mp4_kind_shown();
+	const bool songs = ml_count_kind(&g_mp4, ML_MUSIC) > 0;
 
-	return k == ML_ALL && !ml_count_kind(&g_mp4, ML_MUSIC) ? ML_VIDEOS : k;
+	*place = at;
+	if (at == SMP_NOW) {
+		*videos = mp4c_is_videos();
+		*music = !*videos && !mp4c_is_book();
+	} else if (at == SMP_VIDEOS) {
+		*music = false;
+		*videos = true;
+	} else if (at == SMP_PAGE) {
+		*music = songs;
+		*videos = false;
+	} else {
+		*music = k == ML_MUSIC || (k == ML_ALL && songs);
+		*videos = k == ML_VIDEOS || k == ML_ALL;
+	}
 }
 
-/* How many kinds the card has: Show is in the menu only when it is two or
- * more. */
+int mp4_menu_rows(sm_mp4_row *out)
+{
+	int place;
+	bool music, videos;
+
+	mp4_menu_facts(&place, &music, &videos);
+	return sys_menu_mp4_rows((sm_mp4_place)place, music, videos,
+	                          !plat_has_wifi() && !net_internet(NULL), out);
+}
+
+/* How many kinds the card has: the Library is MP4's front when it is two
+ * or more, or one of them is music. */
 int mp4_kinds(void)
 {
 	int k, n = 0;
@@ -2108,28 +2167,6 @@ static struct { int al, index; mu_state st; double at; } g_bk = { -1, -1, MU_OFF
  * a file has none is src/vidplace.h's rule. my MP4, 2026-11-05. */
 static vidplace g_vk;
 
-static void video_key(const char *track, char *out, size_t n)
-{
-	snprintf(out, n, "video.%s", track);
-}
-
-static double video_place(const char *track)
-{
-	char key[LIB_PATH + 8], val[32];
-
-	video_key(track, key, sizeof key);
-	db_get_str(db_dev(), key, val, sizeof val, "");
-	return atof(val) > 0 ? atof(val) : 0;
-}
-
-static void video_write(const char *track, const char *value)
-{
-	char key[LIB_PATH + 8];
-
-	video_key(track, key, sizeof key);
-	db_set_str(db_dev(), key, value);
-}
-
 /* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
  * video's and a book's place let go of what they remember, where the next
  * film started wrote the deleted film's place back */
@@ -2139,6 +2176,8 @@ void mp4_places_forget(void)
 	g_bk.al = -1;
 }
 
+void mp4_place_marked(const char *track, bool watched) { vidplace_marked(&g_vk, track, watched); }
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
@@ -2146,9 +2185,14 @@ static void video_keep(bool now)
 	char ended[LIB_PATH];
 
 	if (mp4c_take_ended(ended, sizeof ended) && mp4c_is_videos())
-		vidplace_ended(&g_vk, ended, video_write);
+	{
+		vidplace_ended(&g_vk, ended, vidstate_place);
+		vidstate_watched(ended);
+	}
 	vidplace_see(&g_vk, track, mn->state == MU_PLAYING || mn->state == MU_PAUSED,
-	             mn->state == MU_PLAYING, mn->at, mn->len, now, video_write);
+	             mn->state == MU_PLAYING, mn->at, mn->len, now, vidstate_place);
+	/* Played into its last minute, it is watched, whatever comes after */
+	if (track && mn->state == MU_PLAYING && vw_into_the_end(mn->at, mn->len)) vidstate_watched(track);
 }
 
 /* MP4 BACK AFTER A POWER-OFF (src/mp4resume.h, DESIGN.md 11.67): what plays,
@@ -2346,17 +2390,35 @@ void mp4_play(const char *const *paths, int n, int start, double at,
 	mp4c_play(paths, n, start, at, book, speed, artist, album);
 }
 
-/* A queue of videos, from `start`, at its file's kept place. */
-void mp4_play_videos(const char *const *paths, int n, int start,
-                      const char *artist, const char *album)
+/* What a new queue of videos replaces, written first (mp4_play) */
+static void videos_new(void)
 {
 	book_keep(true);
 	g_bk.al = -1;
 	g_vk.track[0] = '\0';
 	g_rs = (mp4resume_seen){ 0 };
 	g_rs_queue = MR_ALBUM;
-	mp4c_play_videos(paths, n, start, start >= 0 && start < n ? video_place(paths[start]) : 0,
-	                  artist, album);
+}
+
+/* A queue of videos, from `start`, at its file's kept place. */
+void mp4_play_videos(const char *const *paths, int n, int start,
+                      const char *artist, const char *album)
+{
+	videos_new();
+	const double at = start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0;
+
+	mp4c_play_videos(paths, n, start, at, start >= 0 && start < n ? vplay_speed_of(paths[start]) : 1.0, artist, album);
+	vplay_from(at);
+}
+
+void mp4_play_films(const char *const *paths, int n, int start)
+{
+	if (start < 0 || start >= n) return;
+	videos_new();
+	const double at = vidstate_place_of(paths[start]);
+
+	mp4c_play_films(paths, n, start, at, vplay_speed_of(paths[start]));
+	vplay_from(at);
 }
 
 /* What the row says played when the power went, back on Now Playing, paused
@@ -2413,6 +2475,10 @@ static bool resume_start(void)
 			if (g_mp4.albums[i].kind == ML_MUSIC)
 				for (t = 0; t < g_mp4.albums[i].n; t++)
 					paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
+	} else if (g_mp4.albums[al].solo) {
+		/* The list it was opened from is not kept: every film */
+		for (i = 0; i < g_mp4.nalbums; i++)
+			if (g_mp4.albums[i].solo) paths[n++] = g_mp4.tracks[g_mp4.albums[i].first].path;
 	} else {
 		for (t = 0; t < g_mp4.albums[al].n; t++)
 			paths[n++] = g_mp4.tracks[g_mp4.albums[al].first + t].path;
@@ -2425,15 +2491,14 @@ static bool resume_start(void)
 		mp4_play(paths, n, start, r.at, false, 1.0, NULL, NULL);
 	} else {
 		const ml_album *b = &g_mp4.albums[al];
-		const char *artist = b->solo ? "" : g_mp4.artists[mp4_artist_of(al)].name;
+		const char *artist = g_mp4.artists[mp4_artist_of(al)].name;
 
-		if (b->kind == ML_VIDEOS) {
-			book_keep(true);
-			g_bk.al = -1;
-			g_vk.track[0] = '\0';
-			g_rs = (mp4resume_seen){ 0 };
-			g_rs_queue = MR_ALBUM;
-			mp4c_play_videos(paths, n, start, r.at, artist, b->name);
+		if (b->solo) {
+			videos_new();
+			mp4c_play_films(paths, n, start, r.at, vplay_speed_of(r.track));
+		} else if (b->kind == ML_VIDEOS) {
+			videos_new();
+			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track), artist, b->name);
 		} else {
 			mp4_play(paths, n, start, r.at, b->book, b->book ? book_speed(al) : 1.0, artist, b->name);
 		}
@@ -2452,7 +2517,8 @@ static void mp4_track_names(const char *track, char *artist, size_t an,
 
 	artist[0] = album[0] = '\0';
 	if (al < 0) return;
-	snprintf(artist, an, "%s", g_mp4.artists[mp4_artist_of(al)].name);
+	/* A film is by nobody */
+	if (!g_mp4.albums[al].solo) snprintf(artist, an, "%s", g_mp4.artists[mp4_artist_of(al)].name);
 	snprintf(album, aln, "%s", g_mp4.albums[al].name);
 }
 
@@ -2487,6 +2553,11 @@ static void mp4_setup(bool shot, bool route, const char *mode)
 	mp4c_init(shot ? "" : bin, P_CARD);
 	mp4c_on_before_heard(route ? aout_before_mp4 : NULL);
 	mp4c_names_by(mp4_track_names);
+	mp4c_places_by(vidstate_place_of);
+	mp4c_speeds_by(vplay_speed_of);
+	mp4c_titles_by(video_title);
+	mp4c_tracks_by(vidsubs_play);
+	mp4c_subs_by(vidsubs_said);
 	/* The play mode the player left it in. */
 	db_get_str(db_dev(), "mp4.mode", m, sizeof m, "in order");
 	if (mode) snprintf(m, sizeof m, "%s", mode);
@@ -3803,6 +3874,16 @@ static bool on_game_idle(void)
 	return true;
 }
 
+/* Unless on the charger - the feature exists to stop a game running
+ * unattended on battery, and plugged in there is no battery reason and no
+ * cost to leaving it. on_game_tick keeps this true if the cable changes
+ * mid-game. */
+void game_idle_say(const app *a)
+{
+	g_idle_secs = a->auto_off;
+	game_idle_tell(true);
+}
+
 /* "Getting hot" (src/heat.h, DESIGN.md 11.23): the chip's temperature, read
  * every HEAT_POLL_MS by every screen through idle_due and by a game's tick,
  * and said where it can be seen - Zyper's pop-up on the home and the shelves
@@ -3934,6 +4015,9 @@ static void on_game_tick(void)
 	 * can draw nothing while a game runs, blinking when critical. Sent only
 	 * on a change; the level is read every five seconds. */
 	plat_resident_low_battery(battery_level());
+
+	/* The lid shut over the game: it is asked to pause (src/lidrun.h) */
+	lid_game_tick();
 
 	/* Play time. Writes at most one unsynced row and usually nothing, and
 	 * never an fsync: measured on the card, an fsync is 1.56 ms median but
@@ -4096,7 +4180,8 @@ notice notice_of(const nq_item *it)
 {
 	notice n = { .head = it->head, .body = it->body, .art = (toastart_id)it->art,
 	             .tone = (toast_tone)it->tone, .picture = it->badge[0] ? it->badge : NULL,
-	             .square = true, .value = it->value, .target = it->target };
+	             .square = true, .key = it->key[0] ? it->key : NULL,
+	             .value = it->value, .target = it->target };
 
 	if (it->kind == NQ_UNLOCK || it->kind == NQ_PROGRESS) n.art = TOASTART_TROPHY;
 	/* The achievement's name is the news, over what it was worth */
@@ -4280,12 +4365,7 @@ void popup_picture(toast_tone tone, const char *head, const char *body, const ch
 	char where[CFG_STR * 2];
 
 	if (!body && path) {
-		const char *folder = strstr(path, "/Screenshots/");
-		const char *end = folder ? strrchr(path, '/') : NULL;
-
-		/* "Screenshots/Nintendo 64", where the file is */
-		if (folder && end > folder) snprintf(where, sizeof where, "%.*s", (int)(end - folder - 1), folder + 1);
-		else snprintf(where, sizeof where, "%s", path);
+		if (!shot_where(path, where, sizeof where)) snprintf(where, sizeof where, "%s", path);
 		body = where;
 	}
 	popup_show(&(notice){ .head = head, .body = body, .art = TOASTART_CAMERA, .tone = tone, .picture = path });
@@ -4426,7 +4506,8 @@ static void on_disk(const char *state, int disk, char side)
 	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(TOASTART_DISK, TOAST_PLAIN, head, body);
 }
 
-/* The game that ended left a save the card did not take: said on the shelf
+/* The game that ended left a save, its own or the state it goes on from,
+ * that the card did not take: said on the shelf
  * once it is up (launch_screen.c), taken there */
 static bool g_srm_lost;
 
@@ -4446,7 +4527,7 @@ bool srm_lost_take(void)
  * said at once, with no LOAD: the strip says "Empty" for the same file. */
 static void on_quick(int what, const char *path)
 {
-	char slot[32];
+	char slot[48];
 
 	/* The game's own save, which the card did not take: over the game, or on
 	 * the shelf the game has ended to */
@@ -4637,6 +4718,8 @@ void usb_auto_save(bool on)
 bool g_usb_offer_due;
 /* A test build's first start: its question due (src/testbuild_screen.h) */
 static bool g_testbuild_due;
+/* The question about a Board Test that was cut short (boardtest_early) */
+static bool g_boardtest_due;
 
 void usb_offer_count(void)
 {
@@ -4923,7 +5006,7 @@ static void status_gather(status_marks *m, bool moving)
 
 		m->update = true;
 		m->update_pct = v->st.total ? (int)(v->st.done * 100 / v->st.total) : 0;
-	} else if (dlq_behind()) {
+	} else if (dlq_behind() || (page_covered() && dlq_busy())) {
 		/* The downloads going on behind the screen (src/dlq.h): the same
 		 * arrow into a tray, swept as far as the lanes have got; not on
 		 * their own page, which shows the run whole */
@@ -4979,7 +5062,9 @@ bool status_clock(time_t t, char *out, size_t n)
  * Returns how long until it changes by itself, in ms, and tells the shelf's
  * loop the same. */
 static topbar_drawn g_topbar;
-unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
+
+unsigned draw_topbar_as(SDL_Renderer *r, int theme, SDL_Color soft, bool moving, int batt_mode,
+                        topbar_drawn *out)
 {
 	topbar t = { .theme = theme, .soft = soft };
 	struct timespec ts;
@@ -4992,13 +5077,13 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	wait = status_blink(&t.marks);
 	/* MENU > Battery Icon > Percentage or Both: the charge in the cell
 	 * (src/topbar.c draws it); it changes as the marks do, once a percent */
-	t.num = g_batt_mode == BATT_PCT || g_batt_mode == BATT_BOTH;
+	t.num = batt_mode == BATT_PCT || batt_mode == BATT_BOTH;
 	/* Time Left or Both: "2h 15m" left of the battery when there is a time,
 	 * the time to full on the cable, and a frame every minute while it
 	 * shows, as the clock asks, so it counts down; "On hold" at the Charge
 	 * Limit and "Charged" when full. Nothing until a time comes, or where
 	 * none can (2026-12-11): the battery alone says the rest. */
-	if ((g_batt_mode == BATT_TIME || g_batt_mode == BATT_BOTH) && t.marks.batt >= 0) {
+	if ((batt_mode == BATT_TIME || batt_mode == BATT_BOTH) && t.marks.batt >= 0) {
 		corner_view cv = corner_view_now(&t.marks);
 
 		if (cv.kind == CORNER_TIME) {
@@ -5042,6 +5127,15 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	} else {
 		t.start = t.now = plat_now_ms();
 	}
+	/* Another screen's bar, drawn into its own picture: the same marks,
+	 * at rest (a picture that is kept shows the battery's fill, never the
+	 * second of its blink without it), and the home's boxes are not its */
+	if (out) {
+		t.marks.blink_off = false;
+		t.still = t.apart = true;
+		topbar_draw(r, &t, out);
+		return wait;
+	}
 	t.toast_k = hometoast_over_bar(&t.toast_x0, &t.toast_x1);
 	topbar_draw(r, &t, &g_topbar);
 	/* Every frame while it glides, as any motion asks */
@@ -5055,6 +5149,11 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	g_marks_w = g_topbar.marks_w;
 	g_pct_natural = g_topbar.batt_natural;
 	return wait;
+}
+
+unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
+{
+	return draw_topbar_as(r, theme, soft, moving, g_batt_mode, NULL);
 }
 
 /* MP4's own shelf of albums. It has the home's header since 2026-11-09 (the
@@ -5082,6 +5181,12 @@ void draw_status(app *a)
 int header_half(void)
 {
 	return topbar_half(&g_topbar);
+}
+
+/* topbar_room, the same: Album's tabs and an open album's name */
+void header_room(int *x0, int *x1)
+{
+	topbar_room(&g_topbar, x0, x1);
 }
 
 
@@ -5247,6 +5352,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	s->side_foot = g_menu_side_foot;
 	s->pin_foot = g_menu_pin_foot;
 	s->secret = g_menu_secret;
+	s->close = g_menu_close;
 	if (panel_is_tiles(kind) || kind == PANEL_CONFIRM) {
 		int i;
 
@@ -5318,7 +5424,7 @@ void snap_draw(app *a, mm_pose pose)
 		void (*head)(app *, const SDL_Rect *) = g_menu_header;
 		void (*side)(app *, const menu_side *) = g_menu_side;
 		int head_h = g_menu_header_h, side_w = g_menu_side_w, side_foot = g_menu_side_foot;
-		bool pin = g_menu_pin_foot;
+		bool pin = g_menu_pin_foot, close = g_menu_close;
 
 		g_row_mark = (void (*)(app *, const menu_row *, int, int, float))s->row_mark;
 		g_menu_header = (void (*)(app *, const SDL_Rect *))s->header;
@@ -5327,6 +5433,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_side_w = s->side_w;
 		g_menu_side_foot = s->side_foot;
 		g_menu_pin_foot = s->pin_foot;
+		g_menu_close = s->close;
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
 		           s->has_vcolors ? s->vcolors : NULL, s->visits_all, s->loop_at,
@@ -5339,6 +5446,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_side_w = side_w;
 		g_menu_side_foot = side_foot;
 		g_menu_pin_foot = pin;
+		g_menu_close = close;
 	}
 	g_menu_tabs = tabs;
 	g_menu_zyper = z;
@@ -5458,6 +5566,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_side_foot = st->side_foot;
 	g_menu_pin_foot = st->pin_foot;
 	g_menu_secret = st->secret;
+	g_menu_close = st->close;
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
 	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
@@ -5467,6 +5576,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_side_foot = 0;
 	g_menu_pin_foot = false;
 	g_menu_secret = false;
+	g_menu_close = false;
 	g_menu_header = NULL;
 	g_row_mark = NULL;
 	g_menu_tabs = NULL;
@@ -5834,8 +5944,9 @@ static void up_channel_copy_once(void)
 	fprintf(f, "%s\n", now);
 	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
 	ok = fclose(f) == 0 && ok;
-	if (ok && !rename(tmp, p)) sync();   /* the rename too, before a power cut */
-	else remove(tmp);
+	/* The rename too, before a power cut, and not the whole card with it: MENU
+	 * comes here on the launcher's own thread */
+	if (!ok || safe_rename(tmp, p) != SAFEMOVE_DONE) remove(tmp);
 }
 
 static void up_channel_load(bool shot)
@@ -5846,7 +5957,7 @@ static void up_channel_load(bool shot)
 	g_up_test = !strcmp(v, "test");
 	if (g_up_test) fprintf(stderr, "update: channel test\n");
 	/* The copy for the update program goes after the first frame
-	 * (src/startwrites.h): it can end in a whole sync(), and nothing on
+	 * (src/startwrites.h): the card can take its time, and nothing on
 	 * the home waits for it */
 	if (!shot && up_have()) startwrites_add("the update channel's copy", up_channel_copy);
 }
@@ -6515,7 +6626,8 @@ leave_end panel_leave_run(app *a, void (*backdrop)(app *, void *, float),
 
 	for (;;) {
 		plat_input_poll(&a->in);
-		if (a->in.quit_requested || want_quit) {
+		/* ...and !running: quit under a lock that came in this poll */
+		if (a->in.quit_requested || want_quit || !a->running) {
 			a->running = false;
 			how = LEAVE_QUIT;
 			break;
@@ -6788,7 +6900,9 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 		plat_input_poll(&a->in);
 		if (guard) ask_settle(a, guard);
 		ui_sounds_follow();
-		if (a->in.quit_requested) { a->running = false; answer = CQ_NONE; cut = true; break; }
+		/* ...and !running: the handheld turned off under a lock over the
+		 * question (src/menukeys_screen.c), which is no longer asked */
+		if (a->in.quit_requested || !a->running) { a->running = false; answer = CQ_NONE; cut = true; break; }
 		now = anim_now();
 		if (pressing) {
 			/* The answer pressing, then the panel goes: a press ends it at
@@ -6972,8 +7086,6 @@ const char *tiles_hints(const char *b_word)
 	return out;
 }
 
-static const char *tiles_hints_charge_only(void) { return tiles_hints(T(S_KEYHINT_CHARGE_ONLY)); }
-
 /* A list's (choice_list_panel): A chooses and B's own answer; Up and Down
  * move, as in every list, so no hint says so */
 const char *list_hints(const char *b_word)
@@ -7022,9 +7134,9 @@ void ask_guard_start(app *a, usbpower_guard *g)
 }
 
 /* A question in tiles at `pose` (src/ds/tiles.c), through the menus' panel
- * pass: its style from its kind (tiles_show), its legend the Charge Only
- * hints where no note gives one (Computer Connected's), its hints off while a
- * question that came by itself takes no button yet (ask_settle) */
+ * pass: its style from its kind (tiles_show), its legend its
+ * last note, its hints off while a question that came by itself takes no
+ * button yet (ask_settle) */
 static bool tiles_pass_begin(void *ctx) { return panel_pass_begin(ctx); }
 static void tiles_pass_end(void *ctx, const SDL_Rect *panel, mm_pose pose) { panel_pass_end(ctx, panel, pose); }
 
@@ -7035,8 +7147,8 @@ void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
 
 	ds_tiles_draw(a->r, &(ds_tiles){
 		.style = kind == PANEL_TILES_GRID ? DS_TILES_GRID : kind == PANEL_LIST ? DS_TILES_LIST : DS_TILES_ROW,
-		.heading = heading, .rows = tiles, .n = n, .marks = marks, .sel = sel,
-		.legend = tiles_hints_charge_only(), .hints = g_tiles_hints }, pose, &pass);
+		.heading = heading, .rows = tiles, .n = n, .marks = marks, .art_draw = quickart_mark_draw, .sel = sel,
+		.legend = "", .hints = g_tiles_hints }, pose, &pass);
 }
 
 
@@ -7265,7 +7377,7 @@ static int menu_rows_widest(app *a)
 		bool mp4 = is_mp4(&a->sys.systems[i]);
 		/* Apps' menu is Favorites' rows too (sys_menu's fav) */
 		bool own  = mp4 || a->view[i].owner || is_apps(&a->sys.systems[i]);
-		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
+		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), lookrow = -1;
 		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
 		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
 		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
@@ -7293,31 +7405,26 @@ static int menu_rows_widest(app *a)
 		}
 		if (mp4) {
 			sm_mp4_row ids[SM_MP4_ROWS];
-			int nn = sys_menu_mp4_rows(mp4_rows_kind(), mp4_kinds() > 1,
-			                            !plat_has_wifi() && !net_internet(NULL), ids);
+			int nn = mp4_menu_rows(ids);
 
 			for (k = 0; k < nn; k++) {
 				if (ids[k] == SMM_SORT) srow = k;
-				if (ids[k] == SMM_SHOW) show = k;
 				if (ids[k] == SMM_LOOK) lookrow = k;
 			}
-			/* The longer of Show's two values, so turning it over does not
-			 * change the menu's width under the cursor. */
-			if (show >= 0) {
-				int mw;
-
-				rows[show].value = "Audiobooks";
-				mw = menu_measure(rows, n, heading);
-				if (mw > w) w = mw;
-			}
-			/* And Player Look's each look, for the same reason */
+			/* Player Look at each look, so turning it over does not change
+			 * the menu's width under the cursor; with the key after it where
+			 * the row says one (over a song's Now Playing) */
 			if (lookrow >= 0 && bufs.choice[lookrow].labels) {
 				const char *keep = rows[lookrow].value;
 
 				for (k = 0; k < bufs.choice[lookrow].n; k++) {
 					int mw;
 
-					rows[lookrow].value = bufs.choice[lookrow].labels[k];
+					const char *key = keep ? strstr(keep, MENU_PARTNER_MARK) : NULL;
+					char with[96];
+
+					snprintf(with, sizeof with, "%s%s", bufs.choice[lookrow].labels[k], key ? key : "");
+					rows[lookrow].value = with;
 					mw = menu_measure(rows, n, heading);
 					if (mw > w) w = mw;
 				}
@@ -7747,7 +7854,7 @@ void copy_file(const char *from, const char *to)
 const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_LANG] = "lang", [TOUR_WELCOME] = "welcome", [TOUR_MOVE] = "move", [TOUR_A] = "a",
 	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_FAV] = "fav", [TOUR_MENU] = "menu",
-	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
+	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_RECORD] = "record", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
 	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
 	[TOUR_SAVER] = "saver", [TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
@@ -8092,6 +8199,16 @@ static void port_overlay(SDL_Renderer *r)
 	mk_overlay(r);
 }
 
+/* Quick Settings over the screen as it is (sheet_fn). Nothing to show, or no
+ * picture of the screen to come down over: the press did nothing */
+static void quick_run(app *a, sheet_where w)
+{
+	static const quick_where OVER[] = { [SHEET_HOME] = QUICK_AT_HOME, [SHEET_GAME] = QUICK_OVER_GAME,
+	                                    [SHEET_PORT] = QUICK_OVER_PORT };
+
+	if (!quick_open(a, OVER[w])) uisound_play(DS_SOUND_DENY);
+}
+
 /* --port-menu TAG GAME (src/portmenu.h): the in-game menu over a program of
  * its own (OpenBOR, the standalone Flycast, a port from the Ports
  * shelf and PortMaster itself, whose GAME is the port's script), and only
@@ -8260,6 +8377,7 @@ static int port_menu_main(int argc, char **argv)
 	g_port_unseen = !port_seen(tag);
 	plat_set_overlay(port_overlay);
 	plat_each_poll(port_menu_poll);
+	sheet_door(quick_run, true);   /* SELECT in it, as in a game's menu */
 	/* The buttons this menu's alone where portkeys cannot empty the
 	 * stopped program's queues of its presses afterwards (platform.h) */
 	plat_input_alone();
@@ -8350,10 +8468,13 @@ static int port_menu_main(int argc, char **argv)
 		 * on: Continue's QUIET over a Diatom game (gm_resume) */
 		port_quiet_follow(true);
 	}
+	/* No launcher comes after a POWER here: the boot screen's words now */
+	if (how == PORT_MENU_POWER) boot_theme_last();
 	/* The window closed, which puts back on the panel the frame SDL found
 	 * there - the port's - before the port has the display again */
 	uisound_release();
 	plat_input_quit();
+	quick_forget();
 	ui_quit();
 	plat_video_quit();
 	db_shutdown();
@@ -8528,6 +8649,8 @@ static int pick_folder_main(int argc, char **argv)
 	} else {
 		fprintf(stderr, "pick folder: none chosen\n");
 	}
+	/* No launcher comes after a POWER here: the boot screen's words now */
+	if (how == PICKFOLDER_POWER) boot_theme_last();
 	uisound_release();
 	plat_input_quit();
 	ui_quit();
@@ -8797,6 +8920,13 @@ static void soft_home(app *a)
 }
 
 /* What the first picture did not need, in the order it has without one */
+/* What a TV plugged in waits for (plat_on_display_wait). The downloads of a
+ * game that runs stand still, so they are not waited for. */
+static bool files_on_their_way(void)
+{
+	return xs_moving() || (dlq_busy() && !dlq_in_game());
+}
+
 static void sounds_start(void)
 {
 	char dir[CFG_STR * 2], builtin[CFG_STR * 2];
@@ -8859,7 +8989,7 @@ static void after_picture(app *a, bool bar)
 		core_load(a);
 	}
 	usblink_sync(db_dev(), P_USERDATA);
-	usblink_release_dev(devmode_unlocked(db_dev()));
+	usblink_release_dev(dev_usb_on());
 	usblink_port_start(devmode_usb(db_dev()));
 	power_button_load();
 	if (!on_charger()) remove(CHG_FULL_ONCE);
@@ -8872,6 +9002,7 @@ static void after_picture(app *a, bool bar)
 	 * heard as soon as its player is open, at the level the codec has */
 	sounds_start();
 	stickcal_apply(db_dev());
+	side_lights_dark_start();
 	if (bar) {
 		home_saved_write(a);
 		icons_kept_begin(a);
@@ -8904,6 +9035,10 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(a);
+	lid_init(a);
+#ifdef ZYPEROS_DESK
+	desk_asks(quick_ask, mk_lock_now);
+#endif
 	/* ...and a recording of the whole system, which can be older than this
 	 * launcher */
 	plat_each_poll(every_poll);
@@ -8923,6 +9058,7 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 		 * reads them (src/stickcal.h): nothing where none was kept, or on a
 		 * handheld whose sticks take none */
 		stickcal_apply(db_dev());
+		side_lights_dark_start();
 		t_mark("settings");
 	}
 	/* Before ui_init, which is where the sizes are decided; it persists across
@@ -8956,6 +9092,9 @@ int main(int argc, char *argv[])
 	bool hand_back = false;
 	const bool asks = argc > 1 && cli_asks(argv[1]);
 
+	/* A crash's code beside the card's (src/crashcode.h): before the handler
+	 * below, whose record it is still reading */
+	if (argc > 1 && !strcmp(argv[1], CRASHCODE_ARG)) return crashcode_main(argc, argv);
 	/* A crash says where it was, in the log and in a record the next start
 	 * makes a report of (src/crashrec.h), in every one of this binary's
 	 * modes */
@@ -8987,10 +9126,15 @@ int main(int argc, char *argv[])
 	/* The launcher before this one crashed: its record made a report, as a
 	 * kernel panic's is, by plastron's crashlog (the Pixel 2's) */
 	if (crashrec_waiting(crashrec_path())) {
+		char code[CFG_STR];
+
 		/* ...and Zyper says it on the home, with its code (lastboot_watch);
 		 * read before crashlog takes the record away */
 		lastboot_crash_seen(crashrec_path());
-		if (access(CRASHLOG, X_OK) == 0) {
+		snprintf(code, sizeof code, "%s%s", crashrec_path(), CRASHCODE_END);
+		if (crashcode_start(code, crashrec_path())) {
+			fprintf(stderr, "crash: the launcher before this one crashed: its code is compared with the card's\n");
+		} else if (access(CRASHLOG, X_OK) == 0) {
 			char *cl[] = { CRASHLOG, "--launcher", (char *)crashrec_path(), NULL };
 
 			fprintf(stderr, "crash: the launcher before this one crashed: %s\n",
@@ -9261,7 +9405,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--store-net") && i + 1 < argc) shot_store_net = atoi(argv[++i]);
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
-		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-10 Rename's) */
+		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-11 Rename's) */
 		else if (!strcmp(argv[i], "--gm-said") && i + 1 < argc) shot_gm_said = atoi(argv[++i]);
 		/* The game under the cursor deleted as Delete Game's yes deletes it,
 		 * then the shot: the shelf after, and what went on stderr */
@@ -9313,6 +9457,7 @@ int main(int argc, char *argv[])
 		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
+		else if (!strcmp(argv[i], "--portzip") && i + 1 < argc) shot_portzip = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
 			shot_songpop = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
@@ -9417,6 +9562,12 @@ int main(int argc, char *argv[])
 		 * their most without it */
 		else if (!strcmp(argv[i], "--ask-rows") && i + 1 < argc) shot_ask_rows_spec = argv[++i];
 		else if (!strcmp(argv[i], "--confirm-fit")) shot_confirm_fit = true;
+		else if (!strcmp(argv[i], "--quick") && i + 1 < argc) {
+			shot_quick = atoi(argv[++i]);
+			while (i + 1 < argc && shot_quick_word(argv[i + 1])) i++;
+		}
+		else if (!strcmp(argv[i], "--quick-fit")) shot_quick_fit = 1;
+		else if (!strcmp(argv[i], "--quick-fit-red")) shot_quick_fit = 2;
 		else if (!strcmp(argv[i], "--controls-fit")) {
 			shot_controls_fit = "all";
 			if (i + 1 < argc && (!strcmp(argv[i + 1], "game") || !strcmp(argv[i + 1], "home")))
@@ -9499,6 +9650,7 @@ int main(int argc, char *argv[])
 		 * WxH[@ASPECT]: the core's picture the in-game menu's frame stands
 		 * for, which the Display list's picture draws with */
 		else if (!strcmp(argv[i], "--pick-at") && i + 1 < argc) shot_pick_at = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--pick-demo") && i + 1 < argc) shot_pick_demo = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--pick-en") && i + 1 < argc) shot_pick_en = argv[++i];
 		else if (!strcmp(argv[i], "--expect-en") && i + 1 < argc) shot_expect_en = argv[++i];
 		else if (!strcmp(argv[i], "--gm-source") && i + 1 < argc) {
@@ -9574,7 +9726,9 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--tour-music")) shot_tour_music = true;
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
+		else if (!strcmp(argv[i], "--tour-demo") && i + 1 < argc) shot_tour_demo = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--tour-short") && i + 1 < argc) shot_tour_short = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
 		/* --port-waiting: with --gamemenu N port, the menu over a program
 		 * still starting (Keep Waiting) */
@@ -9634,6 +9788,12 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--album")) {
 			shot_album = "library";
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_album = argv[++i];
+		}
+		else if (!strcmp(argv[i], "--album-day") && i + 1 < argc) {
+			if (sscanf(argv[++i], "%4d-%2d-%2d", &shot_album_day[0], &shot_album_day[1], &shot_album_day[2]) != 3) {
+				fprintf(stderr, "--album-day: %s is no day\n", argv[i]);
+				return 2;
+			}
 		}
 		/* --search QUERY [CURSOR]: what Search Games finds, as its page */
 		else if (!strcmp(argv[i], "--search") && i + 1 < argc) {
@@ -9728,14 +9888,22 @@ int main(int argc, char *argv[])
 		/* MENU > Help > Report a Bug: off, sending, sent, failed, limit,
 		 * what; idea, Suggest an Idea */
 		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
-		/* MENU > Help > Test This Build: start, sending, failed, limit,
-		 * last, last-off */
+		/* MENU > Help > Tests and Fixes > Test This Build: start,
+		 * sending, failed, limit, last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
 		else if (!strcmp(argv[i], "--whatsnew") && i + 1 < argc) shot_whatsnew = argv[++i];
+		/* MENU > Help > Tests and Fixes, a signed test's screens: list,
+		 * empty, reading, unread, page, script, sends, starting, step,
+		 * ask, ask-long, ask-seven, undo, answers, answers-none, -many,
+		 * -timeout, -failed and -restart, keeping, clearing, kept,
+		 * not-kept, early-first, early-restart, early-first-restart,
+		 * done-restart, and why none starts: battery, game, update,
+		 * busy, no-start, changed */
+		else if (!strcmp(argv[i], "--boardtest") && i + 1 < argc) shot_boardtest = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
-		 * test build's Help tab and screen on a build that is not one */
+		 * test build's rows and screen on a build that is not one */
 		else if (!strcmp(argv[i], "--test-build") && i + 1 < argc) setenv("ZYPEROS_DESK_VERSION", argv[++i], 1);
 #endif
 		else if (!strcmp(argv[i], "--about")) {
@@ -9752,7 +9920,8 @@ int main(int argc, char *argv[])
 			if (g_shot_snap_k > 1) g_shot_snap_k = 1;
 		}
 		/* --saver [cover]: the screensaver, over a test picture; --saver-alpha F
-		 * how far the clip has faded up, 0 to 1 */
+		 * how far the clip has faded up, 0 to 1, and --saver-tell F how far in what
+		 * is said over it is */
 		else if (!strcmp(argv[i], "--saver")) {
 			g_shot_saver = i + 1 < argc && !strcmp(argv[i + 1], "cover") ? (i++, 1) : 0;
 			/* --saver clock HH:MM */
@@ -9769,6 +9938,8 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--saver-alpha") && i + 1 < argc) {
 			g_shot_saver_alpha = (float)atof(argv[++i]);
+		} else if (!strcmp(argv[i], "--saver-tell") && i + 1 < argc) {
+			g_shot_saver_tell = (float)atof(argv[++i]);
 		}
 		/* --sheen T: the games shelf with the light T of the way across its
 		 * focused card with no art; --sharp K its frame of play K of the
@@ -9838,6 +10009,7 @@ int main(int argc, char *argv[])
 		 * while File Transfer runs over Wi-Fi, without it */
 		else if (!strcmp(argv[i], "--cable-toast")) shot_cable_toast = 1;
 		else if (!strcmp(argv[i], "--cable-toast-no-key")) shot_cable_toast = 2;
+		else if (!strcmp(argv[i], "--cable-toast-ssh")) shot_cable_toast = 3;
 		else if (!strcmp(argv[i], "--toast-ms") && i + 1 < argc) hometoast_shot_ms = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--hk-game")) shot_hk_game = true;
 		else if (!strcmp(argv[i], "--hk-ask") && i + 1 < argc) shot_hk_ask = atoi(argv[++i]);
@@ -9892,15 +10064,6 @@ int main(int argc, char *argv[])
 				return 2;
 			}
 		}
-		else if (!strcmp(argv[i], "--usb-ask")) {
-			shot_usb = 0;
-			if (i + 1 < argc && argv[i + 1][0] != '-') shot_usb = atoi(argv[++i]);
-			if (i + 1 < argc && !strcmp(argv[i + 1], "plain")) { shot_usb_dev = false; i++; }
-			/* "drive": with USB Drive, as an image with usbdrive asks it */
-			if (i + 1 < argc && !strcmp(argv[i + 1], "drive")) { shot_usb_drive = true; i++; }
-			/* "ssh": Developer Mode's SSH up on the cable, its line under the tiles */
-			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
-		}
 		/* --usb-drive N: USB Drive's picture N (connected, finishing, failed,
 		 * confirm, held), then the atlas */
 		else if (!strcmp(argv[i], "--usb-drive") && i + 1 < argc) {
@@ -9929,6 +10092,7 @@ int main(int argc, char *argv[])
 			g_replug.say = USBPOWER_SAY_COMPUTER;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { g_replug.say = USBPOWER_SAY_PHONE; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { g_replug.say = USBPOWER_SAY_IPHONE; i++; }
+			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone-net")) { g_replug.say = USBPOWER_SAY_IPHONE_NET; i++; }
 		}
 		/* --phone-online: the internet through a phone on the USB cable,
 		 * for MENU's row; with --wifi-page, for the Wi-Fi page's line */
@@ -9952,11 +10116,22 @@ int main(int argc, char *argv[])
 			shot_usb_mode = 0;
 			if (i + 1 < argc && (argv[i + 1][0] == '0' || argv[i + 1][0] == '1')) shot_usb_mode = atoi(argv[++i]);
 		}
+		/* --usb-cable [N] [ssh] [portal] [dev]: the USB cable's list, row N;
+		 * with "ssh", Developer Mode's SSH on the cable; "portal", Web
+		 * Portal is what is on; "dev", a development image's */
+		else if (!strcmp(argv[i], "--usb-cable")) {
+			shot_usb_cable = 1;
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '3' && !argv[i + 1][1]) shot_usb_cable = atoi(argv[++i]);
+			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
+			if (i + 1 < argc && !strcmp(argv[i + 1], "portal")) { shot_usb_portal = true; i++; }
+			if (i + 1 < argc && !strcmp(argv[i + 1], "dev")) { shot_usb_cable_dev = true; i++; }
+		}
 		else if (!strcmp(argv[i], "--usb-power")) {
 			shot_power = UP_COMPUTER;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "said")) { shot_power = UP_TILES; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { shot_power = UP_TILES + 1; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { shot_power = UP_TILES + 2; i++; }
+			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone-net")) { shot_power = UP_TILES + 3; i++; }
 			else if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '2')
 				shot_power = atoi(argv[++i]);
 		}
@@ -9997,6 +10172,10 @@ int main(int argc, char *argv[])
 			/* The phone's states with the cursor on the phone; the kinds
 			 * below move it to Off or Same Buttons */
 			v->phone = true;
+			/* Controller among the choices where this handheld's port takes
+			 * one: its profile's, as a computer's own port says nothing
+			 * without desk mode's cable (plat_usb_port) */
+			v->usb_can = plat_profile()->usb_port.pads;
 			v->cur = P2_CHOICE_PHONE;
 			v->other = P2_NO_LINK;          /* no Y: only the network's kinds have one */
 			v->players = 2;
@@ -10031,11 +10210,20 @@ int main(int argc, char *argv[])
 			else if (!strcmp(kind, "same-off"))  { v->st = P2_OFF; v->same = true; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "same-phone")) { v->st = P2_OFF; v->same = true; }
 			else if (!strcmp(kind, "taken"))     v->cur = P2_CHOICE_SAME;
+			/* The USB pad, on a handheld that reads one: under the cursor
+			 * before A, once on, with none plugged in, on and pulled out,
+			 * with a friend's phone on, and Off's page with a pad in */
+			else if (!strcmp(kind, "pick-usb"))  { v->st = P2_OFF; v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb"))       { v->st = P2_OFF; v->usb = v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "no-usb"))    { v->st = P2_OFF; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb-out"))   { v->st = P2_OFF; v->usb = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb-phone")) { v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "off-usb"))   { v->st = P2_OFF; v->usb_in = true; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "off-stops")) v->cur = P2_CHOICE_OFF;
-			else if (!strcmp(kind, "nophone"))   { v->st = P2_OFF; v->phone = false; v->cur = P2_CHOICE_OFF; }
+			else if (!strcmp(kind, "nophone"))   { v->st = P2_OFF; v->phone = v->usb_can = false; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "nophone-same")) {
 				v->st = P2_OFF;
-				v->phone = false;
+				v->phone = v->usb_can = false;
 				v->same = true;
 				v->cur = P2_CHOICE_SAME;
 			}
@@ -10633,6 +10821,7 @@ int main(int argc, char *argv[])
 	if (!shot_path) sshlink_stop();
 	t_boot0 = plat_now_ms();
 	if (!shot_path) start_rcu(true);
+	boot_theme_begin();
 	paths_init();
 
 	/* Before anything reads a setting. Two databases, because the files this
@@ -10698,7 +10887,7 @@ int main(int argc, char *argv[])
 		/* Developer Mode's file for plastron's S40usbgadget, the same way */
 		if (!early) {
 		if (!shot_path) usblink_sync(db_dev(), P_USERDATA);
-		if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
+		if (!shot_path) usblink_release_dev(dev_usb_on());
 		/* A port that is a host by default a host again, whatever a launcher
 		 * before this one (a crash) left held for a computer (usblink.h) */
 		/* ...or kept for a computer, SSH over USB on (devmode.h) */
@@ -10791,6 +10980,7 @@ int main(int argc, char *argv[])
 		 * (src/dlq.h); tick_theme steps them as one draws. What each step
 		 * brings is kept for MENU > Downloads, open or not. */
 		plat_on_input_wait(dlq_wait);
+		plat_on_display_wait(files_on_their_way);
 		dlq_on_step(downloads_stepped);
 		p2_setup();
 		screenshare_setup();
@@ -11320,6 +11510,11 @@ int main(int argc, char *argv[])
 		}
 	}
 
+	/* SELECT is Quick Settings from here on, on every screen and in a game's
+	 * menu, and MENU+SELECT in the game (src/sheetdoor.h) */
+	sheet_door(quick_run, true);
+	quick_door(true);
+
 	/* px2-open's commands, from here on: a game resumed at boot, the
 	 * tutorial and the shelf (src/ctl.h) */
 	ctl_start(&a);
@@ -11376,6 +11571,13 @@ int main(int argc, char *argv[])
 	else if (a.running && tour_first) {
 		fprintf(stderr, "tour: %s is not set, so the tutorial comes first\n", TOUR_DONE_KEY);
 		startwrites_go();
+		/* Its first look and sound at full: Zyper teaches both levels' keys
+		 * a minute later, and they stay as the player leaves them. The
+		 * volume only where it is the speaker's for sure: nobody chose
+		 * that level for an ear */
+		plat_brightness_set(PLAT_BRIGHT_MAX);
+		if (plat_headphones_known() && !plat_headphones_present() && !plat_usb_audio_present())
+			plat_volume_set_pct(100);
 		tour_run(&a, true);
 	}
 	/* Or MP4, where it was when the power went while it played: Now
@@ -11401,6 +11603,8 @@ int main(int argc, char *argv[])
 	}
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
+	/* And a Board Test's that this start found stopped halfway */
+	g_boardtest_due = !shot_path && boardtest_early_due();
 
 	/* Drawing only when something changed. See g_redraw_at.
 	 *
@@ -11494,6 +11698,8 @@ int main(int argc, char *argv[])
 			result_message(&a, "PICO-8", said);
 			redraw_now();
 		}
+		/* And why the app asked for last did not start */
+		if (last_render && apps_no_say(&a)) redraw_now();
 
 		/* The memory back at full before a press is acted on, whatever it
 		 * opens: a menu, a game, the next shelf's art. Games set their own
@@ -11547,6 +11753,9 @@ int main(int argc, char *argv[])
 		 * they have been still a moment, and the shelf after one ended:
 		 * read again behind it (lib_read_again) */
 		if (xs_shelf_due()) lib_read_again(&a, false);
+		/* A port's zip that installs by itself, and the shelf with it */
+		portzip_tick(&a);
+		if (portzip_shelf_due()) lib_read_again(&a, false);
 		/* A game's rename the File Transfer page asked for, its server
 		 * running behind the shelf */
 		if (g_xs.on) game_rename_asked(&a);
@@ -11572,14 +11781,13 @@ int main(int argc, char *argv[])
 				continue;
 			case HOME_DARK:
 				/* Dark, and still moving files behind it */
-				/* Developer Mode on a release image holds its link and its
-				 * SSH with the screen dark: the cable is the very reason it
-				 * is dark (Auto Off on the charger), and a computer plugged
-				 * in then, or a launcher restarted in the dark, must find
-				 * both. The question never comes from here (Developer Mode
-				 * asks none). */
-				if (!usblink_dev_image() && usblink_developer(db_dev()))
-					usblink_follow(db_dev(), plat_now_ms());
+				/* A computer plugged in now only charges as well, and is told
+				 * of once the screen is lit. Developer Mode on a release image
+				 * holds its link and its SSH with the screen dark: the cable is
+				 * the very reason it is dark (Auto Off on the charger), and a
+				 * computer plugged in then, or a launcher restarted in the
+				 * dark, must find both. */
+				if (!usblink_dev_image()) usb_computer_look();
 				dev_ssh_tick();
 				/* A charge that is over on a charger that cannot end it
 				 * with the handheld on: off, as the charging screen does
@@ -11604,10 +11812,8 @@ int main(int argc, char *argv[])
 			}
 		}
 
-		/* A computer plugged in with a menu open closed it by this flag
-		 * (menu_run_body). Down before the question it closed for, which
-		 * reads it too (menu_leaving) and would close at once, as Charge
-		 * Only. */
+		/* No menu is open here: down before a question that reads it
+		 * (menu_leaving) and would close at once */
 		g_menu_closing = false;
 		/* USB's questions (usb_questions), after the dark screen's turn,
 		 * so they wait for the screen to be lit rather than opening in the
@@ -11617,10 +11823,20 @@ int main(int argc, char *argv[])
 		 * here or in MENU > USB Device: here, so never over a game */
 		if (g_usb_offer_due && a.running) usb_offer_show(&a);
 		/* A test build's first start: its one-time question, on the shelf
-		 * after the tutorial or a game the start went back into */
-		if (g_testbuild_due && a.running) {
+		 * after the tutorial or a game the start went back into. This one
+		 * and the next wait for a pass in which no menu is closing: MENU
+		 * in the question before closes every panel up to the shelf, and one
+		 * opened then would never be drawn, and take keys unseen */
+		if (g_testbuild_due && a.running && !menu_closing()) {
 			g_testbuild_due = false;
 			testbuild_offer(&a);
+		}
+		/* A Board Test whose answers wait, once a start: after a restart at the
+		 * shelf's first turn; after a launcher that crashed, once the
+		 * test left behind has put everything back */
+		if (g_boardtest_due && a.running && !menu_closing() && !btest_running()) {
+			g_boardtest_due = false;
+			boardtest_early(&a);
 		}
 		/* A phone's USB tethering (phonelink.h): its link set up and its
 		 * lease asked for, the phone message gone once it has its address,
@@ -11630,6 +11846,8 @@ int main(int argc, char *argv[])
 		phone_link_follow();
 
 		if (a.in.pressed[IN_POWER]) { power_off(&a); break; }
+		/* A TV came or went: the picture goes where it now is */
+		if (plat_display_changed()) { display_handoff(&a); break; }
 
 		levels_keys(&a.in, BOOST_HIDE);
 
@@ -11696,10 +11914,16 @@ int main(int argc, char *argv[])
 		dl_news_watch();
 		if (restart_said_keys(&a)) continue;
 
-		/* SELECT is MP4, on the shelf and on every screen but a running
-		 * game - see mp4_open. Before the shelf's own keys, which do not use
+		/* SELECT is Quick Settings, on the shelf and on every screen but a
+		 * running game - see page_select. Before the shelf's own keys, which do not use
 		 * it, so every layout gets it from this one line. */
-		if (a.in.pressed[IN_SELECT]) { mp4_open(&a, NULL, NULL); continue; }
+		/* Quick Settings, asked for with no key (quick_ask) */
+		if (quick_asked()) {
+			quick_open(&a, QUICK_AT_HOME);
+			if (!a.running) break;
+			continue;
+		}
+		if (page_select(&a, &(select_page){ .shelf = true })) continue;
 
 		/* MENU on the shelf is ZyperOS's own menu, the counterpart to the one
 		 * MENU opens in a game. It draws over the shelf and returns here.
@@ -11779,6 +12003,10 @@ int main(int argc, char *argv[])
 					rest = due > now ? due - now : 1;
 					if (rest > IDLE_REST_MS) rest = IDLE_REST_MS;
 				}
+				/* Quick Settings' first frame, made ahead on a home that
+				 * stands still with its own art done: a texture a pass,
+				 * and the next pass at once while more are to make */
+				if (last_render && texload_idle() && quick_warm(&a)) rest = 1;
 				/* Files on their way are taken in this loop's passes (File
 				 * Transfer's, and the games another handheld sends) */
 				plat_input_wait(xs_moving() || share_polls() ? 4 : rest);
@@ -11826,6 +12054,16 @@ int main(int argc, char *argv[])
 	share_end();
 
 done:
+	/* The boot screen's words, if the card still takes them (src/bootwrite.h):
+	 * before the watchdog's stop, so its heartbeat goes on for as long */
+	if (!bootwrite_done()) {
+		unsigned w;
+
+		wdog_hold("the boot screen's words, before the end");
+		w = bootwrite_wait();
+		wdog_release();
+		if (w >= 500) fprintf(stderr, "boot theme: waited %u ms for it at the end\n", w);
+	}
 	wdog_stop();                         /* the way out is long, and nothing draws */
 	ctl_stop();
 	/* Sync's Syncthing stops with the launcher, its database whole: a port
@@ -11858,6 +12096,7 @@ done:
 		lib_free(&a.view[i].list);
 	}
 	page_fonts_quit();
+	quick_forget();
 	ui_quit();
 	IMG_Quit();
 	plat_input_quit();

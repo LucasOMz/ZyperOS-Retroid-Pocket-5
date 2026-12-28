@@ -11,7 +11,8 @@ CHECKS += check-app-run
 #| closed once after it as a port's is (`--port-played`); Quit in the in-game menu (USR2) and POWER (USR1) its TERM within a second, POWER
 #| powering off after it; an app that takes no TERM killed 2 s later with the log saying so; one
 #| that ends by itself; one zyapp refuses (status 125) said with zyapp's own line; and what starts
-#| nothing, each said in the log with the launcher back: a system image with no zyapp, a handheld
+#| nothing, each said in the log with the launcher back, and one that was refused or did not start
+#| handed to that launcher, which says so once over the shelf (`zyperos_app_no`): a system image with no zyapp, a handheld
 #| whose system starts no apps (`HAS_APPS=0`), an id that is no id (`../Roms`, a capital, a space,
 #| none), an app that is not on the card; whether the kernel holds a box asked when the first app
 #| is started, never before the launcher (`zyrun --probe`, launch.sh's `apps_probe`), and the answer
@@ -22,9 +23,9 @@ CHECKS += check-app-run
 #| (`tools/zyrun-level.c`), nothing starts and there are no Apps on a kernel that states no level,
 #| on one that states less than `APPS_KERNEL`, and with no such line, nor in a release with
 #| `APPS_TRIED` empty, where a test build (the versions `src/reportlink.c` calls one) can have them
-#| on a kernel that states the level alone, a test card's with the store and a release candidate
-#| only with the testers' own pack of Limit Test on the card, known by its sum, without the store and
-#| with no app started but it, Books and Files, each by its own sum: yes, the launcher
+#| on a kernel that states the level alone, a test card's with every app and a release candidate
+#| with the store and with no app started but Books, Files and Limit Test, each known by the sum of
+#| its one pack: yes, the launcher
 #| reads the image's own system file and the app starts; no (a kernel with no system call filter, or
 #| a zyrun from before the question), the launcher that comes back is given the system file this
 #| start wrote, the image's but for `apps` and `store` in its "has" line and with `apps-closed`

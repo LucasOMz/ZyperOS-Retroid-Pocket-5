@@ -49,6 +49,8 @@ const device_profile device_profile_brick = {
 	.n_buttons = (int)(sizeof brick_buttons / sizeof brick_buttons[0]),
 	.model = &td_model_brick,
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	/* The old screens' shaders and the GPU consoles on the GPU path (#312),
 	 * tried on real Bricks in the test kits (the picture's way up fixed in
 	 * #422) and on in releases from 1.1.0 (2026-11-21: a tester checked it
@@ -107,6 +109,8 @@ const device_profile device_profile_brick = {
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers
 	 * default to 3.3 V), a 4.2 V cell whose own gauge reads its level */
 	.batt_empty_mv = 3400,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = BRICK_GPIO,
 	.n_gpio = (int)(sizeof BRICK_GPIO / sizeof BRICK_GPIO[0]),
 	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-brick.dts) */

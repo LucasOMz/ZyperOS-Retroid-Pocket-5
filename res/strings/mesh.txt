@@ -156,7 +156,7 @@ ja = ページでトークンを取り、そこに貼ります。
 it = La pagina ti aiuta col token. Incollalo lì.
 vi = Trang giúp bạn lấy token. Dán vào đó.
 ko = 페이지에서 토큰을 받아 거기에 붙여넣으세요.
-ru = Страница поможет получить токен. Вставьте его там.
+ru = Страница даст токен. Вставьте его там.
 
 [mesh.step_on]
 note = The third step: the next page comes with no press. Two lines at most.
@@ -380,7 +380,7 @@ ja = %s アカウントに機器を追加できません。1 台削除して、�
 it = Il tuo account %s non accetta altri dispositivi. Rimuovine uno da lì, poi riprova.
 vi = Tài khoản %s của bạn không thêm được thiết bị nữa. Hãy gỡ một thiết bị ở đó, rồi thử lại.
 ko = %s 계정에 기기를 더 추가할 수 없습니다. 계정에서 기기 하나를 제거한 뒤 다시 시도하세요.
-ru = В аккаунте %s нет места для ещё одного устройства. Удалите там одно и попробуйте снова.
+ru = В аккаунте %s нет места для нового устройства. Удалите там одно и повторите.
 
 [mesh.tunnel]
 note = Why it could not join: the handheld's system could not open the private network. A restart helps where the one before did not end well, or the memory was full.
@@ -397,7 +397,7 @@ ko = 사설 네트워크를 시작하지 못했습니다. 기기를 다시 시�
 ru = Частная сеть не запустилась. Перезагрузите консоль и попробуйте снова.
 
 [mesh.card_full]
-note = Why a sign-in did not begin: the card has no room to keep it. A then says Try Again.
+note = Why a sign-in did not begin: the card has no room to keep it. A then says Try Again. Also a pop-up over any page, when a setting could not be kept: two balanced lines there.
 en = The card is full. Make room on it, then try again.
 zh-Hans = 存储卡已满。请腾出空间后重试。
 es = La tarjeta está llena. Libera espacio y vuelve a intentarlo.
@@ -688,7 +688,7 @@ ja = スマホのアプリ（NordVPN は Meshnet オン）。
 it = La sua app sul telefono. NordVPN: attiva Meshnet.
 vi = App đó trên điện thoại (NordVPN: bật Meshnet).
 ko = 휴대폰에 설치한 해당 앱 (NordVPN은 Meshnet 켜기).
-ru = Его приложение на телефоне (в NordVPN включите Meshnet).
+ru = Приложение в телефоне (NordVPN: вкл. Meshnet).
 
 [mesh.need_then]
 note = The third step, back on this handheld. Two lines at most.

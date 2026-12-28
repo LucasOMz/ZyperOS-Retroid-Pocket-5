@@ -30,16 +30,11 @@
 
 # ---- Connections
 
-+ An iPhone's internet over USB | Connections | branch/iphone-internet | src/phonelink.h:phonelink_says_ready
-rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pairs with an iPhone // BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone
-
 # ---- Controls
 
 # ---- Display
 
 # ---- Sound
-
-+ MP4 shows | Sound | branch/mp4-shows | src/vidwatch.h
 
 # ---- Power and lights
 

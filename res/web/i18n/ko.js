@@ -13,6 +13,8 @@ window.ZYPEROS_STRINGS = {
   "play.state.ended_sub": "이 페이지를 닫아도 됩니다.",
   "play.pin_closed": "PIN을 너무 많이 틀렸어요. 새 코드를 받으려면 호스트에게 2P를 중단했다가 다시 시작해 달라고 하세요.",
   "play.old_browser": "이 브라우저는 오래되어 게임 화면을 표시할 수 없습니다. 업데이트하거나 다른 브라우저로 여세요.",
+  "play.sound": "소리",
+  "play.picture": "화면",
   "play.picture_off": "화면 꺼짐",
   "play.dpad": "방향 패드",
   "play.keys.show": "키",

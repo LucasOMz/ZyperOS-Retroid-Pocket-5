@@ -8,6 +8,7 @@
  *   zh-menu.otf, zh-title.otf      Noto Sans SC, for Chinese
  *   ja-menu.otf, ja-title.otf      Noto Sans JP, for Japanese
  *   ko-menu.ttf, ko-title.ttf      Noto Sans KR, for Korean
+ *   ru-menu.ttf, ru-title.ttf      Inter, for Cyrillic
  *
  * The env ZY_FONTS names the folder. Not set: the image's copy of what it
  * puts on the card, /usr/share/zyperos/card/ZyperOS, which an app's box
@@ -19,8 +20,9 @@
  * last LINES lines are kept, the one put longest ago going first.
  *
  * A line whose characters Lexend has is Lexend's. One with others is drawn
- * in the first face that has them all: the player's language's, then
- * Japanese's, Chinese's and Korean's. Where no face has them all it is the
+ * in the first face that has them all: Cyrillic's for a line with a
+ * Cyrillic letter, the player's language's, then Japanese's, Chinese's and
+ * Korean's. Where no face has them all it is the
  * face that has the most, and what that face lacks is left out of the line:
  * a gap reads better than a row of boxes. The first time that happens it is
  * said on stderr, with the folder, since it means the folder lacks a face.
@@ -52,12 +54,14 @@
 
 /* The files, Regular then SemiBold (the CJK faces' second is their Bold) */
 enum { SET_LEXEND = ZY_FACE_LEXEND, SET_ZH = ZY_FACE_ZH, SET_JA = ZY_FACE_JA, SET_KO = ZY_FACE_KO,
+       SET_RU = ZY_FACE_RU,
        SETS = ZY_FACE_SETS };
 static const char *const FILES[SETS][2] = {
 	{ "menu.ttf", "title.ttf" },
 	{ "zh-menu.otf", "zh-title.otf" },
 	{ "ja-menu.otf", "ja-title.otf" },
 	{ "ko-menu.ttf", "ko-title.ttf" },
+	{ "ru-menu.ttf", "ru-title.ttf" },
 };
 
 struct face {
@@ -312,6 +316,13 @@ static bool ascii(const char *s)
 	return true;
 }
 
+static bool has_cyrillic(const char *s)
+{
+	while (*s)
+		if (zy__cyrillic(next(&s))) return true;
+	return false;
+}
+
 /* The face a line is drawn in (the top of this file says the order), how
  * many characters it lacks into *missing, and how far the line stands over
  * the face's ascent into *over */
@@ -333,6 +344,7 @@ static struct face *face_for(zy_app *app, struct zy_text *t, int px, bool semibo
 	if (strncmp(lang, "zh", 2) == 0) first = SET_ZH;
 	else if (strncmp(lang, "ja", 2) == 0) first = SET_JA;
 	else if (strncmp(lang, "ko", 2) == 0) first = SET_KO;
+	if (has_cyrillic(utf8)) order[n++] = SET_RU;
 	if (first >= 0) order[n++] = first;
 	for (i = 0; i < (int)(sizeof REST / sizeof REST[0]); i++)
 		if (REST[i] != first) order[n++] = REST[i];
@@ -376,8 +388,8 @@ static const char *drawable(struct zy_text *t, struct face *f, const char *utf8,
 	if (missing && !t->said_missing) {
 		t->said_missing = true;
 		fprintf(stderr, "libzyper: no face in %s has every character of \"%s\": what the best of them lacks "
-		                "is left out (the Chinese, Japanese and Korean faces are %s, %s and %s)\n",
-		        t->dir, utf8, FILES[SET_ZH][0], FILES[SET_JA][0], FILES[SET_KO][0]);
+		                "is left out (the Chinese, Japanese, Korean and Cyrillic faces are %s, %s, %s and %s)\n",
+		        t->dir, utf8, FILES[SET_ZH][0], FILES[SET_JA][0], FILES[SET_KO][0], FILES[SET_RU][0]);
 	}
 	without(f, utf8, buf, room);
 	return buf;

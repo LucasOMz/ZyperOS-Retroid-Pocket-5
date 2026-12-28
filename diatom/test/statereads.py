@@ -15,6 +15,8 @@ DSperate (STUBCORE_NAME, STUBCORE_VERSION):
   - YabaSanshiro v3.4.2 39535a6 resumes the states of the releases whose core
     said v3.4.2 alone, one way only; a YabaSanshiro of another commit refuses
     them, and so does YabaSanshiro Beehive, a core of its own
+  - PCSX-ReARMed r26 e18c574 resumes the states r26 7b0e8f8 wrote, one way
+    only
 
 The states are version 1 files written here (a 112-byte header, then the
 core's bytes as they are), as test/states.py writes one.
@@ -177,7 +179,8 @@ try:
     frame = 10000
     for core, older, newer in (("Snes9x 2010", "1.52.4 7db129b", "1.52.4 fe690dd"),
                                ("Genesis Plus GX", "v1.7.4 b7e79b3", "v1.7.4 b9c2316"),
-                               ("YabaSanshiro", "v3.4.2", "v3.4.2 39535a6")):
+                               ("YabaSanshiro", "v3.4.2", "v3.4.2 39535a6"),
+                               ("PCSX-ReARMed", "r26 7b0e8f8", "r26 e18c574")):
         d = Diatom(core, newer)
         try:
             old = state(core, older, frame)

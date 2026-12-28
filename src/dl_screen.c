@@ -3830,12 +3830,23 @@ static void dl_test(dl_view *v, app *a)
 
 /* ---- the page ------------------------------------------------------------------------- */
 
+/* Rescan in the menu of what SELECT opened (MP4) read every shelf again:
+ * counted again, and a system's games, held by their place in one, too */
+static void library_moved(dl_view *v)
+{
+	dl_frame *f = top_of(v);
+
+	dl_count_again(v->a, v->only);
+	if (f->v == V_GAMES) sysgames_reload(v, f);
+}
+
 static void dl_page(app *a, const char *only)
 {
 	dl_view *v = calloc(1, sizeof *v);
 	int base;
 	unsigned beat = 0;
 	bool dirty = true;
+	unsigned lib = shelves_gen();
 
 	if (!v) return;
 	v->a = a;
@@ -3892,6 +3903,9 @@ static void dl_page(app *a, const char *only)
 			power_off(a);              /* the run with everything else */
 			break;
 		}
+		if (page_select(a, NULL)) dirty = true;
+		if (!a->running) break;            /* POWER there */
+		if (lib != shelves_gen()) { lib = shelves_gen(); library_moved(v); }
 		/* The level keys as on every other page (src/levels.h): the boost
 		 * of what plays behind, the motor's tap at the top, the pop */
 		levels_keys(&a->in, BOOST_HIDE);

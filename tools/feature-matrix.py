@@ -773,6 +773,20 @@ def bluetooth(h):
     return yes() if h.v("bluetooth") else lacks(h, "bluetooth", "no Bluetooth")
 
 
+def quick_settings(h):
+    pages = [name for name, there, field in (("Wi-Fi", has_wifi(h), "tile_switches.wifi"),
+                                             ("Bluetooth", h.v("bluetooth") or h.v("usb_bluetooth"),
+                                              "tile_switches.bluetooth"))
+             if there and not h.v(field)]
+    if not pages:
+        return yes()
+    said = " and ".join(pages)
+    return partly(f"{said} by {'their' if len(pages) > 1 else 'its'} page",
+                  f"its profile's `tile_switches` is off for {said}",
+                  f"A on the {said} tile{'s' if len(pages) > 1 else ''} opens the page with the switch, until the switch "
+                  "has been seen on a real one")
+
+
 def player2(h):
     return yes() if h.v("player2") else lacks(h, "player2", "not built and tried on it")
 
@@ -865,6 +879,16 @@ def phone_net(h):
         return no("its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)")
     if not h.img.kernel_on("USB_NET_RNDIS_HOST"):
         return no("its kernel leaves out the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)")
+    return yes()
+
+
+def iphone_net(h):
+    if phone_net(h).state != YES:
+        return phone_net(h)
+    if not h.img.on("BR2_PACKAGE_USBMUXD"):
+        return no(h.img.why_off("BR2_PACKAGE_USBMUXD", "usbmuxd"))
+    if not h.img.kernel_on("USB_IPHETH"):
+        return no("its kernel leaves out the driver of an iPhone's network (`CONFIG_USB_IPHETH`)")
     return yes()
 
 
@@ -1244,6 +1268,8 @@ def port_states(h):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
     if not h.img.on("BR2_PACKAGE_ZYPEROS_CRIU"):
         return no(h.img.why_off("BR2_PACKAGE_ZYPEROS_CRIU", "CRIU"))
+    if not h.img.on("BR2_PACKAGE_SDL2_STATES"):
+        return no(h.img.why_off("BR2_PACKAGE_SDL2_STATES", "the SDL2 that lets go of the display"))
     names = [s for s in (ROOT / "sd/zyperos/portstates.txt").read_text().splitlines() if s and s[0] != "#"]
     if not names:
         return no("no port is on `sd/zyperos/portstates.txt` yet")
@@ -1276,6 +1302,10 @@ def update(h):
     if h.helper("DEV_HELPER_UPDATE"):
         return yes()
     return no(f"its image's build (`src/device/{h.image_id}_build.c`) carries no `DEV_HELPER_UPDATE`")
+
+
+def board_tests(h):
+    return yes() if h.helper("DEV_HELPER_TESTS") else unhelped(h, "DEV_HELPER_TESTS", "program for Board Tests")
 
 
 def gpio(h):
@@ -1736,6 +1766,13 @@ ROWS = [
         add="`CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its "
             "platform layer (`src/device/usbhost.c`)",
         check="`make check-usbrole`", guide="plugging-something-in"),
+    row("Connections", "An iPhone's internet over USB",
+        "Yes where an Android phone's is, the image has the part that pairs with an iPhone (`usbmuxd`) and its "
+        "kernel has the driver of an iPhone's network (`CONFIG_USB_IPHETH`)",
+        iphone_net, ["pkg:USBMUXD", "pkg:LIBIMOBILEDEVICE", "pkg:LIBIMOBILEDEVICE_GLUE", "pkg:LIBTATSU",
+                     "pkg:LIBUSBMUXD"],
+        add="what an Android phone's needs, `BR2_PACKAGE_USBMUXD` in its defconfig and `CONFIG_USB_IPHETH` in its "
+            "kernel", check="`make check-phonelink`", guide="plugging-something-in"),
     row("Connections", "USB pads and keyboards",
         "Yes where its port can be a USB host, its kernel has `CONFIG_USB_HID` and the profile's `usb_port.pads` is on",
         usb_pads, ["pkg:USBROLE", "usb_port.pads"],
@@ -1789,6 +1826,13 @@ ROWS = [
             "its Diatom port",
         check="`make check-rumble`, `make check-devices`",
         guide="rumble"),
+    row("Controls", "Quick Settings (SELECT)",
+        "Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, "
+        "A on that tile opens the page with the switch",
+        quick_settings, ["tile_switches.wifi", "tile_switches.bluetooth", "usb_bluetooth"],
+        add="the profile's `tile_switches`, each once its tile's switch was seen on one",
+        check="`make check-quick`, `make check-quick-fit`, `make check-select-walk`", guide="quick-settings",
+        since="1.1.3"),
     row("Controls", "MENU on a handheld with no MENU key",
         "Yes on every handheld: the launcher's own. The tutorial's MENU lesson finds a unit whose key is missing, and "
         "the button the player answers with is MENU from then on (`mb_no_key`, `src/menubutton.h`)",
@@ -1835,7 +1879,7 @@ ROWS = [
     row("Display", "Recording the whole screen",
         "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
         whole_screen, ["DEV_HELPER_ZYCAP"],
-        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
+        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
     row("Display", "Clock screensaver",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],
@@ -1856,6 +1900,12 @@ ROWS = [
         "the Sleep Timer (`src/mp4index.c`)",
         everywhere, add="nothing: it comes with the launcher", check="`make check-music-pages`, `make check-mp4index`",
         since="1.1.3"),
+    row("Sound", "Shows and films in MP4",
+        "Yes on every handheld: the launcher's own. Videos/ as shows with their seasons, films and Continue Watching "
+        "(`src/vidwatch.c`); the profile's `video_big` is the smallest video measured as too big for it",
+        everywhere, ["video_big"],
+        add="nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured",
+        check="`make check-video-pages`, `make check-vidwatch`", since="1.1.3"),
     row("Sound", "Speakers",
         "Mono where the profile's `speaker_mono` is true, else stereo; a mono case can have two speakers on the "
         "one path",
@@ -1971,7 +2021,7 @@ ROWS = [
         everywhere, add="nothing: it comes with the launcher", check="`make check-restart-key`", since="1.1.3"),
     row("Power and lights", "Closing the lid",
         "Yes where its device file reads its lid's switch (`SW_LID`)",
-        lid, [], add="its lid's switch, where it has a lid, once the shared hook is there (Known gaps)", check=""),
+        lid, [], add="its lid's switch where it has a lid (`plat_lid_event`, `plat_lid_suspend`), and `lid` and `lid_off_s` in its profile", check="`make check-lid check-lidrun`"),
 
     row("Storage", "A card without its closed files says what to do",
         "Yes where its card needs closed files (`closed` in the installers' data) and its image's boot screen "
@@ -2074,7 +2124,7 @@ ROWS = [
     row("Games and ports", "Save states in ports",
         "The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image "
         "carries CRIU",
-        port_states, ["DEV_HELPER_PORTS", "pkg:ZYPEROS_CRIU"],
+        port_states, ["DEV_HELPER_PORTS", "pkg:ZYPEROS_CRIU", "pkg:SDL2_STATES"],
         add="as for Java games, and a port on the list, saved and loaded on a real one",
         check="`make check-portstate`, `make check-port-nostates`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "PICO-8 Shader and Border",
@@ -2096,6 +2146,10 @@ ROWS = [
         update, ["DEV_HELPER_UPDATE"],
         add="`DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`",
         check="`make check-sysupdate`, `make check-update`", guide="system-update"),
+    row("Games and ports", "Board Tests",
+        "Yes where its image's build carries `DEV_HELPER_TESTS`",
+        board_tests, ["DEV_HELPER_TESTS"],
+        add="`DEV_HELPER_TESTS` in its build", check="`make check-board-test`, `make check-board-test-walk`", since="1.1.3"),
 
     row("Developer Tools", "GPIO page",
         "Yes where the profile has its `gpio` table",
@@ -2225,12 +2279,16 @@ FACTS = {
     "screen.inset_l": "a panel's dark columns",
     "screen.aspect_w": "its shape, which the canvas follows (check-canvasfit)",
     "screen.aspect_h": "its shape, which the canvas follows (check-canvasfit)",
+    "screen.separate_kms": "whether its display and its GPU are two DRM cards: how portkeys finds the display",
     "screen.still": "whether a panel still can be saved: how a port's loading screen is held",
     "chords.menu_on_release": "how MENU is read, not something it has",
     "chords.lr2_taps": "how L2 and R2 are read: the Battery on the lights row's half",
     "chords.stick_dpad": "what the pages say beside the d-pad",
     "input": "its key codes and sticks (check-inmodel)",
+    "lid": "what its lid does, none where it has none (the Closing the lid row reads the switch)",
+    "lid_off_s": "how long its shut lid sleeps before it turns off (the Closing the lid row reads the switch)",
     "sdl_pad": "its pad as SDL knows it, for PICO-8",
+    "vulkan_ports": "the ports that start with Vulkan there, a list; the row is Vulkan for ports (check-portgfx)",
     "rate30": "the PSP games that Frame Rate's Auto starts at 30 there, a list (check-gamerate)",
     "buttons": "its controls as printed (check-inmodel, check-devtools)",
     "n_buttons": "its controls as printed",
@@ -2243,6 +2301,7 @@ FACTS = {
     "HAS_PORT_STILL": "how a port's loading screen is held",
     "HAS_PORT_TURN": "how a port's picture is turned onto its panel",
     "HAS_OFF_PENDING": "how its power-off ends",
+    "HAS_PORT_CLOCKS": "the CPU's clock while a port runs",
     "DEV_HELPER_SPPAD": "the Smart Pro's pad reader, in its system: its controls, not a feature",
 }
 PLUMBING = {
@@ -2264,11 +2323,11 @@ PLUMBING = {
     "powerkey": "the power key",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
-    "sdl2-states": "the SDL2 that a port with save states loads, beside the system's",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
     "splash": "the boot animation, on every image",
     "zoneinfo": "the time zones, on every image",
     "zyperos": "the launcher, on every image",
+    "zyperos-oneclock": "a saved Java game's clocks after a restart, on a kernel with no time namespaces",
 }
 # Contradictions a handheld has today, each with why it stays: (handheld,
 # the contradiction's words as the row says them, why). Empty is the goal.
@@ -2793,6 +2852,7 @@ SITE = {
     "Sync": ("Sync with your other handhelds, phone and computer", False),
     "Flash Drive": ("Flash Drive: its card as a USB drive on a computer", False),
     "A phone's internet over USB": ("A phone's internet over USB", False),
+    "An iPhone's internet over USB": ("An iPhone's internet over USB", False),
     "USB pads and keyboards": ("USB controllers and keyboards", False),
     "Sound on a USB-C DAC": ("Sound on a USB-C headphone adapter", False),
     "File Transfer over the cable": ("File Transfer over a USB cable", False),
@@ -2803,14 +2863,17 @@ SITE = {
     "Stick calibration": ("Stick calibration", False),
     "Rumble": ("Rumble", True),
     "FN Switch": ("FN Switch", False),
+    "Quick Settings (SELECT)": ("Quick Settings on SELECT", False),
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
+    "Shows and films in MP4": None,
     "Search page and All Games": None,
     "Free games on a new card": None,
     "Beehive packs": None,
     "MSX2 cartridges start with no BIOS brought": None,
     "USB Wi-Fi adapter turned off with the handheld": None,
     "Zyper's bubble after a restart opens Report a Bug": None,
+    "Board Tests": None,
     "A card without its closed files says what to do": None,
     "Screen": ("Screen", True),
     "Screen Colors and Night Mode": ("Screen Colors and Night Mode", False),

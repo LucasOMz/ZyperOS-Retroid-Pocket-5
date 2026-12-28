@@ -162,8 +162,36 @@ ko = 이 브라우저는 오래되어 게임 화면을 표시할 수 없습니�
 # ---- the pad ----------------------------------------------------------------
 ru = Этот браузер слишком старый для игры. Обновите его или откройте страницу в другом браузере.
 
+[play.sound]
+note = A switch at the top, on from the start: the game's sound on the friend's phone. The same word as MENU's Sound tab. Very little room: two switches and the player's name share one line of a small phone
+en = Sound
+zh-Hans = 声音
+es = Sonido
+pt-BR = Som
+fr = Son
+de = Ton
+ja = サウンド
+it = Audio
+vi = Âm thanh
+ko = 소리
+ru = Звук
+
+[play.picture]
+note = A switch beside Sound, on from the start: off, the game's picture goes (play.picture_off says so in its place) and the phone is a pad only. The word for the game's picture as in play.picture_off, alone
+en = Picture
+zh-Hans = 画面
+es = Imagen
+pt-BR = Imagem
+fr = Image
+de = Bild
+ja = 画面
+it = Immagine
+vi = Hình
+ko = 화면
+ru = Картинка
+
 [play.picture_off]
-note = A switch at the top. On, the game's picture goes and the pad takes the whole screen: the friend watches the handheld and uses the phone as a pad only
+note = Under Zyper asleep where the game's picture was, with the switch Picture off: the friend watches the handheld and uses the phone as a pad only
 en = Picture off
 zh-Hans = 关闭画面
 es = Sin imagen

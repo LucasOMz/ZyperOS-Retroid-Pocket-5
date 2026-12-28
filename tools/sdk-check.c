@@ -1400,6 +1400,58 @@ static const char PAGE[] =
 
 static unsigned char *whole_file(const char *path, size_t *n);
 
+/* One letter of `s` into out, and s past it */
+static bool letter(const char **s, char out[8])
+{
+	int n = 0;
+
+	if (!**s) return false;
+	do out[n++] = *(*s)++; while (n < 7 && (**s & 0xC0) == 0x80);
+	out[n] = '\0';
+	return true;
+}
+
+/* Every language the system speaks has a face here: each letter of the
+ * library's own words is drawn, in a role's line and by zy_font. And a
+ * file's name in Cyrillic, with the system in English. */
+static void letters(const char *facts_dir)
+{
+	/* "\xd0\x9c..." is a file's name: Music.txt in Russian */
+	const char *name = "\xD0\x9C\xD1\x83\xD0\xB7\xD1\x8B\xD0\xBA\xD0\xB0.txt";
+	size_t l;
+	int k;
+
+	for (l = 0; l < sizeof ZY_WORD_LANG / sizeof ZY_WORD_LANG[0]; l++) {
+		char one[8], lost[8] = "";
+		int n = 0, bad = 0;
+		zy_font *font;
+		zy_app *app;
+
+		setenv("ZY_LANG", ZY_WORD_LANG[l], 1);
+		if (!(app = open_as(facts_dir, "pixel2.txt"))) { OK(false, "zy_open: %s", zy_error()); continue; }
+		font = zy_font_open(app, NULL, 24, 0);
+		for (k = 0; k <= ZY_WORDS; k++) {
+			const char *s = k < ZY_WORDS ? ZY_WORD[l][k] : name;
+
+			while (letter(&s, one)) {
+				float fw = 0;
+				int w = 0;
+
+				if (one[0] == ' ') continue;
+				n++;
+				if (zy_text_size(app, ZY_TEXT_MENU, one, &w, NULL) && w > 0 &&
+				    font && zy_font_measure(font, one, ZY_TO_END, &fw) && fw > 0) continue;
+				if (!bad++) snprintf(lost, sizeof lost, "%s", one);
+			}
+		}
+		OK(n > 20 && !bad, "%s: %d letters of its words and of a file's name in Cyrillic, %d with no face%s%s",
+		   ZY_WORD_LANG[l], n, bad, bad ? ", the first " : "", lost);
+		zy_font_close(font);
+		zy_close(app);
+	}
+	unsetenv("ZY_LANG");
+}
+
 static void fonts(const char *facts_dir, const char *fonts_dir, const char *scratch)
 {
 	enum { LINES = 64 };
@@ -6639,6 +6691,7 @@ int main(int argc, char **argv)
 	pictures(argv[3], argv[1], argv[2]);
 	panel_size(argv[1]);
 	fonts(argv[1], argv[4], argv[2]);
+	letters(argv[1]);
 	images(argv[1], argv[5], argv[6], argv[2]);
 	keyboard(argv[1], argv[2]);
 	keyboard_lines(argv[1], argv[2]);

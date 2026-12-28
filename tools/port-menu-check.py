@@ -164,6 +164,61 @@ def lock_walk(dw, start, card, tmp, flags):
     settings(card, {'autooff': '120'})
 
 
+def power_tile(dw, w):
+    """Power Off on Quick Settings, which is up: asked, and answered yes"""
+    dw.sheet_tiles(w, 'Power Off')
+    if w.state().get('focus') != 'Power Off':
+        return None
+    w.press('a')
+    if not dw.until(lambda: w.state().get('focus') == 'Cancel'):
+        return None
+    w.press('right')
+    dw.until(lambda: w.state().get('focus') != 'Cancel', 2)
+    if w.state().get('focus') == 'Cancel':
+        w.press('left')
+    return w.ends('a')
+
+
+def sheet_walk(dw, start, card, flags):
+    """Quick Settings over a port (src/sheetdoor.h): SELECT in the menu opens
+    it, SELECT closes it; no Auto Off and no song there; Lock Screen is the
+    port's lock, and opened the menu is back; Power Off ends the port as
+    POWER in the menu does"""
+    port = ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', 'pixel2']
+    settings(card, {'menukeys': '1;shot:l1,lock:l2,hold:500', 'autooff': '120'})
+    still(flags / 'zyperos-port-still.raw', 640, 480)
+    print('Quick Settings over a port, as the pixel2:')
+    w = start('sheet', port)
+    ok = w.up('Game', 'Continue')
+    check(ok, 'the menu')
+    if not ok:
+        return
+
+    def tile(name):
+        dw.sheet_tiles(w, name)
+        return w.state().get('focus') == name
+
+    check(w.step('select', dw.SHEET), 'SELECT: Quick Settings')
+    seen = dw.sheet_tiles(w)
+    check({'Brightness', 'Volume', 'Lock Screen', 'Power Off'} <= set(seen) and
+          not {'MP4', 'Auto Off', 'Wi-Fi', 'SSH'} & set(seen), f'its tiles, what works there ({seen})')
+    check(w.step('select', 'Game', 'Continue'), 'SELECT again: the menu')
+    check(w.step('select', dw.SHEET) and tile('Lock Screen'), 'Lock Screen')
+    w.press('a')
+    check(dw.until(lambda: 'lock: locked (Quick Settings, over a port)' in w.text()), 'A: the lock, over the port')
+    try:
+        dw.ask(w.sock, 'press select+start')
+        ok = dw.until(lambda: 'lock: unlocked' in w.text())
+        dw.ask(w.sock, 'release select+start')
+    except (OSError, ValueError):
+        ok = False
+    check(ok and w.up('Game', 'Continue'), 'opened: the menu again, and the port stopped still')
+    check(w.step('select', dw.SHEET) and tile('Power Off'), 'Power Off')
+    rc = power_tile(dw, w)
+    check(rc == POWER, f'A asks first, on Cancel; yes: the program ended and the handheld off ({rc})')
+    (flags / 'zyperos-port-still.raw').unlink()
+
+
 def net_walk(dw, start, env, card, device):
     """An app that wants the network (--net-wanted, portkeys's word for the
     file the SDK's zy_net_wanted makes). A computer has no radio to ask:
@@ -186,9 +241,27 @@ def net_walk(dw, start, env, card, device):
                 # the app's frame; B is back on the row, the app still stopped
                 check(w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi'),
                       'A with no network saved: the list of Wi-Fi\'s own screen')
+                # The computer's Wi-Fi does not come on. Both words are the
+                # toast's, over the list, which stays (DESIGN.md 11.8)
+                w.press('a')
+                dw.until(lambda: 'toast stands: Wi-Fi did not come' in w.text() or w.proc.poll() is not None)
+                said = [l.split('stands: ', 1)[1] for l in w.text().splitlines() if 'toast stands: ' in l]
+                check(said == ['Turning Wi-Fi on...', 'Wi-Fi did not come up'] and w.at('Wi-Fi'),
+                      f'A on the switch: the toast says it is coming on, then that it did not ({said})')
                 check(w.step('b', 'Game', 'Turn On Wi-Fi'), 'B, no network joined: back on the row')
             rc = w.ends('b')
             check(rc == CONTINUE, f'B is Continue ({rc})')
+        # Off from Quick Settings over Wi-Fi's list: the menu's way out, as
+        # POWER on that list is, so that the program is ended and can save
+        env['ZYPEROS_DESK_NET'] = 'off'
+        (app / 'allowed').write_text('internet\n')
+        for how in ('Power Off', 'POWER'):
+            w = start('net', args)
+            there = w.up('Game', 'Continue') and w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi') and \
+                w.step('select', dw.SHEET)
+            check(there, 'SELECT over Wi-Fi\'s list: Quick Settings')
+            rc = (power_tile(dw, w) if how == 'Power Off' else w.ends('power')) if there else None
+            check(rc == POWER, f'{how} there: the menu\'s way off (12), the program ended by launch.sh ({rc})')
     finally:
         del env['ZYPEROS_DESK_NET']
         (app / 'allowed').unlink(missing_ok=True)
@@ -548,6 +621,9 @@ def main():
                 said = w.drawn()[before:before + 3]
                 check(ok and w.proc.poll() is None, f'A opens its read-only pages ({said})')
                 if what == 'an app':
+                    # Its last line: the page is said a line at a time, and a
+                    # slow computer is between two of them here
+                    dw.until(lambda: 'Drop it' in w.drawn()[before:] or w.proc.poll() is not None)
                     seen = w.drawn()[before:]
                     check(any('Block Drop' in x for x in seen) and 'Rotate the piece' in seen and
                           'Drop it' in seen,
@@ -569,6 +645,7 @@ def main():
             check(rc == CONTINUE, f'B keeps waiting ({rc})')
         if not states_only:
             lock_walk(dw, start, card, tmp, flags)
+            sheet_walk(dw, start, card, flags)
         states_walk(dw, start, card, tmp, flags, env)
     finally:
         for p in procs:

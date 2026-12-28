@@ -282,6 +282,20 @@ const char *saveone_in(const saveone_files *f, int i, int v)
 	return v == winner ? f->f[i].rel : f->f[i].copy;
 }
 
+bool saveone_asks(const saveone_files *f)
+{
+	static const char *const SET[] = { ".cfg", ".inp", ".controls" };
+	size_t k;
+	int i;
+
+	for (i = 0; i < f->n; i++) {
+		if (!f->f[i].copy[0]) continue;
+		for (k = 0; k < sizeof SET / sizeof SET[0] && !ends_in(f->f[i].rel, SET[k]); k++) { }
+		if (k == sizeof SET / sizeof SET[0]) return true;
+	}
+	return false;
+}
+
 /* ---- one version taken ----------------------------------------------------- */
 
 #define NOTE ".one-save.zyperos-new"
@@ -361,7 +375,7 @@ static bool note_do(const char *root, char *text)
 		if (!(next = strchr(line, '\n')) || !(tab = strchr(line, '\t'))) return false;
 		*next = *tab = '\0';
 		/* A name in it is one of this save's, or nothing is done with it */
-		if (!saveone_of(core, line, &is) || (s.name[0] && strcmp(is.name, s.name)) || !saveone_of(core, tab + 1, &s) ||
+		if (!saveone_of(core, line, &is) || (s.name[0] && strcasecmp(is.name, s.name)) || !saveone_of(core, tab + 1, &s) ||
 		    strcasecmp(is.name, s.name)) {
 			ok = false;
 			continue;
@@ -420,6 +434,30 @@ bool saveone_end(const char *root)
 	else ok = note_do(root, text);
 	free(text);
 	return ok;
+}
+
+bool saveone_left(const char *root, const saveone *s)
+{
+	char p[1200], *text, *line, *next, *tab;
+	struct stat st;
+	bool is = false;
+	saveone of;
+
+	if (!path_of(root, NOTE, p, sizeof p)) return true;
+	if (lstat(p, &st)) return errno != ENOENT && errno != ENOTDIR;
+	/* Not read to its end: it may be this save's */
+	if (!S_ISREG(st.st_mode) || !(text = syncfile_read(p, 1u << 20, NULL))) return true;
+	for (line = strchr(text, '\n'); !is; line = next) {
+		if (line && !strcmp(line + 1, NOTE_END)) break;
+		if (!line || !(next = strchr(line + 1, '\n')) || !(tab = strchr(line + 1, '\t')) || tab > next) {
+			is = true;
+			break;
+		}
+		*tab = '\0';
+		is = saveone_of(saveone_core(s), line + 1, &of) && !strcasecmp(of.name, s->name);
+	}
+	free(text);
+	return is;
 }
 
 /* ---- whether a save is a whole one ----------------------------------------- */

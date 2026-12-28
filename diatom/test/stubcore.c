@@ -28,6 +28,8 @@
  *                             does not trap it; kept because it does trap on
  *                             x86 and the difference is worth being able to see
  *   STUBCORE_CRASH=exit[@N]   exit(1), which raises no signal at all
+ *   STUBCORE_CRASH=code[@N]   a function with one wrong byte in memory, where the
+ *                             file has the right one, is called (Linux)
  *   STUBCORE_CRASH=load       die inside retro_load_game, before RUNNING
  *
  * It also exposes a small, entirely predictable block of system RAM, so the
@@ -127,6 +129,9 @@
  * (prctl and pthread_setname_np), in retro_init, retro_load_game, every
  * retro_run and retro_reset. On Linux that is what /proc/<pid>/comm says
  * (test/thname.py).
+ *
+ * And a core that keeps no state, as ScummVM's: STUBCORE_NO_STATE=1 has it
+ * report a state of no bytes (test/endstate.py).
  *
  * And a game's memory: STUBCORE_HEAP_MB=N has retro_load_game take N MB
  * from the process heap in small pieces (below malloc's mmap threshold, as a
@@ -431,18 +436,48 @@ __attribute__((noinline)) static int recurse(volatile int depth)
 	return r + eat[0];
 }
 
+/* `mode` is the word before any '@', `at` the frame after it. */
+static char     crash_mode[16];
+static unsigned crash_at = 60;
+
+/* On a page of its own, and only ever called to die in: its first instruction
+ * is made one the processor does not have, in memory and not in the file */
+#ifdef __linux__
+#include <sys/mman.h>
+__attribute__((noinline, aligned(4096))) static int wrong_code(int n)
+{
+	return n * 3 + (int)(uintptr_t)null_ptr;
+}
+
+static void die_in_wrong_code(void)
+{
+	uint8_t *f = (uint8_t *)(uintptr_t)wrong_code;
+
+	if (mprotect(f, 4096, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) return;
+#if defined(__aarch64__)
+	memset(f, 0, 4);                /* udf #0 */
+#else
+	f[0] = 0x0f;                    /* ud2 */
+	f[1] = 0x0b;
+#endif
+	__builtin___clear_cache((char *)f, (char *)f + 4);
+	/* Not to be written, as code is: the page kept is code only */
+	if (mprotect(f, 4096, PROT_READ | PROT_EXEC) != 0) return;
+	crash_at += (unsigned)wrong_code((int)crash_at);
+}
+#else
+static void die_in_wrong_code(void) { }
+#endif
+
 static void die(const char *how)
 {
+	if (!strcmp(how, "code"))  { die_in_wrong_code(); }
 	if (!strcmp(how, "segv"))  { *null_ptr = 1; }
 	if (!strcmp(how, "stack")) { recurse(0); }
 	if (!strcmp(how, "abort")) { abort(); }
 	if (!strcmp(how, "exit"))  { exit(1); }
 	if (!strcmp(how, "fpe"))   { volatile int z = 0; volatile int r = 1 / z; (void)r; }
 }
-
-/* `mode` is the word before any '@', `at` the frame after it. */
-static char     crash_mode[16];
-static unsigned crash_at = 60;
 
 static void crash_configure(void)
 {
@@ -923,7 +958,7 @@ static size_t state_pad(void)
 }
 static uint8_t pad_byte(size_t i) { return (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0; }
 
-size_t retro_serialize_size(void) { return sizeof frame + state_pad() + save_n; }
+size_t retro_serialize_size(void) { return getenv("STUBCORE_NO_STATE") ? 0 : sizeof frame + state_pad() + save_n; }
 bool retro_serialize(void *d, size_t n)
 {
 	size_t pad = state_pad(), i;

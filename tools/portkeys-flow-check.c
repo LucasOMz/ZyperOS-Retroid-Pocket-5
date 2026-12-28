@@ -518,6 +518,10 @@ static pid_t holder;            /* the port's process on the GPU, 0 still starti
 static int launcher_status;     /* the launcher's wait status */
 static pid_t gpu_holder(void) { return holder; }
 static pid_t port_group(void) { return 900; }
+static bool split_fixture;
+static int split_display = -1;
+static bool separate_kms(void) { return split_fixture; }
+static int waiting_display_node(void) { return split_display; }
 static pid_t mock_getpgid(pid_t p) { return p > 0 ? 900 : -1; }
 static pid_t mock_getpgrp(void) { return 4300; }
 static bool pkfb_open(pkfb *f, const char *path)
@@ -549,6 +553,8 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
 static pid_t mock_waitpid(pid_t p, int *status, int o) { (void)o; *status = launcher_status; return p; }
 static void port_input_flush(int pg) { note("queues emptied %d", pg); }
 static void over_load(void) {}
+static int nights;                     /* Night Mode read again: the menu can change it */
+static void night_again(void) { nights++; }
 /* A port with save states (src/portstates.h, check-portstates): sent on once
  * its group goes on, and the reason when the state could not */
 static const char *load_lost = "";
@@ -650,13 +656,13 @@ static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
 #define pkcopy_close(c) ((void)(c), pad_closed++)
 #define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
 #define pkcopy_line pad_line
-#define zychord_init(z) ((void)0)
+#define pad_holds_init() ((void)0)
 #define port_hotkeys pad_hotkeys
 #define menu_tag ((const char *)NULL)
 #include "portkeys-pad.inc"
 #undef menu_tag
 #undef port_hotkeys
-#undef zychord_init
+#undef pad_holds_init
 #undef pkcopy_line
 #undef pkcopy_js_of
 #undef pkcopy_close
@@ -931,12 +937,13 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
-	applies = 0;
+	applies = nights = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
 	ck(applies == 1, "the level written once by this side after a launcher had the codec");
+	ck(nights == 1, "Night Mode read again: Quick Settings in the menu may have changed it");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
@@ -1425,6 +1432,16 @@ static void menu_waiting_checks(void)
 	char want[512];
 	int r;
 
+	split_fixture = true;
+	split_display = -1;
+	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(r == 0 && menu_reaped == 0 && trail[0] == 0,
+	   "two DRM nodes but no active display: no launcher, no stop or signal to the port");
+	split_display = DRM_FD;
+	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(r == 1 && menu_reaped == 1 && strstr(trail, "kill -900 CONT|"),
+	   "split DRM display selected: Keep Waiting restores the port");
+	split_fixture = false;
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
 	applies = 0;

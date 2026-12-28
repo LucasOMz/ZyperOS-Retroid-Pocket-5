@@ -15,8 +15,10 @@
 #include "panel.h"
 #include "private.h"
 #include "randgame.h"
+#include "saver.h"
 #include "saver_card.h"
 #include "shelf_draw.h"
+#include "shotname.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
@@ -26,6 +28,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 /* How long the page's own holds Auto Off, as a video that plays does: a
  * slideshow is looked at with nothing pressed, and one that nobody looks at
@@ -48,15 +52,17 @@ typedef struct {
 	album_state *st;      /* for its words and its renderer */
 	const alb_item **it;
 	const int *place;     /* where each is in the page's list; NULL for the screensaver's */
+	const char *from;     /* the folder their paths are of; NULL for the card */
 	int n;
 	ashow s;
 	slide on, next;
 	saver_card card;      /* its words, as Game Videos has a game's */
-	pixelbox time;        /* ...and the time, as it has it */
 	bool shut;            /* Zyper's eyes over them */
 	time_t sec;           /* the second the time was drawn in */
 	bool still;           /* a host shot, never the frame in thirty with them shut */
 	bool came;            /* a picture came since the last frame, or he blinked */
+	bool whole;           /* the first one is on the screen */
+	saver_tell tell;      /* the words and the time over them */
 } show;
 
 /* The one that runs, for a picture that comes back */
@@ -89,6 +95,9 @@ static void slide_words(show *w, slide *d)
 	d->sys[at - d->when] = 0;
 	at += sizeof DOT - 1;
 	memmove(d->when, at, strlen(at) + 1);
+	/* A stand-in's system, on a card with no game of it, is no shelf here:
+	 * not ZyperOS's own picture for that */
+	if (w->from && w->it[d->i]->owner < 0) d->sys[0] = 0;
 }
 
 /* Picture `i` of the list in `d`, asked for once */
@@ -103,7 +112,8 @@ static void slide_want(show *w, slide *d, int i)
 	}
 	if (d->x.asked && d->gen != texload_gen()) d->x.asked = false;
 	if (d->x.t || d->x.asked || d->x.failed) return;
-	if (w->st->list_imm) {
+	if (w->from) snprintf(path, sizeof path, "%s/%s", w->from, w->it[i]->path);
+	else if (w->st->list_imm) {
 		/* On its way from the server: asked again the next pass */
 		if (!album_imm_show(w->st, w->place[i], path, sizeof path, &d->x.failed)) return;
 	} else {
@@ -215,15 +225,22 @@ static void follow(show *w)
 /* The first one that cannot be read has nothing to fade from */
 static void step(show *w, unsigned now)
 {
-	if (saver_card_blinks(now) != w->shut) {
-		w->shut = !w->shut;
-		w->came = true;
-	}
-	if (time(NULL) != w->sec) {
+	const bool fading = w->s.fading;
+
+	if (saver_tell_step(&w->tell, now)) w->came = true;
+	/* His eyes and the clock's second, while they are there */
+	if (w->tell.at > 0 && (saver_card_blinks(now) != w->shut || time(NULL) != w->sec)) {
+		w->shut = saver_card_blinks(now);
 		w->sec = time(NULL);
 		w->came = true;
 	}
 	follow(w);
+	/* Its time is from when it is seen, not from when it was asked for */
+	if (!w->whole && w->on.x.t) {
+		w->whole = true;
+		w->s.since = now;
+		saver_tell_next(&w->tell, now + DS_MS_TELL);
+	}
 	if (w->on.x.failed && w->s.next != w->s.at) {
 		int at = w->s.next, passed = w->s.passed + 1;
 
@@ -234,6 +251,8 @@ static void step(show *w, unsigned now)
 		return;
 	}
 	if (ashow_step(&w->s, now, w->next.x.t != NULL && w->on.x.t != NULL, w->next.x.failed)) follow(w);
+	/* The next one's words are in as it is whole */
+	if (w->s.fading && !fading) saver_tell_next(&w->tell, w->s.fade_at + DS_MS_SHOW_FADE);
 }
 
 static void draw_slide(show *w, const slide *d, float part)
@@ -258,14 +277,15 @@ static void draw_slide(show *w, const slide *d, float part)
 	SDL_SetTextureAlphaMod(d->x.t, 255);
 }
 
-static void draw_words(show *w, const slide *d, float part, unsigned now)
+static void draw_words(show *w, const slide *d, unsigned now)
 {
 	const app *a = w->st->a;
 	const system_cfg *sys = NULL;
 	saver_card_words words = { .name = d->name, .sys = d->sys, .when = d->when, .one_line = true };
 	int of;
 
-	if (part <= 0 || d->i < 0) return;
+	if (d->i < 0) return;
+	/* The picture's, its words there or not */
 	if (alb_from_immich(w->it[d->i])) private_mark();
 	of = w->it[d->i]->owner;
 	if (d->sys[0] && of >= 0 && of < sys_kept(a)) sys = &a->sys.systems[of];
@@ -273,7 +293,7 @@ static void draw_words(show *w, const slide *d, float part, unsigned now)
 		words.tag = sys->tag;
 		words.accent = sys->accent;
 	}
-	saver_card_draw(a->r, &w->card, &words, part, w->still ? 1000 : now);
+	saver_card_draw(a->r, &w->card, &words, w->tell.at, w->still ? 1000 : now);
 }
 
 static void draw(show *w, unsigned now)
@@ -287,10 +307,8 @@ static void draw(show *w, unsigned now)
 	SDL_RenderFillRect(r, NULL);
 	draw_slide(w, &w->on, 1 - part);
 	draw_slide(w, &w->next, part);
-	/* One's words go, then the other's come: never two over each other */
-	if (part < .5f) draw_words(w, &w->on, 1 - 2 * part, now);
-	else draw_words(w, &w->next, 2 * part - 1, now);
-	saver_time_draw(r, &w->time);
+	/* The one before has said its own long since */
+	draw_words(w, w->s.fading ? &w->next : &w->on, now);
 	w->came = false;
 }
 
@@ -311,7 +329,6 @@ static void end(show *w)
 	slide_drop(&w->on);
 	slide_drop(&w->next);
 	saver_card_free(&w->card);
-	pixelbox_free(&w->time);
 	if (g_show == w) g_show = NULL;
 }
 
@@ -397,6 +414,7 @@ int album_show(album_state *st, int at)
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (plat_now_ms() - started < AWAKE_MS) a->idle.started = false;
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
 		levels_keys(&a->in, BOOST_HIDE);
@@ -422,7 +440,7 @@ int album_show(album_state *st, int at)
 			panel_leave_draw(a, 0);
 			plat_draw_osd(a->r);
 			plat_present();
-			if (w.s.fading) ui_frame_rest(16);
+			if (w.s.fading || w.tell.moved) ui_frame_rest(16);
 		} else {
 			plat_input_wait(16);
 		}
@@ -503,9 +521,83 @@ bool album_saver_step(app *a, unsigned now)
 	return g_sv.w.s.fading || g_sv.w.came;
 }
 
-void album_saver_draw(app *a, unsigned now)
+void album_saver_frame(unsigned now)
 {
 	if (g_sv.on) draw(&g_sv.w, now);
+}
+
+void album_saver_seen(unsigned now, unsigned whole)
+{
+	if (!g_sv.on || !g_sv.w.whole || g_sv.w.s.fading) return;
+	g_sv.w.s.since = now;
+	saver_tell_next(&g_sv.w.tell, whole);
+}
+
+void album_saver_pose(float told)
+{
+	g_sv.w.tell.at = told;
+}
+
+bool album_saver_own_screens(void)
+{
+	static const char DIR[] = SHOT_DIR "/" SHOT_LAUNCHER_DIR "/";
+
+	if (!g_sv.on) return false;
+	for (int i = 0; i < g_sv.w.n; i++)
+		if (g_sv.it[i]->fav || strncmp(g_sv.it[i]->path, DIR, sizeof DIR - 1)) return false;
+	return true;
+}
+
+/* The tutorial's pictures: a moment of three of the games a card comes with,
+ * each named as its game and by the folder of its system */
+static const struct { const char *folder, *name; } STAND_IN[] = {
+	{ "Genesis", "Dragon's Castle" }, { "Game Boy", "Libbet and the Magic Floor" }, { "Genesis", "Miniplanets" },
+};
+#define STAND_INS ((int)(sizeof STAND_IN / sizeof STAND_IN[0]))
+
+bool album_saver_stand_in(app *a, const char *from)
+{
+	static char dir[1024];
+	album_state *st;
+	int n = 0;
+
+	album_saver_end();
+	st = g_sv.st = calloc(1, sizeof *st);
+	g_sv.it = malloc(sizeof *g_sv.it * (size_t)STAND_INS);
+	if (st) st->it = calloc((size_t)STAND_INS, sizeof *st->it);
+	if (!st || !g_sv.it || !st->it) { album_saver_end(); return false; }
+	st->a = a;
+	snprintf(dir, sizeof dir, "%s", from);
+	for (int i = 0; i < STAND_INS; i++) {
+		alb_item *x = &st->it[n];
+		char path[1536];
+		time_t t = time(NULL);
+		struct tm tm;
+
+		snprintf(x->path, sizeof x->path, "%s.png", STAND_IN[i].name);
+		snprintf(path, sizeof path, "%s/%s", dir, x->path);
+		if (access(path, R_OK)) continue;
+		localtime_r(&t, &tm);
+		x->when = shot_secs(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+		x->kind = ALB_SHOT;
+		x->glen = (unsigned short)strlen(STAND_IN[i].name);
+		x->owner = -1;
+		for (int k = 0; k < sys_kept(a); k++)
+			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, STAND_IN[i].folder)) x->owner = (short)k;
+		g_sv.it[n++] = x;
+	}
+	st->n = n;
+	if (!n) { album_saver_end(); return false; }
+	begin(&g_sv.w, st, g_sv.it, NULL, n, 0);
+	g_sv.w.from = dir;
+	g_sv.on = true;
+	fprintf(stderr, "saver: starts, Album, %d of ZyperOS's own\n", n);
+	return true;
+}
+
+void album_saver_draw(app *a, unsigned now)
+{
+	album_saver_frame(now);
 	plat_draw_osd(a->r);
 	plat_present();
 }
@@ -532,6 +624,7 @@ void album_show_shot(album_state *st, bool fade)
 		w.s.fade_at = anim_now() - DS_MS_SHOW_FADE / 2;
 	}
 	w.still = true;
+	w.tell.at = fade ? 0 : 1;
 	ui_fit_frame();
 	draw(&w, anim_now());
 }

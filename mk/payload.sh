@@ -26,6 +26,9 @@
 # Shader and Border (src/p8fx.h). Without it those rows would change nothing
 # over your PICO-8, with nothing to say why.
 #
+# TESTS_ELF for every device with Board Tests, and needed there: without
+# zyperos-tests (boardtest/) the launcher's menu would have nothing to run.
+#
 # TrimUI's own firmware is no longer supported, so there is one Brick payload,
 # plastron's. NATIVE=1, which used to choose it, is accepted and ignored. And
 # no release zip: it was the Brick's install for TrimUI's firmware, and both
@@ -71,6 +74,10 @@ if has_helper zycap && [ ! -f "${ZYCAP_ELF:-}" ]; then
 	echo "payload: no zycap for $DEVICE's recordings of the whole system (set ZYCAP_ELF)" >&2
 	exit 1
 fi
+if has_helper tests && [ ! -f "${TESTS_ELF:-}" ]; then
+	echo "payload: no zyperos-tests for $DEVICE's Board Tests (set TESTS_ELF)" >&2
+	exit 1
+fi
 if has_helper p8fx && [ ! -f "${P8FX_SO:-}" ]; then
 	echo "payload: no p8fx.so for $DEVICE's PICO-8 Shader and Border (set P8FX_SO)" >&2
 	exit 1
@@ -89,6 +96,7 @@ cp "$ZYREC_ELF" "$P/zyrec"                # a screen recording's encoder (src/zy
 [ -n "${PORTKEYS_ELF:-}" ] && cp "$PORTKEYS_ELF" "$P/portkeys" # the volume keys during a port
 [ -n "${ZYHOME_ELF:-}" ] && cp "$ZYHOME_ELF" "$P/zyhome"     # MENU+START, back to the home (src/device/<id>_build.c)
 [ -n "${UPDATE_ELF:-}" ] && cp "$UPDATE_ELF" "$P/zyperos-update"  # System Update (update/, docs/updates.md)
+[ -n "${TESTS_ELF:-}" ] && cp "$TESTS_ELF" "$P/zyperos-tests"  # Board Tests (boardtest/)
 # NES Player 2's server, where the launcher looks for it: beside itself, at
 # P_ROOT/p2d (src/main.c's p2_setup). It serves the page from res/web/play,
 # below.
@@ -166,8 +174,11 @@ cp "$ROOT/res/bgm/"*.mp3 "$P/res/bgm/"
 # The tutorial's home screen previews (DESIGN.md 11.10, "The choices"): the
 # Theme and Home Screen steps read them from res/tour/, and show empty frames
 # without them.
-mkdir -p "$P/res/tour"
+mkdir -p "$P/res/tour/album"
 cp "$ROOT/design/illustrations/tour/"*.png "$P/res/tour/"
+# And the pictures its Album screensaver shows on a card with none yet
+# (src/album_show.c), a moment each of three of the games a card comes with.
+cp "$ROOT/design/illustrations/tour/album/"*.png "$P/res/tour/album/"
 # The Shader and Strength lists' pictures (src/shaderdemo.h), made by
 # tools/shaderdemo.c for each panel: the panels of the handhelds the image
 # runs alone, as its build says them (ZYDEV_SHADERDEMO: the Pixel 2's
@@ -235,7 +246,8 @@ sh "$ROOT/mk/core-stamp.sh" check "$VENDOR_DIR" ||
 sh "$ROOT/mk/libco-aarch64.sh" scan $(ls "$VENDOR_DIR"/cores/*.so "$VENDOR_DIR"/cores-*/*.so 2>/dev/null) ||
 	{ echo "payload: a core in $VENDOR_DIR has libco's old co_switch" >&2; exit 1; }
 # Every core in vendor/cores, then the ones built for this handheld's CPU
-# over them (vendor/cores-<ZYDEV_CPU>/: the PSP's, mk/build-ppsspp.sh)
+# over them (vendor/cores-<ZYDEV_CPU>/: the PSP's, mk/build-ppsspp.sh), less
+# the ones that are other handhelds' alone (config/device-cores)
 sh "$ROOT/mk/vendor-cores.sh" "$DEVICE" "$VENDOR_DIR" "$P/cores"
 # beehive, the packer for the .hive packs the Beehive cores play, run over
 # SSH (mk/build-beehive.sh, which mk/build-small-cores.sh --missing runs)
@@ -307,13 +319,12 @@ fi
 # vendor/ still held the original three, and nothing failed. A shelf whose
 # cards open onto nothing is a worse failure than a build that refuses.
 missing=
-# "port" and "run:<script>" are not cores: those shelves hand their games to
-# launch.sh, which runs a script instead of Diatom. A shelf can list several
-# cores, comma separated (the Dreamcast: flycast2021 and Flycast 2.7's
-# script), and each libretro one of them must be here.
-for core in $(awk -F'|' '$1=="sys"{n=split($4, c, ","); for (i = 1; i <= n; i++) {
-                  gsub(/^[ \t]+|[ \t]+$/,"",c[i]); if (c[i] != "port" && c[i] !~ /^run:/) print c[i] } }' \
-              "$ROOT/config/systems.cfg" | sort -u); do
+# Each core systems.cfg names must be here, but for the ones that
+# config/device-cores gives to other handhelds only: a card for the Pixel 2
+# without arq_n64 is refused, and a Brick's never has it.
+needs=$(sh "$ROOT/mk/vendor-cores.sh" --needs "$DEVICE") && [ -n "$needs" ] ||
+	{ echo "payload: mk/vendor-cores.sh does not say which cores $DEVICE needs" >&2; exit 1; }
+for core in $needs; do
 	[ -f "$P/cores/${core}_libretro.so" ] || missing="$missing $core"
 done
 if [ -n "$missing" ]; then
@@ -323,6 +334,7 @@ if [ -n "$missing" ]; then
 	echo "payload: mk/build-flycast2021.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
 	echo "payload: mk/build-small-cores.sh, mk/build-ppsspp.sh, mk/build-tic80.sh," >&2
 	echo "payload: mk/build-pcsx-rearmed.sh, mk/build-mupen64plus-next.sh, mk/build-parallel-n64.sh," >&2
+	echo "payload: mk/build-arq-n64.sh (the Pixel 2's)," >&2
 	echo "payload: mk/build-yabasanshiro.sh, mk/build-yabasanshiro-beehive.sh" >&2
 	echo "payload: (and mk/build-openbor.sh for the Pixel 2)" >&2
 	# The small cores have one command for all of them; tools/release.sh,
@@ -357,6 +369,7 @@ chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d" "$P/zyrec"
 [ -f "$P/portkeys" ] && chmod +x "$P/portkeys"
 [ -f "$P/zyhome" ] && chmod +x "$P/zyhome"
 [ -f "$P/zyperos-update" ] && chmod +x "$P/zyperos-update"
+[ -f "$P/zyperos-tests" ] && chmod +x "$P/zyperos-tests"
 [ -f "$P/p2d" ] && chmod +x "$P/p2d"
 [ -f "$P/zystream" ] && chmod +x "$P/zystream"
 [ -f "$P/zycast" ] && chmod +x "$P/zycast"
@@ -374,7 +387,8 @@ if has_helper ports; then
 	mkdir -p "$P/portmaster"
 	cp "$ROOT/res/portmaster/control.txt" "$ROOT/res/portmaster/libgl_ZyperOS.txt" \
 	   "$ROOT/res/portmaster/mod_ZyperOS.txt" "$ROOT/res/portmaster/pm-install.py" \
-	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/harbourmaster-info.py" \
+	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/pm-zips.py" "$ROOT/res/portmaster/pm-drop.py" \
+	   "$ROOT/res/portmaster/harbourmaster-info.py" \
 	   "$ROOT/res/portmaster/port-runtimes.sh" "$ROOT/res/portmaster/port-runtimes.py" \
 	   "$ROOT/res/portmaster/port-env.sh" "$ROOT/res/portmaster/port-patch.sh" "$P/portmaster/"
 	# sudo, for ports that call it: at the end of a port's PATH alone

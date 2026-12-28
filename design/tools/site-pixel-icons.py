@@ -413,7 +413,7 @@ def draw(rows, pal, q):
 
 
 # The icons the launcher draws as well: MENU > Help > What's New
-LAUNCHER = ("magnifier", "power", "clock")
+LAUNCHER = ("magnifier", "power", "clock", "boxart", "pad", "cable")
 
 
 def c_header(names):

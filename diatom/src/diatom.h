@@ -481,6 +481,12 @@ typedef enum {
 	 * ends, answered REC with its path; in a pause at once, REC end=none
 	 * where there is none (after an ERROR where it failed). */
 	DIATOM_MSG_SETREC,
+	/* The launcher wants the battery save on the card now (the lid's sleep,
+	 * which is about to freeze this process), and Diatom answers FLUSHED
+	 * once it is there, a write still in the writer's hands with it; a save
+	 * with nothing new is left as it is. ERROR code=flush_failed when the
+	 * card did not take it. */
+	DIATOM_MSG_FLUSH,
 	/* The launcher went away - or was displaced by a newer one, which means
 	 * the same thing. The game keeps running. */
 	DIATOM_MSG_HANGUP
@@ -586,6 +592,10 @@ typedef struct {
 	 * the lock, "shot:l1,lock:l2" (chord.h, mchord); absent, none, as
 	 * ever: MENU's buttons the game's */
 	char menukeys[48];
+	/* RUN menuquick=1: SELECT under MENU is a chord too, for the launcher's
+	 * Quick Settings over the paused game (chord.h, MCHORD_QUICK); absent, 0,
+	 * that SELECT is the game's, as ever */
+	int  menuquick;
 	/* RUN menu=: the player's MENU Button where it is not the handheld's own
 	 * key (ZyperOS's src/menubutton.h): "r3" or "l3", that stick's press is
 	 * MENU; "select", SELECT alone held a second is MENU (chord.h's
@@ -639,6 +649,9 @@ typedef struct {
 	int  recagain;
 	/* SETREC end=1: the recording of the game ends now */
 	int  recend;
+	/* SETREC begin=1: one begins with the game's next frame, from a pause the
+	 * first after RESUME */
+	int  recbegin;
 	char layout[16];       /* SETSCREENS: a name from scr_layout_names */
 	char swap[4];          /* SETSCREENS: "1" | "0"; empty leaves it */
 	int  console;          /* RUN / SETCHEEVOS */
@@ -824,7 +837,14 @@ bool diatom_state_has(const diatom_core *c);
 /* Whether its states hold the game's records too, so a load puts older ones
  * over the newer (procstate.h) */
 bool diatom_state_has_records(const diatom_core *c);
+/* The lid's `FLUSH`: what the game saved on the card now, the writer's queued
+ * copy with it; nothing written when nothing is new. False when the card did
+ * not take it. */
+bool diatom_save_flush_force(void);
 bool diatom_state_save(diatom_core *c, const char *path);
+/* Whether that one came to nothing for the card's sake, full or at fault: the
+ * file from before is there as it was. False for a core that keeps no state. */
+bool diatom_state_failed(void);
 bool diatom_state_load(diatom_core *c, const char *path);
 
 /* A state saved or loaded while the game runs (SAVE and LOAD outside the

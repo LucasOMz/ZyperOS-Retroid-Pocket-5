@@ -44,6 +44,7 @@ extern int    g_menu_side_w;
 extern int    g_menu_side_foot;
 extern bool   g_menu_pin_foot;
 extern bool   g_menu_secret;
+extern bool   g_menu_close;
 extern bool   g_menu_wide;
 extern bool   g_snap_drawing;
 extern SDL_Texture *(*g_row_icon)(int row);

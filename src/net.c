@@ -984,6 +984,118 @@ static bool wait_fd(int fd, bool (*stop)(void *), void *ctx)
 	}
 }
 
+/* The head of an answer as curl's `include` hands it over: its status, and
+ * what it says of the body. False for one that is not whole. */
+static bool head_read(char *h, int *http, long long *at, long long *size)
+{
+	long long len = 0, a, b, all;
+	char *save = NULL;
+
+	*http = 0;
+	*at = *size = 0;
+	for (char *l = strtok_r(h, "\r\n", &save); l; l = strtok_r(NULL, "\r\n", &save)) {
+		if (!strncasecmp(l, "HTTP/", 5)) {
+			const char *p = strchr(l, ' ');
+
+			*http = p ? atoi(p + 1) : 0;
+		} else if (!strncasecmp(l, "Content-Length:", 15)) {
+			len = atoll(l + 15);
+		} else if (!strncasecmp(l, "Content-Range:", 14) && sscanf(l + 14, " bytes %lld-%lld/%lld", &a, &b, &all) == 3) {
+			*at = a;
+			*size = all;
+		}
+	}
+	if (*http == 200) *size = len;
+	return *http >= 100 && *http <= 599;
+}
+
+bool net_stream(const net_req *q, long long from, net_begins begins, net_data data)
+{
+	const char *bin = curl_bin();
+	char cfg[sizeof NET_TMP + 64], head[8192], *piece;
+	size_t nhead = 0;
+	int pfd[2], tell[2], st;
+	bool began = false, on = true;
+	net_req own = *q;
+	FILE *f;
+	pid_t pid;
+
+	if (!bin || !url_ok(q->url) || !way_known(q->url, q->iface, q->addr)) return false;
+	for (int i = 0; i < NET_HEADERS; i++)
+		if (q->header[i] && !url_ok(q->header[i])) return false;
+	if (!(piece = malloc(65536))) return false;
+	own.method = NET_GET;
+	own.json = NULL;
+	own.nparts = 0;
+	own.max = 0;
+	own.timeout_s = 0;
+	tmp_config(cfg, sizeof cfg);
+	/* It may wait for as long as the player is held, so curl's own word on a
+	 * slow one is taken back; and a refusal's head is read here. */
+	if (!write_request(cfg, &own) || !(f = fopen(cfg, "a"))) { unlink(cfg); free(piece); return false; }
+	fprintf(f, "no-fail\ninclude\nno-buffer\nspeed-limit = 0\nspeed-time = 0\nwrite-out = \"\"\nrange = \"%lld-\"\n", from);
+	if (fclose(f) != 0) { unlink(cfg); free(piece); return false; }
+#ifdef __linux__
+	if (pipe2(pfd, O_CLOEXEC) != 0) { unlink(cfg); free(piece); return false; }
+#else
+	if (pipe(pfd) != 0) { unlink(cfg); free(piece); return false; }
+	fcntl(pfd[0], F_SETFD, FD_CLOEXEC);
+	fcntl(pfd[1], F_SETFD, FD_CLOEXEC);
+#endif
+	pid = spawn_bound(bin, cfg, pfd[1], tell, 0);
+	close(pfd[1]);
+	if (pid > 0) {
+		close(tell[0]);
+		while (on) {
+			struct pollfd p = { .fd = pfd[0], .events = POLLIN };
+			ssize_t r = 0;
+			int waited = 0, k = 0;
+
+			while (!(q->stop && q->stop(q->ctx)) && waited < NET_QUIET_S * 10 && (k = poll(&p, 1, 100)) <= 0) {
+				if (k < 0 && errno != EINTR) break;
+				waited++;
+			}
+			if (k <= 0) break;
+			if (began) {
+				r = read(pfd[0], piece, 65536);
+				if (r > 0) on = data(q->ctx, piece, (size_t)r);
+			} else {
+				char *end;
+
+				r = read(pfd[0], head + nhead, sizeof head - 1 - nhead);
+				if (r > 0) {
+					nhead += (size_t)r;
+					head[nhead] = '\0';
+				}
+				while (r > 0 && !began && on && (end = strstr(head, "\r\n\r\n"))) {
+					const size_t past = (size_t)(end + 4 - head);
+					long long at, size;
+					int http;
+
+					*end = '\0';
+					on = head_read(head, &http, &at, &size);
+					memmove(head, head + past, nhead - past + 1);
+					nhead -= past;
+					/* "100 Continue" and its like: the answer is the next */
+					if (!on || http < 200) continue;
+					began = true;
+					if (http >= 300) fprintf(stderr, "net: answered HTTP %d\n", http);
+					on = begins(q->ctx, http, at, size) && (!nhead || data(q->ctx, head, nhead));
+				}
+				if (!began && nhead >= sizeof head - 1) on = false;
+			}
+			if (r == 0 || (r < 0 && errno != EINTR)) break;
+		}
+		kill(pid, SIGKILL);
+		while (waitpid(pid, &st, 0) < 0 && errno == EINTR) ;
+	}
+	close(pfd[0]);
+	unlink(cfg);
+	free(piece);
+	if (!began && !(q->stop && q->stop(q->ctx))) fprintf(stderr, "net: no answer\n");
+	return began;
+}
+
 bool net_request(const net_req *q, net_reply *out)
 {
 	const char *bin = curl_bin();

@@ -105,7 +105,7 @@ extern int shot_stickcal;
 extern bool shot_glyph_warm;
 extern float shot_menu_lock;
 extern bool shot_menu_notice;
-extern int shot_cable_toast;   /* 1 with its button, 2 without */
+extern int shot_cable_toast;   /* 1 with its button, 2 without, 3 with SSH on the cable */
 extern bool shot_hk_game;
 extern int shot_hk_ask;
 extern int shot_sgdb;
@@ -117,10 +117,14 @@ extern float shot_about_scroll;
 extern const char *shot_devtools;
 /* --report STATE: MENU > Help > Report a Bug (src/report_screen.h) */
 extern const char *shot_report;
-/* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
+/* --testbuild STATE: MENU > Help > Tests and Fixes > Test This Build
+ * (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
 /* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
 extern const char *shot_whatsnew;
+/* --boardtest STATE: MENU > Help > Tests and Fixes, a signed test's screens
+ * (src/boardtest_screen.h) */
+extern const char *shot_boardtest;
 extern int shot_language;
 extern int shot_music_page;
 extern bool shot_wifi_page;
@@ -128,13 +132,13 @@ extern int shot_wifi_band;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
-extern int shot_usb;
 extern int shot_datetime, shot_datetime_mon;
 extern int shot_dev;
-extern bool shot_usb_dev;
 extern bool shot_usb_ssh;
 extern int shot_power;
 extern int shot_usb_mode;
+extern int shot_usb_cable;
+extern bool shot_usb_portal, shot_usb_cable_dev;
 extern int shot_usbdrive;
 extern int shot_xfer_ask;
 extern bool shot_xfer_game;
@@ -167,6 +171,8 @@ extern int shot_tour_wrong;
 extern int shot_tour_pick_ms;
 extern int shot_tour_pick;
 extern int shot_tour_other;  /* --tour-other stick|select: Settings landed by that button, not MENU */
+extern int shot_tour_demo;   /* --tour-demo MS: the screensaver step, the focused one shown MS ago */
+extern int shot_tour_short;  /* --tour-short MS: Record a Game let go too soon */
 extern int shot_tour_held;   /* --tour-held MS: Leave a Game's MENU, the unlock's hold */
 extern bool shot_tour_music;
 extern bool shot_tour_ids;   /* --tour-ids: each key in its own color (td_ids) */
@@ -184,6 +190,7 @@ extern const char *shot_songpop;
  * pop-joined-1, pop-not-now, pop-out, pop-put-back, pop-back, pop-ready,
  * pop-ready-1 */
 extern const char *shot_card2;
+extern const char *shot_portzip;
 void shot_card2_set(app *a);
 extern int shot_songpop_ms;
 extern const char *shot_libpop;
@@ -243,6 +250,23 @@ extern const char *shot_ask_item;
 extern const char *shot_ask_window;
 extern const char *shot_ask_rows_spec;
 extern bool shot_confirm_fit;
+/* --quick-fit (1) and --quick-fit-red (2): Quick Settings' tiles in every
+ * language as the sheet places them here (src/quick.h's quick_fit_report) */
+extern int shot_quick_fit;
+/* --quick N [game] [net=NAME] [headset=NAME] [down=K]: Quick Settings on its
+ * page N (from 0); -1 none. Over the home, or with `game` over a paused game
+ * (a made-up frame). Its radios are --status's: wifi=1..3 and bt light the
+ * marks in its top line and turn the two tiles on, with NAME as a connected
+ * network or headset shows; with --nowplaying (and --paused) its first tile
+ * has that song. down=K is a frame of its way down, K hundredths of it
+ * (the page under it shows above). shot_quick_word takes one of those
+ * words, false for another. */
+extern int shot_quick;
+extern bool shot_quick_game;
+extern const char *shot_quick_net;
+extern const char *shot_quick_headset;
+extern int shot_quick_down;
+bool shot_quick_word(const char *w);
 extern int shot_key;
 extern int shot_gm_choose;     /* --gm-choose */
 extern int shot_gm_restart;    /* --gm-restart */
@@ -260,6 +284,7 @@ extern bool shot_cheats_on_first;     /* --cheats-on-first: X pressed */
 extern bool shot_cheats_note;  /* --cheats-note: the top line, as signed in */
 extern bool shot_cheats_crash; /* --cheats-crash: the crash question over the shelf */
 extern int shot_pick_at;       /* --pick-at K */
+extern int shot_pick_demo;     /* --pick-demo MS */
 extern const char *shot_pick_en; /* --pick-en WORDS */
 extern const char *shot_expect_en; /* --expect-en WORDS|WORDS?|... */
 extern int shot_rows_report;   /* --rows-report */

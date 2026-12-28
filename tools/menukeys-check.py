@@ -11,7 +11,8 @@ tapped alone still opens the menu, as it is let go. MENU held and L2 pressed
 locks: SELECT+START held for less than Hold to Unlock keeps it locked, held
 past it unlocks. MENU > System > Hotkeys' footer says what the row under
 the cursor is; MENU's capture keeps MENU's glyph as its screen leaves;
-Hold to Unlock at 0.5 s opens the lock in less than a second. And the
+Hold to Unlock at 0.5 s opens the lock in less than a second; and a lock
+asked for with no chord, as a tile does, is the same one. And the
 tutorial, pressed through to its lock lessons: MENU+L2 locks only the stage,
 SELECT+START held opens it, and Music takes SELECT alone. And in a game:
 RUN carries menukeys= to Diatom, and its PAUSED for=lock locks the
@@ -268,14 +269,14 @@ def tour(tmp, env):
         ask(sock, 'press select+start')
         got = to('select')
         ask(sock, 'release select+start')
-        check(got == 'select', f'held past Hold to Unlock: the unlock lesson\'s press, and Music comes ({got})')
+        check(got == 'select', f'held past Hold to Unlock: the unlock lesson\'s press, and Quick Settings comes ({got})')
         # a line of the lock's own, not the clock's ("clock: auto zone ...")
         check(not any(l.startswith('lock: ') for l in logfile.read_text().splitlines()),
               'and the launcher was never locked or unlocked')
         for key in ('l1', 'l2', 'r2'):
             ask(sock, f'tap {key} 40')
             time.sleep(1.3)
-            check(step() == 'select', f'{key.upper()} in Music is no right answer: Music still waits for SELECT')
+            check(step() == 'select', f'{key.upper()} in Quick Settings is no right answer: it still waits for SELECT')
         ask(sock, 'tap select 40')
         check(to('vol') == 'vol', f'SELECT lands it ({step()})')
     finally:
@@ -294,7 +295,42 @@ def tour(tmp, env):
             print(logfile.read_text()[-2000:])
 
 
-def in_game(tmp):
+# Auto Off's time in the rows of a lock that nobody opens
+OFF_S = 5
+
+
+def off_under_lock(sock, diatom, logfile, p, flags, why, where):
+    """A lock asked for with the screen over a paused game about to go (both
+    keys wait in desk mode's queue while the game runs, and are read in the
+    screen's first pass), then nobody: Auto Off stops the game, which saves,
+    and turns the handheld off. The game never goes on under the lock or after
+    it, and the light stays off."""
+    ask(sock, 'wait-frames 8', timeout=None)
+    ask(sock, 'tap b 40', timeout=None)
+    until_step(lambda: diatom.words().count('RESUME'), lambda n: n >= 1, p)
+    time.sleep(0.3)
+    n = diatom.words().count('RESUME')
+    put(sock, 'lock')
+    if where == 'the menu closing':
+        put(sock, 'press b')
+    diatom.push('PAUSED' + (f'\tfor={why}' if why else ''))
+    locked = until_step(lambda: 'lock: locked (Quick Settings' in logfile.read_text(), bool, p)
+    check(locked and diatom.words().count('RESUME') == n, f'{where}: locked, and the game still paused')
+    until_step(diatom.words, lambda w: 'STOP' in w or w.count('RESUME') > n, p)
+    try:
+        p.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        pass
+    text = logfile.read_text()
+    check('STOP' in diatom.words() and diatom.words().count('RESUME') == n,
+          f'{where}: Auto Off under the lock stops the game, which never goes on')
+    check(p.poll() is not None and (flags / 'zyperos_poweroff').exists() and 'lock: unlocked' not in text,
+          f'{where}: and the handheld turns off, never unlocked')
+    lights = [l for l in text.splitlines() if l.startswith('desk: backlight ')]
+    check(lights and lights[-1].startswith('desk: backlight off'), f'{where}: dark at the end ({lights[-1:]})')
+
+
+def in_game(tmp, off=None):
     """MENU's lock chord in a game, the launcher's half (Diatom's own is its
     test/hotkeys.py): RUN carries menukeys= with every game, and PAUSED
     for=lock from Diatom locks the handheld over the paused game, SELECT+
@@ -337,8 +373,9 @@ def in_game(tmp):
     card = tmp / 'game-card'
     rs.demo_card(card, None, {'artwork': {}})
     desk.card_sounds(card)
-    subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
-                   stdout=subprocess.DEVNULL)
+    for kv in ('tour.done=1',) + ((f'autooff={OFF_S}',) if off else ()):
+        subprocess.run([str(BINARY), '--set', kv], env=desk.card_env(card, None), check=True,
+                       stdout=subprocess.DEVNULL)
     gm.game_left_running(card)
     sock = Path(tempfile.gettempdir()) / f'zyperos-mkcheck-game-{os.getpid()}.sock'
     dsock = Path(tempfile.gettempdir()) / f'zyperos-mkcheck-game-{os.getpid()}-d.sock'
@@ -365,9 +402,13 @@ def in_game(tmp):
         check(sock.exists() and 'PAUSE' in diatom.words(), 'a game: the start goes back into it, the menu up')
         if not sock.exists():
             return
+        if off:
+            off_under_lock(sock, diatom, logfile, p, tmp / 'game-flags', *off)
+            return
         run = [l for l in diatom.lines if l.startswith('RUN\t')]
         check(run and '\tmenukeys=shot:l1,lock:l2' in run[-1],
               f'RUN carries MENU\'s chords to Diatom: menukeys=shot:l1,lock:l2 ({run[-1][:60] if run else None}...)')
+        check(run and '\tmenuquick=1' in run[-1], 'and menuquick=1: MENU+SELECT is Quick Settings (src/sheetdoor.h)')
         ask(sock, 'wait-frames 8', timeout=None)
         ask(sock, 'tap b 40', timeout=None)
         resumed = until_step(lambda: diatom.words().count('RESUME'), lambda n: n >= 1 or 'STOP' in diatom.words(), p)
@@ -432,6 +473,29 @@ def in_game(tmp):
               'a press while dark: the pop-up again at the lowest rung, over the same frame')
         back = hold_open(2)
         check(back >= 3, 'held past Hold to Unlock: open again, and the game goes on (RESUME)')
+        # A recording of the game stopped in its menu, which closes at once:
+        # the end is said where the player then is
+        n = diatom.words().count('RESUME')
+        film = card / 'Screenshots/Super Nintendo/A Game.mp4'
+        film.parent.mkdir(parents=True, exist_ok=True)
+        film.write_bytes(b'')
+        diatom.push('HOTKEY\tkey=rec')
+        diatom.push('PAUSED')
+        ask(sock, 'wait-frames 8', timeout=None)
+        ask(sock, 'press menu', timeout=None)
+        ask(sock, 'press l1', timeout=None)
+        until_step(lambda: 'SETREC\tend=1' in diatom.lines, bool, p)
+        # Read once Diatom has answered: B is the menu's next press
+        for line in ('release l1', 'release menu', 'tap b 40'):
+            put(sock, line)
+        diatom.push(f'REC\tpath={film}')
+        until_step(lambda: diatom.words().count('RESUME'), lambda x: x > n or 'STOP' in diatom.words(), p)
+        words, lines = diatom.words(), list(diatom.lines)
+        last = len(words) - 1 - words[::-1].index('RESUME')
+        end = lines.index('SETREC\tend=1') if 'SETREC\tend=1' in lines else last
+        said = [i for i, w in enumerate(words) if w == 'OVERLAY' and i > end]
+        check(said and said[0] < last and 'said over the game: Recording saved / Screenshots/Super Nintendo'
+              in logfile.read_text(), 'a recording stopped as the menu closes: "Recording saved" over the game')
         check(diatom.words().count('STOP') == 0, 'and the game was never stopped')
     finally:
         try:
@@ -526,6 +590,7 @@ def main():
         # gone. A menu the chord's let-go opened stays, and fails at the
         # ceiling.
         k = until(lambda: apart(before, frames(sock, tmp, 'after')), lambda k: k < 0.05, 10.0)
+        check('notice: Screenshot saved / Screenshots/ZyperOS\n' in logfile.read_text(), '  ...and says that folder')
         check(k < 0.05, f'MENU let go after the chord opens no menu: the shelf as it was ({k:.1%} apart)')
 
         # MENU alone: the menu, as it is let go
@@ -734,6 +799,23 @@ def main():
         check(opened > n0 and logfile.read_text().count('lock: unlocked (Hold to Unlock 500 ms)') == 1,
               'Hold to Unlock at 0.5 s: SELECT+START held opens the lock, at 0.5 s')
 
+        # A tile's lock (mk_lock_now, desk's `lock`), with no chord held: the
+        # same lock, over the screen as it was, and asked twice it is one
+        n0 = logfile.read_text().count('lock: unlocked')
+        mark = len(logfile.read_text().splitlines())
+        check(ask(sock, 'lock').get('ok') is True, 'a tile asks for the lock')
+        over = until(lambda: [l for l in logfile.read_text().splitlines()[mark:]
+                              if l.startswith(('lock: locked', 'lock: over '))], lambda l: len(l) >= 2, 10.0)
+        check(over == ['lock: locked (Quick Settings)', 'lock: over the screen as it was, blurred'],
+              f'and it locks over the screen as it was, blurred ({over})')
+        check(ask(sock, 'lock').get('ok') is False, 'locked already, it is refused')
+        ask(sock, 'press select+start')
+        opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, 2.8)
+        ask(sock, 'release select+start')
+        time.sleep(0.6)
+        locks = sum(l.startswith('lock: locked') for l in logfile.read_text().splitlines()[mark:])
+        check(opened == n0 + 1 and locks == 1, f'SELECT+START opens it, once locked and not again ({opened - n0}, {locks})')
+
         # MENU Button on Hold SELECT (src/menubutton.h): SELECT held alone
         # fills the settings pill's MENU kind (desk's `osd` 4) over the
         # second, full once it is MENU, and gone as MENU opens on its
@@ -783,7 +865,7 @@ def main():
         on(sock, ('systems', 'games'))
         n0 = logfile.read_text().count('lock: unlocked')
         chord(sock, 'l2')
-        until(lambda: logfile.read_text().count('lock: locked'), lambda x: x >= 3, CEILING)
+        until(lambda: logfile.read_text().count('lock: locked'), lambda x: x >= 4, CEILING)
         ask(sock, 'press select')
         time.sleep(1.3)
         osd = ask(sock, 'state').get('osd')
@@ -812,6 +894,11 @@ def main():
             tour(tmp, env)
         if not fails:
             in_game(tmp)
+            # A lock nobody opens over a paused game: as the menu closes, and
+            # over a question that waits for its answer
+            for name, off in (('menu', ('', 'the menu closing')), ('reset', ('reset', 'a question open'))):
+                (tmp / name).mkdir()
+                in_game(tmp / name, off)
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'menukeys: {"all passed" if not fails else f"{len(fails)} failed"}')
     return 1 if fails else 0

@@ -18,6 +18,12 @@
 # tools/release.sh before its long build, refuse a core whose stamp is missing
 # or names other patches, or another core, than the ones here now.
 #
+# The patches are half of it: a build script that moved to a newer commit of
+# the core, or to another compiler, has the same patches as before. On
+# 2026-12-28 the PlayStation core's script pinned e18c574 and a set with the
+# 7b0e8f8 build passed. Each script pins the sha256 of the core it makes, and
+# a core that is not that one is refused too.
+#
 #   sh mk/core-stamp.sh write NAME [VENDOR [CPU...]]
 #                                             the stamp for VENDOR/cores/NAME_libretro.so,
 #                                              from the patches in mk/patches now (the
@@ -25,7 +31,8 @@
 #                                              CPUs, only for those CPUs' cores, so one
 #                                              not built again keeps its old stamp
 #   sh mk/core-stamp.sh check [VENDOR]        every patched core in VENDOR against its
-#                                              stamp; 1, and what to run, if one is stale
+#                                              stamp and the sha256 its build script
+#                                              pins; 1, and what to run, if one is stale
 #   sh mk/core-stamp.sh adopt NAME... [-v VENDOR]
 #                                             a stamp for a core built before stamps,
 #                                             when its sha256 is the one its build
@@ -43,16 +50,20 @@ PATCHES=$ROOT/mk/patches
 # prefix every one of its patches in mk/patches has, and its build script in
 # mk/. A patch that no prefix here claims fails the check, so a new patched
 # core cannot be left out of it. Two cores can claim one prefix: YabaSanshiro
-# Beehive is built with the stock YabaSanshiro's patches.
-CORES='dsperate dsperate-lr- build-dsperate.sh
+# Beehive is built with the stock YabaSanshiro's patches, but for the ones
+# ONLY, below, names.
+CORES='arq_n64 arq_n64- build-arq-n64.sh
+dsperate dsperate-lr- build-dsperate.sh
 fake08 fake08- build-fake08.sh
 flycast2021 flycast2021- build-flycast2021.sh
 freej2me_plus freej2me-plus- build-freej2me.sh
 gambatte gambatte- build-small-cores.sh
 genesis_plus_gx genesis_plus_gx- build-small-cores.sh
 genesis_plus_gx_beehive genesis_plus_gx_beehive- build-small-cores.sh
+mednafen_supergrafx mednafen_supergrafx- build-small-cores.sh
 mednafen_supergrafx_beehive mednafen_supergrafx_beehive- build-small-cores.sh
 mednafen_vb mednafen_vb- build-small-cores.sh
+mgba mgba- build-mgba-bridge.sh
 mupen64plus_next mupen64plus-next- build-mupen64plus-next.sh
 parallel_n64 parallel-n64- build-parallel-n64.sh
 pcsx_rearmed pcsx_rearmed- build-pcsx-rearmed.sh
@@ -69,6 +80,13 @@ yabasanshiro_beehive yabasanshiro- build-yabasanshiro-beehive.sh'
 # aarch64.c that mk/libco-aarch64.sh puts in each core that runs on a libco
 # cothread.
 SHARED='libco- scummvm mupen64plus_next parallel_n64'
+
+# Patches that not every core of their prefix is built with: a longer prefix,
+# then the cores that are. No other core's stamp names them, so a change to
+# one leaves the others' cores as they are. yabasanshiro-two-threads: the
+# stock YabaSanshiro's two threads, which mk/build-yabasanshiro-beehive.sh
+# does not apply.
+ONLY='yabasanshiro-two-threads yabasanshiro'
 
 # What Diatom counts on: its file, a word in it, and the patch the core must
 # have for it. Diatom starts a PlayStation game whose file is no memory card
@@ -93,11 +111,23 @@ shared_of() {
 	echo "$SHARED" | awk -v n="$1" '{ for (i = 2; i <= NF; i++) if ($i == n) print $1 }'
 }
 
+# 0 if NAME's core is built with the patch FILE of its prefix: every line of
+# ONLY that has the patch names the core
+built_with() {
+	while read -r pre with; do
+		[ -n "$pre" ] || continue
+		case $2 in "$pre"*) ;; *) continue ;; esac
+		case " $with " in *" $1 "*) ;; *) return 1 ;; esac
+	done <<-EOF
+	$ONLY
+	EOF
+}
+
 # NAME's patches: its own, in name order, then the shared ones it is built
 # with
 patches_of() {
 	for p in "$PATCHES/$(field "$1" 2)"*.patch; do
-		if [ -f "$p" ]; then echo "$p"; fi
+		if [ -f "$p" ] && built_with "$1" "${p##*/}"; then echo "$p"; fi
 	done
 	for pre in $(shared_of "$1"); do
 		for p in "$PATCHES/$pre"*.patch; do
@@ -128,6 +158,30 @@ shown() {
 	case $1 in
 	*/cores/*) echo "${1##*/}" ;;
 	*) d=${1%/*}; echo "${d##*/}/${1##*/}" ;;
+	esac
+}
+
+# The sha256 that NAME's build script pins for the core at SO: the core's
+# sha256 in its row of mk/build-small-cores.sh's table; elsewhere SHA= for the
+# build for every handheld, SHA_A35= for the one in cores-cortex-a35/, and so
+# on, and SHA_ONE= for the one a handheld has for itself, in cores-<its id>/
+# (mk/build-yabasanshiro.sh). Nothing where the script pins none.
+pinned() {
+	script=$ROOT/mk/$(field "$1" 3)
+	case $script in
+	*/build-small-cores.sh)
+		awk -F'|' -v n="$1" '$1 == n && NF > 5 { print $5; exit }' "$script"
+		return ;;
+	esac
+	sed -n "s/^$(pin_name "$2")=\([0-9a-f]\{64\}\).*/\1/p" "$script"
+}
+
+# The name that pin has in the script
+pin_name() {
+	case $1 in
+	*/cores/*) echo SHA ;;
+	*/cores-cortex-*/*) d=${1%/*}; echo "SHA_$(echo "${d##*/cores-cortex-}" | tr a-z A-Z)" ;;
+	*) echo SHA_ONE ;;
 	esac
 }
 
@@ -204,6 +258,20 @@ check)
 					sed -n 's/^< /core-stamp:   stamp  /p; s/^> /core-stamp:   now    /p' >&2 || true
 				echo "core-stamp:   run sh $build" >&2
 				bad=1
+				continue
+			fi
+			# the stamp's first line, which is right: core NAME SHA256
+			read -r _ _ got < "$stamp"
+			pin=$(pinned "$name" "$so")
+			if [ -z "$pin" ]; then
+				echo "core-stamp: $build pins no sha256 for $(shown "$so"), so nothing says it is its build" >&2
+				bad=1
+			elif [ "$got" != "$pin" ]; then
+				echo "core-stamp: $(shown "$so") is not the core $build makes now:" >&2
+				echo "core-stamp:   here  $got" >&2
+				echo "core-stamp:   pins  $pin" >&2
+				echo "core-stamp:   run sh $build" >&2
+				bad=1
 			fi
 		done
 	done
@@ -225,14 +293,8 @@ adopt)
 		sos=$(copies "$name" "$vendor")
 		[ -n "$sos" ] || die "no $vendor/cores/${name}_libretro.so (nor a CPU's in $vendor/cores-*/)"
 		for so in $sos; do
-			# SHA= pins the build for every handheld, SHA_A35= the one in
-			# cores-cortex-a35/, and so on
-			case $so in
-			*/cores/*) var=SHA ;;
-			*) d=${so%/*}; var=SHA_$(echo "${d##*/cores-cortex-}" | tr a-z A-Z) ;;
-			esac
-			pin=$(sed -n "s/^$var=\([0-9a-f]\{64\}\).*/\1/p" "$ROOT/mk/$build")
-			[ -n "$pin" ] || die "mk/$build pins no $var= for $(shown "$so")"
+			pin=$(pinned "$name" "$so")
+			[ -n "$pin" ] || die "mk/$build pins no sha256 for $(shown "$so")"
 			got=$(sha "$so")
 			[ "$got" = "$pin" ] ||
 				die "$(shown "$so") is $got, and mk/$build makes $pin: run sh mk/$build"

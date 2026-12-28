@@ -226,6 +226,8 @@ static void *run(void *arg)
 			if (j->step[i].plan) {
 				const fop_result one = fop_run(j->step[i].plan);
 
+				snprintf(j->step[i].landed, sizeof j->step[i].landed, "%s", one.first);
+
 				/* What the one job of most jobs says is the whole of it */
 				if (j->nsteps == 1 || one.state != FOP_DONE) j->res = one;
 				j->left += one.skipped;
@@ -244,13 +246,26 @@ bool job_add(job *j, fop *plan, const char *gone, int gone_card)
 
 	if (!more) return false;
 	j->step = more;
+	memset(&more[j->nsteps], 0, sizeof *more);
 	more[j->nsteps].plan = plan;
+	/* What it moves is said to the system once it has ended (say_moves) */
+	if (j->kind == JOB_MOVE && plan) fop_keep_moves(plan);
 	more[j->nsteps].gone = gone ? strdup(gone) : NULL;
 	more[j->nsteps].gone_card = gone_card;
 	more[j->nsteps].gone_bios = false;
 	if (gone && !more[j->nsteps].gone) return false;
 	j->nsteps++;
 	return true;
+}
+
+bool job_moves(job *j, const char *was, const char *now, bool into_new)
+{
+	step *s = &j->step[j->nsteps - 1];
+
+	s->was = strdup(was);
+	s->now = strdup(now);
+	s->into_new = into_new;
+	return s->was && s->now;
 }
 
 bool job_start(job *j)
@@ -319,6 +334,8 @@ void job_free(job *j)
 	for (int i = 0; i < j->nsteps; i++) {
 		fop_free(j->step[i].plan);
 		free(j->step[i].gone);
+		free(j->step[i].was);
+		free(j->step[i].now);
 	}
 	free(j->step);
 	for (int i = 0; j->inner && i < j->n; i++) free(j->inner[i]);

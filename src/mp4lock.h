@@ -51,7 +51,7 @@
  *
  * THE SAME PAIR LOCKS, mine, 2026-11-09: SELECT + START pressed together on
  * an MP4 screen locks it, as X does, so one gesture locks and unlocks. SELECT
- * alone still closes MP4, which it did on its press: it now does it as it is
+ * alone is Quick Settings, and closes MP4 over your PICO-8: both as it is
  * let go, since a SELECT pressed a moment before START is the start of the
  * pair (mp4chord below).
  *
@@ -102,6 +102,9 @@ bool mp4lock_passes(in_button b);
  * now, which makes the pair count only after it is let go. */
 void mp4lock_engage(mp4lock *l, unsigned now, bool pair_down);
 
+/* Lit as a press lights it, with nothing pressed: a lid opened */
+void mp4lock_wake(mp4lock *l, unsigned now);
+
 /* One pass while locked: what is down and what was pressed this pass, all
  * buttons, as the input layer reports them. True when this pass unlocked. */
 bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
@@ -137,7 +140,7 @@ typedef struct {
 
 typedef enum {
 	MP4C_NONE,
-	MP4C_SELECT,           /* SELECT let go with START never down: close MP4 */
+	MP4C_SELECT,           /* SELECT let go with START never down: Quick Settings */
 	MP4C_LOCK,             /* SELECT and START down together: lock */
 	MP4C_START,            /* START let go with SELECT never down: turn */
 } mp4c_said;

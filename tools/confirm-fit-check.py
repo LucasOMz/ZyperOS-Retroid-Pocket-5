@@ -71,7 +71,7 @@ LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko", "ru
 TABLE = re.compile(r'^\s*\[CQ_[A-Z0-9_]+\]\s*=\s*\{\s*"([^"]+)"', re.M)
 # One answer alone, as wide as the panel (CQ_ONE): why a port closed, where no
 # report can change it
-ONE = {"why-retroarch", "why-memory", "why-portmaster", "why-files"}
+ONE = {"why-retroarch", "why-memory", "why-portmaster", "why-files", "why-room"}
 LINE = re.compile(r"confirm-fit: (\S+) (\S+) side=(\d) small=(\d) meta=(\d) lines=(\d+) scroll=(\d) "
                   r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+) more=(\d+) rowfit=(\d) slab=(\d) "
                   r"reads=(\d) band=(\d+) foot=(-?\d+) inset=(-?\d+) words=(\d)")

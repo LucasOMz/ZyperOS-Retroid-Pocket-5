@@ -1813,6 +1813,21 @@ void share_look_rest(bool on)
 	pthread_mutex_unlock(&S.mu);
 }
 
+/* Desk mode with ZYPEROS_DESK_SHARE (desk_net in src/share_screen.c): the
+ * loopback is the whole network. Asked by broadcast too, the check's other
+ * handheld answers once for each address of the computer, a row of Send To
+ * each, and their number changes with the computer's networks. */
+static bool loopback_only(void)
+{
+#ifdef ZYPEROS_DESK
+	const char *e = getenv("ZYPEROS_DESK_SHARE");
+
+	return e && *e;
+#else
+	return false;
+#endif
+}
+
 int share_near_list(share_near *out, int max)
 {
 	char buf[512], from[16], *f[8];
@@ -1825,7 +1840,7 @@ int share_near_list(share_near *out, int max)
 			const char *who = getenv("ZYPEROS_SHARE_WHO");
 
 			S.last_who = now;
-			udp_say(S.udp, NULL, share_port(), "WHO", "%s", S.self);
+			if (!loopback_only()) udp_say(S.udp, NULL, share_port(), "WHO", "%s", S.self);
 			if (S.also[0]) udp_say(S.udp, S.also, share_port(), "WHO", "%s", S.self);
 			if (who && *who) udp_say(S.udp, who, share_port(), "WHO", "%s", S.self);
 		}

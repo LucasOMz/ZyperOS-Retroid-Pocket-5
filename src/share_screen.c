@@ -161,8 +161,8 @@ static struct {
 /* Desk mode's network, for a check of both ends with no handheld
  * (tools/share-screens-check.py): with ZYPEROS_DESK_SHARE naming an address
  * ("127.0.0.1") this computer's loopback is the network the launcher is on:
- * its home listens there, and Send To asks that address too, as it asks a
- * handheld's own network's. This computer's own Wi-Fi is never touched. */
+ * its home listens there, and Send To asks that address alone (loopback_only
+ * in src/share.c). This computer's own Wi-Fi is never touched. */
 static const char *desk_net(void)
 {
 	const char *e = getenv("ZYPEROS_DESK_SHARE");
@@ -1917,9 +1917,14 @@ static void program_line(const offer_rows *b, int line, int w, char *out, size_t
 	}
 	if (b->ports > 1) snprintf(out, n, form, "", b->ports - 1);
 	else snprintf(out, n, form, "");
-	ui_fit_text(f, b->port, name, sizeof name, w - ui_text_width(f, out));
-	if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
-	else snprintf(out, n, form, name);
+	/* The line is measured whole: its parts beside each other come out a few
+	 * pixels narrower than it does, and what is too wide is cut again */
+	for (int room = w - ui_text_width(f, out), over; room > 0; room -= over) {
+		ui_fit_text(f, b->port, name, sizeof name, room);
+		if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
+		else snprintf(out, n, form, name);
+		if ((over = ui_text_width(f, out) - w) <= 0) break;
+	}
 }
 
 /* The offer as its page says it: a row for each game that comes and each
@@ -2386,6 +2391,7 @@ typedef struct {
 	bool cable;                    /* this handheld can send over a USB-C cable too */
 	bool cable_only;               /* ...and has no Wi-Fi to look on */
 	bool net_other;                /* the network it looks on is not Wi-Fi's */
+	bool port;                     /* a port is among the picked games: its whole folder goes */
 	bool app;                      /* an app asked: who asks and what goes, fitted to... */
 	char app_list[LB_LINE];        /* ...the list's panel */
 	char app_page[LB_LINE];        /* ...the Link Cable's panel, looking and asking */
@@ -2598,6 +2604,8 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		if (tv->cable && !tv->cable_only) v.lines[n++] = T(S_SHARE_LOOKING_CABLE);
 		/* An app asked: who, and what goes, last on every page */
 		if (tv->app) v.lines[n++] = tv->app_page;
+		/* Never with an app's: a port goes as a picked game alone */
+		else if (tv->port) v.lines[n++] = T(S_SHARE_PORT_WHOLE);
 		v.dots = true;
 		v.legend = to_legend(true);
 		lp_draw(a, T(S_SHARE_SEND_TO), &v, k, present);
@@ -2621,6 +2629,7 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		rows[n++] = MENU_WAIT(T(S_SHARE_LOOKING_MORE));
 		if (tv->app) rows[n++] = MENU_QUIET(tv->app_list);
 		rows[n++] = MENU_QUIET(count);
+		if (!tv->app && tv->port) rows[n++] = MENU_QUIET(T(S_SHARE_PORT_WHOLE));
 		rows[n++] = MENU_NOTE(to_legend(false));
 		tick_tint(a);
 		draw_shelf(a);
@@ -3084,7 +3093,10 @@ static bool send_flow(app *a, send_what *w, share_app_end *end)
 		tv.games = P.n;
 		tv.bytes = P.bytes;
 		tv.sized = true;
-		for (tv.neach = 0; tv.neach < P.n; tv.neach++) tv.each[tv.neach] = P.p[tv.neach].bytes;
+		for (tv.neach = 0; tv.neach < P.n; tv.neach++) {
+			tv.each[tv.neach] = P.p[tv.neach].bytes;
+			if (!strcmp(P.p[tv.neach].core, "port")) tv.port = true;
+		}
 	}
 	*end = SHARE_APP_NONE;
 	/* The cable is this flow's from here to its end, and the games' after
@@ -3915,6 +3927,12 @@ bool share_shot(app *a, const char *k)
 			tv.cable = !strncmp(k, "to-looking-app", 14);
 			tv.games = tv.cable ? 5 : 3;
 			to_app(a, &tv, "Files", SHOT_APP, tv.games);
+		}
+		/* to-list-port, to-looking-port: a port is picked; the second with
+		 * the most lines the page has */
+		if (strstr(k, "-port")) {
+			tv.port = true;
+			tv.cable = tv.late = !strncmp(k, "to-looking", 10);
 		}
 		if (!strncmp(k, "to-list", 7)) {
 			snprintf(tv.t[0].name, sizeof tv.t[0].name, "%s", "Brick 0C11");
