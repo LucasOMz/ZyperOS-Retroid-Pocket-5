@@ -3,7 +3,7 @@ CHECKS += check-vidjump
 #@ slots: 1
 #| the picture after a jump, with the daemon's own picture thread (src/mp4d/vid.c) and a film with a full picture
 #| every 250 only: a jump that another follows ends its work, one a little forward decodes nothing twice, held keys
-#| keep the picture moving, and each picture shown is the film's own at its time; paused, near the end, back,
+#| keep the picture moving, a long way there shows its pictures while it plays, and each picture shown is the film's own at its time; paused, near the end, back,
 #| closed in the middle, and a file with no index (skipped with a message without FFmpeg and its headers)
 
 check-vidjump:

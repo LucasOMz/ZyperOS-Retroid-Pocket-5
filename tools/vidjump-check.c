@@ -240,6 +240,16 @@ int main(int argc, char **argv)
 	CHECK(until(4, false) >= 0 && k >= 3, "jumps faster than the decoder: the picture moves, %d shown, and the last one is right", k);
 	usleep(100000);
 
+	/* 230 pictures from the full one, while the sound plays */
+	count();
+	slow_us = 12000;
+	jump(16, true);
+	k = until(16, true);
+	CHECK(k > 4 && g_shot[0].pts > 8.3 && g_shot[0].pts < 12, "playing, a jump far into a stretch: the pictures on the way are shown, %d, from %.1f on", k, g_shots ? g_shot[0].pts : -1);
+	for (int i = 1; i < k; i++)
+		if (g_shot[i].pts <= g_shot[i - 1].pts) { CHECK(false, "and they go on, %.3f after %.3f", g_shot[i].pts, g_shot[i - 1].pts); break; }
+	slow_us = 4000;
+
 	count();
 	jump(19.9, true);
 	k = until(19.9, true);

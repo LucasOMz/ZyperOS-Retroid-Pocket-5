@@ -385,12 +385,21 @@ static void vdec_seek(vdec *d, double at)
 	try_restart();
 }
 
+static double mono(void)
+{
+	struct timespec n;
+
+	clock_gettime(CLOCK_MONOTONIC, &n);
+	return (double)n.tv_sec + n.tv_nsec / 1e9;
+}
+
 /* The next frame into d->fr: 1, or 0 at the end, <0 on an error. Frames
  * before a seek's target are decoded - they have to be - and not handed out,
- * but for VDEC_WAY: another request came, so the rest of the way is for
- * nothing, and this is the picture it had come to. */
+ * but for VDEC_WAY, the picture it has come to on its way there: another
+ * request came, so the rest is for nothing, or it is `by` (mono) and nothing
+ * has been shown for too long. */
 #define VDEC_WAY 2
-static int vdec_next(vdec *d, double *pts)
+static int vdec_next(vdec *d, double *pts, double by)
 {
 	for (;;) {
 		int r = avcodec_receive_frame(d->cc, d->fr);
@@ -403,7 +412,7 @@ static int vdec_next(vdec *d, double *pts)
 
 			d->pos = t;
 			if (d->skip_before >= 0 && t < d->skip_before - d->fdur / 2) {
-				if (vdec_asked(d)) {
+				if (vdec_asked(d) || mono() >= by) {
 					*pts = t;
 					return VDEC_WAY;
 				}
@@ -549,14 +558,6 @@ static double clock_now(void)
 	return t;
 }
 
-static double mono(void)
-{
-	struct timespec n;
-
-	clock_gettime(CLOCK_MONOTONIC, &n);
-	return (double)n.tv_sec + n.tv_nsec / 1e9;
-}
-
 /* A file opened, or closed: nothing known against it */
 static void try_reset(void)
 {
@@ -590,7 +591,7 @@ static void *vthread(void *arg)
 	vdec *d = NULL;
 	unsigned seen = 0, sub_seen = 0;
 	bool have = false, preroll = false;
-	double pts = 0, shown_at = 0, speed, late;
+	double pts = 0, shown_at = 0, asked_at = 0, speed, late;
 	long dropped = 0, shown = 0;
 
 	(void)arg;
@@ -613,6 +614,7 @@ static void *vthread(void *arg)
 			sub_seen = V.sub_req;
 			snprintf(path, sizeof path, "%s", V.path);
 			V.resync = false;
+			asked_at = mono();
 			pthread_mutex_unlock(&V.mu);
 			if (d) { d->req = seen; d->sub_req = sub_seen; }
 			if (d && (!open || strcmp(d->path, path))) {
@@ -680,16 +682,19 @@ static void *vthread(void *arg)
 		}
 		if (!have) {
 			const unsigned waited = far_waited();
+			/* Paused, a jump shows where it lands and nothing before */
+			const double by = V.playing ? fmax(shown_at, asked_at) + STILL : INFINITY;
 			int r;
 
 			pthread_mutex_unlock(&V.mu);
-			r = vdec_next(d, &pts);
+			r = vdec_next(d, &pts, by);
 			pthread_mutex_lock(&V.mu);
 			/* Late for the network and not for this file */
 			if (far_waited() != waited) try_restart();
 			if (r == VDEC_WAY) {
-				/* Jumps faster than the decoder: the picture still
-				 * moves, as with a file too heavy for the CPU */
+				/* A long way there, or jumps faster than the
+				 * decoder: the picture still moves, as with a file
+				 * too heavy for the CPU */
 				if (mono() - shown_at >= STILL) {
 					pthread_mutex_unlock(&V.mu);
 					publish(d, pts);
