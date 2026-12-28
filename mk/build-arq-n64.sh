@@ -16,8 +16,10 @@
 # reads nothing from the network. zlib is the system's libz.so.1, as for most
 # of the cores.
 #
-# Three patches of ours, each says why, and mk/core-stamp.sh holds the core to
+# Four patches of ours, each says why, and mk/core-stamp.sh holds the core to
 # them:
+#   mk/patches/arq_n64-option-names.patch     the Pak a player picks is the one
+#                                             in the controller
 #   mk/patches/arq_n64-shared-pictures.patch  its pictures in images shared
 #                                             with Diatom, and a picture shown
 #                                             twice copied once
@@ -42,7 +44,7 @@ PIN=88239f407d94553fd067ec7e863e2712631d5125   # Arqulation/arqN64, v1.9.3
 TAR_SHA=669cfd0c2067ad6ef12d45dee5e723d3e371c5e0e19a5d67ed3a21e29b8d654e
 LIB_PIN=759487aefd092e8451ccda057ad2dd98f5639a37   # Arqulation/Arqulators, its arqulators submodule there
 LIB_SHA=87c53578512ec281c339fd686e4114a9dcbd53dd55ecbc3577a994c14cc2dea5
-SHA=b5ebc8dc342cc9889b4f5244cd30435bf053a7b0492690c3fc2a2ec53e24e531
+SHA=ea605ace462d9e53e04d1ca9b900e27a5ae913784905fba384527aec9587b9ac
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
