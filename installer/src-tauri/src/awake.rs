@@ -311,11 +311,11 @@ mod tests {
     fn the_jobs_are_kept_awake() {
         let main = include_str!("main.rs");
         let at = |s: &str| main.find(s).unwrap_or_else(|| panic!("main.rs has no {s:?}"));
-        let (held, job, given, eject) =
-            (at("let awake = awake::hold();"), at("let result = match job {"), at("drop(awake);"), at("let eject = "));
-        assert!(held < job && job < given && given < eject);
+        let (held, job, given, after) =
+            (at("let awake = awake::hold();"), at("let result = std::panic::catch_unwind("), at("drop(awake);"), at("if ahead && result.is_err() {"));
+        assert!(held < job && job < given && given < after);
         assert!(main[held..job].trim_start_matches("let awake = awake::hold();").trim().is_empty(), "held right before the job");
-        assert_eq!(main[job..given].matches("\n        };").count(), 1, "given back right after the job");
+        assert!(main[job..given].trim_end().ends_with("applog::panic_text(&*p))));"), "given back right after the job, a panicked one too");
     }
 
     /// Run by hand where the system's keep-awake is to be seen (a Mac, a

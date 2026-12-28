@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
-	"cardChanged", "finishedBack", "refresh", "readStock", "answerStock", "problem", "stockText"];
+	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard"];
 const source = names.map((n) => {
 	const m = page.match(new RegExp(`^(?:async )?function ${n}\\(.*?^}`, "ms"));
 	assert(m, `ui/app.js has no function ${n}`);
@@ -28,6 +28,9 @@ const rest = `
 	const defaultAction = () => null;
 	const stockBoards = () => [];
 	const boardNeeded = () => false;
+	const onlyAdds = (c) => state.action === "games" && !!c.key;
+	const cardLeftOut = () => false, applies = () => false, easyOver = () => false, prefetchSync = () => {}, sfx = () => {};
+	const zEnd = { cards() {} };
 	const update = { state: null }, sentence = (t) => t;
 	let listed = [], stockRead = null;
 	const invoke = async (command) => (command === "list_cards" ? listed : stockRead);
@@ -43,7 +46,7 @@ function start(more = {}) {
 	Object.assign(state, { cards: [], cardId: null, cardKey: "", cardSize: undefined, cardLeft: false, stocks: [],
 		stockOk: null, eraseFor: null, step: "card", reached: 1, drive: {}, deviceByHand: false, device: null,
 		action: null, screen: "main", finishedOk: false, finishedWrote: false, looking: false, stockReading: false,
-		board: null }, more);
+		board: null, cardWrite: null, dark: false, session: {}, games: { paths: [] }, boards: {} }, more);
 }
 // The page's look at the readers (refresh), with these cards listed now
 const look = async (...cards) => { f.list(cards); await f.refresh(); };
@@ -156,17 +159,17 @@ assert.strictEqual(state.cardId, "disk4", "nothing else is chosen past the Card 
 // Back from the finished screen. After a write that began, the card is
 // chosen again on the Card step
 start(); await look(mine); Object.assign(state, { step: "review", reached: 7, finishedWrote: true, screen: "finished" });
-f.finishedBack();
+f.endReview();
 assert.strictEqual(state.step, "card");
 assert.strictEqual(state.cardId, null, "after a write that began, the card is chosen again");
 // One that didn't begin: the review again, with the card that has ids
 start(); await look(mine); Object.assign(state, { step: "review", reached: 7, screen: "finished" });
-f.finishedBack();
+f.endReview();
 assert.strictEqual(state.step, "review");
 assert.strictEqual(f.selected(), mine, "a write that didn't begin: the card with ids stays chosen");
 // But a blank card is chosen again: the page didn't look while it ran
 start(); await look(card("")); Object.assign(state, { step: "review", reached: 7, screen: "finished" });
-f.finishedBack();
+f.endReview();
 assert.strictEqual(f.selected(), null, "a blank card, after a write that didn't begin");
 // The finished screen looks at the readers: a card out there counts
 start(); await look(mine); Object.assign(state, { step: "review", reached: 7, screen: "finished" });
@@ -206,7 +209,7 @@ assert.strictEqual(state.cardId, null, "a ticked stock card, the only card, isn'
 // Done after the write: the question is asked again
 start(); await look(mine, s5); await readStock(s5); f.answerStock(true);
 Object.assign(state, { step: "review", reached: 7, screen: "finished", finishedOk: true });
-f.finishedBack();
+f.endReview();
 assert.strictEqual(state.stockOk, null, "Done: the stock card's box is unticked");
 // The tick is for the stock card it named, not another one read
 const s6 = card("stock2", { id: "disk6" });
@@ -238,12 +241,35 @@ start(); await look(mine, k5);
 f.answer({ found: "unread", boards: [], file: "", card: k5.id, key: null });
 await f.readStock("read_stock_card");
 assert(f.isStock(state.cards[1]), "a stock card read before its ids is known by its reader");
-assert.match(f.stockText(state.stock, []), /read it again/);
+assert.match(f.stockText(state.stock, []), /Read Again/);
 await look(card("a1b2/c3", { id: "disk5" }));
 assert(f.isStock(state.cards[0]) && !f.selected(), "its ids read now, still the stock card, and not chosen");
 // Known by its reader only: a blank card in another reader isn't the stock card
 start(); await look(mine, k5); await readStock(k5);
 assert(!f.isStock(card("", { id: "disk6" })), "a blank card in another reader");
+
+// Our own write gives the card new ids: it stays the card chosen, by those, once the write is over
+start(); await look(mine); toBoard(); state.cardWrite = "on";
+await look(card("half", { unread: true }));
+assert(f.selected() && !state.cardLeft, "the card being written stays the card chosen");
+f.wroteCard({ ok: true });
+await look(card("new"));
+assert.strictEqual(f.selected(), state.cards[0], "written: known by its new ids");
+assert.strictEqual(state.cardKey, "new");
+await look(card("other"));
+assert.strictEqual(f.selected(), null, "another card in its place after the write");
+// One that failed is chosen again
+start(); await look(mine); toBoard(); state.cardWrite = "on"; f.wroteCard({ ok: false });
+await look(card("mine"));
+assert.strictEqual(f.selected(), null, "a write that failed: the card is chosen again");
+// Adding files erases nothing: the same card put back is the card chosen, and no other is
+start(); await look(mine); toBoard(); state.action = "games";
+await look(); await look(card("mine"));
+assert.strictEqual(f.selected(), state.cards[0], "adding files: the same card, back");
+await look(card("other"));
+assert.strictEqual(f.selected(), null, "adding files: another card");
+await look(); await look(card(""));
+assert.strictEqual(f.selected(), null, "adding files: a card with no ids");
 
 assert.notStrictEqual(f.eraseKey(card("mine")), f.eraseKey(card("other")), "the box ticked is for one card");
 console.log("check-card: the page writes only the card chosen");
