@@ -215,6 +215,21 @@ Lexaloffle's.
 
 ---
 
+### Steam's system on the Retroid Pocket 5 (`Steam/base.sqsh`)
+
+A download of its own, not part of a card image. `mk/build-steam-base.sh` makes
+it from:
+
+| Part | License | Source |
+|---|---|---|
+| Ubuntu 26.04 packages for arm64 (Mesa, Xwayland, PulseAudio, systemd's udev, bubblewrap, glibc and what they need) | each its own, in `/usr/share/doc/<package>/copyright` inside the file | http://ports.ubuntu.com/ubuntu-ports, `resolute`; the packages and versions are in its `/var/lib/dpkg/status` |
+| gamescope 3.16.31 | BSD-2-Clause | https://github.com/ValveSoftware/gamescope at 6867f50, with ROCKNIX's patches (`mk/patches/gamescope`, from https://github.com/ROCKNIX/distribution), and, built in, wlroots 0.20.2 and libliftoff 0.5.0 (MIT) |
+| `registry.vdf`, the client's first settings | GPL-2.0 | ROCKNIX's `steam` package |
+
+Steam itself is Valve's, under the Steam Subscriber Agreement. None of it is
+here or in that file: the handheld downloads the client and its runtime from
+Valve, and GE-Proton from https://github.com/GloriousEggroll/proton-ge-custom.
+
 ## Runtime libraries
 
 None are on the card. ZyperOS links against libraries plastron's system

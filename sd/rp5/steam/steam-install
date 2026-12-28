@@ -1,0 +1,107 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Steam's first start, in its own system: Valve's runtime and client for 64-bit
+# ARM from Valve, and Proton for ARM from its project. Every file is checked
+# against the sum its publisher gives, and each part that is done is kept, so
+# a download that stopped goes on at the next start. The steps are ROCKNIX's
+# "Install Steam.sh" (2026-12-28). Says "PERCENT TEXT" lines for Steam.sh's
+# screen; what went wrong goes to /run/steam-why.
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin HOME=/home/steam LANG=C.UTF-8
+STEAM=/home/steam/.local/share/Steam
+DL=/home/steam/.download
+RT=https://repo.steampowered.com/steamrt3c/images
+CDN=https://client-update.steamstatic.com
+MANIFEST=$CDN/steam_client_publicbeta_linuxarm64
+GE=https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest
+exec 6>&1 1>&2
+set -o pipefail
+say() { echo "$1 $2" >&6; echo "install: $2"; }
+die() { echo "$1" > /run/steam-why; echo "install: $1"; exit 1; }
+text() { curl -fsSL --retry 3 --connect-timeout 20 "$1"; }
+
+# get URL FILE FROM TO TEXT: the file, going on from where it stopped, the bar
+# from FROM to TO percent
+get() {
+	local size have pid
+	size=$(curl -fsSLI --retry 3 --connect-timeout 20 "$1" | tr -d '\r' |
+		awk 'tolower($1) == "content-length:" { n = $2 } END { print n + 0 }')
+	curl -fsSL --retry 5 --connect-timeout 20 -C - -o "$2" "$1" &
+	pid=$!
+	while kill -0 $pid 2> /dev/null; do
+		have=$(stat -c %s "$2" 2> /dev/null || echo 0)
+		[ "$size" -gt 0 ] &&
+			say $(($3 + have * ($4 - $3) / size)) "$5: $((have / 1048576)) of $((size / 1048576)) MB"
+		sleep 1
+	done
+	wait $pid && return
+	# The whole file was there already, which a server answers with an error
+	[ "$size" -gt 0 ] && [ "$(stat -c %s "$2" 2> /dev/null)" = "$size" ]
+}
+# check FILE SUM TOOL: a file that does not match is not kept
+check() {
+	[ -n "$2" ] && [ "$($3 "$1" | cut -d' ' -f1)" = "$2" ] && return
+	rm -f "${DL:?}/${1##*/}"
+	return 1
+}
+
+mkdir -p "$STEAM" "$DL" "$HOME/.steam" || die "The games' disk is full."
+curl -sS -o /dev/null --retry 3 --connect-timeout 20 https://repo.steampowered.com/ ||
+	die "No internet, or Valve does not answer. Turn on Wi-Fi."
+
+if [ ! -f "$STEAM/.runtime" ]; then
+	v=$(text "$RT/latest-public-stable.txt" | tr -d '[:space:]')
+	case $v in '' | *[!0-9a-z.]*) die "Valve's runtime has no version." ;; esac
+	f=steam-runtime-steamrt-arm64.tar.xz
+	sum=$(text "$RT/$v/SHA256SUMS" | awk -v f="$f" '$2 == f || $2 == "*" f { print $1 }')
+	get "$RT/$v/$f" "$DL/runtime-$v" 0 35 "Steam's runtime" || die "The download of Steam's runtime stopped."
+	check "$DL/runtime-$v" "$sum" sha256sum || die "Steam's runtime came damaged."
+	say 35 "Unpacking Steam's runtime"
+	tar xf "$DL/runtime-$v" -C "$STEAM" || die "Steam's runtime could not be unpacked."
+	# The two libraries the client wants from outside its runtime
+	mkdir -p "$STEAM/lib/aarch64-linux-gnu"
+	for l in libibus-1.0.so.5 libva.so.2; do
+		t=$(ls "$STEAM"/steam-runtime-steamrt-arm64/steamrt3c_platform_*/files/lib/aarch64-linux-gnu/$l.* 2> /dev/null | tail -1)
+		[ -f "$t" ] || die "Steam's runtime has no $l."
+		ln -sf "$t" "$STEAM/lib/aarch64-linux-gnu/$l"
+	done
+	echo "$v" > "$STEAM/.runtime"
+	rm -f "${DL:?}/runtime-${v:?}"
+fi
+
+if [ ! -f "$STEAM/.client" ]; then
+	say 45 "Steam"
+	text "$MANIFEST" > "$DL/manifest" || die "Valve's list of the client did not come."
+	# "file" and "sha2" of the first block with the client in it, not the .vz
+	set -- $(tr -d '"\r' < "$DL/manifest" | awk '
+		$1 == "file" && $2 ~ /^bins_linuxarm64_linuxarm64\.zip\./ { f = $2 }
+		$1 == "sha2" && f != "" { print f, $2; exit }')
+	[ -n "$1" ] || die "Valve's list has no client for ARM."
+	get "$CDN/$1" "$DL/client.zip" 45 65 "Steam" || die "The download of Steam stopped."
+	check "$DL/client.zip" "$2" sha256sum || die "Steam came damaged."
+	unzip -qo "$DL/client.zip" -d "$STEAM" || die "Steam could not be unpacked."
+	chmod +x "$STEAM/steamrtarm64/steam" || die "Steam came without its program."
+	mkdir -p "$STEAM/package" "$STEAM/compatibilitytools.d"
+	echo publicbeta > "$STEAM/package/beta"
+	ln -sfn "$STEAM" "$HOME/.steam/steam"
+	ln -sfn "$STEAM/linuxarm64" "$HOME/.steam/sdkarm64"
+	cp /usr/lib/zyperos-steam/registry.vdf "$HOME/.steam/registry.vdf"
+	echo "$1" > "$STEAM/.client"
+	rm -f "${DL:?}/client.zip"
+fi
+
+if [ ! -f "$STEAM/.proton" ]; then
+	say 65 "Proton"
+	urls=$(text "$GE" | grep -o '"browser_download_url": *"[^"]*aarch64[^"]*"' | cut -d'"' -f4)
+	t=$(echo "$urls" | grep -E '\.tar\.(gz|xz)$' | head -1)
+	s=$(echo "$urls" | grep '\.sha512sum$' | head -1)
+	[ -n "$t" ] && [ -n "$s" ] || die "Proton's project gives no build for ARM now."
+	f=${t##*/}
+	get "$t" "$DL/$f" 65 95 "Proton, for Windows games" || die "The download of Proton stopped."
+	check "$DL/$f" "$(text "$s" | awk '{ print $1; exit }')" sha512sum || die "Proton came damaged."
+	say 95 "Unpacking Proton"
+	tar xf "$DL/$f" -C "$STEAM/compatibilitytools.d" || die "Proton could not be unpacked."
+	echo "$f" > "$STEAM/.proton"
+	rm -f "${DL:?}/${f:?}"
+fi
+sync
+touch "$HOME/.installed"

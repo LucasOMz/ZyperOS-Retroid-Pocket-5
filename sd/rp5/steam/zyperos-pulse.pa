@@ -1,0 +1,5 @@
+# PulseAudio's whole setup in Steam's system: one output, ZyperOS's own mix
+# (/etc/asound.conf's default), whose card takes steps of 480 frames, 10 ms
+load-module module-native-protocol-unix
+load-module module-alsa-sink device=default sink_name=zyperos rate=48000 channels=2 format=s16le tsched=0 fragments=5 fragment_size=1920
+set-default-sink zyperos

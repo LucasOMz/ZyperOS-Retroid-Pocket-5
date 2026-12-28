@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# "Switch to Desktop" in Steam's power menu, which runs SteamOS's program of this
+# name: there is no desktop here, so it leaves Steam, as ROCKNIX's does
+/usr/bin/pkill -TERM -x gamescope || /usr/bin/pkill -TERM -x gamescope-wl

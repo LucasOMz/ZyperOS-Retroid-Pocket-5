@@ -217,6 +217,16 @@ a row with the core unloaded between. On the unit, 2026-12-28, with its owner's
 BIOS: a PlayStation 2 game runs, and well. With no BIOS the game does not load,
 and the shelf names the folder.
 
+Then Steam, an entry of the Ports shelf and no part of the image: a zip over the
+card brings `Roms/Ports/Steam.sh` and `Steam/` (`sd/rp5/steam`). It is Valve's
+own client for 64-bit ARM under gamescope, as ROCKNIX runs it on this chip, in a
+system of its own (`Steam/base.sqsh`, `mk/build-steam-base.sh`), as Steam wants
+udev, PulseAudio and Xwayland, which this image has not. The client, Valve's
+runtime and Proton for ARM (GE-Proton) are downloaded by the handheld at the
+first start, into an ext4 image on the card (`Steam/data.img`, 32 GB unless
+`Steam/size-gb.txt` says another number). Windows games run through Proton; the
+x86 Linux ones need FEX on the system, which is not in it yet.
+
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
   for `qca/htbtfw20.tlv` and `qca/htnv20.bin`, the files ROCKNIX's image has for

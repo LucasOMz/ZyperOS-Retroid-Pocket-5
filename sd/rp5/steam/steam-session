@@ -1,0 +1,87 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# In Steam's own system (sd/rp5/steam/Steam.sh): what it needs running, then
+# the client under gamescope, until it is left. ROCKNIX's start_steam.sh for the
+# SM8250 is where gamescope's and the client's options come from (2026-12-28).
+export PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+export HOME=/home/steam USER=root LOGNAME=root LANG=C.UTF-8
+export XDG_RUNTIME_DIR=/run/user/0
+umount -l /run/old && rmdir /run/old
+mkdir -p "$XDG_RUNTIME_DIR" /run/dbus /run/lock
+chmod 700 "$XDG_RUNTIME_DIR"
+STEAM=$HOME/.local/share/Steam
+maps=${1:-65530}
+game=
+
+# However it ends: the client first, so that it writes what it has to. This is
+# the first process of its namespace (unshare in Steam.sh), so the kernel ends
+# everything else in there with it
+end() {
+	trap '' TERM INT
+	trap - EXIT
+	if [ -n "$game" ]; then
+		kill -TERM "$game" 2> /dev/null
+		for i in 1 2 3 4 5 6 7 8 9 10; do
+			kill -0 "$game" 2> /dev/null || break
+			sleep 0.2
+		done
+		kill -KILL "$game" 2> /dev/null
+	fi
+	echo "$maps" > /proc/sys/vm/max_map_count
+	sync
+	exit 0
+}
+trap end EXIT TERM INT
+
+# udev, for libinput and for Steam's search of the pads: its database of what
+# each device is
+/usr/lib/systemd/systemd-udevd &
+udevadm control --ping --timeout=5
+udevadm trigger --action=add --subsystem-match=input --subsystem-match=drm --subsystem-match=sound --subsystem-match=hidraw
+udevadm settle --timeout=5
+# One machine to Steam at every start, though its system is made anew each time
+[ -s "$HOME/.machine-id" ] || dbus-uuidgen > "$HOME/.machine-id"
+cat "$HOME/.machine-id" > /etc/machine-id
+dbus-daemon --system --nofork --nopidfile &
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+dbus-daemon --session --nofork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" &
+# The display without a seat daemon: libseat's own, for root
+export LIBSEAT_BACKEND=builtin SEATD_VTBOUND=0
+
+pulseaudio --daemonize=no --exit-idle-time=-1 -n -F /etc/zyperos-pulse.pa &
+export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
+
+# x86 parts of games look for the client here, and the ARM client does not make
+# these
+mkdir -p "$HOME/.steam"
+ln -sfn "$STEAM/linux64" "$HOME/.steam/sdk64"
+ln -sfn "$STEAM/linux32" "$HOME/.steam/sdk32"
+
+# The panel: its mode as the kernel says it, 1080x1920, mounted turned 270
+# (the tree's rotation), which is gamescope's "left"
+W=1080 H=1920
+for m in /sys/class/drm/card*-DSI-*/modes; do
+	[ -r "$m" ] && read -r mode < "$m" || continue
+	W=${mode%%x*} H=${mode#*x}
+	H=${H%%[!0-9]*}
+done
+export GAMESCOPE_COMPOSITE_GRAPHICS=1 GAMESCOPE_COMPOSITE_BLIT=1 GAMESCOPE_FAKE_OUTPUT_MM=508x286
+export GAMESCOPE_MODE_SAVE_FILE=$HOME/.config/gamescope/modes.cfg
+mkdir -p "$HOME/.config/gamescope"
+touch "$GAMESCOPE_MODE_SAVE_FILE"
+
+# 42 is the client's own "start me again", after it has updated itself
+while :; do
+	: > /run/steam-exit
+	LD_LIBRARY_PATH=$STEAM/lib/aarch64-linux-gnu \
+		gamescope --backend drm --force-orientation left -W "$W" -H "$H" -r 60 \
+		--xwayland-count 2 -e -- \
+		/bin/bash -c '"$@"; echo $? > /run/steam-exit' _ \
+		"$STEAM/steamrtarm64/steam" -deckard -steamos3 -gamepadui -noshaders &
+	game=$!
+	wait "$game"
+	rc=$?
+	code=$(cat /run/steam-exit)
+	echo "steam: gamescope $rc, client ${code:-none}"
+	[ "$code" = 42 ] || break
+done
