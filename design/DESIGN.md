@@ -1478,8 +1478,10 @@ on 4:3, five on 16:9, where they reach the edges. What a grid shows across is it
 inside the eight covers a side a shelf keeps, so a wider row keeps no more
 pictures in memory. The places are asked for ahead as the others are: the
 stills of the home's first picture, a shelf's covers, two past the row's
-end as it opens, and the pictures of the viewer's strip. L1 and R1 on the
-covers and the Video view's band jump as many as the row has seats.
+end as it opens, and the pictures of the viewer's strip. Only the
+count follows the width: L1 and R1 on the covers and the Video view's band
+jump seven games on every canvas, round the ends, and six on a shelf of
+seven, where seven would come back to the same game (`games_jump`).
 `check-widerow`.
 
 **Grid** *(2026-11-15, the dense layout, with the shelves' Grid, 11.47)*: the
@@ -1559,7 +1561,8 @@ sheet always has something in it. A foot names no key that does nothing
 nothing to play named it and it did nothing.)*
 **L1**/**R1** jump three systems, coming round past either end as a step
 does, the row moving all three in the press's direction in **move** and
-**out**; on a games shelf they jump a screenful. **Up**/**Down** on the home
+**out**; on a games shelf's covers and Video view they jump seven games, on
+its List and Grid a screenful. **Up**/**Down** on the home
 jump the same way, by what MENU > System Order (11.29) says: with release
 date, three systems, as L1/R1 do; with A to Z, **Down** goes to the first
 system of the next letter and **Up** to the first of the cursor's own letter,
@@ -10922,7 +10925,7 @@ gap of the band's ground). They glide as the cover row does, in **move**
 (the same motion, games_row). Under them, every shelf's foot (11.4): B
 Systems (Back in a folder), A Play, Resume, Open or Install, START Covers,
 Y From the Start when there is a resume point, X Details, spread from B to
-X. Left and Right step, Up and Down jump a letter, L1 and R1 a screenful,
+X. Left and Right step, Up and Down jump a letter, L1 and R1 seven games,
 as on the cover row.
 
 **At rest.** After **hold-band** (2 s) with no press on a game whose snap

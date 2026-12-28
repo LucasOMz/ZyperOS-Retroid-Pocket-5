@@ -129,6 +129,13 @@ int games_half(bool video)
     int n=canvas_row_half(DS_VIDEO_STEP,DS_VIDEO_STEP,DS_VIDEO_COVER_W,ROW_HALF);
     return n<ROW_HALF_MAX?n:ROW_HALF_MAX;
 }
+int games_jump(int cursor,int n,int dir)
+{
+    if(n<1) return 0;
+    /* A shelf the jump goes round exactly: one step less */
+    int by=GAMES_JUMP%n?GAMES_JUMP:GAMES_JUMP-1;
+    return ((cursor+dir*by)%n+n)%n;
+}
 static cover_seat seat_of(int i)
 {
     const int last=cover_pairs();
