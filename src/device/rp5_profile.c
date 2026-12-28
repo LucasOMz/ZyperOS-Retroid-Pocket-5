@@ -75,6 +75,9 @@ const device_profile device_profile_rp5 = {
 	.card_slots = 1,
 	/* The QCA6390, on PCIe. No hostapd in its image, so no hotspot */
 	.wifi = DEV_WIFI_BUILTIN,
+	/* The same chip's, on a serial port: plastron's board/rp5
+	 * init.d/bluetooth */
+	.bluetooth = true,
 	.thermal_zones = rp5_zones,
 	.fan = { "cluster1-thermal", rp5_fan },
 	/* The sticks' rings, eight RGB LEDs */

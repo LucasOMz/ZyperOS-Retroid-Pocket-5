@@ -6,5 +6,5 @@ ZYDEV_MCPU = cortex-a53
 ZYDEV_CPU = cortex-a77
 ZYDEV_BACKEND = rp5
 ZYDEV_DIATOM_PORT = rp5
-ZYDEV_HELPERS = portkeys zyhome ports
+ZYDEV_HELPERS = portkeys zyhome ports btplayer btalsa
 ZYDEV_SHADERDEMO = 1920x1080

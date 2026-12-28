@@ -351,9 +351,9 @@ static void rp5(void)
 	ck(p->input.trigger[0].present && p->input.trigger[1].present && p->input.trigger[0].b == IN_L2 &&
 	   p->input.trigger[1].b == IN_R2, "rp5: L2 and R2 read from their axes");
 	ck(p->gpu_shaders && p->gpu_frames, "rp5: the GPU path, on Mesa's Freedreno");
-	ck(!p->model && p->wifi == DEV_WIFI_BUILTIN && !p->bluetooth && !p->rumble &&
+	ck(!p->model && p->wifi == DEV_WIFI_BUILTIN && p->bluetooth && !p->rumble &&
 	   !p->player2 && !p->link_wifi && !p->link_cable,
-	   "rp5: its own Wi-Fi; no drawing, Bluetooth or motor until the system has them");
+	   "rp5: its own Wi-Fi and Bluetooth; no drawing or motor until the system has them");
 	ck(p->side_lights && p->rgb_lights && p->light_zones && p->fan.trips && !strcmp(p->fan.zone, "cluster1-thermal"),
 	   "rp5: its lights are the sticks' RGB rings, two zones; its fan has three curves");
 	ck(menu && dev_button_of(p, IN_L3) && dev_button_of(p, IN_R3), "rp5: a MENU button, and the sticks' clicks");

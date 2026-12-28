@@ -2,7 +2,13 @@
 # the Retroid Pocket 5: the RG35XX SP's (board/rg35xxsp/busybox.fragment,
 # which says why each is there) that this system uses today. Those for the
 # cable, Wi-Fi and ports come with them.
-# CONFIG_SYSLOGD is not set
+# The system log, which init.d/bluetooth runs while Bluetooth is on, for what
+# bluetoothd and bluealsa say: a ring in memory, read with logread, as the
+# Brick's
+CONFIG_SYSLOGD=y
+CONFIG_FEATURE_IPC_SYSLOG=y
+CONFIG_FEATURE_IPC_SYSLOG_BUFFER_SIZE=16
+CONFIG_LOGREAD=y
 # CONFIG_KLOGD is not set
 # CONFIG_CROND is not set
 CONFIG_FEATURE_SEAMLESS_GZ=y

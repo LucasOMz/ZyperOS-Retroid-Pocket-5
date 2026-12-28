@@ -139,11 +139,15 @@ check_fragment "$OUT/.config" || exit 1
 k Image modules $DTBS
 k INSTALL_MOD_PATH="$DIR/modules" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$DIR"/modules/lib/modules/*/build
-# package/rp5-radio's files: the Wi-Fi's modules and its firmware
+# package/rp5-radio's files: the Wi-Fi's and Bluetooth's modules and firmware
 rm -rf "$DIR/radio"
 mkdir -p "$DIR/radio"
-for m in pci/pwrctrl/pci-pwrctrl-pwrseq net/wireless/ath/ath11k/ath11k net/wireless/ath/ath11k/ath11k_pci; do
+for m in pci/pwrctrl/pci-pwrctrl-pwrseq net/wireless/ath/ath11k/ath11k net/wireless/ath/ath11k/ath11k_pci \
+	bluetooth/btqca bluetooth/hci_uart; do
 	cp "$DIR"/modules/lib/modules/*/kernel/drivers/$m.ko "$DIR/radio/"
+done
+for m in bluetooth rfcomm/rfcomm; do
+	cp "$DIR"/modules/lib/modules/*/kernel/net/bluetooth/$m.ko "$DIR/radio/"
 done
 while read -r path sum; do
 	fetch "$(echo "$path" | tr / _)" "$FW_URL/$path" "$sum"
@@ -153,6 +157,9 @@ ath11k/QCA6390/hw2.0/amss.bin 8ab2a06422e3989012df423bb6a156fde2c3feb4cd5db4c5d3
 ath11k/QCA6390/hw2.0/board-2.bin 4aa9f0fe15e9e2b6f9bb13b7187ed8ce035d9d46fb65fac5d5eba2c4e7edc091
 ath11k/QCA6390/hw2.0/m3.bin 1921d25edb52f90a7a0acc7275861e14399f904d579aae9f7ab1c4d28533fad6
 ath11k/QCA6390/hw2.0/Notice.txt 2facd28901420b9b58248ec3c17d4ea4693165b72f36106d5537ea4bb9380f1b
+qca/htbtfw20.tlv 3fbe07f93d170b1483c1c7f71bdfd6c98862281bfc10898b8cd537b700f688ec
+qca/htnv20.bin a4c0cbafc102998805679a2947aa82dd3b0abf1a1c0b372f1630b8ea327e2e8a
+LICENSES/LICENSE.qcom be904cd28cb292b80cdb6cf412ab0d9159d431671e987ad433c1f62e0988a9bc
 LICENSES/LICENSE.QualcommAtheros-ath10k 337a55102138d7baa143ee4a4c6c91693e0113fece35d380b2a12109e8c23b3f
 EOF
 cp "$OUT/arch/arm64/boot/Image" "$DIR/"

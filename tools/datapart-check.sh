@@ -126,6 +126,7 @@ makes() {
 	(PATH=$T/bin:$PATH DATAPART_TEST=1; export T PATH
 	 . "$ROOT/plastron/buildroot/board/px2/rootfs-overlay/etc/init.d/datapart"
 	 CARD=/dev/mmcblk0 PART=/dev/mmcblk0p DATA=/dev/mmcblk0p3 DISK=$T/disk DATA_LABEL=ZYPEROS CARD_TABLE=$1
+	 [ -z "$2" ] || { DATA_NR=$2 DATA=/dev/mmcblk0p$2; }
 	 create) 2> /dev/null
 	cat "$T/calls"
 }
@@ -134,6 +135,17 @@ makes() {
 [ "$(makes gpt | grep sfdisk)" = "sfdisk --quiet --relocate gpt-bak-std /dev/mmcblk0
 sfdisk --quiet -N 3 --no-reread /dev/mmcblk0 < start=2433024, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7" ] &&
 	ok "px2: a GPT card's: the backup table moved first, basic data" || bad "px2: GPT: $(makes gpt)"
+# The Retroid Pocket 5's: the fifth, after the state partition at 3
+mkdir -p "$T/disk/mmcblk0p3"
+echo 2433024 > "$T/disk/mmcblk0p3/start"
+echo 32768 > "$T/disk/mmcblk0p3/size"
+case "$(makes gpt 5)" in
+*"sfdisk --quiet -N 5 --no-reread /dev/mmcblk0 < start=2465792, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+partx --add --nr 5 /dev/mmcblk0
+"*"/dev/mmcblk0p5") ok "px2: DATA_NR's partition, after the third" ;;
+*) bad "px2: DATA_NR: $(makes gpt 5)" ;;
+esac
+rm -r "$T/disk/mmcblk0p3"
 
 # Then ZyperOS's own start (package/zyperos/zyperos.init) on such a card, the
 # init as it ships with its paths moved: the games partition that stayed

@@ -7,3 +7,5 @@ CHECK_LOG=.userdata/rp5/logs/card-check.txt
 BOOT_LABEL=RP5BOOT
 # Its partition table (genimage.cfg)
 CARD_TABLE=gpt
+# The fifth, as on the Brick: 3 is Bluetooth's state, 4 left for a second root
+DATA_NR=5

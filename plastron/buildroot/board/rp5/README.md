@@ -176,7 +176,8 @@ playing: both went on after each of six changes.
 
 ## The seventh card
 
-The fan, the lights and sleep. Not run on a unit yet.
+The fan, the lights and sleep. All three work on a unit, 2026-12-28; how much
+battery a sleep takes is not read yet.
 
 - The fan was the kernel's from the first card (`sm8250-pwm-fan-cooling.dtsi`:
   the big cores' zone and six active trips). MENU > System > Fan now moves the
@@ -192,6 +193,21 @@ The fan, the lights and sleep. Not run on a unit yet.
   battery and deep-sleep counts to `.userdata/rp5/logs/sleep.txt`. Press is
   still the default. `make check-rp5-sleeper` runs it, and the lights, on
   stand-in files; no emulator here has this chip's suspend.
+
+## The eighth card
+
+Bluetooth. Not run on a unit yet.
+
+- The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
+  the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
+  for `qca/htbtfw20.tlv` and `qca/htnv20.bin`, the files ROCKNIX's image has for
+  this chip (`devices/SM8250/config/kernel-firmware.dat`). `package/rp5-radio`
+  carries them with the Wi-Fi's.
+- `init.d/bluetooth` is the Smart Pro S's without its attach: On puts the
+  driver in, Off takes it out. A sleep takes it out too, and puts it back.
+- The card has a fourth partition: `plastron-state` at 3, 16 MB, for the
+  pairings, and the games at 5, the Brick's numbers. A card of an earlier
+  layout is written again whole.
 
 ## How it starts
 
@@ -225,5 +241,5 @@ fewer. Neither has been tried.
 2. The kernel's modules in the image: Wi-Fi's alone today.
 3. A USB accessory on the port, which is a computer's device for good now.
 4. The charger's values: none is written before it was read on a unit.
-5. Bluetooth (QCA6390) and the hotspot, then the drawing, the page and the
+5. The hotspot, then the drawing, the page and the
    installer (`docs/porting.md`).

@@ -4,7 +4,7 @@
 # is there only when the kernel can suspend, which is how ZyperOS knows.
 #
 # What goes before a suspend is ROCKNIX's on this chip (its sleep.sh and the
-# SM8250's sleep.d): the programs stopped, the Wi-Fi off, the LEDs dark. The
+# SM8250's sleep.d): the programs stopped, the Wi-Fi and Bluetooth off, the LEDs dark. The
 # kernel does the rest: the screen, the sound, the fan and the card's writes.
 # POWER wakes it; VOL- is no wake source (pm8941-pwrkey.c).
 #
@@ -19,6 +19,7 @@ STATE=$R/sys/power/state
 LOG=$R/mnt/SDCARD/.userdata/rp5/logs/sleep.txt
 LIGHT=$R/sys/class/backlight/ae94000.dsi.0/brightness
 WIFI=${SLEEPER_WIFI:-/etc/init.d/wpa_supplicant}
+BT=${SLEEPER_BT:-/etc/init.d/bluetooth}
 
 say() {
 	echo "sleeper: $*" > $R/dev/kmsg
@@ -59,6 +60,11 @@ nap() {
 		wifi=1
 		timeout 15 $WIFI stop
 	fi
+	bt=
+	if [ -e $R/sys/class/bluetooth/hci0 ]; then
+		bt=1
+		timeout 15 $BT stop
+	fi
 	say "to sleep: $(facts)"
 	sync
 	if echo mem 2> /dev/null > $STATE; then
@@ -71,6 +77,8 @@ nap() {
 	[ -p $R/run/gauge ] && echo "dark off" 1<> $R/run/gauge
 	[ -n "$who" ] && kill -CONT $who
 	[ -n "$wifi" ] && $WIFI start 3>&- &
+	# The loop that dials the headsets again (bt-alsa.sh) goes on by itself
+	[ -n "$bt" ] && $BT start 3>&- &
 }
 
 grep -qw mem $STATE || {

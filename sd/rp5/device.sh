@@ -35,7 +35,7 @@ device_log() {
 		echo "rp5: model $(tr -d '\0' < /proc/device-tree/model 2> /dev/null)"
 		echo "rp5: cmdline $(cat /proc/cmdline 2> /dev/null)"
 		grep -E '^(MemTotal|MemAvailable):' /proc/meminfo 2> /dev/null | sed 's/^/rp5: /'
-		dmesg 2> /dev/null | grep -iE 'panel|drm|msm|adreno|gmu|mmc[0-9]|pm8|firmware|ath11k|mhi|dwc3|typec|remoteproc|wsa|wcd|snd|asoc|q6' | sed 's/^/kernel: /'
+		dmesg 2> /dev/null | grep -iE 'panel|drm|msm|adreno|gmu|mmc[0-9]|pm8|firmware|bluetooth|ath11k|mhi|dwc3|typec|remoteproc|wsa|wcd|snd|asoc|q6' | sed 's/^/kernel: /'
 		grep -E '^(N|H):' /proc/bus/input/devices 2> /dev/null | sed 's/^/rp5: input /'
 		for f in /sys/class/power_supply/*/uevent; do
 			sed "s|^|rp5: $(basename "$(dirname "$f")") |" "$f"
@@ -47,4 +47,27 @@ device_log() {
 # for but the radio
 device_radios() {
 	[ "$WIFI" = 1 ] && wifi_on &
+	[ "$BLUETOOTH" = 1 ] && bt_on &
+}
+
+# Bluetooth, when it was left on, as on the Smart Pro S: the system's script,
+# then the headsets' PCMs, whose bonds are on the state partition that script
+# mounts, and the loop that keeps a headset connected
+bt_on() {
+	/etc/init.d/bluetooth start > /dev/null 2>&1 || {
+		echo "bt: Bluetooth did not come up" >> "$LOG"
+		return 1
+	}
+	command -v bt_write_asoundrc > /dev/null && bt_write_asoundrc
+	sleep 3          # let both profiles register with BlueZ before any connect
+	command -v bt_reconnect > /dev/null && bt_reconnect
+}
+
+# Tested first: `.` on a missing file ends the shell
+[ -f "$ZYPEROS_DIR/bt-alsa.sh" ] && . "$ZYPEROS_DIR/bt-alsa.sh"
+
+# Before the emulator's first sound: alsa-lib reads its config once
+# (sd/brick/device.sh says more)
+device_resident() {
+	command -v bt_write_asoundrc > /dev/null && bt_write_asoundrc
 }

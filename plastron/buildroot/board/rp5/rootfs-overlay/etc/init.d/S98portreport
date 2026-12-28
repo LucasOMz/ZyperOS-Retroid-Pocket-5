@@ -56,6 +56,13 @@ CARD=${CARD:-/dev/mmcblk0}
 			echo "=== wifi"
 			cat /proc/modules
 			ls -l /sys/bus/pci/devices /sys/class/net
+			echo "=== bluetooth"
+			cat /var/run/bluetooth.lock
+			hciconfig -a
+			hcitool con
+			bluealsa-aplay -l
+			grep -H . /tmp/zyperos_btsink
+			logread | tail -n 80
 			for f in /mnt/SDCARD/.userdata/rp5/logs/*.txt /mnt/SDCARD/.userdata/rp5/logs/*.log; do
 				[ -f "$f" ] && echo "=== $f" && tail -c 60000 "$f"
 			done

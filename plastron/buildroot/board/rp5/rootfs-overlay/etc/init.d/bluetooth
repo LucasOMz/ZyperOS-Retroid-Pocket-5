@@ -1,0 +1,144 @@
+#!/bin/sh
+# Bluetooth on and off on the Retroid Pocket 5, for ZyperOS's Bluetooth menu
+# and headsets: the Smart Pro S's script (board/smartpros) with this board's
+# chip, the QCA6390, whose Bluetooth is on a serial port the device tree gives
+# to its driver (hci_uart's QCA half), with its power and its firmware's two
+# files (package/rp5-radio): nothing is attached by hand. Its address is the
+# kernel's, made from the SoC's serial number (board/rp5/linux/patches), so it
+# is the same at every start. On: the system log, the modules, dbus, hci0 up,
+# bluetoothd and bluealsa. Off: those stopped and the driver out, which leaves
+# the chip to the Wi-Fi alone. Each daemon is found by its PID file, never by
+# name, as in /etc/init.d/wpa_supplicant.
+M=/usr/lib/rp5
+RUN=/var/run
+# One at a time, whoever asks: ZyperOS's start at boot, its Bluetooth page.
+# The second waits for the first, then finds everything running. Held until
+# this script and what it waits for end, however they end. In it, for the
+# launcher (src/btjob.h): start or stop and the uptime it began at, and after
+# a start that failed, failed. Descriptor 8, closed (8>&-) for the
+# daemons, which outlive this script and would keep it.
+LOCK=$RUN/bluetooth.lock
+STATE=/var/lib/state
+BTPLAYER=/mnt/SDCARD/ZyperOS/btplayer
+
+# What Bluetooth keeps, on the card's plastron-state partition (ext4), as the
+# root is read-only: the pairings (/var/lib/bluetooth), the headsets' volumes
+# (/var/lib/bluealsa), links into it in the image (post-build.sh). Mounted
+# here and not at boot, as only Bluetooth uses it. Without it Bluetooth still
+# works, keeping nothing
+state() {
+	grep -q " $STATE " /proc/mounts && return 0
+	for p in /sys/class/block/mmcblk0p*; do
+		grep -q "^PARTNAME=plastron-state$" $p/uevent 2> /dev/null || continue
+		mount -t ext4 -o noatime /dev/${p##*/} $STATE &&
+			mkdir -p $STATE/bluetooth $STATE/bluealsa && return 0
+	done
+	echo "bluetooth: no plastron-state partition; nothing will be kept" > /dev/kmsg
+	return 1
+}
+
+running() {
+	p=$(cat "$1" 2> /dev/null)
+	[ -n "$p" ] && [ -d "/proc/$p" ]
+}
+
+# name: the PID file's; then the command, which must stay in the foreground
+daemon() {
+	n=$1
+	shift
+	running $RUN/$n.pid && return 0
+	"$@" > /dev/null 2>&1 8>&- &
+	echo $! > $RUN/$n.pid
+}
+
+stopd() {
+	p=$(cat $RUN/$1.pid 2> /dev/null)
+	if [ -n "$p" ]; then
+		kill "$p" 2> /dev/null
+		for i in $(seq 1 20); do
+			[ -d "/proc/$p" ] || break
+			sleep 0.1
+		done
+	fi
+	rm -f $RUN/$1.pid
+}
+
+# The driver in, which finds the chip in the device tree, powers it, sends it
+# its firmware and makes hci0: hci0 is there at
+# once, and up only with the firmware in it, which the driver itself tries
+# more than once. A chip that did not answer is tried again with the driver,
+# and so its power, taken out and put back
+attach() {
+	for try in 1 2; do
+		for m in btqca hci_uart; do
+			grep -q "^$m " /proc/modules || insmod $M/$m.ko || return 1
+		done
+		for i in $(seq 1 50); do
+			[ -d /sys/class/bluetooth/hci0 ] && break
+			sleep 0.1
+		done
+		hciconfig hci0 up && return 0
+		rmmod hci_uart
+		sleep 1
+	done
+	echo "bluetooth: the chip did not answer" > /dev/kmsg
+	return 1
+}
+
+start() {
+	# The system log, first, so it hears everything below: bluetoothd and
+	# bluealsa (-S) log only to it. A ring in memory (logread prints it),
+	# lost at power-off; MP4's stall report saves a copy to the card
+	daemon syslogd syslogd -n -C64
+	state
+	# RFCOMM after the core it needs: the headsets' hands-free profile
+	# (bluealsa's hfp-ag) listens on it. Pads need no module: BlueZ reads
+	# them through uhid, built into the kernel
+	for m in bluetooth rfcomm; do
+		grep -q "^$m " /proc/modules || insmod $M/$m.ko || return 1
+	done
+	if ! running $RUN/dbus.pid; then
+		mkdir -p /run/dbus
+		daemon dbus dbus-daemon --system --nofork --nopidfile
+	fi
+	attach || return 1
+	daemon bluetoothd /usr/libexec/bluetooth/bluetoothd
+	daemon bluealsa bluealsa -S -p a2dp-source -p hfp-ag --a2dp-volume
+	# ZyperOS's btplayer, from the card when it is there: a headset's play,
+	# pause, next and previous for MP4 (they arrive as keys on its AVRCP
+	# keyboard, which nothing else reads), and its own volume. After
+	# bluetoothd, whose restart forgets the player it registers
+	if [ -x $BTPLAYER ]; then daemon btplayer $BTPLAYER; fi
+}
+
+stop() {
+	stopd btplayer
+	stopd bluealsa
+	stopd bluetoothd
+	rm -f /tmp/zyperos_btsink
+	# The chip's Bluetooth powered down, then no driver, so no hci0
+	hciconfig hci0 down 2> /dev/null
+	rmmod hci_uart 2> /dev/null
+	stopd syslogd
+}
+
+lock() {
+	exec 8>> "$LOCK"
+	flock 8
+	read -r up _ < /proc/uptime
+	echo "$1 ${up%.*}" > "$LOCK"
+}
+
+# A start's end, its exit status as it was
+ended() {
+	set -- $?
+	[ $1 = 0 ] && [ -d /sys/class/bluetooth/hci0 ] || echo failed > "$LOCK"
+	return $1
+}
+
+case "$1" in
+	start) lock start; start; ended ;;
+	stop) lock stop; stop ;;
+	restart) lock start; stop; start; ended ;;
+	*) echo "usage: $0 start|stop|restart" >&2; exit 1 ;;
+esac

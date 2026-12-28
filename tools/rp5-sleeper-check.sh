@@ -34,13 +34,17 @@ cat > $T/wifi <<X
 #!/bin/sh
 echo "\$1 light=\$(cat $LIGHT) player=\$(sed 's/.*) //; s/ .*//' /proc/$player/stat)" >> $T/wifi.log
 X
-chmod +x $T/wifi
-SLEEPER_ROOT=$R SLEEPER_WIFI=$T/wifi $SH $B/usr/sbin/sleeper 2> $T/err & s=$!
+sed "s/wifi.log/bt.log/" $T/wifi > $T/bt
+echo "rm -f $R/sys/class/bluetooth/hci0" >> $T/bt
+mkdir -p $R/sys/class/bluetooth; : > $R/sys/class/bluetooth/hci0
+chmod +x $T/wifi $T/bt
+SLEEPER_ROOT=$R SLEEPER_WIFI=$T/wifi SLEEPER_BT=$T/bt $SH $B/usr/sbin/sleeper 2> $T/err & s=$!
 until_ '[ -p $R/run/sleeper ]'
 exec 7<> $R/run/gauge
 echo sleep > $R/run/sleeper; sleep 0.8; echo sleep > $R/run/sleeper   # the tap, and the waking press
 until_ 'grep -q start $T/wifi.log 2> /dev/null'; sleep 1
 ck "before it slept the screen was dark and the player stopped" 'grep -qx "stop light=0 player=T" $T/wifi.log'
+ck "Bluetooth went off too, and came back" 'grep -qx "stop light=0 player=T" $T/bt.log && grep -q "^start" $T/bt.log'
 ck "it wrote mem" '[ "$(cat $R/sys/power/state)" = mem ]'
 ck "after it the screen is as it was" '[ "$(cat $LIGHT)" = 77 ]'
 ck "and the player goes on" '[ "$(sed "s/.*) //; s/ .*//" /proc/$player/stat)" = S ]'
@@ -54,6 +58,7 @@ ck "a computer on the cable keeps it awake" '[ "$(grep -c stop $T/wifi.log)" = 1
 sleep 2
 echo "not attached" > $R/sys/class/udc/a/state; echo sleep > $R/run/sleeper
 ck "and the next tap without it sleeps" 'until_ "[ \"\$(grep -c stop $T/wifi.log)\" = 2 ]"'
+ck "with Bluetooth off, its script is not asked" '[ "$(grep -c stop $T/bt.log)" = 1 ]'
 kill $s; rm -f $R/run/sleeper; echo freeze > $R/sys/power/state
 SLEEPER_ROOT=$R $SH $B/usr/sbin/sleeper 2>> $T/err & s=$!
 sleep 0.5

@@ -38,6 +38,14 @@ G=$(mktemp -d)
 rp5_grub "$BR2_DL_DIR/rp5-grub" "$G" "$BINARIES_DIR/EFI/BOOT/BOOTAA64.EFI" || fail "GRUB was not made"
 rm -r "$G"
 
+# Bluetooth's state, empty, as the Brick's post-image.sh makes it: the same
+# bytes every build
+rm -f "$BINARIES_DIR/state.ext4"
+dd if=/dev/zero of="$BINARIES_DIR/state.ext4" bs=1M count=0 seek=16 2> /dev/null
+E2FSPROGS_FAKE_TIME=$SOURCE_DATE_EPOCH "$HOST_DIR/sbin/mkfs.ext4" -q -F -L plastron-state \
+	-O ^64bit,^orphan_file -U 2d8f6a40-6c1e-4f5b-9e3a-706c61737465 \
+	-E hash_seed=2d8f6a40-6c1e-4f5b-9e3a-706c61737465 "$BINARIES_DIR/state.ext4"
+
 T=$(mktemp -d)
 mkdir "$T/root"
 rm -f "$BINARIES_DIR/boot.vfat" "$BINARIES_DIR/sdcard.img"
