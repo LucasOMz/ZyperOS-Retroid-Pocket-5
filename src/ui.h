@@ -54,8 +54,15 @@ static inline unsigned ui_rgb(ds_rgb c)
  * it became src/osdbar.c's pill.) */
 #define UI_BAR_H DS_BAR   /* src/design.h: 8, on the grid */
 
+bool ui_open(const char *font_path);   /* ui_init's half without a renderer, before it */
 bool ui_init(SDL_Renderer *r, const char *font_path);
 void ui_quit(void);
+/* Every picture made for the renderer given back, the faces kept: ui_init
+ * with another renderer makes them again */
+void ui_pictures_free(bool again);
+void ui_texts_ahead(bool on);
+/* The shadows' and glows' pixels begun on a thread; ui_init waits for it */
+void ui_pixels_begin(void);
 
 /* TTF_OpenFont and TTF_CloseFont, one thread at a time. SDL_ttf opens every
  * face in one FreeType library, and FreeType's rule for a library shared by
@@ -116,8 +123,9 @@ TTF_Font *ui_face_at(int pt, bool semibold);
 /* The faces ui_font answers with from now: `l`'s (src/i18n.h). Called with
  * i18n_set. The Chinese set opens the first time and is kept. */
 void ui_fonts_for(lang l);
-/* Whether ui_font answers with a Chinese or Japanese set, and which set:
- * 0 Lexend's, 1 Chinese's, 2 Japanese's, 3 Korean's */
+/* Whether ui_font answers with a set other than Lexend's, and which set:
+ * 0 Lexend's, 1 Chinese's, 2 Japanese's, 3 Korean's, 4 Russian's */
+#define UI_FONT_SETS 5
 bool ui_fonts_cjk(void);
 int ui_font_set(void);
 /* The face's file of the set that is on (Chinese's while Lexend's is),
@@ -263,6 +271,10 @@ void ui_text_memo_clear(void);
 /* A new frame starts: the rects and lines the host's overflow check kept of
  * the last are forgotten (src/ui.c, "the box a string must stay inside") */
 void ui_fit_frame(void);
+/* What was said is forgotten, and "fit: afresh" said: each string drawn from
+ * here on is said again, so a check can wait for one that an earlier step
+ * drew too (desk's `afresh`, tools/deskwalk.py). Nothing on the device. */
+void ui_fit_afresh(void);
 /* A string drawn some way that is not ui_text (a notice's, rendered for
  * Diatom to show): said as drawn to the host's check, which holds it to its
  * box where it is cut (ui_fit_text) */

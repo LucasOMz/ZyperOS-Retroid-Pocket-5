@@ -29,6 +29,7 @@ static const char *const NAME[] = {
 	"TROPHY", "SHELF", "WAND", "BEACON", "SEARCH", "GLOBE", "CARD", "CARD_OUT", "EJECT",
 	"NOTE", "PERSON", "LIST", "DISC", "PLUS",
 	"SHIFT", "SHIFT_ON", "DELETE",
+	"CLOUD_UP", "CLOUD_OFF", "CLOUD_OK", "PICTURE", "KEY", "SEND", "RECEIVE",
 };
 _Static_assert(sizeof NAME / sizeof NAME[0] == UI_GLYPH_COUNT, "a ui_glyph with no name in tools/glyph-check.c");
 

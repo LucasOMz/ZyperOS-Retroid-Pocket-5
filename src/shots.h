@@ -28,6 +28,7 @@ extern int shot_ra;             /* --ra-page ROW: MENU > RetroAchievements' page
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
 extern const char *shot_mesh;   /* --mesh KIND: a page of Private Network's (src/mesh_screen.h), or NULL */
 extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
+extern const char *shot_share;  /* --share KIND: a screen of Share Games' (src/share_screen.h), or NULL */
 extern int shot_lights_pick;    /* --lights-pick ROW: that row's list over it, or -1 */
 extern int shot_coreopts;       /* --coreopts-page ROW: in-game Core Settings host shot, or -1 */
 extern int shot_look_row;
@@ -41,7 +42,7 @@ extern const char *shot_notice_badge;
 extern int shot_notice_target;
 extern int shot_notice_value;
 extern nq_kind shot_notice_kind;
-extern int shot_notice_mark;
+extern bool shot_notice_heat;
 extern const char *shot_popup;
 extern int shot_popup_half;
 extern int shot_lowbatt;
@@ -72,14 +73,6 @@ extern int shot_delete_ask;
 extern int shot_collect_page, shot_collect_delete;
 /* --collect-said K: one of Collections' messages (0 to 2) */
 extern int shot_collect_said;
-/* --shots-delete: Delete Screenshot's question on the Screenshots shelf
- * (src/shots_screen.h) */
-extern int shot_shots_delete;
-/* --shots-said: the message when the card would not let a shot go */
-extern int shot_shots_said;
-/* --shots-delete-now: Delete Screenshot's yes on the shot under the cursor,
- * and the shot is the shelf after it (tools/homesys-groups-check.py) */
-extern int shot_shots_delete_now;
 /* --shot-unread: the screen is drawn and what does not fit in it said, and
  * --shot's file is left empty: tools/i18n-shots.py reads the words of most
  * shots and the picture of few, and packing one into a PNG was a fifth of a
@@ -90,6 +83,7 @@ extern bool shot_unread;
  * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
  * --card-damaged, 4: for ZyperOS's own files damaged (src/ownfile.h) */
 extern int shot_zip_said;
+extern int shot_bios_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
 extern int shot_controls;
@@ -111,6 +105,7 @@ extern int shot_stickcal;
 extern bool shot_glyph_warm;
 extern float shot_menu_lock;
 extern bool shot_menu_notice;
+extern int shot_cable_toast;   /* 1 with its button, 2 without */
 extern bool shot_hk_game;
 extern int shot_hk_ask;
 extern int shot_sgdb;
@@ -120,12 +115,16 @@ extern float shot_about_scroll;
 /* --devtools WHAT: Developer Tools' list or one of its pages
  * (src/devtools_screen.h, devtools_shot); NULL for none */
 extern const char *shot_devtools;
-/* --report STATE: MENU > About > Report a Bug (src/report_screen.h) */
+/* --report STATE: MENU > Help > Report a Bug (src/report_screen.h) */
 extern const char *shot_report;
-/* --testbuild STATE: MENU > About > Test This Build (src/testbuild_screen.h) */
+/* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
+/* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
+extern const char *shot_whatsnew;
 extern int shot_language;
 extern int shot_music_page;
+extern bool shot_wifi_page;
+extern int shot_wifi_band;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
@@ -196,6 +195,7 @@ extern int shot_failed;
 extern const char *shot_portload;
 extern int shot_poweroff;
 extern const char *shot_kb_text;
+extern kb_shot_secret shot_kb_secret;
 extern const char *shot_kb_title;
 extern int shot_kb_ss_user;      /* --kb-ss-user: the ScreenScraper sign-in's title */
 extern int shot_kb_link;         /* --kb-link: the Link Cable's code, asked */
@@ -240,6 +240,8 @@ extern const char *shot_controls_fit;
  * question in every language laid out, a line each on stderr */
 extern const char *shot_ask;
 extern const char *shot_ask_item;
+extern const char *shot_ask_window;
+extern const char *shot_ask_rows_spec;
 extern bool shot_confirm_fit;
 extern int shot_key;
 extern int shot_gm_choose;     /* --gm-choose */

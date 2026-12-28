@@ -12,12 +12,16 @@ the boot loader and the closed parts.
 | alsa-lib | 1.2.15.3 | LGPL-2.1+ (library), GPL-2.0+ (aserver) | https://www.alsa-project.org/files/pub/lib |
 | alsa-lib (32-bit) | 1.2.15.3 | LGPL-2.1+ (library), GPL-2.0+ (aserver) | https://www.alsa-project.org/files/pub/lib |
 | bash | 5.2.37 | GPL-3.0+ | https://ftpmirror.gnu.org/bash |
+| bluez-alsa | 4.3.1 | MIT | https://github.com/Arkq/bluez-alsa/archive/v4.3.1 |
+| bluez5_utils | 5.79 | GPL-2.0+, LGPL-2.1+ | https://cdn.kernel.org/pub/linux/bluetooth |
+| bluez5_utils-headers | 5.79 | GPL-2.0+, LGPL-2.1+ | https://cdn.kernel.org/pub/linux/bluetooth |
 | busybox | 1.37.0 | GPL-2.0, bzip2-1.0.4 | https://www.busybox.net/downloads |
 | bzip2 | 1.0.8 | bzip2 license | https://sourceware.org/pub/bzip2 |
 | bzip2 (32-bit) | 1.0.8 | bzip2 license | https://sourceware.org/pub/bzip2 |
 | ca-certificates | 20260223 | GPL-2.0+ (script), MPL-2.0 (data) | https://snapshot.debian.org/archive/debian/20260223T202245Z/pool/main/c/ca-certificates |
 | cairo | 1.18.4 | LGPL-2.1 or MPL-1.1 (library) | http://cairographics.org/releases |
 | cardslot | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
+| crusty-mesa | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | dav1d | 1.5.3 | BSD-2-Clause | https://download.videolan.org/pub/videolan/dav1d/1.5.3 |
 | dbus | 1.14.10 | AFL-2.1 or GPL-2.0+ (library, tools), GPL-2.0+ (tools) | https://dbus.freedesktop.org/releases/dbus |
 | dbus (32-bit) | 1.14.10 | AFL-2.1 or GPL-2.0+ (library, tools), GPL-2.0+ (tools) | https://dbus.freedesktop.org/releases/dbus |
@@ -29,6 +33,10 @@ the boot loader and the closed parts.
 | expat | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | expat (32-bit) | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | ffmpeg | 6.1.5 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
+| ffmpeg4-compat | 4.4.9 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
+| flac-compat | 1.3.4 | BSD-3-Clause | https://downloads.xiph.org/releases/flac |
+| fluidsynth | 2.4.7 | LGPL-2.1+ | https://github.com/FluidSynth/fluidsynth/archive/v2.4.7 |
+| fna3d | 22.03 | Zlib (FNA3D, MojoShader), Apache-2.0 or MIT (Vulkan-Headers) | https://github.com/FNA-XNA/FNA3D/archive/22.03 |
 | fontconfig | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | fontconfig (32-bit) | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | freetype | 2.14.3 | FTL or GPL-2.0+ | https://download.savannah.gnu.org/releases/freetype |
@@ -41,6 +49,7 @@ the boot loader and the closed parts.
 | hostapd | 2.11 | BSD-3-Clause | http://w1.fi/releases |
 | hwdog | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | icu | 78.2 | ICU License | https://github.com/unicode-org/icu/releases/download/release-78.2 |
+| iw | 6.17 | ISC | https://cdn.kernel.org/pub/software/network/iw |
 | jackswitch | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | jimtcl | 0.83 | BSD-2-Clause | https://github.com/msteveb/jimtcl/archive/0.83 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
@@ -56,6 +65,7 @@ the boot loader and the closed parts.
 | libglib2 | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libglib2 (32-bit) | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libglvnd | 1.7.0 | libglvnd license, Apache-2.0 (Khronos headers), MIT (Xorg; mesa; cJSON), BSD-1=Clause (uthash) | https://gitlab.freedesktop.org/glvnd/libglvnd/uploads/c24806c283070dc70700234ca8ffacf8 |
+| libgomp | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
 | libmodplug | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libmodplug (32-bit) | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libnl | 3.11.0 | LGPL-2.1+ | https://github.com/thom311/libnl/releases/download/libnl3_11_0 |
@@ -94,6 +104,8 @@ the boot loader and the closed parts.
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | openal | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
 | openal (32-bit) | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
+| opus | 1.6.1 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
+| opusfile-compat | 0.12 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcre2 (32-bit) | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
@@ -101,6 +113,7 @@ the boot loader and the closed parts.
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
 | rtl8188eu | 2ef2819d2d3ef7701a739c66525bca4731c6abbf | GPL-2.0, proprietary (rtl8188eufw.bin firmware blob) | https://github.com/benetti-engineering/rtl8188eu/archive/2ef2819d2d3ef7701a739c66525bca4731c6abbf |
+| sbc | 2.1 | LGPL-2.1+ (library) | https://cdn.kernel.org/pub/linux/bluetooth |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2_gfx | 1.0.4 | Zlib | http://www.ferzkopp.net/Software/SDL2_gfx |
@@ -120,10 +133,13 @@ the boot loader and the closed parts.
 | usbdrive | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | usbrole | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
+| vulkan-headers | 1.4.317 | Apache-2.0, MIT | https://github.com/KhronosGroup/Vulkan-Headers/archive/v1.4.317 |
+| vulkan-loader | 1.4.317 | Apache-2.0 | https://github.com/KhronosGroup/Vulkan-Loader/archive/v1.4.317 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | webp (32-bit) | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | wireless-regdb | 2026.05.30 | ISC | https://cdn.kernel.org/pub/software/network/wireless-regdb |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |
+| x264 | baee400fa9ced6f5481a728138fed6e867b0ff7f | GPL-2.0+ | https://code.videolan.org/videolan/x264.git |
 | xz | 5.8.3 | Public Domain, BSD-0-Clause, GPL-2.0+, GPL-3.0+, LGPL-2.1+ | https://github.com/tukaani-project/xz/releases/download/v5.8.3 |
 | xz (32-bit) | 5.8.3 | Public Domain, BSD-0-Clause, GPL-2.0+, GPL-3.0+, LGPL-2.1+ | https://github.com/tukaani-project/xz/releases/download/v5.8.3 |
 | zip | 3.0 | Info-ZIP | https://sourceforge.net/projects/infozip/files/Zip%203.x%20%28latest%29/3.0 |
@@ -131,6 +147,7 @@ the boot loader and the closed parts.
 | zstd | 1.5.7 | BSD-3-Clause or GPL-2.0 | https://github.com/facebook/zstd/releases/download/v1.5.7 |
 | zstd (32-bit) | 1.5.7 | BSD-3-Clause or GPL-2.0 | https://github.com/facebook/zstd/releases/download/v1.5.7 |
 | zyper-meshnet | 6.2.6 | GPL-3.0-only, vendored dependencies licenses probably not listed | https://github.com/NordSecurity/libtelio/archive/v6.2.6 |
+| zyper-tailscale | 1.106.8 | GPL-3.0-only (the program), BSD-3-Clause (Tailscale), vendored dependencies licenses probably not listed | https://github.com/tailscale/tailscale/archive/v1.106.8 |
 | zyperos | from its repository | GPL-3.0+ | ZyperOS, https://github.com/tarikbc/ZyperOS |
 | zyperos-eq | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |
 | zyperos-eq (32-bit) | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |

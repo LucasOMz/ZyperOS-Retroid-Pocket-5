@@ -198,7 +198,7 @@ def launcher(tmp):
             return f'<{e}>'
 
     look = flags / 'zyperos-pico8fx'
-    picture = flags / 'zyperos-pico8-border.dtov'
+    picture = card / 'userdata/borders/PICO8.dtov'       # kept made, for the next start (src/border_own.h)
 
     def look_lines():
         return dict(l.split(' ', 1) for l in look.read_text().splitlines()) if look.exists() else {}

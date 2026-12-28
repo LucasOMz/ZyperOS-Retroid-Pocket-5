@@ -1,6 +1,6 @@
 [package]
 name = "zyperos-installer"
-version = "1.1.2"
+version = "1.1.3-rc.1"
 description = "Puts ZyperOS on a microSD card for the GKD Pixel 2 or the TrimUI Brick, or updates one"
 # Built on TortOS Installer by Eric Reinsmidt
 authors = ["Tarik Caramanico", "Eric Reinsmidt"]
@@ -29,6 +29,9 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 sha2 = "0.11"
 # The info sheet's SHA-1 of a game, the hash the game databases name it by
 sha1 = "0.11"
+# macOS's id of a FAT or exFAT volume is an MD5 UUID of its serial
+# (cards.rs, apple_uuid): the card open is checked against the list by it
+md-5 = "0.11"
 # The Brick's closed files into its boot partition's FAT (closed.rs), in
 # memory before the image is written: no card is mounted, on any system.
 # Long names (alloc), no clock (a fixed date)
@@ -131,3 +134,8 @@ strip = true
 # vendor/fatfs/CHANGELOG.md has the change on top.
 [patch.crates-io]
 fatfs = { path = "vendor/fatfs" }
+
+# The tests unpack .xz cards of up to 128 MiB (cards.rs, LISTED): the
+# decoder unoptimized takes seconds for each
+[profile.dev.package.lzma-rust2]
+opt-level = 3

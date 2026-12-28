@@ -13,6 +13,7 @@
  * rest stays off until it has. */
 #include "profile.h"
 #include "pwron_chips.h"
+#include "try_rec.h"
 #include "smartpros_input.h"
 #include "smartpros_buttons.h"
 #include "smartpros_gpio.h"
@@ -92,6 +93,7 @@ const device_profile device_profile_smartpros = {
 	/* Two speakers on the codec's line out, one amplifier (TrimUI's tree:
 	 * LINEOUTL and LINEOUTR, PH6) */
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* The FN switch, PL11 (gpio-keys' SW_TABLET_MODE, plastron's
 	 * board/smartpros dts), read by its node (src/device/smartpros.c,
 	 * RK_FN_SW): its job is MENU > System > FN Switch's, Mute on a new card,
@@ -163,4 +165,5 @@ const device_profile device_profile_smartpros = {
 	 * host's on the AXP2202's DRIVEVBUS (firmware 1.0.1): which one feeds
 	 * the connector is to see on a unit once the host is on */
 	.usb_5v = NULL,
+	.rec_systems = try_rec,
 };

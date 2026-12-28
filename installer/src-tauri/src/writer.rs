@@ -541,6 +541,11 @@ pub trait Card: Read + Write + Seek {
     fn drop_cache(&mut self) -> io::Result<()> {
         Ok(())
     }
+    /// The size of the card's logical blocks, in which its system counts a
+    /// partition table's sectors
+    fn block_size(&mut self) -> io::Result<u64> {
+        Ok(512)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

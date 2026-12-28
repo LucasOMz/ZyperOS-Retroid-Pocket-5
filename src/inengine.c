@@ -34,6 +34,11 @@ in_button ie_code(const device_profile *p, int code)
 	return IN_NONE;
 }
 
+bool ie_chord_held(const inengine *e, in_button b)
+{
+	return e->menu && b > IN_NONE && b < IN_COUNT && e->taken[b];
+}
+
 /* MENU went down or up: held, and pressed as it is let go when no chord was
  * made under it */
 static void menu_edge(inengine *e, const ie_sink *s, bool down)
@@ -258,7 +263,7 @@ static void source(inengine *e, const ie_sink *s, in_button b, int src, bool dow
 	s->hand(s->ctx, b, now);
 	edge(e, s, b, now);
 	if (b == IN_MENU || b == IN_START) home_edge(e);
-	if (b == IN_MENU && now && src != IE_SRC_AS && e->own) e->own();
+	if (b == IN_MENU && now && src != IE_SRC_AS && src != IE_SRC_OUT && e->own) e->own();
 }
 
 bool ie_key(inengine *e, const ie_sink *s, int code, int value)
@@ -273,6 +278,11 @@ bool ie_key(inengine *e, const ie_sink *s, int code, int value)
 void ie_button(inengine *e, const ie_sink *s, in_button b, bool down)
 {
 	source(e, s, b, IE_SRC_KEYS, down);
+}
+
+void ie_outside(inengine *e, const ie_sink *s, in_button b, bool down)
+{
+	if (b != IN_POWER) source(e, s, b, IE_SRC_OUT, down);
 }
 
 /* The stick and the axis (0 x, 1 y) `code` is, false for none */

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Every image a release builds carries Private Network's Meshnet program,
+"""Every image a release builds carries Private Network's two programs,
 and its kernel the tunnel it needs.
 
 The row is there only where a program is (src/mesh_screen.c's mesh_row_here),
-so an image without BR2_PACKAGE_ZYPER_MESHNET has no Private Network, and
-nothing else says so; with the program and no CONFIG_TUN it says Could Not
+so an image without BR2_PACKAGE_ZYPER_MESHNET or BR2_PACKAGE_ZYPER_TAILSCALE
+lacks that network, and nothing else says so; with a program and no CONFIG_TUN it says Could Not
 Connect for ever. The kernel's own config says the second: the file the
 defconfig names with its fragments, or, for a kernel built outside
 Buildroot, the board's defconfig or the last of its patches to name it. A
@@ -20,6 +20,10 @@ And each program's source has its sum in the package's .hash file, which
 Buildroot only warns about when there is none; the file the package takes
 from llt-proto is of the commit meshnet/program/Cargo.lock builds with.
 
+The program leaves the handheld's name server as it is: libtelio has one of
+its own, which only enable_magic_dns() starts, and no line of meshnet/ calls
+it.
+
     python3 tools/mesh-image-check.py       (make check-mesh)"""
 import re
 import sys
@@ -29,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plastron_flavors import BR, has_network, released_images  # noqa: E402
 
 BR = Path(BR)
+PROGRAMS = {"BR2_PACKAGE_ZYPER_MESHNET": "Meshnet", "BR2_PACKAGE_ZYPER_TAILSCALE": "Tailscale"}
 
 
 def last_word(texts):
@@ -78,16 +83,29 @@ def sums():
     return bad
 
 
+def name_server():
+    """Where the Meshnet program starts libtelio's own name server"""
+    top = BR.parent.parent
+    files = sorted((top / "meshnet").glob("*.rs"))
+    if not files:
+        return ["meshnet/ has no program to read"]
+    return [f"{f.relative_to(top)}:{n} starts libtelio's own name server: the handheld keeps its own"
+            for f in files for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+            if "enable_magic_dns" in line.split("//")[0]]
+
+
 def main():
     bad, held = sums(), []
+    bad += name_server()
     for image, dev, files in released_images():
         if not has_network(dev):
             continue
         held.append(image)
         text = "\n".join(Path(f).read_text(encoding="utf-8") for f in files)
-        if not re.search(r"^BR2_PACKAGE_ZYPER_MESHNET=y$", text, re.M):
-            bad.append(f"configs/{image}_defconfig ({dev}) has no BR2_PACKAGE_ZYPER_MESHNET=y: "
-                       f"Private Network's row never shows on it")
+        for package, name in PROGRAMS.items():
+            if not re.search(rf"^{package}=y$", text, re.M):
+                bad.append(f"configs/{image}_defconfig ({dev}) has no {package}=y: "
+                           f"Private Network has no {name} on it")
         word, where = tun(image, text)
         if word == "n":
             bad.append(f"{where.relative_to(BR)} ({dev}) leaves the kernel without CONFIG_TUN: "
@@ -98,7 +116,7 @@ def main():
         print("  FAIL: " + line)
     if bad:
         return 1
-    print(f"ok: the Meshnet program and the kernel's tunnel in every released image with a network ({', '.join(held)})")
+    print(f"ok: the Meshnet and Tailscale programs and the kernel's tunnel in every released image with a network ({', '.join(held)})")
     return 0
 
 

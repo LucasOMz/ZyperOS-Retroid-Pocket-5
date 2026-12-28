@@ -239,6 +239,16 @@ const state = {
 	// The card chosen. Past the Card step it stays chosen while it is out of
 	// the computer, so the same card put back is the one chosen again
 	cardId: null,
+	// Which card that is, by the ids on it (cards.rs, Card's key): what is in
+	// its place is written only while it is this one
+	cardKey: "", cardSize: undefined,
+	// It was out of the computer, or another card was in its place, since it was chosen (left)
+	cardLeft: false,
+	// A write of our own, which gives the card new ids: "on" while it runs, "done" until the card is seen with them (left)
+	cardWrite: null,
+	// The card the handheld came with, read for its board (readStock): what was found, one being read, the cards read, and
+	// the one the player said to write ZyperOS to all the same
+	stock: null, stockReading: false, stocks: [], stockOk: null,
 	// None until one is chosen, or a card with ZyperOS on it names it
 	device: null,
 	deviceByHand: false,
@@ -278,6 +288,8 @@ const state = {
 	actionByHand: false,   // the action picked on What to do, not guessed from the card
 	// The review's box, selected for this card ("id size"), for an erase
 	eraseFor: null,
+	// Update, as Fix a dark screen (install.rs, Dark): both start lines written too
+	dark: false,
 	// New Install's Verify data: the card read back once written
 	verifyData: true,
 	// The steps of the last write, for the track while it runs and after
@@ -461,21 +473,24 @@ function cardDevice(c) {
 const channel = (h) => (h.test ? "Test" : "Stable");
 const driveKey = (h) => h.device + " " + channel(h);
 
-// A card that can be chosen: not locked, and no handheld's Flash Drive but
-// one that can take an update
+// A card that can be chosen: not locked, not a fixed disk, and no handheld's
+// Flash Drive but one that can take an update
 function choosable(c) {
-	return !c.locked && (!c.flash_drive || !!c.handheld);
+	return !c.locked && !c.fixed && !c.unread && (!c.flash_drive || !!c.handheld) && (!isStock(c) || stockAgreed(c));
 }
 
 // One line for a card's row: what is on it (its reader is beside its name,
 // cardFull)
 function describe(c) {
 	const parts = [];
+	if (c.unread) return ["This card could not be read. Take it out, then insert it again.", true];
+	if (isStock(c) && !stockAgreed(c)) return ["The card your handheld came with. Only read, for its board", true];
 	if (c.flash_drive && !c.handheld) return [FLASH_DRIVE, true];
 	if (c.flash_drive && c.handheld.off) return [c.handheld.off, true];
 	if (c.flash_drive)
 		return ["ZyperOS " + c.handheld.version + " for " + DEVICE[c.handheld.device] + " · its Flash Drive · "
 			+ channel(c.handheld) + " channel", false];
+	if (c.fixed) return ["This computer sees it as a hard drive, so it is never erased. If it is your card, try another card reader.", true];
 	if (c.locked) return ["Locked: slide the switch on its side up", true];
 	if (c.device) {
 		const os = c.os || "ZyperOS";
@@ -496,7 +511,46 @@ function describe(c) {
 }
 
 function selected() {
+	const c = inPlace();
+	return c && !another(c) ? c : null;
+}
+
+// What is where the card chosen was: that card, or another one, as a computer
+// names whatever is in a reader the same
+function inPlace() {
 	return state.cards.find((c) => c.id === state.cardId) || null;
+}
+
+// Whether that may be another card than the one chosen: other ids on it, ids
+// that couldn't be read, the chosen one out (or another seen in its place,
+// left) since it was chosen, or a card read as the stock card the player
+// didn't say to write. It is chosen again by hand, never written as it is
+function another(c) {
+	// (our own write is what changes it: still the card chosen)
+	if (state.cardWrite) return false;
+	return !!c.unread || (state.cardLeft && !onlyAdds(c)) || (c.key || "") !== state.cardKey || (isStock(c) && !stockAgreed(c));
+}
+// Adding files erases nothing: a card taken out for it and put back is known by its ids, with no second pick
+const onlyAdds = (c) => state.action === "games" && !!c.key;
+
+// This card is the one chosen, from now
+function holdCard(c) {
+	state.cardId = c ? c.id : null;
+	state.cardKey = (c && c.key) || "";
+	state.cardSize = c ? c.size_bytes : undefined;
+	state.cardLeft = false;
+}
+
+// A card read as the stock card in this window: by its key, so it is known
+// again once it was out, even in another reader
+function isStock(c) {
+	return state.stocks.some((s) => (s.key ? s.key === c.key : s.id === c.id));
+}
+
+// The player said the stock card is the one to write: its own question, under
+// the Card step's list
+function stockAgreed(c) {
+	return state.stockOk !== null && state.stockOk === (c.key || c.id);
 }
 
 // The board picked, while the device is one whose board is picked (the
@@ -514,7 +568,19 @@ function boardFor(device, action) {
 		const card = selected();
 		return boards.find((b) => card && card.device === device && b.id === card.board) || null;
 	}
-	return boards[0];
+	return boardNeeded(device, action) ? null : boards[0];
+}
+
+// The boards of this device the stock card read fits, by their ids
+function stockBoards(device) {
+	return ((state.stock && state.stock.boards) || []).filter((id) => (state.boards[device] || []).some((b) => b.id === id));
+}
+
+// Whether the board has to be picked: the stock card fits several, and Not
+// sure, which would drive panel 4, is then a choice too, never the default
+function boardNeeded(device, action) {
+	return stockBoards(device).length > 1 && !boardKept(device, action)
+		&& !state.boards[device].some((b) => b.id === state.board);
 }
 
 // An update of a device whose board or screen panel is picked, with none
@@ -750,7 +816,7 @@ function chainCard(card) {
 	const s = state.session;
 	if (s.saved) s.saved = { ...s.saved, card: sessionCard(card) };
 	sessionMark(true);
-	invoke("start", { card: card.id, size: card.size_bytes, device: c.device, action: "games",
+	invoke("start", { card: card.id, size: card.size_bytes, key: card.key, device: c.device, action: "games",
 		image: null, pico8: c.gamesPico8 ? c.gamesPico8.path : null, portmaster: !!c.gamesPm, board: null,
 		games: ch.picks || [], keep: c.keepDir, bios: c.bios, resume: true,
 		scan: state.games.scan ? state.games.scan.id : null,
@@ -1025,6 +1091,7 @@ function installProgress(p) {
 function installEnd(f) {
 	const s = state.install;
 	s.over = true;
+	wroteCard(f);
 	if (f.ok) { s.how = "done"; s.f = 1; }
 	else { s.how = "failed"; s.error = f.cancelled ? "Stopped." : sentence(f.message || "The card stopped answering."); }
 	if (s.copy && s.bytes) state.job.written = s.bytes[1];
@@ -1599,14 +1666,18 @@ function problem(step, card) {
 		return state.device ? null : { text: "" };
 	case "card":
 		if (state.session.resume && state.session.resume.stage === "card") return { text: "Waiting for the card from your last session." };
+		if (!card && inPlace()) return { text: isStock(inPlace()) && !stockAgreed(inPlace()) ? "This is the card your handheld came with, which is only read. Take it out, and insert the card for ZyperOS."
+			: state.cardLeft ? "The card was taken out. Choose it again."
+			: "This is not the card you chose. Choose the card again.", warn: true };
 		if (!card && state.cardId) return { text: "The card is not there anymore. Insert it again, or choose another.", warn: true };
-		if (!state.cards.some((c) => !cardLeftOut(c))) return state.listed ? { text: "Insert a card in this computer." } : { text: "Looking for cards.", wait: true };
+		if (!state.cards.some((c) => !cardLeftOut(c) && !c.fixed)) return state.listed ? { text: "Insert a card in this computer." } : { text: "Looking for cards.", wait: true };
 		// A handheld's Flash Drive and no card that can be chosen: the card
 		// itself has to go in a reader
 		if (!card && !state.cards.some(choosable) && state.cards.some((c) => c.flash_drive))
 			return { text: "Insert the card in a card reader." };
 		if (!card) return { text: "Choose the card." };
 		if (card.flash_drive && !card.handheld) return { text: FLASH_DRIVE, warn: true };
+		if (card.fixed) return { text: "This is a hard drive, not a card. Choose another.", warn: true };
 		if (card.locked) return { text: "This card is locked: slide the switch on its side up.", warn: true };
 		if (card.blocked) return { text: "macOS is blocking the SD card.", warn: true };
 		return null;
@@ -1628,7 +1699,9 @@ function problem(step, card) {
 		}
 		return null;
 	case "board":
-		return null;
+		// (the card chosen may be the stock card, which the read is to tell)
+		if (state.stockReading) return { text: "Reading your stock card.", wait: true };
+		return boardNeeded(state.device, state.action) ? { text: "Choose your board, or Not sure." } : null;
 	case "games": {
 		const g = state.games;
 		if (state.install && state.install.how === "failed")
@@ -1694,6 +1767,8 @@ function problem(step, card) {
 		// Nothing starts while the installer is replacing itself, just
 		// before it restarts
 		if (update.state === "installing") return { text: "The installer is updating itself. It opens again in a moment." };
+		// (also for a handheld with no Board step, picked while the card was read)
+		if (state.stockReading) return { text: "Reading your stock card.", wait: true };
 		if (state.action === "fresh" && state.eraseFor !== eraseKey(card)) return { text: "Select the checkbox to erase this card." };
 		return null;
 	}
@@ -1716,7 +1791,7 @@ function blocker(card) {
 }
 
 function eraseKey(card) {
-	return card ? card.id + " " + card.size_bytes : null;
+	return card ? card.id + " " + card.size_bytes + " " + card.key : null;
 }
 
 // The last step that can't be gone back to: a New Install's Review, once ZyperOS is written ahead of its games (it
@@ -2490,7 +2565,7 @@ let cardLeftOut = () => false;
 function renderCards() {
 	const list = $("cards");
 	for (const c of state.cards) usageFor(c);
-	const key = JSON.stringify([state.cards, state.cardId, state.usage]);
+	const chosen = selected(), key = JSON.stringify([state.cards, chosen && chosen.id, state.usage, state.stocks, state.stockOk]);
 	if (list.dataset.key !== key) list.replaceChildren(...state.cards.map((c) => {
 		const b = document.createElement("button");
 		b.className = "row card-row";
@@ -2569,11 +2644,19 @@ function renderCards() {
 		// (its size is in the key: "free of"); one this computer can't
 		// measure says its size here
 		b.querySelector(".value").textContent = c.free_bytes != null && c.size_bytes ? "" : cardGB(c.size_bytes);
-		b.classList.toggle("on", c.id === state.cardId);
-		b.setAttribute("aria-checked", c.id === state.cardId);
+		b.classList.toggle("on", c === chosen);
+		b.setAttribute("aria-checked", c === chosen);
 		return b;
 	}));
 	list.dataset.key = key;
+	// The stock card is written only once the player says so, here
+	const stock = state.cards.find(isStock);
+	$("stock-ok-row").hidden = !stock;
+	if (stock) {
+		$("stock-ok").checked = stockAgreed(stock);
+		$("stock-ok-note").hidden = !stockAgreed(stock);
+		$("stock-ok-text").textContent = "Use the card my handheld came with (" + cardFull(stock) + ", " + cardGB(stock.size_bytes) + ")";
+	}
 	[...list.children].forEach((b, i) => { b.hidden = cardLeftOut(state.cards[i]); });
 	const any = state.cards.some((c) => !cardLeftOut(c));
 	list.hidden = !any;
@@ -2620,6 +2703,7 @@ function renderCardSay() {
 	else if (asking) said = "This card is for " + THE[other] + ". You chose " + THE[state.device] + ".";
 	else if (other) said = "Keeping " + THE[state.device] + ". New Install sets this card up for it.";
 	else if (!c) said = n + " cards here. Which one is it?";
+	else if (c.fixed || c.unread || isStock(c) && !stockAgreed(c)) said = describe(c)[0];
 	else if (c.locked) said = "This one's locked. Slide the switch on its side up.";
 	else if (c.device && c.started && c.games) said = "Found it. Your " + (c.os || "ZyperOS") + " card already has " + plural(c.games, "game", "games") + " on it.";
 	else if (c.device) said = "Found it. This card already has " + (c.os || "ZyperOS") + " on it.";
@@ -2643,9 +2727,14 @@ function askDrive(card) {
 	});
 }
 
+// Fix a dark screen: offered for an R36S's card that Update card can take
+function darkOffered(card) {
+	return state.device === "r36s" && !!card && !updatable(card) && !updateBlocked(card);
+}
+
 // What to do: Update where the card has ZyperOS for this handheld (else it
-// says why not), Erase and install always, and Add for a card that has
-// started
+// says why not), Fix a dark screen for an R36S's, Erase and install always,
+// and Add for a card that has started
 function renderAction(card) {
 	const blocked = updateBlocked(card);
 	const row = (v) => document.querySelector(`[data-group=action] [data-value="${v}"]`);
@@ -2656,6 +2745,7 @@ function renderAction(card) {
 	up.hidden = flash;
 	up.disabled = flash || !!blocked;
 	$("update-what").textContent = blocked || "Updates ZyperOS and keeps everything on the card.";
+	row("dark").hidden = !darkOffered(card);
 	row("fresh").hidden = flash;
 	row("fresh").disabled = flash;
 	row("drive").hidden = !flash;
@@ -2672,7 +2762,7 @@ function renderAction(card) {
 	$("drive-value").textContent = offer && offer.version ? offer.version : "";
 	// a pane none of whose tiles apply, gone
 	for (const pane of document.querySelectorAll(".action-pane")) pane.hidden = ![...pane.querySelectorAll(".tile")].some((t) => !t.hidden);
-	setOn("action", state.action);
+	setOn("action", state.dark && state.action === "update" ? "dark" : state.action);
 	setOn("setup", state.setup);
 }
 
@@ -2804,8 +2894,9 @@ function renderBoards() {
 		// the page opens on the selected board's tab, else Original Hardware
 		boardTab = boardTabOf(state.board);
 	}
+	renderStock();
 	const picked = boardFor(state.device, state.action);
-	for (const b of box.querySelectorAll("[data-value]")) {
+	for (const b of document.querySelectorAll("#boards [data-value], #stock-boards [data-value]")) {
 		const on = !!picked && b.dataset.value === picked.id;
 		b.classList.toggle("on", on);
 		b.setAttribute("aria-checked", on);
@@ -2818,6 +2909,64 @@ function renderBoards() {
 	}
 	for (const pg of box.querySelectorAll(".board-page")) pg.hidden = pg.dataset.tab !== boardTab;
 	renderMotor();
+}
+
+// The boards the stock card's own device tree is the tree of, over the list:
+// the only one is picked (readStock). What the card can't tell apart shows
+// together, for the player to pick
+function renderStock() {
+	const group = $("stock-group"), list = $("stock-boards"), what = $("stock-what");
+	group.hidden = !BOARDS[state.device];
+	if (group.hidden) return;
+	for (const id of ["stock-read", "stock-pick"]) $(id).disabled = state.stockReading;
+	const s = state.stock, rows = stockBoards(state.device).map((id) => state.boards[state.device].find((b) => b.id === id));
+	const key = rows.map((b) => b.id).join(" ");
+	if (list.dataset.boards !== key) {
+		list.dataset.boards = key;
+		list.replaceChildren(...rows.map((b) => {
+			const p = boardParts(b);
+			return h("button", { type: "button", class: "board-chip", "data-value": b.id, role: "radio", text: [p.name, p.panel].filter(Boolean).join(" · ") });
+		}));
+	}
+	list.hidden = !rows.length;
+	const text = state.stockReading ? "Reading your stock card." : s ? stockText(s, rows) : "For the card your handheld came with. It is only read.";
+	if (what.textContent !== text) what.textContent = text;
+}
+function stockText(s, rows) {
+	if (s.error) return sentence(s.error);
+	switch (s.found) {
+	case "no-card": return "No stock card was found. Insert the card your handheld came with, and read it again.";
+	case "several": return "There is more than one stock card in this computer. Leave only the one your handheld came with, and read it again.";
+	case "unclear": return "The card has several .dtb files, and does not say which one your handheld starts.";
+	case "unreadable": return s.file + " could not be read.";
+	case "unread": return "This computer has not read that card yet. Take it out, insert it again, and read it again.";
+	}
+	if (!rows.length) return "Your stock card fits no board on this list.";
+	if (rows.length === 1) return "Your stock card fits this board, so it is selected.";
+	const panel = rows.find((b) => b.group === "panel");
+	return "Your stock card fits these. Choose the name printed on your board" + (panel ? ", or " + panel.name + " if you cannot see it." : ", or your handheld's.");
+}
+// The stock card, or its .dtb kept as a file. A file chooser closed with
+// nothing chosen changes nothing
+async function readStock(command) {
+	if (state.stockReading) return;
+	state.stockReading = true;
+	render();
+	try {
+		const s = await invoke(command);
+		if (s) {
+			state.stock = s;
+			if (s.card) state.stocks.push({ id: s.card, key: s.key || "" });
+			// The only board it fits is picked. Of several none is, and one
+			// picked before that is not among them is picked again; an update
+			// keeps what it had
+			const fits = stockBoards(state.device);
+			if (fits.length === 1) state.board = fits[0];
+			else if (fits.length && state.action !== "update" && !fits.includes(state.board)) state.board = null;
+		}
+	} catch (e) { state.stock = { error: String(e) }; }
+	state.stockReading = false;
+	render();
 }
 
 // The rumble motor is asked about, not a switch under the boards, which people missed (the user, 2026-12-23): once a board
@@ -8951,6 +9100,13 @@ function lastHandheld() {
 // A card chosen: its device, unless the device was chosen by hand or isn't
 // offered; and what to do, again
 function cardChanged() {
+	state.cardLeft = false;
+	state.cardKey = (inPlace() || {}).key || "";
+	state.cardSize = (inPlace() || {}).size_bytes;
+	state.cardWrite = null;
+	// The stock card's question is for that card as the card chosen: another
+	// card chosen, or none, unticks it
+	if (!inPlace() || !stockAgreed(inPlace())) state.stockOk = null;
 	const card = selected();
 	// GitHub asked again for a Flash Drive's update, once it couldn't answer
 	for (const k of Object.keys(state.drive)) if (state.drive[k].error) delete state.drive[k];
@@ -8958,6 +9114,7 @@ function cardChanged() {
 	if (d && !state.deviceByHand && offered().includes(d)) state.device = d;
 	state.action = defaultAction(card);
 	state.actionByHand = false;
+	state.dark = false;
 	render();
 }
 
@@ -8973,32 +9130,72 @@ async function refresh() {
 	state.looking = true;
 	let cards;
 	try { cards = await invoke("list_cards"); } catch (_) { return; } finally { state.looking = false; }
-	const looked = state.listed;
+	const again = state.listed;
 	state.listed = true;
 	if (waiting()) {
 		state.cards = cards;
+		left(cards);
 		if (state.chain) return chainCard(cards.find((c) => c.id === state.chain.job.card.id));
 		zEnd.cards();
 		return;
 	}
 	if (state.screen !== "main") return;
-	const before = state.cardId;
 	// A card put in or taken out since the last look (not the first look's)
-	if (looked) {
+	if (again) {
 		const was = new Set(state.cards.map((c) => c.id)), now = new Set(cards.map((c) => c.id));
 		if (cards.some((c) => !was.has(c.id))) sfx("cardIn");
 		else if (state.cards.some((c) => !now.has(c.id))) sfx("cardOut");
 	}
 	// (the cards as they were: the page is drawn again only when what the look found differs,
 	// not every two seconds; a page with thousands of rows was drawn again each time)
-	const same = looked && JSON.stringify(cards) === JSON.stringify(state.cards);
+	const same = again && JSON.stringify(cards) === JSON.stringify(state.cards), gone = state.cardLeft;
+	if (looked(cards)) cardChanged(); else if (!same || gone !== state.cardLeft) render();
+}
+
+// The card chosen out of the computer, or another seen in its place (other
+// ids, another size, ids that couldn't be read), since it was chosen: it is
+// chosen again by hand, even if it comes back, and the review's box is
+// unticked. Our own write gives it new ids: the card is known by those once
+// the write is over
+function left(cards) {
+	const c = cards.find((x) => x.id === state.cardId);
+	if (state.cardWrite) {
+		if (state.cardWrite === "done" && c && !c.unread) {
+			state.cardWrite = null;
+			state.cardKey = c.key || "";
+			state.cardSize = c.size_bytes;
+		}
+		return;
+	}
+	if (state.cardId && (!c || c.unread || (c.key || "") !== state.cardKey || c.size_bytes !== state.cardSize)) {
+		state.cardLeft = true;
+		state.eraseFor = null;
+		state.stockOk = null;
+	}
+}
+
+// The cards listed now, taken in: whether the card chosen changed with them
+function looked(cards) {
+	const before = state.cardId;
 	state.cards = cards;
-	// Up to the Card step, the only card is chosen; with several, none until
-	// one is clicked. Past it, the card chosen stays chosen while it is out,
-	// and nothing else is chosen in its place
-	if (!cards.some((c) => c.id === state.cardId) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
-		state.cardId = cards.length === 1 && choosable(cards[0]) ? cards[0].id : null;
-	if (state.cardId !== before) cardChanged(); else if (!same) render();
+	left(cards);
+	// A stock card known only by its id, taken out again
+	state.stocks = state.stocks.filter((s) => s.key || cards.some((c) => c.id === s.id));
+	const [only, more] = cards.filter((c) => !c.fixed);
+	// Up to the Card step, the only card is chosen, unless it is a large disk
+	// with no ZyperOS on it, which may be no card; with several, none until
+	// one is clicked, and another card in its place is the only card as well,
+	// until a later step was seen: from then on it is clicked. Past it, the
+	// card chosen stays chosen while it is out, and nothing else is chosen in
+	// its place
+	// The stock card is never chosen by the page, even once the player said
+	// it is to be written: by its question, or by a click on its row
+	const was = inPlace();
+	const swapped = !!was && another(was) && state.reached <= FLOW.indexOf("card");
+	if ((!was || was.fixed || swapped) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
+		state.cardId = only && choosable(only) && !isStock(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more
+			? only.id : null;
+	return state.cardId !== before || swapped;
 }
 
 // A zip chosen or dropped: checked (check_pico8), "Checking the zip"
@@ -9122,10 +9319,22 @@ $("cards").addEventListener("click", (e) => {
 	state.cardId = b.dataset.id;
 	cardChanged();
 });
+// The stock card's own question: ticked, it is the card chosen
+function answerStock(ticked) {
+	const c = state.cards.find(isStock);
+	if (!c) return;
+	state.stockOk = ticked ? c.key || c.id : null;
+	if (!ticked) return render();
+	state.cardId = c.id;
+	cardChanged();
+}
+$("stock-ok").addEventListener("change", (e) => answerStock(e.target.checked));
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
-	state.action = b.dataset.value;
+	// Fix a dark screen is Update, written with both start lines
+	state.dark = b.dataset.value === "dark";
+	state.action = state.dark ? "update" : b.dataset.value;
 	state.actionByHand = true;
 	render();
 });
@@ -9133,6 +9342,14 @@ document.querySelector("[data-group=setup]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b) return;
 	state.setup = b.dataset.value;
+	render();
+});
+$("stock-read").addEventListener("click", () => { sfx("tap"); readStock("read_stock_card"); });
+$("stock-pick").addEventListener("click", () => { sfx("tap"); readStock("pick_stock_tree"); });
+$("stock-boards").addEventListener("click", (e) => {
+	const b = e.target.closest("[data-value]");
+	if (!b) return;
+	state.board = b.dataset.value;
 	render();
 });
 $("motor-ask").addEventListener("click", () => { sfx("tap"); if (!motorOn()) return askMotor(render); state.motor = false; render(); });
@@ -9457,6 +9674,7 @@ function openProgress(p) {
 	o.last = p;
 	if (o.held) return;
 	o.held = true;
+	state.cardWrite = "on";
 	openDraw();
 	// (what came while the next page was on its way is its own from here)
 	o.opened((go) => {
@@ -9552,7 +9770,7 @@ function installFirst(card, then) {
 		if (then) then(); else go("games");
 		renderStatus();
 	};
-	openFirst({ card: card.id, size: card.size_bytes, device: c.device, action: "fresh",
+	openFirst({ card: card.id, size: card.size_bytes, key: card.key, device: c.device, action: "fresh",
 			image: local ? state.image.path : null, pico8: c.pico8 ? c.pico8.path : null,
 			portmaster: !!c.portmaster, board: boardValue(c.board, c.motor),
 			games: [], keep: null, bios: null, resume: null, scan: null, media: null, check: null, cardArt: null,
@@ -9665,8 +9883,8 @@ async function begin(then) {
 			$("phase").textContent = "Making the SD card's changes";
 			await cardStageRun();
 		} else if (!games) cardStage.length = 0;
-		const args = { card: c.card.id, size: c.card.size_bytes, device: c.device,
-			action: c.later ? "fresh-later" : c.action,
+		const args = { card: c.card.id, size: c.card.size_bytes, key: c.card.key, device: c.device,
+			action: c.later ? "fresh-later" : c.dark ? "dark" : c.action,
 			image: local ? state.image.path : null, pico8: c.pico8 ? c.pico8.path : null,
 			portmaster: !!c.portmaster || !!c.gamesPm, board: c.keep ? boardValue({ id: "keep" }, c.motor) : boardValue(c.board, c.motor),
 			games: picks && c.bare ? [...picks, ...c.bare] : picks, keep: sends ? c.keepDir : null, bios: sends ? c.bios : null, resume: sends ? !!c.resume : null,
@@ -11139,10 +11357,18 @@ function avProgress(p) {
 	avBar();
 }
 
+// Our write is over: the next look has the card with its new ids (left). One that failed left it as no one knows, so it is
+// chosen again by hand
+function wroteCard(f) {
+	if (state.cardWrite !== "on") return;
+	state.cardWrite = f.ok ? "done" : null;
+	if (!f.ok) { state.cardLeft = true; state.eraseFor = null; }
+}
 function finish(f) {
 	if (state.opening) return openEnd(f);
 	endBack = endReview;
 	if (state.install && !state.install.over) return installEnd(f);
+	wroteCard(f);
 	// ZyperOS on the card before this ended (a New Install's write done, its
 	// files after it): Back from a stop goes on to Add games, not the erase
 	state.finishedOsOn = !!((state.job && state.job.installed) || (state.install && state.install.over));
@@ -11286,6 +11512,7 @@ function finish(f) {
 			state.games.justFirst = new Map();
 		}
 		state.finishedOk = !!f.ok;
+		state.finishedWrote = !!job.wrote;
 		state.job = null;
 		// Every game on the card (sent, or there already): nothing left to resume
 		if (f.ok && !failed.length) sessionMark(false);
@@ -11319,6 +11546,7 @@ function finish(f) {
 				: "Nothing was written to the card.";
 	}
 	state.finishedOk = !!f.ok;
+	state.finishedWrote = !!job.wrote;
 	state.job = null;
 	present(f, job, null, null, say);
 }
@@ -11373,7 +11601,7 @@ function endGo(kind, leave) {
 	if (kind === "failed") return leave(endBack);
 	// (the card as it is now: a New Install gave it a new name, and it is only added to from here, never erased again)
 	const same = () => {
-		state.cardId = e.job.card.id;
+		againCard(e.job.card.id);
 		state.action = "games";
 		state.actionByHand = true;
 		state.eraseFor = null;
@@ -11413,12 +11641,17 @@ render = (...a) => {
 	return r;
 };
 
+// The card a job was for, chosen again from its finished page: as it is known there (left), or as it is now
+function againCard(id) {
+	if (state.cardId !== id) holdCard(state.cards.find((c) => c.id === id) || { id });
+}
+
 // Add More Files: Add Files again, for the card just done
 function endMore() {
 	const e = state.end;
 	if (window.zMigOff) window.zMigOff();
 	state.deviceOk = state.device;
-	state.cardId = e.job.card.id;
+	againCard(e.job.card.id);
 	state.action = "games";
 	state.actionByHand = true;
 	state.eraseFor = null;
@@ -11439,6 +11672,7 @@ function endReview() {
 	state.deviceOk = state.device;
 	if (state.finishedOk) {
 		state.cardId = null;
+		state.stockOk = null;
 		state.action = null;
 		state.step = "card";
 		state.reached = FLOW.indexOf("card");
@@ -11450,8 +11684,17 @@ function endReview() {
 		const g = state.games;
 		if (g.paths.length && !g.scan && !g.scanning) scanGames();
 		return;
+	} else if (state.finishedWrote && state.action !== "games") {
+		// (a write of ZyperOS had begun: the card is no longer the one it was, so it is chosen again)
+		state.cardId = null;
+		state.stockOk = null;
+		state.step = "card";
+		state.reached = FLOW.indexOf("card");
+		state.prefetchFor = null;
 	} else {
 		state.step = "review";
+		// (a blank card is chosen again: nothing tells it from another, and the readers were not looked at meanwhile)
+		if (!state.cardKey) state.cardLeft = true;
 		// The look was let go once games went on the card (finish): read
 		// the folders again, for what is on the card now
 		const g = state.games;
@@ -12575,7 +12818,7 @@ function resumeStep() {
 	if (r.stage === "card") {
 		const right = state.cards.find((c) => sameCard(r.card, c));
 		if (right) {
-			state.cardId = right.id;
+			holdCard(right);
 			// What to do goes with no card chosen (render): Add games again
 			state.action = "games";
 			state.actionByHand = true;
@@ -12774,13 +13017,13 @@ function demo() {
 		{"id": "v21", "name": "R36S-V21", "group": "common", "panel": "4v22", "light": "green"},
 		{"id": "v21-2537", "name": "R36S-V21 2537 or 2547", "group": "common", "panel": "4"},
 		{"id": "v22", "name": "R36S-V22", "group": "common", "panel": "4v22"},
-		{"id": "v22-2534", "name": "R36S-V22 2534", "group": "common", "panel": "4v22", "light": "blue"},
-		{"id": "v30", "name": "R36S-V30", "group": "common", "panel": "4v22", "light": "blue"},
+		{"id": "v22-2534", "name": "R36S-V22 2534", "group": "common", "panel": "4v22"},
+		{"id": "v30", "name": "R36S-V30", "group": "common", "panel": "4v22"},
 		{"id": "plus-v20", "name": "R36S Plus-V20", "group": "common", "panel": "plus"},
 		{"id": "rgb20s", "name": "Powkiddy RGB20S", "group": "common", "panel": "rgb20s", "parts": "rgb20s"},
 		{"id": "hl-r36h-v20", "name": "HL-R36H-V20", "group": "common", "panel": "4", "handheld": "r36h"},
 		{"id": "hl-r36h-v21", "name": "HL-R36H-V21", "group": "common", "panel": "4v22", "handheld": "r36h"},
-		{"id": "hl-r45h-v22", "name": "HL-R45H-V22 (R36H Pro Max)", "group": "common", "panel": "r45hv22", "handheld": "r46h", "parts": "r45hv22"},
+		{"id": "hl-r45h-v22", "name": "HL-R45H-V22 (R36H Pro Max)", "group": "common", "panel": "r45hv22", "handheld": "r36hpromax", "parts": "r45hv22"},
 		{"id": "hl-r46h-v20", "name": "HL-R46H-V20", "group": "common", "panel": "r46h", "handheld": "r46h", "parts": "r46h"},
 		{"id": "hl-r46h-v22", "name": "HL-R46H-V22", "group": "common", "panel": "r46hv22", "handheld": "r46h", "parts": "r46hv22"},
 		{"id": "y02", "name": "R36S-Y02", "group": "other", "panel": "0"},
@@ -12798,6 +13041,8 @@ function demo() {
 		{"id": "k36p1", "name": "K36 · Panel 1", "group": "clone", "panel": null, "clone": "k36p1"},
 		{"id": "eep4", "name": "R36S EE clone · Panel 4", "group": "clone", "panel": null, "clone": "eep4"},
 		{"id": "k36p4", "name": "K36 · Panel 4", "group": "clone", "panel": null, "clone": "k36p4"},
+		{"id": "r36prop4", "name": "XiFan R36 Pro (K36 · Panel 4 screen)", "group": "clone", "panel": null, "clone": "r36prop4"},
+		{"id": "rx6h", "name": "RX6H", "group": "clone", "panel": null, "clone": "rx6h"},
 		{"id": "ultrav1", "name": "R36 Ultra · V1", "group": "clone", "panel": null, "clone": "ultrav1"},
 		{"id": "ultrav2", "name": "R36 Ultra · V2", "group": "clone", "panel": null, "clone": "ultrav2"},
 		{"id": "ultrax", "name": "R36 Ultra X", "group": "clone", "panel": null, "clone": "ultrax"},
@@ -12837,7 +13082,7 @@ function demo() {
 			switch (cmd) {
 			// (window.demoIn: the ids of the cards that are in, for one reader's swap)
 			// (each look its own, as from the app: one changed since is seen as changed)
-			case "list_cards": return Promise.resolve((window.demoIn ? cards.filter((c) => window.demoIn.includes(c.id)) : q.has("all") ? cards : cards.filter((c) => c.id === "disk29" || c.name === "ROMS")).map((c) => ({ ...c })));
+			case "list_cards": return Promise.resolve((window.demoIn ? cards.filter((c) => window.demoIn.includes(c.id)) : q.has("all") ? cards : cards.filter((c) => c.id === "disk29" || c.name === "ROMS")).map((c) => ({ key: c.id, ...c })));
 			// ?release for a release to download, with every handheld's image, as
 			// ZyperOS's releases have; ?images=pixel2,brick for one with only
 			// those (release.rs's devices: each handheld whose image it has)
@@ -13039,6 +13284,17 @@ function demo() {
 			// the_pages_demo_has_the_same_boards keeps the two the same)
 			case "boards": return Promise.resolve(args.device === "r36s" ? boards : []);
 			case "panels": return Promise.resolve(panels[args.device] || []);
+			// ?stock=clone for a stock card of one board, =k36 for one of two,
+			// =other for none on the list, =no-card, =several or =unclear for a
+			// card not found; else a genuine board's, which share a panel
+			case "read_stock_card": case "pick_stock_tree": {
+				const s = q.get("stock") || "v21";
+				const boards = { clone: ["v3p3"], k36: ["eep1", "k36p1"], other: [],
+					v21: ["v21", "v22", "v22-2534", "v30", "hl-r36h-v21", "r36xx-v21", "panel-4v22"] }[s];
+				return new Promise((resolve) => setTimeout(() => resolve(boards
+					? { found: "read", boards, file: "rk3326-r36s-linux.dtb", card: "disk28" }
+					: { found: s, boards: [], file: "", card: null }), 400));
+			}
 			case "cancel": stop = true; return Promise.resolve();
 			// The image downloaded while the player chooses (main.rs, prefetch):
 			// 352 MB over about 15 s; ?fail=prefetch stops it part way
@@ -13546,6 +13802,10 @@ function demo() {
 				if (q.has("blocked") && !demo.unblocked) { demo.unblocked = true; return new Promise((r) => { r(); setTimeout(() => emit("finished", { ok: false, cancelled: false, message: "macOS is blocking the SD card. Nothing was written to the card." }), 900); }); }
 				// The card's volumes unmounted while ZyperOS is written, mounted again if it isn't (device.rs)
 				const wc = args.action === "fresh" && cards.find((x) => x.id === args.card), had = wc && wc.volume;
+				// (the card's ids checked, as the write does, and new ones given it by a write: cards.rs, Card's key)
+				const kc = cards.find((x) => x.id === args.card);
+				if (args.key !== (kc.key || kc.id)) return Promise.reject("The card changed. Nothing was written.");
+				if (args.action !== "games" && args.action !== "drive") kc.key = kc.id + "-" + Date.now();
 				if (wc) { demo.writing = true; wc.volume = null; }
 				const emit0 = emit, emit1 = (n, p) => {
 					// (artwork downloaded beside the copy, artwork.rs: the run ends once it has, or is skipped)

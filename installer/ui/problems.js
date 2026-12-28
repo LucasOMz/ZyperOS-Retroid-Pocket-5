@@ -152,13 +152,22 @@
 	let last = null, drag = false, swap = "";
 	addEventListener("pointerdown", (e) => { drag = !!(e.target.closest && e.target.closest('input[type="range"]')); }, true);
 	addEventListener("pointerup", () => { if (drag) { drag = false; draw(); } }, true);
+	// The card chosen was taken out, or another is in its place: past its page it is chosen again by hand (app.js, another),
+	// with one click for the same card back in
+	const lost = () => !mig() && !state.install && state.screen === "main" && !selected() && !!state.cardId && FLOW.indexOf(state.step) > FLOW.indexOf("card");
+	const lostSay = () => {
+		const c = inPlace(), name = c ? [c.name, printedSize(c)].filter(Boolean).join(" · ") : "";
+		if (!c) box.say("stop", "The " + (last ? last[0] : "SD card") + " was removed", ["Insert it again to continue.", last && last[1]].filter(Boolean).join(" "), 0);
+		else if (c.key && c.key === state.cardKey && c.size_bytes === state.cardSize && choosable(c)) box.say("stop", "The card was taken out and put back", name, 1, { go: "Use This Card", run: () => { holdCard(c); render(); } });
+		else box.say("stop", "Choose the card again", "The card in this computer may not be the one you chose. " + name, 1, { go: "Choose Card…", run: () => go("card") });
+	};
 	const home = () => {
 		if (state.screen !== "main") return null;
 		if (state.step === "imp-review") return document.querySelector(".imp-rev");
 		if (state.step === "imp-swap") return document.querySelector('.step[data-step="imp-swap"]');
 		if (state.step === "games" || state.step === "compress") return mig() ? document.getElementById("mig-duo") : document.querySelector(`.step[data-step="${state.step}"]`);
 		// (on the steps before, only a card that cannot be read)
-		return ["review", "summary"].includes(state.step) || blocked() ? document.querySelector(`.step[data-step="${state.step}"]`) : null;
+		return ["review", "summary"].includes(state.step) || blocked() || lost() ? document.querySelector(`.step[data-step="${state.step}"]`) : null;
 	};
 	// an Update that writes the version the card has already: said where Update is selected and on Review
 	const same = window.zProblemBox("page"), sameW = h("div", { class: "pb-w" }, h("div", {}, same));
@@ -186,8 +195,9 @@
 		const list = at.id === "mig-duo" || ["games", "compress"].includes(state.step) && !state.basic;
 		box.classList.toggle("slim", list);
 		// a card taken out: nothing to choose, it clears once the card is back
-		const out = !c && review && (state.cardId || mig() && M().dest);
-		if (out) box.say("stop", "The " + (last ? last[0] : "SD card") + " was removed", [(mig() ? "Migration" : "Copying") + " cannot continue until the card is back in this computer.", last && last[1]].filter(Boolean).join(" "), 0);
+		const gone = lost(), out = gone || !c && review && (state.cardId || mig() && M().dest);
+		if (gone) lostSay();
+		else if (out) box.say("stop", "The " + (last ? last[0] : "SD card") + " was removed", [(mig() ? "Migration" : "Copying") + " cannot continue until the card is back in this computer.", last && last[1]].filter(Boolean).join(" "), 0);
 		// (over a list, one line: its rows need the height)
 		else if (stop && stop.run) box.say("stop", stop.what, stop.stop, 1, stop);
 		else if (stop) list ? box.say("stop", stop.sum.replace(HOLD, "") + " will not fit", "Must be fixed to continue", l.length) : box.say("stop", stop.what, stop.stop + " " + stop.sum + ".", l.length);

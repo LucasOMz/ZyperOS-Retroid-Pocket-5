@@ -78,6 +78,7 @@ mod shareindex;
 mod shrink;
 mod soundfix;
 mod squashfs;
+mod stocktree;
 mod tags;
 mod tmdb;
 mod unlink;
@@ -1367,6 +1368,43 @@ async fn portmaster_latest() -> Result<portmaster::Release, String> {
     tauri::async_runtime::spawn_blocking(portmaster::latest).await.map_err(|e| e.to_string())?
 }
 
+/// The R36S's board from the card it came with, for the Board step's "Read my
+/// stock card" (stocktree.rs): looked for on the cards in this computer's
+/// readers, where the system mounted them, and only read.
+#[tauri::command]
+async fn read_stock_card() -> Result<stocktree::Stock, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let cards = cards::look()?;
+        let volumes: Vec<(String, String)> =
+            cards.iter().flat_map(|c| c.roots.iter().map(move |r| (c.id.clone(), r.clone()))).collect();
+        Ok(cards::stock_keyed(stocktree::on_cards(&volumes), &cards))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The system's own file chooser, for a stock card's device tree the player
+/// kept as a file: what it is the tree of, None when they chose nothing.
+#[tauri::command]
+async fn pick_stock_tree(app: AppHandle) -> Result<Option<stocktree::Stock>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Choose the stock card's .dtb file")
+            .add_filter("Device tree", &["dtb"])
+            .blocking_pick_file();
+        match picked.map(|p| p.into_path()) {
+            None => Ok(None),
+            Some(Ok(path)) => Ok(Some(stocktree::in_file(&path))),
+            Some(Err(e)) => Err(format!("Opening that file: {e}")),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// The system's own file chooser, for the player's PICO-8 zip: its path,
 /// for check_pico8 next (the page says "Checking the zip" meanwhile). None
 /// when it is closed without one.
@@ -2576,20 +2614,29 @@ fn local_release(device: cards::Device) -> Option<PathBuf> {
     std::env::var_os(device.spec().image_var).map(PathBuf::from)
 }
 
-fn find(card_id: &str, size: u64) -> Result<cards::Card, String> {
-    let card = cards::by_id(&card_id)
+fn find(card_id: &str, size: u64, key: &str) -> Result<cards::Card, String> {
+    let card = cards::by_id(card_id)
         .ok_or("The card is not there anymore. Put it back in and choose it again.")?;
     // The one confirmed, not another card given the same name by the system
-    // since: a card swapped in the same reader gets the same disk
-    if card.size_bytes != size {
-        return Err("The card in that reader changed. Choose it again.".into());
+    // since: a card swapped in the same reader gets the same disk, and may
+    // have the same size
+    if card.size_bytes != size || card.key != key {
+        return Err(cards::CHANGED.into());
     }
     // Only the ZYPEROS part of a card, which no update, erase or Add is for
     if card.flash_drive {
         return Err(cards::flash_drive_refused());
     }
+    if card.fixed {
+        return Err(cards::FIXED_REFUSED.into());
+    }
     if card.locked {
         return Err("This card is locked: slide the lock switch on its side up, reinsert the card, and try again.".into());
+    }
+    // (a list the system did not give whole says nothing of a second card,
+    // and the write itself is refused without one: cards::writable)
+    if let Ok(cards) = cards::look() {
+        cards::alone(&cards, &card)?;
     }
     Ok(card)
 }
@@ -2774,12 +2821,15 @@ const NOT_MOUNTED: &str = "The card's ZYPEROS volume is not mounted.";
 /// The installer's own ._ files on card `card_id`'s volume deleted
 /// (cardclean.rs, a workaround): none where the app has no tag, or the card
 /// has no volume mounted (a write that wrote only the system partition, or
-/// a card taken out), which the log says
+/// a card taken out), which the log says. The card written has other ids
+/// than the one chosen (its key): it is the one still there under that name
+/// and of that size, and only files with this app's own tag go
 fn sweep_card(card_id: &str, size: u64) {
     if cardclean::own_tag().is_none() {
         return;
     }
-    match find(card_id, size).and_then(|c| games_volume(&c)) {
+    let there = cards::by_id(card_id).filter(|c| c.size_bytes == size).ok_or_else(|| "The card is not there anymore.".to_string());
+    match there.and_then(|c| games_volume(&c)) {
         Ok(v) => cardclean::sweep_own(&v),
         Err(e) => log_line!("._ files: not looked for: {e}"),
     }
@@ -2842,6 +2892,7 @@ fn portmaster_file(
 fn write(
     card_id: &str,
     card_size: u64,
+    card_key: &str,
     device: cards::Device,
     action: install::Action,
     local: Option<PathBuf>,
@@ -2855,11 +2906,11 @@ fn write(
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = find(card_id, card_size)?;
+    let card = find(card_id, card_size, card_key)?;
     // A carried handheld's card is its image's handheld's system, or names
     // it (cards.rs's named_on_boot): a Brick card can be made a Brick Pro's,
     // and a card that names the Brick Pro is never updated as a Brick's
-    if action == install::Action::Update && card.device != Some(device) && card.device != Some(device.image()) {
+    if action.updates() && card.device != Some(device) && card.device != Some(device.image()) {
         if let Some(d) = card.device.filter(|d| d.image() == device.image()) {
             return Err(format!("This card is for {}: go back to Handheld to choose it. Nothing was written.", d.spec().the));
         }
@@ -2868,7 +2919,7 @@ fn write(
     let p8 = zip.as_deref().map(pico8::load).transpose()?;
     // A started card being updated keeps its games partition: PICO-8 goes
     // there. Everything else is a card whose first start is still to come
-    let into_volume = p8.is_some() && action == install::Action::Update && card.started;
+    let into_volume = p8.is_some() && action.updates() && card.started;
     if into_volume {
         games_volume(&card)?;
     }
@@ -2878,7 +2929,7 @@ fn write(
         if !device.spec().ports {
             return Err(format!("{} runs no ports, so PortMaster is not offered for it.", device_name(device)));
         }
-        if action != install::Action::Update || !card.started {
+        if !action.updates() || !card.started {
             return Err(PM_NOT_STARTED.into());
         }
         games_volume(&card)?;
@@ -2888,7 +2939,7 @@ fn write(
     let result = closed_files(device, &path, cache, progress, cancel).and_then(|closed| {
         // Found again after the download, which can take minutes: still
         // there, still the same card
-        let card = find(card_id, card_size)?;
+        let card = find(card_id, card_size, card_key)?;
         let cancelled = || cancel.load(Ordering::Relaxed);
         let rides = match &p8 {
             Some(p) if into_volume => {
@@ -2899,11 +2950,12 @@ fn write(
             None => None,
         };
         if let Some(file) = &pm_file {
-            portmaster::copy_to(&games_volume(&card)?, file, progress, &cancelled)?;
+            // After PICO-8's copy: still the same card
+            portmaster::copy_to(&games_volume(&find(card_id, card_size, card_key)?)?, file, progress, &cancelled)?;
         }
         // A handheld another's image carries is named in its card's file
         let handheld = device.carried().then(|| device.id());
-        install::run(card_id, action, &path, card_size, &closed, rides, board, handheld, home_off, verify, progress, cancel)
+        install::run(card_id, action, &path, card_size, card_key, &closed, rides, board, handheld, home_off, verify, progress, cancel)
     });
     // A download goes once written; a write that failed gives it back to
     // the prefetch, so trying again doesn't download it again
@@ -3419,6 +3471,7 @@ fn compress_ahead_av(app: AppHandle, av: Vec<audio::Pick>) -> Result<(), String>
 fn add_games(
     card_id: &str,
     size: u64,
+    key: &str,
     jobs: &[games::Job],
     bios: &[bios::Pick],
     card_art: &[CardArt],
@@ -3444,8 +3497,8 @@ fn add_games(
     }
     let card = cards::by_id(&card_id)
         .ok_or("The card is not there anymore. Put it back in and choose it again.")?;
-    if card.size_bytes != size {
-        return Err("The card in that reader changed. Choose it again.".into());
+    if card.size_bytes != size || card.key != key {
+        return Err(cards::CHANGED.into());
     }
     if card.locked {
         return Err("This card is locked: slide the lock switch on its side up, reinsert the card, and try again.".into());
@@ -4363,16 +4416,21 @@ fn send_games(
 fn update_over_drive(
     card_id: &str,
     size: u64,
+    key: &str,
     device: cards::Device,
     cache: Option<&Path>,
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = cards::by_id(&card_id)
-        .ok_or("The handheld's Flash Drive is not there anymore. Start Flash Drive on it again, and choose it again.")?;
-    if card.size_bytes != size {
-        return Err("The drive changed. Choose it again.".into());
-    }
+    let there = || -> Result<cards::Card, String> {
+        let card = cards::by_id(card_id)
+            .ok_or("The handheld's Flash Drive is not there anymore. Start Flash Drive on it again, and choose it again.")?;
+        if card.size_bytes != size || card.key != key {
+            return Err("The drive changed. Choose it again.".into());
+        }
+        Ok(card)
+    };
+    let card = there()?;
     if !card.flash_drive {
         return Err("Only a handheld's Flash Drive takes an update this way. Nothing was written.".into());
     }
@@ -4389,12 +4447,26 @@ fn update_over_drive(
     let release = release::for_handheld(&handheld.device, handheld.test)?;
     let sums = release::sums(&release)?;
     let cancelled = || cancel.load(Ordering::Relaxed);
+    // Each file goes to a path, which another drive can have once this one is
+    // out: looked at again after the network, and before every file
+    let same = || match there()?.volume {
+        Some(v) if v == root => drive::volume(Path::new(&root)),
+        _ => Err("The drive changed. Choose it again.".to_string()),
+    };
+    same()?;
     drive::stage(
         Path::new(&root),
         &handheld,
         &release,
         &sums,
-        &mut |asset, dir, progress| release::download_against(&release, &sums, asset, dir, progress, &cancelled),
+        &mut |asset, dir, progress| {
+            same()?;
+            // Made once, by stage: gone, it is another drive's to have
+            if !dir.is_dir() {
+                return Err("The drive changed. Choose it again.".into());
+            }
+            release::download_against(&release, &sums, asset, dir, progress, &cancelled)
+        },
         &closed::http_get,
         cache,
         &portmaster::free_bytes,
@@ -4414,7 +4486,8 @@ enum Job {
 }
 
 /// Starts a job; progress and the end arrive as "progress" and "finished"
-/// events. `action` is update, fresh, games (Add games and files: games, BIOS
+/// events. `action` is update, fresh, dark (Fix a dark screen: an update
+/// of an R36S's card that writes both start lines), games (Add games and files: games, BIOS
 /// files, PICO-8 and PortMaster's file, no system) or drive (Update over
 /// Flash Drive); `size` is the card's size as the player confirmed it;
 /// `image` a local card image, or none to download the latest release;
@@ -4426,7 +4499,7 @@ enum Job {
 /// home (home.rs), and nothing for every system on.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-fn start(app: AppHandle, running: State<Running>, card: String, size: u64, device: String, action: String,
+fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: String, device: String, action: String,
          image: Option<String>, pico8: Option<String>, portmaster: Option<bool>, board: Option<String>,
          systems_off: Option<Vec<String>>, games: Option<Vec<games::Pick>>, keep: Option<String>,
          bios: Option<Vec<bios::Pick>>, scan: Option<u64>, media: Option<esmedia::Bring>, check: Option<bool>,
@@ -4445,7 +4518,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         (_, Some(a)) => Job::Write(a),
         _ => return Err("Unknown action".into()),
     };
-    if r36s_board.as_deref().is_some_and(|b| b == cards::KEEP || b == cards::KEEP_MOTOR) && job != Job::Write(install::Action::Update) {
+    if r36s_board.as_deref().is_some_and(|b| b == cards::KEEP || b == cards::KEEP_MOTOR) && !matches!(job, Job::Write(a) if a.updates()) {
         return Err("Only an update keeps the card's board".into());
     }
     let local = image.filter(|p| !p.is_empty()).map(PathBuf::from);
@@ -4575,7 +4648,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         // (build 19 stayed on "Adding your files" when it ended without a
         // word). The panic itself is in the log, with where (applog.rs)
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match job {
-                Job::Drive => update_over_drive(&card, size, device, cache.as_deref(), &mut progress, &cancel),
+                Job::Drive => update_over_drive(&card, size, &key, device, cache.as_deref(), &mut progress, &cancel),
                 Job::Games => {
                     let keep = keep.as_deref().filter(|k| !k.is_empty()).map(Path::new);
                     let step = |s: GamesStep| {
@@ -4593,7 +4666,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
                         Ok((p8, pm))
                     })();
                     extras.and_then(|(p8, pm)| {
-                    add_games(&card, size, &jobs, &bios, &card_art, &av, keep, cache.as_deref(), &plan, check.unwrap_or(false), resume.unwrap_or(false), &mut progress, &step, &cancel).and_then(|sent| {
+                    add_games(&card, size, &key, &jobs, &bios, &card_art, &av, keep, cache.as_deref(), &plan, check.unwrap_or(false), resume.unwrap_or(false), &mut progress, &step, &cancel).and_then(|sent| {
                         let _ = app.emit("games-copied", &sent);
                         // Stopped, or the card gone: not finished, nothing to eject
                         if sent.stopped {
@@ -4610,7 +4683,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
                         if p8.is_none() && pm.is_none() && migration.is_none() {
                             return Ok(());
                         }
-                        let volume = games_volume(&find(&card, size)?)?;
+                        let volume = games_volume(&find(&card, size, &key)?)?;
                         let cancelled = || cancel.load(Ordering::Relaxed);
                         // the old card's saves, art, music and the rest, after its games (migcopy.rs)
                         if let Some(m) = &migration {
@@ -4637,9 +4710,9 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
                     // PortMaster's file downloaded first, so a failed download
                     // writes nothing; it is copied with the games, after
                     // (Job::Games takes the one kept)
-                    let pm_first = matches!(action, install::Action::Fresh | install::Action::Update) && portmaster;
+                    let pm_first = matches!(action, install::Action::Fresh | install::Action::Update | install::Action::Dark) && portmaster;
                     let first = if pm_first { portmaster_file(cache.as_deref(), &mut progress, &cancel).map(|_| ()) } else { Ok(()) };
-                    first.and_then(|()| write(&card, size, device, action, local, zip, portmaster && !pm_first, r36s_board.as_deref(), &home_off,
+                    first.and_then(|()| write(&card, size, &key, device, action, local, zip, portmaster && !pm_first, r36s_board.as_deref(), &home_off,
                                               verify, cache.as_deref(), app.try_state::<prefetch::Prefetch>().as_deref(), &mut progress, &cancel))
                 }
             }))
@@ -4927,6 +5000,7 @@ fn pause_point(cancel: &AtomicBool) {
     while *paused && !cancel.load(Ordering::Relaxed) {
         paused = RESUME.wait(paused).unwrap();
     }
+    install::stop_helper();
 }
 
 fn main() {
@@ -4934,9 +5008,9 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("--write") {
         std::process::exit(install::helper(&args[2..]));
     }
-    // The cards the window would offer, as JSON, and nothing else: reads
-    // only. For checking on a new system (and in CI) that no fixed or system
-    // disk is ever listed.
+    // The disks the window would show, as JSON, and nothing else: reads only.
+    // For checking on a new system (and in CI) that no fixed or system disk
+    // is ever offered; on Linux one that looks fixed may be there as "fixed".
     if args.get(1).map(String::as_str) == Some("--list") {
         println!("{}", serde_json::to_string_pretty(&cards::look()).unwrap_or_default());
         return;
@@ -5000,7 +5074,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![test_build, import_detect_in, import_card_parts, import_card_games, import_card_av, import_plan, import_backup, import_backup_pick, import_backup_stop, import_art_shares, media_shares, import_backup_delete, import_backup_parent, import_pick_folder, card_add_save, card_add_state, card_restore_save, card_state_picture, picked_picture, pick_save_file, pick_state_files, list_cards, latest_zyperos, installer_update, download_update,
                                                  restart_to_update, open_installer_releases, open_card_settings, show_log, save_logs, log_page, music_there, check_image, pick_image, pick_bios, find_bios, add_bios, card_bios_delete, bios_info, card_usage, index_card, session::session_load, session::session_save, session::session_clear, games_room, hive_shelves, measure_game, pm_prefetch, pm_prefetch_stop, session::made_kept, session::made_clear, pause_compressing, compress_ahead, track_open, track_read, track_close, cover_bytes, handheld_screen, compress_ahead_av, pick_av, scan_audio, card_audio, card_audio_delete, audio_bytes, video_encoder, open_games, eject_card, card_av_files, card_apply_changes, card_make_m3u, 
-                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels, start,
+                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels, read_stock_card, pick_stock_tree, start,
                                                  cancel, prefetch, prefetch_stop, handheld_release, pick_games, scan_games, card_games, art_fetch, art_kept, art_forget, pick_art_file, card_art_put, card_art_remove, pick_video_file, card_video_put, card_video_remove, card_game_info, card_media, card_badge, game_sha1, game_tracks, game_check, show_game, scan_media, scan_details, card_delete, card_rename, card_title, card_set, card_details, backup_folder, pick_backup_folder, card_backup, card_backup_stop, show_backup, game_parts, game_save_music, card_compress_offer, card_compress, card_compress_stop, pick_replace_file, card_replace_preview, card_replace, card_replace_stop, pick_missing_file, card_add_missing, scummvm_info, card_scummvm, card_scummvm_save, stop_scan,
             tags::tags_read, tags::tags_write, soundfix::card_sound_check, soundfix::card_sound_fix,
             games_check, games::color_games,
@@ -5093,7 +5167,7 @@ mod tests {
         };
         let cancel = AtomicBool::new(false);
         let work = PathBuf::from(var("SEND_WORK"));
-        let sent = super::add_games(&card.id, card.size_bytes, &jobs, &[], &[], &[], Some(&work), None, &plan, check, false, &mut progress, &step, &cancel).unwrap();
+        let sent = super::add_games(&card.id, card.size_bytes, &card.key, &jobs, &[], &[], &[], Some(&work), None, &plan, check, false, &mut progress, &step, &cancel).unwrap();
         at(&format!("done: {} copied, {} made, {} failed {:?}, {} MB on the card, card full {:?}",
                     sent.copied, sent.made, sent.failed.len(), sent.failed, sent.bytes / 1_000_000, sent.card_full));
         println!("first progress: {:?}", first.lock().unwrap());

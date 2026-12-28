@@ -159,7 +159,7 @@ static void pixel2(void)
 	ck(p->model == &td_model_pixel2 && !p->model_borrowed && !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
 	   p->speaker_mono && p->player2 && p->link_wifi && p->link_cable && p->usb_shared_port &&
 	   p->wifi == DEV_WIFI_ADAPTER,
-	   "pixel2: its own model, no Bluetooth, GPU shaders and frames, one speaker, Player 2, the Link Cable on "
+	   "pixel2: its own model, USB Bluetooth, GPU shaders and frames, one speaker, Player 2, the Link Cable on "
 	   "Wi-Fi and the USB cable, a shared port, adapter Wi-Fi");
 	ck(!strcmp(p->short_name, "Pixel 2"), "pixel2: a Pixel 2 to the other handheld (\"Pixel 2 7F2A\")");
 	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_DOTS,
@@ -355,7 +355,7 @@ static void r36s(void)
 	   "r36s: MENU is the round key printed FN");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN), "r36s: no brightness keys of its own");
 	ck(p->model == &td_model_r36s && !p->model_borrowed && !p->bluetooth && !p->rumble && p->speaker_mono &&
-	   p->player2 && p->wifi == DEV_WIFI_ADAPTER, "r36s: its own model, no Bluetooth, no motor, one speaker, "
+	   p->player2 && p->wifi == DEV_WIFI_ADAPTER, "r36s: its own model, USB Bluetooth, no motor, one speaker, "
 	   "Player 2 (the hotspot on an adapter, or a computer on the held port), Wi-Fi only on an adapter");
 	{
 		bool rumble = false, any = false;
@@ -397,6 +397,8 @@ static void r36s(void)
 			memset(&a.screen, 0, sizeof a.screen);
 			memset(&b.screen, 0, sizeof b.screen);
 			a.panel_twin = b.panel_twin = NULL;
+			ck(p->usb_bluetooth && !t->usb_bluetooth, "USB Bluetooth on adapter profiles only");
+			a.usb_bluetooth = b.usb_bluetooth = false;
 			a.wifi = b.wifi = DEV_WIFI_NONE;
 			a.throttle.def_c = b.throttle.def_c = 0;
 			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
@@ -409,7 +411,8 @@ static void r36s(void)
 			   "r36s: its panel_twin's canvas the R36S Plus's, 1056 x 1056, not the R36S's 4:3");
 			canvas_init(NULL);
 		}
-		/* And another's 1024x768 (the R36 Ultra X's), the twin's own twin:
+		/* And another's 1024x768 (the R36 Ultra X's, where its boot.scr does
+		 * not name it yet), the twin's own twin:
 		 * the 720x720 one in all but the screen, on the R36S's canvas */
 		t = t ? t->panel_twin : NULL;
 		ck(t && !t->panel_twin && t->screen.panel_w == 1024 && t->screen.panel_h == 768 && t->screen.turn == 0 &&
@@ -461,12 +464,15 @@ static void rg35xxsp(void)
 	   "rg35xxsp: brightness on MENU+VOL, MENU on press, Home, no taps or battery lights, no stick");
 	ck(p->model == &td_model_rg35xxsp && !p->model_borrowed && p->model->art == TD_ART_RG35XXSP &&
 	   !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
-	   p->speaker_mono && !p->rumble && !p->player2 && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
+	   p->speaker_mono && p->rumble && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
 	   "rg35xxsp: its own drawing (rg35xxsp_model.c), no Bluetooth, GPU shaders and frames, one speaker, "
-	   "no motor until one is felt, no Player 2, a port of its own and built-in Wi-Fi");
-	ck(!p->fn_switch && !p->screen_colors && p->batt_empty_mv == 0,
-	   "rg35xxsp: no mute switch, no Screen Colors (this kernel has no gamma table), and no empty "
-	   "voltage until its cutoff is measured");
+	   "the joypad's motor, a port of its own and built-in Wi-Fi");
+	ck(p->player2 && p->link_wifi && !p->link_cable,
+	   "rg35xxsp: Player 2 and the Link Cable over its own Wi-Fi; not on the USB cable (usbrole never makes "
+	   "its port the host)");
+	ck(!p->fn_switch && p->screen_colors && p->batt_empty_mv == 0,
+	   "rg35xxsp: no mute switch, Screen Colors on its LCD timing controller's gamma table, and no "
+	   "empty voltage until its cutoff is measured");
 	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_NONE,
 	   "rg35xxsp: MENU is the word on a round key");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN) &&
@@ -504,8 +510,8 @@ static void rg35xxsp(void)
 			any = true;
 			if (strstr(d->key, "pak1") || strstr(d->key, "rumble")) rumble++;
 		}
-		ck(any && rumble == 0,
-		   "rg35xxsp: the Pixel 2's core options, and none of its rumble options while no pad is there");
+		ck(any && rumble == 1,
+		   "rg35xxsp: the Pixel 2's core options, PrBoom's rumble, and the N64's Controller Pak as in 1.1.2");
 	}
 	ck(zones_are(p->thermal_zones, "cpu-thermal", "gpu-thermal"),
 	   "rg35xxsp: its chip's zones, its device tree's cpu-thermal and gpu-thermal");
@@ -808,6 +814,147 @@ static void r46h(void)
 			   "a panel_twin is the R46H's and the R36S's alone so far: a new one gets a row here");
 }
 
+/* The R36H Pro Max: the R36S's board (HL-R45H-V22) in a landscape case with
+ * a 4.2 in screen, an FN key on its top edge and Wi-Fi inside, which the
+ * R36S's image carries (config/handhelds). Its keys and codes are the
+ * R36S's, FN's too, its volume keys two pills; its chip, sound, power,
+ * light, USB and sensors the R36S's. Its GPIO lines are the R36S's but
+ * FN's pin, and its motor's line beside them, which its board's overlay
+ * names (board-r45hv22.dts); no vibration has been felt on one, so no
+ * rumble. */
+static void r36hpromax(void)
+{
+	const device_profile *p = &device_profile_r36hpromax, *r = &device_profile_r36s;
+	bool keys = p->n_buttons == r->n_buttons && p->input.n_keys == r->input.n_keys, lines = p->n_gpio == r->n_gpio + 1;
+	int i, j, fn = 0, motor = 0;
+
+	ck(!strcmp(p->id, "r36hpromax") && !strcmp(p->name, "R36H Pro Max") && !strcmp(p->short_name, "R36H Pro Max"),
+	   "r36hpromax: its id and names");
+	ck(p->screen.panel_w == 1024 && p->screen.panel_h == 768 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3 && !p->panel_twin,
+	   "r36hpromax: board HL-R45H-V22's panel, 1024x768 landscape at 4:3");
+	ck(p->model == &td_model_r36hpromax && !p->model_borrowed, "r36hpromax: its own 3D drawing, a landscape one");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r36hpromax: the R36S's kernel, card folder and boot label: the R36S's image");
+	for (i = 0; keys && i < r->n_buttons; i++) {
+		const dev_button *b = dev_button_of(p, r->buttons[i].id);
+
+		keys = b && !strcmp(b->label, r->buttons[i].label) && b->icon == r->buttons[i].icon;
+	}
+	for (i = 0; keys && i < r->input.n_keys; i++) keys = !memcmp(&p->input.keys[i], &r->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, r->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &r->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, r->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, r->sdl_pad.name),
+	   "r36hpromax: the R36S's keys and codes, FN's too, sticks, chords and pad");
+	ck(dev_button_of(p, IN_MENU)->cap == DEV_CAP_ROUND && dev_button_of(p, IN_VOLUP)->cap == DEV_CAP_PILL &&
+	   dev_button_of(p, IN_VOLDN)->cap == DEV_CAP_PILL, "r36hpromax: FN round, VOL- and VOL+ two pills, not a rocker");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
+	   p->throttle.trip == r->throttle.trip && p->throttle.tree_c == r->throttle.tree_c &&
+	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
+	   p->side_lights == r->side_lights && p->one_light == r->one_light && p->batt_empty_mv == r->batt_empty_mv &&
+	   p->card_slots == r->card_slots && !strcmp(p->slot2_name, r->slot2_name) && !strcmp(p->usb_5v, r->usb_5v),
+	   "r36hpromax: the R36S's chip, sound, power, light, USB, sensors and card slots: the same board");
+	ck(p->wifi == DEV_WIFI_BUILTIN && !p->bluetooth, "r36hpromax: Wi-Fi inside, no Bluetooth");
+	ck(!p->rumble, "r36hpromax: no rumble until a motor is felt on one");
+	for (i = 0; lines && i < p->n_gpio; i++) {
+		const dev_gpio *g = &p->gpio[i];
+
+		if (g->key == IN_MENU) {
+			fn++;
+			lines = g->number == 13 && g->active_low;
+			continue;
+		}
+		if (g->number == 85) {
+			motor++;
+			lines = g->group == DEV_GPIO_POWER && g->key == IN_NONE;
+			continue;
+		}
+		for (j = 0; j < r->n_gpio; j++)
+			if (r->gpio[j].number == g->number && r->gpio[j].key == g->key && !strcmp(r->gpio[j].name, g->name)) break;
+		lines = j < r->n_gpio;
+	}
+	ck(lines && fn == 1 && motor == 1, "r36hpromax: the R36S's GPIO lines, but FN on GPIO0_B5 and the motor's GPIO2_C5");
+}
+
+/* The R36 Ultra X: a clone of the R36S's board (GRC802-MB V1.1-20260305) with
+ * a 4.5 in screen and Wi-Fi inside, which the R36S's image carries
+ * (config/handhelds) and its board's line names (zy_clone=ultrax,
+ * boot-prelude.cmd). Its keys and codes are the R36S's, FN's too, but three
+ * of them pills; its chip, sound, power, light, USB and sensors the R36S's.
+ * It has one card slot, the R36S's TF2's lines being its Wi-Fi chip's, and
+ * GPIO lines of its own: the clone tree's, with its overlay's. Until its
+ * boot.scr names it, its card wears the R36S's third board, whose screen is
+ * this one's. */
+static void r36ultrax(void)
+{
+	const device_profile *p = &device_profile_r36ultrax, *r = &device_profile_r36s;
+	const device_profile *t = r->panel_twin ? r->panel_twin->panel_twin : NULL;
+	bool keys = p->n_buttons == r->n_buttons && p->input.n_keys == r->input.n_keys;
+	static const struct { in_button key; int line; } OWN[] = {
+		/* Its overlay's: gpio3 PD2, PA0 and PA6 */
+		{ IN_MENU, 122 }, { IN_R2, 96 }, { IN_L2, 102 },
+	};
+	int i, j, on = 0;
+
+	ck(!strcmp(p->id, "r36ultrax") && !strcmp(p->name, "R36 Ultra X") && !strcmp(p->short_name, "R36 Ultra X"),
+	   "r36ultrax: its id and names");
+	ck(p->screen.panel_w == 1024 && p->screen.panel_h == 768 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3 && p->screen.still && !p->panel_twin,
+	   "r36ultrax: its panel, 1024x768 landscape at 4:3");
+	ck(t && !memcmp(&t->screen, &p->screen, sizeof p->screen) && t->wifi == p->wifi &&
+	   t->throttle.def_c == p->throttle.def_c,
+	   "r36ultrax: the R36S's third board, worn with a boot.scr from before it, has its screen, Wi-Fi and Slow Down At");
+	ck(p->model == &td_model_r36ultrax && !p->model_borrowed, "r36ultrax: its own 3D drawing, an upright one");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r36ultrax: the R36S's kernel, card folder and boot label: the R36S's image");
+	for (i = 0; keys && i < r->n_buttons; i++) {
+		const dev_button *b = dev_button_of(p, r->buttons[i].id);
+
+		keys = b && !strcmp(b->label, r->buttons[i].label) && b->icon == r->buttons[i].icon;
+	}
+	for (i = 0; keys && i < r->input.n_keys; i++) keys = !memcmp(&p->input.keys[i], &r->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, r->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &r->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, r->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, r->sdl_pad.name),
+	   "r36ultrax: the R36S's keys and codes, FN's too, sticks, chords and pad");
+	ck(dev_button_of(p, IN_MENU)->cap == DEV_CAP_PILL && dev_button_of(p, IN_SELECT)->cap == DEV_CAP_PILL &&
+	   dev_button_of(p, IN_START)->cap == DEV_CAP_PILL && dev_button_of(p, IN_VOLUP)->cap == DEV_CAP_ROCKER,
+	   "r36ultrax: SELECT, START and FN pills, the volume one part with two ends");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
+	   p->throttle.trip == r->throttle.trip && p->throttle.tree_c == r->throttle.tree_c &&
+	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
+	   p->side_lights == r->side_lights && p->one_light == r->one_light && p->batt_empty_mv == r->batt_empty_mv &&
+	   !strcmp(p->usb_5v, r->usb_5v),
+	   "r36ultrax: the R36S's chip, sound, power, light, USB and sensors");
+	ck(p->wifi == DEV_WIFI_BUILTIN, "r36ultrax: Wi-Fi inside (its RK915), not an adapter");
+	ck(!p->rumble, "r36ultrax: no rumble: its motor's line is not driven");
+	ck(p->card_slots == 1 && !p->slot2_name, "r36ultrax: one card slot, where the R36S has two");
+	for (i = 0; i < p->n_gpio; i++) {
+		if (p->gpio[i].group == DEV_GPIO_KEYS) on++;
+		for (j = 0; j < (int)(sizeof OWN / sizeof OWN[0]); j++)
+			if (p->gpio[i].key == OWN[j].key)
+				ck(p->gpio[i].number == OWN[j].line, "r36ultrax: FN, R2 and L2 on its overlay's lines");
+	}
+	/* 20 buttons, but the volume's two on the ADC and POWER, the RK817's */
+	ck(on == p->n_buttons - 3, "r36ultrax: every key on a line but the volume's two and POWER");
+}
+
 /* Every handheld's drawing has a MENU key where its buttons have one, and
  * none where they have none (the R36H: no FN on its case), so nothing
  * draws a key the hand cannot find, or leaves one out */
@@ -937,7 +1084,7 @@ static void g350(void)
 	   !p->usb_port.host_default && p->usb_port.host_demand && !p->usb_port.udc_peer &&
 	   p->wifi == DEV_WIFI_ADAPTER,
 	   "g350: its own model, PWM0 rumble, stick gains, mono speaker, external charger IC (no charge limit), "
-	   "no Bluetooth, cold-device / demand-host USB-C port with USB Wi-Fi adapter, Player 2 and Link Cable");
+	   "USB Bluetooth, cold-device / demand-host USB-C port with USB Wi-Fi adapter, Player 2 and Link Cable");
 	{
 		bool rumble = false, any = false;
 		int i;
@@ -989,6 +1136,7 @@ static void answers(void)
 		ck(plat_profile_select(at->id), "a profile to answer from");
 		p = plat_profile();
 		snprintf(what, sizeof what, "%s: the platform answers from its profile", at->id);
+		ck(p->usb_bluetooth == (p->wifi == DEV_WIFI_ADAPTER), "USB Bluetooth follows adapter-capable profiles");
 		ck(plat_has_bluetooth() == p->bluetooth && plat_gpu_shaders() == p->gpu_shaders &&
 		   plat_gpu_frames() == p->gpu_frames &&
 		   plat_speaker_mono() == p->speaker_mono && plat_boost_vol_cells() == p->boost_vol_cells &&
@@ -1377,6 +1525,8 @@ static void throttle_trips(void)
 		ck(thermal_trip_set(px, 1, 90000, root, &w) == -1 && w == 1, "a zone that refuses it: -1, the other written");
 		ck(trip_read(root, 0, 1) == 90000 && trip_read(root, 1, 1) == 85000, "the other zone takes it all the same");
 		chmod(path, 0644);
+	} else {
+		printf("  skipped: a zone that refuses the write, a file's mode does not stop root\n");
 	}
 
 	while (nmade > 0) remove(made[--nmade]);
@@ -1522,11 +1672,14 @@ static void builds(void)
 	ck(!strcmp(br->table, "gpt") && br->part_boot == 1 && br->part_root_a == 2 && br->part_root_b == 4 &&
 	   br->part_games == 5, "brick: GPT, boot 1, roots 2 and 4 (the Pixel 2's numbers), state 3, games 5");
 	ck(px->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
-	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library");
+	                   DEV_HELPER_PORTS | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA | DEV_HELPER_P8FX | DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV | DEV_HELPER_APPS |
+	                   DEV_HELPER_STORE),
+	   "pixel2: portkeys, zyhome, System Update, Bluetooth player and sound, Player 2, ports, your PICO-8's shader library, zycap, "
+	   "Share Screen's senders, apps, the store");
 	ck(br->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
-	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader library");
+	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_APPS | DEV_HELPER_STORE),
+	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader "
+	   "library, and the tools for apps and the store, which its kernel is asked about at each start");
 	/* Home is MENU+START where zyhome runs, and only there: the profile's
 	 * chord and the build's helper say the same on every handheld */
 	{
@@ -1538,6 +1691,12 @@ static void builds(void)
 			         HANDHELDS[i].p->id);
 			ck(HANDHELDS[i].b &&
 			   HANDHELDS[i].p->chords.home_chord == ((HANDHELDS[i].b->helpers & DEV_HELPER_ZYHOME) != 0), what);
+			/* The store's engine installs apps, so it is in the images
+			 * that start them and in no other */
+			snprintf(what, sizeof what, "%s: the store's engine where its image starts apps, and only there",
+			         HANDHELDS[i].p->id);
+			ck(HANDHELDS[i].b && ((HANDHELDS[i].b->helpers & DEV_HELPER_STORE) != 0) ==
+			                     ((HANDHELDS[i].b->helpers & DEV_HELPER_APPS) != 0), what);
 		}
 	}
 	ck(!strcmp(px->backend, "pixel2") && !strcmp(br->backend, "brick"), "pixel2 and brick: each its own platform layer");
@@ -1553,8 +1712,10 @@ static void builds(void)
 	ck(!strcmp(sp->table, "gpt") && sp->part_boot == 1 && sp->part_root_a == 2 && sp->part_root_b == 4 &&
 	   sp->part_games == 5, "smartpro: the Brick's card layout");
 	ck(sp->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER |
-	                   DEV_HELPER_BTALSA | DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "smartpro: the Brick's helpers (ports, PICO-8's library, Home, portkeys, Player 2's p2d), and sppad");
+	                   DEV_HELPER_BTALSA | DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX |
+	                   DEV_HELPER_APPS | DEV_HELPER_STORE),
+	   "smartpro: the Brick's helpers (ports, PICO-8's library, Home, portkeys, Player 2's p2d, the tools for "
+	   "apps and the store), and sppad");
 
 	/* A device's build is its profile's, and its card folder is its id:
 	 * mk/cross.mk names the build's .userdata folder by it
@@ -1615,7 +1776,7 @@ static void builds(void)
 		   r->part_root_b == px->part_root_b && r->part_games == px->part_games, "r36s: the Pixel 2's card");
 		ck(r->helpers == px->helpers,
 		   "r36s: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
-		   "shader library");
+		   "shader library, Share Screen's senders");
 	}
 	{
 		const dev_build *g = &device_build_g350;
@@ -1628,7 +1789,7 @@ static void builds(void)
 		   g->part_root_b == px->part_root_b && g->part_games == px->part_games, "g350: the Pixel 2's card");
 		ck(g->helpers == px->helpers,
 		   "g350: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
-		   "shader library");
+		   "shader library, Share Screen's senders");
 	}
 	/* The Shader list's pictures each payload carries: the panel's
 	 * landscape size, which the launcher reads them by (the Pixel 2 and
@@ -1922,7 +2083,7 @@ static void size_ceiling(void)
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
 	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
-	{ "r46h", r46h },
+	{ "r46h", r46h }, { "r36hpromax", r36hpromax }, { "r36ultrax", r36ultrax },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

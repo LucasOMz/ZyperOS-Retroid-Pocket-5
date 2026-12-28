@@ -20,9 +20,10 @@
  *   "Speaker Switch" (rg35xxsp_levels.h), set once at the start;
  * - its backlight is the device tree's pwm-backlight, 0..2499 (the twelve
  *   rungs in rg35xxsp_levels.h), not the Pixel 2's 0..255;
- * - its kernel has no gamma table (mainline sun4i-drm has no DRM
- *   GAMMA_LUT and does not build the sunxi node, /dev/disp), so it has
- *   no Screen Colors or Night Mode rows;
+ * - its gamma table is the LCD timing controller's, the CRTC's GAMMA_LUT by
+ *   kernel patch 0164: Screen Colors and Night Mode, with no Saturation (no
+ *   knob for it in this kernel) and no dimming under a floor (the backlight
+ *   goes as low as its rungs need). A table loads at the vblank: no blink;
  * - its charger and gauge are the AXP717's (axp20x-usb and axp20x-battery),
  *   not the RK817's;
  * - its radio is on the board: the RTL8821CS, so wlan0 gone is Wi-Fi off,
@@ -40,6 +41,7 @@
  * reference now that #624 is on main: the key table here is the unit's device
  * tree's, not pressed under ZyperOS yet. docs/devices/rg35xxsp.md, "For a tester
  * with an RG35XX SP", says how. */
+#include "portpad.h"
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"
 /* The board's cable facts and this device's plat_cable_link, in their own
@@ -64,11 +66,13 @@ static bool link_on;
 #include "device.h"
 #include "displayback.h"
 #include "fileio.h"
+#include "heldframe.h"
 #include "hwput.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
 #include "nightkeep.h"
 #include "levels.h"
 #include "panelgamma.h"
+#include "phoneclient.h"
 #include "phonelink.h"
 #include "platform.h"
 #include "portmenu.h"
@@ -85,6 +89,7 @@ static bool link_on;
 #include <poll.h>
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "../safemove.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -203,7 +208,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -236,6 +241,9 @@ static int           drm_fd = -1;      /* SDL's, for passing the display to Diat
 static displayback_panel px_panel;
 static bool          display_lost;
 static Uint32        display_lost_at;
+/* How long a frame that is held back asks for the display: a frame's time,
+ * which the flip it does not have would have taken */
+#define HELD_FRAME_MS 16
 
 SDL_Renderer *plat_renderer(void) { return ren; }
 
@@ -280,6 +288,9 @@ extern bool g_port_menu;
 
 /* While this process holds the display (below, after the levels) */
 static bool display_held;
+/* The player's Screen Colors and Night Mode on the display's gamma table,
+ * while this process holds the display */
+static void display_gamma(const char *when);
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -295,6 +306,7 @@ static void take_from_splash(void)
 	fprintf(stderr, "video: took the display from the splash in %u ms\n",
 	        (unsigned)(SDL_GetTicks() - t0));
 	display_held = true;
+	display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log. */
 	{
@@ -322,10 +334,11 @@ static bool take_back(unsigned max_ms, int *err)
 	int waited = displayback_master(drm_fd, max_ms, err), lit;
 
 	if (waited < 0) return false;
-	if (waited > 0)
+	if (waited > 0 && max_ms > HELD_FRAME_MS)       /* a held frame says its own */
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	display_held = true;
+	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
 	if (lit > 0)
@@ -449,6 +462,7 @@ static void show_screen(void)
 		draw_picture(&dest, true);
 	}
 	SDL_RenderPresent(ren);
+	plat_frame_shown();
 	SDL_SetRenderTarget(ren, screen_tex);
 }
 
@@ -467,9 +481,10 @@ static void show_screen(void)
  * had put the logo back up at power-off.
  *
  * With the display not ours after a game (device_display_take gave up on its
- * bound), master is asked for once a frame, and the frame is held back until
- * it comes: SDL's flip would only be refused (EACCES), once a frame, in the
- * log. The frame stays in screen_tex and goes up the moment master does. */
+ * bound), master is asked for at each frame, for a frame's time, and the
+ * frame is held back until it comes: SDL's flip would only be refused
+ * (EACCES), once a frame, in the log. The frame is drawn in screen_tex all the
+ * same (heldframe.h), and goes up the moment master comes. */
 void plat_present(void)
 {
 	Uint8 r, g, b, a;
@@ -489,7 +504,8 @@ void plat_present(void)
 	} else if (display_lost) {
 		int err = 0;
 
-		if (take_back(0, &err)) {
+		heldframe_send(ren);    /* no present sends this frame's drawing on */
+		if (take_back(HELD_FRAME_MS, &err)) {
 			display_lost = false;
 			fprintf(stderr, "video: took the display back at a frame, %u ms after the game\n",
 			        (unsigned)(SDL_GetTicks() - display_lost_at));
@@ -500,6 +516,10 @@ void plat_present(void)
 	}
 	SDL_SetRenderDrawColor(ren, r, g, b, a);
 }
+
+/* SDL's turned swap queues a flip and does not wait for it, so its landing is
+ * asked of the display's own file */
+bool device_frame_landed(int ms) { return displayback_landed(drm_fd, ms); }
 
 void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_tex); }
 
@@ -710,8 +730,10 @@ bool plat_video_init(void)
 	/* Again after a game in its own process (src/launch_screen.c's fallback,
 	 * when the resident refused the game or died in it): no splash holds the
 	 * display now, so it is this process's at once. */
-	if (video_shown && drm_fd >= 0 && ioctl(drm_fd, PX_DRM_IOCTL_SET_MASTER, 0) == 0)
+	if (video_shown && drm_fd >= 0 && ioctl(drm_fd, PX_DRM_IOCTL_SET_MASTER, 0) == 0) {
 		display_held = true;
+		display_gamma("taking the display back after a game in its own process");
+	}
 
 	if (SDL_GetRendererInfo(ren, &ri) == 0)
 		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, panel %dx%d\n",
@@ -829,6 +851,13 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		 * there while the in-game menu over a port runs: the joypad is
+		 * the menu's then */
+		if (portpad_is_copy(fd)) {
+			close(fd);
+			continue;
+		}
 		memset(keys, 0, sizeof keys);
 		memset(sw, 0, sizeof sw);
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
@@ -1291,6 +1320,20 @@ static void usb_volume_create(void)
  * Standard until plat_settings_init reads the saved ones */
 static panelgamma_color screen_color;
 
+/* The backlight makes all of the light here, so the table is the one from its
+ * floor up at every brightness: the colors alone, none in Standard */
+static void display_gamma(const char *when)
+{
+	int n;
+
+	if (drm_fd < 0 || !display_held) return;
+	n = panelgamma_apply_color(drm_fd, PANELGAMMA_FLOOR, &screen_color);
+	if (n > 0)
+		fprintf(stderr, "video: the display's gamma table set, %s\n", when);
+	else if (n < 0)
+		fprintf(stderr, "video: could not set the display's gamma table, %s\n", when);
+}
+
 /* The kept colors (night 0) and Night Mode as kept, with its nights about
  * now (src/nightmode.h): what the file says. Night Warmth's list shows its
  * cursor's warmth meanwhile (night_preview), which nothing else sees. */
@@ -1369,6 +1412,7 @@ static void screen_colors_load(void)
 	screen_color = screen_want;
 	screen_held = false;
 	screen_loaded_at = SDL_GetTicks();
+	display_gamma("Screen Colors");
 }
 
 void plat_screen_colors_tick(bool now)
@@ -1536,7 +1580,7 @@ void plat_settings_init(void)
 	if (cur_vol >= 0) apply_volume(cur_vol);
 	apply_brightness(cur_bright);
 	/* Lit, whatever the launcher before this one left: it turns the light off
-	 * for MP4's lock and for the shelf on the charger (src/chargedark.h),
+	 * for MP4's lock and for the home left alone (src/putdown.h),
 	 * and one killed in either kept the panel dark until the next boot. */
 	plat_backlight(true, "start");
 }
@@ -1572,7 +1616,7 @@ static void show_black(void)
 /* Off and back on at the same level: bl_power, the backlight's own switch,
  * and the brightness at 0 with it, the level kept to come back to
  * (src/device/pixel2_backlight.h, which says why both). MP4's pocket lock,
- * the shelf's dark screen on the charger (src/chargedark.h), and the rest.
+ * the home's dark screen (src/putdown.h), and the rest.
  *
  * Each change is said in the log, at CLOCK_MONOTONIC ms and with who asked,
  * with what the backlight says back, or why the write failed. Two testers'
@@ -1710,12 +1754,18 @@ void plat_usb_developer(bool on)
  * (LINK_GADGET): bound and let go by its owner alone, never by a write here
  * or by S40usbgadget, which tells usbrole Developer Mode at boot instead */
 #define GADGET_UDC "/sys/kernel/config/usb_gadget/px2/UDC"
-/* The computer's address on the link, the one udhcpd gives (udhcpd.conf) */
-#define CABLE_PEER "10.42.0.2"
+/* The computer's address on the link, the one udhcpd gives (cableid.h) */
+#define CABLE_PEER (plat_cable_id()->peer)
+/* The cable's udhcpd is the one started on this file (S40usbgadget's, or
+ * cable_netdev_up's), which tools/cableid writes at boot; the hotspot's runs
+ * on its own (src/hotspot.c) */
+#define CABLE_DHCPD_CONF CABLEID_UDHCPD_CONF
 
 static bool dhcpd_running(void);
+static pid_t cable_dhcpd_pid(void);
 
-/* usb0 up, with 10.42.0.1/30 and udhcpd, as S40usbgadget does at boot. The
+/* usb0 up, with its own address's /30 and udhcpd, as S40usbgadget does at
+ * boot. The
  * kernel registers NCM's usb0 only when the gadget is first bound, so on a
  * release image, which binds nothing at boot, S40usbgadget's
  * "ip link set usb0 up", address and udhcpd all failed: no usb0 yet. Bound
@@ -1757,7 +1807,7 @@ static void cable_netdev_up(void)
 	int fd;
 	ssize_t got;
 
-	/* The Link Cable's joiner: the other one is 10.42.0.1 (plat_cable_join) */
+	/* The Link Cable's joiner: its own address left off (plat_cable_join) */
 	if (cable_joining()) {
 		fprintf(stderr, "usb: usb0's address left off: the Link Cable joins over the cable\n");
 		return;
@@ -1781,15 +1831,15 @@ static void cable_netdev_up(void)
 		has = ioctl(fd, SIOCGIFADDR, &ifr) == 0;
 		close(fd);
 		if (!has) {
-			char *argv[] = { "/sbin/ip", "addr", "add", "10.42.0.1/30", "brd", "+",
-			                 "dev", "usb0", NULL };
+			char cidr[32];
+			char *argv[] = { "/sbin/ip", "addr", "add", cidr, "brd", "+", "dev", "usb0", NULL };
 
-			fprintf(stderr, "usb: usb0 had no address, 10.42.0.1/30 (%d)\n",
-			        spawn_capture(argv, NULL, 0, 3));
+			snprintf(cidr, sizeof cidr, "%s/" CABLEID_PREFIX, CABLE_ADDR);
+			fprintf(stderr, "usb: usb0 had no address, %s (%d)\n", cidr, spawn_capture(argv, NULL, 0, 3));
 		}
 	}
-	if (!dhcpd_running() && access("/etc/udhcpd.conf", R_OK) == 0) {
-		char *argv[] = { "/usr/sbin/udhcpd", "/etc/udhcpd.conf", NULL };
+	if (!dhcpd_running() && access(CABLE_DHCPD_CONF, R_OK) == 0) {
+		char *argv[] = { "/usr/sbin/udhcpd", CABLE_DHCPD_CONF, NULL };
 
 		fprintf(stderr, "usb: udhcpd started for the cable (%d)\n", spawn_capture(argv, NULL, 0, 3));
 	}
@@ -1798,9 +1848,10 @@ static void cable_netdev_up(void)
 /* The cable's network, brought up off the main thread: cable_netdev_up's ip
  * and udhcpd (spawn_capture, up to 3 s each) after a new bind and whenever
  * plat_cable_sense finds something missing, and udhcpd started again when it
- * died. A thread that takes each ask once; asks while it works are one more
- * turn, not one each. */
-enum { NET_UP = 1, NET_DHCPD = 2, NET_DROP = 4 };
+ * died; and taken down when the launcher lets the link go (NET_DOWN). A
+ * thread that takes each ask once; asks while it works are one more turn,
+ * not one each, and of up and down the last asked wins. */
+enum { NET_UP = 1, NET_DHCPD = 2, NET_DROP = 4, NET_DOWN = 8 };
 static pthread_mutex_t net_mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  net_cv = PTHREAD_COND_INITIALIZER;
 static unsigned        net_asked;
@@ -1817,11 +1868,26 @@ static bool cable_joining(void)
 	return j;
 }
 
-/* usb0's 10.42.0.1 taken off, for the Link Cable's joiner (plat_cable_join):
- * the gadget's netdev stays registered after any bind since the start, and
- * its address with it, link down or not, so the kernel keeps 10.42.0.1 a
- * local address and the joiner's hello to the other one's 10.42.0.1 would
- * be delivered here */
+/* usb0 is there and up (IFF_UP) */
+static bool usb0_up(void)
+{
+	char buf[32];
+	int fd = open("/sys/class/net/usb0/flags", O_RDONLY | O_CLOEXEC);
+	ssize_t got;
+
+	if (fd < 0) return false;
+	got = read(fd, buf, sizeof buf - 1);
+	close(fd);
+	if (got <= 0) return false;
+	buf[got] = '\0';
+	return strtoul(buf, NULL, 16) & 1;
+}
+
+/* usb0's own address taken off, for the Link Cable's joiner
+ * (plat_cable_join): the gadget's netdev stays registered after any bind
+ * since the start, and its address with it, link down or not, so the kernel
+ * keeps it a local address, and where the two handhelds share one block
+ * (cableid.h) the joiner's hello to the other one would be delivered here */
 static void cable_addr_drop(void)
 {
 	struct ifreq ifr;
@@ -1845,17 +1911,59 @@ static void cable_addr_drop(void)
 		return;
 	}
 	{
-		char *argv[] = { "/sbin/ip", "addr", "del", CABLE_ADDR "/30", "dev", "usb0", NULL };
+		char cidr[32];
+		char *argv[] = { "/sbin/ip", "addr", "del", cidr, "dev", "usb0", NULL };
 
+		snprintf(cidr, sizeof cidr, "%s/" CABLEID_PREFIX, CABLE_ADDR);
 		fprintf(stderr, "usb: usb0's %s off while the Link Cable joins over the cable (%d)\n", CABLE_ADDR,
 		        spawn_capture(argv, NULL, 0, 3));
 	}
 }
 
+/* The cable's network undone, as on the Pixel 2 (pixel2.c): usb0 down, its
+ * address off and the cable's udhcpd stopped, when the link is let go
+ * (plat_usb_link(0): the screen closed, Charge Only, the cable out). usb0
+ * stays registered after its first bind, so without this the next computer's
+ * plug, at which usbrole binds the gadget for its probe, found it up with
+ * udhcpd answering: the handheld reachable with no answer. The next answer's
+ * bring-up (cable_netdev_up) makes all three again. */
+static void cable_netdev_down(void)
+{
+	struct ifreq ifr;
+	char have[INET_ADDRSTRLEN] = "";
+	pid_t pid;
+	int fd;
+
+	if (access("/sys/class/net/usb0", F_OK) != 0) return;
+	if (usb0_up()) {
+		char *argv[] = { "/sbin/ip", "link", "set", "usb0", "down", NULL };
+
+		fprintf(stderr, "usb: usb0 down, the link let go: nothing on the handheld reachable over the cable (%d)\n",
+		        spawn_capture(argv, NULL, 0, 3));
+	}
+	if ((fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0)) >= 0) {
+		memset(&ifr, 0, sizeof ifr);
+		snprintf(ifr.ifr_name, sizeof ifr.ifr_name, "usb0");
+		ifr.ifr_addr.sa_family = AF_INET;
+		if (ioctl(fd, SIOCGIFADDR, &ifr) == 0)
+			inet_ntop(AF_INET, &((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr, have, sizeof have);
+		close(fd);
+	}
+	if (!strcmp(have, CABLE_ADDR)) {
+		char cidr[32];
+		char *argv[] = { "/sbin/ip", "addr", "del", cidr, "dev", "usb0", NULL };
+
+		snprintf(cidr, sizeof cidr, "%s/" CABLEID_PREFIX, CABLE_ADDR);
+		fprintf(stderr, "usb: usb0's %s off with the link (%d)\n", CABLE_ADDR, spawn_capture(argv, NULL, 0, 3));
+	}
+	if ((pid = cable_dhcpd_pid()) > 0 && kill(pid, SIGTERM) == 0)
+		fprintf(stderr, "usb: the cable's udhcpd stopped with the link (%d)\n", (int)pid);
+}
+
 static void dhcpd_again(void)
 {
-	if (!dhcpd_running() && access("/etc/udhcpd.conf", R_OK) == 0) {
-		char *argv[] = { "/usr/sbin/udhcpd", "/etc/udhcpd.conf", NULL };
+	if (!dhcpd_running() && access(CABLE_DHCPD_CONF, R_OK) == 0) {
+		char *argv[] = { "/usr/sbin/udhcpd", CABLE_DHCPD_CONF, NULL };
 
 		fprintf(stderr, "usb: udhcpd was not running, started again (%d)\n",
 		        spawn_capture(argv, NULL, 0, 3));
@@ -1874,6 +1982,7 @@ static void *net_run(void *arg)
 		net_asked = 0;
 		pthread_mutex_unlock(&net_mx);
 		if (what & NET_DROP) cable_addr_drop();
+		if (what & NET_DOWN) cable_netdev_down();
 		if (what & NET_UP) cable_netdev_up();
 		if (what & NET_DHCPD) dhcpd_again();
 		pthread_mutex_lock(&net_mx);
@@ -1890,11 +1999,15 @@ static void net_ask(unsigned what)
 		net_thread = pthread_create(&t, NULL, net_run, NULL) == 0;
 		if (net_thread) pthread_detach(t);
 	}
+	/* up or down, the last asked: the other one not done after it */
+	if (what & NET_DOWN) net_asked &= ~(unsigned)(NET_UP | NET_DHCPD);
+	if (what & (NET_UP | NET_DHCPD)) net_asked &= ~(unsigned)NET_DOWN;
 	net_asked |= what;
 	pthread_cond_signal(&net_cv);
 	pthread_mutex_unlock(&net_mx);
 	if (!net_thread) {                       /* no thread: here, as before */
 		if (what & NET_DROP) cable_addr_drop();
+		if (what & NET_DOWN) cable_netdev_down();
 		if (what & NET_UP) cable_netdev_up();
 		if (what & NET_DHCPD) dhcpd_again();
 	}
@@ -1923,13 +2036,15 @@ static void link_setup(void)
  * Brick's link_on, src/device/brick.c). Asked on and found on (the owner's
  * probe left the gadget bound for the question), with no bind of the
  * launcher's for after_bind to finish: usb0's address and udhcpd come up
- * here, only what is missing. */
+ * here, only what is missing. Let go, they go down again
+ * (cable_netdev_down). */
 bool plat_usb_link(int op)
 {
 	link_setup();
 	if (op < 0) return link_on;
 	link_on = gadget_link(op);
 	if (op == 1 && link_on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	if (op == 0) net_ask(NET_DOWN);
 	return link_on;
 }
 
@@ -1944,23 +2059,24 @@ int plat_usb_configured(void)
  * files: the controller's state, usb0's carrier, which comes on when the
  * computer's network driver selects NCM's data interface (a Windows computer
  * with no driver for it takes the device, "configured", and never does), and
- * the neighbour table. udhcpd gives the computer 10.42.0.2 (/etc/udhcpd.conf;
- * the computer's side of the link has a fixed MAC address, so it is the same
- * one every plug), and a datagram to it makes the kernel ask for it by ARP:
+ * the neighbour table. udhcpd gives the computer CABLE_PEER (cableid.h; the
+ * computer's side of the link has the handheld's one MAC address for it, so
+ * it is the same one every plug), and a datagram to it makes the kernel ask
+ * for it by ARP:
  * a computer that took the address answers, whatever its firewall says. */
 
-/* udhcpd, which S40usbgadget starts at boot, is the computer's only way to
- * an address: one that died leaves every computer on the cable without one
- * until a restart. Looked for by name in /proc. */
-static bool dhcpd_running(void)
+/* The cable's udhcpd: a udhcpd whose last argument is CABLE_DHCPD_CONF (the
+ * hotspot's has its own file). Its process id, 0 for none, -1 when /proc
+ * cannot be read. */
+static pid_t cable_dhcpd_pid(void)
 {
 	DIR *d = opendir("/proc");
 	struct dirent *e;
-	bool found = false;
+	pid_t found = 0;
 
-	if (!d) return true;                 /* cannot tell: leave it */
+	if (!d) return -1;
 	while (!found && (e = readdir(d))) {
-		char path[300], comm[32] = "";
+		char path[300], comm[32] = "", cmd[256];
 		int fd;
 		ssize_t got;
 
@@ -1970,10 +2086,25 @@ static bool dhcpd_running(void)
 		got = read(fd, comm, sizeof comm - 1);
 		close(fd);
 		if (got > 0) comm[got] = '\0';
-		found = !strncmp(comm, "udhcpd\n", 7);
+		if (strncmp(comm, "udhcpd\n", 7)) continue;
+		/* its arguments, each ended by a 0: the last one names the file */
+		snprintf(path, sizeof path, "/proc/%s/cmdline", e->d_name);
+		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) continue;
+		got = read(fd, cmd, sizeof cmd - 1);
+		close(fd);
+		if (got <= 0) continue;
+		cmd[got] = '\0';
+		while (got > 0 && cmd[got - 1] == '\0') got--;
+		while (got > 0 && cmd[got - 1] != '\0') got--;
+		if (!strcmp(cmd + got, CABLE_DHCPD_CONF)) found = (pid_t)atoi(e->d_name);
 	}
 	closedir(d);
 	return found;
+}
+
+static bool dhcpd_running(void)
+{
+	return cable_dhcpd_pid() != 0;       /* -1, cannot tell: leave it */
 }
 
 static bool read_small(const char *path, char *buf, size_t n)
@@ -2016,9 +2147,9 @@ bool plat_cable_sense(link_sense *o)
 		}
 		closedir(d);
 	}
-	/* A gadget bound before this launcher (or by an older one) with usb0
-	 * left down: brought up here too, every 2 s at most */
-	if (o->configured && (!netdev_at || now - netdev_at >= 2000u)) {
+	/* The link asked for (link_on) and found bound with usb0 left down:
+	 * brought up here too, every 2 s at most; never on the probe's bind */
+	if (o->configured && link_on && (!netdev_at || now - netdev_at >= 2000u)) {
 		netdev_at = now ? now : 1;
 		if (netdev_missing()) net_ask(NET_UP);
 	}
@@ -2028,7 +2159,7 @@ bool plat_cable_sense(link_sense *o)
 	o->address = read_small("/proc/net/arp", buf, sizeof buf) &&
 	             link_arp_complete(buf, "usb0", NULL, 0);
 	/* No address yet: udhcpd started again if it is gone, every 5 s at most */
-	if (!o->address && (!dhcpd_at || now - dhcpd_at >= 5000u)) {
+	if (!o->address && link_on && (!dhcpd_at || now - dhcpd_at >= 5000u)) {
 		dhcpd_at = now ? now : 1;
 		net_ask(NET_DHCPD);
 	}
@@ -2073,71 +2204,6 @@ bool plat_usb_power_mode(bool automatic)
 	return ok;
 }
 
-/* A phone's USB tethering (phonelink.h). The phone's network interface, by
- * its driver, renamed PHONELINK_IF while still down (the kernel gave it
- * "usb0" when that was free, and USB File Transfer's gadget needs that
- * name), brought up, and a lease asked of the phone's DHCP server once, as
- * Wi-Fi's is (plastron's wifi-dhcp): udhcpc stays and renews, its script
- * sets the address and a default route through the phone (whose internet the
- * handheld then has: the clock syncs, as on Wi-Fi). When the interface goes
- * (the cable out, tethering off), the client goes too. All that only with
- * `act` (the plug answered Phone); otherwise it is only looked at. A few
- * small reads; asked twice a second at most. */
-#define PHONE_DHCP_PID "/var/run/udhcpc." PHONELINK_IF ".pid"
-
-static pid_t phone_dhcp_running(void)
-{
-	char buf[16] = "";
-	pid_t pid;
-
-	if (!read_small(PHONE_DHCP_PID, buf, sizeof buf)) return 0;
-	pid = (pid_t)atoi(buf);
-	return pid > 0 && kill(pid, 0) == 0 ? pid : 0;
-}
-
-/* The phone's network is gone: its client ended, and its name server taken
- * out of /etc/resolv.conf, which the client, ended by SIGTERM or stopped by
- * the interface going, leaves there (gone-links says what that did). Asked
- * for a phone that went under a port or a game too, whose launcher is
- * another one now, so the files say whether there is anything to do. */
-static void phone_gone(void)
-{
-	char resolv[1024];
-	pid_t pid = phone_dhcp_running();
-
-	if (pid) {
-		kill(pid, SIGTERM);
-		unlink(PHONE_DHCP_PID);
-		fprintf(stderr, "usb: the phone's network went\n");
-	}
-	if (read_small("/etc/resolv.conf", resolv, sizeof resolv) && phonelink_left(resolv)) {
-		char *argv[] = { "/bin/sh", PHONELINK_GONE, "deconfig", NULL };
-
-		fprintf(stderr, "usb: the phone's name server taken out (%d)\n", spawn_capture(argv, NULL, 0, 3));
-	}
-}
-
-static void phone_dhcp_start(const char *ifname)
-{
-	pid_t pid = fork();
-
-	if (pid < 0) return;
-	if (pid == 0) {
-		if (fork() == 0) {
-			char *argv[] = { "/sbin/udhcpc", "-i", (char *)ifname, "-S", "-t", "10", "-T", "3",
-			                 "-b", "-p", PHONE_DHCP_PID, NULL };
-			int null = open("/dev/null", O_RDWR);
-
-			if (null >= 0) { dup2(null, 1); dup2(null, 2); }
-			execv(argv[0], argv);
-			_exit(127);
-		}
-		_exit(0);
-	}
-	waitpid(pid, NULL, 0);
-	fprintf(stderr, "usb: the phone's network %s: asking it for an address\n", ifname);
-}
-
 static bool netdev_up(const char *ifname)
 {
 	char path[96], buf[32];
@@ -2146,6 +2212,16 @@ static bool netdev_up(const char *ifname)
 	return read_small(path, buf, sizeof buf) && (strtoul(buf, NULL, 16) & 1);   /* IFF_UP */
 }
 
+/* A phone's USB tethering (phonelink.h). The phone's network interface, by
+ * its driver, renamed PHONELINK_IF while still down (the kernel gave it
+ * "usb0" when that was free, and USB File Transfer's gadget needs that
+ * name), brought up, and a lease asked of the phone's DHCP server once, as
+ * Wi-Fi's is (phoneclient.h): udhcpc stays and renews, its script sets the
+ * address and a default route through the phone, before Wi-Fi's (whose
+ * internet the handheld then has: the clock syncs, as on Wi-Fi). When the
+ * interface goes (the cable out, tethering off), the client goes too. All
+ * that only with `act` (the plug answered Phone); otherwise it is only looked
+ * at. A few small reads; asked twice a second at most. */
 bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 {
 	char names[16][IFNAMSIZ], drivers[16][32], name[IFNAMSIZ];
@@ -2174,24 +2250,21 @@ bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 	}
 	if (d) closedir(d);
 	if ((k = phonelink_pick(np, dp, count)) < 0) {
-		if (act) phone_gone();
+		if (act) phoneclient_gone();
 		return false;
 	}
 	snprintf(name, sizeof name, "%s", names[k]);
-	if (act && strcmp(name, PHONELINK_IF) && !netdev_up(name)) {
-		char *argv[] = { "/sbin/ip", "link", "set", "dev", name, "name", PHONELINK_IF, NULL };
-		int r = spawn_capture(argv, NULL, 0, 3);
-
-		fprintf(stderr, "usb: the phone's network (%s, %s) renamed %s (%d)\n", name, drivers[k],
-		        PHONELINK_IF, r);
-		if (r == 0) snprintf(name, sizeof name, "%s", PHONELINK_IF);
+	if (act) {
+		if (!phoneclient_name(name)) return false;
+		snprintf(name, sizeof name, "%s", PHONELINK_IF);
 	}
 	if (act && !netdev_up(name)) {
 		char *argv[] = { "/sbin/ip", "link", "set", name, "up", NULL };
 
+		phoneclient_prepare(name);
 		fprintf(stderr, "usb: the phone's network up (%d)\n", spawn_capture(argv, NULL, 0, 3));
 	}
-	if (act && !phone_dhcp_running()) phone_dhcp_start(name);
+	if (act) phoneclient_follow(name);
 	if (ifname && in) snprintf(ifname, in, "%s", name);
 	if (ip && n && (fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0)) >= 0) {
 		struct ifreq ifr;
@@ -2206,7 +2279,7 @@ bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 	return true;
 }
 
-/* The Link Cable's joiner (usbpeer.h): usb0's 10.42.0.1 off, and kept off,
+/* The Link Cable's joiner (usbpeer.h): usb0's own address off, and kept off,
  * while it joins; back after, where the gadget is bound (Developer Mode) */
 void plat_cable_join(bool on)
 {
@@ -2306,7 +2379,7 @@ bool plat_has_wifi(void)      { return true; }
  * radio off, and hotspot's radio_step gives up on it (-1) rather than
  * starting hostapd on nothing. */
 int  plat_wifi_radio_on(void)  { return access("/sys/class/net/wlan0", F_OK) == 0 ? 1 : -1; }
-void plat_wifi_radio_off(void) { }
+bool plat_wifi_radio_leave(long *coming) { (void)coming; return false; }
 /* Bluetooth, the GPU's shaders, one speaker, brightness on FUNCTION with a
  * volume key (key_event), the side lights and Player 2: its profile's
  * (src/device/pixel2_profile.c). */

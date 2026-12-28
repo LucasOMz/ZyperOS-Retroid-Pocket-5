@@ -86,13 +86,27 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    migrating** goes on with the steps here.
 3. **Choose your card.** A card shows up by itself when it is put in, with
    what is on it. The only card is chosen by itself. One with its lock
-   switch down is shown, but can't be chosen.
+   switch down, one the computer calls a fixed disk, and one that could not
+   be read are shown, but can't be chosen.
+
+   A card is known by the ids on it (`cards.rs`, `Card`'s `key`: its
+   partitions' and volumes', the disk's own on Windows) and its size, asked
+   again before the write and once more with the disk open. A card that was
+   taken out, or had another in its place, is chosen again before anything
+   erases or updates it. Two blank cards of one size are alike, and so are
+   two just written from one image and not started yet: the name and size
+   on the page are all there is to tell them by.
 4. **Choose what to do.** Asked for a card that has ZyperOS; any other is a
    New Install.
    - **Update** writes the system part, and keeps the games, music, saves
      and settings. To copy files too, choose **Add games and files** once it
      is done. The card must be one for the handheld chosen: to go to another
      handheld, [migrate](#migrating-from-another-system).
+   - **Fix a dark screen**, for an R36S's card, is for a handheld that shows
+     nothing since the update. It is Update, with `zy_start=plain` and
+     `zy_quick=0` written in `r36s-boot.txt` once each whatever the card had
+     (`install.rs`, `Dark`). Refused, with nothing written, for any other
+     handheld's image.
    - **New Install** erases the card, then installs ZyperOS. The ZYPEROS
      partition for your games is made on this computer, where the handheld's
      first start would make it: formatted exFAT as its `mkfs.exfat` formats
@@ -114,7 +128,20 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    `r36s-boot.txt`, for the R36S: `src-tauri/src/r36s.rs`,
    `src-tauri/src/panels.rs`). If the screen stays black, pick another and
    install again. For an R36S board that can take one, a window then asks
-   whether a rumble motor was added.
+   whether a rumble motor was added. An update keeps two of the card's own
+   lines whatever the board, once each: `zy_start=plain` (its last line) and
+   `zy_quick=0` (any line of it); every other line is the image's.
+
+   **Read My Stock Card** shows the boards that the card the handheld came
+   with fits, by the device tree its boot partition starts, and **Choose a
+   .dtb File…** the same from a copy of the tree
+   (`src-tauri/src/stocktree.rs`; what each board's tree says is
+   `stock-boards.json`, which `make installer-data` writes). It reads only a
+   volume the computer has mounted, and asks for no password. The only board
+   it fits is selected; of several the player chooses one, or *Not sure*,
+   before going on. Where the name printed on a board and its tree disagree
+   about the panel, the tree is right, as it drives that screen. The stock
+   card is never the card written unless its own checkbox is selected.
 7. **Choose your ZyperOS.** **Latest release**, downloaded from GitHub and
    checked against the release's `SHA256SUMS`; or **Image file**, an
    `.img.xz` or `.img` on this computer. A file with a `SHA256SUMS` beside

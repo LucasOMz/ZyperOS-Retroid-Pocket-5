@@ -122,6 +122,11 @@
 
 	<section class="step" data-step="card" hidden>
 		<div class="list cards" id="cards" role="radiogroup" aria-labelledby="step-title"></div>
+		<!-- The card the handheld came with, read for its board, is written only once this is selected (app.js, answerStock) -->
+		<div class="stock-ok" id="stock-ok-row" hidden>
+			<label class="check"><input type="checkbox" id="stock-ok"><span id="stock-ok-text"></span></label>
+			<p class="hint" id="stock-ok-note" hidden>Installing ZyperOS erases the system your handheld came with. To keep it, use another card.</p>
+		</div>
 		<!-- Zyper on the cards: a jump when one goes in, then what he found -->
 		<div class="say card-say" id="card-say" hidden>
 			<img class="zy" id="card-zy" data-zy="wag" src="zyper/wag-0.svg" alt="" width="96" height="84">
@@ -154,6 +159,13 @@
 					<span class="tile-scene" data-scene="tinker" aria-hidden="true"></span>
 					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5"/></svg></span>
 					<b>Update</b><span id="update-what">Updates ZyperOS and keeps everything on the card.</span>
+					<span class="keeps"><span>Games</span><span>Music</span><span>Saves</span></span>
+				</button>
+				<!-- An R36S's card only: Update that also writes both start lines, the plain start and the quick loader off
+				     (install.rs, Dark) -->
+				<button class="tile" data-value="dark" role="radio" hidden>
+					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17z M9 20h6 M12 16v4 M8.5 10.5l2.5 2.5 4.5-4.5"/></svg></span>
+					<b>Fix a dark screen</b><span>For a handheld that shows nothing since the last update.</span>
 					<span class="keeps"><span>Games</span><span>Music</span><span>Saves</span></span>
 				</button>
 				<button class="tile erase" data-value="fresh" role="radio">
@@ -194,6 +206,14 @@
 		<div class="motor-line" id="motor-line" hidden>
 			<button class="src-btn" type="button" id="motor-ask">Rumble motor…</button>
 			<span id="motor-said"></span>
+		</div>
+		<!-- The board from the card the handheld came with, for a player who can't see its name: the boards that card fits,
+		     the only one picked, several for the player to pick (app.js, renderStock(); stocktree.rs) -->
+		<div class="stock-group" id="stock-group" hidden>
+			<b>Cannot see its name?</b>
+			<span class="stock-acts"><button class="src-btn" type="button" id="stock-read">Read My Stock Card</button><button class="src-btn" type="button" id="stock-pick">Choose a .dtb File…</button></span>
+			<span class="stock-what" id="stock-what" aria-live="polite"></span>
+			<div class="board-chips" id="stock-boards" role="radiogroup" aria-label="From your stock card" hidden></div>
 		</div>
 		<div id="boards"></div>
 		<p class="hint" id="board-hint">If the screen stays black, pick another board and install again.</p>

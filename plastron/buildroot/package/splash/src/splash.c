@@ -106,6 +106,7 @@
 #include "zytheme.h"
 
 #define COPY_ASK   "/tmp/splash-copy"
+#define STARTER_DIR "/run/starter"
 /* The start's word that the card can't start: a TrimUI handheld's init
  * (init.d/smartpros) writes it when the card lacks its closed files */
 #define NO_START   "/tmp/zyperos-no-start"
@@ -358,6 +359,9 @@ static int copy_start(void)
 	copy.written0 = copy_written();
 	copy_sum = 0;
 	nftw(source, copy_add, 16, FTW_PHYS);
+	/* A new card's free games go with it, mounted here by zyperos.init before
+	 * it asked (its STARTER); no such folder on any other copy */
+	if (!update) nftw(STARTER_DIR, copy_add, 16, FTW_PHYS);
 	copy.total = copy_sum;
 	if (!copy.total) return -1;
 

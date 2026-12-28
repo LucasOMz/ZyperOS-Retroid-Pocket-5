@@ -9,12 +9,10 @@
  * BTN_THUMBR have no caps, so neither is a button here.
  *
  * Its motor is the joypad's own: the device tree gives the rocknix joypad
- * PWM channel 2 with pwm-names "enable", so a kernel with that driver makes
- * the pad an FF_RUMBLE device, and pixel2.c's rumble, opened on the pad it
- * finds by BTN_SOUTH and reported as the port's caps, is this handheld's
- * motor. This kernel does not build the driver yet (its port is the
- * maintainer next step), so the port finds no pad and no motor: the
- * launcher profile says rumble false until it is tried on a unit.
+ * PWM channel 2 with pwm-names "enable", so its driver makes the pad an
+ * FF_RUMBLE device, and pixel2.c's rumble, opened on the pad it finds by
+ * BTN_SOUTH and reported as the port's caps, is this handheld's motor.
+ * Nobody has felt it on a unit yet.
  *
  * No headphone jack read (RK_JACK 0): its device tree has no jack switch, the
  * SoC's own codec (allwinner,sun50i-h616-codec) being the sound, and ZyperOS's
@@ -78,6 +76,9 @@ static void sp_audio_route(void);
 #define RK_DMC           0
 /* Its own windows, from the H616 codec's controls above, not the RK817's */
 #define RK_LEVELS        1
+
+/* No Vulkan cores here yet (port/pixel2.c, RK_VULKAN) */
+#define RK_VULKAN 0
 
 #include "pixel2.c"
 

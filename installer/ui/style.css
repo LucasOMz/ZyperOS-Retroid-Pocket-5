@@ -93,6 +93,7 @@
 	--t-launch: 190ms;
 	--t-fade-out: 200ms;
 	--t-hold-bar: 1500ms;
+	--t-secret-peek: 1000ms;
 	--t-hold-short: 1600ms;
 	--t-hold-long: 2200ms;
 	--t-hold-line: 600ms;
@@ -124,6 +125,9 @@
 	--t-hold-unlock: 2000ms;
 	--t-hold-power: 1000ms;
 	--t-arm-tap: 40ms;
+	--t-hold-record: 600ms;
+	--t-hold-rec-words: 3000ms;
+	--t-rec-blink: 1000ms;
 	--t-hold-boost: 1000ms;
 	--t-tap-gap: 1000ms;
 	--t-boost-open: 240ms;
@@ -145,6 +149,8 @@
 	--t-sheen: 480ms;
 	--t-sweep: 1200ms;
 	--t-sharpen: 200ms;
+	--t-hold-show: 6000ms;
+	--t-show-fade: 800ms;
 	--t-hold-load: 500ms;
 	--t-load-in: 200ms;
 	--t-hold-scan: 1000ms;
@@ -727,6 +733,14 @@ img.zy, .zy img { image-rendering: pixelated; display: block; }
 /* The boards: Not sure on top, then folder tabs, the open one joined to its
  * page; on it one line per model, its boards as buttons */
 .board-sure { margin-bottom: 14px; }
+/* the board read from the card the handheld came with */
+.stock-group { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 12px; }
+.stock-group[hidden] { display: none; }
+.stock-acts { display: flex; gap: 8px; }
+.stock-what, .stock-group .board-chips { grid-column: 1 / -1; }
+.stock-what { font-size: var(--meta); color: var(--text-dim); }
+.stock-ok { margin: 10px 2px; }
+.stock-ok .hint { margin: 0 0 0 26px; color: var(--warning); }
 .board-tabs { display: flex; gap: 2px; padding: 0 10px; position: relative; z-index: 1; margin-bottom: calc(-1 * var(--frame)); }
 .board-tabs > button { all: unset; cursor: pointer; padding: 9px 16px 10px; font-size: var(--meta); font-weight: 600; color: var(--text-dim); white-space: nowrap;
 	position: relative; border: var(--frame) solid transparent; border-bottom: 0; border-radius: var(--radius-row) var(--radius-row) 0 0; }
@@ -1072,6 +1086,8 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 0 2px 4px; color: var(--text); cursor: pointer; }
 .auto-music { justify-content: center; margin-top: 14px; color: var(--muted); }
 .check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent-ink); flex: none; }
+/* A warning for what a ticked box does, under its words */
+.what .check + .hint { margin: 0 0 0 26px; color: var(--warning); }
 
 /* ---- a file dragged over the window ------------------------------------- */
 

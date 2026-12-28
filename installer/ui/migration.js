@@ -595,7 +595,7 @@
 			if (!M.dest || M.dest.key !== cardKey(c)) { M.dest = { key: cardKey(c), os: !!c.os }; M.fresh = false; }
 			return;
 		}
-		if (!c || cardKey(c) !== M.dest.key) { const back = state.cards.find((x) => cardKey(x) === M.dest.key); state.cardId = back ? back.id : null; }
+		if (!c || cardKey(c) !== M.dest.key) { const back = state.cards.find((x) => cardKey(x) === M.dest.key); if (!back) state.cardId = null; else if (back.key || !state.cardLeft) holdCard(back); }
 	}
 	// the old cards that are in: another system's, known by its files; without one, whatever else is in
 	const foundOld = () => { const l = oldCards(), known = l.filter((s) => s.os && s.os !== "ZyperOS"); return known.length ? known : l; };
@@ -1926,9 +1926,9 @@
 		const left = state.cards.filter((c) => !isO(c)), hide = left.some(choosable), now = state.cards.find((c) => c.id === state.cardId);
 		cardLeftOut = (c) => isO(c);
 		if (!wfPage() || state.screen !== "main") return;
-		if (newCard()) { const c = wfDone("from") && state.cards.find((x) => wfCk(x) === wfOk.to && choosable(x) && !isO(x)); state.cardId = c ? c.id : null; return; }
+		if (newCard()) { const c = wfDone("from") && state.cards.find((x) => wfCk(x) === wfOk.to && choosable(x) && !isO(x)); if (c !== selected() || !c) holdCard(c || null); return; }
 		if (now && isO(now) && (hide || byHand !== cardKey(now))) state.cardId = null;
-		if (olds.length && left.length === 1 && left[0].os && choosable(left[0]) && !selected()) state.cardId = left[0].id;
+		if (olds.length && left.length === 1 && left[0].os && choosable(left[0]) && !selected()) holdCard(left[0]);
 	}
 	const rc = renderCards;
 	renderCards = function () {

@@ -76,8 +76,9 @@ pub const ALL: &[Bios] = &[
     may("NDS-bios9", "NDS", &["bios9.bin"], &[4096], "encrypted DS dumps"),
     may("NDS-firmware", "NDS", &["firmware.bin"], &[131072, 262144, 524288], "the DS's own start screen"),
     some("SFC-bsx", "SFC", &["BS-X.bin"], &[1048576], "Satellaview games", "SFC-bsx"),
-    // blueMSX's own machines (Machines/MSX2+ and MSXturboR, their config.ini); a cartridge starts without them, on C-BIOS
-    may("MSX2-msx2p", "MSX2", &["Machines/Shared Roms/MSX2P.rom"], &[32768], "MSX2+ games"),
+    // blueMSX's own machines (Machines/MSX2+ and MSXturboR, their config.ini, which go with these; machines()). A
+    // cartridge starts without them, on the C-BIOS that ZyperOS has; a disk or a tape does not (config/systems.cfg)
+    need("MSX2-msx2p", "MSX2", &["Machines/Shared Roms/MSX2P.rom"], &[32768], "MSX2 disk and tape games"),
     may("MSX2-msx2pext", "MSX2", &["Machines/Shared Roms/MSX2PEXT.rom"], &[16384], "MSX2+ games"),
     may("MSX2-msx2pmus", "MSX2", &["Machines/Shared Roms/MSX2PMUS.rom"], &[16384], "MSX2+ games"),
     may("MSX2-disk", "MSX2", &["Machines/Shared Roms/PANASONICDISK.rom"], &[16384], "MSX2+ games"),
@@ -124,7 +125,8 @@ pub fn needs(tag: &str, main: &Path, fds: Option<bool>) -> Option<&'static str> 
         "COLECO" => Some("COLECO-all"),
         // (told by their folder: nothing in the file says it)
         "SFC" => in_folder(main, "satellaview").then_some("SFC-bsx"),
-        "MSX2" => in_folder(main, "msxturbor").then_some("MSX2-turbor"),
+        "MSX2" if in_folder(main, "msxturbor") => Some("MSX2-turbor"),
+        "MSX2" => matches!(e.as_str(), "dsk" | "cas").then_some("MSX2-msx2p"),
         _ => ALL
             .iter()
             .find(|b| !b.optional && b.tag == tag && b.key.ends_with("-disc"))
@@ -380,6 +382,8 @@ mod tests {
                 ["sys", _, _, _, tag, _, _, _, disc] if !disc.is_empty() => {
                     want.push((format!("{tag}-disc"), disc.split(',').map(str::to_string).collect()))
                 }
+                // (a folder, blueMSX's machines: the table has the files that go in it)
+                ["bios", "MSX2", names, ..] => assert!(names.split(',').all(|n| n.starts_with("Machines/") && n.ends_with('/'))),
                 ["bios", tag, names] => want.push((format!("{tag}-all"), names.split(',').map(str::to_string).collect())),
                 ["bios", tag, names, exts] => {
                     want.push((format!("{tag}-{exts}"), names.split(',').map(str::to_string).collect()))
@@ -392,11 +396,11 @@ mod tests {
         }
         let have: Vec<(String, Vec<String>)> = ALL
             .iter()
-            .filter(|b| !b.optional)
+            .filter(|b| !b.optional && b.tag != "MSX2")
             .map(|b| (b.key.to_string(), b.names.iter().map(|n| n.to_string()).collect()))
             .collect();
         assert_eq!(have, want);
-        for b in ALL.iter().filter(|b| !b.optional) {
+        for b in ALL.iter().filter(|b| !b.optional && b.tag != "MSX2") {
             assert_eq!(b.sizes.to_vec(), sizes[b.names[0]], "{}", b.key);
         }
         for b in ALL {
@@ -430,6 +434,7 @@ mod tests {
         assert_eq!(needs("SFC", Path::new("roms/snes/Dragon.zip"), None), None);
         assert_eq!(needs("MSX2", Path::new("roms/msxturbor/Fray.rom"), None), Some("MSX2-turbor"));
         assert_eq!(needs("MSX2", Path::new("roms/msx2/Fray.m3u"), None), None);
+        assert_eq!(needs("MSX2", Path::new("roms/msx2/Fray.dsk"), None), Some("MSX2-msx2p"));
         assert_eq!(needs("PCE", Path::new("Dracula X.cue"), None), Some("PCE-disc"));
         assert_eq!(needs("PCE", Path::new("Dracula X.hive"), None), Some("PCE-disc"));
         assert_eq!(needs("PCE", Path::new("Bonk.zip"), None), None, "a HuCard needs none");

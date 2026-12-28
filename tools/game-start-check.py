@@ -24,22 +24,27 @@ buttons, hotkeys and a display mode of the player's own, and a stand-in Diatom
 
 and every line the game is given, RUN's keys and the lines before and after
 it, is the same each way. Then: a game that dies at every start is tried
-twice and not again, and the shelf says it stopped; one that dies as it is
+twice and not again, and the shelf says it stopped; one that Diatom had a
+word against another line for (a menu sound that is missing) starts; one that dies as it is
 played ends at the shelf, which says so, and its next start goes on from the
 state it had, while one asked to stop that dies on its way out is not spoken
 of; a launcher with no Diatom to start comes back to the
 shelf; a Diatom, or a game's core, that the card damaged is written again
 from the system's copy (src/ownfile.h) and the game starts in the same press,
 once: damaged again, it is left, and the shelf says so, and a game whose own
-zip is damaged has neither looked at; a Neo Geo game its core refuses with no
-neogeo.zip in Bios is told so and not tried again, and with one there it is
-tried once more like any other; and what the games' own lines were checked for before:
+zip is damaged has neither looked at; a Neo Geo game its core refuses is
+tried once more, as its zip may have the BIOS in it, and then told of a
+neogeo.zip that is not in Bios; a Beehive pack its core refuses says which
+firmware is not in Bios, or that it is damaged; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
 - the DS game screens=2 and frameskip=late;
 - the Game Boy game no frameskip= at all;
 - and every one its shelf's kinds of file (kinds=), which say what a zip's
-  .bin is."""
+  .bin is.
+
+A core that dies in its first Vulkan frame has the same press go on with OpenGL
+ES, and so does the game's next start."""
 import os
 import re
 import shutil
@@ -49,7 +54,7 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 
 import fakediatom
@@ -62,6 +67,9 @@ GAMES = {'PSP': ('PSP', 'Tekken 6 (USA).iso'),
          'N64': ('Nintendo 64', 'Super Mario 64 (USA).z64'),
          'GB': ('Game Boy', 'Tetris (World).gb'),
          'NEOGEO': ('Neo Geo', 'mslug.zip')}
+# A Beehive pack, which its core refuses here (refused_pack)
+PACK = {'PCE': ('TurboGrafx-16', 'Gate of Thunder (USA).hive')}
+SHELVES = GAMES | PACK
 # The player's own, none of them what ZyperOS ships
 PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3'}
 ITSELF, BEFORE = 'The game stopped by itself.', 'The game closed before it could start.'
@@ -85,12 +93,12 @@ def card(tag, sock):
     rows = []
     for line in (ROOT / 'config/systems.cfg').read_text().splitlines():
         f = line.split('|')
-        if line.startswith('sys|') and f[4] in GAMES:
+        if line.startswith('sys|') and f[4] in SHELVES:
             rows.append(line)
-            folder, game = f[1], GAMES[f[4]][1]
+            folder, game = f[1], SHELVES[f[4]][1]
             (out / 'Roms' / folder).mkdir(parents=True, exist_ok=True)
             (out / 'Roms' / folder / game).write_bytes(b'\0' * 4096)
-        elif not line.startswith('sys|') and len(f) >= 3 and f[1] in GAMES:
+        elif not line.startswith('sys|') and len(f) >= 3 and f[1] in SHELVES:
             rows.append(line)        # the PSP's needs and frameskip lines, the DS's pace...
     (out / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (out / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
@@ -102,9 +110,9 @@ def card(tag, sock):
     fakediatom.install(out / 'system')
     for line in rows:
         if line.startswith('sys|'):
-            core = f"cores/{line.split('|')[3].split(',')[0]}_libretro.so"
-            for d in ('system', 'root'):
-                (out / d / core).write_bytes(b'\177ELF' + bytes(range(1, 252)) * 1000)
+            for core in line.split('|')[3].split(','):
+                for d in ('system', 'root'):
+                    (out / d / f'cores/{core}_libretro.so').write_bytes(b'\177ELF' + bytes(range(1, 252)) * 1000)
     for d in ('system', 'root'):
         (out / d / 'VERSION').write_text('9.9.9\n')
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy',
@@ -123,23 +131,36 @@ def card(tag, sock):
     return env
 
 
-def ended(root):
-    """No stand-in left over from the start before"""
-    f = root / 'diatom-lines.txt'
-    for pid in re.findall(r'^START (\d+)$', f.read_text(), re.M) if f.exists() else []:
-        try:
-            os.kill(int(pid), signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+def ended(root, sock):
+    """No stand-in left over from the start before. By its number, and only
+    while that is still a program of this card: one that ended has given its
+    number back, and the system hands it out again.
+    A Diatom that died with its game has the launcher start a new one as it
+    leaves (respawn_resident, src/launch_screen.c). That one says START only
+    once it runs, so on a busy computer it was missed here and took the next
+    case's game. The launcher's own pid file names it from its start on"""
+    f, new = root / 'diatom-lines.txt', Path(f'{sock}.pid')
+    pids = [(pid, [root]) for pid in (re.findall(r'^START (\d+)$', f.read_text(), re.M) if f.exists() else [])]
+    if new.exists():
+        # Just forked, it still has the launcher's own words. Read once: later
+        # its number may be another game's launcher
+        pids.append((new.read_text().strip(), [root, BIN]))
+        new.unlink()
+    for pid, whose in pids:
+        words = subprocess.run(['ps', '-ww', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
+        if any(str(w) in words for w in whose):
+            with suppress(ProcessLookupError):
+                os.kill(int(pid), signal.SIGKILL)
 
 
-def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):
+def start(env, tag, up=False, dies=0, ends='', refuses='', always=False, more=None):
     """ZYPEROS_AUTOLAUNCH on `tag`'s game: the lines the last Diatom was given
-    for it, how many Diatoms were sent one, and the launcher's log"""
+    for it, how many Diatoms were sent one, and the launcher's log. `refuses`
+    is the answer to the first RUN alone; `always`: the core refuses each one"""
     root, sock = Path(env['ZYPEROS_ROOT']), Path(env['ZYPEROS_DIATOM_SOCKET'])
-    ended(root)
+    ended(root, sock)
     for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends',
-              root / 'diatom-refuses', sock):
+              root / 'diatom-refuses', root / 'diatom-core-refuses', sock):
         f.unlink(missing_ok=True)
     if dies:
         (root / 'diatom-dies').write_text(str(dies))
@@ -147,14 +168,16 @@ def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):
         (root / 'diatom-ends').write_text(ends)
     if refuses:
         (root / 'diatom-refuses').write_text(refuses)
+    if always:
+        (root / 'diatom-core-refuses').touch()
     p = None
     if up:
         p = subprocess.Popen([str(root / 'diatom'), '--socket', str(sock)])
         while not sock.exists():
             time.sleep(0.02)
-    r = subprocess.run([str(BIN)], env=env | {'ZYPEROS_AUTOLAUNCH': f'{tag}\t{GAMES[tag][1]}'} | (more or {}),
+    r = subprocess.run([str(BIN)], env=env | {'ZYPEROS_AUTOLAUNCH': f'{tag}\t{SHELVES[tag][1]}'} | (more or {}),
                        cwd=ROOT, capture_output=True, text=True, timeout=60)
-    ended(root)
+    ended(root, sock)
     if p:
         p.wait()
     f = root / 'diatom-lines.txt'
@@ -210,29 +233,30 @@ def damage(env, tag, usual_lines):
     check('  a damaged core that would not load: written again, and the game starts',
           n == 2 and got == usual_lines and f.read_bytes() == whole and AGAIN in log, (n, log[-900:]))
     f.with_name(f.name + '.damaged').unlink()
-    # The game's own zip is the damaged one: the card's files are not looked at
+    # The game's own zip is the damaged one: the card's files are not looked at,
+    # so no line of own_files (src/launch_screen.c) is in the log. By the line's
+    # start: a checkout in a folder named ZyperOS has that name in its paths
     damaged(env, f'cores/{core}')
     lost = f.read_bytes()
     got, n, log = start(env, tag, up=True, refuses='ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged')
     check('  a damaged zip: said once, and no file of ZyperOS\'s is looked at',
           n == 1 and f'{GAMES[tag][1]} is damaged' in log and AGAIN not in log and CARD not in log
-          and 'ZyperOS/' not in log and f.read_bytes() == lost and not list(root.rglob('*.damaged')), (n, log[-900:]))
+          and 'launch: ZyperOS/' not in log and f.read_bytes() == lost and not list(root.rglob('*.damaged')), (n, log[-900:]))
     f.write_bytes(whole)
 
 
 def refused(env, tag):
     """A game its core refused: firmware it may need is looked for then"""
-    how = {'up': True, 'refuses': 'ERROR\tcode=rom_unreadable\tmsg=core refused the rom'}
-    says = 'refused by its core; Bios/neogeo.zip is not there'
-    got, n, log = start(env, tag, **how)
-    check(f'{tag}: refused with no neogeo.zip: said, and not tried again',
-          n == 1 and says in log and 'exit: back' in log and BEFORE not in log and AGAIN not in log, (n, log[-900:]))
+    says = 'refused the game, and there is no Bios/neogeo.zip'
+    got, n, log = start(env, tag, up=True, always=True)
+    check(f'{tag}: refused twice with no neogeo.zip: said',
+          n == 2 and says in log and 'exit: back' in log and BEFORE not in log and AGAIN not in log, (n, log[-900:]))
     f = Path(env['ZYPEROS_CARD']) / 'Bios/neogeo.zip'
     f.parent.mkdir(exist_ok=True)
     f.write_bytes(b'PK')
-    got, n, log = start(env, tag, **how)
+    got, n, log = start(env, tag, up=True, always=True)
     check('  with one there: tried once more, as any start that failed, and nothing of firmware',
-          n == 2 and 'refused by its core' not in log and 'exit: back' in log, (n, log[-900:]))
+          n == 2 and 'refused the game' not in log and 'exit: back' in log, (n, log[-900:]))
 
 
 def run_keys(lines):
@@ -281,6 +305,13 @@ def each_way(tag):
         damage(env, tag, usual[tag])
     if tag != 'PSP':
         return
+    # A menu sound that is not there: Diatom says so before the game's RUNNING
+    bad = ALL / tag / 'root/diatom-badpop'
+    bad.touch()
+    got, n, log = start(env, tag, up=True)
+    check('a menu sound that is missing: said in the log, and the game starts, once',
+          n == 1 and 'code=bad_pop' in log and got == usual[tag] and 'launch: said' not in log, (n, log[-600:]))
+    bad.unlink()
     got, n, log = start(env, tag, up=True, dies=9)
     check('a game that dies at every start: tried twice, then the shelf, which says so',
           n == 2 and 'exit: back' in log and BEFORE in log and ITSELF not in log,
@@ -302,18 +333,74 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, ends='quit', more={'ZYPEROS_AUTOSTOP_S': '1'})
     check('one asked to stop that dies on its way out: nothing said',
           n == 1 and 'exit: back' in log and 'reason=crash' in log and 'launch: said' not in log, (n, log[-600:]))
+    # A damaged core that dies as it starts on Vulkan: written again, played on
+    # OpenGL ES this once, and Vulkan again at the next start
+    f, whole = damaged(env, f"cores/{Path(run_keys(usual[tag])['core']).name}")
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('a damaged core that dies as it starts on Vulkan: written again, and the game starts on OpenGL ES',
+          n == 2 and run_keys(got).get('novulkan') == '1' and f.read_bytes() == whole and AGAIN in log,
+          (n, run_keys(got).get('novulkan'), log[-900:]))
+    f.with_name(f.name + '.damaged').unlink(missing_ok=True)
+    got, n, log = start(env, tag, up=True)
+    check('  and the next start is on Vulkan again', n == 1 and got == usual[tag], (n, log[-600:]))
+    # The core dies in its first Vulkan frame, after RUNNING: the same press
+    # goes on with OpenGL ES, and so does the next one
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('a core that dies as it starts on Vulkan: at once again, on OpenGL ES, and nothing said',
+          n == 2 and run_keys(got).get('novulkan') == '1' and 'launch: said' not in log,
+          (n, run_keys(got).get('novulkan'), log[-600:]))
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  and the next start is on OpenGL ES', n == 1 and run_keys(got).get('novulkan') == '1',
+          (n, run_keys(got).get('novulkan'), log[-600:]))
+    # Vulkan chosen again in Core Settings, which takes this row out
+    # (check-coreopts-vulkan), and it crashes again: as the first time
+    gone = 0
+    for f in (ALL / tag).rglob('*.db'):
+        with closing(sqlite3.connect(f)) as d, d:
+            gone += d.execute("DELETE FROM settings WHERE key LIKE 'novulkan.%'").rowcount
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  Vulkan chosen again and it dies again: the same press still starts it, on OpenGL ES',
+          gone == 1 and n == 2 and run_keys(got).get('novulkan') == '1' and 'launch: said' not in log,
+          (gone, n, run_keys(got).get('novulkan'), log[-600:]))
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  and it is kept again', n == 1 and run_keys(got).get('novulkan') == '1',
+          (n, run_keys(got).get('novulkan'), log[-600:]))
+    (ALL / tag / 'root/diatom-leaves').touch()
+    got, n, log = start(env, tag, up=True)
+    check('a Diatom that is gone before it takes the game, twice: the shelf, which says so',
+          n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
+    (ALL / tag / 'root/diatom-leaves').unlink()
     (ALL / tag / 'root/diatom').unlink()
     got, n, log = start(env, tag)
     check('no Diatom to start: the shelf, which says so',
           n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
 
 
+def refused_pack(tag):
+    """A pack its core refused, and gave no reason: the firmware that is not
+    there is said, once, and nothing when it is there; a damaged one is"""
+    env = card(tag, Path(tmp) / f'{tag}.sock')
+    bios = ALL / tag / 'Bios/syscard3.pce'
+    no = 'ERROR\tcode=rom_unreadable\tmsg=core refused the rom'
+    got, n, log = start(env, tag, up=True, refuses=no)
+    check(f'{tag}: a pack refused with no System Card: Needs it in Bios, asked once',
+          n == 1 and 'Bios/syscard3.pce is not there' in log and AGAIN not in log and 'exit: back' in log,
+          (n, log[-900:]))
+    got, n, log = start(env, tag, up=True, refuses=no + '\twhy=damaged')
+    check('  a damaged one: said so, not the System Card',
+          n == 1 and f'{SHELVES[tag][1]} is damaged' in log and 'syscard3.pce' not in log, (n, log[-900:]))
+    bios.parent.mkdir(exist_ok=True)
+    bios.write_bytes(bytes(262144))
+    got, n, log = start(env, tag, up=True, refuses=no)
+    check('  with the System Card there: nothing said of it', n >= 1 and 'syscard3.pce' not in log, (n, log[-900:]))
+
+
 def stopped(sig, _):
     """Stopped from outside: its launchers and stand-ins end with it, at
     once, rather than after every game still to start"""
     subprocess.run(['pkill', '-KILL', '-P', str(os.getpid())])
-    for tag in GAMES:
-        ended(ALL / tag / 'root')
+    for tag in SHELVES:
+        ended(ALL / tag / 'root', Path(tmp) / f'{tag}.sock')
     shutil.rmtree(tmp, ignore_errors=True)
     os._exit(128 + sig)
 
@@ -321,8 +408,8 @@ def stopped(sig, _):
 signal.signal(signal.SIGTERM, stopped)
 
 try:
-    with ThreadPoolExecutor(len(GAMES)) as pool:
-        for done in [pool.submit(each_way, tag) for tag in GAMES]:
+    with ThreadPoolExecutor(len(SHELVES)) as pool:
+        for done in [pool.submit(each_way if tag in GAMES else refused_pack, tag) for tag in SHELVES]:
             done.result()
     psp, nds, gb = (run_keys(usual[t]) for t in ('PSP', 'NDS', 'GB'))
     check('the PSP game: frameskip=late', psp.get('frameskip') == 'late', psp)
@@ -332,8 +419,8 @@ try:
     check('the Game Boy game: no frameskip=', gb and 'frameskip' not in gb, gb)
     check('and its shelf\'s kinds of file', gb.get('kinds') == 'gb,dmg,zip', gb)
 finally:
-    for tag in GAMES:
-        ended(ALL / tag / 'root')
+    for tag in SHELVES:
+        ended(ALL / tag / 'root', Path(tmp) / f'{tag}.sock')
     shutil.rmtree(tmp)
 if fails:
     print(f'check-game-start: {len(fails)} FAILED')

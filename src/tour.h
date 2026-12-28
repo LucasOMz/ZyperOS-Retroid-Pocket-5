@@ -12,8 +12,8 @@
  * START skips the rest at any point.
  *
  * Thirteen steps, one per thing to learn, in the order a player needs them:
- * move, open (A), back (B), details (X), favorite (Y, on the details since
- * 2026-11-08, when Y on the shelf became "from the start"), settings (MENU),
+ * move, open (A), back (B), details (X), favorite (A on its row of the
+ * details, where everything a game has is), settings (MENU),
  * leaving a game (MENU, then X), locking the screen (MENU and L2; the Pixel 2
  * test of 1.1.1-test.2) and opening it again (SELECT and START held; its
  * test of 1.1.1-test.3: the lesson locked the real launcher, and taught no
@@ -34,9 +34,9 @@
  * broken stick never ends its spin), and with both skipped the step is left
  * with nothing kept. START skips, and a skip leaves the sticks as they were.
  *
- * Then four choices make the handheld the player's (2026-11-06, and
+ * Then five choices make the handheld the player's (2026-11-06, and
  * my picks in the onboarding lab): the theme, the home screen's layout, the
- * UI sounds and the menu music, each the choices of a MENU row side by side.
+ * screensaver (2026-12-22), the UI sounds and the menu music, each the choices of a MENU row side by side.
  * LEFT and RIGHT look at them, the caller applying the focused one at once
  * so it is seen and heard, and A keeps it, which the caller saves to MENU's
  * own setting. The menu music's step is left out on a card with no tracks.
@@ -73,11 +73,11 @@
 typedef enum {
 	TOUR_LANG,
 	TOUR_WELCOME,
-	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_Y,
+	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_FAV,
 	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_LOCK, TOUR_UNLOCK,
 	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
-	TOUR_THEME, TOUR_HOME, TOUR_SOUNDS, TOUR_MUSIC,
+	TOUR_THEME, TOUR_HOME, TOUR_SAVER, TOUR_SOUNDS, TOUR_MUSIC,
 	TOUR_FINISH,
 	TOUR_STEPS
 } tour_step;
@@ -100,8 +100,8 @@ typedef enum {
 #define TOUR_FIRST_LESSON TOUR_MOVE
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
-/* The four that ask, after them, and the sticks step between where the
- * handheld has it. The progress strip counts them all: 18, or 17 on a card
+/* The five that ask, after them, and the sticks step between where the
+ * handheld has it. The progress strip counts them all: 19, or 18 on a card
  * with no menu music, and one more with the sticks step. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
 #define TOUR_CHOICES      (TOUR_MUSIC - TOUR_THEME + 1)
@@ -112,7 +112,8 @@ typedef enum {
 int tour_choice_of(tour_step s);
 /* How many choices a choice step offers, 0 for another; and each one's name
  * as it is drawn under it, which is MENU's row value: the theme 0 Light, 1
- * Dark; the home screen 0 Spotlight, 1 Gallery; the sounds 0 Wood, 1 Glass,
+ * Dark; the home screen 0 Spotlight, 1 Gallery, 2 Grid; the screensaver 0 Clock, 1
+ * Game Videos, 2 Album (src/panel.h's saver_shows); the sounds 0 Wood, 1 Glass,
  * 2 Bubble, 3 Off (uisound's setting order); the music 0 On, 1 Off. */
 int         tour_choice_count(tour_step s);
 const char *tour_choice_name(tour_step s, int i);
@@ -360,6 +361,9 @@ typedef struct {
 	int       kept[TOUR_CHOICES];
 	bool      music;         /* the card has menu music: tour_set_music */
 	bool      empty;         /* the card has no games: tour_set_empty */
+	/* The handheld's clock was never set: what the screensaver's step says
+	 * of it while Clock is looked at (tour_set_clock_first), or NULL */
+	const char *clock_first;
 	/* The language step (TOUR_LANG): the one under the cursor and the one
 	 * kept; whether the welcome came from it */
 	int       lang_pick, lang_kept;
@@ -383,6 +387,7 @@ typedef struct {
 	tour_key  other_stick;
 	in_button other_took;
 	/* A wrong press brought the offer before its time, and when */
+	bool      other_known;   /* tour_set_known */
 	bool      other_early;
 	uint32_t  other_at;
 } tour;
@@ -411,6 +416,11 @@ void tour_menu_held(bool held);
  * it offers with SELECT held, IN_NONE for a handheld with none. Said once as
  * the tutorial starts; off until then */
 void tour_set_other(tour *t, bool offers, in_button stick);
+/* This unit is known to have no MENU key (mb_no_key) and its stick's press is
+ * MENU: the lesson asks for that, and says SELECT held under it from its
+ * start (tour_other_at), no wait and no question. After tour_set_other,
+ * which says the stick */
+void tour_set_known(tour *t);
 /* The handheld's own MENU key was pressed: it has one, and nothing else is
  * offered from here on */
 void tour_own_menu(tour *t);
@@ -482,6 +492,14 @@ void tour_set_music(tour *t, bool has);
 /* Whether the card has no games, so the finish offers to add them, which the
  * empty home after it shows, and not to start playing */
 void tour_set_empty(tour *t, bool empty);
+/* A handheld whose clock was never set does not show the clock screensaver
+ * yet: `say` is what tells the player so (MENU's own sentence,
+ * sys_menu_saver_clock_note), kept by the caller, or NULL once the clock is
+ * set. Said every pass, as the time can come while the step is up. */
+void tour_set_clock_first(tour *t, const char *say);
+/* A choice step's note as it is now: the step's own, or, in the
+ * screensaver's while Clock is the one looked at, tour_set_clock_first's */
+const char *tour_choice_note(const tour *t);
 /* What A does on the finish, in the language that is on */
 const char *tour_finish_go(const tour *t);
 /* Whether the sticks step comes: the handheld's sticks can be calibrated

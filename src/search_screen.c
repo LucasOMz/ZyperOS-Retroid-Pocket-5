@@ -60,7 +60,8 @@ static bool search_gather(search_run_state *s)
 		const sysview *v = &a->view[i];
 		const game_list *gl = sys_games_c(v);
 
-		if (is_mp4(&a->sys.systems[i]) || v->owner) continue;
+		/* Nor Apps: Search Games finds games */
+		if (is_mp4(&a->sys.systems[i]) || is_apps(&a->sys.systems[i]) || v->owner) continue;
 		/* Every game, in its folders too: the hit is an index of
 		 * sys_games, which pick_launch opens the folder of */
 		for (k = 0; k < gl->count; k++)
@@ -90,7 +91,7 @@ static bool search_run(app *a, bool places, sr_item *got, bool *fresh)
 		int at = 0;
 
 		if (end == SPG_KEYBOARD) {
-			const kb_result kr = keyboard_prompt(a, T(S_SEARCH_TITLE), g_query, (int)sizeof g_query);
+			const kb_result kr = keyboard_search(a, T(S_SEARCH_TITLE), g_query, (int)sizeof g_query);
 
 			if (kr == KB_POWER) { power_off(a); break; }
 			if (kr != KB_ACCEPT || !g_query[0]) break;

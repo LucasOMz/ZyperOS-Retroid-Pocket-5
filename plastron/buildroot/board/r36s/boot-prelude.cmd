@@ -27,15 +27,24 @@ setenv zy_ovl_addr 0x0a200000
 setenv zy_args "rootfstype=squashfs ro rootwait console=ttyS2,1500000 console=tty1 panic=10 loglevel=7 watchdog.open_timeout=60"
 # The tester's own settings, KEY=VALUE lines (zy_dtb=, zy_overlay=,
 # zy_args=), read over the ones above. Loaded where the kernel goes next,
-# as nothing else is there yet. zy_handheld (below) is the card's alone:
-# emptied first, so only a line on the card names a handheld.
+# as nothing else is there yet. -r: with the line ends of Windows too, whose
+# mark would else stay at the end of each word. U-Boot takes those marks out
+# in place and leaves as many old bytes behind the text, which a last line
+# without a line end would then get: so one is written behind the file first.
+# zy_handheld (below) is the card's alone: emptied first, so only a line on
+# the card names a handheld.
 setenv zy_handheld
 # zy_board_id, the board ZyperOS Installer made the card for, is the card's
-# alone too (boot-slots.cmd passes it on for MENU > About > Report a Bug,
+# alone too (boot-slots.cmd passes it on for MENU > Help > Report a Bug,
 # and zy_own_board below reads it)
 setenv zy_board_id
+# zy_start=plain, below: the card's alone too
+setenv zy_start
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /r36s-boot.txt; then
-	env import -t ${kernel_addr_r} ${filesize}
+	setexpr zy_end ${kernel_addr_r} + ${filesize}
+	mw.b ${zy_end} 0a
+	setexpr zy_end ${filesize} + 1
+	env import -t -r ${kernel_addr_r} ${zy_end}
 fi
 # The PX30's own resets (its watchdog, its thermal cut-off) restart the RK817
 # too, the Pixel 2's zypmicrst (board/px2/boot-prelude.cmd says why, and
@@ -139,8 +148,10 @@ fi
 # writes it from its Clone boards list. Last, so a clone never gets the
 # genuine R36S's panel default: on the clone tree a genuine panel's overlay
 # drives the wrong reset line, and no genuine board's overlay, made for the
-# genuine tree. Nor a carried handheld (zy_handheld): each is a genuine R36S
-# board's, and the clone tree is none of theirs.
+# genuine tree. Nor the card's zy_handheld=, for a genuine R36S board's
+# handheld: a clone board that is a carried handheld's own names it by its
+# zy_clone= alone, as a panel does above. ultrax is the R36 Ultra X's board,
+# in no other case.
 #
 # And its sound follows its headphone jack (zyaudio=JACK, package/
 # jackswitch), where the genuine R36S's is held at HP (etc/default/
@@ -158,9 +169,19 @@ if test -n "${zy_clone}"; then
 	setenv zy_own_board
 	setenv zy_light
 	setenv zy_handheld
+	if test "${zy_clone}" = "ultrax"; then
+		setenv zy_handheld r36ultrax
+	fi
 	if test -z "${zy_audio}"; then
 		setenv zy_audio JACK
 	fi
+fi
+# zy_start=plain: no fast start on this card (package/zystart's gate.h reads
+# zyperos.start=plain), for a board whose picture or start is not right with
+# it. That word alone: with anything else, and with no line, the start goes by
+# its own rules as ever. Behind zy_args, which the card may have set too.
+if test "${zy_start}" = "plain"; then
+	setenv zy_args "${zy_args} zyperos.start=plain"
 fi
 # A board printed Y3506 (the R36S "Soy Sauce"), by its zy_clone=: its own
 # tree, rk3326-gameconsole-r36s-y3506-zyperos.dts, with its board's overlay

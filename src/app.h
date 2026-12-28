@@ -20,6 +20,8 @@
 #include "platform.h"
 #include "status.h"
 #include "sysupdate.h"
+#include "texload.h"
+#include "toastart.h"
 
 #include <SDL.h>
 #include <signal.h>
@@ -387,16 +389,26 @@ void preview_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void state_path(app *a, int s, const game_entry *g, char *out, size_t n);
 int  shelf_owner(app *a, int sysidx, int item);
+/* The system `tag` in sys.systems[] now, the ones off the home too, or -1.
+ * A shelf coming or going moves every one after it, so an index or a pointer
+ * into sys.systems[] or view[] is good until a shelf can have moved: past a
+ * game, a rescan or Sync, the system is found again by its tag. */
+int  sys_at_tag(const app *a, const char *tag);
 void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
 /* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
  * where a game's card finds it (its own, then EmulationStation's); a game
  * with none comes back with no picture, and no card is drawn for it. False
- * with no workers (a shot): `*now` is it, the caller's to free, or NULL */
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now);
+ * with no workers (a shot): `*now` is it, the caller's to free, or NULL.
+ * From a worker it comes as the tile `t` says; `*now` is the whole picture */
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
 void book_keep(bool now);
+/* Files of MP4's are gone from the card: the keepers of a video's and a
+ * book's place forget the one they remember */
+void mp4_places_forget(void);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
@@ -526,10 +538,20 @@ void core_game_step(const system_cfg *s, const char *file, int d, char *out, int
 void premap_home_changed(void);
 void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
+/* Whether a system is Apps (src/apps_screen.h) */
+bool is_apps(const system_cfg *s);
+/* The home's last card, Add your games (src/starter.h): no system, no games */
+bool is_add(const system_cfg *s);
 void gm_quit(void);
+/* Whether the game that just ended left a save the card did not take, once */
+bool srm_lost_take(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */
-void popup_say(const char *head, const char *body);
+void popup_say(toastart_id art, const char *head, const char *body);
+/* ...and how it went (src/toast.h), with the picture at `path` small beside
+ * the words: a screenshot, or a recording's still, and with `body` NULL the
+ * folder it went to. `path` NULL: a camera, and no folder */
+void popup_picture(toast_tone tone, const char *head, const char *body, const char *path);
 /* A Ports shelf's core, and a standalone emulator's: "run:<script>"
  * (main.c's launch_port hands both to launch.sh) */
 #define PORT_CORE    "port"
@@ -539,7 +561,8 @@ void popup_say(const char *head, const char *body);
 typedef struct {
 	int shelf, game;
 	unsigned hold_ms;
-	bool fresh;    /* from its beginning, without its resume point (the Search page's Y) */
+	bool fresh;    /* from its beginning, without its resume point (the Search
+	                * page's Y, px2-open's --fresh) */
 } game_pick;
 extern game_pick g_pick;
 void pick_launch(app *a);
@@ -549,6 +572,9 @@ void pick_launch(app *a);
  * the last time), and its page up, which keeps the corner's mark off */
 void up_path(char *buf, size_t n, const char *name);
 void up_spawn(const char *cmd);
+/* The quick loader's word that this start came this far (shelf_draw.c); from the
+ * screens' loops and a game's, once a start */
+void quickload_tick(void);
 /* Cancel on System Update's page: the update program stops and removes what it staged */
 void up_cancel(void);
 /* The page said a folder from the computer (Flash Drive) was refused: once */
@@ -565,6 +591,7 @@ void theme_changed(app *a);
 void boot_theme_changed(void);
 bool net_internet(bool *metered);
 bool net_via_phone(void);
+bool net_beside_wifi(void);
 extern bool g_clock24;
 extern bool g_song_popup;
 /* --status, for a shot: what the corner shows in place of the device's

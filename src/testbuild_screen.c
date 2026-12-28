@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > About > Test This Build. See testbuild_screen.h; the panel is
+/* MENU > Help > Test This Build. See testbuild_screen.h; the panel is
  * src/reportpanel.c's, the link src/reportlink.c's, the logs
  * src/reportsend.c's: Report a Bug's own. */
 #include "testbuild_screen.h"
@@ -12,6 +12,7 @@
 #include "levels.h"
 #include "panel.h"
 #include "platform.h"
+#include "posename.h"
 #include "reportlink.h"
 #include "reportpanel.h"
 #include "reportsend.h"
@@ -54,6 +55,13 @@ bool testbuild_on(void)
 {
 	char name[48];
 
+#ifdef ZYPEROS_DESK
+	/* A host's build is one only where it is asked to be: a check walks the
+	 * same shelf and the same menu whatever version the tree has */
+	const char *e = getenv("ZYPEROS_DESK_VERSION");
+
+	if (!e || !*e) return false;
+#endif
 	return report_test_build(tb_version(), name, sizeof name);
 }
 
@@ -241,7 +249,7 @@ static int tb_rows(menu_row *rows)
 		kind = "failed";
 	}
 	snprintf(g_tb.percent, sizeof g_tb.percent, "%d", g_tb.sending ? reportsend_percent() : 0);
-	rows[TR_QR] = (menu_row){ g_tb.link, g_tb.most, false };
+	rows[TR_QR] = (menu_row){ g_tb.link, g_tb.most, !g_tb.ticket[0] };   /* live: open */
 	rows[TR_HEAD] = (menu_row){ last ? T(S_REPORT_TEST_LAST) : T(S_REPORT_TEST_ROW), tb_legend(), false };
 	rows[TR_STEP + 0] = (menu_row){ T(S_REPORT_TEST_SCAN), NULL, !last && !again };
 	rows[TR_STEP + 1] = (menu_row){ T(S_REPORT_TEST_TEST), NULL, false };
@@ -265,6 +273,7 @@ void testbuild_panel(app *a, const menu_row *rows, int n, mm_pose pose)
 	memset(&p, 0, sizeof p);
 	p.qr = rows[TR_QR].label;
 	p.qr_most = rows[TR_QR].value;
+	p.open = rows[TR_QR].live;
 	p.title = rows[TR_HEAD].label;
 	p.legend = rows[TR_HEAD].value;
 	/* the column as wide as Report a Bug's, so the code is as large */
@@ -420,7 +429,7 @@ bool testbuild_shot(app *a, const char *state)
 		g_tb.err = RS_LIMIT;
 	} else if (!strcmp(state, "last")) {
 		g_tb.step = TB_LAST;
-		snprintf(g_tb.ticket, sizeof g_tb.ticket, "k7q2m9xa2b");
+		snprintf(g_tb.ticket, sizeof g_tb.ticket, "%s", pose_ticket("k7q2m9xa2b"));
 	} else if (!strcmp(state, "last-off")) {
 		g_tb.step = TB_LAST;
 	} else {

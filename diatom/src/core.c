@@ -23,6 +23,7 @@
 #include "cheevos.h"
 #include "corefail.h"
 #include "diatom.h"
+#include "procstate.h"
 #include "gbclock.h"
 #include "loading.h"
 #include "mic.h"
@@ -187,6 +188,18 @@ static bool bind_core(diatom_core *c)
 
 		if (p) memcpy(&c->link_pause, &p, sizeof p);
 	}
+	/* FreeJ2ME-Plus's, ZyperOS's patch too: all three or none */
+	{
+		void *l = dlsym(c->handle, "retro_freej2me_let_go");
+		void *g = dlsym(c->handle, "retro_freej2me_go_on");
+		void *t = dlsym(c->handle, "retro_freej2me_take_up");
+
+		if (l && g && t) {
+			memcpy(&c->proc_let_go, &l, sizeof l);
+			memcpy(&c->proc_go_on, &g, sizeof g);
+			memcpy(&c->proc_take_up, &t, sizeof t);
+		}
+	}
 
 	return true;
 }
@@ -324,6 +337,16 @@ bool diatom_core_failure(const char *path, corefail *out)
 	if (is) *out = g_fail;
 	pthread_mutex_unlock(&g_resident_lock);
 	return is;
+}
+
+int diatom_cores_open(void)
+{
+	int i, n = 0;
+
+	pthread_mutex_lock(&g_resident_lock);
+	for (i = 0; i < g_nresident; i++) n += g_resident[i].handle != NULL;
+	pthread_mutex_unlock(&g_resident_lock);
+	return n;
 }
 
 diatom_core *diatom_core_resident(const char *path)
@@ -611,19 +634,17 @@ static void unstage(diatom_core *c)
 }
 
 /* A core that asked for the GPU gets its context once the game has loaded
- * (hw.c). Without one it cannot draw a frame, so the game is put down again
+ * (hw.c). Without one it cannot draw a frame, so hw.c puts the game down again
  * and the load fails, rather than start a game nobody can see. */
 static bool start_gpu(diatom_core *c)
 {
 	if (diatom_hw_start(c)) return true;
-	c->unload_game();
-	diatom_hw_unload();
 	c->game_loaded = false;
 	unstage(c);
 	return false;
 }
 
-bool diatom_core_start(diatom_core *c, const char *rom_path)
+static bool core_start_once(diatom_core *c, const char *rom_path)
 {
 	struct retro_system_info si;
 	struct retro_game_info gi;
@@ -653,6 +674,8 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	if (!c->initialized) {
 		double t0 = dbg_now_ms();
 
+		/* FreeJ2ME-Plus starts its process in here, not in load_game */
+		if (c->proc_let_go) ps_before_start();
 		c->init();
 		c->initialized = true;
 		fprintf(stderr, "diatom: retro_init %-25s %6.1f ms\n",
@@ -870,7 +893,7 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
  * cores ZyperOS ships were each read and measured to stay open; a core nobody
  * here has read starts clean, as under RetroArch, and costs a dlopen and a
  * retro_init a game. See core_is_shipped. */
-static bool one_game_per_load(diatom_core *c)
+static bool one_game_per_load(const diatom_core *c)
 {
 	struct retro_system_info si;
 
@@ -884,6 +907,23 @@ static bool one_game_per_load(diatom_core *c)
 	                           !strcmp(si.library_name, "PrBoom") ||
 	                           !strcmp(si.library_name, "blueMSX") ||
 	                           !strcmp(si.library_name, "Flycast"));
+}
+
+/* A game whose core could not get its frames shown on Vulkan is loaded once
+ * more. The core asks whether Vulkan works here as it loads, hears no
+ * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again
+ * in between, as between two games on the GPU (diatom_core_stop). Not for a
+ * core that must also be unloaded: only the registry opens a core again. */
+bool diatom_core_start(diatom_core *c, const char *rom_path)
+{
+	if (core_start_once(c, rom_path)) return true;
+	if (!diatom_hw_vulkan_failed() || one_game_per_load(c)) return false;
+	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
+	if (c->initialized) {
+		c->deinit();
+		c->initialized = false;
+	}
+	return core_start_once(c, rom_path);
 }
 
 /* Stops the GAME, not the core. The core stays initialized and stays mapped -
@@ -913,6 +953,9 @@ void diatom_core_stop(diatom_core *c)
 			c->deinit();
 			c->initialized = false;
 		}
+		/* Its context last: a core may delete its GL objects only as it
+		 * ends, and both N64 cores do (hw.c) */
+		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
 		 * unloaded; the registry opens it again for its next game. Its
 		 * option table goes first: it borrows the library's strings. */
