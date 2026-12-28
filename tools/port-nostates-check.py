@@ -143,10 +143,12 @@ def launcher(tmp, desk, listed, old=False):
 
 # ---- launch.sh --------------------------------------------------------------
 
-def launch_sh(tmp, fields, handed):
-    """run_port with the Pixel 2's device.sh, its paths in a scratch folder"""
-    print(f'launch.sh, {"a" if handed else "no"} hand-over:')
-    d = tmp / ('sh-handed' if handed else 'sh')
+def launch_run(d, fields, hand, helper):
+    """run_port with the Pixel 2's device.sh, its paths in the scratch folder
+    `d`: the port of the launcher's request `fields`, with the hand-over's
+    lines `hand` (None: no hand-over; {d} is the folder) and `helper`, what the
+    stand-in for the image's helper does, in sh. A second start of the
+    launcher finds the port ended; what is in tmp/ then goes to `d`/after"""
     card, bin_ = d / 'card', d / 'bin'
     zy, port = card / 'ZyperOS', card / 'Roms/Ports' / PORT
 
@@ -173,14 +175,16 @@ def launch_sh(tmp, fields, handed):
                          'os.execvp(sys.argv[1], sys.argv[1:])\n', True)
     put(zy / 'diatom', '#!/bin/sh\nexit 0\n', True)
     put(zy / 'portkeys', '#!/bin/sh\ntrap "exit 0" TERM\nwhile :; do sleep 0.05; done\n', True)
-    put(d / 'helper', f'#!/bin/sh\necho "$*" > "{d}/helped"\n', True)
+    put(d / 'helper', f'#!/bin/sh\necho "$*" > "{d}/helped"\n{helper}\n', True)
     put(port, f'#!/bin/bash\necho ran > "{d}/ran"\n')
     put(d / 'request', '\t'.join([str(port)] + fields[1:]) + '\n')
-    hand = f'printf "%s\\n\\n\\n" "{card}/states/{PORT}" > "{d}/tmp/{HAND}"' if handed else ':'
+    if hand is not None:
+        put(d / 'hand', ''.join(line.replace('{d}', str(d)) + '\n' for line in hand))
+    hand = f'cp "{d}/hand" "{d}/tmp/{HAND}"' if hand is not None else ':'
     put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in -*) exit 0 ;; esac
 n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
-if [ $n = 1 ]; then {hand}; cp "{d}/request" "{d}/tmp/zyperos_port"; else : > "{d}/tmp/zyperos_poweroff"; fi
+if [ $n = 1 ]; then {hand}; cp "{d}/request" "{d}/tmp/zyperos_port"; else cp -R "{d}/tmp" "{d}/after"; : > "{d}/tmp/zyperos_poweroff"; fi
 exit 0
 ''', True)
     env = dict(os.environ, PATH=f'{bin_}:{os.environ["PATH"]}')
@@ -189,7 +193,14 @@ exit 0
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
     except subprocess.TimeoutExpired:
         check(False, 'launch.sh ended (it ran 60 s)')
-    helped = (d / 'helped').read_text().strip() if (d / 'helped').exists() else None
+    return (d / 'helped').read_text().strip() if (d / 'helped').exists() else None
+
+
+def launch_sh(tmp, fields, handed):
+    print(f'launch.sh, {"a" if handed else "no"} hand-over:')
+    d = tmp / ('sh-handed' if handed else 'sh')
+    card, port = d / 'card', d / 'card/Roms/Ports' / PORT
+    helped = launch_run(d, fields, ['{d}/card/states/' + PORT, '', ''] if handed else None, '')
     if handed:
         check(bool(helped) and helped.startswith('run ') and helped.endswith(str(port)),
               f'the helper starts the script ({helped})')
