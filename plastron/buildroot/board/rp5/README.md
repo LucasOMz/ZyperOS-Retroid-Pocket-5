@@ -158,7 +158,8 @@ Not run on a unit yet:
   blanks before it frees its buffers;
 - the amplifiers and the headphones' codec never asleep (`init.d/sound`), as
   ROCKNIX's udev rules keep them;
-- Diatom's volume on the launcher's scale: it was left at the third card's;
+- the volume's top back at 0 dB (84) from the 36 dB over it that the third
+  card's silence had asked for, in the launcher and Diatom alike;
 - `dmesg.txt` has the amplifiers' state and registers.
 
 The headphones still have no route.

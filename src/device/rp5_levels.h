@@ -6,25 +6,24 @@
  *
  * The volume is the speakers' alone, the digital gain of the DSP's two
  * speaker channels, a control each (lpass-wsa-macro.c: 0 to 124, 1 dB a step,
- * 84 at 0 dB, 0 the cut). Level 20 is 120, where ROCKNIX's start leaves them
- * for this handheld's speakers (its RetroidPocket.conf): with 84 at the top,
- * a unit's owner heard nothing at half (2026-12-28), though its amplifiers
- * were on: "PA Volume" read 8, what wsa881x.c writes as playback powers one
- * up, whatever init.d/sound set. Level 0's place is 48 dB
- * under it, a window wider than the Pixel 2's 36 dB, so the lowest levels are
- * still quiet should the top be loud; not tuned by ear yet. The amplifiers'
- * own gain is the board's init.d/sound's. The headphones have no route yet,
+ * 84 at 0 dB, 0 the cut). Level 20 is 84, alsa-ucm-conf's for this codec
+ * (qcom-lpass/wsa-macro/init.conf), and the window the Pixel 2's 36 dB. Not
+ * tuned by ear: no unit has made a sound yet. 120, where ROCKNIX's start
+ * leaves them, was tried while the DSP was given nothing to play (board/rp5's
+ * README.md): it is 36 dB over full scale, too much for small speakers until
+ * somebody has heard 84. The amplifiers' own gain is the board's
+ * init.d/sound's. The headphones have no route yet,
  * so their window is the speakers'. */
 #include "../audioout.h"
 
 #define SPK_ATT_TOP    0
-#define SPK_ATT_BOTTOM 48
+#define SPK_ATT_BOTTOM 36
 #define HP_ATT_TOP     0
-#define HP_ATT_BOTTOM  48
+#define HP_ATT_BOTTOM  36
 
 #define GAIN_CTL      "WSA_RX0 Digital Volume"
 #define GAIN_CTL2     "WSA_RX1 Digital Volume"
-#define GAIN_RAW_MAX  120
+#define GAIN_RAW_MAX  84
 #define VOL_MAX       20     /* PLAT_VOL_MAX: 21 positions, 0..20 */
 
 /* A USB-C DAC's software volume, as on the Pixel 2 (usbdac_levels.h) */

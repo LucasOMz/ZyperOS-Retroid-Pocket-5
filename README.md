@@ -18,12 +18,14 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Iniciar pelo cartão SD | ✅ Funciona |
 | Tela e menu inicial | ✅ Funciona |
 | Botões, analógicos e gatilhos | ✅ Funciona |
-| Brilho | ✅ Funciona; aumentar por HOME + Volume + está em teste |
+| Brilho (HOME + Volume) | ✅ Funciona |
 | Wi-Fi | ✅ Funciona |
 | Transferência de arquivos por USB | ✅ Funciona |
-| Som | 🧪 Correção feita, falta confirmar no aparelho |
-| Botão Volume + | 🧪 Correção feita, falta confirmar no aparelho |
-| Pasta Ports e PortMaster | 🧪 Incluídos, falta confirmar no aparelho |
+| Som nos alto-falantes | 🧪 Correção feita, falta confirmar no aparelho |
+| Som no fone (P2) | ❌ Ainda não |
+| Botões de volume | ✅ Funcionam |
+| Barra de volume e brilho dentro de ports e jogos | 🧪 Correção feita, falta confirmar no aparelho |
+| Pasta Ports e PortMaster | ✅ Funcionam |
 | Fone de ouvido, Bluetooth, suspensão, ventoinha | ⏳ Ainda não |
 | PlayStation 2 e GameCube | 💡 Ideia para depois do port básico |
 

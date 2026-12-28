@@ -16,12 +16,12 @@
 
 #define RK_LEVELS        1
 #define SPK_ATT_TOP      0
-#define SPK_ATT_BOTTOM   48
+#define SPK_ATT_BOTTOM   36
 #define HP_ATT_TOP       0
-#define HP_ATT_BOTTOM    48
+#define HP_ATT_BOTTOM    36
 #define RK_GAIN_CTL      "WSA_RX0 Digital Volume"
 #define RK_GAIN_CTL2     "WSA_RX1 Digital Volume"
-#define RK_GAIN_RAW_MAX  120
+#define RK_GAIN_RAW_MAX  84
 #define RK_BACKLIGHT     "/sys/class/backlight/ae94000.dsi.0/brightness"
 #define RK_BRIGHT_LADDER { 17, 22, 28, 36, 46, 58, 74, 95, 122, 156, 199, 255 }
 
