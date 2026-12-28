@@ -186,6 +186,8 @@
 		const on = state.screen === "main" && state.step === "card" && !!state.device && noSystem(c);
 		if (on) none.say("stop", "There is no ZyperOS on this card", (state.want === "update" ? "Only a ZyperOS card can be updated." : "Games can only be added to a ZyperOS card.") + " Installing ZyperOS erases everything on this card.", 1,
 			{ go: "Install ZyperOS…", run: () => { chooseWant("fresh"); window.zSetupOn("card"); } });
+		// (it says why Next is off, so it is never out of view: under two cards in a small window it was)
+		if (on && !noneW.classList.contains("on")) window.zMig.ride(() => state.step === "card" && noneW.classList.contains("on") ? noneW.closest(".wf-step") : null, (r) => Math.max(0, r.end + 8 - (r.view - 30)), "none");
 		noneW.classList.toggle("on", on); $("card-say").classList.toggle("quiet", on);
 	}
 	function draw() {

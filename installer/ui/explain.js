@@ -13,7 +13,7 @@
 			h("header", {}, x.pic ? h("img", { src: x.pic, alt: "", class: x.wide ? "" : "px" }) : null, h("div", {}, h("h2", { id: "ex-h", text: x.title }), x.lead ? h("p", { text: x.lead }) : null), x.foot ? h("button", { type: "button", class: "ex-x", "aria-label": "Close", title: "Close (Esc)", text: "×", onclick: () => { sfx("back"); shut(); } }) : null),
 			h("div", { class: "ex-body" }, ...x.body),
 			h("footer", {}, ...(x.foot || [no]), x.go ? h("button", { type: "button", class: "go", text: x.go[0], onclick: () => { sfx("next"); shut(); x.go[1](); } }) : null));
-		const veil = h("div", { class: "ex", onclick: (e) => { if (e.target === veil) shut(); } }, card);
+		const veil = h("div", { class: "ex", onclick: (e) => { /* (not the second click of a double one that opened it) */ if (e.target === veil && e.detail < 2) shut(); } }, card);
 		function shut() {
 			if (!open) return;
 			open = false; document.removeEventListener("keydown", key, true); veil.style.pointerEvents = "none";

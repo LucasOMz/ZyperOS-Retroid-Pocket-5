@@ -1098,9 +1098,12 @@
 		return inFull(w) + (b ? (li.classList.contains("on") ? inFull(b.firstElementChild) : 0) - b.getBoundingClientRect().height : 0);
 	};
 	let rider = null;
+	window.zRiding = () => !!rider;
 	// at(): the step to show, null once the page is another; to(r): how far to scroll from here, from where the step will be
 	function ride(at, to, key) {
 		if (rider && rider.key === key) { rider.at = at; rider.to = to; return; }
+		// (the steps' own scrolling has the page: what follows an opening leaves it alone, or each undoes the other's)
+		openedStop();
 		const m = $("main"), me = rider = { key, at, to, from: m.scrollTop, p0: 0, a: null, t0: performance.now(), want: null };
 		const pageOf = (li) => li.closest("#su-page") || li.closest(".step");
 		const goal = (li) => {

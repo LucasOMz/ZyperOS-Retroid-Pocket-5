@@ -1187,6 +1187,7 @@ const REF_SPRING = (() => { const z = 0.6, wn = 8.5, wd = wn * Math.sqrt(1 - z *
 // frame at a time while it grows, so the scroll rides the opening's own spring (an opening can start a frame or two
 // after the click, drawn by render). It stops once nothing is animating, or at the player's own scroll, click or key
 let opening = null;
+const openedStop = () => opening?.stop();
 function showOpened(t) {
 	opening?.stop();
 	const anc = [];
@@ -1200,6 +1201,7 @@ function showOpened(t) {
 	let quiet = 0, raf = 0;
 	const stop = () => { cancelAnimationFrame(raf); for (const k of ["wheel", "pointerdown", "keydown"]) removeEventListener(k, stop, true); if (opening && opening.stop === stop) opening = null; };
 	const frame = () => {
+		if (window.zRiding && window.zRiding()) return stop();
 		quiet = busy() ? 0 : quiet + 1;
 		const grew = anc.find(([e, h0]) => e.isConnected && e.getBoundingClientRect().height > h0 + 4);
 		if (grew) {
@@ -3021,6 +3023,7 @@ function goInto(el) {
 // A question in a window, answered by one of two pictures: opts is [{ on, pic, name, what }], had the answer it was given
 // before. Picking one shuts it and hands the answer to `pick`; Cancel, Escape and a click beside it answer nothing
 function askTwo(title, opts, had, pick) {
+	if (document.querySelector(".cu-veil .ask-card") && document.querySelector(".cu-veil .ask-card").parentElement.style.pointerEvents !== "none") return;
 	const from = document.activeElement, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const shut = () => {
 		document.removeEventListener("keydown", key, true);
@@ -3034,7 +3037,7 @@ function askTwo(title, opts, had, pick) {
 		h("div", { class: "cu-top" }, h("b", { id: "ask-t", text: title })),
 		h("div", { class: "tiles" }, ...opts.map(tile)),
 		h("div", { class: "sa-acts" }, h("button", { type: "button", text: "Cancel", onclick: shut })));
-	const veil = h("div", { class: "cu-veil sa-veil", onclick: (e) => { if (e.target === veil) shut(); } }, box);
+	const veil = h("div", { class: "cu-veil sa-veil", onclick: (e) => { /* (not the second click of a double one that opened it) */ if (e.target === veil && e.detail < 2) shut(); } }, box);
 	const key = (e) => {
 		if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return shut(); }
 		if (e.key !== "Tab") return;

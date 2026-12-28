@@ -837,3 +837,5 @@ section[data-step="device"] .pick .pic, #hero-shot { will-change: transform; }
 /* a list with nothing in it says so */
 .mk-bt-none { margin: 28px 0; text-align: center; color: var(--text-soft); }
 .mk-bt-none[hidden], #mk-mstrip[hidden] { display: none; }
+/* in the smallest window its words go over two lines, so the two pictures beside it keep clear of the buttons */
+@media (max-width: 720px) { #bottom > .foot-verify span { max-width: 9em; white-space: normal; line-height: 1.2; } }
