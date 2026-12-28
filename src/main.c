@@ -2407,6 +2407,7 @@ void mp4_play_videos(const char *const *paths, int n, int start,
 	videos_new();
 	const double at = start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0;
 
+	mp4c_video_show(true);         /* the player is next, and the sound waits for its picture */
 	mp4c_play_videos(paths, n, start, at, start >= 0 && start < n ? vplay_speed_of(paths[start]) : 1.0, artist, album);
 	vplay_from(at);
 }
@@ -2417,6 +2418,7 @@ void mp4_play_films(const char *const *paths, int n, int start)
 	videos_new();
 	const double at = vidstate_place_of(paths[start]);
 
+	mp4c_video_show(true);         /* as mp4_play_videos */
 	mp4c_play_films(paths, n, start, at, vplay_speed_of(paths[start]));
 	vplay_from(at);
 }

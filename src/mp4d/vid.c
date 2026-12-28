@@ -121,6 +121,7 @@ static struct {
 	bool            show;
 	bool            resync;       /* show came on: catch up with the sound */
 	bool            quit;
+	unsigned        there;        /* the request a picture has gone out for, or never will (vid_ready) */
 	int             sub;          /* the text track asked for, -1 none (vid_subs) */
 	unsigned        sub_req;      /* bumped as it changes */
 } V = { .mu = PTHREAD_MUTEX_INITIALIZER, .sub = -1, .speed = 1 };
@@ -662,6 +663,8 @@ static void *vthread(void *arg)
 				preroll = true;
 			}
 			pthread_mutex_lock(&V.mu);
+			/* No picture of it, or the one it has is the one asked for */
+			if (!d || !preroll) V.there = seen;
 			continue;
 		}
 		/* Another text track of the open file: read again from here */
@@ -716,6 +719,7 @@ static void *vthread(void *arg)
 					pthread_mutex_unlock(&V.mu);
 					publish(d, pts);
 					pthread_mutex_lock(&V.mu);
+					V.there = seen;
 					shown_at = mono();
 				}
 				av_frame_unref(d->fr);
@@ -728,6 +732,7 @@ static void *vthread(void *arg)
 				 * error: as good as no decoder */
 				if (!d->decoded) set_trouble(MPF_NO_PICTURE);
 				d->eof = true;
+				V.there = seen;
 				continue;
 			}
 			have = true;
@@ -741,6 +746,7 @@ static void *vthread(void *arg)
 			av_frame_unref(d->fr);
 			pthread_mutex_lock(&V.mu);
 			have = preroll = false;
+			V.there = seen;
 			shown_at = mono();
 			continue;
 		}
@@ -890,6 +896,17 @@ void vid_clock(double heard, bool playing, double speed)
 	 * and the thread already knows when its next picture is due. */
 	if (changed) pthread_cond_signal(&V.cv);
 	pthread_mutex_unlock(&V.mu);
+}
+
+bool vid_ready(void)
+{
+	bool is;
+
+	if (!g_started) return true;
+	pthread_mutex_lock(&V.mu);
+	is = !V.open || !V.show || V.there == V.req;
+	pthread_mutex_unlock(&V.mu);
+	return is;
 }
 
 void vid_show(bool on)

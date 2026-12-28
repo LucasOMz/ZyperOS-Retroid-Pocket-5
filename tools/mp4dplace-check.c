@@ -95,6 +95,7 @@ bool vid_sub_take(vid_sub *out) { (void)out; return false; }
 void vid_close(void) {}
 void vid_clock(double at, bool playing, double speed) { (void)at; (void)playing; (void)speed; }
 void vid_show(bool on) { (void)on; }
+bool vid_ready(void) { return true; }
 bool far_is(const char *path) { (void)path; return false; }
 bool far_waits(void) { return false; }
 bool (*dec_stop)(void *ctx);
