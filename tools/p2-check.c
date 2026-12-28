@@ -1692,6 +1692,65 @@ static void hint_only_fetch(void)
 	CHECK(!p2_hint_for("SFC", "Another Game.sfc", "snes9x2010", true));
 }
 
+/* The page and its row go back to the game on a new player 2 only. */
+static void menu_joins(void)
+{
+	unsigned opened;
+	const p2_link ways[] = { P2_CABLE, P2_NETWORK, P2_HOTSPOT };
+
+	for (unsigned i = 0; i < sizeof ways / sizeof ways[0]; i++) {
+		fresh();
+		opened = p2_joins();
+		CHECK(p2_start("fceumm", ways[i]));
+		g_hs = HOTSPOT_UP;
+		g_guests = 2;       /* no player 2 */
+		ticks(500);
+		CHECK(p2_joins() == opened);
+		g_guests = 1;
+		ticks(500);
+		CHECK(p2_joins() == opened + 1);
+		/* Reopened: a guest who is there is no join, nor is a short blip */
+		opened = p2_joins();
+		ticks(500);
+		g_guests = 0;
+		ticks(500);
+		g_guests = 1;
+		ticks(500);
+		CHECK(p2_joins() == opened);
+		/* Gone for good, then back on the same start: a join */
+		g_guests = 0;
+		ticks(6000);
+		CHECK(p2_state_now() == P2_WAITING && p2_joins() == opened);
+		g_guests = 1;
+		ticks(500);
+		CHECK(p2_state_now() == P2_CONNECTED && p2_joins() == opened + 1);
+		p2_stop();
+		CHECK(p2_joins() == opened + 1);
+	}
+
+	fresh();
+	opened = p2_joins();
+	g_spawn_fails = true;
+	CHECK(!p2_start("fceumm", P2_CABLE) && p2_joins() == opened);
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_same_set(true) && p2_joins() == opened);
+	g_same_ans = 0;
+	CHECK(!p2_usb_set(true) && p2_joins() == opened);
+	g_same_ans = 1;
+	CHECK(p2_usb_set(true) && p2_joins() == opened + 1);
+	opened = p2_joins();
+	g_fake_pad = 0;
+	ticks(1000);
+	g_fake_pad = 1;
+	ticks(1000);
+	CHECK(p2_joins() == opened + 1);
+	opened = p2_joins();
+	CHECK(p2_usb_set(false) && p2_joins() == opened);
+	g_fake_pad = 0;
+	CHECK(p2_usb_set(true) && p2_joins() == opened);
+}
+
 int main(void)
 {
 	/* p2.c's lines are the launcher's log; the check says only what failed */
@@ -1710,6 +1769,7 @@ int main(void)
 	p2_stop_after_any_end();
 	game_end_is_quiet();
 	guest_notices();
+	menu_joins();
 	blip_says_nothing();
 	hotspot_failures();
 	restart_reads_its_own_answer();
