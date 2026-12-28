@@ -37,6 +37,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import deskwalk as dw  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 DELAY_MS = 3000
 # Far beyond the slowest computer's answer: reached only when it never comes
@@ -147,20 +149,12 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS)
             check(False, f'{name}: the control socket is up')
             print(logf.read_text()[-2000:])
             return
-        # The computer on the cable is asked about once the shelf is up
-        m = wait_for(logf, r'usb: a computer is on the cable', timeout=15)
-        check(m is not None, f'{name}: the computer on the cable is asked about')
-        # The question up and taking presses, then its next tile under the
-        # cursor: a press while it opens is let go by, and one that comes with
-        # Right's is A on the tile before
-        def tile():
-            s = ask(sock, 'state')
-            return s.get('focus') if s.get('screen') == 'Computer Connected' else None
-        first = until(tile, bool)
-        check(bool(first), f'{name}: Computer Connected is up ({first})')
-        ask(sock, 'tap right')
-        second = until(tile, lambda t: t not in (None, first))
-        check(second not in (None, first), f'{name}: Right steps to its next tile ({first}, {second})')
+        # The computer on the cable is told of once the shelf is up, and the
+        # USB Cable tile's list has File Transfer, the cursor on it
+        w = dw.Walk(sock, p, logf)
+        check(w.up() and dw.cable_told(w), f'{name}: the computer on the cable is told of')
+        check(w.step('select', dw.SHEET) and dw.sheet_tiles(w, dw.CABLE) is not None and
+              w.step('a', dw.CABLE, 'Web Portal'), f'{name}: the USB Cable tile, its list on Web Portal')
         mark = len(logf.read_text(errors='replace'))
         t_press = time.time()
         lat = ask(sock, 'latency a')

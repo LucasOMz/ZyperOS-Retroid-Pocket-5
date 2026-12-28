@@ -351,11 +351,9 @@ class Checks:
         x.cable(root, True, 'configured', True, True)
         with Run(self, 'transfer', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}) as r:
             w = r.w
-            if not check(w.up() and dw.until(lambda: w.at('Computer Connected')), 'a computer is on the cable'):
+            if not check(w.up() and dw.cable_told(w), 'a computer is on the cable'):
                 return
-            w.to('right', 'Web Portal', 'Computer Connected', 3)
-            w.press('a')
-            if not check(r.said("xfer: the page's first frame"), 'its page is up'):
+            if not check(dw.cable_choose(w) and r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
             m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
@@ -398,10 +396,8 @@ class Checks:
         x.cable(root, True, 'configured', True, True)
         with Run(self, 'tiletransfer', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}) as r:
             w = r.w
-            if not check(w.up() and dw.until(lambda: w.at('Computer Connected')), 'a computer is on the cable'):
+            if not check(w.up() and dw.cable_told(w), 'a computer is on the cable'):
                 return
-            w.press('b')
-            dw.until(lambda: w.at('systems'))
             w.step('menu', 'Games')
             page = w.state().get('screen')
             if not check(w.step('select', dw.SHEET) and find(w, CABLE), f'the tile, over MENU ("{page}")'):
@@ -450,10 +446,8 @@ class Checks:
         x.cable(root, True, 'configured', True, True)
         with Run(self, f'renamed{go}', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}) as r:
             w = r.w
-            if not check(w.up() and dw.until(lambda: w.at('Computer Connected')), 'a computer is on the cable'):
+            if not check(w.up() and dw.cable_told(w), 'a computer is on the cable'):
                 return True
-            w.press('b')
-            dw.until(lambda: w.at('systems'))
             w.step('a', 'games')
             w.press('x')
             dw.until(lambda: not w.at('games'))
@@ -503,9 +497,9 @@ class Checks:
         return True
 
     def cable(self):
-        """A computer comes onto the cable while a full page is up: SELECT
-        there does not open a sheet that closes at once, again and again. The
-        page closes with it, and the home asks"""
+        """A computer comes onto the cable while a full page is up: a toast says
+        so over it and the page stays, and SELECT there opens Quick Settings,
+        with the USB Cable tile in it, and closes back to the page"""
         print('A computer on the cable, over a page:')
         x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
         root = self.tmp / 'latecable'
@@ -517,9 +511,9 @@ class Checks:
             if not check(ok and w.step('a', 'Storage'), f'a full page is up ("{w.state().get("screen")}")'):
                 return
             x.cable(root, True, 'configured', True, True)
-            time.sleep(3)
-            w.press('select')
-            check(dw.until(lambda: w.at('Computer Connected')), f'SELECT: the home asks about it ("{w.state().get("screen")}")')
+            check(dw.cable_told(w) and w.at('Storage'), f'told of, and the page stays ("{w.state().get("screen")}")')
+            check(w.step('select', dw.SHEET) and find(w, CABLE), 'SELECT: the sheet, the USB Cable tile in it')
+            check(w.step('select', 'Storage') or w.step('b', 'Storage'), f'and back on the page ("{w.state().get("screen")}")')
 
     def player2(self):
         print('Player 2:')

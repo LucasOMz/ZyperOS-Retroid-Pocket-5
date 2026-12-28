@@ -15,7 +15,7 @@ and tools/mp4resume-start.py's stand-in Diatom for the game:
   - as the R36S, Developer Mode and SSH over USB on, back into a game: the
     link is bound with the game up, a computer takes it, SSH waits until
     usb0 has the handheld's own address and is started then, and nothing is
-    asked over the game; the game left, the home asks Computer Connected
+    said over the game; the game left, the home tells of the computer
     once;
   - the same with the start on the home, as it always was;
   - SSH over USB off, or Developer Mode off: the port is a host all along
@@ -41,7 +41,8 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASKED = 'Computer Connected'
+# SSH cannot start on this computer, so the toast's line is Charge Only's
+TOLD = r'usb: told of a computer: '
 fails = []
 
 
@@ -156,13 +157,13 @@ def walk(binary, tmp, base, name, label, device, keys, game, linked):
         check(dw.until(lambda: r.s.said(r'devmode: SSH (on|did not start)'), 5),
               'usb0 has its address: SSH is started for it')
         if not game:
-            check(dw.until(lambda: r.w.at(ASKED), 5), f'{ASKED} asks, as at every plug')
+            check(dw.until(lambda: r.s.said(TOLD), 8), "told of on a toast, as at every plug")
             return
-        check(not r.w.at(ASKED) and r.w.state().get('focus') == 'Continue', 'nothing asked over the game')
+        check(not r.s.said('usb: told of') and r.w.state().get('focus') == 'Continue', 'nothing said over the game')
         r.w.press('a')
         check(dw.until(lambda: any(l.startswith('RESUME') for l in r.diatom.lines), 5), 'Continue: the game goes on')
         r.diatom.end()
-        check(dw.until(lambda: r.w.at(ASKED), 10), f'the game left, {ASKED} asks')
+        check(dw.until(lambda: r.s.said(TOLD), 10), "the game left: told of on a toast")
         check(r.bound(), 'and the link is bound still')
     finally:
         r.stop()

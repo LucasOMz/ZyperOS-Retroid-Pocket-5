@@ -414,7 +414,7 @@ usb_offer_show
 usb_questions
 usblink_dev_image
 usblink_developer
-usblink_follow
+usblink_charge
 usblink_port_start
 usblink_release_dev
 usblink_sync

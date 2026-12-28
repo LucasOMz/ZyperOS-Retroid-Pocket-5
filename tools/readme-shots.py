@@ -203,9 +203,9 @@ SHOTS={
     # ...and Same Buttons in force, the cursor on it: the handheld's own
     # buttons player 2's too, for a game played in turns
     'player2-same':('demo','NES',['--screen','games','--player2','same']),
-    # Computer Connected as a release image asks it: Charge Only, File
-    # Transfer and Flash Drive, with no development image's Developer (SSH)
-    'usb-ask':('demo','PS1',['--usb-ask','0','plain','drive']),
+    # What a computer's cable can do, on a release image: Charge Only, Web
+    # Portal and Flash Drive, with no development image's Developer (SSH)
+    'usb-ask':('demo','PS1',['--usb-cable','1']),
     # USB File Transfer's steps (DESIGN.md 11.35): the cable ticked, the
     # address waited on too long, and its hint
     'usb-steps':('demo','PS1',['--hare-steps','usb','noaddress']),
