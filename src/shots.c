@@ -2573,7 +2573,8 @@ static void shot_compose_once(app *a)
 		 * share of its span, which is the panel's to measure */
 		if (shot_about != 2 && shot_about < ABOUT_WALKED && shot_about_scroll >= 0)
 			g_menu_scroll_frac = shot_about_scroll;
-		about_draw(a, &v, shot_about);
+		v.tabs = about_tabs(shot_about);
+		about_draw(a, &v);
 		g_menu_scroll_frac = -1;
 		return;
 	}
