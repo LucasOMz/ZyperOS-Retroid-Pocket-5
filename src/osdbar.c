@@ -500,13 +500,13 @@ float osdbar_word_x(const osdbar_look *l)
 void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
                         int theme, const osdbar_look *look, float alpha, bool premul)
 {
-	/* The largest the bar is ever drawn, at scale 1. Kept from one call to
+	/* The largest the bar is ever drawn. Kept from one call to
 	 * the next with what it was painted for, so a call that asks for the
 	 * same bar - the same theme, look, scale and size - at another opacity,
 	 * or premultiplied where it was straight, is only the conversion at the
 	 * end: about twenty a show, each a whole paint before, on the thread
 	 * Diatom presents from. While the boost moves, every frame is a paint. */
-	static float f[OSDBAR_W * OSDBAR_H * 4];
+	static float f[OSDBAR_PX_MAX * 4];
 	static struct {
 		bool valid;
 		int theme, w, h;

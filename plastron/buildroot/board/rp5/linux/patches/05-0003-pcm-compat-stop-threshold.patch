@@ -1,0 +1,19 @@
+Subject: ALSA: pcm: a 32-bit program's stop_threshold of the boundary
+
+A 32-bit program's boundary is below the kernel's 64-bit one, so its "never
+stop" (stop_threshold at the boundary) was taken as a number of frames, and
+starting with an empty buffer, as alsa-lib's dmix does, gave -EPIPE. Taken as
+silence_size is already.
+
+--- a/sound/core/pcm_compat.c
++++ b/sound/core/pcm_compat.c
+@@ -110,6 +110,9 @@
+ 	boundary = recalculate_boundary(substream->runtime);
+ 	if (boundary && params.silence_size >= boundary)
+ 		params.silence_size = substream->runtime->boundary;
++	/* The same for "never stops", which snd_pcm_playback_data() looks for */
++	if (boundary && params.stop_threshold >= boundary)
++		params.stop_threshold = substream->runtime->boundary;
+ 	err = snd_pcm_sw_params(substream, &params);
+ 	if (err < 0)
+ 		return err;

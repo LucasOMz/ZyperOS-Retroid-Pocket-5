@@ -228,7 +228,7 @@ static unsigned g_osd_colors_seen;
 static void draw_level_bar(const osdbar_look *look, int theme, float alpha,
                            float rise, bool turned)
 {
-	static uint32_t px[OSDBAR_W * OSDBAR_H];
+	static uint32_t px[OSDBAR_PX_MAX];
 	static osdbar_look drawn;
 	static bool drawn_any;
 	static int drawn_theme, drawn_a, w, h;

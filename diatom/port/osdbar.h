@@ -129,6 +129,10 @@ static inline int osdbar_hold_next_ms(uint32_t held, uint32_t total)
  * the top edge, in the middle, at every width. */
 #define OSDBAR_W 596
 #define OSDBAR_H 92
+/* The most pixels it is ever painted in (osdbar_size): room for half as much
+ * again as the canvas's units each way. A 1920x1080 panel of 68.5 mm is
+ * 1.0714 a unit (src/canvasfit.h); past this nothing is painted */
+#define OSDBAR_PX_MAX ((OSDBAR_W * 3 / 2) * (OSDBAR_H * 3 / 2))
 #define OSDBAR_X_ON(cw) (((cw) - OSDBAR_W) / 2)
 #define OSDBAR_Y 10
 

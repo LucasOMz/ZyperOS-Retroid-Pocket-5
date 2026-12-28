@@ -87,7 +87,7 @@ static int is_rgb(uint32_t p, ds_rgb c)
  * system's, so one control does not change color as it is scrolled past. */
 static void segments(int theme, float scale, int kind, int level, int max)
 {
-	static uint32_t px[OSDBAR_W * OSDBAR_H];
+	static uint32_t px[OSDBAR_PX_MAX];
 	const ds_theme *th = &DS_THEME[theme];
 	ds_rgb on = kind == OSDBAR_BRIGHT ? th->light : th->accent_ink;
 	char what[160], name[64];
@@ -131,7 +131,7 @@ static float body_edge(const uint32_t *px, int w, float scale, int dir)
 
 static void muted(int theme, float scale)
 {
-	static uint32_t px[OSDBAR_W * OSDBAR_H], plain[OSDBAR_W * OSDBAR_H];
+	static uint32_t px[OSDBAR_PX_MAX], plain[OSDBAR_PX_MAX];
 	const ds_theme *th = &DS_THEME[theme];
 	const float cx = OSDBAR_W / 2.0f, unit = 1.5f / scale;
 	char what[160], name[64];
@@ -206,7 +206,7 @@ static int near_rgb(uint32_t p, ds_rgb c)
  * lower edge, 4 units lower and 8 units soft, is still 81% there. */
 static void pill(int theme, float scale)
 {
-	static uint32_t px[OSDBAR_W * OSDBAR_H];
+	static uint32_t px[OSDBAR_PX_MAX];
 	const ds_theme *th = &DS_THEME[theme];
 	char what[160];
 	int w, h;
@@ -252,7 +252,7 @@ static void pill(int theme, float scale)
  * with its right leg out of the body. */
 static void holds(int theme, float scale)
 {
-	static uint32_t px[OSDBAR_W * OSDBAR_H], other[OSDBAR_W * OSDBAR_H];
+	static uint32_t px[OSDBAR_PX_MAX], other[OSDBAR_PX_MAX];
 	const ds_theme *th = &DS_THEME[theme];
 	const float cx = PILL_L + 40.0f, sw = (SEG_X1 - SEG_X0 - 4.0f * 19) / 20;
 	char what[200], name[80];
@@ -484,7 +484,7 @@ static void fresh(uint32_t *px, bar_in b, float alpha, bool premul)
 {
 	bar_in z = { 1 - b.theme, b.kind == OSDBAR_VOLUME ? OSDBAR_BRIGHT : OSDBAR_VOLUME, 2, 7,
 	             b.scale == 1.0f ? 0.625f : 1.0f };
-	static uint32_t scratch[OSDBAR_W * OSDBAR_H];
+	static uint32_t scratch[OSDBAR_PX_MAX];
 
 	draw(scratch, z, 1.0f, false);
 	draw(px, b, alpha, premul);
@@ -492,7 +492,7 @@ static void fresh(uint32_t *px, bar_in b, float alpha, bool premul)
 
 static void repaints(void)
 {
-	static uint32_t want[OSDBAR_W * OSDBAR_H], got[OSDBAR_W * OSDBAR_H], before[OSDBAR_W * OSDBAR_H];
+	static uint32_t want[OSDBAR_PX_MAX], got[OSDBAR_PX_MAX], before[OSDBAR_PX_MAX];
 	const bar_in x = { DS_DARK, OSDBAR_VOLUME, 13, 20, 0.625f };
 	const bar_in v[] = {
 		{ DS_LIGHT, OSDBAR_VOLUME, 13, 20, 0.625f },
@@ -542,8 +542,8 @@ static void repaints(void)
 
 int main(int argc, char **argv)
 {
-	static uint32_t px[OSDBAR_W * OSDBAR_H];
-	static uint32_t other[OSDBAR_W * OSDBAR_H];
+	static uint32_t px[OSDBAR_PX_MAX];
+	static uint32_t other[OSDBAR_PX_MAX];
 	float a, rise;
 	int w, h, t;
 
@@ -559,6 +559,7 @@ int main(int argc, char **argv)
 		segments(t, 1.0f, OSDBAR_VOLUME, 13, 20);
 		segments(t, 1.0f, OSDBAR_VOLUME, 20, 20);
 		segments(t, 0.625f, OSDBAR_VOLUME, 7, 20);
+		segments(t, 1080 / 1008.0f, OSDBAR_VOLUME, 7, 20);   /* a 1920x1080 panel */
 		segments(t, 1.0f, OSDBAR_BRIGHT, 0, 11);
 		segments(t, 0.625f, OSDBAR_BRIGHT, 6, 11);
 		segments(t, 0.625f, OSDBAR_BRIGHT, 11, 11);

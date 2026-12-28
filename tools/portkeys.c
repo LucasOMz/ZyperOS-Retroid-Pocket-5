@@ -559,6 +559,22 @@ static void buffers_gone(void)
 	}
 }
 
+/* Two vertical blanks, after which the panel reads nothing of a window just
+ * turned off. The cursor's ioctl does not wait for one on every driver: msm's
+ * returns with the frame still being read, and a buffer freed then was read
+ * past its mapping, a few stray pixels where the bar had been (the RP5's
+ * SMMU faults). A display that counts none refuses at once. */
+static void blanks_wait(void)
+{
+	union drm_wait_vblank w = { .request = { .type = _DRM_VBLANK_RELATIVE, .sequence = 2 } };
+
+	if (G.crtc_index == 1)
+		w.request.type |= _DRM_VBLANK_SECONDARY;
+	else if (G.crtc_index > 1)
+		w.request.type |= ((unsigned)G.crtc_index << _DRM_VBLANK_HIGH_CRTC_SHIFT) & _DRM_VBLANK_HIGH_CRTC_MASK;
+	ioctl(G.fd, DRM_IOCTL_WAIT_VBLANK, &w);
+}
+
 static void release(bool port_gone)
 {
 	int i;
@@ -591,7 +607,7 @@ static void release(bool port_gone)
 	 * window (pill_let_go) has it off too. */
 	if (G.cursor || S.on) {
 		struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
-		ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
+		if (ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c) == 0 && !port_gone) blanks_wait();
 	}
 	/* With the port still running, take the rest of ours down and give the
 	 * memory back. With it gone, its file goes with this last copy, and the
@@ -926,7 +942,7 @@ static bool overlay_setup(void)
  * when the frame did not go up, and then the copy may have been let go of. */
 static bool put(const osdbar_look *look, float alpha, float rise)
 {
-	static uint32_t flat[OSDBAR_W * OSDBAR_H];
+	static uint32_t flat[OSDBAR_PX_MAX];
 	int next = G.cur ^ 1, x, y, lx, ly, px, py;
 	uint32_t *dst = G.map[next];
 
@@ -2032,7 +2048,7 @@ static int pill_alone(long now)
 static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, float a, float rise,
                        bool disc)
 {
-	static uint32_t flat[OSDBAR_W * OSDBAR_H];
+	static uint32_t flat[OSDBAR_PX_MAX];
 
 	memset(sc, 0, sizeof *sc);
 	sc->lw = lw;

@@ -60,3 +60,5 @@
 04-9900-i915-10bit-hack.patch
 04-9901-pm-disable-async-suspend-resume-by-default.patch
 05-0001-pm8150b-charger-online.patch
+05-0002-q6asm-dai-mix-in-place.patch
+05-0003-pcm-compat-stop-threshold.patch

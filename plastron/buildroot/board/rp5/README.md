@@ -136,12 +136,32 @@ starts, with ZyperOS's menu over it. Still no sound, from the speakers or the
 headphones (which have no route yet), and no volume or brightness bar over a
 port, though the keys work there.
 
-## The fifth card, not built yet
+Its `dmesg.txt`, from the same unit, says why:
 
+- sound: the mix's PCM was RUNNING with `hw_ptr` and `appl_ptr` at 0 after
+  12 s. The driver (`q6asm-dai.c`) queues a period when the application's
+  pointer passes it, and alsa-lib's dmix never moves that pointer, so the DSP
+  was given nothing. The route and the volumes were as set;
+- the bar: at 1.0714 of a unit it is 639x99 pixels, more than the 596x92
+  `osdbar_render_look` had room for, so nothing was painted. The few pixels
+  seen in its place come with SMMU faults of the display's as it goes: its
+  buffers were freed while the panel still read them.
+
+## The fifth card
+
+Not run on a unit yet:
+
+- the kernel's own patch 05-0002 queues such a buffer round and round, and
+  05-0003 lets a 32-bit program be the one that starts it;
+- the bar has room for one and a half times the canvas's units
+  (`OSDBAR_PX_MAX`), in games as well, and portkeys waits for two vertical
+  blanks before it frees its buffers;
 - the amplifiers and the headphones' codec never asleep (`init.d/sound`), as
-  ROCKNIX's udev rules keep them. Whether that is the silence is not known;
+  ROCKNIX's udev rules keep them;
 - Diatom's volume on the launcher's scale: it was left at the third card's;
 - `dmesg.txt` has the amplifiers' state and registers.
+
+The headphones still have no route.
 
 ## How it starts
 
