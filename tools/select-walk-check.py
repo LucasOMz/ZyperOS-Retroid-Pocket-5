@@ -411,6 +411,29 @@ class Checks:
             check(w.mp4(LIBRARY), 'MP4 opens after it')
             check(w.step('select', dw.SHEET) and w.step('b', LIBRARY), '...and stays: B on the sheet is MP4')
 
+    def port(self, w):
+        """The port File Transfer's page says, 80 when it says none"""
+        m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
+        return int(m.group(1) or m.group(2)) if m else 80
+
+    def wrongpins(self, port):
+        """Ten wrong PINs that count: after five the server takes none for
+        half a minute. How many it took"""
+        wrong, end = 0, time.monotonic() + 60
+        while wrong < 10 and time.monotonic() < end:
+            c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
+            try:
+                c.request('POST', '/api/auth', b'none')
+                status = c.getresponse().status
+            except OSError:
+                break
+            finally:
+                c.close()
+            wrong += status == 401
+            if status == 429:
+                time.sleep(1)
+        return wrong
+
     def freecard(self, name):
         """A card with one free game alone, so its home ends in Add your games"""
         card = self.card(name)
@@ -429,14 +452,16 @@ class Checks:
         print('Send, over the pages:')
         net = {'ZYPEROS_DESK_SHARE': '127.0.0.1', 'ZYPEROS_HTTP_PORTS': '18931,18932'}
 
-        def over(name, where, way, card=None, home='systems'):
-            with Run(self, 'send-' + name, net, card) as r:
+        def over(name, where, way, card=None, home='systems', env=None, first=None):
+            with Run(self, 'send-' + name, {**net, **(env or {})}, card) as r:
                 w = r.w
                 if not check(w.up('systems') and way(r, w), f'{where} is up'):
                     print(f'       {w.state()}')
                     return
                 if not check(w.step('select', dw.SHEET) and find(w, 'Share Games') and w.step('a', 'Share Games', 'Send'),
                              f'{where}: Share Games, on its sheet'):
+                    return
+                if first and not first(r):
                     return
                 w.afresh()
                 w.press('a')
@@ -525,6 +550,26 @@ class Checks:
             card = self.freecard('send-' + name)
             over(name, where, add(menu), card)
 
+        def addxfer(r, w):
+            if not dw.cable_told(w) or not on(w, 'ADD') or not w.step('a', 'add'):
+                return False
+            w.press('a')
+            up = dw.until(lambda: w.at(None, 'the way in'))
+            at['port'] = self.port(w)
+            return up
+
+        def ended(r):
+            # Send is refused while File Transfer runs. Under Share Games it
+            # is behind the shelf, where a run of wrong PINs ends it
+            self.wrongpins(at['port'])
+            return check(r.said('xfer: closed behind the shelf'), 'File Transfer ends under Share Games')
+        at = {}
+        x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
+        root = self.tmp / 'sendcable'
+        x.cable(root, True, 'configured', True, True)
+        over('addxfer', "File Transfer over Add Your Games' page", addxfer, self.freecard('send-addxfer'),
+             env={'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}, first=ended)
+
     def nomusic(self):
         print('a card with no music:')
         card = self.card('nomusic')
@@ -583,8 +628,7 @@ class Checks:
             if not check(ok and r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
-            m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
-            port = int(m.group(1) or m.group(2)) if m else 80
+            port = self.port(w)
 
             def answers(what, up):
                 c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
@@ -675,22 +719,8 @@ class Checks:
             if not check(r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
-            m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
-            port = int(m.group(1) or m.group(2)) if m else 80
-            # Ten that count: after five the server takes none for half a minute
-            wrong, end = 0, time.monotonic() + 60
-            while wrong < 10 and time.monotonic() < end:
-                c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
-                try:
-                    c.request('POST', '/api/auth', b'none')
-                    status = c.getresponse().status
-                except OSError:
-                    break
-                finally:
-                    c.close()
-                wrong += status == 401
-                if status == 429:
-                    time.sleep(1)
+            port = self.port(w)
+            wrong = self.wrongpins(port)
             time.sleep(1)
             check(wrong == 10 and 'closed behind the shelf' not in w.text() and not w.at(page),
                   f'{wrong} wrong PINs: its page is still there')
