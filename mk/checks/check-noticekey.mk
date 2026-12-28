@@ -1,4 +1,5 @@
 CHECKS += check-noticekey
+#@ handhelds
 #| "A friend can play" over a game (DESIGN.md 11.43), on every handheld: the key that opens the
 #| menu, its own or each one the player can choose, drawn for the notice as `ui_button` draws it
 #| on a screen, in both themes; the line whole beside it in every language; and no key for the

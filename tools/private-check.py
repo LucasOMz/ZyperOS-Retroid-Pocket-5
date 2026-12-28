@@ -632,7 +632,7 @@ http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
 85 -5 4100 wall 1 1 | 100 -5 4290 wall 1 1 | 92 1480 4150 wall 1 | 62 1480 4120 wall 1""",
     "a button, a page or a state, by the word the code has for it": """
 MP4 | SELECT | SELECT+%s | SELECT+R2 | SELECT+L1 | PIN | Wi-Fi password | Storage | Controls | Ports | (none) | selected | eject-first | works | refused | port
-idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
+MENU | idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
 sending | sending-items | receiving | offer-more | offer-port-long | no %.32s | full
 screenshot | launcher_shader | dpad | select | start | menu | volup | voldn | power | l1 | r1 | l2 | r2 | f1 | f2 | l3 | r3
 home | rest | menu-dot-low | menu-dot-middle | menu-dot-high | us | jp | eu | kr | au | wor | br | av1 | prores
