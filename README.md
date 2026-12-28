@@ -32,7 +32,8 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Suspensão pelo botão power | ✅ Funciona |
 | Bluetooth: fones | ✅ Funciona |
 | Bluetooth: controles | 🧪 Feito, falta confirmar no aparelho |
-| PlayStation 2 e GameCube | 💡 Ideia para depois do port básico |
+| GameCube (Dolphin) | 🧪 Feito, falta confirmar no aparelho |
+| PlayStation 2 | 💡 É o próximo |
 
 ## O aparelho
 

@@ -513,6 +513,12 @@ static const ctl_pad PADS[] = {
 	                 [P_L1] = BTN("L"), [P_R1] = BTN("R"),
 	                 [P_R2] = SAYS(S_CONTROLS_DPAD_STICK),
 	                 [P_START] = BTN("Start"), [P_SELECT] = BTN("Select") } },
+	/* Dolphin's pad (Source/Core/DolphinLibretro/Input.cpp at the pin): each
+	 * cap the GameCube button it names, Z on R1, the two triggers on L2 and
+	 * R2, all the way in at a press */
+	{ "GC", NULL, { [P_A] = BTN("A"), [P_B] = BTN("B"), [P_X] = BTN("X"), [P_Y] = BTN("Y"),
+	                [P_R1] = BTN("Z"), [P_L2] = SAYS_ON(S_CONTROLS_TRIGGER, "L"),
+	                [P_R2] = SAYS_ON(S_CONTROLS_TRIGGER, "R"), [P_START] = BTN("Start") } },
 	/* PrBoom's classic layout (libretro/libretro.c at the pin, after the
 	 * PlayStation's Doom): the d-pad walks and turns, the RetroPad's B
 	 * strafes while held and its X fires. map|DOOM swaps the two, so Fire is

@@ -161,6 +161,12 @@ static const sa_frame SA_FRAMES_GBC[] = {
     { 17, 94 }, { 18, 94 }, { 19, 94 }, { 20, 93 }, { 21, 94 }, { 22, 94 }, { 23, 94 }, { 24, 93 },
 };
 
+static const sa_frame SA_FRAMES_GC[] = {
+    { 0, 1200 }, { 1, 90 }, { 2, 700 }, { 1, 90 }, { 0, 260 }, { 3, 900 }, { 4, 90 }, { 5, 110 },
+    { 6, 110 }, { 5, 110 }, { 6, 110 }, { 5, 110 }, { 6, 110 }, { 5, 110 }, { 6, 110 }, { 5, 110 },
+    { 6, 110 }, { 5, 110 }, { 6, 110 }, { 4, 90 }, { 3, 900 },
+};
+
 static const sa_frame SA_FRAMES_GENESIS[] = {
     { 0, 720 }, { 1, 50 }, { 2, 80 }, { 3, 150 }, { 4, 100 }, { 5, 70 }, { 6, 60 }, { 7, 60 },
     { 8, 60 }, { 9, 60 }, { 10, 80 }, { 11, 70 }, { 12, 210 }, { 9, 280 }, { 12, 210 }, { 11, 80 },
@@ -432,6 +438,7 @@ static const sa_asset SA_ASSETS[] = {
     { "GB", "system-icons/GB.png", "system-icons/GB-still.png", 256, 8, 4, 30, 109, 79, 33, 26, 6000, SA_FRAMES_GB },
     { "GBA", "system-icons/GBA.png", "system-icons/GBA-still.png", 256, 4, 12, 47, 91, 101, 75, 50, 3900, SA_FRAMES_GBA },
     { "GBC", "system-icons/GBC.png", "system-icons/GBC-still.png", 256, 5, 6, 32, 102, 81, 50, 25, 6000, SA_FRAMES_GBC },
+    { "GC", "system-icons/GC.png", "system-icons/GC-still.png", 256, 2, 4, 21, 68, 4, 120, 130, 5640, SA_FRAMES_GC },
     { "GENESIS", "system-icons/GENESIS.png", "system-icons/GENESIS-still.png", 256, 2, 12, 42, 46, 35, 144, 183, 6000, SA_FRAMES_GENESIS },
     { "GG", "system-icons/GG.png", "system-icons/GG-still.png", 256, 2, 3, 12, 96, 102, 117, 49, 6000, SA_FRAMES_GG },
     { "GW", "system-icons/GW.png", "system-icons/GW-still.png", 256, 2, 5, 16, 39, 114, 176, 55, 6000, SA_FRAMES_GW },

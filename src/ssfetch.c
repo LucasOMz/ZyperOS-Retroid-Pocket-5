@@ -89,6 +89,9 @@ static const struct { const char *folder; int id; } SYS[] = {
 	/* Read from ScreenScraper's own page for it, systemeinfos.php, on
 	 * 2026-11-15: 109 is "SG-1000" */
 	{ "SG-1000",             109 },
+	/* Batocera's scraper's id for it (es-app/src/scrapers/ScreenScraper.cpp,
+	 * read 2026-12-28) */
+	{ "GameCube",             13 },
 };
 
 int ss_system_id(const char *folder)

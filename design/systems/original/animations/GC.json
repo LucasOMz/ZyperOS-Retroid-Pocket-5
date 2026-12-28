@@ -1,0 +1,143 @@
+{
+  "key": "GC",
+  "name": "GameCube",
+  "description": "The lid opens on the small disc and shuts, the power light comes on, and the disc turns",
+  "cell": 256,
+  "cols": 7,
+  "rows": 1,
+  "unique": 7,
+  "duration_ms": 5640,
+  "kind": "system",
+  "static": false,
+  "expected_poses": 7,
+  "pixel": true,
+  "grid": 256,
+  "motion_bounds": [
+    28,
+    4,
+    200,
+    228
+  ],
+  "frames": [
+    {
+      "tile": 0,
+      "ms": 1200
+    },
+    {
+      "tile": 1,
+      "ms": 90
+    },
+    {
+      "tile": 2,
+      "ms": 700
+    },
+    {
+      "tile": 1,
+      "ms": 90
+    },
+    {
+      "tile": 0,
+      "ms": 260
+    },
+    {
+      "tile": 3,
+      "ms": 900
+    },
+    {
+      "tile": 4,
+      "ms": 90
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 4,
+      "ms": 90
+    },
+    {
+      "tile": 3,
+      "ms": 900
+    }
+  ],
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 1835008,
+  "inputs": [
+    "pixel/GC/palette.txt",
+    "pixel/GC/case.txt",
+    "pixel/GC/scene.json",
+    "pixel/GC/poses/half.txt",
+    "pixel/GC/poses/halfon.txt",
+    "pixel/GC/poses/on.txt",
+    "pixel/GC/poses/open.txt",
+    "pixel/GC/poses/rest.txt",
+    "pixel/GC/poses/spin0.txt",
+    "pixel/GC/poses/spin1.txt"
+  ],
+  "renderers": [
+    "../../tools/systemart-pixel.py"
+  ],
+  "input_sha256": {
+    "pixel/GC/palette.txt": "f8edc69eb52a322feca94690abfa2afd1bed1a08c7045f81e4135df5d8aad2f2",
+    "pixel/GC/case.txt": "629376250f6408e634f6167ddeaae502c36e887f0a75d80632fd1f2f68407d80",
+    "pixel/GC/scene.json": "8ca08adfb4839adbe094c409285e9d63d3e9d1d209fd548d260a7b1ed6f4080d",
+    "pixel/GC/poses/half.txt": "3c0d26eeeaad0ccd2f3ba38d101643646d59ce955a63c93a03205e645dd6762b",
+    "pixel/GC/poses/halfon.txt": "bed52fb06233aa325b1abea69b8f3475f0a2c9d171d1c598f7ae8dc2753da05b",
+    "pixel/GC/poses/on.txt": "154a3e99171193d5d419e91fde4f612d5075e51a775b755de499e0d0328acccd",
+    "pixel/GC/poses/open.txt": "faad8357247d264eb2c08d6111a6c66c2e09459b2873fd2c17fbe73d4d43232a",
+    "pixel/GC/poses/rest.txt": "ac96e36df805da932617bc135dfc95d825ada403e80d752cb7e74c5d74c29837",
+    "pixel/GC/poses/spin0.txt": "592674c808ed6d51026741dd39eeff83e0b8f93616f89ac8213ee7f1785284a0",
+    "pixel/GC/poses/spin1.txt": "0be9cb8984142882070addee2ca6ef59261bdf1f8192f52a30adeb49f9b95c57"
+  },
+  "renderer_sha256": {
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
+  },
+  "atlas": "GC.png",
+  "still": "GC-still.png",
+  "atlas_sha256": "68a2aa402e5d5707adb1720887bbc833b85ac8baab43159b06c85f450eeabe58",
+  "still_sha256": "02fb13532325052c2d4546f3e3206ebea8d9d06d4619647aa3e55ab67c7618ea"
+}

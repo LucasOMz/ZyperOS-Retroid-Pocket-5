@@ -136,7 +136,7 @@ static void es_folders_check(void)
 		{ "cps2", "ARCADE" }, { "cps3", "ARCADE" }, { "doom", "DOOM" },
 		{ "dreamcast", "DC" }, { "famicom", "NES" }, { "fbneo", "ARCADE" },
 		{ "fds", "NES" }, { "gameandwatch", "GW" }, { "gamegear", "GG" },
-		{ "gamegearh", "GG" }, { "gb", "GB" }, { "gba", "GBA" }, { "gbah", "GBA" },
+		{ "gamecube", "GC" }, { "gamegearh", "GG" }, { "gb", "GB" }, { "gba", "GBA" }, { "gbah", "GBA" },
 		{ "gbav", "GBA" }, { "gbc", "GBC" }, { "gbch", "GBC" }, { "gbh", "GB" },
 		{ "genesis", "MD" }, { "genh", "MD" }, { "j2me", "J2ME" }, { "mame", "MAME" },
 		{ "mastersystem", "SMS" }, { "megacd", "SEGACD" }, { "megadrive", "MD" },
@@ -464,7 +464,7 @@ int main(void)
 			"3DO", "32X", "Arcade", "Atari 2600", "Atari 5200", "Atari 7800", "Atari Lynx",
 			"Atomiswave", "ColecoVision", "Doom", "Dreamcast", "Game & Watch", "Game Boy",
 			"Game Boy Advance",
-			"Game Boy Color", "Game Gear", "Genesis", "J2ME", "MAME", "Master System",
+			"Game Boy Color", "Game Gear", "GameCube", "Genesis", "J2ME", "MAME", "Master System",
 			"MSX2", "NAOMI", "Neo Geo", "Neo Geo CD", "Neo Geo Pocket",
 			"Neo Geo Pocket Color", "NES", "Nintendo 64", "Nintendo DS", "OpenBOR",
 			"PICO-8", "PlayStation", "Pokémon Mini", "PSP", "Saturn", "ScummVM", "Sega CD",
@@ -490,8 +490,8 @@ int main(void)
 					strcat(gpu, c.systems[i].tag);
 					strcat(gpu, " ");
 				}
-			ck(!strcmp(gpu, "AW DC NAOMI N64 PSP SATURN "),
-			   "GPU frames for the Atomiswave, Dreamcast, NAOMI, N64, PSP and Saturn, no other");
+			ck(!strcmp(gpu, "AW DC GC NAOMI N64 PSP SATURN "),
+			   "GPU frames for the Atomiswave, Dreamcast, GameCube, NAOMI, N64, PSP and Saturn, no other");
 		}
 		{
 			char late[128] = "", keys[96];

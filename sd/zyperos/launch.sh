@@ -193,6 +193,17 @@ if [ -n "$pin_new" ] && [ "$pin_new" != "$pin_old" ]; then
 		cp "$ZYPEROS_DIR/ppsspp/.pin" "$BIOS_PATH/PPSSPP/.pin"
 fi
 
+# Dolphin's Sys folder (mk/build-dolphin.sh) where the GameCube's core looks,
+# Bios/dolphin-emu/Sys, the same way
+pin_new=; pin_old=
+[ -f "$ZYPEROS_DIR/dolphin-emu/.pin" ] && read -r pin_new < "$ZYPEROS_DIR/dolphin-emu/.pin"
+[ -f "$BIOS_PATH/dolphin-emu/.pin" ] && read -r pin_old < "$BIOS_PATH/dolphin-emu/.pin"
+if [ -n "$pin_new" ] && [ "$pin_new" != "$pin_old" ]; then
+	mkdir -p "$BIOS_PATH/dolphin-emu" &&
+		cp -R "$ZYPEROS_DIR/dolphin-emu/Sys" "$BIOS_PATH/dolphin-emu/" &&
+		cp "$ZYPEROS_DIR/dolphin-emu/.pin" "$BIOS_PATH/dolphin-emu/.pin"
+fi
+
 # FreeJ2ME-Plus's Java app and the Java runtime it runs on (mk/build-
 # freej2me.sh) where its core looks, Bios/, copied from ZyperOS/freej2me again
 # whenever a new ZyperOS brings another build of them: the .pin files name the

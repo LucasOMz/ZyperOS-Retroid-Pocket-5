@@ -268,6 +268,16 @@ if [ -f "$P/cores/ppsspp_libretro.so" ]; then
 	cp -R "$VENDOR_DIR/ppsspp" "$P/ppsspp"
 fi
 
+# Dolphin's Sys folder, from mk/build-dolphin.sh with its core: the console's
+# fonts, the game fixes and the shaders. The core reads them from
+# Bios/dolphin-emu/Sys, which launch.sh fills from here, as it fills
+# Bios/PPSSPP.
+if [ -f "$P/cores/dolphin_libretro.so" ]; then
+	[ -f "$VENDOR_DIR/dolphin-emu/.pin" ] ||
+		{ echo "payload: Dolphin's Sys folder is missing; run mk/build-dolphin.sh" >&2; exit 1; }
+	cp -R "$VENDOR_DIR/dolphin-emu" "$P/dolphin-emu"
+fi
+
 # FreeJ2ME-Plus's Java app and the Java runtime it starts that app with,
 # from mk/build-freej2me.sh with its core. The core reads them from Bios/,
 # which launch.sh fills from here: a payload cannot write Bios/ over a
@@ -323,7 +333,7 @@ if [ -n "$missing" ]; then
 	echo "payload: mk/build-flycast2021.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
 	echo "payload: mk/build-small-cores.sh, mk/build-ppsspp.sh, mk/build-tic80.sh," >&2
 	echo "payload: mk/build-pcsx-rearmed.sh, mk/build-mupen64plus-next.sh, mk/build-parallel-n64.sh," >&2
-	echo "payload: mk/build-yabasanshiro.sh, mk/build-yabasanshiro-beehive.sh" >&2
+	echo "payload: mk/build-yabasanshiro.sh, mk/build-yabasanshiro-beehive.sh, mk/build-dolphin.sh" >&2
 	echo "payload: (and mk/build-openbor.sh for the Pixel 2)" >&2
 	# The small cores have one command for all of them; tools/release.sh,
 	# tools/px2-payload.sh and plastron's card builds run it before this

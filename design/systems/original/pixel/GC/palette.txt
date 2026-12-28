@@ -1,0 +1,25 @@
+a #161230 the outline
+b #5b4fa8 the front
+c #7a6dca the top
+d #a197e4 an edge, lit
+e #40377d the front, in shade
+f #2a2456 the foot
+g #6a5dba the disc lid
+h #8f83da the lid, lit
+i #4c4292 the lid's rim
+j #c9cbd6 the lid's plate
+k #8f92a3 the plate, in shade
+l #1f1b40 the disc well
+m #d5dbe6 the disc
+n #f7f9fd the disc, lit
+o #98a3b8 the disc, in shade
+p #8fc3ea the disc's color
+q #2f2a55 the ports' panel
+r #8a8d9c a port's ring
+s #14122a a port
+t #14122a a memory card slot
+u #b7bac7 a button
+v #3b3470 the handle
+w #5f55a4 the handle, lit
+x #ff9a3c the power light
+y #5a3a2c the power light, dark
