@@ -6,12 +6,17 @@
  *                              its own output, and the port's side of the two pipes in ZY_STATE_FDS
  *                              as plastron's SDL2 speaks it. PORT_NO=CODE: it cannot be saved.
  *                              PORT_LATE=MS: it presents its first frame after that long
+ *                              PORTSTATE_INPUT=DIR: as it takes its devices back it prints how many are in DIR
+ *   portstate-check keys DIR N   a gptokeyb: half a second after its start it makes DIR/eventK, the first K that
+ *                              is free, and TERM removes it. It holds DIR/uinput
  *   portstate-check ask SOCK LINE    a line to the helper's socket; its answer's lines
  *   portstate-check first DIR        waits, and prints the first name that is removed in DIR */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <dirent.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +41,38 @@ static int line_in(int fd, char *out, size_t n)
 	}
 	out[k] = '\0';
 	return 0;
+}
+
+static int events_in(const char *dir)
+{
+	DIR *d = dir ? opendir(dir) : NULL;
+	struct dirent *e;
+	int n = 0;
+
+	while (d && (e = readdir(d))) n += !strncmp(e->d_name, "event", 5);
+	if (d) closedir(d);
+	return n;
+}
+
+static char g_event[1200];
+static void keys_end(int sig) { (void)sig; if (g_event[0]) unlink(g_event); _exit(0); }
+
+static int keys(const char *dir)
+{
+	int k, fd;
+
+	signal(SIGTERM, keys_end);
+	snprintf(g_event, sizeof g_event, "%s/uinput", dir);
+	fd = open(g_event, O_RDONLY);
+	g_event[0] = '\0';
+	if (fd < 0) return 1;
+	usleep(500000);
+	for (k = 0; k < 16; k++) {
+		snprintf(g_event, sizeof g_event, "%s/event%d", dir, k);
+		if ((fd = open(g_event, O_CREAT | O_EXCL | O_RDONLY | O_CLOEXEC, 0644)) >= 0) break;
+	}
+	alarm(60);
+	for (;;) pause();
 }
 
 static int port(void)
@@ -78,7 +115,7 @@ static int port(void)
 			if (strcmp(ask, "goon") != 0 || !(f = fopen(path, "r"))) { dprintf(w, "lost failed %s\n", path); continue; }
 			if (fscanf(f, "%d", &count) != 1) count = -1000;
 			fclose(f);
-			printf("back at %d\n", count);
+			printf("back at %d with %d keyboards\n", count, events_in(getenv("PORTSTATE_INPUT")));
 			dprintf(w, "back\n");
 		}
 	}
@@ -121,6 +158,7 @@ int main(int argc, char **argv)
 {
 	if (argc == 3 && !strcmp(argv[1], "first")) return first(argv[2]);
 	if (argc == 2 && !strcmp(argv[1], "port")) return port();
+	if (argc == 4 && !strcmp(argv[1], "keys")) return keys(argv[2]);
 	if (argc == 4 && !strcmp(argv[1], "ask")) return ask(argv[2], argv[3]);
 	return 2;
 }

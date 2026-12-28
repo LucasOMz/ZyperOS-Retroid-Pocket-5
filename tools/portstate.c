@@ -71,6 +71,7 @@
 /* What letting go and taking back may take: GL objects read back, 160 MB of
  * textures written to the card (12 s measured on the Pixel 2) */
 #define LETGO_MS   30000
+#define KEYS_MS    3000        /* for a gptokeyb to make its keyboard */
 /* A tree that does not end by itself after TERM is ended */
 #define TERM_MS    3000
 #define NO_GROUPS  "--manage-cgroups=ignore"
@@ -898,7 +899,48 @@ static void keys_stop_ours(void)
 		if (g_keys[i].pid > 0) { keys_stop(g_keys[i].pid, true); g_keys[i].pid = 0; }
 }
 
-/* Each that does not run, in the order they came */
+/* The event devices there are: a bit for each number. False: no folder of them */
+static bool events_now(uint8_t set[32])
+{
+	const char *at = getenv("PORTSTATE_INPUT");      /* the check's */
+	DIR *d = opendir(at ? at : "/dev/input");
+	struct dirent *e;
+
+	memset(set, 0, 32);
+	if (!d) return false;
+	while ((e = readdir(d))) {
+		int nr = strncmp(e->d_name, "event", 5) ? -1 : atoi(e->d_name + 5);
+
+		if (nr >= 0 && nr < 256) set[nr / 8] |= (uint8_t)(1 << (nr % 8));
+	}
+	closedir(d);
+	return true;
+}
+
+/* Until the gptokeyb `pid` has made its keyboard, a device that was not in
+ * `was`, or has ended. The port looks for its devices once, at "goon", by
+ * their names: a keyboard that comes later has the number of the one it lost,
+ * and SDL2 takes it for that one and never opens it. */
+static void keys_wait(pid_t pid, const uint8_t was[32])
+{
+	double end = now_ms() + KEYS_MS;
+
+	while (now_ms() < end) {
+		siginfo_t si = { 0 };
+		uint8_t now[32];
+		int i;
+
+		if (!events_now(now)) return;
+		for (i = 0; i < 32; i++)
+			if (now[i] & ~was[i]) return;
+		if (waitid(P_PID, (id_t)pid, &si, WEXITED | WNOHANG | WNOWAIT) != 0 || si.si_pid == pid) return;
+		usleep(5000);
+	}
+	say("a gptokeyb (process %d) made no keyboard in %d ms", (int)pid, KEYS_MS);
+}
+
+/* Each that does not run, one after the other in the order they came, so
+ * that each keyboard has its number again. Before the port goes on. */
 static void keys_start(void)
 {
 	int i;
@@ -907,6 +949,8 @@ static void keys_start(void)
 		char *line = g_keys[i].line, *av[64], *ev[512], *p, *end = line + g_keys[i].n;
 		int   na = 0, ne = 0;
 		pid_t pid;
+		uint8_t was[32];
+		bool  known;
 
 		if (g_keys[i].pid > 0) continue;
 		for (p = line + strlen(line) + 1; p < end && *p && na < 63; p += strlen(p) + 1) av[na++] = p;
@@ -914,6 +958,7 @@ static void keys_start(void)
 		for (p++; p < end && *p && ne < 511; p += strlen(p) + 1) ev[ne++] = p;
 		ev[ne] = NULL;
 		if (!na) continue;
+		known = events_now(was);
 		if ((pid = fork()) == 0) {
 			sigset_t none;
 
@@ -924,8 +969,10 @@ static void keys_start(void)
 			execvpe(av[0], av, ev);
 			_exit(127);
 		}
-		if (pid > 0) g_keys[i].pid = pid;
-		else say("gptokeyb could not be started: %s", strerror(errno));
+		if (pid > 0) {
+			g_keys[i].pid = pid;
+			if (known) keys_wait(pid, was);
+		} else say("gptokeyb could not be started: %s", strerror(errno));
 	}
 }
 

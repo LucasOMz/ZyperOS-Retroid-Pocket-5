@@ -258,23 +258,23 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	# own: then the earlier one of the two with the same keys is ended
 	mkdir -p "$T/dev"
 	: > "$T/dev/uinput"
-	cp /bin/sleep "$T/gptokeyb"
+	cp "$B/portstate-check" "$T/gptokeyb"
 	cp "$P/Mine.sh" "$T/mine"
 	printf '%s\n' '#!/bin/bash' "cd \"$P/Mine\" || exit 1" \
-		"\"$T/gptokeyb\" 91 3< \"$T/dev/uinput\" &" \
-		"\"$T/gptokeyb\" 92 3< \"$T/dev/uinput\" &" \
-		"\"$PWD/$B/portstate-check\" port > /dev/null &" \
+		"\"$T/gptokeyb\" keys \"$T/dev\" 91 &" \
+		"\"$T/gptokeyb\" keys \"$T/dev\" 92 &" \
+		"\"$PWD/$B/portstate-check\" port > \"$T/two.log\" &" \
 		"while [ ! -e \"$T/again\" ]; do sleep 0.1; done" \
 		'kill $!; wait $!' \
-		"\"$T/gptokeyb\" 92 3< \"$T/dev/uinput\" &" \
+		"\"$T/gptokeyb\" keys \"$T/dev\" 92 &" \
 		"\"$PWD/$B/portstate-check\" port > /dev/null" true > "$P/Mine.sh"
 	typed() { # how many of each run
-		echo "$($SUDO pgrep -f "^$T/gptokeyb 91" | wc -l) $($SUDO pgrep -f "^$T/gptokeyb 92" | wc -l)" | tr -s ' '
+		echo "$($SUDO pgrep -f "^$T/gptokeyb keys $T/dev 91" | wc -l) $($SUDO pgrep -f "^$T/gptokeyb keys $T/dev 92" | wc -l)" | tr -s ' '
 	}
 	rm -f "$T/again"
-	$SUDO env $criu_env PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+	$SUDO env $criu_env PORTSTATE_INPUT="$T/dev" PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
 	i=0
-	while [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	while { [ "$(ask can)" != yes ] || [ ! -e "$T/dev/event1" ]; } && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 	also="$(typed), $(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(typed), $(ask goon), $(typed)"
 	[ "$also" = "1 1, saved, 0 0, back, 1 1" ] && ok "two gptokeybs, a picker's and its game's: the first save is made, and each runs again, once" ||
 		bad "two gptokeybs, a picker's and its game's: it said \"$also\""
@@ -282,6 +282,9 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	[ "$also" = "saved, back, 1 1" ] && ok "and so after the next save" || bad "the next save with two gptokeybs: it said \"$also\""
 	also="$(ask "load $T/Mine.sh.4.state"), $(ask goon), $(typed)"
 	[ "$also" = "no failed, back, 1 1" ] && ok "and after a load that fails" || bad "a failed load with two gptokeybs: it said \"$also\""
+	got=$(grep -c "^back at .* with 2 keyboards" "$T/two.log")
+	[ "$got" = 3 ] && ok "each time both keyboards are there before the port is told to go on" ||
+		bad "the port went on before its keyboards were there: $(grep "^back" "$T/two.log" | tr '\n' ' ')"
 	: > "$T/again"
 	sleep 3
 	also=$(typed)
