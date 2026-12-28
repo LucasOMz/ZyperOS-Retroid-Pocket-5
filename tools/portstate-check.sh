@@ -252,6 +252,47 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	grep -q "not in the port's folders" "$T/in.err" && bad "a load that is the first thing asked does not know the port's folder" || ok "a load that is the first thing asked knows the port's folder"
 	gives "quiet, no failed, back" "and says no as any whose CRIU makes nothing"
 	quiet=
+	# A script with a picker, as Tile World's: the picker's gptokeyb and the
+	# game's both hold uinput. Each is ended for the first save and runs again
+	# after it, once. The game that is started again from the picker brings its
+	# own: then the earlier one of the two with the same keys is ended
+	mkdir -p "$T/dev"
+	: > "$T/dev/uinput"
+	cp /bin/sleep "$T/gptokeyb"
+	cp "$P/Mine.sh" "$T/mine"
+	printf '%s\n' '#!/bin/bash' "cd \"$P/Mine\" || exit 1" \
+		"\"$T/gptokeyb\" 91 3< \"$T/dev/uinput\" &" \
+		"\"$T/gptokeyb\" 92 3< \"$T/dev/uinput\" &" \
+		"\"$PWD/$B/portstate-check\" port > /dev/null &" \
+		"while [ ! -e \"$T/again\" ]; do sleep 0.1; done" \
+		'kill $!; wait $!' \
+		"\"$T/gptokeyb\" 92 3< \"$T/dev/uinput\" &" \
+		"\"$PWD/$B/portstate-check\" port > /dev/null" true > "$P/Mine.sh"
+	typed() { # how many of each run
+		echo "$($SUDO pgrep -f "^$T/gptokeyb 91" | wc -l) $($SUDO pgrep -f "^$T/gptokeyb 92" | wc -l)" | tr -s ' '
+	}
+	rm -f "$T/again"
+	$SUDO env $criu_env PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+	i=0
+	while [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	also="$(typed), $(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(typed), $(ask goon), $(typed)"
+	[ "$also" = "1 1, saved, 0 0, back, 1 1" ] && ok "two gptokeybs, a picker's and its game's: the first save is made, and each runs again, once" ||
+		bad "two gptokeybs, a picker's and its game's: it said \"$also\""
+	also="$(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(ask goon), $(typed)"
+	[ "$also" = "saved, back, 1 1" ] && ok "and so after the next save" || bad "the next save with two gptokeybs: it said \"$also\""
+	also="$(ask "load $T/Mine.sh.4.state"), $(ask goon), $(typed)"
+	[ "$also" = "no failed, back, 1 1" ] && ok "and after a load that fails" || bad "a failed load with two gptokeybs: it said \"$also\""
+	: > "$T/again"
+	sleep 3
+	also=$(typed)
+	[ "$also" = "1 1" ] && ok "the game started again from the picker: one with its keys, not two" || bad "the game started again from the picker: \"$also\" run"
+	also="$(ask "save $T/Mine.sh.4.state" | cut -d' ' -f1), $(ask goon), $(typed)"
+	[ "$also" = "saved, back, 1 1" ] && ok "and that one is saved too" || bad "a save after the game started again: it said \"$also\""
+	$SUDO pkill -TERM -f "$B/portstate run .*--sock $T/r.sock" 2> /dev/null
+	wait 2> /dev/null
+	[ "$(typed)" = "0 0" ] && ok "none is left when the port ends" || bad "\"$(typed)\" gptokeybs are left after the port"
+	$SUDO rm -rf "$T/rwork" "$T/r.sock.pid"
+	cp "$T/mine" "$P/Mine.sh"
 	# The copy is the only one of those files: it waits for its card, and a load
 	# here neither empties it nor is held up by another card's
 	cut_load "$T/card2/Roms/Ports/Theirs"
