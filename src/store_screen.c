@@ -419,6 +419,7 @@ static struct {
 	unsigned moved_at;         /* the cursor moved: the box beside the list changes in quick */
 	char art_for[ZYPACK_ID_MAX + 1];
 	int art_tab;
+	bool tab_set;              /* the tab it opened on is found, or the player turned one */
 	int forced;                /* a shot's state, -1 for none */
 	int said;                  /* the state whose picture is up, and since when: */
 	unsigned said_at;          /* what moves on it starts at its first step */
@@ -919,6 +920,7 @@ static void front_more(app *a)
 
 static void front_turn(app *a, int dir, unsigned now)
 {
+	F.tab_set = true;
 	/* The four stand as one group, every one in sight, and L1 and R1 go
 	 * on round its ends */
 	if (!ds_tabs_turn(&F.tabs, dir, now)) {
@@ -938,6 +940,18 @@ static void front_init(void)
 	F.forced = -1;
 	F.tabs = (ds_tabs){ 0, 0, 0, 0, STM_TABS, tab_name, true };
 	F.art_tab = -1;
+}
+
+/* The first tab that has something, where the player has not turned one:
+ * once, as the list comes up, so no newer list moves the screen under them */
+static void front_first_tab(void)
+{
+	if (F.tab_set) return;
+	for (int t = 0; t < STM_TABS && !F.tab_set; t++)
+		if (S.set.ntab[t] > 0) {
+			F.tabs.at = F.tabs.from = t;
+			F.tab_set = true;
+		}
 }
 
 static void refresh_ask(void)
@@ -979,6 +993,7 @@ static void front_run(app *a)
 		levels_keys(&a->in, BOOST_HIDE);
 		now = anim_now();
 		state = front_state_of();
+		if (state == SF_LIST) front_first_tab();
 		t = F.tabs.at;
 		n = S.set.ntab[t];
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {

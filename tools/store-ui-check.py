@@ -39,6 +39,7 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     nothing, B is Cancel there too, and Install answers once the window's
     end is shown; an update that adds the card asks for it alone; a status
     that names more than the record's rows puts no question;
+  - the store opens on the first tab that has something, and stays on it;
   - with no list and no network the page says so, and Try Again asks again;
     a system with no store says so and lists nothing; a card with no room
     leaves the button on Get;
@@ -54,7 +55,7 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     built, once; `zystore auto` is wired to the launcher's quiet clock and
     never to a game's.
 
-A part of it is run alone by its name (front, sticks, get, more, offline,
+A part of it is run alone by its name (front, tabs, sticks, get, more, offline,
 states, space, yes, card, shelf, wiring).
 
 No wait in the walk is a time (tools/deskwalk.py, tools/apps-shelf-check.py's
@@ -508,6 +509,32 @@ def to_tab(d, name):
 
 
 GAMES = [c[1] for c in CATALOG if c[3] == 'games']
+
+
+def part_tabs(tmp):
+    # The store opens on the first tab that has something, and stays there
+    # when a newer list has something before it
+    base = tmp / 'tabs'
+    env = store_card(base, pictures=False, only=('pixel-paint', 'lap-timer'), stops=())
+    keep = tmp / 'list-with-games.txt'
+    keep.write_text(list_text(seq=13))
+    env['ZYPEROS_ZYSTORE'] = standin(base, {'art': [{'state': 'nothing'}], 'refresh': [
+        {'state': 'refreshing', 'gate': 'list'},
+        {'state': 'done', 'seq': 13, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+    d = Desk(base, env, 'tabs')
+    if d.up:
+        open_store(d)
+        st = until(d.state, lambda s: s.get('screen') not in ('games', 'store loading'), WAIT)
+        check(st.get('screen') == 'store Apps' and st.get('focus') == 'Pixel Paint',
+              f'no game in the list: the store opens on Apps ({st.get("screen")}, {st.get("focus")})')
+        open_gate(base, 'list')
+        ended(d, 'refresh', 'done')
+        until(lambda: rows(d), lambda r: len(r) == 3, WAIT)
+        st = d.state()
+        check(st.get('screen') == 'store Apps', f'a newer list with games: the player\'s tab stays ({st.get("screen")})')
+        d.tap('l1')
+        check(until(lambda: tab(d), lambda t: t == 'Games', WAIT) == 'Games' and len(rows(d)) > 3, 'and they are one tab to the left')
+    d.end()
 
 
 def part_front(tmp):
@@ -1339,7 +1366,7 @@ def part_wiring(tmp):
 
 
 # Each part by its name, in the check's order
-PARTS = {'front': part_front, 'sticks': part_sticks, 'get': part_get, 'more': part_more, 'offline': part_offline, 'states': part_states, 'space': part_space, 'yes': part_yes, 'card': part_card, 'shelf': part_shelf, 'wiring': part_wiring}
+PARTS = {'front': part_front, 'tabs': part_tabs, 'sticks': part_sticks, 'get': part_get, 'more': part_more, 'offline': part_offline, 'states': part_states, 'space': part_space, 'yes': part_yes, 'card': part_card, 'shelf': part_shelf, 'wiring': part_wiring}
 
 
 def run_checks(tmp, only=()):

@@ -18378,6 +18378,10 @@ list to show (below).
   longer has and the ones that came over the cable too. A tab with nothing:
   "Nothing installed yet" or "Nothing here yet" in **menu** **text-soft**,
   in the middle, under its picture (below).
+- **The store opens on the first tab that has something**, from Games to
+  Installed, and on Games where none has. It is found once, as the list
+  comes up: no newer list moves the player to another tab, and a tab the
+  player turned to before that stays.
 - **The pictures** are zystore's to fetch (`zystore art ID`, each checked
   against the list) for the app under the cursor and the four either side
   of it, the cursor's first, and a thread's to read and decode. A frame
