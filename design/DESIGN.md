@@ -1470,14 +1470,15 @@ shelf of fewer games than the row has places shows each of them once.
 | Spotlight's dock | 152 | 7 | 9 | 11 |
 | The covers (below) | 168 from the far pair | 5 | 7 | 9 |
 | The Video view's band (11.57) | 108 | 7 | 13 | 15 |
+| Album's strip in the viewer | 62 | 17 | 23 | 27 |
 
 Gallery, at a pitch of 328, always drew what its canvas has room for: three
 on 4:3, five on 16:9, where they reach the edges. What a grid shows across is its own rule's
 (below, 11.47). A row has seven places a side at the most (`ROW_HALF_MAX`),
 inside the eight covers a side a shelf keeps, so a wider row keeps no more
 pictures in memory. The places are asked for ahead as the others are: the
-stills of the home's first picture, and a shelf's covers, two past the row's
-end as it opens. L1 and R1 on the
+stills of the home's first picture, a shelf's covers, two past the row's
+end as it opens, and the pictures of the viewer's strip. L1 and R1 on the
 covers and the Video view's band jump as many as the row has seats.
 `check-widerow`.
 
@@ -13001,7 +13002,8 @@ picture whole on ink, as large as the screen holds it, a screenshot at a
 whole number of the panel's pixels and a photo fitted. At the top left, the
 name's card: where it is ("Library · 3 / 13"), the name, its system and
 time. At the foot, a strip of the pictures round it (`album-strip` 56, the
-one on the screen `album-strip-on` 78) over the keys. Until the whole
+one on the screen `album-strip-on` 78), to both edges of the canvas, over
+the keys. Until the whole
 picture is read, its tile's is shown in its place. A file that will not read
 as a picture says "This picture cannot be shown" in its place, and can
 still be deleted. So does a picture over 25 megapixels
