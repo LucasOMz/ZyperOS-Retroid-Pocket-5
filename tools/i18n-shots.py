@@ -1870,7 +1870,8 @@ for _name, _flags in (("collect-said-long", ["--screen", "games", "--collect-sai
 
 
 def set_text(card, files, on):
-    """A shot's files with their text or bytes (SHOT_TEXT) on the card, or off it"""
+    """A shot's files with their text or bytes (SHOT_TEXT) on the card, or off it.
+    Album dates a file of Pictures/ by its own time, so it has the Album's day"""
     for f, text in (files or {}).items():
         path = card / f
         if on:
@@ -1879,6 +1880,9 @@ def set_text(card, files, on):
                 path.write_bytes(text)
             else:
                 path.write_text(text)
+            if f.startswith("Pictures/"):
+                noon = _dt.datetime.combine(_ALBUM_DAY, _dt.time(12)).timestamp()
+                os.utime(path, (noon, noon))
         elif path.exists():
             path.unlink()
     if not on:
@@ -2023,7 +2027,9 @@ SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
 # days are counted back from _ALBUM_DAY, a Sunday, which the launcher is told
 # with --album-day: from today, the one named weekday changed each midnight),
 # and two files of
-# the player's own in Pictures/. The Library at its top and scrolled to its
+# the player's own in Pictures/, of that day's noon (set_text): with the
+# computer's own date they were the newest, and the shots of a screenshot
+# opened on one of them. The Library at its top and scrolled to its
 # end, the Albums, a game's album, Recently Deleted with a picture and with
 # none, and an album with none.
 import datetime as _dt
