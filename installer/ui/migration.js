@@ -145,6 +145,8 @@
 		const p = document.querySelector(".imp-reading"); if (p) p.textContent = "Reading " + readName() + "…" + readN();
 		renderStatus();
 	});
+	// (migplan.rs's words for a folder or file it could not read)
+	const UNREAD = "Folders and files that could not be read";
 	async function readSource(s) {
 		M.from = s;
 		M.plan = null;
@@ -174,7 +176,15 @@
 			s.games = s.det.games || "";
 			M.plan = await invoke("import_plan", { source: s.split || s.src, os: s.osKey, games: s.games });
 			s.bytes = M.plan.items.reduce((t, i) => t + i.bytes, 0);
-			if (!s.os && !M.plan.items.length) { M.plan = null; M.error = "No games or saves found on " + (s.card ? "this card" : "this backup") + ". Choose another."; }
+			// (nothing found, and something couldn't be read: not an empty card, which the person would erase next)
+			const lost = !M.plan.items.length && M.plan.skipped.filter((x) => x.reason === UNREAD);
+			if (lost && lost.length) {
+				const it = s.card ? "this card" : "this backup", dir = lost.some((x) => x.path === "/") ? null : lost[0].path;
+				M.plan = null;
+				s.det = null; // (what was seen in it was not all of it: looked at anew when it is chosen again)
+				M.error = (dir ? "“" + dir + "” on " + it : it[0].toUpperCase() + it.slice(1)) + " could not be read, so its games and saves are not known. Do not erase it. " +
+					(s.card ? "Put the card in again" : "Connect the drive it is on again") + ", then choose it once more.";
+			} else if (!s.os && !M.plan.items.length) { M.plan = null; M.error = "No games or saves found on " + (s.card ? "this card" : "this backup") + ". Choose another."; }
 		} catch (e) {
 			M.error = sentence(String(e && e.message || e));
 		}

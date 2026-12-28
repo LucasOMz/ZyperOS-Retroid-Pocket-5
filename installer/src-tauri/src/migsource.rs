@@ -57,18 +57,27 @@ const LINUX_ONLY: &str = ".config";
 thread_local! {
     /// The files listed so far on this thread, and who is told (counting)
     static LISTED: RefCell<Option<Listed>> = const { RefCell::new(None) };
-    /// The folders that could not be read on this thread, while they are noted (noting)
+    /// What could not be read on this thread, while it is noted (noting)
     static UNREAD: RefCell<Option<Vec<Unread>>> = const { RefCell::new(None) };
 }
 
-/// A folder of a source that is there and could not be read, or not every name in it, and why
+/// The path of `name` in folder `dir`, from the source's top
+fn within(dir: &str, name: &str) -> String {
+    match (dir.trim_matches('/'), name) {
+        ("", n) => n.to_string(),
+        (d, "") => d.to_string(),
+        (d, n) => format!("{d}/{n}"),
+    }
+}
+
+/// A folder of a source that is there and could not be read, or a name in one that could not be looked at, and why
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unread {
-    pub dir: String,
+    pub path: String,
     pub why: String,
 }
 
-/// `work`, and the folders its readings could not read: they gave no names, which is not the same as having none
+/// `work`, and what its readings could not read: a folder gave no names, which is not the same as having none
 pub fn noting<T>(work: impl FnOnce() -> T) -> (T, Vec<Unread>) {
     let before = UNREAD.replace(Some(Vec::new()));
     let out = work();
@@ -84,22 +93,26 @@ fn computers_own(dir: &str) -> bool {
     OWN.contains(&top.as_str()) || top.starts_with(".trash")
 }
 
-/// Folder `dir` could not be read: in the log, and noted where it is asked for (noting), once each
-pub fn unread(dir: &str, why: &str) {
-    if computers_own(dir) {
+/// Why a folder found a moment ago gave nothing: the card or the drive was taken out
+pub const GONE: &str = "it is not there anymore";
+
+/// `path` could not be read ("" the source's top, noted as "/"): in the log, and noted where it is asked for
+/// (noting), once each
+pub fn unread(path: &str, why: &str) {
+    if computers_own(path) {
         return;
     }
-    let dir = if dir.is_empty() { "/" } else { dir };
+    let path = if path.is_empty() { "/" } else { path };
     let new = UNREAD.with_borrow_mut(|l| match l {
-        Some(l) if l.iter().any(|u| u.dir == dir) => false,
+        Some(l) if l.iter().any(|u| u.path == path) => false,
         Some(l) => {
-            l.push(Unread { dir: dir.into(), why: why.into() });
+            l.push(Unread { path: path.into(), why: why.into() });
             true
         }
         None => true,
     });
     if new {
-        log_line!("could not read the folder {dir}: {why}");
+        log_line!("the old card: could not read {path}: {why}");
     }
 }
 type Listed = (usize, Box<dyn FnMut(usize)>);
@@ -196,10 +209,10 @@ impl Reader {
             Reader::Folder(root) => {
                 let at = root.join(dir);
                 // (a folder on a network share from what was kept of it: shareindex.rs)
-                let all = match crate::shareindex::list(&at).map_or_else(|| crate::shareindex::read(&at), |l| l.map(|l| (l, true))) {
-                    Ok((l, whole)) => {
-                        if !whole {
-                            unread(dir, "not every name in it could be read");
+                let all = match crate::shareindex::list(&at).unwrap_or_else(|| crate::shareindex::read(&at)) {
+                    Ok((l, missed)) => {
+                        for m in missed.iter().filter(|m| !m.starts_with("._") && *m != ".DS_Store") {
+                            unread(&within(dir, m), "it could not be looked at");
                         }
                         l
                     }
@@ -224,8 +237,12 @@ impl Reader {
             },
             // (its top: the games partition's names, and the Linux partition's LINUX_ONLY in place of any there)
             Reader::Split(g, l) if dir.trim_matches('/').is_empty() => {
-                let mut out: Vec<(Entry, bool)> = g.entries(dir).unwrap_or_default().into_iter().filter(|(e, _)| e.name != LINUX_ONLY).collect();
-                out.extend(l.entries(dir).unwrap_or_default().into_iter().filter(|(e, _)| e.name == LINUX_ONLY));
+                let top = |r: &Reader| r.entries(dir).unwrap_or_else(|| {
+                    unread("", GONE);
+                    Vec::new()
+                });
+                let mut out: Vec<(Entry, bool)> = top(g).into_iter().filter(|(e, _)| e.name != LINUX_ONLY).collect();
+                out.extend(top(l).into_iter().filter(|(e, _)| e.name == LINUX_ONLY));
                 out.sort_by(|a, b| a.0.name.cmp(&b.0.name));
                 Some(out)
             }

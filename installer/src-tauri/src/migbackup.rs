@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::migsource::{dated, noting, unread, Entry, Reader, Source};
+use crate::migsource::{dated, noting, unread, Entry, Reader, Source, GONE};
 
 /// The note a backup folder holds: a line saying what it is, then the card's
 /// links, one a line (LINK), which are not in the backup
@@ -52,7 +52,7 @@ fn all_files(r: &Reader) -> (Vec<(String, Entry)>, Vec<String>) {
     let mut stack = vec![(String::new(), 0usize)];
     while let Some((dir, d)) = stack.pop() {
         let Some(names) = r.entries(&dir) else {
-            unread(&dir, "it is not there anymore");
+            unread(&dir, GONE);
             continue;
         };
         for (e, link) in names {
@@ -185,7 +185,8 @@ pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(
     }
     if let Some(m) = missed.first() {
         let more = if missed.len() > 1 { format!(", nor {} more", missed.len() - 1) } else { String::new() };
-        return Err(format!("The folder \u{201c}{}\u{201d} could not be read{more}, so no backup was made: {}.", m.dir, m.why));
+        let what = if m.path == "/" { "The card".to_string() } else { format!("\u{201c}{}\u{201d} on the card", m.path) };
+        return Err(format!("{what} could not be read{more}, so no backup was made: {}.", m.why));
     }
     if let Some((name, _)) = files.iter().find(|(_, e)| e.bytes > FAT_MOST).filter(|_| fat(parent)) {
         return Err(format!("{name} is larger than 4 GB, and that drive cannot hold a file that large. Save the backup somewhere else."));

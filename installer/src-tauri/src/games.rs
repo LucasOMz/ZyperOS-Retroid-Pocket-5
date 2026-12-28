@@ -757,7 +757,7 @@ fn walk(picked: &[PathBuf], volume: Option<&Path>, files: &mut Vec<PathBuf>, lef
             }
             // (on a network share, from what was kept of the folder: shareindex.rs)
             let mut kids: Vec<(PathBuf, Option<What>)> = match crate::shareindex::list(&p) {
-                Some(Ok(l)) => l.into_iter().filter(|(e, _)| !e.name.starts_with('.'))
+                Some(Ok((l, _))) => l.into_iter().filter(|(e, _)| !e.name.starts_with('.'))
                     .map(|(e, link)| (p.join(&e.name), Some(What { file: !e.dir && !link, dir: e.dir }))).collect(),
                 Some(Err(_)) => continue,
                 None => {

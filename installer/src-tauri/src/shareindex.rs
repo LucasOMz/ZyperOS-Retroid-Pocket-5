@@ -38,6 +38,10 @@ const SAVED_IN: &[&str] = &["saves", "savedata", "savefiles", "states", "savesta
 /// A name in a folder, and whether it is a link
 pub type Named = (Entry, bool);
 
+/// A folder's names, and those in it that couldn't be looked at ("" for one
+/// whose name was not told either)
+pub type Listing = (Vec<Named>, Vec<String>);
+
 #[derive(Serialize, Deserialize, Clone)]
 struct Kept {
     /// The folder, from the share's top
@@ -88,7 +92,7 @@ pub fn open(at: PathBuf) {
 
 /// A folder's names, when it is on a network share; None when it isn't, for
 /// the caller to list
-pub fn list(dir: &Path) -> Option<io::Result<Vec<Named>>> {
+pub fn list(dir: &Path) -> Option<io::Result<Listing>> {
     let index = INDEX.lock().unwrap().clone()?;
     let (top, share) = share_of(dir)?;
     let rel = dir.strip_prefix(&top).ok()?.to_string_lossy().into_owned();
@@ -111,7 +115,7 @@ pub fn ahead(dir: &Path, stop: &dyn Fn() -> bool) {
 /// of it. None in a folder that can't be read
 pub fn kinds(dir: &Path) -> Vec<(PathBuf, bool, bool)> {
     match list(dir) {
-        Some(l) => l.unwrap_or_default().into_iter().map(|(e, link)| (dir.join(&e.name), !e.dir && !link, e.dir)).collect(),
+        Some(l) => l.unwrap_or_default().0.into_iter().map(|(e, link)| (dir.join(&e.name), !e.dir && !link, e.dir)).collect(),
         None => std::fs::read_dir(dir).into_iter().flatten().flatten()
             .filter_map(|e| e.file_type().ok().map(|t| (e.path(), t.is_file(), t.is_dir()))).collect(),
     }
@@ -150,16 +154,21 @@ pub fn size(p: &Path) -> u64 {
     file(p).map_or_else(|| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0), |f| f.unwrap_or(0))
 }
 
-/// A folder's names as they are now, and whether every one could be looked at
-pub fn read(dir: &Path) -> io::Result<(Vec<Named>, bool)> {
-    let (mut out, mut whole) = (Vec::new(), true);
+/// A folder's names as they are now
+pub fn read(dir: &Path) -> io::Result<Listing> {
+    let (mut out, mut missed) = (Vec::new(), Vec::new());
     for e in std::fs::read_dir(dir)? {
-        match e.and_then(|e| e.metadata().map(|m| (e, m))) {
-            Ok((e, m)) => out.push(named(e.file_name().to_string_lossy().into_owned(), &m)),
-            Err(_) => whole = false,
+        let Ok(e) = e else {
+            missed.push(String::new());
+            continue;
+        };
+        let name = e.file_name().to_string_lossy().into_owned();
+        match e.metadata() {
+            Ok(m) => out.push(named(name, &m)),
+            Err(_) => missed.push(name),
         }
     }
-    Ok((out, whole))
+    Ok((out, missed))
 }
 
 fn named(name: String, m: &std::fs::Metadata) -> Named {
@@ -217,7 +226,7 @@ impl Index {
             return Some(files.get(&low).copied());
         }
         let files: HashMap<String, (u64, i64)> = match self.list(dir, share, rel) {
-            Ok(l) => files_of(&l),
+            Ok((l, _)) => files_of(&l),
             Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => HashMap::new(),
             Err(_) => return None,
         };
@@ -237,23 +246,24 @@ impl Index {
         at.lock().unwrap().ahead.extend(under.into_iter().zip(got).filter_map(|(d, l)| Some((d, l.flatten()?))));
     }
 
-    pub fn list(&self, dir: &Path, share: &str, rel: &str) -> io::Result<Vec<Named>> {
-        let Some(share) = self.share(share) else { return read(dir).map(|r| r.0) };
+    pub fn list(&self, dir: &Path, share: &str, rel: &str) -> io::Result<Listing> {
+        let Some(share) = self.share(share) else { return read(dir) };
         let checked = share.lock().unwrap().ahead.remove(rel).filter(|(t, _)| t.elapsed() < FRESH);
         if let Some((t, l)) = checked {
             // (its files looked for one by one next: not checked again for that)
             share.lock().unwrap().looked.insert(rel.to_string(), (t, files_of(&l)));
-            return Ok(l);
+            return Ok((l, Vec::new()));
         }
+        // (only a folder whose every name could be looked at is kept)
         if let Some(l) = unchanged(&share, dir, rel)? {
-            return Ok(l);
+            return Ok((l, Vec::new()));
         }
         let before = date(dir)?;
         let old = settled(before);
-        let (out, whole) = read(dir)?;
+        let (out, missed) = read(dir)?;
         // (one changed while it was read isn't kept, nor one changed just before, which may have changed again since
         // under the same date, nor one with a name that couldn't be looked at)
-        if whole && old && date(dir)? == before {
+        if missed.is_empty() && old && date(dir)? == before {
             let k = Kept { d: rel.to_string(), m: before, e: out.iter().map(|(e, link)| (e.name.clone(), if *link { LINK } else if e.dir { DIR } else { FILE }, e.bytes, e.modified)).collect() };
             let mut s = share.lock().unwrap();
             let mut line = serde_json::to_vec(&k)?;
@@ -263,7 +273,7 @@ impl Index {
             }
             s.kept.insert(k.d.clone(), k);
         }
-        Ok(out)
+        Ok((out, missed))
     }
 }
 
@@ -413,12 +423,12 @@ mod tests {
         std::fs::write(s.join("A.srm"), b"12").unwrap();
         aged(&s);
         let ix = || Index::new(at.join("ix"));
-        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap()), ["A.srm 2", "A.zip 4"]);
+        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap().0), ["A.srm 2", "A.zip 4"]);
         // what is kept is used: a game written over in place, its folder's date as it was, isn't looked at...
         std::fs::write(s.join("A.zip"), b"123456").unwrap();
         // ...and a save is
         std::fs::write(s.join("A.srm"), b"123").unwrap();
-        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap()), ["A.srm 3", "A.zip 4"]);
+        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap().0), ["A.srm 3", "A.zip 4"]);
         // one file at a time: there in any case, not there, in no folder, and a save looked at itself
         let one = ix();
         assert_eq!(one.file(&s, "nas/x", "s", "a.ZIP").flatten().map(|f| f.0), Some(4));
@@ -427,12 +437,12 @@ mod tests {
         assert_eq!(one.file(&s, "nas/x", "s", "A.srm"), None);
         // a file more: the folder's date is another
         std::fs::write(s.join("B.zip"), b"1").unwrap();
-        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap()), ["A.srm 3", "A.zip 6", "B.zip 1"]);
+        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap().0), ["A.srm 3", "A.zip 6", "B.zip 1"]);
         // that change is too new to be kept: one more under the same date is seen
         let d = std::fs::metadata(&s).unwrap().modified().unwrap();
         std::fs::write(s.join("E.zip"), b"1").unwrap();
         dated(&s, d);
-        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap()), ["A.srm 3", "A.zip 6", "B.zip 1", "E.zip 1"]);
+        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap().0), ["A.srm 3", "A.zip 6", "B.zip 1", "E.zip 1"]);
         std::fs::remove_file(s.join("E.zip")).unwrap();
         aged(&s);
         ix().list(&s, "nas/x", "s").unwrap();
@@ -440,7 +450,7 @@ mod tests {
         let f = std::fs::read_dir(at.join("ix")).unwrap().next().unwrap().unwrap().path();
         let text = std::fs::read(&f).unwrap();
         std::fs::write(&f, &text[..text.len() - 9]).unwrap();
-        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap()), ["A.srm 3", "A.zip 6", "B.zip 1"]);
+        assert_eq!(names(&ix().list(&s, "nas/x", "s").unwrap().0), ["A.srm 3", "A.zip 6", "B.zip 1"]);
         assert_eq!(std::fs::read_to_string(&f).unwrap().lines().filter(|l| serde_json::from_str::<Kept>(l).is_err()).count(), 0);
         std::fs::remove_dir_all(&at).unwrap();
     }
@@ -499,12 +509,12 @@ mod tests {
         ix.ahead(&at, "nas/x", "s", &|| false);
         let ready = |ix: &Index| { let mut k: Vec<String> = ix.share("nas/x").unwrap().lock().unwrap().ahead.keys().cloned().collect(); k.sort(); k };
         assert_eq!(ready(&ix), ["s/in"]);
-        assert_eq!(names(&ix.list(&s, "nas/x", "s").unwrap()), ["A.zip 1", "C.zip 1", "in ".to_string().as_str()].map(|n| if n == "in " { format!("in {}", std::fs::metadata(s.join("in")).unwrap().len()) } else { n.to_string() }));
-        assert_eq!(names(&ix.list(&s.join("in"), "nas/x", "s/in").unwrap()), ["B.zip 1"]);
+        assert_eq!(names(&ix.list(&s, "nas/x", "s").unwrap().0), ["A.zip 1", "C.zip 1", "in ".to_string().as_str()].map(|n| if n == "in " { format!("in {}", std::fs::metadata(s.join("in")).unwrap().len()) } else { n.to_string() }));
+        assert_eq!(names(&ix.list(&s.join("in"), "nas/x", "s/in").unwrap().0), ["B.zip 1"]);
         assert!(ready(&ix).is_empty());
         // (a file added after is seen by the next look)
         std::fs::write(s.join("in/D.zip"), b"1").unwrap();
-        assert_eq!(names(&ix.list(&s.join("in"), "nas/x", "s/in").unwrap()), ["B.zip 1", "D.zip 1"]);
+        assert_eq!(names(&ix.list(&s.join("in"), "nas/x", "s/in").unwrap().0), ["B.zip 1", "D.zip 1"]);
         std::fs::remove_dir_all(&at).unwrap();
     }
 

@@ -35,7 +35,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::games::{folder_shelf, shelf_of};
-use crate::migsource::{Entry, Reader};
+use crate::migsource::{noting, unread, Entry, Reader, GONE};
 use crate::otheros::Os;
 
 /// What a file is to the card
@@ -136,7 +136,9 @@ const NO_SYSTEM: &str = "ZyperOS has no system for these";
 const UNUSED: &str = "Folders ZyperOS does not use";
 const NO_GAME: &str = "Box art and videos of no game here, or second copies";
 const SAME_NAMES: &str = "The same names are already there";
-const UNREAD: &str = "Folders that could not be read";
+/// (the page knows it too: with it and nothing that comes over, it says the card could not be read and not that it is
+/// empty, which would have the person erase it: migration.js, readSource)
+const UNREAD: &str = "Folders and files that could not be read";
 const LINKS: &str = "Links to other files, left out of the backup";
 
 /// A system's folder with no game in it: Knulli and Batocera make one for every system they have, with a note
@@ -587,11 +589,18 @@ fn plain(r: &Reader, dir: &str, to: &str, kind: Kind, plan: &mut Plan, flatten_t
 /// The plan for the source `r`, from system `os` (None: a card no system's
 /// signs name), its games in `games` (otheros.rs's Detection.games, from
 /// the source's top; "" for its top). A folder that could not be read is
-/// first in what doesn't come over: it may hold games or saves
+/// first in what doesn't come over: it may hold games or saves. So is the
+/// top ("/"), of a card taken out while it was read too
 pub fn plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
-    let (mut plan, unread) = crate::migsource::noting(|| read_plan(r, os, games));
+    let (mut plan, missed) = noting(|| {
+        let plan = read_plan(r, os, games);
+        if matches!(r, Reader::Folder(_)) && !r.exists("") {
+            unread("", GONE);
+        }
+        plan
+    });
     let skip = |path: String, reason: &str| Skip { path, reason: reason.into(), files: 0, to: None };
-    plan.skipped.splice(0..0, unread.into_iter().map(|u| skip(u.dir, UNREAD)));
+    plan.skipped.splice(0..0, missed.into_iter().map(|u| skip(u.path, UNREAD)));
     plan.skipped.extend(crate::migbackup::links_of(r).into_iter().map(|l| Skip { files: 1, ..skip(l, LINKS) }));
     plan
 }
@@ -1217,6 +1226,29 @@ mod tests {
             eprintln!("not checked: this user reads every folder");
         }
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A card whose top can't be read, or that was taken out: nothing comes over, and the plan says why, so the page
+    /// never calls it empty
+    #[cfg(unix)]
+    #[test]
+    fn a_card_not_read_is_not_empty() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tree("top", &[("roms/gba/A.gba", b"g")]);
+        let r = Reader::open(&Source::Folder { path: d.clone() }).unwrap();
+        let mode = |m: u32| std::fs::set_permissions(&d, std::fs::Permissions::from_mode(m)).unwrap();
+        let said = |p: &Plan| p.items.is_empty() && p.skipped.iter().any(|s| s.path == "/" && s.reason == UNREAD);
+        mode(0);
+        let holds = std::fs::read_dir(&d).is_err();
+        let p = plan(&r, None, "");
+        mode(0o755);
+        if holds {
+            assert!(said(&p), "{:?}", p.skipped);
+        } else {
+            eprintln!("not checked: this user reads every folder");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+        assert!(said(&plan(&r, None, "")), "taken out");
     }
 
     /// A system ZyperOS has none for, and the ports: named, their folders never listed
