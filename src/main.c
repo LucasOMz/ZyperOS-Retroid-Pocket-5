@@ -371,6 +371,7 @@ static void t_mark(const char *what)
  * put before `game`, `held` and `drawn` and read after them, so nobody sees
  * the first frame, or a game's or a recording's end, with the time before it. */
 #define LATE_HOOK "/run/zyperos-late"
+#define STOP_HOOK LATE_HOOK ".stop"
 static latework g_late;
 /* The wait, ten seconds; a check on the host names a shorter one in
  * ZYPEROS_LATE_WORK_MS, so that it need not stand ten real seconds. Read at
@@ -466,6 +467,26 @@ bool late_work_start_over(void)
 	g_late.over = latework_start_over_after(&l, plat_now_ms(), g_late_after);
 	return g_late.over;
 }
+/* That work may find that ZyperOS cannot go on (plastron's init.d/brick,
+ * closed_read) and asks on STOP_HOOK whether it may stop it: answered from the
+ * home with nothing at work (latework_stop_may). The launcher ends with its
+ * answer, as by the stop's own TERM, so no game or port begins between the
+ * two. One look at a name in memory a second where nobody asks. */
+static void stop_tick(void)
+{
+	static unsigned looked;
+	const unsigned now = plat_now_ms();
+	const latework l = late_get();
+
+	if (now - looked < LATEWORK_STOP_MS) return;
+	looked = now;
+	if (access(STOP_HOOK, F_OK) != 0) return;
+	if (!latework_stop_may(&l, now, g_late_after, g_ctl_shelf_pass,
+	                       long_task_busy() || dlq_busy() || stq_alive() || xs_moving())) return;
+	if (latework_hook_start(STOP_HOOK) <= 0) return;
+	fprintf(stderr, "start: the device's late work stops ZyperOS; nothing runs\n");
+	raise(SIGTERM);
+}
 /* A device's own work that can wait (the card's launch.sh, device_late): a
  * job of the script waits on LATE_HOOK, and this starts it, once, the first
  * time such work may run (src/latework.h, latework_hook_start). So it begins
@@ -476,7 +497,8 @@ void late_work_tick(void)
 	static bool told;
 	int r;
 
-	if (told || !late_work_may()) return;
+	if (!late_work_may()) return;
+	if (told) { stop_tick(); return; }
 	told = true;
 	r = latework_hook_start(LATE_HOOK);
 	if (r > 0) fprintf(stderr, "start: the device's work that can wait begins\n");
@@ -524,12 +546,12 @@ const char *b_legend(str_id word)
 	return keyhints_legend((key_hint[]){ { "B", T(word) } }, 1);
 }
 
-/* The tutorial's START hint, as every hint (tour_hint_draw_set) */
-static void tour_hint(SDL_Renderer *r, const char *key, const char *label, int x, int cy)
+/* The tutorial's hints, as every hint (tour_hint_draw_set) */
+static void tour_hint(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha)
 {
 	key_hint h = { key, label };
 
-	keyhints_draw(r, &h, 1, x, x + keyhints_width(key, label), cy, KEYHINTS_CENTER, false, 255);
+	keyhints_draw(r, &h, 1, x, x + keyhints_width(key, label), cy, KEYHINTS_CENTER, false, alpha);
 }
 
 unsigned g_frame_no;
@@ -3387,7 +3409,8 @@ void evict_grid(sysview *v, int cols, bool in_sight)
 	}
 }
 
-#define PRIME_HALF_MAX (CF_HALF_WINDOW + 2)
+#define PRIME_HALF_MAX TEX_KEEP_NEAR
+_Static_assert(ROW_HALF_MAX <= PRIME_HALF_MAX, "a row shows covers the shelf does not keep");
 
 /* Ask for the cards on shelf `s` around `center`, out to `half` either side.
  *
@@ -3440,7 +3463,7 @@ static void prime_around(app *a, int s, int center, int half)
  * neighbors already there instead of sliding in blank. */
 void prime_window(app *a, int s)
 {
-	prime_around(a, s, a->view[s].cursor, PRIME_HALF_MAX);
+	prime_around(a, s, a->view[s].cursor, games_half(a->view[s].video) + 2);
 }
 
 /* Ask for the whole window around `center`.
@@ -3452,7 +3475,7 @@ void prime_window(app *a, int s)
  * nothing and dribbling it out a frame at a time only made it land later. */
 void prime_toward(app *a, int s, int center)
 {
-	prime_around(a, s, center, CF_HALF_WINDOW);
+	prime_around(a, s, center, games_half(a->view[s].video));
 }
 
 
@@ -11903,6 +11926,7 @@ int main(int argc, char *argv[])
 		g_ctl_shelf_pass = true;
 		tick_theme(&a);
 		g_ctl_shelf_pass = false;
+		if (want_quit) break;   /* stop_tick's: a press of this pass starts nothing */
 		/* A Scraper run that ended behind the screens may have named games
 		 * and brought covers and snaps: the shelves take them here, on the
 		 * shelf's own pass, as the page's close does (scraper_screen.c) */

@@ -45,6 +45,10 @@ and one of them, and Add Your Games' page, from its MENU too (a board test's
 answers are check-board-test-walk's). Over a paused game there is no such
 tile.
 
+And Y in a game's details, on a system's shelf, Favorites, Recents and All
+Games: it marks the game a favorite and takes the mark off, as A on the
+Favorite row does, with the cursor on the row and the page still open.
+
 Cover and Video is the exception: SELECT there stays on the page (its search
 would stop). Sync's pairing pages need a second handheld, and are held by
 check-buttonrule. Every wait is for an event (tools/deskwalk.py).
@@ -611,6 +615,61 @@ class Checks:
                 w.state()
                 check(w.at('Cover and Video'), 'SELECT stays on it')
 
+    def favorite(self):
+        print("Y in a game's details:")
+        card = self.card('favorite')
+        library = card / 'shared/.zyperos/library.db'
+        env = self.desk.card_env(card, None)
+        subprocess.run([str(self.binary), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+            db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('home.all', 'on')")
+        # A game played, for Recents
+        rom = sorted(p for p in (card / 'Roms/NES').iterdir() if p.is_file())[0].name
+        now = int(time.time()) - 3600
+        with closing(sqlite3.connect(library)) as db, db:
+            db.execute('INSERT INTO settings (key, value) VALUES (?, ?)', (f'sess.{now}.1.NES\t{rom}', '600\tquit'))
+
+        def marked():
+            with closing(sqlite3.connect(library)) as db:
+                return [k for k, in db.execute("SELECT key FROM settings WHERE key LIKE 'fav.%' ORDER BY key")]
+        with Run(self, 'favorite', card=card) as r:
+            w = r.w
+            if not check(w.up('systems') and not marked(), 'the home is up, with no favorite on the card'):
+                return
+
+            def details(shelf, tag):
+                """The first game's details on the shelf of `tag`, from the home"""
+                ok = w.to('left', tag, 'systems', most=40) and w.step('a', 'games')
+                w.press('x')
+                ok = ok and dw.until(lambda: w.state().get('screen') not in ('games', 'systems', '', None))
+                page = w.state().get('screen')
+                check(ok, f'{shelf}: X opens its details ("{page}")')
+                return page if ok else None
+
+            def turns(key, page, on, what):
+                was = marked()
+                w.press(key)
+                ok = dw.until(lambda: len(marked()) == len(was) + (1 if on else -1), 5)
+                return check(ok and w.at(page, 'Favorite'), f'{what} ({len(was)} favorites, then {len(marked())}; on "{w.state().get("focus")}")')
+
+            page = details("a system's shelf", 'PS1')
+            if not page or not check(w.to('up', 'Delete Game', page), 'the cursor on Delete Game, its last row') or \
+                    not turns('y', page, True, 'Y marks it, the cursor on Favorite'):
+                return
+            turns('a', page, False, 'A on the row takes the mark off')
+            turns('y', page, True, 'Y marks it again')
+            check(w.step('b', 'games') and w.step('b', 'systems'), 'B, and B: the home')
+            for shelf, tag in (('Recents', 'RECENT'), ('All Games', 'ALL')):
+                page = details(shelf, tag)
+                if page:
+                    turns('y', page, True, 'Y marks it')
+                    turns('y', page, False, 'and Y again takes the mark off')
+                    check(w.step('b', 'games') and w.step('b', 'systems'), 'B, and B: the home')
+            page = details('Favorites', 'FAV')
+            if page:
+                turns('y', page, False, 'Y takes the mark off')
+                check(w.step('b', 'systems') and not marked(), 'B: the home, as Favorites has no game left')
+
     def transfer(self):
         print('File Transfer:')
         x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
@@ -965,7 +1024,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, favorite, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -973,7 +1032,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
+    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))

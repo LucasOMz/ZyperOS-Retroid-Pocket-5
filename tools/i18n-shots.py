@@ -1852,6 +1852,8 @@ for _name, _flags in (("home-allgames", []),
                       ("shelf-allgames", ["--screen", "games"]),
                       ("shelf-allgames-covers", ["--screen", "games", "--view", "covers"]),
                       ("shelf-allgames-grid", ["--screen", "games", "--view", "grid"]),
+                      # its band full of covers, to both edges on a wide canvas
+                      ("shelf-allgames-video", ["--screen", "games", "--view", "video"]),
                       ("allgames-menu", ["--screen", "games", "--menu", "Search Games"]),
                       ("allgames-letter", ["--screen", "games", "--shelf-press", "right", "--shot-at", "400"])):
     EXTRA.setdefault(_name, ("demo", "ALL", _flags))

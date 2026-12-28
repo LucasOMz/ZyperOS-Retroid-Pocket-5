@@ -11,4 +11,6 @@ CHECKS += check-select-walk
 #| changed there is told to the game.
 #| Share Games' tile opens its page, and its Send is the shelf to pick on, with MENU or MP4 under the sheet closed, and Add your games' page under a File Transfer that ended meanwhile.
 #| File Transfer hidden with MENU over Add your games' page: MENU and File Transfer, opened there next, stay open.
+#| And Y in a game's details, on a system's shelf, Favorites, Recents and All Games, marks the game a
+#| favorite and takes the mark off, as A on the Favorite row does.
 #| Sync's pairing pages, where SELECT does nothing, are `check-buttonrule`'s
