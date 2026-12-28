@@ -3922,6 +3922,7 @@ static int run_session_inner(const diatom_session *sn)
 		sigaction(SIGHUP,  &sa, NULL);
 	}
 
+	(void)diatom_env_new_fps();     /* the last game's, or this one's own load: av has it */
 	g_core->get_system_av_info(&av);
 	printf("diatom: %ux%u (max %ux%u) aspect %.4f, %.4f fps, %.0f Hz -> %d Hz\n",
 	       av.geometry.base_width, av.geometry.base_height,
@@ -4526,6 +4527,36 @@ static int run_session_inner(const diatom_session *sn)
 				g_base_aspect = na;
 				apply_display(g_mode, g_filter);
 				locked_at = frames;
+			}
+		}
+
+		/* The core changed its frame rate (SET_SYSTEM_AV_INFO): paced at the
+		 * new one from here, and locked to the display or not as it now fits.
+		 * Until 2026-12-28 the one said at load held, so a disc that turned
+		 * to 50 Hz as it started ran a fifth too fast. */
+		{
+			const double fps = diatom_env_new_fps();
+			const uint64_t t = diatom_port_now_us();
+
+			if (fps >= 1.0 && fps <= 1000.0 && fabs(fps - av.timing.fps) > av.timing.fps * 0.0001) {
+				double rate;
+
+				printf("diatom: the core now runs at %.4f fps, not %.4f\n", fps, av.timing.fps);
+				av.timing.fps = fps;
+				lock = sound_paced || !sn->pace_smooth ? 0 : pace_lock_ratio(g_caps.refresh_hz, fps);
+				if (lock > 0)
+					printf("diatom: locked to the display, %.3f Hz for the core's %.4f fps\n",
+					       g_caps.refresh_hz, fps);
+				rate = core_sound_rate * (lock > 0 ? lock : 1.0);
+				if (rate != audio_rate) {
+					audio_rate = rate;
+					diatom_audio_configure(audio_rate, g_caps.audio_rate, audio_cap);
+				}
+				frame_us = 1000000.0 / (lock > 0 ? g_caps.refresh_hz : fps);
+				emumeter_begin(&em, fps, core_sound_rate, frames,
+				               __atomic_load_n(&g_sound_made, __ATOMIC_RELAXED), g_pictures,
+				               t - t_start > paused_us ? t - t_start - paused_us : 0);
+				autorate_begin(fps);
 			}
 		}
 

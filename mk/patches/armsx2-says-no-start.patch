@@ -1,0 +1,43 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -91,6 +91,7 @@
+ #include "pcsx2/Memory.h"
+ #include "pcsx2/SIO/Pad/Pad.h"
+ #include "pcsx2/SIO/Pad/PadBase.h"
++#include "pcsx2/ps2/BiosTools.h"
+ #include "pcsx2/SIO/Pad/PadDualshock2.h"
+ #include "pcsx2/SPU2/spu2.h"
+ #include "pcsx2/Host/AudioStream.h"
+@@ -1804,6 +1805,14 @@
+ 
+ 	ApplyCoreOptions(true);
+ 
++	// Asked here, where the frontend can still say the game did not start: the
++	// boot looks for it on the CPU thread, after this has answered true.
++	if (!IsBIOSAvailable(EmuConfig.FullpathToBios()))
++	{
++		log_cb(RETRO_LOG_ERROR, "No PlayStation 2 BIOS in '%s'.\n", EmuFolders::Bios.c_str());
++		return false;
++	}
++
+ 	VMBootParameters params;
+ 	if (game && game->path)
+ 	{
+@@ -2145,6 +2154,16 @@
+ {
+ 	input_poll_cb();
+ 
++	// The machine did not start (an image it cannot read), or has shut down:
++	// no frame will come, so the frontend is told rather than left on black.
++	if (LibretroCore::s_cpu_thread_initialized.load(std::memory_order_acquire) &&
++		!LibretroCore::s_vm_thread_running.load(std::memory_order_acquire))
++	{
++		environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
++		video_cb(nullptr, LibretroCore::kFrameWidth, LibretroCore::kFrameHeight, 0);
++		return;
++	}
++
+ 	bool options_updated = false;
+ 	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated)
+ 		ApplyCoreOptions(false);

@@ -128,7 +128,7 @@ static void es_names_check(void)
 static void es_folders_check(void)
 {
 	static const struct { const char *folder, *tag; } TO[] = {
-		{ "playstation", "PS1" },
+		{ "playstation", "PS1" }, { "ps2", "PS2" },
 		/* ROCKNIX */
 		{ "3do", "3DO" }, { "arcade", "ARCADE" }, { "atari2600", "A2600" },
 		{ "atari5200", "A5200" }, { "atari7800", "A7800" }, { "atarilynx", "LYNX" },
@@ -467,7 +467,7 @@ int main(void)
 			"Game Boy Color", "Game Gear", "GameCube", "Genesis", "J2ME", "MAME", "Master System",
 			"MSX2", "NAOMI", "Neo Geo", "Neo Geo CD", "Neo Geo Pocket",
 			"Neo Geo Pocket Color", "NES", "Nintendo 64", "Nintendo DS", "OpenBOR",
-			"PICO-8", "PlayStation", "Pokémon Mini", "PSP", "Saturn", "ScummVM", "Sega CD",
+			"PICO-8", "PlayStation", "PlayStation 2", "Pokémon Mini", "PSP", "Saturn", "ScummVM", "Sega CD",
 			"SG-1000", "SNES", "TIC-80", "TurboGrafx-16", "Vectrex", "Virtual Boy", "WonderSwan",
 			"WonderSwan Color", "Ports",
 		};
@@ -490,8 +490,8 @@ int main(void)
 					strcat(gpu, c.systems[i].tag);
 					strcat(gpu, " ");
 				}
-			ck(!strcmp(gpu, "AW DC GC NAOMI N64 PSP SATURN "),
-			   "GPU frames for the Atomiswave, Dreamcast, GameCube, NAOMI, N64, PSP and Saturn, no other");
+			ck(!strcmp(gpu, "AW DC GC NAOMI N64 PS2 PSP SATURN "),
+			   "GPU frames for the Atomiswave, Dreamcast, GameCube, NAOMI, N64, PlayStation 2, PSP and Saturn, no other");
 		}
 		{
 			char late[128] = "", keys[96];

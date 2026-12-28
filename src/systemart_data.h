@@ -307,6 +307,10 @@ static const sa_frame SA_FRAMES_PS1[] = {
     { 19, 80 }, { 21, 110 }, { 19, 140 }, { 22, 220 }, { 19, 160 }, { 0, 310 },
 };
 
+static const sa_frame SA_FRAMES_PS2[] = {
+    { 0, 1300 }, { 1, 700 }, { 2, 80 }, { 3, 80 }, { 4, 1500 }, { 3, 80 }, { 2, 80 }, { 1, 1400 },
+};
+
 static const sa_frame SA_FRAMES_PSP[] = {
     { 2, 400 }, { 3, 400 }, { 4, 400 }, { 2, 400 }, { 3, 400 }, { 4, 400 }, { 2, 400 }, { 3, 400 },
     { 4, 400 }, { 2, 200 }, { 5, 150 }, { 2, 50 }, { 0, 500 }, { 1, 1500 },
@@ -462,6 +466,7 @@ static const sa_asset SA_ASSETS[] = {
     { "PKMINI", "system-icons/PKMINI.png", "system-icons/PKMINI-still.png", 256, 4, 2, 11, 101, 94, 55, 110, 6000, SA_FRAMES_PKMINI },
     { "PORTS", "system-icons/PORTS.png", "system-icons/PORTS-still.png", 256, 2, 1, 2, 65, 37, 121, 191, 800, SA_FRAMES_PORTS },
     { "PS1", "system-icons/PS1.png", "system-icons/PS1-still.png", 256, 2, 12, 30, 51, 11, 150, 167, 6000, SA_FRAMES_PS1 },
+    { "PS2", "system-icons/PS2.png", "system-icons/PS2-still.png", 256, 2, 3, 8, 84, 104, 144, 84, 5220, SA_FRAMES_PS2 },
     { "PSP", "system-icons/PSP.png", "system-icons/PSP-still.png", 256, 2, 3, 14, 68, 95, 157, 63, 6000, SA_FRAMES_PSP },
     { "RECENTS", "system-icons/RECENTS.png", "system-icons/RECENTS-still.png", 256, 3, 5, 26, 80, 78, 96, 96, 3740, SA_FRAMES_RECENTS },
     { "ROMS", "system-icons/ROMS.png", "system-icons/ROMS-still.png", 256, 0, 0, 1, 0, 0, 0, 0, 0, SA_FRAMES_ROMS },

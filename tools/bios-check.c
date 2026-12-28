@@ -110,8 +110,9 @@ static void every_name_sized(const systems_cfg *c)
 
 				snprintf(what, sizeof what, "%s: Bios/%.*s has a firmware line (a size)", s->name,
 				         (int)n, p);
-				/* but a folder's (a slash at its end) */
-				ck(k < CFG_BIOS_NAMES && (n && p[n - 1] == '/') ==
+				/* but a folder's (a slash at its end), and one that
+				 * is any file of a folder's (a *) */
+				ck(k < CFG_BIOS_NAMES && (n && (p[n - 1] == '/' || memchr(p, '*', n))) ==
 				   !(t ? s->type_bios_bytes : s->bios_bytes)[k][0], what);
 				named++;
 				p += n;
@@ -652,6 +653,37 @@ int main(void)
 		rmdir(sub);
 		snprintf(sub, sizeof sub, "%s/Machines", dir);
 		rmdir(sub);
+	}
+
+	/* any file of a folder, by a pattern: the PlayStation 2's */
+	{
+		const system_cfg *ps2 = find(&c, "PlayStation 2");
+		char at[512];
+		bios_result r;
+
+		ck(ps2 != NULL, "the PlayStation 2's shelf");
+		if (ps2) {
+			ck(bios_check_file(ps2, "Game.iso", false, dir, &r) == BIOS_MISSING, "no folder, no BIOS");
+			bios_message(&r, sub, sizeof sub);
+			ck(!strcmp(sub, "Needs pcsx2/bios/*.bin in Bios"), sub);
+			snprintf(at, sizeof at, "%s/pcsx2", dir);
+			mkdir(at, 0755);
+			snprintf(at, sizeof at, "%s/pcsx2/bios", dir);
+			ck(mkdir(at, 0755) == 0 && bios_check_file(ps2, "Game.iso", false, dir, &r) == BIOS_MISSING, "nor an empty one");
+			put("pcsx2/bios/scph.nvm", 1024);
+			put("pcsx2/bios/._SCPH-39001.bin", 100);
+			put("pcsx2/bios/zero.bin", 0);
+			ck(bios_check_file(ps2, "Game.iso", false, dir, &r) == BIOS_MISSING, "nor its settings, a Mac's file or an empty one");
+			put("pcsx2/bios/SCPH-39001.BIN", 100);
+			ck(bios_check_file(ps2, "Game.iso", false, dir, &r) == BIOS_OK, "any .bin is tried, in any case");
+			put("pcsx2/bios/SCPH-39001.BIN", -1);
+			put("pcsx2/bios/scph.nvm", -1);
+			put("pcsx2/bios/._SCPH-39001.bin", -1);
+			put("pcsx2/bios/zero.bin", -1);
+			rmdir(at);
+			snprintf(at, sizeof at, "%s/pcsx2", dir);
+			rmdir(at);
+		}
 	}
 
 	/* a folder of the name is not the file */

@@ -546,6 +546,12 @@ static const ctl_pad PADS[] = {
 	                 [P_X] = BTN(PAD_TRIANGLE), [P_Y] = BTN(PAD_SQUARE),
 	                 [P_L1] = BTN("L1"), [P_R1] = BTN("R1"), [P_L2] = BTN("L2"),
 	                 [P_R2] = BTN("R2"), [P_START] = BTN("Start"), [P_SELECT] = BTN("Select") } },
+	/* ARMSX2's DualShock 2 (pcsx2-libretro/Main.cpp retro_run at the pin): the
+	 * PlayStation's places, its analog sticks on the handheld's */
+	{ "PS2", NULL, { [P_A] = BTN(PAD_CIRCLE), [P_B] = BTN(PAD_CROSS),
+	                 [P_X] = BTN(PAD_TRIANGLE), [P_Y] = BTN(PAD_SQUARE),
+	                 [P_L1] = BTN("L1"), [P_R1] = BTN("R1"), [P_L2] = BTN("L2"),
+	                 [P_R2] = BTN("R2"), [P_START] = BTN("Start"), [P_SELECT] = BTN("Select") } },
 	/* NeoCD: the four buttons, and three of its presses at once */
 	{ "NEOCD", NULL, { [P_A] = BTN("B"), [P_B] = BTN("A"), [P_X] = BTN("D"), [P_Y] = BTN("C"),
 	                   [P_L1] = BTN("B+C"), [P_L2] = BTN("A+B"), [P_R2] = BTN("A+B+C"),

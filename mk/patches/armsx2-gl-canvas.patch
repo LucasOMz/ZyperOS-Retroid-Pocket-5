@@ -1,0 +1,121 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+index 24210fb..640674b 100644
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -1754,6 +1754,9 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info* info)
+ #ifdef ENABLE_VULKAN
+ 	info->geometry.max_width = VKLibretro::kMaxCanvasWidth;
+ 	info->geometry.max_height = VKLibretro::kMaxCanvasHeight;
++#elif defined(ENABLE_OPENGL)
++	info->geometry.max_width = GLLibretro::kMaxCanvasWidth;
++	info->geometry.max_height = GLLibretro::kMaxCanvasHeight;
+ #endif
+ 	info->geometry.aspect_ratio = 4.0f / 3.0f;
+ 	info->timing.fps = 59.94;
+@@ -2286,6 +2289,18 @@ RETRO_API void retro_run(void)
+ 			// frame.width x frame.height of its framebuffer - which is exactly
+ 			// where a GL blit to (0,0) lands.
+ 			glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
++			// The canvas follows the internal resolution and is already in its
++			// aspect ratio, as on Vulkan above: the frontend's geometry with it.
++			if (frame.width != last_gl_width || frame.height != last_gl_height)
++			{
++				retro_game_geometry geometry = {};
++				geometry.base_width = frame.width;
++				geometry.base_height = frame.height;
++				geometry.max_width = GLLibretro::kMaxCanvasWidth;
++				geometry.max_height = GLLibretro::kMaxCanvasHeight;
++				geometry.aspect_ratio = static_cast<float>(frame.width) / static_cast<float>(frame.height);
++				environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
++			}
+ 			last_gl_width = frame.width;
+ 			last_gl_height = frame.height;
+ 			video_cb(RETRO_HW_FRAME_BUFFER_VALID, frame.width, frame.height, 0);
+diff --git a/pcsx2/GS/Renderers/Common/GSRenderer.cpp b/pcsx2/GS/Renderers/Common/GSRenderer.cpp
+index e131e90..e95beba 100644
+--- a/pcsx2/GS/Renderers/Common/GSRenderer.cpp
++++ b/pcsx2/GS/Renderers/Common/GSRenderer.cpp
+@@ -19,6 +19,9 @@
+ #ifdef ENABLE_VULKAN
+ #include "GS/Renderers/Vulkan/VKLibretro.h"
+ #endif
++#ifdef ENABLE_OPENGL
++#include "GS/Renderers/OpenGL/GLLibretro.h"
++#endif
+ #include "Host.h"
+ #include "PerformanceMetrics.h"
+ #include "common/HostSys.h" // GetCPUTicks — present-cap pacer
+@@ -1271,14 +1274,34 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
+ 		GSTexture* current = g_gs_device->GetCurrent();
+ 		if (current && !blank_frame)
+ 		{
+-#ifdef ENABLE_VULKAN
+ 			// Libretro: the output canvas is a backbuffer this side sizes, not
+ 			// a real window, so track the merged frame — expanded to the target
+ 			// aspect ratio (the internal-resolution screenshot rule) and
+ 			// clamped to the geometry advertised to the frontend — so internal
+ 			// upscale survives the present pass. Resize before the draw rect
+ 			// below is computed so the whole frame stays consistent.
++			// The same on either API: both hand the frontend a texture of this
++			// side's size.
++			bool libretro_canvas = false;
++			float max_canvas_width = 0.0f;
++			float max_canvas_height = 0.0f;
++#ifdef ENABLE_VULKAN
+ 			if (VKLibretro::Active)
++			{
++				libretro_canvas = true;
++				max_canvas_width = static_cast<float>(VKLibretro::kMaxCanvasWidth);
++				max_canvas_height = static_cast<float>(VKLibretro::kMaxCanvasHeight);
++			}
++#endif
++#ifdef ENABLE_OPENGL
++			if (GLLibretro::Active)
++			{
++				libretro_canvas = true;
++				max_canvas_width = static_cast<float>(GLLibretro::kMaxCanvasWidth);
++				max_canvas_height = static_cast<float>(GLLibretro::kMaxCanvasHeight);
++			}
++#endif
++			if (libretro_canvas)
+ 			{
+ 				const float aspect = GetCurrentAspectRatioFloat(GetVideoMode() == GSVideoMode::SDTV_480P);
+ 				float fwidth = static_cast<float>(current->GetWidth());
+@@ -1288,8 +1311,8 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
+ 				else
+ 					fwidth = fheight * aspect;
+ 				const float clamp_scale = std::min({1.0f,
+-					static_cast<float>(VKLibretro::kMaxCanvasWidth) / fwidth,
+-					static_cast<float>(VKLibretro::kMaxCanvasHeight) / fheight});
++					max_canvas_width / fwidth,
++					max_canvas_height / fheight});
+ 				const u32 canvas_width = std::max(1, static_cast<int>(std::lround(fwidth * clamp_scale)));
+ 				const u32 canvas_height = std::max(1, static_cast<int>(std::lround(fheight * clamp_scale)));
+ 				if (canvas_width != static_cast<u32>(g_gs_device->GetWindowWidth()) ||
+@@ -1299,7 +1322,6 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
+ 					ImGuiManager::WindowResized();
+ 				}
+ 			}
+-#endif
+ 
+ 			src_rect = CalculateDrawSrcRect(current, m_real_size);
+ 			src_uv = GSVector4(src_rect) / GSVector4(current->GetSize()).xyxy();
+diff --git a/pcsx2/GS/Renderers/OpenGL/GLLibretro.h b/pcsx2/GS/Renderers/OpenGL/GLLibretro.h
+index 0981d06..67f51a3 100644
+--- a/pcsx2/GS/Renderers/OpenGL/GLLibretro.h
++++ b/pcsx2/GS/Renderers/OpenGL/GLLibretro.h
+@@ -39,6 +39,14 @@
+ 
+ class Error;
+ 
++namespace GLLibretro
++{
++	// The largest picture the core hands out, as VKLibretro's: 4x-upscaled PAL
++	// expanded to 4:3.
++	static constexpr u32 kMaxCanvasWidth = 2732;
++	static constexpr u32 kMaxCanvasHeight = 2048;
++} // namespace GLLibretro
++
+ #ifndef ENABLE_LIBRETRO
+ 
+ // Not a libretro build: the same names, and nothing behind them. The GL device

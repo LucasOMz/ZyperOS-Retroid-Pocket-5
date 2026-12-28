@@ -208,7 +208,15 @@ through one mix; the menu's music held 2400 frames in it, 50 ms, and SDL, which
 the others use, 960 (measured with the image's own libraries on an emulated
 machine). Every program holds the 2400 now (`etc/asound.conf`, and
 `sd/rp5/alsa.conf` for a card already written). The crackle itself was not
-heard or made to happen off the unit, and the change not yet heard on it.
+heard or made to happen off the unit; with the change on it, the sound is better.
+
+Then the PlayStation 2, on ARMSX2's libretro core (`mk/build-armsx2.sh`). It has
+not run on a unit, and no game has run in it here: there is no BIOS here that may
+be used. What did run, the core under qemu on Mesa's software OpenGL ES 3.2, is a
+BIOS written for the test, which draws four rectangles with the GS and waits for
+each field: the picture is right at 1x and 2x, NTSC and PAL, a state saves and
+loads, and three starts in a row, the core unloaded between, end clean. With no
+BIOS the game does not load, and the shelf names the folder.
 
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks

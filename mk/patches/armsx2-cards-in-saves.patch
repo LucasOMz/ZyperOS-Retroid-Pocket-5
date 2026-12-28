@@ -1,0 +1,22 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -242,6 +242,18 @@
+ 		// Audio goes out through retro_run pulling the stream ring; the Null
+ 		// backend keeps SPU2 mixing into the ring with no device thread.
+ 		s_base_settings->SetStringValue("SPU2/Output", "Backend", "Null");
++
++		// The memory cards are the player's saves: in the frontend's save
++		// directory, where it has one, not among the BIOS and the settings.
++		const char* save_base = nullptr;
++		if (environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_base) && save_base && save_base[0])
++		{
++			const std::string cards = Path::Combine(Path::Combine(save_base, "pcsx2"), "memcards");
++			if (FileSystem::EnsureDirectoryExists(cards.c_str(), true))
++				s_base_settings->SetStringValue("Folders", "MemoryCards", cards.c_str());
++			else
++				log_cb(RETRO_LOG_WARN, "Could not make '%s'; memory cards stay in the system directory.\n", cards.c_str());
++		}
+ 	}
+ 
+ 	Error save_error;

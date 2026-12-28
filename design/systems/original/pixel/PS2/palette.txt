@@ -1,0 +1,21 @@
+a #0b0c14 the outline
+b #262a38 the front
+c #3a4054 the top
+d #646c88 an edge, lit
+e #191c27 a groove
+f #1e2230 the lower front
+g #343a4e the tray's face
+h #565e78 the tray's face, lit
+i #2b3042 the tray
+j #1a1d29 the tray, in shade
+k #4f7fe0 the disc
+l #a9c6ff the disc, lit
+m #2f54a8 the disc, in shade
+n #d5def2 the disc's middle
+o #0f111a a slot
+p #8089a4 a port's edge
+q #ff4a4a the standby light
+r #4ff08a the power light
+s #3f5ba9 the stand and the case's blue
+t #6f8fe0 the blue, lit
+u #2a3f7c the blue, in shade

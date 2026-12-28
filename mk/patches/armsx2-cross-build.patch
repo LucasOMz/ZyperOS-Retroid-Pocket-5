@@ -1,0 +1,63 @@
+diff --git a/cmake/Pcsx2Utils.cmake b/cmake/Pcsx2Utils.cmake
+index 0db3c09..453739f 100644
+--- a/cmake/Pcsx2Utils.cmake
++++ b/cmake/Pcsx2Utils.cmake
+@@ -274,6 +274,11 @@ int main() {
+ endfunction()
+ 
+ function(detect_cache_line_size)
++	# The same for the cache line, which a cross build cannot measure either
++	if(DEFINED HOST_CACHE_LINE_SIZE)
++		message(STATUS "Host cache line size (preset): ${HOST_CACHE_LINE_SIZE}")
++		return()
++	endif()
+ 	message(STATUS "Determining host cache line size")
+ 	set(detect_cache_line_size_file ${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/CMakeTmp/src.c)
+ 	file(WRITE ${detect_cache_line_size_file} "
+diff --git a/pcsx2/CDVD/Linux/DriveUtility.cpp b/pcsx2/CDVD/Linux/DriveUtility.cpp
+index 6e3a4c2..0d0a521 100644
+--- a/pcsx2/CDVD/Linux/DriveUtility.cpp
++++ b/pcsx2/CDVD/Linux/DriveUtility.cpp
+@@ -3,7 +3,11 @@
+ 
+ #include "CDVD/CDVDdiscReader.h"
+ 
++// libudev finds a computer's disc drives. A libretro core is handed its disc by
++// the frontend, and is built where there is no libudev.
++#ifndef ENABLE_LIBRETRO
+ #include <libudev.h>
++#endif
+ #include <linux/cdrom.h>
+ #include <fcntl.h>
+ #include <sys/ioctl.h>
+@@ -11,6 +15,9 @@
+ 
+ std::vector<std::string> GetOpticalDriveList()
+ {
++#ifdef ENABLE_LIBRETRO
++	return {};
++#else
+ 	udev* udev_context = udev_new();
+ 	if (!udev_context)
+ 		return {};
+@@ -39,6 +46,7 @@ std::vector<std::string> GetOpticalDriveList()
+ 	udev_unref(udev_context);
+ 
+ 	return drives;
++#endif
+ }
+ 
+ void GetValidDrive(std::string& drive)
+diff --git a/pcsx2/CMakeLists.txt b/pcsx2/CMakeLists.txt
+index 0a882ea..a66fcf1 100644
+--- a/pcsx2/CMakeLists.txt
++++ b/pcsx2/CMakeLists.txt
+@@ -1866,7 +1866,7 @@ if(LINUX)
+ 		)
+ 
+ 	target_link_libraries(PCSX2_FLAGS INTERFACE
+-		PkgConfig::LIBUDEV
++		$<TARGET_NAME_IF_EXISTS:PkgConfig::LIBUDEV>
+ 	)
+ endif()
+ 

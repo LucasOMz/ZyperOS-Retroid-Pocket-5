@@ -1,0 +1,87 @@
+{
+  "key": "PS2",
+  "name": "PlayStation 2",
+  "description": "The light turns green, the tray slides out with a blue disc, and goes back in",
+  "cell": 256,
+  "cols": 5,
+  "rows": 1,
+  "unique": 5,
+  "duration_ms": 5220,
+  "kind": "system",
+  "static": false,
+  "expected_poses": 5,
+  "pixel": true,
+  "grid": 256,
+  "motion_bounds": [
+    12,
+    56,
+    232,
+    154
+  ],
+  "frames": [
+    {
+      "tile": 0,
+      "ms": 1300
+    },
+    {
+      "tile": 1,
+      "ms": 700
+    },
+    {
+      "tile": 2,
+      "ms": 80
+    },
+    {
+      "tile": 3,
+      "ms": 80
+    },
+    {
+      "tile": 4,
+      "ms": 1500
+    },
+    {
+      "tile": 3,
+      "ms": 80
+    },
+    {
+      "tile": 2,
+      "ms": 80
+    },
+    {
+      "tile": 1,
+      "ms": 1400
+    }
+  ],
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 1310720,
+  "inputs": [
+    "pixel/PS2/palette.txt",
+    "pixel/PS2/case.txt",
+    "pixel/PS2/scene.json",
+    "pixel/PS2/poses/on.txt",
+    "pixel/PS2/poses/out1.txt",
+    "pixel/PS2/poses/out2.txt",
+    "pixel/PS2/poses/out3.txt",
+    "pixel/PS2/poses/rest.txt"
+  ],
+  "renderers": [
+    "../../tools/systemart-pixel.py"
+  ],
+  "input_sha256": {
+    "pixel/PS2/palette.txt": "032be8de471ddf2d99612fd949b167e6d4b10aea7f5cfebbd82416845652277f",
+    "pixel/PS2/case.txt": "1f7737b646a246bc5878c14ab2dcda48dd4bd98427ccc8acb3bfdebb46aae1e9",
+    "pixel/PS2/scene.json": "9d581efc4f12e0502f4887eb1f23cac3981ced3ec1c48e8800b373a2b0d5c53b",
+    "pixel/PS2/poses/on.txt": "87a6268a3b8ae902cdcdcc1133d8c7ee8a86ef03b670ebd45335a58996aae83a",
+    "pixel/PS2/poses/out1.txt": "529441654eddb78a22a3e88ea667fd1621675b289a9c90b759a459472f542153",
+    "pixel/PS2/poses/out2.txt": "b5f1410c90ec1d62561db91fdc095818b82b677f0204d973d41210c53d944729",
+    "pixel/PS2/poses/out3.txt": "44a3ce07b879b48998a99c358a595618fa765b9bea3be81dd5f5a92bdc9045b8",
+    "pixel/PS2/poses/rest.txt": "7d11363a3a4af25117944af2024c7c3fade451c7c287ab6b0ea8ebf4e811520d"
+  },
+  "renderer_sha256": {
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
+  },
+  "atlas": "PS2.png",
+  "still": "PS2-still.png",
+  "atlas_sha256": "c9bbdf630f874d79ce2b1f89a71b6f00c920e413911f577e5fe342ef11459bef",
+  "still_sha256": "92f8be70066e3a85e2b10ffc254c4159df7b677a07afd136e3c8fcae3913d1ed"
+}

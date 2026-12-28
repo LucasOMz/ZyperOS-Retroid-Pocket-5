@@ -187,6 +187,7 @@ unsigned diatom_env_rotation(void);
 void diatom_env_rotate_dims(int *w, int *h);
 bool diatom_env_geometry_changed(void);
 bool diatom_env_new_geometry(int *w, int *h, double *aspect);   /* consumes the flag */
+double diatom_env_new_fps(void);   /* SET_SYSTEM_AV_INFO's frame rate, once; 0 for none */
 
 /* Buttons the host is using for itself this frame and the core must not see.
  * Diatom owns MENU outright (it never appears in the retropad map); this is

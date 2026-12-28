@@ -12,6 +12,7 @@ gives the frames and the time.
   - --pace exact: not locked either
   - --pace smooth, no display rate: not locked, 59.73
   - --pace smooth, a 50 Hz display, more than 1% from the core: not locked
+  - a core that says 50 Hz once it runs (STUBCORE_FPS_AT): 50 from there
 
 The rates are measured on Diatom's test clock (port/desktop.c,
 DIATOM_TEST_CLOCK), where time moves only by the stub's frames and the
@@ -57,7 +58,7 @@ def check(name, ok, got):
 
 OVERSHOOT = 6000   # us, the most a sleep runs over on the test clock
 
-def run(refresh=None, extra=(), clock=True, frames=480):
+def run(refresh=None, extra=(), clock=True, frames=480, fps_at=None):
     """One game of `frames` frames, on the test clock unless `clock` is
     False. Diatom's output, the rate it measured and its target, and its
     counts of resyncs and debts cut (pace.h)."""
@@ -67,6 +68,9 @@ def run(refresh=None, extra=(), clock=True, frames=480):
     env.pop("DIATOM_TEST_CLOCK", None)
     if refresh is not None:
         env["DIATOM_REFRESH_HZ"] = str(refresh)
+    env.pop("STUBCORE_FPS_AT", None)
+    if fps_at is not None:
+        env["STUBCORE_FPS_AT"] = fps_at
     if clock:
         env["DIATOM_TEST_CLOCK"] = str(OVERSHOOT)
     out = subprocess.run([BIN, "--core", STUB, "--rom", ROM, "--save", TMP, "--system", TMP,
@@ -105,6 +109,18 @@ check("Smooth, no display rate: not locked, as before", "locked to the display" 
 out_p, fps_p, target_p, _ = run(50, SMOOTH)
 check("Smooth on a 50 Hz display, 16% from the core: not locked", "more than 1% apart" in out_p and
       abs(target_p - 59.7275) < 0.001 and near(fps_p, 59.7275), (target_p, fps_p, out_p[-300:]))
+
+# A core that says another rate as it runs (SET_SYSTEM_AV_INFO), as a
+# PlayStation 2's does for a European disc: paced at it from there, the lock
+# left, and taken up where the new rate fits
+out_5, fps_5, target_5, lost_5 = run(60, SMOOTH, fps_at="0:50")
+check("a core that turns to 50 Hz: said, and its target 50", "now runs at 50.0000 fps" in out_5 and
+      abs(target_5 - 50.0) < 0.001, (target_5, out_5[-500:]))
+check("  ...and run at it, within 0.3% (one frame of 480 at the old rate), nothing lost",
+      abs(fps_5 - 50.0) / 50.0 <= 0.003 and lost_5 == (0, 0), (fps_5, lost_5))
+out_6, fps_6, target_6, _ = run(50, SMOOTH, fps_at="0:50")
+check("  ...and on a 50 Hz display it locks there", "locked to the display, 50.000 Hz" in out_6 and
+      abs(fps_6 - 50.0) / 50.0 <= 0.003, (fps_6, out_6[-500:]))
 
 # The wall clock: the real sleep paces both ways. Never over the target by
 # more than the summary's rounding: the loop's last turn sleeps to its

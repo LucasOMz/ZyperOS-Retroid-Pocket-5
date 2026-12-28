@@ -882,6 +882,12 @@ static bool core_start_once(diatom_core *c, const char *rom_path)
  * game warms up as the first one does, six in a row, as under RetroArch,
  * which unloads a core between games.
  *
+ * And ARMSX2. Its libretro side keeps the last game's frame rate, picture
+ * size and shown frame in statics that load_game does not put back
+ * (pcsx2-libretro/Main.cpp at the pin in mk/build-armsx2.sh), and under them
+ * is PCSX2, whose machine, recompilers and tables are the process's. Read, not
+ * measured: unloaded, a game starts as the first one does.
+ *
  * By name, because nothing a core declares says so.
  *
  * And every core ZyperOS did not ship, which is the case nobody can name
@@ -906,6 +912,7 @@ static bool one_game_per_load(const diatom_core *c)
 	                           !strcmp(si.library_name, "Mupen64Plus-Next") ||
 	                           !strcmp(si.library_name, "PrBoom") ||
 	                           !strcmp(si.library_name, "blueMSX") ||
+	                           !strcmp(si.library_name, "ARMSX2") ||
 	                           !strcmp(si.library_name, "Flycast"));
 }
 

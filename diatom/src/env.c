@@ -64,6 +64,7 @@ static diatom_port_caps *g_caps;
 static bool              g_geometry_dirty;
 static int               g_new_w, g_new_h;
 static double            g_new_aspect;
+static double            g_new_fps;      /* SET_SYSTEM_AV_INFO's, 0 once taken */
 static uint32_t          g_suppress;
 /* What the poll hook said at the last poll: hidden, and given */
 static diatom_poll_hook  g_poll_hook;
@@ -286,6 +287,17 @@ bool diatom_env_new_geometry(int *w, int *h, double *aspect)
 	*aspect = g_new_aspect > 0.0 ? g_new_aspect
 	                             : (double)*w / (double)*h;
 	return true;
+}
+
+/* The frame rate the core changed to since the last call, or 0: a PlayStation
+ * 2 or a GameCube core says 60 Hz at load, and 50 once a European disc sets
+ * its picture up. Asked again, 0, until the core says another. */
+double diatom_env_new_fps(void)
+{
+	double v = g_new_fps;
+
+	g_new_fps = 0.0;
+	return v;
 }
 
 /* Raised once the game is running. Cores are free to be as chatty as they like
@@ -530,6 +542,8 @@ static bool env_cb(unsigned cmd, void *data)
 
 		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data)
 			g = &((const struct retro_system_av_info *)data)->geometry;
+		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data)
+			g_new_fps = ((const struct retro_system_av_info *)data)->timing.fps;
 		if (g && g->base_width && g->base_height) {
 			g_new_w      = (int)g->base_width;
 			g_new_h      = (int)g->base_height;

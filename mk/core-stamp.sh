@@ -44,7 +44,8 @@ PATCHES=$ROOT/mk/patches
 # mk/. A patch that no prefix here claims fails the check, so a new patched
 # core cannot be left out of it. Two cores can claim one prefix: YabaSanshiro
 # Beehive is built with the stock YabaSanshiro's patches.
-CORES='dsperate dsperate-lr- build-dsperate.sh
+CORES='armsx2 armsx2- build-armsx2.sh
+dsperate dsperate-lr- build-dsperate.sh
 fake08 fake08- build-fake08.sh
 flycast2021 flycast2021- build-flycast2021.sh
 freej2me_plus freej2me-plus- build-freej2me.sh

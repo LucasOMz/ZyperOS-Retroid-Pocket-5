@@ -48,7 +48,7 @@ static const char *const DPAD[] = {
 };
 static const char *const STICK[] = {
 	"A5200", "VECTREX", "SATURN", "PS1", "N64", "DC", "NAOMI", "AW", "PSP",
-	"GC", "DOOM", "J2ME", "SCUMMVM", "OPENBOR", "PRT",
+	"GC", "PS2", "DOOM", "J2ME", "SCUMMVM", "OPENBOR", "PRT",
 };
 
 static bool listed(const char *const *l, size_t n, const char *tag)

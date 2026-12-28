@@ -1,0 +1,54 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -967,14 +967,6 @@
+ 		{{"Automatic", nullptr}, {"Off", nullptr}, {"Weave TFF", nullptr}, {"Weave BFF", nullptr},
+ 			{"Bob TFF", nullptr}, {"Bob BFF", nullptr}, {"Blend TFF", nullptr}, {"Blend BFF", nullptr},
+ 			{"Adaptive TFF", nullptr}, {"Adaptive BFF", nullptr}, {nullptr, nullptr}}, "Automatic"},
+-	{"armsx2_no_interlacing_patches", "No-Interlacing Patches (restart)", "No-Interlacing Patches (restart)",
+-		"Patches supported games to render progressive instead of interlaced — sharper than any deinterlacer.",
+-		nullptr, "video",
+-		{{"disabled", nullptr}, {"enabled", nullptr}, {nullptr, nullptr}}, "disabled"},
+-	{"armsx2_widescreen_patches", "Widescreen Patches (restart)", "Widescreen Patches (restart)",
+-		"Patches supported games to render 16:9. Set Aspect Ratio to 16:9 alongside this.",
+-		nullptr, "video",
+-		{{"disabled", nullptr}, {"enabled", nullptr}, {nullptr, nullptr}}, "disabled"},
+ 	{"armsx2_blending_accuracy", "Blending Accuracy", "Blending Accuracy",
+ 		"How accurately PS2 framebuffer blending is emulated on the GPU. Lower levels are faster; "
+ 		"raise it only for games with visible blending artifacts.",
+@@ -1075,8 +1067,6 @@
+ 	{"armsx2_upscale", "Internal resolution; 1x|2x|3x|4x"},
+ 	{"armsx2_aspect_ratio", "Aspect ratio; Auto 4:3/3:2|4:3|16:9|Stretch"},
+ 	{"armsx2_deinterlacing", "Deinterlacing; Automatic|Off|Weave TFF|Weave BFF|Bob TFF|Bob BFF|Blend TFF|Blend BFF|Adaptive TFF|Adaptive BFF"},
+-	{"armsx2_no_interlacing_patches", "No-interlacing patches (restart); disabled|enabled"},
+-	{"armsx2_widescreen_patches", "Widescreen patches (restart); disabled|enabled"},
+ 	{"armsx2_blending_accuracy", "Blending accuracy; Basic|Minimum|Medium|High|Full|Maximum"},
+ 	{"armsx2_dithering", "Dithering; Unscaled|Off|Scaled"},
+ 	{"armsx2_trilinear_filtering", "Trilinear filtering; Automatic|Off|Trilinear (PS2)|Trilinear (Forced)"},
+diff --git a/pcsx2/CMakeLists.txt b/pcsx2/CMakeLists.txt
+--- a/pcsx2/CMakeLists.txt
++++ b/pcsx2/CMakeLists.txt
+@@ -1714,6 +1714,11 @@
+ 		endif()
+ 	endif()
+ 
++	if(ENABLE_MOBILE_GAMEDB_OVERLAY)
++		list(APPEND ARMSX2_EMBEDDED_RESOURCE_FILES
++			"armsx2_overrides.yaml=${CMAKE_SOURCE_DIR}/bin/resources-overlay/armsx2_overrides.yaml")
++	endif()
++
+ 	if(DEFINED _patches_zip)
+ 		list(APPEND ARMSX2_EMBEDDED_RESOURCE_FILES "patches.zip=${_patches_zip}")
+ 	endif()
+diff --git a/pcsx2/GameDatabase.cpp b/pcsx2/GameDatabase.cpp
+--- a/pcsx2/GameDatabase.cpp
++++ b/pcsx2/GameDatabase.cpp
+@@ -1350,7 +1350,7 @@
+ 	// no telling what is in it. Without the database every game runs without its
+ 	// fixes and patches, which is not a failure anyone would connect back to a
+ 	// missing file, so carry a copy.
+-	if (!buffer.has_value() && !is_override)
++	if (!buffer.has_value())
+ 		buffer = EmbeddedResources::Read(name.c_str());
+ #endif
+ 	if (!buffer.has_value())

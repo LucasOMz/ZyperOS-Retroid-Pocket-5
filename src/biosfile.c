@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "biosfile.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,15 +14,49 @@
 #include "i18n.h"
 #include "md5.h"
 
+/* The one name of the last part, `pat` with one * in it, that a file of the
+ * folder has, in any case: a PlayStation 2's BIOS goes by its console's model
+ * and date, and its core takes any it finds in the folder. */
+static bool pattern_there(const char *path, struct stat *st)
+{
+	const char *pat = strrchr(path, '/'), *star = pat ? strchr(pat, '*') : NULL;
+	char dir[CFG_STR * 3];
+	struct dirent *e;
+	size_t head, tail;
+	bool found = false;
+	DIR *d;
+
+	if (!star) return false;
+	snprintf(dir, sizeof dir, "%.*s", (int)(pat - path), path);
+	pat++;
+	head = (size_t)(star - pat);
+	tail = strlen(star + 1);
+	if (!(d = opendir(dir))) return false;
+	while (!found && (e = readdir(d))) {
+		const size_t n = strlen(e->d_name);
+		char file[CFG_STR * 3 + sizeof e->d_name + 1];
+
+		/* and none of a Mac's own ("._" beside each file it copies) */
+		if (e->d_name[0] == '.' || n < head + tail || strncasecmp(e->d_name, pat, head) ||
+		    strcasecmp(e->d_name + n - tail, star + 1))
+			continue;
+		snprintf(file, sizeof file, "%s/%s", dir, e->d_name);
+		found = stat(file, st) == 0 && S_ISREG(st->st_mode) && st->st_size > 0 && access(file, R_OK) == 0;
+	}
+	closedir(d);
+	return found;
+}
+
 /* A name is there when it is a file that can be read: what the launcher
  * asked before it knew sizes (access R_OK), less a folder of the name. One
  * that ends in a slash is a folder (blueMSX's Machines/), and a file of that
- * name is not it */
+ * name is not it. One with a * is any file of that folder it fits. */
 static bool bios_there(const char *path, struct stat *st)
 {
 	size_t n = strlen(path);
 	const bool folder = n && path[n - 1] == '/';
 
+	if (strchr(path, '*')) return pattern_there(path, st);
 	return stat(path, st) == 0 && (folder ? S_ISDIR(st->st_mode) : S_ISREG(st->st_mode)) &&
 	       access(path, R_OK) == 0;
 }

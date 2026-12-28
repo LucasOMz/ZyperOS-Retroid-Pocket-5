@@ -21,7 +21,7 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Brilho (HOME + Volume) | ✅ Funciona |
 | Wi-Fi | ✅ Funciona |
 | Transferência de arquivos por USB | ✅ Funciona |
-| Som nos alto-falantes | ✅ Funciona (chiado nos jogos: correção feita, falta confirmar) |
+| Som nos alto-falantes | ✅ Funciona |
 | Som no fone (P2) | ✅ Funciona |
 | Botões de volume | ✅ Funcionam |
 | Volume e brilho dentro dos jogos, com a barra | ✅ Funciona |
@@ -33,7 +33,7 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Bluetooth: fones | ✅ Funciona |
 | Bluetooth: controles | 🧪 Feito, falta confirmar no aparelho |
 | GameCube (Dolphin) | ✅ Funciona |
-| PlayStation 2 | 💡 É o próximo |
+| PlayStation 2 (ARMSX2) | 🧪 Feito, falta confirmar no aparelho. Precisa da BIOS do seu próprio console em `Bios/pcsx2/bios` |
 
 ## O aparelho
 

@@ -162,6 +162,11 @@
 #define MAX_H  448
 #define FPS    59.7275
 #define RATE   32040.0
+
+/* STUBCORE_FPS_AT=frame:fps: from that frame at another rate, its sound with
+ * it, said by SET_SYSTEM_AV_INFO as a core whose disc turns to 50 Hz says it */
+static long fps_at = -1;
+static double fps_now = FPS, fps_then;
 /* 32040/59.7275 = 536.44, so 1024 is ample headroom, and for a run of up to
  * four frames (STUBCORE_SPAN) four times that. */
 #define AUDIO_MAX_FRAMES 4096
@@ -383,7 +388,7 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
 	info->geometry.max_width    = MAX_W;
 	info->geometry.max_height   = MAX_H;
 	info->geometry.aspect_ratio = 4.0f / 3.0f;
-	info->timing.fps            = FPS;
+	info->timing.fps            = fps_now;
 	info->timing.sample_rate    = RATE;
 }
 
@@ -846,6 +851,13 @@ bool retro_load_game(const struct retro_game_info *game)
 			burst_times[burst_n++] = strtol(end + 1, &end, 10);
 			e = *end == ',' ? end + 1 : NULL;
 		}
+		e = getenv("STUBCORE_FPS_AT");
+		fps_at = -1;
+		fps_now = FPS;
+		if (e && strchr(e, ':')) {
+			fps_at = strtol(e, NULL, 10);
+			fps_then = strtod(strchr(e, ':') + 1, NULL);
+		}
 		e = getenv("STUBCORE_FRAME_US_AT");
 		cost_at_n = 0;
 		while (e && *e && cost_at_n < 8) {
@@ -1272,6 +1284,14 @@ void retro_run(void)
 	}
 	frame_cost();
 
+	if (fps_at >= 0 && (long)frame == fps_at) {
+		struct retro_system_av_info av;
+
+		fps_now = fps_then;
+		retro_get_system_av_info(&av);
+		env(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av);
+	}
+
 	/* One frame's worth of audio, with the fraction carried.
 	 *
 	 * 32040/59.7275 is 536.44 frames per video frame. An earlier version of this
@@ -1280,7 +1300,7 @@ void retro_run(void)
 	 * queue. The frontend was behaving correctly on a starved input; the fixture
 	 * was lying. A test core that produces the wrong amount of audio tests
 	 * nothing useful. */
-	audio_accum += RATE / FPS * span;
+	audio_accum += RATE / fps_now * span;
 	n = (size_t)audio_accum;
 	audio_accum -= (double)n;
 	if (n > AUDIO_MAX_FRAMES) n = AUDIO_MAX_FRAMES;   /* cannot happen; guard anyway */

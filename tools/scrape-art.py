@@ -105,6 +105,7 @@ LIBRETRO = {
     # The SG-1000, 2026-11-15.
     "SG-1000": ["Sega - SG-1000"],
     "GameCube": ["Nintendo - GameCube"],
+    "PlayStation 2": ["Sony - PlayStation 2"],
     # No "PICO-8": libretro has no collection for it (checked 2026-11-03).
 }
 
