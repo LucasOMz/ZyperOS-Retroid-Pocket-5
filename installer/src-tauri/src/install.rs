@@ -1003,7 +1003,7 @@ mod tests {
         // The password dismissed: pkexec's 126, with no line from the helper
         std::fs::write(dir.join("dismissed"), "").unwrap();
         let dismissed = run(&AtomicBool::new(false), &mut |_| {});
-        assert_eq!(dismissed, Err("The card wasn't opened: the password was cancelled or not accepted.".to_string()));
+        assert_eq!(dismissed, Err("The card was not opened: the password was canceled or not accepted.".to_string()));
     }
 
     /// The card chosen, in its reader all along, but one the list says must
