@@ -500,6 +500,10 @@ EXTRA = {
     # line that happened to end in " video" read as it ("%d video"), and the
     # confirm panel's wider lines took that line away
     "home-mp4": ("media", "MP4", ["--home", "spotlight"]),
+    # Ten systems and more: the place's two numbers of two digits, between the foot's keys at both ends
+    "home-many": ("systems", "VB", ["--home", "spotlight"]),
+    "home-many-gallery": ("systems", "VB", ["--home", "gallery"]),
+    "home-many-grid": ("systems", "VB", ["--home", "grid"]),
     # MP4's menu on its shelf, which shows All (albums and videos mixed)
     "mp4-menu": ("media", "MP4", ["--screen", "games", "--menu"]),
     # MP4's shelf in its other two Views, START's turns (DESIGN.md 11.67);

@@ -1075,20 +1075,28 @@ static int home_foot_keys(SDL_Renderer *r, home_layout layout, int x)
 }
 /* SELECT's hint at the foot's right end, `margin` from the edge: Quick
  * Settings opens on every card */
+static int home_foot_select_x(int margin)
+{
+    return ZYPEROS_SCREEN_W-margin-page_hint_width("SELECT",T(S_QUICK_NAME),false);
+}
 static void home_foot_select(SDL_Renderer *r, int margin)
 {
-    const char *name=T(S_QUICK_NAME);
-
-    page_hint(r,"SELECT",name,ZYPEROS_SCREEN_W-margin-page_hint_width("SELECT",name,false),canvas_foot_y(),false,false);
+    page_hint(r,"SELECT",T(S_QUICK_NAME),home_foot_select_x(margin),canvas_foot_y(),false,false);
 }
-/* The place ("7 / 9", w wide) in the middle of the foot, or keyhints' gap
- * right of the keys where a long word would meet it there (Italian's "In
- * evidenza" by the Grid's "12 / 21") */
-static int home_foot_mid(int keys_end, int w)
+/* The middle of the place ("7 / 9", w wide) at the foot, between the keys at
+ * its left, which end at keys_end, and the one at its right, which starts at
+ * right: the screen's middle where keyhints' gap is free at both sides, else
+ * beside the keys that would meet it (Italian's "In evidenza" by the Grid's
+ * "12 / 21"), else the middle of the room between them (Portuguese's words
+ * at both ends). -1, and no place, where the room has not half the gap at
+ * each side. */
+static int home_foot_mid(int keys_end, int right, int w)
 {
-    int mid=ZYPEROS_SCREEN_W/2;
+    int lo=keys_end+DS_HINTS_GAP+(w+1)/2, hi=right-DS_HINTS_GAP-(w+1)/2, mid=ZYPEROS_SCREEN_W/2;
 
-    return mid-w/2<keys_end+DS_HINTS_GAP ? keys_end+DS_HINTS_GAP+(w+1)/2 : mid;
+    if(right-keys_end<w+DS_HINTS_GAP) return -1;
+    if(lo>hi) return (keys_end+right)/2;
+    return mid<lo ? lo : mid>hi ? hi : mid;
 }
 /* These draws alter only the draw color/blend. Targets, scale, viewport and
  * clipping stay untouched, including when a menu draws the home into a target. */
@@ -1829,8 +1837,8 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
         TTF_Font *chrome = page_font(PAGE_CHROME);
 
         snprintf(index, sizeof index, "%d / %d", cursor + 1, count);
-        ui_text_tabular(r, chrome, index, home_foot_mid(end, ui_text_tabular_width(chrome, index)),
-                        ui_cap_y(chrome, canvas_foot_y()), 0, UI_TEXT_DIM);
+        end = home_foot_mid(end, home_foot_select_x(HG_MARGIN), ui_text_tabular_width(chrome, index));
+        if (end >= 0) ui_text_tabular(r, chrome, index, end, ui_cap_y(chrome, canvas_foot_y()), 0, UI_TEXT_DIM);
         home_foot_select(r, HG_MARGIN);
     }
     return *wait;
@@ -1914,8 +1922,6 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
     if(marks.bar) ds_focus_bar(r,(SDL_FRect){HOME_MID_X-64,(float)under_y-8,128,0},255);
     char index[32]; snprintf(index,sizeof index,"%d / %d",cursor+1,count);
     int keys_end=home_foot_keys(r,layout,HOME_MARGIN);
-    ui_text(r,page_font(PAGE_CHROME),index,home_foot_mid(keys_end,ui_text_width(page_font(PAGE_CHROME),index)),
-            ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);   /* on the hints' line */
     /* The gallery's right end is A's */
     if(!gallery) home_foot_select(r,HOME_MARGIN);
     /* The gallery's A hint starts at 768 and keeps there while it ends by 1000;
@@ -1927,6 +1933,11 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
         int total=ui_button_width("A",40)+12+ui_text_width(page_font(PAGE_ACTION),open);
         if(open_x+total>ZYPEROS_SCREEN_W-DS_INSET) open_x=ZYPEROS_SCREEN_W-DS_INSET-total;
     }
+    /* On the hints' line, clear of the gallery's A or SELECT at its right */
+    int index_x=home_foot_mid(keys_end,gallery?open_x:home_foot_select_x(HOME_MARGIN),
+                              ui_text_width(page_font(PAGE_CHROME),index));
+    if(index_x>=0) ui_text(r,page_font(PAGE_CHROME),index,index_x,
+                           ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);
     page_hint(r,"A",open,open_x,gallery?canvas_foot_y():HOME_STILL_MID_Y+HOME_A_DOWN,true,false);
     if(animate && row_moving(&h->motion,now)) wait=0;
     if(!animate) wait=UINT32_MAX;
