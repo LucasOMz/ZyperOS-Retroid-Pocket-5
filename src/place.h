@@ -18,7 +18,8 @@ void restore_place(app *a);
  * the home where the start put them. True when the cursor moved there. */
 bool place_restore_pending(app *a);
 /* The game being played, written as it starts and cleared as it ends */
-void playing_set(app *a);
+bool playing_set(app *a);              /* false: the card has none of it */
+const char *playing_record(void);     /* the record's own path */
 void playing_clear(void);
 /* ...after the home's first frame, for a start: the card's answer to the
  * removal then does not hold the home (src/startwrites.h). A record written
