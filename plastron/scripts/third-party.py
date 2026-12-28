@@ -47,6 +47,7 @@ LOCAL = {
     "/smartpros-gpu": "Arm: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md)",
     "/smartpros-aic": "AICSemi's, as linux-firmware has it at c46910a, aic/aic8800d80 (see THIRD-PARTY.md)",
     "/work/smartpros-kernel/images": "plastron's build of the Smart Pro S's kernel (see THIRD-PARTY.md)",
+    "/work/rp5-kernel": "plastron's build of the Retroid Pocket 5's kernel, with its Wi-Fi's modules and firmware",
 }
 
 
