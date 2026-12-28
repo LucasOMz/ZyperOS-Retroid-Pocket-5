@@ -1087,31 +1087,6 @@ static void contact_wait(void *ctx, unsigned us)
 	usleep(us);
 }
 
-/* The port's 5 V, by the hub's own switch of the port ("disable"), which the
- * controller's driver answers with its vbus-supply. Only in host mode: as a
- * device the driver has them off by itself, and the switch would turn them on
- * against the computer. */
-static void feed_port(int on)
-{
-	static int said = -1;
-	char path[160], line[200];
-	int bus, fd = -1, ok = 0;
-
-	for (bus = 1; bus < 8 && fd < 0; bus++) {
-		snprintf(path, sizeof path, "/sys/devices/platform/%lx.usb/usb%d/%d-0:1.0/usb%d-port1/disable",
-		         dwc2_base, bus, bus, bus);
-		fd = open(path, O_WRONLY | O_CLOEXEC);
-	}
-	if (fd >= 0) {
-		ok = write(fd, on ? "0" : "1", 1) == 1;
-		close(fd);
-	}
-	if (said == (ok ? on : 2)) return;
-	said = ok ? on : 2;
-	snprintf(line, sizeof line, "usbrole: the port's 5 V %s%s\n", on ? "on" : "off", ok ? "" : ": not switched");
-	log_to_kernel(line);
-}
-
 /* Whether the screen is dark, by the file the board names (CONTACT_LIGHT, the
  * backlight's bl_power): nobody sees a message then, and nothing is looked at */
 static int dark(void)
@@ -1131,10 +1106,8 @@ static int dark(void)
  * makes none, UC_AGAIN_MS): asked of the lines only while no device is on
  * them (uc_may) and the screen is lit, or until the first answer in the dark,
  * and not told while the port is a device, whose far end the gadget
- * controller's state says. Each change is
- * said in the log, and is in the state line at once. A computer ends the
- * port's 5 V until it is gone (uc_feed); whether they are on is read each
- * time, as the root hub puts them on again when it wakes. */
+ * controller's state says. Each change is said in the log, and is in the state
+ * line at once. */
 static void there_look(const char *role)
 {
 	static volatile unsigned *phy;
@@ -1144,7 +1117,6 @@ static void there_look(const char *role)
 	const int was = there;
 	unsigned gintsts;
 	uc_io io = { NULL, contact_rd, contact_wr, contact_wait };
-	int gives;
 
 	if (!tried) {
 		char line[160];
@@ -1170,15 +1142,12 @@ static void there_look(const char *role)
 		return;
 	at = now_ms();
 	gintsts = dwc2_regs[0x014 / 4];
-	if (!(gintsts & 1)) {                    /* the role's switch still under way */
+	if (!uc_ready(gintsts, dwc2_regs[0x440 / 4])) {   /* the role's switch still under way */
 		there = UC_UNTOLD;
 		return;
 	}
 	if (there == UC_UNTOLD || there == UC_CONTACT || !dark())
 		there = uc_may(gintsts, dwc2_regs[0x440 / 4], phy[0x120 / 4]) ? uc_look(&io, was) : UC_NOTHING;
-	gives = !!(dwc2_regs[0x440 / 4] & UC_HPRT0_PWR);
-	if (uc_feed(there, gives) != gives)
-		feed_port(!gives);
 	if (there == was || there == UC_CONTACT)
 		return;
 	if (there == UC_COMPUTER)

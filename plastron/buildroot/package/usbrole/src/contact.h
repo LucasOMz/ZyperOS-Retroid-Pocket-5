@@ -20,11 +20,13 @@
  * looks, in 0.7 ms at most, in the device role and in the host role with the
  * port's 5 V on; no charger seen on D+; and no contact with D+ pulled up.
  *
- * The role is not touched. The port's 5 V go off while a computer is there,
- * which has its own, and on again once it is gone (uc_feed): the detection
- * runs on the PHY's own supply and reads the same without them. A device on
- * the port is never disturbed: with one connected, or a line pulled up by one
- * that is about to, there is no look (uc_may).
+ * The role and the port's 5 V are not touched. Off for a computer they would
+ * leave an adapter that takes its place unseen with no power, whose lines may
+ * read as a computer's from then on, and nothing on the board sees a
+ * computer's own 5 V to tell the two apart (docs/devices/r36s.md, "What the
+ * port can tell"). A device on the port is never disturbed: with one
+ * connected, or a line pulled up by one that is about to, there is no look
+ * (uc_may).
  */
 #ifndef USBROLE_CONTACT_H
 #define USBROLE_CONTACT_H
@@ -53,8 +55,11 @@ typedef struct {
 	void (*wait_us)(void *ctx, unsigned us);
 } uc_io;
 
-/* Whether the port may be looked at: the controller in host mode with nothing
- * connected (HPRT0), its port powered or not (uc_feed), and both lines low (the PHY's
+/* Whether the port is a host yet, its power on (HPRT0): before that nothing
+ * is known of it, not even that nothing is there */
+int uc_ready(unsigned gintsts, unsigned hprt0);
+/* Whether the port may be looked at: the controller in host mode with its
+ * port powered and nothing connected (HPRT0), and both lines low (the PHY's
  * status), as neither is once a device has pulled one up. `gintsts` and
  * `hprt0` as the controller reads them. */
 int uc_may(unsigned gintsts, unsigned hprt0, unsigned status);
@@ -74,14 +79,6 @@ int uc_look(const uc_io *io, int was);
  * killed in the middle of a look left the lines driven by nobody. */
 void uc_rest(const uc_io *io);
 #define UC_REST  0x2u
-
-/* Whether the port gives its 5 V from now on, from what is there and whether
- * it gives them (HPRT0's PWR): never to a computer, again once nothing or a
- * charger is read, and as they are while the lines say neither. So a usbrole
- * that starts with them off, the last one killed, gives them back at its
- * first look with no computer. */
-int uc_feed(int there, int gives);
-#define UC_HPRT0_PWR  (1u << 12)
 
 /* The specification's own times: TDCD_DBNC and TVDMSRC_ON, their minimum.
  * UC_RISE_US is what D+ gets to rise before it is read. */

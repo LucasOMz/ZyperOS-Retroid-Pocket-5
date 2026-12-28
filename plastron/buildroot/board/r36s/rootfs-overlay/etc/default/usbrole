@@ -56,7 +56,7 @@ FACTS_PX30_USB2PHY=0xff2c0000
 FACTS_DWC2=0xff300000
 
 # A computer on the port at rest (package/usbrole, contact.h): the same PHY's
-# charging detection, written here. The role stays; the 5 V go off while a
-# computer is there. No look with the screen dark (CONTACT_LIGHT not 0).
+# charging detection, written here. The role and the 5 V stay
+# as they are. No look with the screen dark (CONTACT_LIGHT not 0).
 CONTACT_PX30_USB2PHY=0xff2c0000
 CONTACT_LIGHT=/sys/class/backlight/backlight/bl_power

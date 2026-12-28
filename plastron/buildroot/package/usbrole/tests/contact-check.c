@@ -155,18 +155,15 @@ int main(void)
 	}
 	CHECK(i > 6 && i < 40, "a look killed at %d writes", i - 1);
 
-	/* The port's 5 V: off for a computer, on again without one, also by a
-	 * usbrole that starts with them off; as they are until it is known */
-	for (i = 0; i < 2; i++) {
-		CHECK(!uc_feed(UC_COMPUTER, i), "a computer fed (they were %s)", i ? "on" : "off");
-		CHECK(uc_feed(UC_NOTHING, i) && uc_feed(UC_CHARGER, i), "no 5 V for the next adapter (they were %s)", i ? "on" : "off");
-		CHECK(uc_feed(UC_UNTOLD, i) == i && uc_feed(UC_CONTACT, i) == i, "the 5 V moved for nothing known");
-	}
+	/* A port that becomes a host has its 5 V a moment later: until then it
+	 * says nothing, or File Transfer's computer is a new plug after it */
+	CHECK(uc_ready(1, 0x1000) && uc_ready(1, 0x1405), "a host port with its power on not told of");
+	CHECK(!uc_ready(1, 0x0000) && !uc_ready(0, 0x1000), "a port told of before it is a host with its power on");
 
 	/* Never a look with a device there, or one about to be */
 	CHECK(uc_may(1, 0x1000, 0x00080888), "an empty host port, as the R36S's reads");
 	CHECK(!uc_may(0, 0x1000, 0x00080808), "a look in the device role");
-	CHECK(uc_may(1, 0x0000, 0x00080888), "no look with the 5 V off: the computer's going would not be seen");
+	CHECK(!uc_may(1, 0x0000, 0x00080888), "a look with the port not powered");
 	CHECK(!uc_may(1, 0x1001, 0x00080808) && !uc_may(1, 0x1405, 0x00080808), "a look with a device connected");
 	CHECK(!uc_may(1, 0x1000, 0x00080898), "a look with D+ pulled up by a device");
 	CHECK(!uc_may(1, 0x1000, 0x000808a8), "a look with D- pulled up by a device");

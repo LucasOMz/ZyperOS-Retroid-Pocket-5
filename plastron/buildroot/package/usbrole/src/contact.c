@@ -26,20 +26,20 @@ const char *uc_word(int there)
 	     : there == UC_CHARGER ? "charger" : "-";
 }
 
+int uc_ready(unsigned gintsts, unsigned hprt0)
+{
+	return (gintsts & 1u) && (hprt0 & (1u << 12));
+}
+
 int uc_may(unsigned gintsts, unsigned hprt0, unsigned status)
 {
-	return (gintsts & 1u) && !(hprt0 & 1u) && !(status & LINES);
+	return uc_ready(gintsts, hprt0) && !(hprt0 & 1u) && !(status & LINES);
 }
 
 void uc_rest(const uc_io *io)
 {
 	io->wr(io->ctx, DETECT, DET_MASK, 0);
 	io->wr(io->ctx, CONTROL, CTL_MASK, UC_REST);
-}
-
-int uc_feed(int there, int gives)
-{
-	return there == UC_COMPUTER ? 0 : there == UC_NOTHING || there == UC_CHARGER ? 1 : gives;
 }
 
 /* D+ held low for the whole of UC_CONTACT_US */
