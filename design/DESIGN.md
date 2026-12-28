@@ -15942,8 +15942,15 @@ a computer in between makes copies too. So who played a version is Play
 Time's record, never a name: the handheld one of whose sessions of the game
 held the moment it was written, 2 s either side (FAT's step, the folders'
 modTimeWindowS); none, or two at once, is Unknown device. Each handheld's
-newest version only; one that goes on from a state before a save alone,
-then newer first; two copies of one file count once. The pick puts that
+newest version only, so an older one of the same handheld, which a computer
+in between can leave, takes neither of the two places from another
+handheld's; but the version in use is always one of the two, and when all are
+by one handheld it is asked about with the first other one (2026-12-26: that
+rule had ended the question there, and the game started from the file in use
+with the other one said nowhere). Two by one handheld that are the same
+bytes, which are read once, or that differ in a state the start would refuse
+are no question. One that goes on from a state before a save alone, then newer first; two copies
+of one file count once. The pick puts that
 version's save, state and picture under the game's names, so Continue goes
 on from where it was played there; a save alone takes every state away with
 it, and the game starts from that save. Every other copy goes to the older
