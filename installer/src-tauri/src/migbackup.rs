@@ -20,6 +20,8 @@ use crate::migsource::{dated, noting, unread, Entry, Reader, Source, GONE};
 /// links, one a line (LINK), which are not in the backup
 pub const NOTE: &str = ".zyperos-card-backup";
 const LINK: &str = "link: ";
+/// The most bytes of a note read: some ten thousand links. A larger file under its name is not a note
+const NOTE_MOST: u64 = 1 << 20;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Backup {
@@ -31,7 +33,7 @@ pub struct Backup {
 /// The links a backup's note names, by their paths on the card; none for a
 /// source that is no backup, or a backup from before they were named
 pub fn links_of(r: &Reader) -> Vec<String> {
-    if !r.exists(NOTE) {
+    if !r.entries("").unwrap_or_default().iter().any(|(e, link)| e.name == NOTE && !e.dir && !link && e.bytes <= NOTE_MOST) {
         return Vec::new();
     }
     let note = r.read(NOTE).unwrap_or_else(|e| {

@@ -93,6 +93,13 @@ fn computers_own(dir: &str) -> bool {
     OWN.contains(&top.as_str()) || top.starts_with(".trash")
 }
 
+/// Whether a name read off a card's own partition can be one here. The computer gives no others for a card it mounts,
+/// but a card read by the installer has whatever was written on it: one with a slash in it, or "..", is no file's
+/// name, nor on Windows is one with a backslash or a colon
+fn plain(name: &str) -> bool {
+    !matches!(name, "" | "." | "..") && !name.contains(['/', '\0']) && !(cfg!(windows) && name.contains(['\\', ':']))
+}
+
 /// Why a folder found a moment ago gave nothing: the card or the drive was taken out
 pub const GONE: &str = "it is not there anymore";
 
@@ -228,11 +235,11 @@ impl Reader {
                 Some(out)
             }
             Reader::Ext4(c) => match c.list(&Self::abs(dir)) {
-                Ok(l) => Some(Self::read_here(l)),
+                Ok(l) => Some(Self::read_here(dir, l)),
                 Err(e) => failed(c.is_folder(&Self::abs(dir)), e),
             },
             Reader::Exfat(c) => match c.list(&Self::abs(dir)) {
-                Ok(l) => Some(Self::read_here(l)),
+                Ok(l) => Some(Self::read_here(dir, l)),
                 Err(e) => failed(c.is_folder(&Self::abs(dir)), e),
             },
             // (its top: the games partition's names, and the Linux partition's LINUX_ONLY in place of any there)
@@ -250,10 +257,18 @@ impl Reader {
         }
     }
 
-    /// The names of a partition the installer reads itself, as every source's
-    fn read_here(l: Vec<crate::ext4card::Entry>) -> Vec<(Entry, bool)> {
+    /// The names of a partition the installer reads itself, as every source's; one no file here can have is left out
+    /// and noted (plain)
+    fn read_here(dir: &str, l: Vec<crate::ext4card::Entry>) -> Vec<(Entry, bool)> {
         l.into_iter()
             .filter(|e| e.name != ".DS_Store")
+            .filter(|e| {
+                let ok = plain(&e.name);
+                if !ok {
+                    unread(&within(dir, &e.name), "no file on this computer can have its name");
+                }
+                ok
+            })
             .map(|e| (Entry { name: e.name, dir: e.dir, bytes: e.bytes, modified: e.modified }, e.link))
             .collect()
     }
@@ -499,6 +514,19 @@ pub fn from_top(src: &Source, dir: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Names only a card made for it has: never a path out of the folder a copy goes to
+    #[test]
+    fn a_name_that_is_a_path_is_left_out() {
+        let e = |name: &str| crate::ext4card::Entry { name: name.into(), dir: false, bytes: 1, modified: 0, link: false };
+        let bad = ["..", ".", "", "../x", "/etc/x", "a/b"];
+        let l = bad.iter().map(|n| e(n)).chain([e("Game (USA).gba"), e("..hidden")]).collect();
+        let (got, missed) = noting(|| Reader::read_here("roms/gba", l));
+        assert_eq!(got.iter().map(|(e, _)| e.name.as_str()).collect::<Vec<_>>(), ["Game (USA).gba", "..hidden"]);
+        assert!(missed.iter().any(|m| m.path == "roms/gba/../x"), "{missed:?}");
+        assert_eq!(plain("..\\x"), !cfg!(windows));
+        assert_eq!(plain("C:x"), !cfg!(windows));
+    }
 
     /// A real card in a reader (ZYPEROS_REAL_CARD=disk4), read only: its partition table, what each partition
     /// starts with, its ext4 partitions, and what the Migration Assistant makes of each. Run with --ignored
