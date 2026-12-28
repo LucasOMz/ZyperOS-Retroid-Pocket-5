@@ -958,7 +958,7 @@ for _move in ("idle", "in", "out", "both", "closing", "finish", "gone", "paused"
 for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "noanswer", "nodriver", "address",
                                "noaddress", "browser", "nobrowser", "waits", "replug", "pin")),
                       ("wifi", ("nonetwork", "browser", "nobrowser", "pin")),
-                      ("phone", ("browser", "pin"))):
+                      ("phone", ("unplugged", "browser", "pin"))):
     for _state in _states:
         EXTRA.setdefault("steps-%s-%s" % (_way, _state), ("demo", "PS1", ["--hare-steps", _way, _state]))
     # and the browser's hint with no name on the network (mDNS did not start)

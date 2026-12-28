@@ -3075,6 +3075,8 @@ static void shot_compose_once(app *a)
 			{ "replug",     LS_LINK,    4, LH_REPLUG },
 			/* the page open in a browser, its PIN not in yet */
 			{ "pin",        LS_DONE,    0, LH_NONE },
+			/* the network just gone, the step still the one before */
+			{ "gone",       LS_BROWSER, 0, LH_NONE },
 		};
 		const bool phone = !strcmp(shot_steps_way, "phone");
 		const bool cable = strcmp(shot_steps_way, "wifi") != 0 && !phone;
@@ -3093,7 +3095,10 @@ static void shot_compose_once(app *a)
 			}
 		/* Off Wi-Fi the heading says so, with no name, as the screen does;
 		 * the name is one on the cable and on Wi-Fi (mdns_name) */
-		const char *name = shot_steps_noname || phone ? "" : "zyperos.local";
+		const bool there = cable || (st.step != LS_LINK && strcmp(shot_steps_state, "gone") != 0);
+		const char *name = shot_steps_noname || phone || !there ? "" : "zyperos.local";
+
+		if (!there) addr = T(phone ? S_XFER_CABLE_UNPLUGGED : S_XFER_WIFI_GONE);
 
 		/* the steps' heading, in a menu's panel */
 		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, false, NULL, T(S_XFER_WIFI_GONE), pose_code("4071"));
@@ -3107,7 +3112,7 @@ static void shot_compose_once(app *a)
 			                 xs_way_legend());
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
-			xs_way_set(cable, phone, name, shot_steps_addr ? pose_name(shot_steps_addr) : addr, pose_name(shot_steps_away), pose_code("4071"));
+			xs_way_set(cable, phone, there, name, shot_steps_addr && there ? pose_name(shot_steps_addr) : addr, pose_name(shot_steps_away), pose_code("4071"));
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
 			                xs_way_legend());

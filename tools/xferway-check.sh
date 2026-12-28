@@ -95,6 +95,33 @@ echo "the heading, while a step stalls"
 want "USB: $NAME over the PIN and the address" "$NAME" "PIN 4071 · $CABLE" usb noaddress
 want "Wi-Fi: the address over the PIN and $NAME" "192.168.1.42" "PIN 4071 · $NAME" wifi noaddress
 
+# says WHAT YES NO WAY STATE: the line YES is drawn, and NO is not
+says() {
+	what=$1
+	yes=$2
+	no=$3
+	shift 3
+	lines=$(drawn "$@")
+	if ! printf '%s\n' "$lines" | grep -q -F -x "$yes"; then
+		echo "  FAIL $what: \"$yes\" never drawn"
+		fails=$((fails + 1))
+	elif printf '%s\n' "$lines" | grep -q -F "$no"; then
+		echo "  FAIL $what: \"$no\" drawn"
+		fails=$((fails + 1))
+	else
+		echo "  ok   $what"
+	fi
+}
+
+echo "what the page says"
+says "Wi-Fi just gone: no code to wait at" "Wi-Fi went away" "Waiting for your phone" wifi gone
+says "Wi-Fi gone: nothing to scan" "Connect to Wi-Fi first." "Scan the code" wifi unplugged
+says "a phone's cable just out" "Cable unplugged" "Waiting for your phone" phone gone
+says "a phone's cable out: no browser to go to" "Cable unplugged" "in the phone's browser" phone unplugged
+says "a phone's cable out: nothing to scan" "Cable unplugged" "Scan the code" phone unplugged
+says "a browser with the page: its PIN is waited for" "PIN · Waiting" "Waiting for your phone" wifi pin
+says "a phone's browser with the page: the same" "PIN · Waiting" "Waiting for your phone" phone pin
+
 # key WHAT 1|0 WAY STATE [options]: "Flash Drive" drawn (1) and before
 # "Close", or not drawn at all (0)
 key() {
