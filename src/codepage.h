@@ -34,6 +34,7 @@ typedef struct {
 	int n;
 	int step_now;                /* the step to do now, from 1, those before it done; 0 for steps that
 	                              * all stand alike */
+	int warn;                    /* the part whose words are in **warning**, from 1; 0 for none */
 	bool dim;                    /* the code at a quarter, not to scan yet, and how far what it waits */
 	int percent;                 /* for is, a bar at the tile's foot */
 	int quiet;                   /* modules of light round the code, 0 for HOT_QUIET; a panel's low tile

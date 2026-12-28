@@ -302,6 +302,7 @@ static void code_draw(const mesh_view *v, unsigned now)
 		if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
 		else snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
 		p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, line, NULL };
+		if (silent) p.warn = p.n;
 	}
 	p.legend = keyhints_legend((key_hint[]){ { "Y", T(v->svc->by_link ? S_MESH_OTHER_WAYS : S_MESH_TYPE_IT) },
 	                                         { "B", T(S_KEYHINT_STOP) } }, 2);

@@ -161,7 +161,7 @@ void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int roo
 	for (i = 0; i < c.n; i++) {
 		const codepage_part *q = &p->part[i];
 		const hotfit_part *f = &c.part[i];
-		SDL_Color ink = UI_TEXT_SOFT;
+		SDL_Color ink = i + 1 == p->warn ? ui_col(theme()->warning, 255) : UI_TEXT_SOFT;
 
 		y = top + f->y;
 		switch (q->kind) {
