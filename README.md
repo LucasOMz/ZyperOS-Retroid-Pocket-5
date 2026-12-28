@@ -21,8 +21,8 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Brilho (HOME + Volume) | ✅ Funciona |
 | Wi-Fi | ✅ Funciona |
 | Transferência de arquivos por USB | ✅ Funciona |
-| Som nos alto-falantes | 🧪 Correção feita, falta confirmar no aparelho |
-| Som no fone (P2) | ❌ Ainda não |
+| Som nos alto-falantes | ✅ Funciona |
+| Som no fone (P2) | 🧪 Feito, falta confirmar no aparelho |
 | Botões de volume | ✅ Funcionam |
 | Barra de volume e brilho dentro de ports e jogos | 🧪 Correção feita, falta confirmar no aparelho |
 | Pasta Ports e PortMaster | ✅ Funcionam |

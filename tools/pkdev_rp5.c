@@ -5,7 +5,7 @@
  *
  * - its levels, src/device/rp5_levels.h's: the DSP's two speaker channels and
  *   the panel's own backlight;
- * - no jack read, as its RK_JACK 0: the headphones have no route yet;
+ * - no jack read, as its RK_JACK 0: rp5-jack moves the sound and the level;
  * - its battery and charger, as its RK_BATTERY and RK_CHARGER.
  *
  * Its display is DRM's: the overlay goes on the CRTC's cursor window, or on an

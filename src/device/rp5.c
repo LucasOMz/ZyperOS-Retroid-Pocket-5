@@ -12,8 +12,8 @@
  *   card was drawn and seen in, 2026-12-28;
  * - the backlight and the power supplies, by the names the first card's
  *   report read in sysfs;
- * - no jack read yet: the headphones have no route in its system
- *   (plastron's board/rp5 README.md, "What is left");
+ * - no jack read: plastron's rp5-jack moves the sound and the level to the
+ *   headphones and back;
  * - its Wi-Fi, the QCA6390 on PCIe, whose driver Wi-Fi Off takes out;
  * - its USB cable's link's owner, plastron's usbrole (RK_LINK_OWNER): its
  *   Type-C chip's driver tells no extcon what is on the port, so the Pixel

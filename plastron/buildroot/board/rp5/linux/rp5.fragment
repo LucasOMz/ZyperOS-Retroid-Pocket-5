@@ -65,6 +65,11 @@ CONFIG_SND_SOC_LPASS_VA_MACRO=y
 CONFIG_SND_SOC_LPASS_RX_MACRO=y
 CONFIG_SND_SOC_LPASS_TX_MACRO=y
 
+# The mix made to start again as the headphones' plug goes in or out
+# (package/rp5-jack): the PCM's xrun_injection in /proc
+CONFIG_SND_DEBUG=y
+CONFIG_SND_PCM_XRUN_DEBUG=y
+
 # Wi-Fi: the QCA6390's driver is a module, which init.d/wpa_supplicant puts in
 # and takes out with Wi-Fi On and Off. Its power over PCIe
 # (PCI_PWRCTRL_PWRSEQ) has no choice of its own: ath11k selects it, a module

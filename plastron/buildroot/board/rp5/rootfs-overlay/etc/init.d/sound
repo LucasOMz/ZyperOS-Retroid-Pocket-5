@@ -43,4 +43,24 @@ for s in SpkrLeft SpkrRight; do
 	set_ctl "$s VISENSE Switch" 0
 	set_ctl "$s PA Volume" 12
 done
+# The headphones' part, ready for package/rp5-jack to send the sound there:
+# alsa-ucm-conf's rx-macro and wcd938x HeadphoneEnableSeq.conf. Their amplifier
+# at 0 dB (20 of 24, 1.5 dB a step from -30), the volume the DSP's here too
+set_ctl 'RX_RX0 Digital Volume' 0
+set_ctl 'RX_RX1 Digital Volume' 0
+set_ctl 'RX_HPH PWR Mode' LOHIFI
+set_ctl 'RX_MACRO RX0 MUX' AIF1_PB
+set_ctl 'RX_MACRO RX1 MUX' AIF1_PB
+set_ctl 'RX INT0_1 MIX1 INP0' RX0
+set_ctl 'RX INT1_1 MIX1 INP0' RX1
+set_ctl 'RX INT0 DEM MUX' CLSH_DSM_OUT
+set_ctl 'RX INT1 DEM MUX' CLSH_DSM_OUT
+set_ctl 'RX HPH Mode' CLS_H_LOHIFI
+for s in HPHL_RDAC HPHR_RDAC HPHL HPHR CLSH LO; do
+	set_ctl "$s Switch" 1
+done
+for s in HPHL HPHR; do
+	set_ctl "${s}_COMP Switch" 0
+	set_ctl "$s Volume" 20
+done
 echo "sound: the card after $((n / 10)) s, $bad controls refused" > /dev/kmsg

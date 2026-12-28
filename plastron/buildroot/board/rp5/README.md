@@ -149,7 +149,7 @@ Its `dmesg.txt`, from the same unit, says why:
 
 ## The fifth card
 
-Not run on a unit yet:
+On a unit, 2026-12-28: sound from the speakers. The rest was not reported:
 
 - the kernel's own patch 05-0002 queues such a buffer round and round, and
   05-0003 lets a 32-bit program be the one that starts it;
@@ -162,7 +162,14 @@ Not run on a unit yet:
   card's silence had asked for, in the launcher and Diatom alike;
 - `dmesg.txt` has the amplifiers' state and registers.
 
-The headphones still have no route.
+## The sixth card
+
+Not run on a unit yet: the headphones (`package/rp5-jack`). A plug moves the
+mix's route in the DSP from the speakers to the WCD938x, copies the volume,
+and has the mix start again by an underrun, which every player recovers from.
+Tried on an emulated machine with a made-up card and plug, two programs
+playing: both went on after each of six changes. That says nothing of the
+codec's own sound, or of its detecting a plug.
 
 ## How it starts
 

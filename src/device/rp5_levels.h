@@ -7,13 +7,12 @@
  * The volume is the speakers' alone, the digital gain of the DSP's two
  * speaker channels, a control each (lpass-wsa-macro.c: 0 to 124, 1 dB a step,
  * 84 at 0 dB, 0 the cut). Level 20 is 84, alsa-ucm-conf's for this codec
- * (qcom-lpass/wsa-macro/init.conf), and the window the Pixel 2's 36 dB. Not
- * tuned by ear: no unit has made a sound yet. 120, where ROCKNIX's start
+ * (qcom-lpass/wsa-macro/init.conf), and the window the Pixel 2's 36 dB. A
+ * unit was heard at these (2026-12-28), not tuned by ear yet. 120, where ROCKNIX's start
  * leaves them, was tried while the DSP was given nothing to play (board/rp5's
- * README.md): it is 36 dB over full scale, too much for small speakers until
- * somebody has heard 84. The amplifiers' own gain is the board's
- * init.d/sound's. The headphones have no route yet,
- * so their window is the speakers'. */
+ * README.md): it is 36 dB over full scale, too much for small speakers. The amplifiers' own gain is the board's
+ * init.d/sound's. The headphones' gains are
+ * copied from these (package/rp5-jack), so their window is the speakers'. */
 #include "../audioout.h"
 
 #define SPK_ATT_TOP    0

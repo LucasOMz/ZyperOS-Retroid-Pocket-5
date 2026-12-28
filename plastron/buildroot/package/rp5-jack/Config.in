@@ -1,0 +1,7 @@
+config BR2_PACKAGE_RP5_JACK
+	bool "rp5-jack"
+	depends on BR2_PACKAGE_ALSA_LIB
+	help
+	  The Retroid Pocket 5's headphone jack: the sound goes to the
+	  headphones while a plug is in, and to the speakers otherwise.
+	  Started by init, with respawn.

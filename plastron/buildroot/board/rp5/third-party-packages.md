@@ -94,6 +94,7 @@ the boot loader and the closed parts.
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
 | rg35xxsp-rootswitch | from its repository | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
+| rp5-jack | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | rp5-radio | from its repository | GPL-2.0 (driver), LicenseRef-LICENSE.QualcommAtheros-ath10k (firmware) | plastron's build of the Retroid Pocket 5's kernel, with its Wi-Fi's modules and firmware |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |
