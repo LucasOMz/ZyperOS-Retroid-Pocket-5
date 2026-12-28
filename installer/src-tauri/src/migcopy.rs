@@ -719,6 +719,39 @@ mod tests {
         }
     }
 
+    /// A game played on the new card with Sync off has its save at the top of Saves/, and the handheld reads the
+    /// system's folder first: an older save of it goes there as a backup, a newer one as the save. A name another
+    /// system's game has too says nothing of whose the save at the top is
+    #[test]
+    fn a_save_at_the_top_is_not_hidden() {
+        for (ours_older, other_system, hidden) in [(true, false, false), (false, false, true), (true, true, true)] {
+            let (old, card, cache) = (temp("top-old"), temp("top-card"), temp("top-cache"));
+            put_at(&old, "Roms/GBA/Golden Sun.gba", b"game");
+            put_at(&old, "Saves/GBA/Golden Sun.gba.sav", b"old card");
+            put_at(&card, "Roms/Game Boy Advance/Golden Sun.gba", b"game");
+            if other_system {
+                put_at(&card, "Roms/SNES/Golden Sun.sfc", b"game");
+            }
+            put_at(&card, "Saves/Golden Sun.srm", b"played here");
+            age(&if ours_older { old.join("Saves/GBA/Golden Sun.gba.sav") } else { card.join("Saves/Golden Sun.srm") }, 7200);
+            let src = Source::Folder { path: old.clone() };
+            let p = plan(&Reader::open(&src).unwrap(), Some(Os::MinUI), "Roms");
+            let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Save).collect() };
+            for _ in 0..2 {
+                write(&card, &m, &cache, true, &mut |_, _| {}, &|| false).unwrap();
+                let there = card.join("Saves/Game Boy Advance/Golden Sun.srm");
+                assert_eq!(there.exists(), hidden, "{ours_older} {other_system}");
+                let at = if hidden { there } else { card.join("Saves/Game Boy Advance/Golden Sun.srm.bak") };
+                assert_eq!(std::fs::read(at).unwrap(), b"old card");
+                assert!(!card.join("Saves/Game Boy Advance/Golden Sun.srm.bak2").exists());
+                assert_eq!(std::fs::read(card.join("Saves/Golden Sun.srm")).unwrap(), b"played here");
+            }
+            for d in [old, card, cache] {
+                std::fs::remove_dir_all(d).unwrap();
+            }
+        }
+    }
+
     /// A game list's favorites: for a game copied now and for one there before, by its name whatever its type; one with
     /// no game on the card is said. A favorite of the card's own stays
     #[test]
