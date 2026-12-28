@@ -149,7 +149,7 @@ time (it runs only where the card has already failed to boot).
 | The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
 | File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
-| Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
+| Ports, PortMaster | common runtime, SP gamepad and portkeys; image and payload must pass their checks | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | built, not seen on a unit: the LCD timing controller's gamma table. No Saturation | kernel patch 0164; the profile's `screen_colors` |
 | Rumble | built: the joypad's motor on PWM channel 2, in MENU > Sound > Rumble and in games; not felt on a unit yet | the profile's `rumble`, `src/device/rg35xxsp_coreopts.c` |
 | The second card (TF2), for games | built: cardslot in the image, two slots in the profile; not tried on a unit | `board/rg35xxsp/rootfs-overlay/etc/default/cardslot`, `src/device/rg35xxsp_profile.c` |

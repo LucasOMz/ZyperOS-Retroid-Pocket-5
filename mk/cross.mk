@@ -191,23 +191,13 @@ $(BUILD)/zyrec: $(ZYREC_SRC) $(wildcard src/zyrec/*.h) src/recproto.h src/capsha
 
 # zycap, the whole system's picture and sound for a recording or a stream
 # (src/zycap/zycap.c, src/capshare.h): the panel by the GPU, the sound from
-# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c). On the
-# A133 handhelds the panel is a framebuffer and no DRM one: fb/fbdev.c reads
-# it by the CPU, in place of the four files of the DRM one, and no GPU library
-# is linked.
-ZYCAP_DRM_SRC := $(addprefix src/zycap/,handheld.c panel.c gpu.c cpuread.c)
-ifeq ($(ZYDEV_BACKEND),brick)
-ZYCAP_SRC := $(filter-out $(ZYCAP_DRM_SRC),$(wildcard src/zycap/*.c)) src/zycap/fb/fbdev.c
-ZYCAP_LIBS :=
-else
+# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c).
 ZYCAP_SRC := $(wildcard src/zycap/*.c)
-ZYCAP_LIBS := -lEGL -lGLESv2 -lgbm
-endif
-$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h src/zycap/fb/*.h) src/capshare.h src/recplane.h src/sunxi_layer.h
+$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h) src/capshare.h src/recplane.h
 	mkdir -p $(BUILD)
 	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE \
 	      -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/libdrm $(LDFLAGS) -o $@ $(ZYCAP_SRC) \
-	      $(ZYCAP_LIBS) -lasound -lpthread -lm
+	      -lEGL -lGLESv2 -lgbm -lasound -lpthread -lm
 
 # p2d, NES player 2's server (src/p2d/main.c): a program of its own beside
 # the launcher, started by it for a game with a guest, so the network is on
@@ -286,7 +276,8 @@ $(BUILD)/zycast: $(ZYCAST_SRC) $(wildcard src/zycast/*.h) src/zystream/source.h 
 # built for every handheld as tools/pkfb.c is. The screenshot's hold, which
 # records the screen, through the launcher's own end of it (src/sysrec.c). And the motor run for an app
 # that asked for it (tools/pkrumble.c, the rules; the pipe is src/zyrun.h's).
-PORTKEYS_SRC := tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
+PORTKEYS_SRC_rg35xxsp := src/charging_rule.c
+PORTKEYS_SRC := $(PORTKEYS_SRC_$(ZYDEV_BACKEND)) tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
                 src/themefile.c src/look.c src/clock.c src/sidelights.c src/i18n.c src/i18n_tables.c src/heat.c src/throttle.c \
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
@@ -303,7 +294,7 @@ PORTKEYS_SRC := tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c to
 $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
                    src/clock.h src/design.h src/look.h src/audioout.h $(wildcard src/device/$(ZYDEV_BACKEND)_levels.h) src/device/rk817_levels.h src/device/usbdac_levels.h \
                    tools/pkdev_pixel2.c \
-                   tools/pkdev.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
+                   tools/pkdev.h tools/pkdrm.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
                    src/heat.h src/throttle.h src/portmenu.h src/powerhold.h tools/pkssh.h src/sshlink.h src/rmtree.h src/mdns.h \
                    src/panelgamma.h src/boost.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \

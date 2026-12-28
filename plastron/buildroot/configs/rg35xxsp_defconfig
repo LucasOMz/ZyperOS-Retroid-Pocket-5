@@ -20,13 +20,13 @@ BR2_TARGET_GENERIC_HOSTNAME="rg35xxsp"
 BR2_TARGET_GENERIC_ISSUE="rg35xxsp"
 BR2_INIT_BUSYBOX=y
 # No logger, kernel logger or cron: see the fragment
-BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/busybox.fragment"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/busybox.fragment $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/ports-busybox.fragment"
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 # No getty: see board/px2/rootfs-overlay/etc/inittab (ZyperOS's, in
 # board/zyperos/rootfs-overlay, is the one on the card)
 # BR2_TARGET_GENERIC_GETTY is not set
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
-BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/check-ports-stage.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/post-image.sh"
 # The board whose package list board/px2/post-build.sh puts in the card's
 # Licenses folder
@@ -95,6 +95,9 @@ BR2_PACKAGE_POWERKEY=y
 # ZyperOS's equalizer for ports: a LADSPA plugin alsa-lib's ladspa PCM runs
 # (launch.sh, while the equalizer is on)
 BR2_PACKAGE_ZYPEROS_EQ=y
+# For PortMaster's Westonpack ports on Mesa, as on the other handhelds. The
+# SP's portmaster.txt doesn't point Crusty at it yet: untried on this GPU
+BR2_PACKAGE_CRUSTY_MESA=y
 # The USB-C port a host for a USB-C DAC, a device for a computer, by the ID pin
 BR2_PACKAGE_USBROLE=y
 BR2_PACKAGE_USBDRIVE=y

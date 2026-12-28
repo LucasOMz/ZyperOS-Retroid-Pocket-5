@@ -70,6 +70,7 @@ const device_profile device_profile_rg35xxsp = {
 		.panel_w = 640, .panel_h = 480, .turn = 0,
 		.active_w_mm = 70.0f, .active_h_mm = 52.5f,
 		.aspect_w = 4, .aspect_h = 3,
+		.separate_kms = true, /* display engine and Panfrost register independently */
 		.still = true,
 	},
 	.chords = {

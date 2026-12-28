@@ -41,8 +41,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Album backup to Immich | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Album on Wi-Fi File Transfer's page | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Share Screen | Yes | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
-| Share Screen on a TV | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
+| Share Screen | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Yes |
+| Share Screen on a TV | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Yes |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
@@ -74,7 +74,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | PSP on Vulkan | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Album | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Recording the whole screen | Yes | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Recording the whole screen | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Clock screensaver | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
 | Russian language | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -126,10 +126,10 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Free games on a new card | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Beehive packs | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | MSX2 cartridges start with no BIOS brought | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| PortMaster ports | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Rumble in ports | Yes | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | No (hardware) | Not tried yet | Not tried yet | Not tried yet | Not built yet |
-| 32-bit ports | Yes | Not tried yet | Not tried yet | Yes | Not built yet | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
-| Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
+| PortMaster ports | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Rumble in ports | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | No (hardware) | Not tried yet | Not tried yet | Not tried yet | Not built yet |
+| 32-bit ports | Yes | Not tried yet | Not tried yet | Yes | Not tried yet | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
+| Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not tried yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Vulkan for ports | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | App store | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Files, with its text editor | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
@@ -449,8 +449,7 @@ Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`).
 
 ### Share Screen
 
-- **TrimUI Brick** (Not tried yet): it is built in, and nobody has shared the screen of a TrimUI Brick yet; a heavy game may run slower while you share. ([Board #96](https://zyperos.com/board/96))
-- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has shared the screen of a TrimUI Smart Pro yet; a heavy game may run slower while you share. ([Board #96](https://zyperos.com/board/96))
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): its display is not read for a share yet, and it has no layer for the sign that the screen is shared. ([Board #96](https://zyperos.com/board/96))
 - **R36S** (Not tried yet): it is built in, and nobody has shared the screen of an R36S yet. ([Board #96](https://zyperos.com/board/96))
 - **Anbernic RG35XX SP** (Not built yet): what reads its display to share it is not in its image yet, the launcher has no layer for the sign there, and its ports have no helper that could hold a share. ([Board #96](https://zyperos.com/board/96))
 - **BatleXP G350** (Not tried yet): it is built in, and nobody has shared the screen of a G350 yet. ([Board #96](https://zyperos.com/board/96))
@@ -458,14 +457,14 @@ Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`).
 - **R36S Plus** (Not tried yet): it is built in, and nobody has shared the screen of an R36S Plus yet. ([Board #96](https://zyperos.com/board/96))
 - **R36H** (Not tried yet): it is built in, and nobody has shared the screen of an R36H yet. ([Board #96](https://zyperos.com/board/96))
 - **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has shared the screen of an RGB20S yet. ([Board #96](https://zyperos.com/board/96))
-- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share. ([Board #96](https://zyperos.com/board/96))
 - **R36H Pro Max** (Not tried yet): it is built in, and nobody has shared the screen of an R36H Pro Max yet. ([Board #96](https://zyperos.com/board/96))
 
 <details><summary>How the table knows</summary>
 
 Yes where its image's build carries `DEV_HELPER_ZYSTREAM`: the screen and the sound live in a browser.
 
-- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its panel is read by the CPU (src/zycap/fb/fbdev.c)
+- TrimUI Brick, TrimUI Brick Pro: zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c; its image's build (`src/device/brick_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
+- TrimUI Smart Pro: zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c; its image's build (`src/device/smartpro_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
 - Anbernic RG35XX SP: its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c, and its build has no DEV_HELPER_PORTKEYS, so a share would end at a port; its image's build (`src/device/rg35xxsp_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
 - TrimUI Smart Pro S: its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c; its image's build (`src/device/smartpros_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
 
@@ -474,21 +473,20 @@ Yes where its image's build carries `DEV_HELPER_ZYSTREAM`: the screen and the so
 ### Share Screen on a TV
 
 - **GKD Pixel 2** (Not tried yet): it is built in, and no real TV has shown the picture of a Pixel 2 yet. ([Board #96](https://zyperos.com/board/96))
-- **TrimUI Brick** (Not tried yet): it is built in, and no real TV has shown the picture of a TrimUI Brick yet. ([Board #96](https://zyperos.com/board/96))
-- **TrimUI Smart Pro** (Not tried yet): it is built in, and no real TV has shown the picture of a TrimUI Smart Pro yet. ([Board #96](https://zyperos.com/board/96))
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): it has no Share Screen yet, which this is a part of. ([Board #96](https://zyperos.com/board/96))
 - **R36S** (Not tried yet): it is built in, and no real TV has shown the picture of an R36S yet. ([Board #96](https://zyperos.com/board/96))
-- **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): it has no Share Screen yet, which this is a part of. ([Board #96](https://zyperos.com/board/96))
 - **BatleXP G350** (Not tried yet): it is built in, and no real TV has shown the picture of a G350 yet. ([Board #96](https://zyperos.com/board/96))
 - **R36S Plus** (Not tried yet): it is built in, and no real TV has shown the picture of an R36S Plus yet. ([Board #96](https://zyperos.com/board/96))
 - **R36H** (Not tried yet): it is built in, and no real TV has shown the picture of an R36H yet. ([Board #96](https://zyperos.com/board/96))
 - **Powkiddy RGB20S** (Not tried yet): it is built in, and no real TV has shown the picture of an RGB20S yet. ([Board #96](https://zyperos.com/board/96))
-- **TrimUI Brick Pro** (Not tried yet): it is built in, and no real TV has shown the picture of a TrimUI Brick Pro yet. ([Board #96](https://zyperos.com/board/96))
 - **R36H Pro Max** (Not tried yet): it is built in, and no real TV has shown the picture of an R36H Pro Max yet. ([Board #96](https://zyperos.com/board/96))
 
 <details><summary>How the table knows</summary>
 
 Yes where its image's build carries `DEV_HELPER_ZYCAST`, which one line, `DEV_SHARE_TV`, gives to each image with `DEV_HELPER_ZYSTREAM`; the profile's `speaker_quiet` says what goes silent while the TV plays.
 
+- TrimUI Brick, TrimUI Brick Pro: its image's build (`src/device/brick_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
+- TrimUI Smart Pro: its image's build (`src/device/smartpro_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
 - Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
 - TrimUI Smart Pro S: its image's build (`src/device/smartpros_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
 
@@ -776,9 +774,9 @@ Yes where the profile's `gpu_frames` is true.
 
 Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws with OpenGL ES everywhere else, and there too when Vulkan does not start.
 
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
-- TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
-- Anbernic RG35XX SP: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- Anbernic RG35XX SP: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 - TrimUI Smart Pro S: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 
 </details>
@@ -806,15 +804,13 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 
 ### Recording the whole screen
 
-- **TrimUI Brick** (Not tried yet): it is built in, and nobody has measured it on a TrimUI Brick yet. ([Board #343](https://zyperos.com/board/343))
-- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has measured it on a TrimUI Smart Pro yet. ([Board #343](https://zyperos.com/board/343))
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): the recorder reads the picture a way that its display does not have, and its own way is not built yet. ([Board #343](https://zyperos.com/board/343))
 - **R36S** (Not tried yet): it is built in, and nobody has measured it on an R36S yet. ([Board #343](https://zyperos.com/board/343))
 - **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): the recorder is not in its image yet, and nobody has tried it there. ([Board #343](https://zyperos.com/board/343))
 - **BatleXP G350** (Not tried yet): it is built in, and nobody has measured it on a G350 yet. ([Board #343](https://zyperos.com/board/343))
 - **R36S Plus** (Not tried yet): it is built in, and nobody has measured it on an R36S Plus yet. ([Board #343](https://zyperos.com/board/343))
 - **R36H** (Not tried yet): it is built in, and nobody has measured it on an R36H yet. ([Board #343](https://zyperos.com/board/343))
 - **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has measured it on an RGB20S yet. ([Board #343](https://zyperos.com/board/343))
-- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has measured it on a TrimUI Brick Pro yet. ([Board #343](https://zyperos.com/board/343))
 - **R36H Pro Max** (Not tried yet): it is built in, and nobody has measured it on an R36H Pro Max yet. ([Board #343](https://zyperos.com/board/343))
 - **R36 Ultra X** (Not tried yet): it is built in, and nobody has measured it on an R36 Ultra X yet. ([Board #343](https://zyperos.com/board/343))
 
@@ -822,7 +818,8 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 
 Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports.
 
-- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its panel is read by the CPU (src/zycap/fb/fbdev.c)
+- TrimUI Brick, TrimUI Brick Pro: zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c); its image's build (`src/device/brick_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
+- TrimUI Smart Pro: zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c); its image's build (`src/device/smartpro_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
 - Anbernic RG35XX SP: its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone; its image's build (`src/device/rg35xxsp_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
 - TrimUI Smart Pro S: its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone; its image's build (`src/device/smartpros_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
 
@@ -1092,9 +1089,9 @@ Yes where its image carries the kernel compressed, about half as large: U-Boot r
 
 Yes where its image carries zystart: after a normal power-off, the home as it was last is on the screen while the system still starts.
 
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_ZYSTART`
-- TrimUI Smart Pro: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_ZYSTART`
-- Anbernic RG35XX SP: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYSTART`
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYSTART`
+- TrimUI Smart Pro: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYSTART`
+- Anbernic RG35XX SP: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYSTART`
 - BatleXP G350: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYSTART`
 - TrimUI Smart Pro S: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYSTART`
 
@@ -1112,10 +1109,10 @@ Yes where its image carries zystart: after a normal power-off, the home as it wa
 Yes where a second loader beside today's starts the kernel, on the chip and memory it was built for.
 
 - GKD Pixel 2: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/px2_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/px2/zystart.config`) sets `BR2_PACKAGE_QUICKLOAD`
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_QUICKLOAD`
-- TrimUI Smart Pro: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_QUICKLOAD`
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_QUICKLOAD`
+- TrimUI Smart Pro: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: quickload asks the chip for an RK3326 with DDR3 (`chip`), and its line `BOARDS` has all
-- Anbernic RG35XX SP: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_QUICKLOAD`
+- Anbernic RG35XX SP: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - BatleXP G350: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - TrimUI Smart Pro S: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_QUICKLOAD`
 
@@ -1332,13 +1329,11 @@ Yes on every handheld: the payload has blueMSX's three C-BIOS machines beside it
 
 ### PortMaster ports
 
-- **Anbernic RG35XX SP** (Not built yet): its system has none of the parts that ports need yet. ([Board #117](https://zyperos.com/board/117))
+Every handheld has it.
 
 <details><summary>How the table knows</summary>
 
 Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys over a port (`DEV_HELPER_PORTKEYS`).
-
-- Anbernic RG35XX SP: no bash among them; its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
 
 </details>
 
@@ -1346,7 +1341,7 @@ Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys
 
 - **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port. ([Board #128](https://zyperos.com/board/128)) ([pull request #1168](https://github.com/tarikbc/ZyperOS/pull/1168))
 - **R36S, R36S Plus** (Not tried yet): a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port.
-- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **Anbernic RG35XX SP** (Not tried yet): its motor is on its pad, and nobody has said yet that it rumbles in a port. ([Board #117](https://zyperos.com/board/117))
 - **BatleXP G350, Powkiddy RGB20S** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port.
 - **R36H** (No (hardware)): it has no motor.
 - **R36H Pro Max** (Not tried yet): its board has a motor's line, and nothing shook on the one unit tried: whether it has a motor is not known.
@@ -1358,7 +1353,7 @@ Yes where it runs ports and the profile's `rumble` is true, or its owner can add
 
 - TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line
 - R36S, R36S Plus: the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`
-- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
+- Anbernic RG35XX SP: the joypad's driver offers rumble to a port (`FF_RUMBLE`), on the motor of PWM channel 2
 - BatleXP G350: the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
 - TrimUI Smart Pro S: on portkeys' copy of the pad (`tools/pkcopy.c`), by its `pwm-vibrator`
 - R36H, R36H Pro Max, R36 Ultra X: its profile's `rumble` is off
@@ -1369,29 +1364,29 @@ Yes where it runs ports and the profile's `rumble` is true, or its owner can add
 ### 32-bit ports
 
 - **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): nobody has said yet how a 32-bit port runs on it. ([Board #81](https://zyperos.com/board/81))
-- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **Anbernic RG35XX SP** (Not tried yet): nobody has played a 32-bit port on an RG35XX SP yet. ([Board #117](https://zyperos.com/board/117))
 
 <details><summary>How the table knows</summary>
 
 Yes where its image carries the 32-bit libraries (`lib32`).
 
 - TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro: its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/`
-- Anbernic RG35XX SP: its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_LIB32`
+- Anbernic RG35XX SP: the 32-bit libraries are in its image (`zyperos/ports-lib32.config`)
 
 </details>
 
 ### Desktop OpenGL for ports
 
 - **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): the driver of its graphics chip is its maker's, which has no desktop OpenGL.
-- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **Anbernic RG35XX SP** (Not tried yet): nobody has played a port that needs it on an RG35XX SP yet. ([Board #117](https://zyperos.com/board/117))
 
 <details><summary>How the table knows</summary>
 
 Yes where it runs ports and its image carries libglvnd, which gives a port Mesa's desktop OpenGL.
 
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_LIBGLVND`
-- TrimUI Smart Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_LIBGLVND`
-- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_LIBGLVND`
+- TrimUI Smart Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_LIBGLVND`
+- Anbernic RG35XX SP: libglvnd is in its image
 - TrimUI Smart Pro S: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_LIBGLVND`
 
 </details>
@@ -1399,9 +1394,8 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 ### Vulkan for ports
 
 - **GKD Pixel 2** (Not tried yet): it drew two games with the part put in by hand, and nobody has picked it from the menu yet.
-- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image does not have the part that these ports draw with.
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image does not have the part that these ports draw with.
 - **R36S** (Not tried yet): nobody has started a port with it on an R36S yet.
-- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
 - **BatleXP G350** (Not tried yet): nobody has started a port with it on a G350 yet.
 - **R36S Plus** (Not tried yet): nobody has started a port with it on an R36S Plus yet.
 - **R36H** (Not tried yet): nobody has started a port with it on an R36H yet.
@@ -1414,10 +1408,10 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan when the player picks it on the port's details.
 
 - GKD Pixel 2: FNA3D (`BR2_PACKAGE_FNA3D=y`) and Mesa's PanVK are in its image, and a start with no picture goes back to OpenGL
-- TrimUI Brick, TrimUI Brick Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
-- TrimUI Smart Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
+- TrimUI Brick, TrimUI Brick Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_FNA3D`
+- TrimUI Smart Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_FNA3D`
 - R36S, BatleXP G350: `BR2_PACKAGE_FNA3D=y` in its image's defconfig
-- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
+- Anbernic RG35XX SP: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_FNA3D`
 - TrimUI Smart Pro S: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_FNA3D`
 - R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: FNA3D is in the R36S's image, which it runs
 
@@ -1505,10 +1499,10 @@ Yes where it starts apps and the profile's `video` lists what it plays for one, 
 Yes where its image carries CRIU, which writes a running Java game to files and starts it again from them.
 
 - GKD Pixel 2: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; A Java phone game's save states (diatom/src/procstate.h): its game is a process of its own, which CRIU writes to files and makes again from them, on the kernel options board/px2/linux-px2.config has for it. Off until one is saved and loaded on the image that has it: without it J2ME has no row and no hotkey for states (src/procstates.h) (`plastron/buildroot/configs/px2_defconfig`, `BR2_PACKAGE_ZYPEROS_CRIU` is not set)
-- TrimUI Brick, TrimUI Brick Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
-- TrimUI Smart Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Brick, TrimUI Brick Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Smart Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
-- Anbernic RG35XX SP: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- Anbernic RG35XX SP: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - BatleXP G350: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - TrimUI Smart Pro S: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 
@@ -1517,8 +1511,7 @@ Yes where its image carries CRIU, which writes a running Java game to files and 
 ### Save states in ports
 
 - **GKD Pixel 2, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X** (Not tried yet): it is off until somebody has saved and loaded a port on one. ([Board #80](https://zyperos.com/board/80))
-- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): its image has no part that saves a running port yet. ([Board #80](https://zyperos.com/board/80))
-- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Brick Pro** (Not built yet): its image has no part that saves a running port yet. ([Board #80](https://zyperos.com/board/80))
 - **TrimUI Smart Pro S** (Not built yet): the closed driver of its graphics chip does not let go of a port, so nothing can be saved. ([Board #80](https://zyperos.com/board/80))
 
 <details><summary>How the table knows</summary>
@@ -1526,10 +1519,10 @@ Yes where its image carries CRIU, which writes a running Java game to files and 
 The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image carries CRIU.
 
 - GKD Pixel 2: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; A Java phone game's save states (diatom/src/procstate.h): its game is a process of its own, which CRIU writes to files and makes again from them, on the kernel options board/px2/linux-px2.config has for it. Off until one is saved and loaded on the image that has it: without it J2ME has no row and no hotkey for states (src/procstates.h) (`plastron/buildroot/configs/px2_defconfig`, `BR2_PACKAGE_ZYPEROS_CRIU` is not set)
-- TrimUI Brick, TrimUI Brick Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
-- TrimUI Smart Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Brick, TrimUI Brick Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Smart Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
-- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
+- Anbernic RG35XX SP: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - BatleXP G350: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/usb-radio.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - TrimUI Smart Pro S: the open driver (Panfrost with Mesa), and CRIU in its image; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 
@@ -1537,13 +1530,13 @@ The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handhe
 
 ### PICO-8 Shader and Border
 
-- **Anbernic RG35XX SP** (Not built yet): your own PICO-8 runs as a port, and it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **Anbernic RG35XX SP** (Not built yet): nobody has tried your own PICO-8 as a port there yet. ([Board #117](https://zyperos.com/board/117))
 
 <details><summary>How the table knows</summary>
 
 Yes where its image's build carries `DEV_HELPER_P8FX`.
 
-- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no `DEV_HELPER_P8FX`
+- Anbernic RG35XX SP: `DEV_HELPER_P8FX` is off in `rg35xxsp_build.c`; its image's build (`src/device/rg35xxsp_build.c`) carries no `DEV_HELPER_P8FX`
 
 </details>
 

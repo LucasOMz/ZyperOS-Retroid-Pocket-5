@@ -518,6 +518,10 @@ static pid_t holder;            /* the port's process on the GPU, 0 still starti
 static int launcher_status;     /* the launcher's wait status */
 static pid_t gpu_holder(void) { return holder; }
 static pid_t port_group(void) { return 900; }
+static bool split_fixture;
+static int split_display = -1;
+static bool separate_kms(void) { return split_fixture; }
+static int waiting_display_node(void) { return split_display; }
 static pid_t mock_getpgid(pid_t p) { return p > 0 ? 900 : -1; }
 static pid_t mock_getpgrp(void) { return 4300; }
 static bool pkfb_open(pkfb *f, const char *path)
@@ -1425,6 +1429,16 @@ static void menu_waiting_checks(void)
 	char want[512];
 	int r;
 
+	split_fixture = true;
+	split_display = -1;
+	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(r == 0 && menu_reaped == 0 && trail[0] == 0,
+	   "two DRM nodes but no active display: no launcher, no stop or signal to the port");
+	split_display = DRM_FD;
+	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(r == 1 && menu_reaped == 1 && strstr(trail, "kill -900 CONT|"),
+	   "split DRM display selected: Keep Waiting restores the port");
+	split_fixture = false;
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
 	applies = 0;

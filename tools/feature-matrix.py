@@ -2252,6 +2252,7 @@ FACTS = {
     "screen.inset_l": "a panel's dark columns",
     "screen.aspect_w": "its shape, which the canvas follows (check-canvasfit)",
     "screen.aspect_h": "its shape, which the canvas follows (check-canvasfit)",
+    "screen.separate_kms": "whether its display and its GPU are two DRM cards: how portkeys finds the display",
     "screen.still": "whether a panel still can be saved: how a port's loading screen is held",
     "chords.menu_on_release": "how MENU is read, not something it has",
     "chords.lr2_taps": "how L2 and R2 are read: the Battery on the lights row's half",

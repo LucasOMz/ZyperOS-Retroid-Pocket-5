@@ -129,8 +129,8 @@ brickpro | Private Network with Tailscale | untried | it is built in, and nobody
 r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
 r36ultrax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246
 r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
-brick | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
-smartpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Smart Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
+brick | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+smartpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
 r36s | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S yet | board/96
 rg35xxsp | Share Screen | unbuilt | what reads its display to share it is not in its image yet, the launcher has no layer for the sign there, and its ports have no helper that could hold a share // its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c, and its build has no DEV_HELPER_PORTKEYS, so a share would end at a port | board/96
 g350 | Share Screen | untried | it is built in, and nobody has shared the screen of a G350 yet | board/96
@@ -138,12 +138,12 @@ smartpros | Share Screen | unbuilt | what reads its display to share it is not i
 r36splus | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S Plus yet | board/96
 r36h | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H yet | board/96
 rgb20s | Share Screen | untried | it is built in, and nobody has shared the screen of an RGB20S yet | board/96
-brickpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
+brickpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
 r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
 r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
 pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
-brick | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick yet | board/96
-smartpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Smart Pro yet | board/96
+brick | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+smartpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
 r36s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S yet | board/96
 rg35xxsp | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
 g350 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a G350 yet | board/96
@@ -151,7 +151,7 @@ smartpros | Share Screen on a TV | unbuilt | it has no Share Screen yet, which t
 r36splus | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S Plus yet | board/96
 r36h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H yet | board/96
 rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an RGB20S yet | board/96
-brickpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick Pro yet | board/96
+brickpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
 r46h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R46H yet | board/96
 r36hpromax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H Pro Max yet | board/96
 pixel2 | Share Games | untried | it is built in, and nobody has sent a game from a Pixel 2 yet | board/19 pull/901
@@ -407,8 +407,7 @@ r36h | MSX2 cartridges start with no BIOS brought | untried | its card has the f
 rgb20s | MSX2 cartridges start with no BIOS brought | untried | its card has the free BIOS, and nobody has started a cartridge with it on an RGB20S yet | board/316 pull/1174
 brickpro | MSX2 cartridges start with no BIOS brought | untried | its card has the free BIOS, and nobody has started a cartridge with it on a Brick Pro yet | board/316 pull/1174
 r46h | MSX2 cartridges start with no BIOS brought | untried | its card has the free BIOS, and nobody has started a cartridge with it on an R46H yet | board/316 pull/1174
-rg35xxsp | PortMaster ports | unbuilt | its system has none of the parts that ports need yet // no bash among them | board/117
-rg35xxsp | PICO-8 Shader and Border | unbuilt | your own PICO-8 runs as a port, and it runs no ports yet | board/117
+rg35xxsp | PICO-8 Shader and Border | unbuilt | nobody has tried your own PICO-8 as a port there yet // `DEV_HELPER_P8FX` is off in `rg35xxsp_build.c` | board/117
 brick | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
 brickpro | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
 smartpro | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
@@ -417,7 +416,7 @@ r36s | Rumble in ports | untried | a motor its owner adds is on its pad, and nob
 r36splus | Rumble in ports | untried | a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`
 r36h | Rumble in ports | none | it has no motor
 r36hpromax | Rumble in ports | waiting | its board has a motor's line, and nothing shook on the one unit tried: whether it has a motor is not known
-rg35xxsp | Rumble in ports | unbuilt | it runs no ports yet | board/117
+rg35xxsp | Rumble in ports | untried | its motor is on its pad, and nobody has said yet that it rumbles in a port // the joypad's driver offers rumble to a port (`FF_RUMBLE`), on the motor of PWM channel 2 | board/117
 g350 | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
 rgb20s | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-rgb20s.dts`
 r46h | Rumble in ports | untried | nobody has felt it yet, and some units may have no motor
@@ -426,7 +425,7 @@ brick | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on i
 brickpro | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
 smartpro | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
 smartpros | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
-rg35xxsp | 32-bit ports | unbuilt | it runs no ports yet | board/117
+rg35xxsp | 32-bit ports | untried | nobody has played a 32-bit port on an RG35XX SP yet // the 32-bit libraries are in its image (`zyperos/ports-lib32.config`) | board/117
 * | App store | waiting | it is built in, and is off until somebody has started a first app on one | board/124 pull/1635
 rg35xxsp | App store | unbuilt | its image cannot start apps yet | board/124 pull/1635
 * | Files, with its text editor | waiting | it is built in, and is off until somebody has started a first app on one | board/22 pull/1635
@@ -443,7 +442,6 @@ pixel2 | Save states in ports | waiting | it is off until somebody has saved and
 r36s | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 g350 | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 smartpros | Save states in ports | unbuilt | the closed driver of its graphics chip does not let go of a port, so nothing can be saved // the open driver (Panfrost with Mesa), and CRIU in its image | board/80
-rg35xxsp | Save states in ports | unbuilt | it runs no ports yet | board/117
 * | Save states in ports | unbuilt | its image has no part that saves a running port yet // CRIU, and a kernel with checkpoints | board/80
 pixel2 | Vulkan for ports | untried | it drew two games with the part put in by hand, and nobody has picked it from the menu yet // FNA3D (`BR2_PACKAGE_FNA3D=y`) and Mesa's PanVK are in its image, and a start with no picture goes back to OpenGL
 r36s | Vulkan for ports | untried | nobody has started a port with it on an R36S yet // `BR2_PACKAGE_FNA3D=y` in its image's defconfig
@@ -454,10 +452,9 @@ rgb20s | Vulkan for ports | untried | nobody has started a port with it on an RG
 r46h | Vulkan for ports | untried | nobody has started a port with it on an R46H yet // FNA3D is in the R36S's image, which it runs
 r36hpromax | Vulkan for ports | untried | nobody has started a port with it on an R36H Pro Max yet // FNA3D is in the R36S's image, which it runs
 r36ultrax | Vulkan for ports | untried | nobody has started a port with it on an R36 Ultra X yet // FNA3D is in the R36S's image, which it runs
-rg35xxsp | Vulkan for ports | unbuilt | it runs no ports yet | board/117
 * | Vulkan for ports | unbuilt | its image does not have the part that these ports draw with // `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip
 * | Desktop OpenGL for ports | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
-rg35xxsp | Desktop OpenGL for ports | unbuilt | it runs no ports yet | board/117
+rg35xxsp | Desktop OpenGL for ports | untried | nobody has played a port that needs it on an RG35XX SP yet // libglvnd is in its image | board/117
 brick | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Brick yet | board/21
 smartpro | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Smart Pro yet | board/21
 r36s | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36S yet | board/21
@@ -531,9 +528,9 @@ rgb20s | Recording the whole screen | untried | it is built in, and nobody has m
 r46h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R46H yet | board/343
 r36hpromax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H Pro Max yet | board/343
 r36ultrax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36 Ultra X yet | board/343
-brick | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-brickpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-smartpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Smart Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+brick | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
+brickpro | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
+smartpro | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
 smartpros | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
 rg35xxsp | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343
