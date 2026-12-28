@@ -600,6 +600,11 @@ extern bool g_up_shown;
  * Menu Music's Song Pop-up */
 void theme_changed(app *a);
 void boot_theme_changed(void);
+/* This process writes the boot screen's words (src/bootwrite.h): the launcher,
+ * from its start on. boot_theme_last: a menu's or a list's own process that
+ * turns the handheld off, with no launcher after it to write them; it waits */
+void boot_theme_begin(void);
+void boot_theme_last(void);
 bool net_internet(bool *metered);
 bool net_via_phone(void);
 bool net_beside_wifi(void);

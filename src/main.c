@@ -240,6 +240,8 @@
 #include "panel.h"
 #include "place.h"
 #include "startwrites.h"
+#include "bootwrite.h"
+#include "safemove.h"
 #include "pminstall.h"
 #include "portclosed.h"
 #include "portzip_run.h"
@@ -5912,8 +5914,9 @@ static void up_channel_copy_once(void)
 	fprintf(f, "%s\n", now);
 	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
 	ok = fclose(f) == 0 && ok;
-	if (ok && !rename(tmp, p)) sync();   /* the rename too, before a power cut */
-	else remove(tmp);
+	/* The rename too, before a power cut, and not the whole card with it: MENU
+	 * comes here on the launcher's own thread */
+	if (!ok || safe_rename(tmp, p) != SAFEMOVE_DONE) remove(tmp);
 }
 
 static void up_channel_load(bool shot)
@@ -5924,7 +5927,7 @@ static void up_channel_load(bool shot)
 	g_up_test = !strcmp(v, "test");
 	if (g_up_test) fprintf(stderr, "update: channel test\n");
 	/* The copy for the update program goes after the first frame
-	 * (src/startwrites.h): it can end in a whole sync(), and nothing on
+	 * (src/startwrites.h): the card can take its time, and nothing on
 	 * the home waits for it */
 	if (!shot && up_have()) startwrites_add("the update channel's copy", up_channel_copy);
 }
@@ -8437,6 +8440,8 @@ static int port_menu_main(int argc, char **argv)
 		 * on: Continue's QUIET over a Diatom game (gm_resume) */
 		port_quiet_follow(true);
 	}
+	/* No launcher comes after a POWER here: the boot screen's words now */
+	if (how == PORT_MENU_POWER) boot_theme_last();
 	/* The window closed, which puts back on the panel the frame SDL found
 	 * there - the port's - before the port has the display again */
 	uisound_release();
@@ -8616,6 +8621,8 @@ static int pick_folder_main(int argc, char **argv)
 	} else {
 		fprintf(stderr, "pick folder: none chosen\n");
 	}
+	/* No launcher comes after a POWER here: the boot screen's words now */
+	if (how == PICKFOLDER_POWER) boot_theme_last();
 	uisound_release();
 	plat_input_quit();
 	ui_quit();
@@ -10750,6 +10757,7 @@ int main(int argc, char *argv[])
 	if (!shot_path) sshlink_stop();
 	t_boot0 = plat_now_ms();
 	if (!shot_path) start_rcu(true);
+	boot_theme_begin();
 	paths_init();
 
 	/* Before anything reads a setting. Two databases, because the files this
@@ -11971,6 +11979,16 @@ int main(int argc, char *argv[])
 	share_end();
 
 done:
+	/* The boot screen's words, if the card still takes them (src/bootwrite.h):
+	 * before the watchdog's stop, so its heartbeat goes on for as long */
+	if (!bootwrite_done()) {
+		unsigned w;
+
+		wdog_hold("the boot screen's words, before the end");
+		w = bootwrite_wait();
+		wdog_release();
+		if (w >= 500) fprintf(stderr, "boot theme: waited %u ms for it at the end\n", w);
+	}
 	wdog_stop();                         /* the way out is long, and nothing draws */
 	ctl_stop();
 	/* Sync's Syncthing stops with the launcher, its database whole: a port

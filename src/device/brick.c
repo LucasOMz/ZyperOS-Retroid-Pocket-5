@@ -209,10 +209,9 @@ int plat_boot_theme(const char *text)
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
 	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
-	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
-	wdog_hold("the card's sync");
-	sync();
-	wdog_release();
+	/* No sync(), which waits for all the card has to take: safe_rename wrote
+	 * the file, its new name and the folder, in that order (src/safemove.h),
+	 * and what is left of this partition goes with the read-only remount */
 	if (remounted && mount(BOOT_DEV, dir, "vfat", MS_REMOUNT | MS_RDONLY | flags, ""))
 		boot_theme_failed("remount read-only", dir);
 	if (mounted && umount(BOOT_RUN)) {

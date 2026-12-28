@@ -26,6 +26,7 @@
 #include "bgm.h"
 #include "biosfile.h"
 #include "boottheme.h"
+#include "bootwrite.h"
 #include "cheevos.h"
 #include "clock.h"
 #include "clock_screen.h"
@@ -295,6 +296,26 @@ void boot_theme_changed(void)
 	g_boot_theme_at = plat_now_ms() ? plat_now_ms() : 1;
 }
 
+/* On bootwrite's thread: the partition's file, then the card's note of it */
+static void boot_theme_write(const char *file, const char *line)
+{
+	int r = plat_boot_theme(file);
+	char note[512];
+	FILE *f;
+
+	if (r > 0) {
+		fprintf(stderr, "boot theme: %s, for the next start\n", line);
+		snprintf(note, sizeof note, "%s/boot-theme", P_USERDATA);
+		if ((f = fopen(note, "w"))) { fprintf(f, "%s\n", line); fclose(f); }
+	} else if (r < 0) {
+		fprintf(stderr, "boot theme: could not write %s on the boot partition\n", line);
+	}
+}
+
+static bool g_boot_theme_here;
+
+void boot_theme_begin(void) { g_boot_theme_here = true; }
+
 static void tick_boot_theme(void)
 {
 	static bool read, settled;
@@ -303,8 +324,10 @@ static void tick_boot_theme(void)
 	char line[BOOTTHEME_MAX], file[BOOTTHEME_MAX], zone[64];
 	unsigned now = plat_now_ms();
 	const int bright = plat_brightness_raw(plat_brightness_get());
-	int r;
 
+	/* The launcher's alone: the menu over a port and an app's list of folders
+	 * end at once, and the launcher after them writes what they changed */
+	if (!g_boot_theme_here) return;
 	/* No settings: these are the shipped ones, and the card has the player's */
 	if (!db_dev() || !db_lib()) return;
 	/* A brightness changed (MENU, the chord, a game's) is a change of the
@@ -359,17 +382,20 @@ static void tick_boot_theme(void)
 				return;
 			}
 		}
-		r = plat_boot_theme(file);
-		if (r > 0) {
-			fprintf(stderr, "boot theme: %s, for the next start\n", line);
-			if ((f = fopen(note, "w"))) { fprintf(f, "%s\n", line); fclose(f); }
-		} else if (r < 0) {
-			fprintf(stderr, "boot theme: could not write %s on the boot partition\n", line);
-		}
 	}
+	/* On a thread of its own: this one draws, and the card can take a minute
+	 * (src/bootwrite.h) */
+	bootwrite_put(file, line, boot_theme_write);
 	/* Once either way: a boot partition that will not take it is not asked
 	 * again every frame */
 	snprintf(said, sizeof said, "%s", line);
+}
+
+void boot_theme_last(void)
+{
+	boot_theme_begin();
+	tick_boot_theme();
+	bootwrite_wait();
 }
 
 void tick_behind(app *a)

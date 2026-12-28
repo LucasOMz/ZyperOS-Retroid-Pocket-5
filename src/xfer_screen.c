@@ -6,6 +6,7 @@
 #include "syncd.h"
 #include "xfer_screen.h"
 #include "reportsend.h"
+#include "safemove.h"
 #include "radl.h"
 #include "hwreport.h"
 #include "ds/mark.h"   /* ds_bar_in */
@@ -1495,10 +1496,9 @@ bool up_handheld_write(void)
 	        s == UPS_ON ? "" : OFF[s]);
 	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
 	ok = fclose(f) == 0 && ok;
-	if (ok && !rename(tmp, p)) {
-		sync();
-		return true;
-	}
+	/* Written out by the rename, and not the whole card with it: what a big
+	 * copy left goes at the card's let-go, with "One moment" on the screen */
+	if (ok && safe_rename(tmp, p) == SAFEMOVE_DONE) return true;
 	remove(tmp);
 	unlink(p);
 	return false;
