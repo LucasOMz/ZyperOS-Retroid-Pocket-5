@@ -83,7 +83,7 @@ static void door_open(void)
 static void answer(const guest *g)
 {
 	char say[256];
-	const int n = snprintf(say, sizeof say, "HTTP/1.1 302 Found\r\nLocation: http://%s:%d/w/\r\nCache-Control: no-store\r\n"
+	const int n = snprintf(say, sizeof say, "HTTP/1.1 302 Found\r\nLocation: http://%s:%d/\r\nCache-Control: no-store\r\n"
 	                       "Content-Length: 0\r\nConnection: close\r\n\r\n", F.addr, F.port);
 
 	if (send(g->fd, say, (size_t)n, MSG_NOSIGNAL) != n) fprintf(stderr, "share: port %d: a guest left before the answer\n", SHAREFRONT_PORT);

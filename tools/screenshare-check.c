@@ -155,7 +155,7 @@ static void watched_share(unsigned at)
 {
 	fresh();
 	CHECK(screenshare_start(false) == SCREENSHARE_OK && !backup_waits(false));
-	state(g_child, 8096, 1, "open", "whole");
+	state(g_child, 81, 1, "open", "whole");
 	tick_at(at);
 	CHECK(screenshare_viewers() == 1 && backup_waits(false));
 }
@@ -239,9 +239,9 @@ static void ports(void)
 	screenshare_beside();
 	tick_at(5);
 	CHECK(screenshare_on() && screenshare_viewers() == 1 && !strcmp(screenshare_code(), code) && !strstr(g_log, "hold") && !strstr(g_log, "TERM") && fds_open() == 0);
-	state(g_child, 8096, 0, "open", "whole"); tick_at(1000);
+	state(g_child, 81, 0, "open", "whole"); tick_at(1000);
 	CHECK(screenshare_on() && !screenshare_viewers());
-	g_log[0] = 0; state(g_child, 8096, 1, "open", "whole"); tick_at(2000);
+	g_log[0] = 0; state(g_child, 81, 1, "open", "whole"); tick_at(2000);
 	CHECK(!strcmp(g_log, "capture "));
 	screenshare_stop_now();
 	CHECK(!screenshare_on() && !g_child_alive && !file(SCREENSHARE_DOOR)[0]);
@@ -280,25 +280,25 @@ int main(void)
 	CHECK(!strncmp(g_log, "write-door capture spawn ", 25));
 	CHECK(sscanf(file(SCREENSHARE_DOOR), "key %63s\npin %15s", key, pin) == 2 && strlen(key) == SCREENSHARE_KEY_LEN && strlen(pin) == SCREENSHARE_PIN_LEN);
 	CHECK(strspn(pin, "0123456789") == 4 && !strstr(g_argv, key) && !strstr(g_argv, pin));
-	CHECK(strstr(g_argv, "/card/zystream --root /card/res/web --addr 192.168.1.45 --port 8096 --door " SCREENSHARE_DOOR " --state " SCREENSHARE_STATE " --launcher-fd 10 --cap /run/zyperos/capture.sock --fps 30 --tie " SHARETIE_PATH " --name Pixel 2 --lang pt-BR --theme /tmp/theme.css"));
+	CHECK(strstr(g_argv, "/card/zystream --root /card/res/web --addr 192.168.1.45 --port 81 --door " SCREENSHARE_DOOR " --state " SCREENSHARE_STATE " --launcher-fd 10 --cap /run/zyperos/capture.sock --fps 30 --tie " SHARETIE_PATH " --name Pixel 2 --lang pt-BR --theme /tmp/theme.css"));
 	CHECK(!strstr(g_argv, "--half"));
 	/* zystream has the read end, and this process holds the other alone for as long as the share is on */
 	CHECK(g_kept == 10 && !g_open[10] && g_open[11] && fds_open() == 1);
 	{
 		char want[96];
-		snprintf(want, sizeof want, "http://192.168.1.45:8096/w/#%s", key);
-		CHECK(!strcmp(screenshare_code(), want) && !strcmp(screenshare_address(), "192.168.1.45:8096/w") && !strcmp(screenshare_pin(), pin));
+		snprintf(want, sizeof want, "http://192.168.1.45:81/#%s", key);
+		CHECK(!strcmp(screenshare_code(), want) && !strcmp(screenshare_address(), "192.168.1.45:81") && !strcmp(screenshare_pin(), pin));
 	}
 	/* By the name and port 80, each when it is there; the QR code is the same through all of it */
-	CHECK(!strcmp(screenshare_host(), "192.168.1.45") && screenshare_port() == 8096);
+	CHECK(!strcmp(screenshare_host(), "192.168.1.45") && screenshare_port() == 81);
 	{
 		char was[96];
 
 		snprintf(was, sizeof was, "%s", screenshare_code());
 		screenshare_known_as("zyperos.local", true);    CHECK(!strcmp(screenshare_address(), "zyperos.local"));
-		screenshare_known_as("zyperos-2.local", false); CHECK(!strcmp(screenshare_address(), "zyperos-2.local:8096/w"));
+		screenshare_known_as("zyperos-2.local", false); CHECK(!strcmp(screenshare_address(), "zyperos-2.local:81"));
 		screenshare_known_as(NULL, true);               CHECK(!strcmp(screenshare_address(), "192.168.1.45"));
-		screenshare_known_as(NULL, false);              CHECK(!strcmp(screenshare_address(), "192.168.1.45:8096/w"));
+		screenshare_known_as(NULL, false);              CHECK(!strcmp(screenshare_address(), "192.168.1.45:81"));
 		CHECK(!strcmp(was, screenshare_code()));
 	}
 	CHECK(screenshare_start(false) == SCREENSHARE_OK && !strstr(g_log + 25, "spawn"));          /* on already: not twice */
@@ -306,23 +306,23 @@ int main(void)
 	/* Viewers come and go; the look is four times a second at most. The first
 	 * one has the capture started again: with nobody to read it, it ended */
 	g_log[0] = 0;
-	state(g_child, 8096, 1, "open", "whole");
+	state(g_child, 81, 1, "open", "whole");
 	tick_at(now += 1000); CHECK(!strcmp(g_log, "capture joined:1 ") && screenshare_viewers() == 1);
-	state(g_child, 8096, 2, "open", "whole");
+	state(g_child, 81, 2, "open", "whole");
 	tick_at(now += 100); CHECK(!strcmp(g_log, "capture joined:1 "));
 	tick_at(now += 200); CHECK(!strcmp(g_log, "capture joined:1 joined:2 "));
-	state(g_child, 8096, 1, "open", "whole");
+	state(g_child, 81, 1, "open", "whole");
 	tick_at(now += 300); CHECK(!strcmp(g_log, "capture joined:1 joined:2 left:1 "));
 	/* The last one gone and another come: once more */
 	g_log[0] = 0;
-	state(g_child, 8096, 0, "open", "whole");
+	state(g_child, 81, 0, "open", "whole");
 	tick_at(now += 300);
-	state(g_child, 8096, 1, "open", "whole");
+	state(g_child, 81, 1, "open", "whole");
 	tick_at(now += 300); CHECK(!strcmp(g_log, "left:0 capture joined:1 "));
 
 	/* The smaller picture by itself is told once; one we asked for is not */
 	g_log[0] = 0;
-	state(g_child, 8096, 1, "open", "half");
+	state(g_child, 81, 1, "open", "half");
 	tick_at(now += 300); tick_at(now += 300);
 	CHECK(!strcmp(g_log, "smaller:0 "));
 	g_log[0] = 0;
@@ -334,14 +334,14 @@ int main(void)
 	/* Five wrong PINs: a new PIN in the door, the word to read it, the news; the key stays */
 	g_log[0] = 0;
 	strcpy(was, screenshare_pin());
-	state(g_child, 8096, 1, "closed", "whole");
+	state(g_child, 81, 1, "closed", "whole");
 	tick_at(now += 300);
 	CHECK(strstr(g_log, "write-door HUP:") && strstr(g_log, "newcode:0"));
 	CHECK(strcmp(screenshare_pin(), was) && strstr(file(SCREENSHARE_DOOR), screenshare_pin()) && strstr(file(SCREENSHARE_DOOR), key) && strstr(screenshare_code(), key));
 
 	/* The third time, zystream takes no PIN for the run: told once, and no PIN to show; the key goes on */
 	g_log[0] = 0;
-	state(g_child, 8096, 1, "off", "whole");
+	state(g_child, 81, 1, "off", "whole");
 	tick_at(now += 300); tick_at(now += 300);
 	CHECK(!strcmp(g_log, "pinoff:0 ") && !screenshare_pin()[0] && strstr(screenshare_code(), key));
 	/* A launcher that starts and finds a share, with a zystream that lives: it never takes it back. Ended, its files gone, and nothing told */
@@ -353,7 +353,7 @@ int main(void)
 	fresh(); CHECK(screenshare_start(false) == SCREENSHARE_OK);
 	screenshare_use(&OPS, &AT); g_log[0] = 0; g_stubborn = true;
 	tick_at(now = 300);
-	state(g_child, 8096, 1, "open", "whole");
+	state(g_child, 81, 1, "open", "whole");
 	tick_at(now = 600);
 	CHECK(!screenshare_on() && g_child_alive && !strstr(strstr(g_log, "TERM:") + 1, "TERM:") && !file(SCREENSHARE_STATE)[0]);
 	tick_at(now = 1400);
@@ -415,7 +415,7 @@ int main(void)
 		int i;
 
 		fresh(); CHECK(screenshare_start(false) == SCREENSHARE_OK);
-		state(g_child, 8096, 1, "open", "whole");
+		state(g_child, 81, 1, "open", "whole");
 		i = slot(SCREENSHARE_STATE, false);
 		strcat(F[i].text, "end no-picture\n");
 		g_log[0] = 0; g_child_alive = !gone;
@@ -438,7 +438,7 @@ int main(void)
 
 	/* A port that is taken: the next one, and the code says which */
 	fresh(); g_busy_ports = 2;
-	CHECK(screenshare_start(false) == SCREENSHARE_OK && strstr(g_argv, "--port 8098") && strstr(screenshare_code(), ":8098/w/#"));
+	CHECK(screenshare_start(false) == SCREENSHARE_OK && strstr(g_argv, "--port 83") && strstr(screenshare_code(), ":83/#"));
 	fresh(); g_busy_ports = 3;
 	CHECK(screenshare_start(false) == SCREENSHARE_NO_START && !screenshare_on() && !file(SCREENSHARE_DOOR)[0] && fds_open() == 0);
 
@@ -463,13 +463,13 @@ int main(void)
 	/* Immich's backup waits while somebody watches, and for no longer */
 	watched_share(now = 40000);
 	CHECK(backup_waits(true) && backup_waits(false));               /* a recording that ends keeps it held */
-	state(g_child, 8096, 0, "open", "whole");
+	state(g_child, 81, 0, "open", "whole");
 	tick_at(now += 300); CHECK(screenshare_on() && backup_waits(true) && !backup_waits(false));   /* the last one leaves: a recording's hold stays */
 	/* A phone that went with no goodbye: the sender counts it out after its
 	 * eight seconds and says so in its file. Held until then, not after */
 	watched_share(now = 50000);
 	tick_at(now += 7000); CHECK(backup_waits(false));
-	state(g_child, 8096, 0, "open", "whole");
+	state(g_child, 81, 0, "open", "whole");
 	tick_at(now += 1000); CHECK(!backup_waits(false));
 	/* Every end lets go, whatever the file still says: a way out that waits
 	 * and one that does not, a sender that died, another address, no picture,

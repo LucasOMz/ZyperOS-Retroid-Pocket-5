@@ -62,8 +62,8 @@ static bool line_of(const char *text, const char *name, char *out, unsigned n)
 
 static void addresses(void)
 {
-	snprintf(G.code, sizeof G.code, "http://%s:%d/w/#%s", G.addr, G.port, G.key);
-	snprintf(G.typed, sizeof G.typed, "%s:%d/w", G.addr, G.port);
+	snprintf(G.code, sizeof G.code, "http://%s:%d/#%s", G.addr, G.port, G.key);
+	snprintf(G.typed, sizeof G.typed, "%s:%d", G.addr, G.port);
 }
 
 /* Letters and digits with no bias: a byte past the last whole round of 62 is not used */
@@ -489,7 +489,7 @@ void screenshare_known_as(const char *name, bool front)
 	if (!G.on) return;
 	if (!name) name = G.addr;
 	if (front) snprintf(G.typed, sizeof G.typed, "%s", name);
-	else snprintf(G.typed, sizeof G.typed, "%s:%d/w", name, G.port);
+	else snprintf(G.typed, sizeof G.typed, "%s:%d", name, G.port);
 }
 
 const char *screenshare_pin(void) { return G.on && !G.pin_off ? G.pin : ""; }

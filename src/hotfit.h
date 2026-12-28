@@ -81,8 +81,8 @@ typedef struct {
 	char line[2][64];
 } hotfit;
 
-/* An address "host:port/way" in `room`: one line in **menu**; else two there,
- * the host and then ":port/way"; else the same two in **meta**, the smallest
+/* An address "host:port" in `room`: one line in **menu**; else two there,
+ * the host and then ":port"; else the same two in **meta**, the smallest
  * a value is. */
 static inline hotfit hotfit_address(const char *s, int room, hotfit_width width, void *ctx)
 {

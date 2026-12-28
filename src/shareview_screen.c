@@ -1264,7 +1264,7 @@ void screenshare_shot_draw(app *a)
 	/* code-long: the longest address there is, with no name and port 80 taken; and each page with no code */
 	code_show(a, shot_is("starts") ? CODE_STARTS : shot_is("no-wifi") ? CODE_NO_WIFI : shot_is("wifi-gone") ? CODE_WIFI_GONE
 	          : shot_is("no-start") ? CODE_NO_START : shot_is("no-picture") ? CODE_NO_PICTURE : shot_is("stopped") ? CODE_STOPPED : CODE_ON,
-	          pose_name(shot_is("code-long") ? "http://255.255.255.255:8098/w/#Zr8kQ2mXv7Lp4TnB" : "http://192.168.1.45:8096/w/#Zr8kQ2mXv7Lp4TnB"),
-	          pose_name(shot_is("code-long") ? "255.255.255.255:8098/w" : "zyperos.local"), shot_is("nopin") ? "" : pose_code("4071"),
+	          pose_name(shot_is("code-long") ? "http://255.255.255.255:83/#Zr8kQ2mXv7Lp4TnB" : "http://192.168.1.45:81/#Zr8kQ2mXv7Lp4TnB"),
+	          pose_name(shot_is("code-long") ? "255.255.255.255:83" : "zyperos.local"), shot_is("nopin") ? "" : pose_code("4071"),
 	          shot_is("watching") || shot_is("smaller") || shot_is("nopin") ? 2 : 0, shot_is("smaller"));
 }

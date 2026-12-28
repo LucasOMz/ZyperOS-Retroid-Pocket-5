@@ -326,18 +326,18 @@ int main(void)
 	const int ring_d = ring();
 	hotfit h;
 
-	h = address(&lexend, "192.168.1.45:8096/w", CANVAS_W);
+	h = address(&lexend, "192.168.1.45:81", CANVAS_W);
 	check(!h.small, "a home's address is small");
-	printf("  a home's address on %d line%s, the code %d units a side\n", h.lines, h.lines == 1 ? "" : "s", hotfit_code_side(modules("192.168.1.45:8096/w")));
-	h = address(&lexend, "255.255.255.255:8098/w", CANVAS_W);
-	check(!strcmp(h.line[0], h.lines == 1 ? "255.255.255.255:8098/w" : "255.255.255.255"), "the longest address: %d lines, \"%s\"", h.lines, h.line[0]);
-	h = address(&lexend, "10.0.0.2:8096/w", CANVAS_W);
+	printf("  a home's address on %d line%s, the code %d units a side\n", h.lines, h.lines == 1 ? "" : "s", hotfit_code_side(modules("192.168.1.45:81")));
+	h = address(&lexend, "255.255.255.255:83", CANVAS_W);
+	check(!strcmp(h.line[0], h.lines == 1 ? "255.255.255.255:83" : "255.255.255.255"), "the longest address: %d lines, \"%s\"", h.lines, h.line[0]);
+	h = address(&lexend, "10.0.0.2:81", CANVAS_W);
 	/* The names: alone while port 80 leads to the page, and with the port */
 	h = address(&lexend, "zyperos.local", CANVAS_W);
 	check(h.lines == 1 && !h.small, "the name is on %d lines, small %d", h.lines, h.small);
-	h = address(&lexend, "zyperos-99.local:8098/w", CANVAS_W);
-	check(!strcmp(h.line[0], h.lines == 1 ? "zyperos-99.local:8098/w" : "zyperos-99.local"), "the longest name: %d lines, \"%s\"", h.lines, h.line[0]);
-	h = address(&lexend, "255.255.255.255:8098/w", 1368);
+	h = address(&lexend, "zyperos-99.local:83", CANVAS_W);
+	check(!strcmp(h.line[0], h.lines == 1 ? "zyperos-99.local:83" : "zyperos-99.local"), "the longest name: %d lines, \"%s\"", h.lines, h.line[0]);
+	h = address(&lexend, "255.255.255.255:83", 1368);
 	check(h.lines == 1 && !h.small, "a 16:9 canvas has the longest on one line: %d", h.lines);
 	drawn_whole();
 	/* A second line under the title of a TV's page ends over the art, which begins 24 units into the body */
@@ -363,7 +363,7 @@ int main(void)
 		                              S_SCREENSHARE_NEWS_NO_PICTURE, S_SCREENSHARE_NEWS_STOPPED };
 		/* The head's room, and with the three dots after its line */
 		const int head = CANVAS_W - CODEPAGE_EDGE - DS_PAGE_HEAD_X, dots = 2 * DS_GRID + 3 * (3 * DS_GRID / 2) + 2 * DS_GRID;
-		const int room = hotfit_beside(CANVAS_W, modules("255.255.255.255:8098/w")), line = CANVAS_W - 2 * CODEPAGE_EDGE;
+		const int room = hotfit_beside(CANVAS_W, modules("255.255.255.255:83")), line = CANVAS_W - 2 * CODEPAGE_EDGE;
 		type title = { f, DS_TYPE_TITLE, false }, key = { f, DS_TYPE_SUPPORT, false };
 		char who[96];
 

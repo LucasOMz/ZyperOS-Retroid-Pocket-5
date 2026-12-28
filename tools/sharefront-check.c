@@ -39,7 +39,7 @@ static int dial(void)
 	return fd;
 }
 
-static sharefront_facts f = { .addr = "127.0.0.1", .port = 8096 };
+static sharefront_facts f = { .addr = "127.0.0.1", .port = 81 };
 static unsigned now = 1;
 static void look(void) { sharefront_look(&f, now += 1000); }
 
@@ -88,12 +88,12 @@ int main(void)
 	CHECK(sharefront_open() && sharefront_name() && !strcmp(sharefront_name(), "zyperos.local"));
 	fd = dial(); CHECK(fd >= 0); put(fd, GET);
 	said = told(fd);
-	CHECK(!strncmp(said, "HTTP/1.1 302 ", 13) && strstr(said, "\r\nLocation: http://127.0.0.1:8096/w/\r\n") && strstr(said, "\r\nCache-Control: no-store\r\n"));
+	CHECK(!strncmp(said, "HTTP/1.1 302 ", 13) && strstr(said, "\r\nLocation: http://127.0.0.1:81/\r\n") && strstr(said, "\r\nCache-Control: no-store\r\n"));
 	close(fd);
 	/* ...in pieces too, and nothing said before the request is whole */
 	fd = dial(); put(fd, "GET /etc/passwd HTTP/1.1\r\nHost: x\r"); CHECK(!told(fd)[0]);
 	put(fd, "\n\r"); CHECK(!told(fd)[0]);
-	put(fd, "\n"); said = told(fd); CHECK(strstr(said, "Location: http://127.0.0.1:8096/w/\r\n") && !strstr(said, "passwd"));
+	put(fd, "\n"); said = told(fd); CHECK(strstr(said, "Location: http://127.0.0.1:81/\r\n") && !strstr(said, "passwd"));
 	close(fd);
 	/* Connections that say nothing keep nobody out, and are dropped in time */
 	for (int i = 0; i < GUESTS + 1; i++) { idle[i] = dial(); CHECK(idle[i] >= 0); sharefront_look(&f, now += 10); }
@@ -161,8 +161,8 @@ int main(void)
 	look(); CHECK(!sharefront_name() && sharefront_open());
 	N.none = false;
 	/* Another port of zystream's: the door leads there */
-	f.port = 8097; look();
-	fd = dial(); put(fd, GET); CHECK(strstr(told(fd), "Location: http://127.0.0.1:8097/w/\r\n")); close(fd);
+	f.port = 82; look();
+	fd = dial(); put(fd, GET); CHECK(strstr(told(fd), "Location: http://127.0.0.1:82/\r\n")); close(fd);
 	/* The launcher leaves for a port: nothing of either stays, but a name that SSH has too */
 	f.name_held = true; look(); N.stops = 0;
 	sharefront_end();
