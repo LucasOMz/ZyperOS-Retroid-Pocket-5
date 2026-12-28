@@ -984,7 +984,7 @@ mod tests {
         let dir = Path::new(&dir);
         fn run(cancel: &AtomicBool, progress: &mut dyn FnMut(Progress)) -> Result<(), String> {
             let closed = crate::closed::Fetched::default();
-            run_helper("/dev/sdc", Action::Fresh, Path::new("/tmp/ZyperOS.img.xz"), 64, "", &closed, None, None, None, &[], progress, cancel)
+            run_helper("/dev/sdc", Action::Fresh, Path::new("/tmp/ZyperOS.img.xz"), 64, "", &closed, None, None, None, &[], false, progress, cancel)
         }
         // Cancel while it writes: its stdin was kept, and closing it stops it
         let mut lines = 0;

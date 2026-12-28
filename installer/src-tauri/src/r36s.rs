@@ -1022,7 +1022,10 @@ pub(crate) mod tests {
             let out = boot_txt(&out.unwrap()).unwrap();
             assert_eq!((value_in(&out, "zy_start"), value_in(&out, "zy_quick")), (Some("plain"), Some("0")), "{how}");
             assert_eq!((count(&out, "zy_start"), count(&out, "zy_quick")), (1, 1), "{how}");
-            assert!(!out.contains('\r'), "{how}");
+            // (the image's file here is the checkout's, which git ends with
+            // CR LF on Windows)
+            let crlf = CARDS.contains("\r\n");
+            assert!(out.split_inclusive('\n').all(|l| l.ends_with("\r\n") == crlf), "{how}");
         }
         // With a board picked the board is the picked one's, and the rest is
         // the image's file: only the two lines are added
