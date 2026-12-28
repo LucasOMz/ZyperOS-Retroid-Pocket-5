@@ -146,15 +146,22 @@ pub fn replace(volume: &Path, tag: &str, folder: &str, file: &str, picked: &Path
         done += *b as f64;
         parts.push((PathBuf::from(format!("{}.part", to.display())), to));
     }
-    // checked: the old files go, then the new take their names
-    let gone = carddel::run(&j.old);
-    let mut failed = gone.failed;
-    for (p, to) in &parts {
-        if std::fs::symlink_metadata(to).is_ok() || std::fs::rename(p, to).is_err() {
-            failed += 1;
-            let _ = crate::unlink::file(p);
+    // checked: the new files take their names, an old one of the same name
+    // given up in the same step, and only then do the other old files go. A
+    // card that is pulled out between the two has both games, never none
+    for (k, (p, to)) in parts.iter().enumerate() {
+        if let Err(e) = std::fs::rename(p, to) {
+            for (p, _) in &parts[k..] {
+                let _ = crate::unlink::file(p);
+            }
+            let name = to.file_name().unwrap_or_default().to_string_lossy();
+            return Err(if k == 0 { format!("{name} could not be put on the card: {e}. The card is as it was.") }
+                       else { format!("{name} could not be put on the card: {e}. The game's old files were not deleted. Replace it again.") });
         }
     }
+    let mut old = j.old;
+    old.paths.retain(|(p, _)| !parts.iter().any(|(_, to)| to == p));
+    let failed = carddel::run(&old).failed;
     let new_file = j.preview.new_file.clone();
     let rows = if new_file != file {
         crate::cardcomp::follow_file(volume, &Card::of(volume, false), tag, folder, file, &j.name, &new_file, j.hooked).0
@@ -192,6 +199,13 @@ mod tests {
         assert_eq!(std::fs::read(v.join("Roms/SNES/Zelda.smc")).unwrap(), b"new game");
         assert!(!v.join("Roms/SNES/Zelda.sfc").exists() && v.join("Saves/Zelda.srm").exists());
         assert!(v.join(".userdata/shared/.zyperos/SNES/Zelda.smc.1.state").exists());
+
+        // the same name again: the new file in the old one's place, nothing left beside it
+        put(&t.join("pc/Zelda (Rev 2).smc"), b"newer game");
+        let r = replace(&v, "SFC", "SNES", "Zelda.smc", &t.join("pc/Zelda (Rev 2).smc"), &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((r.new_file.as_str(), r.failed), ("Zelda.smc", 0));
+        assert_eq!(std::fs::read(v.join("Roms/SNES/Zelda.smc")).unwrap(), b"newer game");
+        assert!(!v.join("Roms/SNES/Zelda.smc.part").exists() && v.join("Saves/Zelda.srm").exists());
 
         // a disc: its cue named for the game, its track by its own name
         put(&v.join("Roms/PlayStation/Game.cue"), b"FILE \"Game.bin\" BINARY\n");
