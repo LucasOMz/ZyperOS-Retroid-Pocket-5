@@ -27,6 +27,10 @@ end() {
 		done
 		kill -KILL "$game" 2> /dev/null
 	fi
+	# What the client's web pages said last: its whole interface is them, and
+	# their log is inside the games' disk
+	echo "steam: the interface's log, its end:"
+	tail -n 80 "$STEAM/logs/steamwebhelper.log"
 	echo "$maps" > /proc/sys/vm/max_map_count
 	sync
 	exit 0
