@@ -93,6 +93,15 @@ ck "$(ran "$D")" 1 "6: and the next launcher's word runs it, once"
 # 7. The job is gone and the FIFO is left (USB Drive stops this script's jobs): the word waits for nobody
 boot "$T/7"; mkfifo "$LATE"
 quick late_no_home; ck $? 0 "7: the script's word to a FIFO nobody reads does not wait"
+
+# 8. The device's work found that ZyperOS cannot go on, and asks on LATE.stop whether it may be stopped
+# (plastron's init.d/brick): a launcher that ends with no home drawn answers for it, each time it is asked
+boot "$T/8"; mkfifo "$LATE.stop"
+quick late_no_home; ck $? 0 "8: with nobody reading yet the answer does not wait"
+( read -r _ < "$LATE.stop"; echo stopped >> "$D/ran" ) &
+sleep 0.5; quick late_no_home; settle "$D" 1
+ck "$(ran "$D")" 1 "8: no home drawn: the launcher's end is the answer"
+ck "$(grep -c 'ZyperOS may be stopped' "$LOG")" 2 "8: and the log says so"
 wait 2> /dev/null
 if [ $fails -gt 0 ]; then echo "FAIL: $fails of the device's late hook in launch.sh"; exit 1; fi
 echo "ok: launch.sh runs device_late once a boot: on the launcher's word, or when it ends with no home drawn"

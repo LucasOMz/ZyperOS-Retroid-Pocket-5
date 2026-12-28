@@ -287,6 +287,12 @@ carries:
 dram: 792 MHz, dram_tpr11 0x211b151e, dram_tpr12 0x14141312
 ```
 
+After ZyperOS's first frame the script adds what the boot loader did, for the
+same pack: `dram record: this boot loader's, in use` (the saved delays, or the
+start that scanned and saved them), `none, this start scanned`, or whose
+record is there and not in use; and U-Boot's own times, `uboot board_init_f`
+first, which is where SPL ended, with or without a scan.
+
 ## What two units showed
 
 The dram.1 and dram.2 test cards (2026-11-30 to 2026-12-01), each start from

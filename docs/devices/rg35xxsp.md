@@ -60,8 +60,10 @@ ticks, is the boundary between the kernel's share and userspace's; the
 launcher's log line `boot: first frame` marks the other end, in the same clock,
 as `docs/device-test-ab.md` uses it. The kernel's first edge - the instant the
 kernel takes over from U-Boot - is in neither: stamping it needs a program as
-the initramfs's `/rdinit`, and that tool is not in this tree yet. Until it
-lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
+the initramfs's `/rdinit`, and that tool is not in this tree yet. The log pack
+has the time without a stopwatch: `about.txt`'s `before the kernel`, from the
+processor's counter, which runs from reset (`src/device/startmarks.h`). Until
+the tool lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
 edges, and the table says so.
 
 ### What the kernel leaves out
