@@ -913,10 +913,14 @@ kb_result keyboard_prompt_digits(app *a, const char *title, char *buf, int cap, 
  * the list, which goes on drawing, and stands there meanwhile; then the page
  * is given IN_START, a key it has no use for, and does the wait (wifi_wait). */
 #define WIFI_TOAST_MS 600000u      /* longer than any wait: its end takes it away */
-#define WIFI_COME_MS  500          /* and one that cannot be drawn is not waited for */
+/* One that cannot be drawn is not waited for: this long, and so many passes
+ * of the loop, as a slow frame can take all of the time */
+#define WIFI_COME_MS     500
+#define WIFI_COME_PASSES 20
 static struct {
 	enum { WIFI_WAIT_NONE, WIFI_WAIT_ON, WIFI_WAIT_JOIN } what;
 	unsigned at;
+	int passes;
 	wifi_net net;
 	char psk[80];
 } g_wifi_wait;
@@ -925,6 +929,7 @@ static void wifi_wait_begin(int what)
 {
 	g_wifi_wait.what = what;
 	g_wifi_wait.at = plat_now_ms();
+	g_wifi_wait.passes = 0;
 	hometoast_show(&(notice){ .head = T(what == WIFI_WAIT_ON ? S_WIFI_TURNING_ON : S_WIFI_CONNECTING),
 	                          .art = TOASTART_WIFI_3, .quiet = true, .whole = true }, NULL, NULL, WIFI_TOAST_MS);
 }
@@ -944,7 +949,9 @@ static void wifi_take(app *a, void *ctx, int sel)
 	(void)ctx; (void)sel;
 	if (g_wifi_wait.what == WIFI_WAIT_NONE) return;
 	memset(a->in.pressed, 0, sizeof a->in.pressed);
-	if (hometoast_stands() || plat_now_ms() - g_wifi_wait.at >= WIFI_COME_MS) a->in.pressed[IN_START] = true;
+	if (hometoast_stands() ||
+	    (++g_wifi_wait.passes > WIFI_COME_PASSES && plat_now_ms() - g_wifi_wait.at >= WIFI_COME_MS))
+		a->in.pressed[IN_START] = true;
 }
 
 static menu_result wifi_wait(wifi_ui *w)
