@@ -160,11 +160,11 @@ $S write fake08 "$V" > /dev/null
 pin fake08 "$V/cores/fake08_libretro.so"
 
 # No stamp
-rm "$V/cores/flycast2021_libretro.stamp"
+rm "$V/cores/yabasanshiro_libretro.stamp"
 if $S check "$V" > "$D/out" 2>&1; then
 	bad "a core with no stamp passes"
 else
-	grep -q 'flycast2021_libretro.so has no stamp' "$D/out" && ok "a core with no stamp fails" ||
+	grep -q 'yabasanshiro_libretro.so has no stamp' "$D/out" && ok "a core with no stamp fails" ||
 		bad "the unstamped core's message: $(cat "$D/out")"
 fi
 
