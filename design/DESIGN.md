@@ -2757,6 +2757,12 @@ right, past a line of cells: a hint, the screen under it reads the press. The
 button is left out, and the slab shorter, where it would lead nowhere. Over a
 game one toast has a button, with no word: "A friend can play" (11.43).
 
+A setting the player changes on a full card is not kept, and the page shows the
+old one again. The toast then says so over whatever is up, the card drawn on its
+tile and the warning sign: "The card is full. Make room on it, then try
+again." Once, and again only after a setting was kept with
+room on the card; what the start itself could not write is not said.
+
 An achievement's notice carries its badge on the tile when the card has it. A
 progress notice is the achievement's name over the count ("74 / 100"), with a
 strip in **accent-ink** on **track** along the slab's foot. Notices take turns:

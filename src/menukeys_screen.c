@@ -526,6 +526,11 @@ bool mk_say_into(SDL_Renderer *r)
 	return hometoast_into(r);
 }
 
+void mk_card_full(void)
+{
+	hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_MESH_CARD_FULL), false);
+}
+
 void mk_overlay(SDL_Renderer *r)
 {
 	Uint32 now = plat_now_ms();
@@ -545,6 +550,9 @@ void mk_overlay(SDL_Renderer *r)
 			redraw_at(now + 100);    /* looked at again until it is written */
 		}
 	}
+	/* A setting the player changed is not kept: the page it was changed on
+	 * shows the old one again, with no word of why */
+	if (db_full_said(plat_presses() > 0)) mk_card_full();
 	hometoast_draw(r);
 }
 

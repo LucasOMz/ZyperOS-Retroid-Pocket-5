@@ -69,6 +69,11 @@ bool db_set_int(db *d, const char *key, int val);
 /* A row's mark (DB_LEFT_ROW) goes with it, in one step: a row of that name that
  * comes later is another's */
 bool db_del(db *d, const char *key);
+/* A setting was not kept as the card has no room: true once, and then not
+ * before a setting was kept with room on the card again. `player` false, before
+ * anybody pressed anything: one of the start's own is forgotten, so the one
+ * time is left for what the player changes. Any thread's writes, asked by one. */
+bool db_full_said(bool player);
 /* Before a row's key: a rename on this device left that row there, for the
  * others' game of that name (src/gamern.c). Of no group, so it is told to
  * no other device */

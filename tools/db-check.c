@@ -972,10 +972,26 @@ static void a_full_card_keeps_its_settings(void)
 	ck(d != NULL, "no room: a second program beside it opens");
 	is(d, "night.mode", "auto", "no room: and it has the player's mode too");
 	db_close(d);
+	db_full_said(true);
+	card_is = ROOM;
+	db_set_str(db_dev(), "volume", "9");
+	card_is = NO_ROOM;
+	ck(!db_full_said(true), "no room: nothing to say before a setting is changed");
 	ck(!db_set_str(db_dev(), "night.mode", "dark"), "no room: a setting that is not kept says so");
 	is(db_dev(), "night.mode", "auto", "no room: and the old one stays");
+	ck(!db_full_said(false) && !db_full_said(true), "no room: the start's own is forgotten");
+	ck(!db_set_str(db_dev(), "night.mode", "dark") && db_full_said(true) && !db_full_said(true), "no room: the player is told once");
+	ck(!db_del(db_dev(), "night.mode") && !db_set_str(db_lib(), "timezone", "UTC") && !db_full_said(true),
+	   "no room: and not again for the next ones");
 	card_is = ROOM;
 	ck(db_set_str(db_dev(), "night.mode", "dark"), "room made: a setting is kept at once");
+	ck(!db_full_said(true), "room made: nothing to say");
+	card_is = NO_ROOM;
+	ck(db_begin(db_dev()) && !(db_del(db_dev(), "night.mode") && db_commit(db_dev())) && db_full_said(true),
+	   "full again: told again, for a setting in a transaction too");
+	card_is = ROOM;
+	db_commit_kept(db_dev(), false);
+	is(db_dev(), "night.mode", "dark", "full again: it is as it was");
 	db_shutdown();
 	ck(db_init(DEV, LIB, BOOT), "room made: the next start opens");
 	is(db_dev(), "night.mode", "dark", "room made: and it is there at the next start");

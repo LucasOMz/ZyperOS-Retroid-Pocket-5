@@ -12,6 +12,7 @@
 #include "card2lib.h"
 #include "card2_shelf.h"
 #include "hometoast.h"
+#include "menukeys_screen.h"   /* mk_card_full */
 #include "gamedel_screen.h"
 #include "gameinfo_screen.h"
 #include "home.h"
@@ -2800,6 +2801,7 @@ void storage_shot(app *a)
 			else hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
 		}
 	}
+	if (!strcmp(name, "full-pop")) mk_card_full();
 	store_draw(a, &v);
 	hometoast_shot(a->r);
 	if (v.card == STORE_SECOND && (!strcmp(name, "card2-both") || !strcmp(name, "card2-both-many"))) {

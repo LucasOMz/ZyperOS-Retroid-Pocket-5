@@ -4,6 +4,7 @@
 #include <sqlite3.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +31,7 @@ struct db {
 	size_t kept_n, kept_bytes;
 	char *kept_text;
 	int kept_on;                  /* atomic */
+	int open_set;                 /* atomic: a setting is in the open transaction */
 };
 
 /* Only for a start (db_init_beside): a handle opened any other way always asks
@@ -690,23 +692,64 @@ bool db_has(db *d, const char *key)
 	return found;
 }
 
+/* Less than this free on the card: a write that failed there found no room,
+ * whatever SQLite calls it (a full card is a disk I/O error to it too, where
+ * the -wal or the -shm has no place) */
+#define CARD_ROOM (1024ull * 1024)
+
+enum { FULL_NOT, FULL_SAY, FULL_SAID };
+static int g_full;                    /* atomic */
+
+static bool card_has_room(db *d)
+{
+	const char *path = sqlite3_db_filename(d->h, "main");
+	struct statvfs v;
+
+	return !path || statvfs(path, &v) != 0 || (unsigned long long)v.f_bavail * v.f_frsize >= CARD_ROOM;
+}
+
+static void full_turn(int from, int to)
+{
+	__atomic_compare_exchange_n(&g_full, &from, to, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+}
+
+bool db_full_said(bool player)
+{
+	if (__atomic_load_n(&g_full, __ATOMIC_ACQUIRE) != FULL_SAY) return false;
+	full_turn(FULL_SAY, player ? FULL_SAID : FULL_NOT);
+	return player;
+}
+
+/* How the write of a setting ended, `rc` SQLite's */
+static bool wrote(db *d, int rc)
+{
+	if (rc != SQLITE_DONE) {
+		if (rc == SQLITE_FULL || (no_room(rc) && !card_has_room(d))) full_turn(FULL_NOT, FULL_SAY);
+		return false;
+	}
+	/* Within a transaction it is not on the card before the commit */
+	if (!sqlite3_get_autocommit(d->h)) __atomic_store_n(&d->open_set, 1, __ATOMIC_RELEASE);
+	else if (__atomic_load_n(&g_full, __ATOMIC_ACQUIRE) == FULL_SAID && card_has_room(d)) full_turn(FULL_SAID, FULL_NOT);
+	return true;
+}
+
 bool db_set_str(db *d, const char *key, const char *val)
 {
 	sqlite3_stmt *st = NULL;
-	bool ok;
+	int rc;
 
 	if (!d || !key || !val) return false;
 	kept_end(d);
 	/* INSERT OR REPLACE rather than UPSERT: 3.12.2 predates ON CONFLICT,
 	 * and the device is the oldest sqlite this has to run against. */
-	if (sqlite3_prepare_v2(d->h, "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?);",
-	               -1, &st, NULL) != SQLITE_OK)
-		return false;
+	if ((rc = sqlite3_prepare_v2(d->h, "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?);",
+	                             -1, &st, NULL)) != SQLITE_OK)
+		return wrote(d, rc);
 	sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
 	sqlite3_bind_text(st, 2, val, -1, SQLITE_TRANSIENT);
-	ok = sqlite3_step(st) == SQLITE_DONE;
+	rc = sqlite3_step(st);
 	sqlite3_finalize(st);
-	return ok;
+	return wrote(d, rc);
 }
 
 bool db_set_int(db *d, const char *key, int val)
@@ -719,16 +762,16 @@ bool db_set_int(db *d, const char *key, int val)
 bool db_del(db *d, const char *key)
 {
 	sqlite3_stmt *st = NULL;
-	bool ok;
+	int rc;
 
 	if (!d || !key) return false;
 	kept_end(d);
-	if (sqlite3_prepare_v2(d->h, "DELETE FROM settings WHERE key IN (?1,'" DB_LEFT_ROW "'||?1);", -1, &st, NULL) != SQLITE_OK)
-		return false;
+	if ((rc = sqlite3_prepare_v2(d->h, "DELETE FROM settings WHERE key IN (?1,'" DB_LEFT_ROW "'||?1);", -1, &st, NULL)) != SQLITE_OK)
+		return wrote(d, rc);
 	sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
-	ok = sqlite3_step(st) == SQLITE_DONE;
+	rc = sqlite3_step(st);
 	sqlite3_finalize(st);
-	return ok;
+	return wrote(d, rc);
 }
 
 long db_changes(db *d)
@@ -1173,7 +1216,13 @@ bool db_begin(db *d)
 
 bool db_commit(db *d)
 {
-	return d && run(d, "COMMIT;");
+	int rc;
+
+	if (!d) return false;
+	rc = sqlite3_exec(d->h, "COMMIT;", NULL, NULL, NULL);
+	/* A card's games alone say it on their own pages */
+	if (__atomic_exchange_n(&d->open_set, 0, __ATOMIC_ACQ_REL)) wrote(d, rc == SQLITE_OK ? SQLITE_DONE : rc);
+	return rc == SQLITE_OK;
 }
 
 bool db_begin_kept(db *d)

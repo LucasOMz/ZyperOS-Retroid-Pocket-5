@@ -397,7 +397,7 @@ ko = 사설 네트워크를 시작하지 못했습니다. 기기를 다시 시�
 ru = Частная сеть не запустилась. Перезагрузите консоль и попробуйте снова.
 
 [mesh.card_full]
-note = Why a sign-in did not begin: the card has no room to keep it. A then says Try Again.
+note = Why a sign-in did not begin: the card has no room to keep it. A then says Try Again. Also a pop-up over any page, when a setting could not be kept: two balanced lines there.
 en = The card is full. Make room on it, then try again.
 zh-Hans = 存储卡已满。请腾出空间后重试。
 es = La tarjeta está llena. Libera espacio y vuelve a intentarlo.
