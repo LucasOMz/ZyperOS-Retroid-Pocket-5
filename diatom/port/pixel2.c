@@ -46,6 +46,9 @@
 #ifndef RK_STICK_DEAD
 #define RK_STICK_DEAD 0
 #endif
+/* L2 and R2 where they are axes with no key code (the launcher's
+ * dev_trigger): their two EV_ABS codes, in a table, "{ ABS_HAT2X, ABS_HAT2Y }"
+ * on the Retroid Pocket 5. Not named where they are keys, as on the rest */
 /* Whether the headphone jack's switch is read (SW_HEADPHONE_INSERT on the
  * codec's input), for the volume's window: the Pixel 2's and the R36S's are,
  * as the launcher reads them (ZyperOS's src/device/pixel2.c, RK_JACK). 0 is
@@ -214,6 +217,7 @@ static int                 g_gamma_lift;
 
 #include "gles_state.h"
 #include "stickaxis.h"
+#include "../src/stick.h"   /* STICKPAD_ON_PCT: a trigger that is an axis (RK_TRIGGERS) */
 
 /* ---------- the overlay and the level bar ----------------------------------- */
 
@@ -397,6 +401,7 @@ static char     g_pad_path[32];     /* its node, opened again to rumble */
  * none (the Smart Pro S's pwm-vibrator: its pad is sppad's); "" for none */
 static char     g_motor_path[32];
 static int      g_keys_fd = -1;     /* the volume keys: "gpio-keys" */
+static int      g_voldn_fd = -1;    /* VOL- on a node without VOL+, -1 where one node has both */
 static int      g_jack_fd = -1;     /* the codec's jack switch */
 static uint32_t g_buttons;
 /* MENU as the host says it besides MENU's own key (diatom_port_input_menu):
@@ -501,6 +506,8 @@ static void input_scan(void)
 			snprintf(g_pad_path, sizeof g_pad_path, "%s", path);
 		}
 		else if (g_keys_fd < 0 && BIT_IS_SET(keys, KEY_VOLUMEUP))       g_keys_fd = fd;
+		else if (g_voldn_fd < 0 && !BIT_IS_SET(keys, KEY_VOLUMEUP) && BIT_IS_SET(keys, KEY_VOLUMEDOWN) &&
+		         !BIT_IS_SET(keys, KEY_POWER))                         g_voldn_fd = fd;
 		else if (RK_JACK && g_jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT)) g_jack_fd = fd;
 		else kept = false;
 		if (!kept && !g_motor_path[0] && BIT_IS_SET(ff, FF_RUMBLE))
@@ -1722,6 +1729,47 @@ bool diatom_port_input_sticks_pushed(void)
 	return false;
 }
 
+#ifdef RK_TRIGGERS
+/* L2 and R2 as axes, held as the launcher holds them (its src/inengine.c,
+ * trigger_apply): from half the way, let go under a third */
+static const int trigger_codes[2] = RK_TRIGGERS;
+static const uint32_t trigger_btns[2] = { DIATOM_BIT(DIATOM_BTN_L2), DIATOM_BIT(DIATOM_BTN_R2) };
+static struct { int min, max; } g_trigger[2];
+
+static void trigger_seen(int code, int value)
+{
+	int i;
+
+	for (i = 0; i < 2; i++) {
+		const bool was = (g_buttons & trigger_btns[i]) != 0;
+
+		if (trigger_codes[i] != code || g_trigger[i].max <= g_trigger[i].min) continue;
+		if (((long)value - g_trigger[i].min) * 100 >=
+		    ((long)g_trigger[i].max - g_trigger[i].min) * (was ? STICKPAD_OFF_PCT : STICKPAD_ON_PCT)) {
+			g_buttons |= trigger_btns[i];
+			if (!was) g_pressed |= trigger_btns[i];
+		} else {
+			g_buttons &= ~trigger_btns[i];
+		}
+	}
+}
+
+/* Where they are now, with their ranges: `held` the buttons they held */
+static void triggers_read(uint32_t held)
+{
+	struct input_absinfo ai;
+	int i;
+
+	for (i = 0; i < 2; i++) {
+		if (ioctl(g_pad_fd, EVIOCGABS(trigger_codes[i]), &ai) < 0) continue;
+		g_trigger[i].min = ai.minimum;
+		g_trigger[i].max = ai.maximum;
+		g_buttons |= held & trigger_btns[i];
+		trigger_seen(trigger_codes[i], ai.value);
+	}
+}
+#endif
+
 /* The pad's keys as they are right now, for a start or after the kernel
  * dropped events (SYN_DROPPED): the held-at-entry rule needs to know about a
  * key that was already down. */
@@ -1729,6 +1777,9 @@ static void pad_resync(void)
 {
 	unsigned long keys[NLONGS(KEY_MAX)];
 	struct input_absinfo ai;
+#ifdef RK_TRIGGERS
+	const uint32_t held = g_buttons;
+#endif
 	size_t i;
 
 	if (g_pad_fd < 0) return;
@@ -1741,6 +1792,9 @@ static void pad_resync(void)
 	for (i = 0; i < keymap_n; i++)
 		if (BIT_IS_SET(keys, keymap[i].code))
 			g_buttons |= DIATOM_BIT(keymap[i].btn);
+#ifdef RK_TRIGGERS
+	triggers_read(held);
+#endif
 }
 
 /* Normally found already, by jack_open's scan, which runs first. */
@@ -1768,6 +1822,34 @@ static struct {
 	bool bright;         /* went down with MENU held */
 } g_level_key[2];
 
+/* What the volume keys' node `fd` sent */
+static void level_keys_read(int fd)
+{
+	struct input_event ev[32];
+	ssize_t n;
+	size_t i;
+
+	while (fd >= 0 && (n = read(fd, ev, sizeof ev)) > 0) {
+		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
+			int key;
+
+			if (ev[i].type != EV_KEY || ev[i].value == 2) continue;
+			if      (ev[i].code == KEY_VOLUMEUP)   key = 0;
+			else if (ev[i].code == KEY_VOLUMEDOWN) key = 1;
+			else continue;
+			if (!ev[i].value) {
+				g_level_key[key].down = false;
+				continue;
+			}
+			if (g_input_debug)
+				port_logf(DIATOM_LOG_DEBUG, "level key %d", ev[i].code);
+			g_level_key[key].down    = true;
+			g_level_key[key].pressed = true;
+			g_level_key[key].bright  = menu_down();
+		}
+	}
+}
+
 void diatom_port_input_poll(void)
 {
 	struct input_event ev[32];
@@ -1789,6 +1871,9 @@ void diatom_port_input_poll(void)
 			if (ev[i].type == EV_ABS) {
 				for (k = 0; g_sticks > 0 && k < 4; k++)
 					if (ev[i].code == stick_codes[k]) stick_seen((int)k, ev[i].value);
+#ifdef RK_TRIGGERS
+				trigger_seen(ev[i].code, ev[i].value);
+#endif
 				continue;
 			}
 			if (ev[i].type != EV_KEY || ev[i].value == 2) continue;
@@ -1815,25 +1900,8 @@ void diatom_port_input_poll(void)
 	 * sent to a core. With MENU held they are brightness instead, the
 	 * Pixel 2's only way to it; the host sees the level move and treats
 	 * MENU's release as the end of a chord. */
-	while (g_keys_fd >= 0 && (n = read(g_keys_fd, ev, sizeof ev)) > 0) {
-		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
-			int key;
-
-			if (ev[i].type != EV_KEY || ev[i].value == 2) continue;
-			if      (ev[i].code == KEY_VOLUMEUP)   key = 0;
-			else if (ev[i].code == KEY_VOLUMEDOWN) key = 1;
-			else continue;
-			if (!ev[i].value) {
-				g_level_key[key].down = false;
-				continue;
-			}
-			if (g_input_debug)
-				port_logf(DIATOM_LOG_DEBUG, "level key %d", ev[i].code);
-			g_level_key[key].down    = true;
-			g_level_key[key].pressed = true;
-			g_level_key[key].bright  = menu_down();
-		}
-	}
+	level_keys_read(g_keys_fd);
+	level_keys_read(g_voldn_fd);
 }
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
@@ -1862,6 +1930,7 @@ void diatom_port_input_reset(void)
 
 	while (g_pad_fd >= 0 && read(g_pad_fd, ev, sizeof ev) > 0) { }
 	while (g_keys_fd >= 0 && read(g_keys_fd, ev, sizeof ev) > 0) { }
+	while (g_voldn_fd >= 0 && read(g_voldn_fd, ev, sizeof ev) > 0) { }
 	memset(g_level_key, 0, sizeof g_level_key);
 	g_pressed = 0;
 	pad_resync();
@@ -1944,17 +2013,15 @@ uint32_t diatom_port_level_keys(void)
 	static const uint32_t as_bright[2] = { DIATOM_LEVEL_KEY_BRIGHTNESS_UP, DIATOM_LEVEL_KEY_BRIGHTNESS_DOWN };
 	unsigned long keys[NLONGS(KEY_MAX)];
 	uint32_t out = 0;
-	bool asked = false;
 	int k;
 
 	for (k = 0; k < 2; k++) {
 		if (g_level_key[k].down) {
-			if (!asked) {
+			const int fd = k == 1 && g_voldn_fd >= 0 ? g_voldn_fd : g_keys_fd;
+
+			memset(keys, 0, sizeof keys);
+			if (fd < 0 || ioctl(fd, EVIOCGKEY(sizeof keys), keys) < 0)
 				memset(keys, 0, sizeof keys);
-				if (g_keys_fd < 0 || ioctl(g_keys_fd, EVIOCGKEY(sizeof keys), keys) < 0)
-					memset(keys, 0, sizeof keys);
-				asked = true;
-			}
 			if (!BIT_IS_SET(keys, level_codes[k])) g_level_key[k].down = false;
 		}
 		if (g_level_key[k].down || g_level_key[k].pressed)
@@ -2316,6 +2383,7 @@ void diatom_port_shutdown(void)
 	evdev_rumble_close();
 	if (g_pad_fd >= 0)   close(g_pad_fd);
 	if (g_keys_fd >= 0)  close(g_keys_fd);
+	if (g_voldn_fd >= 0) close(g_voldn_fd);
 	if (g_jack_fd >= 0)  close(g_jack_fd);
 	pthread_mutex_lock(&g_audio_dev_mx);
 	if (g_audio)         SDL_CloseAudioDevice(g_audio);

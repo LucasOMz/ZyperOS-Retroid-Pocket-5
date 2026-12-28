@@ -44,10 +44,24 @@ typedef struct {
 	int            dead;
 } dev_stick;
 
+/* A trigger that is an axis alone, with no key code beside it: its EV_ABS
+ * code, from its low end let go to its high end pressed, and the button it
+ * is. Held from half the way and let go under a third, as a plugged-in pad's
+ * is (src/outpad.c, trigger) and as a stick's push is (src/stickpad.h) */
+enum { DEV_TRIGGERS = 2 };
+
+typedef struct {
+	bool           present;
+	unsigned short axis;
+	in_button      b;
+} dev_trigger;
+
 typedef struct {
 	const dev_code *keys;
 	int            n_keys;
 	dev_stick      stick[DEV_STICKS];
+	/* DEV_NO_TRIGGERS on a handheld whose L2 and R2 are keys */
+	dev_trigger    trigger[DEV_TRIGGERS];
 } dev_input;
 
 /* The pad as SDL's joystick layer knows it, for a mapping line of the
@@ -70,6 +84,8 @@ typedef struct {
 #define DEV_KEYS(t) (t), (int)(sizeof (t) / sizeof (t)[0])
 /* No stick */
 #define DEV_NO_STICK { false, 0, 0, IN_NONE, 0 }
+/* No trigger that is an axis alone */
+#define DEV_NO_TRIGGERS { { false, 0, IN_NONE }, { false, 0, IN_NONE } }
 
 /* The button `code` is in `in`, IN_NONE for a code it does not send; and
  * the code of button `b`, -1 for none */

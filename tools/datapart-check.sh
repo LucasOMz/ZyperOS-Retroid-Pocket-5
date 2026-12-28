@@ -107,6 +107,34 @@ done
 	ok "px2: the repair's report on the card says why it ran" ||
 	bad "px2: the report: $(cat "$T/mnt/card-check.txt" 2> /dev/null)"
 
+# The shared datapart's first start: the third partition's line for sfdisk, by
+# the board's CARD_TABLE: an MBR card's type 7; a GPT card's (the Retroid
+# Pocket 5's) basic data type, its backup table moved to the card's end first
+cat > "$T/bin/sfdisk" <<'SH'
+#!/bin/sh
+case $* in *relocate*) echo "sfdisk $*" >> "$T/calls" ;; *) echo "sfdisk $* < $(cat)" >> "$T/calls" ;; esac
+SH
+for p in partx mkfs.exfat; do printf '#!/bin/sh\necho "%s $*" >> "$T/calls"\n' $p > "$T/bin/$p"; done
+chmod 755 "$T/bin/sfdisk" "$T/bin/partx" "$T/bin/mkfs.exfat"
+# makes TABLE: what the first start runs on a card whose root (2) ends at
+# sector 2433024
+makes() {
+	: > "$T/calls"
+	mkdir -p "$T/disk/mmcblk0p2"
+	echo 335872 > "$T/disk/mmcblk0p2/start"
+	echo 2097152 > "$T/disk/mmcblk0p2/size"
+	(PATH=$T/bin:$PATH DATAPART_TEST=1; export T PATH
+	 . "$ROOT/plastron/buildroot/board/px2/rootfs-overlay/etc/init.d/datapart"
+	 CARD=/dev/mmcblk0 PART=/dev/mmcblk0p DATA=/dev/mmcblk0p3 DISK=$T/disk DATA_LABEL=ZYPEROS CARD_TABLE=$1
+	 create) 2> /dev/null
+	cat "$T/calls"
+}
+[ "$(makes '' | grep sfdisk)" = "sfdisk --quiet -N 3 --no-reread /dev/mmcblk0 < start=2433024, type=7" ] &&
+	ok "px2: an MBR card's games partition, type 7, after root" || bad "px2: MBR: $(makes '')"
+[ "$(makes gpt | grep sfdisk)" = "sfdisk --quiet --relocate gpt-bak-std /dev/mmcblk0
+sfdisk --quiet -N 3 --no-reread /dev/mmcblk0 < start=2433024, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7" ] &&
+	ok "px2: a GPT card's: the backup table moved first, basic data" || bad "px2: GPT: $(makes gpt)"
+
 # Then ZyperOS's own start (package/zyperos/zyperos.init) on such a card, the
 # init as it ships with its paths moved: the games partition that stayed
 # unmounted is no new card. It said "Setting up ZyperOS" for ever, over a copy

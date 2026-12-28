@@ -1,0 +1,9 @@
+# The Retroid Pocket 5's card, for board/px2/rootfs-overlay/etc/init.d/
+# datapart: the games partition ZyperOS keeps its folder on, labeled as every
+# device's, and the card check's report beside ZyperOS's own logs.
+DATA_LABEL=ZYPEROS
+CHECK_LOG=.userdata/rp5/logs/card-check.txt
+# Its boot partition's label (genimage.cfg), for setuplog and crashlog
+BOOT_LABEL=RP5BOOT
+# Its partition table (genimage.cfg)
+CARD_TABLE=gpt

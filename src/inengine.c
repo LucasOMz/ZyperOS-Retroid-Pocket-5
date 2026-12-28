@@ -303,17 +303,36 @@ static bool axis_of(const device_profile *p, int code, int *stick, int *xy)
 	return false;
 }
 
+/* The trigger whose axis `code` is, -1 for none */
+static int trigger_of(const device_profile *p, int code)
+{
+	int i;
+
+	for (i = 0; p && i < DEV_TRIGGERS; i++)
+		if (p->input.trigger[i].present && p->input.trigger[i].axis == code) return i;
+	return -1;
+}
+
 bool ie_wants_axis(const device_profile *p, int code)
 {
 	int st, xy;
 
-	return axis_of(p, code, &st, &xy);
+	return axis_of(p, code, &st, &xy) || trigger_of(p, code) >= 0;
 }
 
 void ie_axis(inengine *e, int code, int value, int min, int max, int flat)
 {
+	const int t = trigger_of(e->p, code);
 	int st, xy;
 
+	if (t >= 0) {
+		e->trigger[t].value = value;
+		e->trigger[t].min = min;
+		e->trigger[t].max = max;
+		e->trigger[t].known = max > min;
+		e->moved = true;
+		return;
+	}
 	if (!axis_of(e->p, code, &st, &xy)) return;
 	e->axis[st][xy].value = value;
 	e->axis[st][xy].min = min;
@@ -325,8 +344,14 @@ void ie_axis(inengine *e, int code, int value, int min, int max, int flat)
 
 void ie_abs(inengine *e, int code, int value)
 {
+	const int t = trigger_of(e->p, code);
 	int st, xy;
 
+	if (t >= 0) {
+		e->trigger[t].value = value;
+		e->moved = true;
+		return;
+	}
 	if (!axis_of(e->p, code, &st, &xy)) return;
 	e->axis[st][xy].value = value;
 	e->moved = true;
@@ -373,6 +398,20 @@ static void stick_apply(inengine *e, const ie_sink *s, int i)
 			source(e, s, (in_button)(d->first + k), IE_SRC_STICK_L + i, e->stick[i].held[k]);
 }
 
+/* Trigger `i` where its axis is: its button held or let go */
+static void trigger_apply(inengine *e, const ie_sink *s, int i)
+{
+	const dev_trigger *d = &e->p->input.trigger[i];
+	bool now;
+
+	if (!d->present || !e->trigger[i].known) return;
+	now = ((long)e->trigger[i].value - e->trigger[i].min) * 100 >=
+	      ((long)e->trigger[i].max - e->trigger[i].min) * (e->trigger[i].held ? STICK_OFF_PCT : STICK_ON_PCT);
+	if (now == e->trigger[i].held) return;
+	e->trigger[i].held = now;
+	source(e, s, d->b, IE_SRC_PAD, now);
+}
+
 void ie_sync(inengine *e, const ie_sink *s)
 {
 	int i;
@@ -380,6 +419,7 @@ void ie_sync(inengine *e, const ie_sink *s)
 	if (!e->moved || !e->p) return;
 	e->moved = false;
 	for (i = 0; i < DEV_STICKS; i++) stick_apply(e, s, i);
+	for (i = 0; i < DEV_TRIGGERS; i++) trigger_apply(e, s, i);
 }
 
 int ie_made_of(const device_profile *p, in_button b, in_button out[2])
@@ -485,6 +525,8 @@ void ie_forget(inengine *e)
 	for (i = 0; i < DEV_STICKS; i++) {
 		for (k = 0; k < STICK_DIRS; k++) e->stick[i].held[k] = false;
 	}
+	/* A trigger held is as a key held: it stays down here (`held`), so it is
+	 * no new press, and its let-go is no edge */
 	e->moved = true;
 }
 

@@ -148,6 +148,9 @@ static void rig_init(rig *r, const device_profile *p)
 		ie_axis(&r->e, d->axis_x, 0, AX_MIN, AX_MAX, AX_FLAT);
 		ie_axis(&r->e, d->axis_y, 0, AX_MIN, AX_MAX, AX_FLAT);
 	}
+	/* And each trigger that is an axis, let go */
+	for (i = 0; i < DEV_TRIGGERS; i++)
+		if (p->input.trigger[i].present) ie_axis(&r->e, p->input.trigger[i].axis, 0, 0, AX_MAX, 0);
 	ie_sync(&r->e, &r->sk);
 }
 
@@ -256,13 +259,22 @@ static void poll_end(rig *r)
 	r->now += 40;
 }
 
-/* One poll with one key's edge in it */
+/* A trigger that is an axis, as a code of its own here (code_of), so every
+ * walk that presses a button's code pulls it */
+#define TRIGGER_CODE 0x10000
+
+/* One poll with one key's edge in it, or a trigger's pull or let-go */
 static bool key(rig *r, int code, int value)
 {
 	bool known;
 
 	poll_begin(r);
-	known = ie_key(&r->e, &r->sk, code, value);
+	if (code >= TRIGGER_CODE) {
+		ie_abs(&r->e, code - TRIGGER_CODE, value ? AX_MAX : 0);
+		known = true;
+	} else {
+		known = ie_key(&r->e, &r->sk, code, value);
+	}
 	poll_end(r);
 	return known;
 }
@@ -292,6 +304,9 @@ static int code_of(const device_profile *p, in_button b)
 
 	for (i = 0; i < p->input.n_keys; i++)
 		if (p->input.keys[i].b == b) return p->input.keys[i].code;
+	for (i = 0; i < DEV_TRIGGERS; i++)
+		if (p->input.trigger[i].present && p->input.trigger[i].b == b)
+			return TRIGGER_CODE + p->input.trigger[i].axis;
 	return -1;
 }
 
@@ -525,6 +540,63 @@ static void codes(const device_profile *p)
 	else
 		ck(g_battery == 0 && r.presses[IN_L2] == 1 && r.presses[IN_R2] == 1,
 		   "%s: L2+R2 is each its own press", p->id);
+}
+
+/* ---- a trigger that is an axis ------------------------------------------------ */
+
+/* Trigger `i` at `pct` of its way */
+static void pull(rig *r, int i, int pct)
+{
+	poll_begin(r);
+	ie_abs(&r->e, r->p->input.trigger[i].axis, AX_MAX * pct / 100);
+	poll_end(r);
+}
+
+static void triggers(const device_profile *p)
+{
+	int i, j;
+
+	for (i = 0; i < DEV_TRIGGERS; i++) {
+		const dev_trigger *d = &p->input.trigger[i];
+		const char *name;
+		rig r;
+
+		if (!d->present) continue;
+		name = in_info_of(d->b)->name;
+		ck(printed(p, d->b), "%s: %s, a trigger, is printed", p->id, name);
+		for (j = 0; j < p->input.n_keys; j++)
+			ck(p->input.keys[j].b != d->b, "%s: %s from its axis or a key, not both", p->id, name);
+		for (j = 0; j < i; j++)
+			ck(p->input.trigger[j].axis != d->axis && p->input.trigger[j].b != d->b,
+			   "%s: each trigger its own axis and button", p->id);
+		for (j = 0; j < DEV_STICKS; j++)
+			ck(!p->input.stick[j].present ||
+			   (p->input.stick[j].axis_x != d->axis && p->input.stick[j].axis_y != d->axis),
+			   "%s: %s's axis is no stick's", p->id, name);
+		rig_init(&r, p);
+		pull(&r, i, 40);
+		ck(!r.st.held[d->b], "%s: %s under half its way is not held", p->id, name);
+		pull(&r, i, 60);
+		ck(r.st.held[d->b], "%s: %s past half its way is held", p->id, name);
+		pull(&r, i, 40);
+		ck(r.st.held[d->b], "%s: %s stays held over a third", p->id, name);
+		pull(&r, i, 20);
+		idle(&r);
+		ck(!r.st.held[d->b] && r.presses[d->b] == 1, "%s: %s let go under it, one press", p->id, name);
+		ie_sticks_raw(&r.e, true);
+		pull(&r, i, 100);
+		ck(r.st.held[d->b], "%s: %s is a button while the sticks are read as they are", p->id, name);
+		/* As a key: still held through a flush, it is no new press */
+		ie_forget(&r.e);
+		r.st.down[d->b] = false;
+		pull(&r, i, 90);
+		pull(&r, i, 0);
+		ck(r.presses[d->b] == 2, "%s: %s held through a flush is no press (%d)", p->id, name, r.presses[d->b]);
+		pull(&r, i, 100);
+		pull(&r, i, 0);
+		idle(&r);
+		ck(r.presses[d->b] == 3, "%s: %s works on after a flush (%d)", p->id, name, r.presses[d->b]);
+	}
 }
 
 /* ---- MENU's chords, and the capture screens ---------------------------------- */
@@ -970,6 +1042,11 @@ static void portkeys(const device_profile *p)
 		int a;
 
 		if (!mk_key_ok(k)) continue;
+		/* portkeys reads EV_KEY alone, so a trigger that is an axis is
+		 * no chord over a port: a handheld that has one and gets
+		 * portkeys (the RP5 has none, src/device/rp5_build.c) needs it
+		 * taught to tools/pkkeys.c first */
+		if (c >= TRIGGER_CODE) continue;
 		for (a = 0; a < 2; a++) {
 			pkkeys_init(&pk);
 			pkkeys_use(&pk, &p->input);
@@ -1021,6 +1098,7 @@ int main(void)
 		table(p);
 		face_caps(p);
 		codes(p);
+		triggers(p);
 		chords(p);
 		capture(p);
 		sticks(p);

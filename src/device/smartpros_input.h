@@ -22,7 +22,7 @@ static const dev_code SMARTPROS_KEYS[] = {
 
 #define SMARTPROS_INPUT { DEV_KEYS(SMARTPROS_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    0 }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } }, DEV_NO_TRIGGERS }
 
 /* What Home reads on its image (tools/zyhome.c): sppad's, and the LRADC's
  * HOME */

@@ -19,7 +19,8 @@
  *   together the battery's lights (battery_chord);
  * - a stick's four directions as buttons, at stickpad's lines past its dead
  *   middle (src/stickpad.h), the left one with the d-pad's keys where its
- *   table says, held while either holds.
+ *   table says, held while either holds;
+ * - a trigger that is an axis alone as its button (dev_trigger).
  *
  * Before this, each device file did its own share of it, and three
  * handhelds drifted: the Brick's MENU skipped the chord rule (#496), the
@@ -77,6 +78,8 @@ typedef struct {
 	struct { int value, min, max, flat; bool known; } axis[DEV_STICKS][2];
 	bool      moved;
 	stickpad  stick[DEV_STICKS];
+	/* The triggers that are axes alone, and whether each holds its button */
+	struct { int value, min, max; bool known, held; } trigger[DEV_TRIGGERS];
 	/* The sticks read as they are (ie_sticks_raw): no push is a button */
 	bool      raw;
 	/* MENU's stand-in (src/menubutton.h, ie_menu_as): IN_NONE, IN_R3, IN_L3
@@ -110,7 +113,7 @@ void ie_button(inengine *e, const ie_sink *s, in_button b, bool down);
  * every button but POWER, which is the handheld's own key alone */
 void ie_outside(inengine *e, const ie_sink *s, in_button b, bool down);
 
-/* Whether one of the profile's sticks has the EV_ABS `code` */
+/* Whether one of the profile's sticks or triggers has the EV_ABS `code` */
 bool ie_wants_axis(const device_profile *p, int code);
 /* An axis's range and flat, as the kernel gives them (EVIOCGABS), and where
  * it is: before an axis is told, its stick moves nothing */

@@ -1,5 +1,5 @@
-# Retroid Pocket 5 (Qualcomm SM8250), a port that has begun: the parts of the
-# system that do not need the launcher (board/rp5/README.md), modelled on
+# Retroid Pocket 5 (Qualcomm SM8250), a port that has begun
+# (board/rp5/README.md): no sound, radio, USB gadget or sleep yet. Modelled on
 # configs/rg35xxsp_defconfig, whose comments say why each shared line is there.
 # The kernel is built outside Buildroot (scripts/build-rp5-kernel.sh).
 BR2_PLASTRON_DEVICE="rp5"
@@ -16,8 +16,21 @@ BR2_KERNEL_HEADERS_6_19=y
 BR2_TARGET_GENERIC_HOSTNAME="rp5"
 BR2_TARGET_GENERIC_ISSUE="rp5"
 BR2_INIT_BUSYBOX=y
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/rp5/busybox.fragment"
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 # BR2_TARGET_GENERIC_GETTY is not set
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/rp5/post-image.sh"
+BR2_ROOTFS_POST_SCRIPT_ARGS="rp5"
+
+# The initramfs's program, which mounts the root the kernel's line names: the
+# RG35XX SP's build of it, without what only the Brick's card has
+BR2_PACKAGE_RG35XXSP_ROOTSWITCH=y
+
+# The host tools post-image.sh lays the card out with
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
 
 # The display and the GPU: Mesa's Freedreno and Turnip for the Adreno 650
 BR2_PACKAGE_LIBDRM=y
@@ -39,7 +52,9 @@ BR2_PACKAGE_ALSA_LIB=y
 
 BR2_PACKAGE_UTIL_LINUX=y
 BR2_PACKAGE_UTIL_LINUX_BINARIES=y
+BR2_PACKAGE_UTIL_LINUX_PARTX=y
 BR2_PACKAGE_EXFATPROGS=y
+BR2_TARGET_TZ_INFO=y
 
 # BR2_TARGET_ROOTFS_TAR is not set
 BR2_TARGET_ROOTFS_SQUASHFS=y

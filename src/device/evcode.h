@@ -79,5 +79,7 @@
 #define EVC_ABS_RZ             0x05
 #define EVC_ABS_HAT0X          0x10
 #define EVC_ABS_HAT0Y          0x11
+#define EVC_ABS_HAT2X          0x14
+#define EVC_ABS_HAT2Y          0x15
 
 #endif

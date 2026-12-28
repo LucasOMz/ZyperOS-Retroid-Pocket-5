@@ -35,7 +35,7 @@ static const dev_code G350_KEYS[] = {
 #define G350_STICK_DEAD 384
 #define G350_INPUT { DEV_KEYS(G350_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    G350_STICK_DEAD }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, G350_STICK_DEAD } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, G350_STICK_DEAD } }, DEV_NO_TRIGGERS }
 /* What Home reads on its image (tools/zyhome.c): the pad of the G350 and
  * of the handhelds its image carries, which is the G350's */
 #define G350_IMAGE_INPUT G350_INPUT

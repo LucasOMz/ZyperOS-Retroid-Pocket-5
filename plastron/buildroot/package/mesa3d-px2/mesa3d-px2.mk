@@ -25,6 +25,7 @@ MESA3D_PX2_DEPENDENCIES = \
 	host-bison \
 	host-flex \
 	$(if $(BR2_PACKAGE_MESA3D_PX2_FREEDRENO),,host-mesa3d-px2) \
+	$(if $(BR2_PACKAGE_MESA3D_PX2_TURNIP),host-python-glslang) \
 	host-python-mako \
 	host-python-pyyaml \
 	expat \

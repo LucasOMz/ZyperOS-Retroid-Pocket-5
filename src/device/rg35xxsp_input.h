@@ -58,7 +58,7 @@ static const dev_code RG35XXSP_KEYS[] = {
 	{ EVC_KEY_POWER,      IN_POWER },
 };
 
-#define RG35XXSP_INPUT { DEV_KEYS(RG35XXSP_KEYS), { DEV_NO_STICK, DEV_NO_STICK } }
+#define RG35XXSP_INPUT { DEV_KEYS(RG35XXSP_KEYS), { DEV_NO_STICK, DEV_NO_STICK }, DEV_NO_TRIGGERS }
 /* What Home reads on its image (tools/zyhome.c): the pad of the SP, the one
  * handheld its image runs */
 #define RG35XXSP_IMAGE_INPUT RG35XXSP_INPUT

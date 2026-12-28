@@ -1,0 +1,32 @@
+#!/bin/sh
+# While the port is being brought up, and to go before a release: what a start
+# did, on the boot partition, where a computer reads it when the screen shows
+# nothing. RP5BOOT/dmesg.txt is the kernel's log, the processes and the
+# launcher's log, written again every 5 s for the first three minutes, so the last one
+# before a power-off is there; nothing of the start waits for it.
+[ "$1" = start ] || exit 0
+[ -r /etc/default/datapart ] && . /etc/default/datapart
+CARD=${CARD:-/dev/mmcblk0}
+(
+	M=/run/portreport
+	mkdir -p $M && mount -t vfat "${CARD}p1" $M || exit 1
+	for n in $(seq 36); do
+		sleep 5
+		{
+			echo "=== report $n of 36"
+			cat /proc/uptime /proc/cmdline /proc/mounts
+			echo "=== kernel"
+			dmesg
+			echo "=== processes"
+			ps
+			echo "=== devices"
+			ls -l /dev/dri /dev/input /dev/snd /sys/class/drm /sys/class/power_supply /sys/class/backlight 2>&1
+			for f in /mnt/SDCARD/.userdata/rp5/logs/*.txt /mnt/SDCARD/.userdata/rp5/logs/*.log; do
+				[ -f "$f" ] && echo "=== $f" && tail -c 60000 "$f"
+			done
+		} > $M/dmesg.new 2>&1
+		mv $M/dmesg.new $M/dmesg.txt
+		sync -f $M/dmesg.txt 2> /dev/null || sync
+	done
+	umount $M
+) > /dev/null 2>&1 &

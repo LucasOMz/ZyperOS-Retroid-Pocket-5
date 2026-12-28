@@ -29,7 +29,7 @@ static const dev_code R36H_KEYS[] = {
 #define R36H_STICK_DEAD 384
 #define R36H_INPUT { DEV_KEYS(R36H_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    R36H_STICK_DEAD }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, R36H_STICK_DEAD } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, R36H_STICK_DEAD } }, DEV_NO_TRIGGERS }
 
 /* r36s_Gamepad as SDL knows it: the R36S's (r36s_input.h's R36S_SDL_PAD),
  * the same tree, whose keys SDL numbers by the codes it declares, BTN_MODE

@@ -76,7 +76,15 @@ create() {
 		[ $end -gt $start ] && start=$end
 	done
 	start=$(( (start + 8191) / 8192 * 8192 ))
-	echo "start=$start, type=7" | sfdisk --quiet -N 3 --no-reread $CARD || return 1
+	# A GPT card (CARD_TABLE, /etc/default/datapart) as the Brick's: its
+	# backup table sits where the image ended, so it goes to the card's end
+	# first, and the type is Windows' basic data
+	type=7
+	if [ "$CARD_TABLE" = gpt ]; then
+		type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+		sfdisk --quiet --relocate gpt-bak-std $CARD || return 1
+	fi
+	echo "start=$start, type=$type" | sfdisk --quiet -N 3 --no-reread $CARD || return 1
 	# Root is mounted, so the kernel won't re-read the whole table; add the
 	# one partition instead
 	partx --add --nr 3 $CARD || return 1

@@ -49,19 +49,8 @@ cp "$KERNEL/Image" "$OUT/input/"
 cp "$KERNEL"/sm8250-retroidpocket-rp5*.dtb "$OUT/input/dtbs/"
 cp -r "$PROBE/loader" "$PROBE/EFI" "$PROBE/rp5-probe.txt" "$PROBE/LEIAME.txt" "$OUT/input/"
 
-# GRUB for arm64 (GPL-3.0-or-later), Ubuntu's build of 2.12, by its sum
-GRUB=grub-efi-arm64-bin_2.12-1ubuntu7_arm64.deb
-GRUB_SHA=162dfc0052711ed9a264293dca9730f60d7fec35b645d427ede06fc2f3aea7d7
-mkdir -p "$OUT/dl"
-[ -f "$OUT/dl/$GRUB" ] || {
-	wget -q -O "$OUT/dl/$GRUB.part" "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/grub2-unsigned/$GRUB"
-	mv "$OUT/dl/$GRUB.part" "$OUT/dl/$GRUB"
-}
-echo "$GRUB_SHA  $OUT/dl/$GRUB" | sha256sum -c - > /dev/null
-dpkg-deb -x "$OUT/dl/$GRUB" "$OUT/build/grub"
-grub-mkimage -O arm64-efi -d "$OUT/build/grub/usr/lib/grub/arm64-efi" -p /EFI/BOOT \
-	-o "$OUT/input/EFI/BOOT/BOOTAA64.EFI" \
-	part_gpt part_msdos fat normal configfile linux fdt gzio echo test all_video efi_gop
+. "$HERE/rp5-grub.sh"
+rp5_grub "$OUT/dl" "$OUT/build" "$OUT/input/EFI/BOOT/BOOTAA64.EFI"
 
 genimage --config "$PROBE/genimage.cfg" --rootpath "$OUT/root" --tmppath "$OUT/tmp" \
 	--inputpath "$OUT/input" --outputpath "$OUT" > "$OUT/genimage.log" 2>&1 ||

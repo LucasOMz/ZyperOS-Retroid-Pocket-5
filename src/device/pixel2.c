@@ -1231,6 +1231,7 @@ static int pad_node = -1;   /* its N in /dev/input/eventN, for the motor (plat_r
  * none. Found by what the nodes report, as the rest */
 static int motor_node = -1;
 static int fd_keys = -1;    /* "gpio-keys": volume */
+static int fd_voldn = -1;   /* VOL- on a node without VOL+ (the RP5's pm8941_resin), -1 where one node has both */
 static int fd_power = -1;   /* "rk805 pwrkey" */
 static int jack_fd = -1;    /* "rk817_int Headphones": the jack switch, for the settings */
 static int mute_fd = -1;    /* the FN switch's node, where RK_FN_SW names one */
@@ -1319,6 +1320,8 @@ static void input_scan(void)
 			if (BIT_IS_SET(ff, FF_RUMBLE)) motor_node = i;
 		}
 		else if (fd_keys < 0  && BIT_IS_SET(keys, KEY_VOLUMEUP))        fd_keys = fd;
+		else if (fd_voldn < 0 && !BIT_IS_SET(keys, KEY_VOLUMEUP) && BIT_IS_SET(keys, KEY_VOLUMEDOWN) &&
+		         !BIT_IS_SET(keys, KEY_POWER))                          fd_voldn = fd;
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;
 		else if (RK_JACK && jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT)) jack_fd = fd;
 		else if (RK_FN_SW >= 0 && mute_fd < 0 && BIT_IS_SET(sw, RK_FN_SW >= 0 ? RK_FN_SW : 0)) mute_fd = fd;
@@ -1363,6 +1366,7 @@ void plat_input_flush(void)
 	while (SDL_PollEvent(&e)) { }
 	drain(fd_pad);
 	drain(fd_keys);
+	drain(fd_voldn);
 	drain(fd_power);
 	outdev_flush();
 	plat_menu_forget();
@@ -1491,11 +1495,12 @@ static void poll_fd(int fd, in_state *st)
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[3 + OUTDEV_FDS];
+	struct pollfd p[4 + OUTDEV_FDS];
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
+	if (fd_voldn >= 0) p[n++] = (struct pollfd){ .fd = fd_voldn, .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
 	n += outdev_fds(p + n);
 	/* POWER held in Hold mode: woken for the pill's next segment and the
@@ -1533,6 +1538,7 @@ void plat_input_poll(in_state *st)
 		if (e.type == SDL_QUIT) st->quit_requested = true;
 	poll_fd(fd_pad, st);
 	poll_fd(fd_keys, st);
+	poll_fd(fd_voldn, st);
 	poll_fd(fd_power, st);
 	outdev_poll(st);
 	plat_power_poll(st);

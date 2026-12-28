@@ -56,7 +56,7 @@ static const dev_code BRICKPRO_KEYS[] = {
 	{ EVC_KEY_HOMEPAGE, IN_HOME },
 };
 
-#define BRICK_INPUT { DEV_KEYS(BRICK_KEYS), { DEV_NO_STICK, DEV_NO_STICK } }
+#define BRICK_INPUT { DEV_KEYS(BRICK_KEYS), { DEV_NO_STICK, DEV_NO_STICK }, DEV_NO_TRIGGERS }
 
 /* brick-pad as SDL knows it (devinput.h's dev_sdl_pad): BUS_HOST with no
  * vendor or product, so SDL makes the GUID of the name, "Brick Gamep" (its
@@ -67,10 +67,10 @@ static const dev_code BRICKPRO_KEYS[] = {
 #define BRICK_SDL_PAD { "19001eec427269636b2047616d657000", "Brick Gamepad", "ec1e", 13, 0 }
 #define SMARTPRO_INPUT { DEV_KEYS(SMARTPRO_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    0 }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } }, DEV_NO_TRIGGERS }
 #define BRICKPRO_INPUT { DEV_KEYS(BRICKPRO_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    0 }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } }, DEV_NO_TRIGGERS }
 /* What Home reads on the Brick's image (tools/zyhome.c, mk/cross.mk's
  * <ID>_IMAGE_INPUT): every code its pads send, the Brick Pro's HOME too */
 #define BRICK_IMAGE_INPUT BRICKPRO_INPUT

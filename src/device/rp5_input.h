@@ -13,13 +13,11 @@
  * - HOME sends BTN_MODE and is MENU here, the handheld having no key of that
  *   name. BACK sends BTN_BACK (0x116), which no button here is yet;
  * - L2 and R2 send no key: they are ABS_HAT2X and ABS_HAT2Y, 0 to 1552, and
- *   rested at 14 and 16. This table has keys and sticks alone, so they reach
- *   nothing until dev_input can say an axis is a button;
+ *   rested at 14 and 16, so each is its button by its axis (dev_trigger);
  * - both sticks go -1408 to 1408, + right and down. They rested up to 82 off
  *   their middle, so twice that is dead;
  * - VOL+ is gpio-keys', VOL- pm8941_resin's and POWER pm8941_pwrkey's.
- *
- * No profile reads it yet: the handheld is not in config/handhelds. */
+ */
 #include "devinput.h"
 #include "evcode.h"
 
@@ -38,6 +36,10 @@ static const dev_code RP5_KEYS[] = {
 
 #define RP5_INPUT { DEV_KEYS(RP5_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    164 }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 164 } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 164 } }, { \
+	{ true, EVC_ABS_HAT2X, IN_L2 }, \
+	{ true, EVC_ABS_HAT2Y, IN_R2 } } }
+/* What Home reads on its image (tools/zyhome.c): its own pad's */
+#define RP5_IMAGE_INPUT RP5_INPUT
 
 #endif

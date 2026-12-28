@@ -25,7 +25,7 @@ static const dev_code PIXEL2_KEYS[] = {
 	{ EVC_KEY_POWER,          IN_POWER },
 };
 
-#define PIXEL2_INPUT { DEV_KEYS(PIXEL2_KEYS), { DEV_NO_STICK, DEV_NO_STICK } }
+#define PIXEL2_INPUT { DEV_KEYS(PIXEL2_KEYS), { DEV_NO_STICK, DEV_NO_STICK }, DEV_NO_TRIGGERS }
 /* What Home reads on its image (tools/zyhome.c): its own pad's */
 #define PIXEL2_IMAGE_INPUT PIXEL2_INPUT
 

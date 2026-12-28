@@ -1,0 +1,3 @@
+# plastron's lastoff (package/zyperos/zyperos-lastoff) on the Retroid Pocket 5:
+# its charger's online file, by the name the first card's report read
+ONLINE=/sys/class/power_supply/pm8150b-charger/online

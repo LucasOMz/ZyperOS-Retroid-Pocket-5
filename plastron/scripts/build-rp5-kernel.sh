@@ -7,8 +7,9 @@
 # embedded: the drivers that ask for it are built in and probe before the
 # card's root is mounted.
 #
-# Output in /work/rp5-kernel: Image, the device trees, linux.config and
-# modules/. The same script checks a config alone:
+# Output in /work/rp5-kernel: Image, the device trees, linux.config,
+# modules/ and images/inputs.sum, the sum of what it was built from, which an
+# image build compares (kernel-inputs.sh). The same script checks a config alone:
 #
 #   sh build-rp5-kernel.sh                    the kernel
 #   sh build-rp5-kernel.sh --verify-config F  is every fragment line in F
@@ -68,6 +69,11 @@ export KBUILD_BUILD_TIMESTAMP="Sun Nov 29 00:00:00 UTC 2026"
 mkdir -p "$DIR/dl"
 plastron_lock "$DIR"
 . "$HERE/fetch.sh"
+# Taken before the first file is read, written beside the finished kernel
+PLASTRON_BOARDS=$(CDPATH= cd -- "$HERE/../buildroot/board" && pwd)
+. "$HERE/flavor.sh"
+. "$HERE/kernel-inputs.sh"
+INPUTS=$(kernel_inputs_sum "$(flavor_of_device rp5)")
 
 # $1 the name in dl/, $2 its URL, $3 its sha256
 fetch() {
@@ -76,8 +82,8 @@ fetch() {
 }
 
 rm -rf "$SRC" "$OUT" "$DIR/modules"
-rm -f "$DIR/Image" "$DIR"/*.dtb "$DIR/linux.config"
-mkdir -p "$SRC" "$OUT"
+rm -f "$DIR/Image" "$DIR"/*.dtb "$DIR/linux.config" "$DIR/images/inputs.sum"
+mkdir -p "$SRC" "$OUT" "$DIR/images"
 if [ -n "${LINUX_TREE:-}" ]; then
 	[ "$(make -s -C "$LINUX_TREE" kernelversion)" = 7.2.0 ] || die "LINUX_TREE is not Linux 7.2"
 	tar -C "$LINUX_TREE" --exclude=./.git -cf - . | tar -C "$SRC" -xf -
@@ -135,4 +141,5 @@ rm -f "$DIR"/modules/lib/modules/*/build
 cp "$OUT/arch/arm64/boot/Image" "$DIR/"
 for d in $DTBS; do cp "$OUT/$D/${d#qcom/}" "$DIR/"; done
 cp "$OUT/.config" "$DIR/linux.config"
+echo "$INPUTS" > "$DIR/images/inputs.sum"
 ls -l "$DIR"

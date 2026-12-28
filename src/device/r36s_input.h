@@ -37,7 +37,7 @@ static const dev_code R36S_KEYS[] = {
 #define R36S_STICK_DEAD 384
 #define R36S_INPUT { DEV_KEYS(R36S_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    R36S_STICK_DEAD }, \
-	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, R36S_STICK_DEAD } } }
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, R36S_STICK_DEAD } }, DEV_NO_TRIGGERS }
 /* What Home reads on its image (tools/zyhome.c): the pad of the R36S and
  * of the handhelds its image carries, which is the R36S's */
 #define R36S_IMAGE_INPUT R36S_INPUT

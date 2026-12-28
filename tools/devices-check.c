@@ -331,6 +331,32 @@ static void smartpros(void)
 	ck(p->batt_empty_mv == 3400, "smartpros: the Smart Pro's 3.40 V, the same chip and cell, until measured");
 }
 
+/* The Retroid Pocket 5: a port that has begun, its facts the first card's
+ * report from a unit (plastron's board/rp5/README.md), and off what has no
+ * system part yet */
+static void rp5(void)
+{
+	const device_profile *p = &device_profile_rp5;
+	const dev_button *menu = dev_button_of(p, IN_MENU);
+
+	ck(!strcmp(p->id, "rp5") && !strcmp(p->userdata, "rp5") && !strcmp(p->boot_label, "RP5BOOT") &&
+	   strlen(p->boot_label) <= 11, "rp5: its id, folder and boot label (a FAT label, 11 at most)");
+	ck(p->screen.panel_w == 1080 && p->screen.panel_h == 1920 && p->screen.turn == 270 &&
+	   p->screen.aspect_w == 16 && p->screen.aspect_h == 9 &&
+	   near(p->screen.active_w_mm, 121.8f) && near(p->screen.active_h_mm, 68.5f),
+	   "rp5: a 1080x1920 panel turned 270, 16:9, 121.8 x 68.5 mm (5.5 in)");
+	ck(p->chords.bright == DEV_BRIGHT_MENU_VOL && p->chords.menu_on_release && p->chords.home_chord &&
+	   p->chords.stick_dpad && !p->chords.lr2_taps && !p->chords.battery_chord,
+	   "rp5: brightness on HOME+VOL, MENU on release, Home on HOME+START, L2 and R2 plain buttons");
+	ck(p->input.trigger[0].present && p->input.trigger[1].present && p->input.trigger[0].b == IN_L2 &&
+	   p->input.trigger[1].b == IN_R2, "rp5: L2 and R2 read from their axes");
+	ck(p->gpu_shaders && p->gpu_frames, "rp5: the GPU path, on Mesa's Freedreno");
+	ck(!p->model && p->wifi == DEV_WIFI_NONE && !p->bluetooth && !p->rumble && !p->side_lights && !p->rgb_lights &&
+	   !p->player2 && !p->link_wifi && !p->link_cable,
+	   "rp5: no drawing, Wi-Fi, Bluetooth, motor or lights until the system has them");
+	ck(menu && dev_button_of(p, IN_L3) && dev_button_of(p, IN_R3), "rp5: a MENU button, and the sticks' clicks");
+}
+
 /* The R36S: a start for volunteers (docs/devices/r36s.md), its facts from
  * ROCKNIX's device tree and photos of a real one */
 static void r36s(void)
@@ -2082,7 +2108,7 @@ static void size_ceiling(void)
  * passes unlooked at. */
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
-	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
+	{ "smartpros", smartpros }, { "rp5", rp5 }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
 	{ "r46h", r46h }, { "r36hpromax", r36hpromax }, { "r36ultrax", r36ultrax },
 };
 

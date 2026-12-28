@@ -1,9 +1,10 @@
 # The Retroid Pocket 5 (Snapdragon 865, SM8250): a port that has begun
 
 **The first card ran on a unit on 2026-12-28**: the kernel starts, the picture
-shows and every control answers (below). There is no ZyperOS for it yet: the
-handheld is not in `config/handhelds`, has no profile, no image and no
-Buildroot config.
+shows and every control answers (below). The launcher has its profile and its
+device layer, Diatom its port, and there is a system for it (`rp5.flavor`),
+none of which ran on a unit yet. `make check-port-complete` fails on it, as it
+has no drawing, page or installer row.
 
 ```
   linux-rp5.config       ROCKNIX's SM8250 kernel config, as published
@@ -11,6 +12,9 @@ Buildroot config.
   patches/linux/         ROCKNIX's patches (patches/linux/README)
   dts/                   ROCKNIX's device trees: one a panel, and what they include
   probe/                 the first card: picture, buttons, report
+  rp5.flavor, rp5.config the system: configs/rp5_defconfig and what it changes
+  rootfs-overlay/        its own root files; S98portreport goes before a release
+  loader/, genimage.cfg  the card: boot, root, then the games partition
 ```
 
 The patches, the config and the trees are from ROCKNIX/distribution at
@@ -106,12 +110,13 @@ fewer. Neither has been tried.
 
 ## What is left, in order
 
-1. The system: a defconfig, Mesa with Freedreno and Turnip in
-   `package/mesa3d-px2` (it builds Panfrost alone today), the slots above.
-2. `src/device/rp5*`: the profile, L2 and R2 as axes (`rp5_input.h`), the platform layer.
+1. The system and `src/device/rp5*` on a unit: written, not run there. The
+   slots above, a boot animation for 1080x1920 (`scripts/make-splash-frames.py`)
+   and the watchdog (`package/hwdog`) are not.
+2. The kernel's modules in the image: it carries none today.
 3. Sound: the ADSP's Q6 sound card and its routes (ROCKNIX has ALSA UCM files
    for it; ZyperOS sets its mixer itself).
 4. The battery, the charger, the fan and sleep. No value of these is written
    before it was read on a unit.
-5. Diatom, Wi-Fi and Bluetooth (QCA6390), then the drawing, the page and the
+5. Wi-Fi and Bluetooth (QCA6390), then the drawing, the page and the
    installer (`docs/porting.md`).
