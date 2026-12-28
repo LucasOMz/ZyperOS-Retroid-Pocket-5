@@ -23,11 +23,21 @@
 // Plus (2026-12-18). The same bytes from the same pass over the image: a
 // file the card has twice is written twice as it streams. launch.sh still
 // decides; a set it would not copy (no .pin in ZyperOS/) isn't made here.
+//
+// And, last of all, the word that this card is new (STARTER_DUE). The free
+// games a new card comes with wait in the image's second system slot, and
+// the handheld copies them with ZyperOS, on a card that has none. This card
+// has ZyperOS, so it is asked for them. An older image leaves it alone.
 
 use crate::squashfs::{Node, Open, Tree};
 
 /// Where the folder is in the image's system
 pub const FOLDER: [&str; 4] = ["usr", "share", "zyperos", "card"];
+
+/// What asks the handheld's first start for the free games (zyperos.init,
+/// which takes the file away once they are on the card): its folder at the
+/// card's top, its name, and what it says
+const STARTER_DUE: (&str, &str, &[u8]) = (".plastron", "starter-due", b"installer\n");
 
 /// The folder's files and folders, as they go on the card
 pub struct Seed {
@@ -37,6 +47,8 @@ pub struct Seed {
     /// Each of the tree's nodes' places in `nodes`: none for one left out,
     /// two for a file with a copy in Bios/ (bios_copies)
     place: Vec<Vec<usize>>,
+    /// STARTER_DUE's place in `nodes`
+    due: usize,
     /// The files' bytes, all of them
     pub bytes: u64,
 }
@@ -74,7 +86,14 @@ fn of(tree: Tree) -> Seed {
         }
         nodes.push(copy);
     }
-    Seed { tree, nodes, place, bytes }
+    // (the tree's own names at the top that start with a dot are left out
+    // above, so this folder is there once)
+    let (dir, name, says) = STARTER_DUE;
+    nodes.push(Node::Dir(vec![dir.into()]));
+    let due = nodes.len();
+    nodes.push(Node::File(vec![dir.into(), name.into()], says.len() as u64));
+    bytes += says.len() as u64;
+    Seed { tree, nodes, place, due, bytes }
 }
 
 fn path_of(node: &Node) -> &[String] {
@@ -146,7 +165,8 @@ fn bios_copies(tree: &[Node]) -> Vec<(Node, Option<usize>)> {
 
 impl Seed {
     /// Every file's bytes as `sink(its index in nodes, offset in it, bytes)`,
-    /// in the image's order: one pass over the image (squashfs.rs's stream)
+    /// in the image's order: one pass over the image (squashfs.rs's stream).
+    /// STARTER_DUE after them all
     pub fn stream(
         &self,
         open: Open,
@@ -159,7 +179,8 @@ impl Seed {
             &mut |node, at, piece| self.place[node].iter().try_for_each(|&n| sink(n, at, piece)),
             progress,
             cancelled,
-        )
+        )?;
+        sink(self.due, 0, STARTER_DUE.2)
     }
 
     /// Each file's index in `nodes`, by its path
@@ -203,9 +224,11 @@ mod tests {
         assert!(!names.iter().any(|n| n.starts_with(".userdata")), "{names:?}");
         let index = seed.index();
         let mut got: HashMap<usize, Vec<u8>> = HashMap::new();
+        let mut last = None;
         seed.stream(
             &open,
             &mut |n, at, piece| {
+                last = Some(n);
                 let v = got.entry(n).or_default();
                 v.resize(v.len().max((at as usize) + piece.len()), 0);
                 v[at as usize..at as usize + piece.len()].copy_from_slice(piece);
@@ -215,6 +238,10 @@ mod tests {
             &|| false,
         )
         .unwrap();
+        // The free games asked for, the last thing written
+        let due = index[&vec![".plastron".to_string(), "starter-due".to_string()]];
+        assert_eq!((last, got[&due].as_slice()), (Some(due), b"installer\n".as_slice()));
+        assert_eq!(names.iter().filter(|n| *n == ".plastron/").count(), 1);
         let launch = &got[&index[&vec!["ZyperOS".to_string(), "launch.sh".to_string()]]];
         assert_eq!(launch, b"#!/bin/sh\necho launch\n");
         let big = &got[&index[&vec!["ZyperOS".to_string(), "zyperos.elf".to_string()]]];

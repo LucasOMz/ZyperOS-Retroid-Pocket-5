@@ -1080,6 +1080,7 @@ pub(crate) mod tests {
         let first = at(&same).unwrap();
         assert!((first + crate::exfat::CLUSTER as usize..after.len()).step_by(crate::exfat::CLUSTER as usize).any(|o| after[o..].starts_with(&same)), "both copies");
         assert!(at(b"state").is_none(), ".userdata stays off");
+        assert!(at(b"installer\n").is_some(), "the free games asked for");
         assert!(matches!(seen.last(), Some(Progress::Formatting { done, total }) if done == total));
     }
 
