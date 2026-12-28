@@ -1431,10 +1431,10 @@ started from.
 ### Free games
 
 From 1.1.3, a new card comes with a few free games, each on its console's shelf, so there is something to play at the first start.
+The home of a new card starts on the SNES once, right after the tutorial, where ZyperOS's own game, Fetch, is; after that it starts where you left it.
 Each was made by its author and is shared under an open license; a game's Details says who made it, and A on its **License** row shows the license and where the source is. The whole texts are on the card, in `Licenses/Free Games/`.
 
 While they are the only games on the card, the home's last card is **Add your games**: A shows the two ways to add your own, from a computer or a phone.
-The home starts on it once, right after the tutorial.
 The same page comes once after the first free game you play.
 The card goes when your first game arrives.
 

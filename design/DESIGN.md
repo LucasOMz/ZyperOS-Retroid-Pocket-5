@@ -17442,12 +17442,22 @@ start left on the card (src/starter.h), and a file of another size under the
 same name is the player's own. A System Update adds none, and one deleted
 does not come back.
 
+**The first home** of a new card starts on the SNES, right after the tutorial,
+because ZyperOS's own game, Fetch, is there *(mine, 2026-12-28; it started on
+Add your games before)*. Only once: a later start is where the player left
+(`.last`). New is a card with no place kept, on a handheld whose tutorial is
+still to come (11.10), so a card in use is never one, nor one that System
+Update changed. The place is kept as the tutorial ends, so a power cut right
+after it, as POWER in it, leaves the next start on the SNES too.
+With no SNES on the home, or the SNES turned off in Home Systems (11.48), it
+starts on its first system. A `startup_system` that somebody set wins, not the
+`NES` every card is seeded with. `restore_place` (src/place.c) is the one rule
+for every start.
+
 **Add your games** is the home's last card, after MP4 and Album, in all three layouts.
 It is there while the free games are the only ones: it goes with the first
 game of the player's own, and is back when the last of those is deleted.
-The home starts on it once, right after the tutorial *(mine, after trying the
-new card on an R36S, 2026-12-23)*; Right from there goes round to the first
-console, and a later start is where the player left.
+Right from there goes round to the first console.
 
 - Its picture is the art's own `ADD` (design/systems/original/pixel): a blank
   cartridge with an **accent** plus. It hops and lands, the plus swells, and
@@ -17491,7 +17501,7 @@ once none is left.
 **Motion and sound.** As the parts it is made of: **accept** on A, **back**
 on B, **deny** on X and on a way that cannot start.
 
-**Checks.** `check-starter-home`: the home after the tutorial, played with keys.
+**Checks.** `check-starter-home`: the first home and the page, played with keys.
 `check-starter`: the list, the first start's copy, a deleted game
 and a renamed one. `check-confirm`: the two questions. `check-systemart`: the
 picture. `check-i18n-shots`: `starter-home`, `starter-home-gallery`,

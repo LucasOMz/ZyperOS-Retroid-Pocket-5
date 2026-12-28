@@ -415,20 +415,57 @@ class Checks:
             check(w.mp4(LIBRARY), 'MP4 opens after it')
             check(w.step('select', dw.SHEET) and w.step('b', LIBRARY), '...and stays: B on the sheet is MP4')
 
+    def port(self, w):
+        """The port File Transfer's page says, 80 when it says none"""
+        m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
+        return int(m.group(1) or m.group(2)) if m else 80
+
+    def wrongpins(self, port):
+        """Ten wrong PINs that count: after five the server takes none for
+        half a minute. How many it took"""
+        wrong, end = 0, time.monotonic() + 60
+        while wrong < 10 and time.monotonic() < end:
+            c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
+            try:
+                c.request('POST', '/api/auth', b'none')
+                status = c.getresponse().status
+            except OSError:
+                break
+            finally:
+                c.close()
+            wrong += status == 401
+            if status == 429:
+                time.sleep(1)
+        return wrong
+
+    def freecard(self, name):
+        """A card with one free game alone, so its home ends in Add your games"""
+        card = self.card(name)
+        for f in sorted((card / 'Roms').rglob('*')):
+            folder = f.relative_to(card / 'Roms')
+            if f.is_file() and not any(p.startswith('.') for p in folder.parts):
+                f.unlink()
+        (card / 'Roms/NES/Free.nes').write_bytes(bytes(4096))
+        (card / 'shared/starter.txt').write_text(
+            f'game|NES|Free.nes|4096|{"0" * 64}|Somebody|MIT|https://example.com\n')
+        return card
+
     def sendover(self):
         """Send over each page that is a loop of its own, or that keeps a menu
         under it: the shelf is wanted, so every page under the sheet closes"""
         print('Send, over the pages:')
         net = {'ZYPEROS_DESK_SHARE': '127.0.0.1', 'ZYPEROS_HTTP_PORTS': '18931,18932'}
 
-        def over(name, where, way, card=None, home='systems'):
-            with Run(self, 'send-' + name, net, card) as r:
+        def over(name, where, way, card=None, home='systems', env=None, first=None):
+            with Run(self, 'send-' + name, {**net, **(env or {})}, card) as r:
                 w = r.w
                 if not check(w.up('systems') and way(r, w), f'{where} is up'):
                     print(f'       {w.state()}')
                     return
                 if not check(w.step('select', dw.SHEET) and find(w, 'Share Games') and w.step('a', 'Share Games', 'Send'),
                              f'{where}: Share Games, on its sheet'):
+                    return
+                if first and not first(r):
                     return
                 w.afresh()
                 w.press('a')
@@ -514,15 +551,28 @@ class Checks:
                 return True
             return way
         for name, where, menu in (('add', "Add Your Games' page", False), ('addmenu', "MENU over Add Your Games' page", True)):
-            card = self.card('send-' + name)
-            for f in sorted((card / 'Roms').rglob('*')):
-                folder = f.relative_to(card / 'Roms')
-                if f.is_file() and not any(p.startswith('.') for p in folder.parts):
-                    f.unlink()
-            (card / 'Roms/NES/Free.nes').write_bytes(bytes(4096))
-            (card / 'shared/starter.txt').write_text(
-                f'game|NES|Free.nes|4096|{"0" * 64}|Somebody|MIT|https://example.com\n')
+            card = self.freecard('send-' + name)
             over(name, where, add(menu), card)
+
+        def addxfer(r, w):
+            if not dw.cable_told(w) or not on(w, 'ADD') or not w.step('a', 'add'):
+                return False
+            w.press('a')
+            up = dw.until(lambda: w.at(None, 'the way in'))
+            at['port'] = self.port(w)
+            return up
+
+        def ended(r):
+            # Send is refused while File Transfer runs. Under Share Games it
+            # is behind the shelf, where a run of wrong PINs ends it
+            self.wrongpins(at['port'])
+            return check(r.said('xfer: closed behind the shelf'), 'File Transfer ends under Share Games')
+        at = {}
+        x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
+        root = self.tmp / 'sendcable'
+        x.cable(root, True, 'configured', True, True)
+        over('addxfer', "File Transfer over Add Your Games' page", addxfer, self.freecard('send-addxfer'),
+             env={'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}, first=ended)
 
     def nomusic(self):
         print('a card with no music:')
@@ -637,8 +687,7 @@ class Checks:
             if not check(ok and r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
-            m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
-            port = int(m.group(1) or m.group(2)) if m else 80
+            port = self.port(w)
 
             def answers(what, up):
                 c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
@@ -667,6 +716,46 @@ class Checks:
                       'the page is there again')
             check('xfer: closed' not in w.text(), 'and it was not closed')
 
+    def addtransfer(self):
+        """File Transfer from Add your games' page, hidden with MENU: what is
+        opened there next stays open"""
+        print("File Transfer from Add your games' page:")
+        x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
+        root = self.tmp / 'addcable'
+        x.cable(root, True, 'configured', True, True)
+        with Run(self, 'addtransfer', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0},
+                 self.freecard('addtransfer')) as r:
+            w = r.w
+            if not check(w.up('systems') and dw.cable_told(w), 'a computer is on the cable'):
+                return
+            for _ in range(10):
+                if w.at('systems', 'ADD'):
+                    break
+                w.press('left')
+                w.state()
+                w.state()
+            if not check(w.step('a', 'add'), 'its page is up'):
+                return
+
+            def stays(key, there):
+                """`key` opens it, and it is there still after some more passes"""
+                w.press(key)
+                up = dw.until(there, 5)
+                for _ in range(20):
+                    w.state()
+                return bool(up and there())
+
+            def transfer():
+                return w.state().get('screen') != 'add' and w.at(None, 'the way in')
+            check(stays('a', transfer), 'A opens File Transfer')
+            check(w.step('menu', 'add'), 'MENU hides it: the page')
+            check(stays('menu', lambda: w.at('Games')), f"MENU there opens the home's menu ({w.state().get('screen')})")
+            if w.at('Games'):
+                w.step('b', 'add')
+            w.press('a')
+            check(dw.until(transfer) and w.step('menu', 'add'), 'A and MENU: opened and hidden once more')
+            check(stays('a', transfer), f"A opens it again, and it stays ({w.state().get('screen')})")
+
     def tiletransfer(self):
         """File Transfer from the USB Cable tile, over a page: it is the page in sight,
         so a run of wrong PINs does not end it, which ends one behind the
@@ -689,22 +778,8 @@ class Checks:
             if not check(r.said("xfer: the page's first frame"), 'its page is up'):
                 return
             dw.until(lambda: w.at(None, 'the way in'))
-            m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(w.drawn()))
-            port = int(m.group(1) or m.group(2)) if m else 80
-            # Ten that count: after five the server takes none for half a minute
-            wrong, end = 0, time.monotonic() + 60
-            while wrong < 10 and time.monotonic() < end:
-                c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
-                try:
-                    c.request('POST', '/api/auth', b'none')
-                    status = c.getresponse().status
-                except OSError:
-                    break
-                finally:
-                    c.close()
-                wrong += status == 401
-                if status == 429:
-                    time.sleep(1)
+            port = self.port(w)
+            wrong = self.wrongpins(port)
             time.sleep(1)
             check(wrong == 10 and 'closed behind the shelf' not in w.text() and not w.at(page),
                   f'{wrong} wrong PINs: its page is still there')
@@ -949,7 +1024,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, favorite, transfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, favorite, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -957,7 +1032,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
+    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))
