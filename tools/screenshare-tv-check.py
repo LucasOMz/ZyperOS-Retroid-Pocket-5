@@ -129,7 +129,7 @@ def depth(line):
 
 def by_line(before, after):
     """`before` a use on its line asks the answer, and `after` it is on its side"""
-    for m in re.finditer(r"(!?)(screenshare_tv_here\(\)|tv_now\(\) != TV_OFF)", before):
+    for m in re.finditer(r"(!?)(screenshare_tv_here\(\)|tv_now\(\) != TV_OFF|tv_now\(\) == TV_ASKING \|\| tv_now\(\) == TV_ON)", before):
         rest = before[m.end():]
         if m.group(1):
             # `!here || use`, `!here ? other : use`
@@ -347,6 +347,7 @@ PLANTS = [
     ("src/shareview_screen.c", "return screenshare_tv_here() ? where_page(a, &o) : screenshare_screen(a, &o)", "return screenshare_tv_here() ? screenshare_screen(a, &o) : where_page(a, &o)", "and so in a choice of two"),
     ("src/shareview_screen.c", "	if (tv_now() != TV_OFF) return tv_page(a, &o);", "	if (sharetv_state() != TV_OFF) return tv_page(a, &o);", "a TV's page past the answer"),
     ("src/shareview_screen.c", "	const tv_state tv = tv_now();\n\n	/* The TV that shows it", "	const tv_state tv = sharetv_state();\n\n	/* The TV that shows it", "the row's value past the answer"),
+    ("src/shareview_screen.c", "	return tv_now() == TV_ASKING || tv_now() == TV_ON ? sharetv_name() : NULL;", "	return sharetv_state() == TV_ON ? sharetv_name() : NULL;", "the TV's name for Quick Settings past the answer"),
     ("src/shareview_screen.c", "tv_now(void) { return screenshare_tv_here() ? sharetv_state() : TV_OFF; }", "tv_now(void) { return sharetv_state(); }", "a state with no answer behind it"),
     ("src/shareview_screen.c", "has = sharesign_tv_in(P_ROOT);", "has = true;", "the answer always yes"),
     ("src/shareview_screen.c", None, "\nstatic void planted(void) { tvfind_start(\"wlan0\", 0); }\n", "a search begun elsewhere"),
