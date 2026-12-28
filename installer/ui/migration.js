@@ -1603,7 +1603,9 @@
 	const slOf = () => M.picked ? M : EZ;
 	const slNeed = () => M.picked ? need() : basicBytes();
 	const slFree = () => M.picked ? free() : roomLeft(selected());
-	const slBusy = () => (M.picked || state.games.paths.length > 0) && !state.games.scan || state.games.scanning || state.games.mediaLooking || avLooking() || mediaShares.wait > 0 || !!(shares && shares.of === M.plan && shares.wait);
+	const slIndexing = () => (M.picked || state.games.paths.length > 0) && !state.games.scan || state.games.scanning || state.games.mediaLooking || avLooking();
+	// (the files are listed by then, and a sample of the pictures measured for how small they get)
+	const slBusy = () => slIndexing() || mediaShares.wait > 0 || !!(shares && shares.of === M.plan && shares.wait);
 	const slReady = () => { if (slBusy()) return false; const [a, b] = zMeasDone(); return a >= b; };
 	const slWait = () => { if (slBusy()) return "Calculating space…"; const [a, b] = zMeasDone(); return "Calculating space…" + (b > 1 ? ` ${a} of ${b}` : ""); };
 	// everything the slider can do, in the order it does it: each step's most saved first
@@ -2148,7 +2150,7 @@
 			nx.disabled = !M.plan || gone() || fromGone() || (free() != null && need() > free()) || slBusy() || M.slide && !slReady() || bgOn() && M.backup === "running";
 			// (that it doesn't fit is said beside the cards)
 			$("note").textContent = bgOn() && M.backup === "running" ? "You can swap cards when the backup is done." : !M.plan || over() && !M.slide ? ""
-				: M.slide && !slReady() ? nextAfter("imp-sum") + " opens when the space is calculated" : slBusy() && !state.games.error ? nextAfter("imp-sum") + " opens when indexing is done" : "";
+				: M.slide && !slReady() || slBusy() && !slIndexing() ? nextAfter("imp-sum") + " opens when the space is calculated" : slBusy() && !state.games.error ? nextAfter("imp-sum") + " opens when indexing is done" : "";
 			$("note").classList.remove("warn");
 			if (!$("note").textContent && M.plan && state.games.error && !state.games.scan) { $("note").textContent = sentence(state.games.error); $("note").classList.add("warn"); }
 		} else if (state.step === "imp-swap") {

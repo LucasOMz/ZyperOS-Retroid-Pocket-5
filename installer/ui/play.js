@@ -820,10 +820,10 @@
 	// Again: a 3, and the ones that wreck the page. Again: off. Each one found gets its banner. (Never clicked: only on the long waits, as it always was)
 	const bugArt = once(() => [BUG.map((r) => r.replace(/k/g, "c")), BUG.map((r) => r.replace(/[^.]/g, "w"))].map((r) => Object.assign(art(r), { big: true }))), bug1 = (g, hit, t, x, y) => flip1(g, bugArt()[hit ? 1 : 0], x, y, 17, 1, .08 * sin(t * 8));
 	const LKEY = "zyper-level", BAN = [null, ["Secret found", "Zyper Mode Activated", "Zyper visits while you wait"], ["Another secret found", "Zyper Mode 2", "Now with tricks, games and shows"], ["Super secret found", "Ultimate|Zyper Mode", "Every secret is yours. Anything goes"]], LTAG = ["Zyper Mode Off", "Zyper Mode On", "Zyper 2: Visits and tricks", "Zyper 3: Anything goes"], tagOn = (n) => { tag1.textContent = n === 1 && found1() > 1 ? "Zyper 1: Visits" : LTAG[n]; tag1.dataset.lv = n; const r = logo1.getBoundingClientRect(); tag1.style.left = Math.max(8, r.left - 6) + "px"; tag1.style.top = r.bottom + 10 + "px"; tag1.classList.add("on"); clearTimeout(tagT); tagT = setTimeout(() => tag1.classList.remove("on"), 2200); }, CHECK = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 7.3 6.2 9.5 10.2 5"/></svg>';
-	let lvl = null, tagT = 0, banner = null, was1 = null, seen1 = -1, logo1 = document.querySelector(".lockup");
-	// which level is playing: Off is off everywhere. The completed screen: everything, for everyone. Else the one chosen; never chosen: the visits on the long waits (compressing, copying, installing, backing up), and nothing on the other pages
-	const doneNow = () => !!END;
-	const eff = () => lvl === 0 ? 0 : END ? 3 : lvl !== null ? lvl : zVisits.may() ? 1 : 0;
+	let lvl = null, tagT = 0, banner = null, here1 = null, /* the level changed while the finished page came in or went: taken up once it has */ late1 = false, seen1 = -1, logo1 = document.querySelector(".lockup");
+	// which level is playing: Off is off everywhere. The completed screen: everything, for everyone, until a level is chosen on it. Else the one chosen; never chosen: the visits on the long waits (compressing, copying, installing, backing up), and nothing on the other pages
+	const doneNow = () => !!END && here1 !== END;
+	const eff = () => lvl === 0 ? 0 : doneNow() ? 3 : lvl !== null ? lvl : zVisits.may() ? 1 : 0;
 	let bigs = []; const nextBig = () => { if (!bigs.length) bigs = [...(eff() === 3 ? CRAZY : []), ...TAME, ...ALIVE].map((s) => s[0]).sort(() => Math.random() - .5); const at = bigs.indexOf("dance"); if (at >= 0) { bigs.splice(at, 1); if (dancers().length > 2) bigs.splice(bigs.length - Math.floor(rnd(0, 3)), 0, "dance"); } return bigs.pop(); };
 	const tag1 = el("div", { class: "fun-lv", role: "status" }), num1 = el("b", { class: "fun-num", "aria-hidden": "true" });
 	// the fire crown of level 3: on the logo's own pixels (2 units each, from 1), every column of flame standing on the top of his head as it is in that column, over his ear and down to his cheeks. In his face, so it goes where the head goes
@@ -838,8 +838,8 @@
 	// The secrets take finding: one click more each time round before there is anything new, and nothing says there is. 1, off; 1, 2, off; 1, 2, off, 1, 2, off, 1, 2, 3, off; and from then on 1, 2, 3, off.
 	// Where he's got to is kept between launches
 	const SKEY = "zyper-steps", SEQ = [1, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 3, 0], stepAt = () => +(localStorage.getItem(SKEY) ?? -1), nextLevel = () => { let k = stepAt(); if (lvl === 0 && k >= 0 && SEQ[k]) return SEQ[k]; k++; if (k >= SEQ.length) k = SEQ.length - 4; localStorage.setItem(SKEY, k); return SEQ[k]; };
-	// a click on his face: the next of those. On the completed screen everything plays, so there it is Off, and back on as it was
-	const cycle1 = () => { if (doneNow()) return lvl === 0 ? setLevel(was1 || SEQ[stepAt()] || null, false) : setLevel(0); setLevel(nextLevel()); };
+	// a click on his face: the next of those, on every page. On the completed screen everything plays until one is chosen there
+	const cycle1 = () => { here1 = END; setLevel(nextLevel()); };
 	// he runs across with it unrolling behind him, the words land, the badge flies up to the logo it belongs to, and he takes the rest away. Nothing under it is blocked
 	// the banner's words, as a game's title screen has them: the same letters as the game scenes' (FONT). `u`: a pixel's size
 	const plain1 = (rows, w, u, c) => { const v = el("canvas"), d = Math.max(1, Math.round(devicePixelRatio)), h = rows.length; v.width = w * u * d; v.height = h * u * d; v.style.width = w * u + "px"; v.style.height = h * u + "px"; const g = v.getContext("2d"); g.scale(d, d); g.fillStyle = c; rows.forEach((r, y) => [...r].forEach((k, x) => { if (k === "1") g.fillRect(x * u, y * u, u, u); })); return v; }, rows1 = (s) => { const l = [...s.toUpperCase()].map((ch) => FONT[ch] || "0".repeat(35)); return Array.from({ length: 7 }, (_, y) => l.map((f) => f.slice(y * 5, y * 5 + 5) + "0").join("")); }, small2 = (s, c) => plain1(rows1(s), s.length * 6, 2, c);
@@ -864,9 +864,9 @@
 			if (burst && !stage1) stage1 = 3; if (stage1 === 0 && u > .05) { stage1 = 1; wind(.7, 300, 1300, .2); } if (stage1 === 1 && u > IN) { stage1 = 2; thud(.35); tune([[[0, 67, .09], [.09, 71, .09], [.18, 74, .09], [.27, 79, .34]], [[0, 69, .08], [.08, 73, .08], [.16, 76, .08], [.24, 81, .08], [.32, 85, .36]], [[0, 57, .1], [.1, 63, .1], [.2, 69, .1], [.3, 75, .1], [.4, 81, .1], [.5, 87, .45]]][n - 1]); bark(["hello", "excited", "fierce"][n - 1], n === 3 ? "hall" : ""); for (let i = 0; i < 34 + n * 12; i++) { const s = el("s"); s.style.left = rnd(4, 96) + "%"; s.style.background = pick(["#bef23c", "#f6b40f", "#7cc4e4", "#ff8a6e", "#c08cf0"]); box.append(s); s.animate([{ transform: "translate(0, 0) rotate(0)", opacity: 1 }, { transform: `translate(${rnd(-90, 90)}px, ${pick([-1, 1]) * rnd(70, 170)}px) rotate(${rnd(-500, 500)}deg)`, opacity: 0 }], { duration: rnd(800, 1700), easing: "cubic-bezier(.1, .7, .4, 1)", fill: "forwards" }); } }
 			if (u > IN + HOLD + OUT) me.end(); }; rq = requestAnimationFrame(step); };
 	let banT = 0, pend = false; const setLevel = (n, go = true) => {
-		const was = lvl; if (n === 0) was1 = was; lvl = n; if (n === null) localStorage.removeItem(LKEY); else localStorage.setItem(LKEY, n);
+		const was = lvl; lvl = n; if (n === null) localStorage.removeItem(LKEY); else localStorage.setItem(LKEY, n);
 		clearInterval(banT); pend = false; if (banner) banner.end(true); zVisits.allow(n !== 0); if (zVisits.on) zVisits.leave(); if (!was && n === 1) zVisits.wake();
-		held = n === 3 && go && !quietM.matches ? 2 : 0; facePaint(); pend = n > 0 && go; if (mode !== "in" && mode !== "out") restart();
+		held = n === 3 && go && !quietM.matches ? 2 : 0; facePaint(); pend = n > 0 && go; late1 = mode === "in" || mode === "out"; if (!late1) restart();
 		if (n === 0) { tagOn(0); logo1.classList.remove("fun-wait"); return; } tag1.classList.remove("on"); if (!go) { if (END) tagOn(Math.max(1, shown1())); return; }
 		// (its banner once he and what he was at are off the page)
 		logo1.classList.toggle("fun-wait", !held); banT = setInterval(() => {
@@ -2670,6 +2670,7 @@
 	// a scene that fails is over: said in the log, everything put back, and on from there. It covers the whole page, so it cannot be left standing
 	function frame(now) { try { frame1(now); } catch (e) { console.error(e); restart(); } }
 	function frame1(now) {
+		if (late1 && mode !== "in" && mode !== "out") { late1 = false; restart(); }
 		if (logo1 && eff() !== seen1) facePaint();
 		raf = requestAnimationFrame(frame); if (out0) out0.gain.value = settings.sfx ? 1 : 0; uncrackle(); watch(now); document.documentElement.classList.toggle("zy-guest", !!Z); hint.classList.toggle("on", idle && !!Z || visiting() && !zVisits.stays); let dt = Math.min(.05, (now - last) / 1000); last = now; const q = dt * opt.pace;
 		for (let left = q; script && left > 0;) { if (!beat) { const n = script.next(); if (n.done) { script = null; break; } beat = n.value; bt = 0; } const [d, f] = beat, h = Math.min(left, d - bt); bt += h; left -= h; f(cl(bt / d), bt, h || .0001); if (bt >= d - 1e-6) beat = null; else break; }
@@ -2748,7 +2749,7 @@
 		script = over === "help" || over === "problem" ? after1(over === "help" ? detective : doctor) : base(); }
 	// he runs off, if he's there
 	function* off1() { if (!Z) return; const f = Z.x < innerWidth / 2 ? -1 : 1; face(f); set({ spin: 0 }); const y0 = Z.y; yield [.18, (p) => { Z.y = mix(y0, floor(), p); }]; yield* run1(f < 0 ? -80 : innerWidth + 80, floor(), 1300); Z = null; zc.style.display = "none"; }
-	function* base() { if (END) { if (!still.matches) yield* again1(); return; } if (J && !J.over && !still.matches) { yield* off1(); yield* work1(); return; } if (Z) yield* off1(); yield* idler(); }
+	function* base() { if (END) { for (const t of finSet.T) t.el.classList.add("ok"); if (!still.matches) yield* again1(); return; } if (J && !J.over && !still.matches) { yield* off1(); yield* work1(); return; } if (Z) yield* off1(); yield* idler(); }
 	// the finished page again, after a window over it, or the fun switched back on
 	function* again1() { yield* off1(); pieces = finSet.pieces; T = finSet.T; I = insides([fin]); measure(); for (const t of T) t.el.classList.add("ok"); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); for (;;) { yield* asked(); if (eff() === 3 && !bad1) { yield* leave(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); } else yield* rest(); yield* asked(); if (!bad1) { idle = true; yield* act(pick(Object.keys(ACT)), pick(T)); idle = false; } } }
 	function* after1(f) { while (visiting()) yield [.1, () => {}]; yield* f(); }
