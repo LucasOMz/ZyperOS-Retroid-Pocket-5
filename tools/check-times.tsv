@@ -396,6 +396,7 @@ check-playtime-frames	16.8
 check-pmcard	23.8
 check-pmcontrol	1.0
 check-pmdevice	4.8
+check-pmdrop	3.0
 check-pmfix	0.6
 check-pmhelper	9.1
 check-pminstall	2.2
@@ -426,6 +427,7 @@ check-portstate	29.9
 check-portstates	1.1
 check-portsudo	0.4
 check-portwhy	3.1
+check-portzip	3.0
 check-power-letgo	63.5
 check-power-walk	122.4
 check-powerhold	1.1

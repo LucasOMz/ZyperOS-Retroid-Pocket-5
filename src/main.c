@@ -242,6 +242,7 @@
 #include "startwrites.h"
 #include "pminstall.h"
 #include "portclosed.h"
+#include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -9413,6 +9414,7 @@ int main(int argc, char *argv[])
 		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
+		else if (!strcmp(argv[i], "--portzip") && i + 1 < argc) shot_portzip = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
 			shot_songpop = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
@@ -11673,6 +11675,9 @@ int main(int argc, char *argv[])
 		 * they have been still a moment, and the shelf after one ended:
 		 * read again behind it (lib_read_again) */
 		if (xs_shelf_due()) lib_read_again(&a, false);
+		/* A port's zip that installs by itself, and the shelf with it */
+		portzip_tick(&a);
+		if (portzip_shelf_due()) lib_read_again(&a, false);
 		/* A game's rename the File Transfer page asked for, its server
 		 * running behind the shelf */
 		if (g_xs.on) game_rename_asked(&a);

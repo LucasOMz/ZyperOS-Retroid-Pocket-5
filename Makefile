@@ -1429,6 +1429,15 @@ build-native/pminstall-check: tools/pminstall-check.c src/pminstall.c src/pminst
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/pminstall-check.c src/pminstall.c src/sysupdate.c $(I18N_SRC)
 
+# What the launcher says of a port's zip that installs by itself
+# (src/portzip.c)
+check-portzip: build-native/portzip-check
+	@./build-native/portzip-check
+
+build-native/portzip-check: tools/portzip-check.c src/portzip.c src/portzip.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=undefined -o $@ tools/portzip-check.c src/portzip.c $(I18N_SRC)
+
 # Why a port closed, by its part of the log (src/portwhy.c), on lines of real
 # runs; with file names, what it says of each
 check-portwhy: build-native/portwhy-check

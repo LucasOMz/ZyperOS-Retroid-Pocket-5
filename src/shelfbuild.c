@@ -26,6 +26,7 @@
 #include "musicdl.h"
 #include "pico8.h"
 #include "pminstall.h"
+#include "portzip_run.h"
 #include "savedlib.h"
 #include "shelf_draw.h"   /* no_games */
 #include "shelfdir.h"
@@ -3206,6 +3207,7 @@ static void rebuild(app *a, saved_lib *pre, bool keep_place)
 		return;
 	}
 	system_order_apply(&a->sys);
+	portzip_due();
 
 	/* A rescan read the card, so the saved library is that now; a check's
 	 * listings are the file already (lib_check_run) */

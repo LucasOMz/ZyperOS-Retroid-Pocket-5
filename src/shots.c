@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "biosfile.h"
 #include "hometoast.h"
+#include "portzip.h"
+#include "sys_menu.h"
 #include "apps_screen.h"
 #include "store_screen.h"
 #include "jumppop.h"
@@ -601,6 +603,33 @@ static void shot_card2_pop(app *a)
 		return;
 	}
 	fprintf(stderr, "--card2: no pop-up called %s\n", shot_card2);
+}
+
+/* --portzip NAME: the toasts of a port's zip put in the Ports folder
+ * (src/portzip.h), at rest */
+const char *shot_portzip;
+static void shot_portzip_pop(app *a)
+{
+	static const struct { const char *name; pz_line l; } POPS[] = {
+		{ "installing", { .kind = PZ_INSTALLING, .name = "Celeste" } },
+		{ "installed", { .kind = PZ_INSTALLED, .name = "Celeste" } },
+		{ "no-room", { .kind = PZ_NO_ROOM, .bytes = 1600000000ull, .name = "Celeste" } },
+		{ "not-port", { .kind = PZ_NOT_PORT, .name = "my-game.zip" } },
+		{ "there", { .kind = PZ_THERE, .name = "Celeste" } },
+		{ "need-pm", { .kind = PZ_NEED_PM, .name = "Celeste" } },
+	};
+	char text[512], size[32];
+
+	for (size_t i = 0; i < sizeof POPS / sizeof POPS[0]; i++) {
+		if (strcmp(shot_portzip, POPS[i].name)) continue;
+		sys_menu_bytes(POPS[i].l.bytes, size, sizeof size);
+		pz_text(&POPS[i].l, size, text, sizeof text);
+		hometoast_say(TOASTART_SD, pz_tone(POPS[i].l.kind), text, false);
+		draw_shelf(a);
+		hometoast_shot(a->r);
+		return;
+	}
+	fprintf(stderr, "--portzip: no pop-up called %s\n", shot_portzip);
 }
 int shot_songpop_ms = 1500;
 /* --libpop found:N|result:NEW,GONE,SYSTEMS|same [MS]: Zyper's pop-up while a
@@ -3505,6 +3534,7 @@ static void shot_compose_once(app *a)
 		}
 	}
 	if (shot_card2 && !strncmp(shot_card2, "pop-", 4)) shot_card2_pop(a);
+	if (shot_portzip) shot_portzip_pop(a);
 	if (shot_heatpop >= 0) {
 		const unsigned T0 = 100000;
 

@@ -1082,6 +1082,9 @@ for _p in ("joined", "joined-1", "not-now", "out", "put-back", "back", "ready", 
            "joined-unread", "back-unread-1", "ready-unread-some",
            "joined-put-in", "not-now-put-in", "back-unread-put-in", "put-in"):
     EXTRA.setdefault("card2-pop-" + _p, ("demo", "PS1", ["--card2", "pop-" + _p]))
+# A port's zip that installs by itself (src/portzip.h): its toasts
+for _p in ("installing", "installed", "no-room", "not-port", "there", "need-pm"):
+    EXTRA.setdefault("portzip-" + _p, ("demo", "PS1", ["--portzip", _p]))
 EXTRA.setdefault("card2-grey", ("demo", "PS1", ["--screen", "games", "--card2", "grey"]))
 EXTRA.setdefault("card2-grey-list", ("demo", "PS1", ["--screen", "games", "--view", "list", "--card2", "grey"]))
 EXTRA.setdefault("card2-grey-grid", ("demo", "PS1", ["--screen", "games", "--view", "grid", "--card2", "grey"]))

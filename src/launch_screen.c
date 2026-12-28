@@ -60,6 +60,7 @@
 #include "portgfx.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "portzip_run.h"
 #include "port_saves.h"
 #include "private.h"
 #include "mp4hand.h"
@@ -445,6 +446,9 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	FILE *f;
 	bool ok;
 
+	/* A port's zip going in by itself: not PortMaster beside it, nor the
+	 * port half there (src/portzip.h) */
+	if (!strcmp(s->core, PORT_CORE) && portzip_refuses(file)) return;
 	/* PortMaster's entry while PortMaster is not on the card, asked of the
 	 * card now: its page, which installs it (src/pminstall.h). And while
 	 * its installer runs, a reinstall left going on its page: its page
@@ -948,7 +952,8 @@ static void pm_status_path(char *out, size_t n)
 	snprintf(out, n, "%s", e && *e ? e : PM_STATUS_DIR "/status");
 }
 
-/* The installer holds its lock, beside the status file, while it runs */
+/* The installer holds its lock, beside the status file, while it runs. The
+ * one of a port's zip holds it too, and is not this page's to follow */
 static bool pm_locked(void)
 {
 	char p[LIB_PATH], *slash;
@@ -961,7 +966,7 @@ static bool pm_locked(void)
 	if ((fd = open(p, O_RDONLY | O_CLOEXEC)) < 0) return false;
 	busy = flock(fd, LOCK_SH | LOCK_NB) != 0;
 	close(fd);
-	return busy;
+	return busy && !portzip_busy();
 }
 
 /* A way out to the internet: Wi-Fi, or a default route on another link
@@ -1027,7 +1032,7 @@ bool pm_installing(void)
 		at = t ? t : 1;
 		/* Python takes a moment to start and take its lock: a run just
 		 * begun counts, as the page counts it (pm_view_read) */
-		busy = pm_locked() || (g_pm_started && t - g_pm_started < 5000);
+		busy = pm_locked() || portzip_busy() || (g_pm_started && t - g_pm_started < 5000);
 	}
 	return busy;
 }
@@ -1149,6 +1154,7 @@ static void pm_install_loop(app *a, const system_cfg *s, SDL_Texture *icon)
 		if (a->in.pressed[IN_ACCEPT] && act == SUA_NONE) uisound_play(DS_SOUND_DENY);
 		switch (act) {
 		case SUA_DOWNLOAD:
+			if (portzip_refuses(NULL)) break;
 			uisound_play(DS_SOUND_ACCEPT);
 			pm_spawn(s, g_pm_repair);
 			g_pm_asked = true;

@@ -187,6 +187,7 @@ extern const char *shot_songpop;
  * pop-joined-1, pop-not-now, pop-out, pop-put-back, pop-back, pop-ready,
  * pop-ready-1 */
 extern const char *shot_card2;
+extern const char *shot_portzip;
 void shot_card2_set(app *a);
 extern int shot_songpop_ms;
 extern const char *shot_libpop;
