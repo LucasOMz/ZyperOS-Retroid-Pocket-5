@@ -273,7 +273,7 @@ static bool save_now(const char *held, port_saves_draw draw, void *ctx, ps_code 
 
 bool port_saves_load(int slot, port_saves_draw draw, void *ctx, ps_code *code)
 {
-	const char *game = plat_flag(PORT_STATES_GAME);
+	const char *game;
 	char line[LIB_PATH * 2 + 64], num[8], name[16];
 	bool ok;
 
@@ -283,6 +283,9 @@ bool port_saves_load(int slot, port_saves_draw draw, void *ctx, ps_code *code)
 	if (!save_now(name, draw, ctx, code)) return false;
 	snprintf(line, sizeof line, "load %s.%s.state", g_stem, name);
 	ok = ask(line, "loaded", PS_SAVE_MS, draw, ctx, code);
+	/* Asked for after the wait, whose frames ask for names of their own: a
+	 * check's (ZYPEROS_FLAG_DIR) is one of four that plat_flag uses in turn */
+	game = plat_flag(PORT_STATES_GAME);
 	/* Done, or nobody knows: it is settled when the port was told to go on
 	 * (portkeys). A "no" is the game as it was */
 	if (ok || *code == PS_hung) keep_loading(game, ok ? name : KEEP_WHAT);
