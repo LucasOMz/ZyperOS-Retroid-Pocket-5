@@ -1359,7 +1359,7 @@ and the status file's lines.
 | `zystore update ID --allow "WORDS" [--build N] [--folder NAME]` | Step 6, for one app, now, held to the record the same way. |
 | `zystore auto` | Step 6 by itself: the list once a day at most, then each update that asks for nothing new. |
 | `zystore remove ID` | Step 7. |
-| `zystore art ID` | Its icon and pictures into `Apps/.store/art/<id>/`, each checked. |
+| `zystore art ID [ID ...]` | Their icons and pictures into `Apps/.store/art/<id>/`, each checked: every app's icon first, then the pictures of the first app, then the next one's. |
 | `zystore gate ID` | Whether the app may start: status 0 for yes, which is the one status `launch.sh` starts an app on; 5 for a build the list stops, with the reason. |
 
 This program is built, with its check (`make check-zystore`). It has run on
