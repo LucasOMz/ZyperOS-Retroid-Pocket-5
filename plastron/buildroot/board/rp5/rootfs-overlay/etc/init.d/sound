@@ -1,0 +1,39 @@
+#!/bin/sh
+# The Retroid Pocket 5's sound card: waited for, as it comes once the ADSP has
+# started, and its speakers' route set. The controls and values are
+# alsa-ucm-conf's (wsa-macro and wsa881x SpeakerEnableSeq.conf) and ROCKNIX's
+# HiFi-RP.conf: MultiMedia2, hw:0,1, to the two WSA881x amplifiers. The volume
+# is ZyperOS's (src/device/rp5_levels.h), so both channels start silent.
+[ "$1" = start ] || exit 0
+n=0
+while [ ! -e /dev/snd/controlC0 ] && [ $n -lt 80 ]; do
+	usleep 100000
+	n=$((n + 1))
+done
+if [ ! -e /dev/snd/controlC0 ]; then
+	echo "sound: no card after 8 s" > /dev/kmsg
+	exit 1
+fi
+bad=0
+set_ctl() {
+	amixer -q -c 0 cset "name=$1" "$2" > /dev/null 2>&1 && return
+	echo "sound: '$1' did not take $2" > /dev/kmsg
+	bad=$((bad + 1))
+}
+set_ctl 'WSA_RX0 Digital Volume' 0
+set_ctl 'WSA_RX1 Digital Volume' 0
+set_ctl 'WSA_CODEC_DMA_RX_0 Audio Mixer MultiMedia2' 1
+set_ctl 'WSA RX0 MUX' AIF1_PB
+set_ctl 'WSA RX1 MUX' AIF1_PB
+set_ctl 'WSA_RX0 INP0' RX0
+set_ctl 'WSA_RX1 INP0' RX1
+set_ctl 'WSA_COMP1 Switch' 1
+set_ctl 'WSA_COMP2 Switch' 1
+for s in SpkrLeft SpkrRight; do
+	set_ctl "$s COMP Switch" 1
+	set_ctl "$s BOOST Switch" 1
+	set_ctl "$s DAC Switch" 1
+	set_ctl "$s VISENSE Switch" 0
+	set_ctl "$s PA Volume" 12
+done
+echo "sound: the card after $((n / 10)) s, $bad controls refused" > /dev/kmsg

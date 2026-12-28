@@ -91,8 +91,26 @@ The system built from `configs/rp5_defconfig` with the two fragments of
 them). In QEMU, with a kernel that has its drivers: GRUB's menu starts it, the
 first start adds the games partition, copies ZyperOS onto it and starts the
 launcher, which reads the library and stops where it opens the screen, as this
-image's Mesa has the Adreno's driver alone. Not run on a unit yet: the
-picture, the brightness and the buttons in the launcher are what it is to show.
+image's Mesa has the Adreno's driver alone. On a
+unit, 2026-12-28, the home came up, with the picture, the buttons and the
+brightness. Its owner found: no sound, no Wi-Fi, no computer on the USB cable,
+no bar on the volume keys (the launcher shows none without a sound card), and A
+and B swapped. The last was the pad's bus: ROCKNIX's tree says USB for a pad on
+a UART, so ZyperOS took it for one plugged in, whose lower face is A.
+
+## The third card
+
+The pad's bus right, and the first sound, Wi-Fi and cable, none of them run on
+a unit yet:
+
+- the speakers: `init.d/sound` sets the DSP's route to the two WSA881x
+  amplifiers, by alsa-ucm-conf's values; `etc/asound.conf` mixes into it. The
+  volume's top is 0 dB in the DSP (`src/device/rp5_levels.h`);
+- Wi-Fi: `package/rp5-radio`, the QCA6390's modules and firmware, loaded by
+  `init.d/wpa_supplicant`;
+- the cable: `init.d/S40usbgadget` makes the gadget and usbrole owns its link
+  (`etc/default/usbrole`), by the charger's word for power coming in, which
+  the kernel's own patch 05-0001 makes 0 or 1.
 
 ## How it starts
 
@@ -123,10 +141,10 @@ fewer. Neither has been tried.
 1. The system and `src/device/rp5*` on a unit: written, not run there. The
    slots above, a boot animation for 1080x1920 (`scripts/make-splash-frames.py`)
    and the watchdog (`package/hwdog`) are not.
-2. The kernel's modules in the image: it carries none today.
-3. Sound: the ADSP's Q6 sound card and its routes (ROCKNIX has ALSA UCM files
-   for it; ZyperOS sets its mixer itself).
+2. The kernel's modules in the image: Wi-Fi's alone today.
+3. The headphones (the WCD938x's route and its jack), and a USB accessory on
+   the port, which is a computer's device for good now.
 4. The battery, the charger, the fan and sleep. No value of these is written
    before it was read on a unit.
-5. Wi-Fi and Bluetooth (QCA6390), then the drawing, the page and the
+5. Bluetooth (QCA6390) and the hotspot, then the drawing, the page and the
    installer (`docs/porting.md`).

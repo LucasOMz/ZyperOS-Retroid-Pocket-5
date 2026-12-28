@@ -1,0 +1,11 @@
+config BR2_PACKAGE_RP5_RADIO
+	bool "rp5-radio"
+	depends on BR2_aarch64
+	help
+	  The Retroid Pocket 5's Wi-Fi: the QCA6390's driver, ath11k.ko
+	  and ath11k_pci.ko, and pci-pwrctrl-pwrseq.ko, its power, into /usr/lib/rp5, where
+	  /etc/init.d/wpa_supplicant loads them when Wi-Fi is switched on,
+	  and its firmware, linux-firmware's, into /lib/firmware.
+
+	  Built and fetched outside Buildroot with the kernel they belong
+	  to (scripts/build-rp5-kernel.sh), and taken from its output.

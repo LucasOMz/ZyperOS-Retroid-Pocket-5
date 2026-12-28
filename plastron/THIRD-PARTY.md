@@ -585,6 +585,12 @@ A port that has begun, in no release (`buildroot/board/rp5/README.md`).
   (`LICENSE.qcom` and `LICENSE.qcom-3` there), which
   `scripts/build-rp5-kernel.sh` fetches at build time and the kernel embeds. It
   is not in this repository.
+- **The QCA6390's Wi-Fi firmware** (`amss.bin`, `m3.bin`, `board-2.bin`), from
+  linux-firmware's `ath11k/QCA6390/hw2.0` at the commit that script names, which
+  fetches it too. Redistributable, `LICENSES/LICENSE.QualcommAtheros-ath10k`; its
+  `Notice.txt` goes into the image beside it (`package/rp5-radio`).
+- **The speakers' route**, the controls and values in `init.d/sound`, from
+  alsa-ucm-conf 1.2.14 (BSD-3-Clause) and ROCKNIX's UCM patch for the handheld.
 - **GRUB** 2.12 (GPL-3.0-or-later), https://www.gnu.org/software/grub, Ubuntu's
   `grub-efi-arm64-bin` 2.12-1ubuntu7, which `scripts/rp5-grub.sh` fetches for
   the boot partition of its cards.

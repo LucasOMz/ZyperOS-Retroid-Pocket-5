@@ -597,7 +597,15 @@ static int ctl_io(const char *name, long *val, int write)
 	return 0;
 }
 
-static int gain_io(long *val, int write) { return ctl_io(GAIN_CTL, val, write); }
+/* RK_GAIN_CTL2: the second channel's control, where the codec has one each
+ * (the RP5's two speaker amplifiers); a read is the first's */
+static int gain_io(long *val, int write)
+{
+#ifdef RK_GAIN_CTL2
+	if (write) ctl_io(RK_GAIN_CTL2, val, write);
+#endif
+	return ctl_io(GAIN_CTL, val, write);
+}
 
 static int g_jack_was = -1;         /* jack state at the last write; -1 = never */
 

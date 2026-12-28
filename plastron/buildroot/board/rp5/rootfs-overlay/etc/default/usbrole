@@ -1,0 +1,10 @@
+# The Retroid Pocket 5's USB-C port (package/usbrole): the owner of the
+# gadget's link, as on the Smart Pro S. Its Type-C driver (qcom_pmic_typec)
+# says nothing to extcon, so what is on the cable is found by binding the
+# gadget at each power-in, which the PM8150B's charger reports, and seeing
+# whether a computer configures it.
+#
+# A device for good: nothing plugged in is a host's yet.
+ROLE=device
+SUPPLY=pm8150b-charger
+LINK_GADGET=/sys/kernel/config/usb_gadget/px2

@@ -13,3 +13,5 @@ series is that order, which scripts/build-rp5-kernel.sh reads. Some serve
 other handhelds of the same chip and are kept, so the tree is the one ROCKNIX
 runs on this handheld; what the RP5 does not need goes one at a time, once a
 unit has started without it.
+
+05- is this port's own, after all of ROCKNIX's.

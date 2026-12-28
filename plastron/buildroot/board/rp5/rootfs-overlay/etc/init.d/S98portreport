@@ -2,7 +2,7 @@
 # While the port is being brought up, and to go before a release: what a start
 # did, on the boot partition, where a computer reads it when the screen shows
 # nothing. RP5BOOT/dmesg.txt is the kernel's log, the processes and the
-# launcher's log, written again every 5 s for the first three minutes, so the last one
+# launcher's log, written again every 10 s for the first ten minutes, so the last one
 # before a power-off is there; nothing of the start waits for it.
 [ "$1" = start ] || exit 0
 [ -r /etc/default/datapart ] && . /etc/default/datapart
@@ -10,10 +10,10 @@ CARD=${CARD:-/dev/mmcblk0}
 (
 	M=/run/portreport
 	mkdir -p $M && mount -t vfat "${CARD}p1" $M || exit 1
-	for n in $(seq 36); do
-		sleep 5
+	for n in $(seq 60); do
+		sleep 10
 		{
-			echo "=== report $n of 36"
+			echo "=== report $n of 60"
 			cat /proc/uptime /proc/cmdline /proc/mounts
 			echo "=== kernel"
 			dmesg
@@ -21,6 +21,15 @@ CARD=${CARD:-/dev/mmcblk0}
 			ps
 			echo "=== devices"
 			ls -l /dev/dri /dev/input /dev/snd /sys/class/drm /sys/class/power_supply /sys/class/backlight 2>&1
+			echo "=== sound"
+			cat /proc/asound/cards /proc/asound/pcm
+			amixer -c 0 contents 2>&1 | grep -A2 -E "WSA|Spkr|MultiMedia2'"
+			echo "=== cable"
+			grep . /sys/class/usb_role/*/role /sys/class/udc/*/state /sys/kernel/config/usb_gadget/*/UDC /run/usbrole/*
+			cat /sys/class/power_supply/pm8150b-charger/uevent
+			echo "=== wifi"
+			cat /proc/modules
+			ls -l /sys/bus/pci/devices /sys/class/net
 			for f in /mnt/SDCARD/.userdata/rp5/logs/*.txt /mnt/SDCARD/.userdata/rp5/logs/*.log; do
 				[ -f "$f" ] && echo "=== $f" && tail -c 60000 "$f"
 			done

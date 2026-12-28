@@ -1,0 +1,17 @@
+Subject: power: supply: qcom_pm8150b_charger: ONLINE is 0 or 1
+
+POWER_SUPPLY_PROP_ONLINE gave the register's bit as it stands in it, so
+"online" read 16 with power in, where the class's ABI has 1 for online and
+readers (plastron's usbrole, ZyperOS) look for that.
+
+--- a/drivers/power/supply/qcom_pm8150b_charger.c
++++ b/drivers/power/supply/qcom_pm8150b_charger.c
+@@ -331,7 +331,7 @@
+ 		return rc;
+ 	}
+ 
+-	*val = (stat & USBIN_PLUGIN_RT_STS_BIT);
++	*val = !!(stat & USBIN_PLUGIN_RT_STS_BIT);
+ 	return 0;
+ }
+ 

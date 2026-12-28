@@ -1,0 +1,4 @@
+# The USB cable's gadget as a computer sees the Retroid Pocket 5
+# (board/px2's init.d/S40usbgadget)
+PRODUCT="Retroid Pocket 5"
+USERDATA=rp5

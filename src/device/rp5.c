@@ -12,16 +12,22 @@
  *   card was drawn and seen in, 2026-12-28;
  * - the backlight and the power supplies, by the names the first card's
  *   report read in sysfs;
- * - no jack read yet: the system has no sound card yet, so no node says it
- *   (plastron's board/rp5 README.md, "What is left").
+ * - no jack read yet: the headphones have no route in its system
+ *   (plastron's board/rp5 README.md, "What is left");
+ * - its Wi-Fi, the QCA6390 on PCIe, whose driver Wi-Fi Off takes out;
+ * - its USB cable's link's owner, plastron's usbrole (RK_LINK_OWNER): its
+ *   Type-C chip's driver tells no extcon what is on the port, so the Pixel
+ *   2's way found no computer on any cable (a unit, 2026-12-28).
  *
- * Not run on a Retroid Pocket 5 yet; the report is the first card's
+ * Its home came up on a unit on 2026-12-28; the report is the first card's
  * (plastron/buildroot/board/rp5/probe). */
 #define RK_ID            "rp5"
 #define RK_LEVELS_H      "rp5_levels.h"
 #define RK_JACK          0
 #define RK_BATTERY       "/sys/class/power_supply/battery"
 #define RK_CHARGER       "/sys/class/power_supply/pm8150b-charger"
+#define RK_WIFI_CHIP     1
+#define RK_LINK_OWNER    "/run/usbrole"
 #define RK_BACKLIGHT_DIR "/sys/class/backlight/ae94000.dsi.0"
 
 #include "pixel2.c"

@@ -8,7 +8,8 @@
 # card's root is mounted.
 #
 # Output in /work/rp5-kernel: Image, the device trees, linux.config,
-# modules/ and images/inputs.sum, the sum of what it was built from, which an
+# modules/, radio/ (Wi-Fi's part of modules/ and its firmware, for
+# package/rp5-radio) and images/inputs.sum, the sum of what it was built from, which an
 # image build compares (kernel-inputs.sh). The same script checks a config alone:
 #
 #   sh build-rp5-kernel.sh                    the kernel
@@ -138,6 +139,22 @@ check_fragment "$OUT/.config" || exit 1
 k Image modules $DTBS
 k INSTALL_MOD_PATH="$DIR/modules" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$DIR"/modules/lib/modules/*/build
+# package/rp5-radio's files: the Wi-Fi's modules and its firmware
+rm -rf "$DIR/radio"
+mkdir -p "$DIR/radio"
+for m in pci/pwrctrl/pci-pwrctrl-pwrseq net/wireless/ath/ath11k/ath11k net/wireless/ath/ath11k/ath11k_pci; do
+	cp "$DIR"/modules/lib/modules/*/kernel/drivers/$m.ko "$DIR/radio/"
+done
+while read -r path sum; do
+	fetch "$(echo "$path" | tr / _)" "$FW_URL/$path" "$sum"
+	cp "$DIR/dl/$(echo "$path" | tr / _)" "$DIR/radio/$(basename "$path")"
+done <<'EOF'
+ath11k/QCA6390/hw2.0/amss.bin 8ab2a06422e3989012df423bb6a156fde2c3feb4cd5db4c5d3588f674dc872ff
+ath11k/QCA6390/hw2.0/board-2.bin 4aa9f0fe15e9e2b6f9bb13b7187ed8ce035d9d46fb65fac5d5eba2c4e7edc091
+ath11k/QCA6390/hw2.0/m3.bin 1921d25edb52f90a7a0acc7275861e14399f904d579aae9f7ab1c4d28533fad6
+ath11k/QCA6390/hw2.0/Notice.txt 2facd28901420b9b58248ec3c17d4ea4693165b72f36106d5537ea4bb9380f1b
+LICENSES/LICENSE.QualcommAtheros-ath10k 337a55102138d7baa143ee4a4c6c91693e0113fece35d380b2a12109e8c23b3f
+EOF
 cp "$OUT/arch/arm64/boot/Image" "$DIR/"
 for d in $DTBS; do cp "$OUT/$D/${d#qcom/}" "$DIR/"; done
 cp "$OUT/.config" "$DIR/linux.config"

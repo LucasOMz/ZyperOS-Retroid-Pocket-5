@@ -5,8 +5,8 @@
  *
  * What it says is the first card's report from a unit (2026-12-28, that
  * board's README.md) unless a line says otherwise. A feature is on when
- * ZyperOS has what runs it on this board: sound, Wi-Fi, Bluetooth, the motor
- * and the lights have no system part yet, so they are off. */
+ * ZyperOS has what runs it on this board: Bluetooth, the motor and
+ * the lights have no system part yet, so they are off. */
 #include "profile.h"
 #include "rp5_buttons.h"
 #include "rp5_input.h"
@@ -53,7 +53,8 @@ const device_profile device_profile_rp5 = {
 	.speaker_mono = false,
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.card_slots = 1,
-	.wifi = DEV_WIFI_NONE,
+	/* The QCA6390, on PCIe. No hostapd in its image, so no hotspot */
+	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = rp5_zones,
 	/* No Slow Down At row (throttle.tree_c 0): its trips are not read on a
 	 * unit yet */

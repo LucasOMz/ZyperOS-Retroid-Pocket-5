@@ -4,19 +4,23 @@
 
 /* The Retroid Pocket 5's levels (src/device/pixel2.c's RK_LEVELS_H).
  *
- * The volume: its system has no sound card yet (plastron's board/rp5
- * README.md), so there is no control to name and no window heard. GAIN_CTL is
- * empty, which no control is called, so nothing is written; the numbers keep
- * the arithmetic whole and are replaced when a unit has played. */
+ * The volume is the speakers' alone, the digital gain of the DSP's two
+ * speaker channels, a control each (lpass-wsa-macro.c: 0 to 124, 1 dB a step,
+ * 84 at 0 dB, 0 the cut). Level 20 is 0 dB and level 0's place 36 dB under it,
+ * the Pixel 2's speaker window. ROCKNIX's start leaves these at 120, 36 dB
+ * over full scale: not taken, as nothing here was heard on a unit yet. The
+ * amplifiers' own gain is the board's init.d/sound's. The headphones have no
+ * route yet, so their window is the speakers'. */
 #include "../audioout.h"
 
 #define SPK_ATT_TOP    0
-#define SPK_ATT_BOTTOM 100
+#define SPK_ATT_BOTTOM 36
 #define HP_ATT_TOP     0
-#define HP_ATT_BOTTOM  100
+#define HP_ATT_BOTTOM  36
 
-#define GAIN_CTL      ""
-#define GAIN_RAW_MAX  100
+#define GAIN_CTL      "WSA_RX0 Digital Volume"
+#define GAIN_CTL2     "WSA_RX1 Digital Volume"
+#define GAIN_RAW_MAX  84
 #define VOL_MAX       20     /* PLAT_VOL_MAX: 21 positions, 0..20 */
 
 /* A USB-C DAC's software volume, as on the Pixel 2 (usbdac_levels.h) */

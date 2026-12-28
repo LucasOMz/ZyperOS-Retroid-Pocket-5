@@ -59,3 +59,4 @@
 04-0062-imon-pad-ignore-diagonal.patch
 04-9900-i915-10bit-hack.patch
 04-9901-pm-disable-async-suspend-resume-by-default.patch
+05-0001-pm8150b-charger-online.patch

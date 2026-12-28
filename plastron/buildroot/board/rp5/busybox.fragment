@@ -11,3 +11,7 @@ CONFIG_FEATURE_SWAPON_PRI=y
 # pgrep, which /etc/init.d/zyperos stops the launcher with, and pkill
 CONFIG_PGREP=y
 CONFIG_PKILL=y
+# The cable's DHCP server and the clock from the network (board/px2's says why)
+CONFIG_UDHCPD=y
+CONFIG_DHCPD_LEASES_FILE="/var/lib/misc/udhcpd.leases"
+CONFIG_NTPD=y

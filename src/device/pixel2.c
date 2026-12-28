@@ -1725,6 +1725,16 @@ static int muted = -1;      /* the FN switch's Mute: 1 muted, 0 not, -1 not read
 #endif
 
 static spkquiet tv_quiet;          /* a TV plays the sound: src/speakerquiet.h */
+/* The level's control, and its second where a codec has one a channel
+ * (GAIN_CTL2, the levels header's: the RP5's two speaker amplifiers) */
+static void gain_write(long raw)
+{
+	ctl_write(GAIN_CTL, raw);
+#ifdef GAIN_CTL2
+	ctl_write(GAIN_CTL2, raw);
+#endif
+}
+
 static bool tv_quiet_was;          /* whether it cut the speaker at the last write */
 
 /* Whether the speaker is quiet for a TV now: asked for, the TV watching, and
@@ -1756,7 +1766,7 @@ static void apply_volume(int v)
 	jack_was = hp;
 	tv_quiet_was = quiet;
 	cur_vol = v;
-	ctl_write(GAIN_CTL, raw);
+	gain_write(raw);
 	/* Never cut for a TV: the share takes this volume off again, which it
 	 * cannot at 0 (src/speakerquiet.h) */
 	ctl_write(USB_CTL, px2_usb_raw(v));
@@ -2996,7 +3006,7 @@ bool plat_mute_poll(bool own_volume)
 		return true;
 	}
 	plat_resident_tell("SETMUTE\ton=%d", muted == 1 ? 1 : 0);
-	if (muted == 1) ctl_write(GAIN_CTL, 0);
+	if (muted == 1) gain_write(0);
 	return true;
 }
 

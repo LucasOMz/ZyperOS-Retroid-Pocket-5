@@ -210,8 +210,9 @@ endif
 # the image is packed, from the image itself: board/px2/boot-order.txt with
 # the libraries each program loads (board/zyperos/boot-sort.sh), so a
 # library's new version or a new library is in it without anyone writing it
-# in. The base system alone (make base) has none of ZyperOS's files, and
-# takes what it has.
+# in. The base system alone (make base) has none of ZyperOS's files, and a
+# board whose start has no animation yet (the Retroid Pocket 5) not all of the
+# start's: they take what they have.
 ifeq ($(BR2_PACKAGE_BRICK_ROOTSWITCH),y)
 ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/brick/squashfs-sort.txt
 else ifeq ($(BR2_PACKAGE_USBROLE),y)
@@ -219,7 +220,7 @@ PX2_BOOT_SORT = $(FS_DIR)/squashfs-boot-sort.txt
 define PX2_BOOT_SORT_MAKE
 	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/boot-sort.sh $(TARGET_DIR) \
 		$(BR2_EXTERNAL_PX2_PATH)/board/px2/boot-order.txt $(TARGET_READELF) \
-		$(if $(BR2_PACKAGE_ZYPEROS),,skip-missing) > $(PX2_BOOT_SORT)
+		$(if $(and $(BR2_PACKAGE_ZYPEROS),$(BR2_PACKAGE_SPLASH)),,skip-missing) > $(PX2_BOOT_SORT)
 endef
 ROOTFS_SQUASHFS_PRE_GEN_HOOKS += PX2_BOOT_SORT_MAKE
 ROOTFS_SQUASHFS_ARGS += -sort $(PX2_BOOT_SORT)

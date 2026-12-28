@@ -1,6 +1,6 @@
 # ZyperOS's inittab (board/zyperos/rootfs-overlay/etc/inittab, whose comments
 # say why each line is there) for the Retroid Pocket 5, with the programs its
-# image has: no boot animation, and no hwdog, jackswitch, usbrole or gauge,
+# image has: no boot animation, and no hwdog, jackswitch or gauge,
 # whose parts of the board are not written yet (board/rp5/README.md). Keep the
 # rest in step with it.
 ::sysinit:/bin/mount -t proc proc /proc
@@ -8,6 +8,8 @@
 ::sysinit:/bin/mount -a
 ::sysinit:/etc/init.d/datapart start
 ::sysinit:/usr/sbin/crashlog
+# The sound card's routes, before the launcher opens its mixer
+::sysinit:/etc/init.d/sound start
 ::sysinit:/etc/init.d/zyperos start
 ::sysinit:/etc/init.d/zram start
 ::sysinit:/bin/mkdir -p /run/lock/subsys
@@ -17,6 +19,8 @@ null::sysinit:/bin/ln -sf /proc/self/fd/1 /dev/stdout
 null::sysinit:/bin/ln -sf /proc/self/fd/2 /dev/stderr
 ::sysinit:/bin/hostname -F /etc/hostname
 ::sysinit:/etc/init.d/rcS
+# The cable's link's owner (/etc/default/usbrole), after S40usbgadget
+::respawn:/usr/sbin/usbrole
 
 ::shutdown:/etc/init.d/zyperos stop
 ::shutdown:/etc/init.d/rcK
