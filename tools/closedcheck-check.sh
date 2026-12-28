@@ -121,12 +121,12 @@ till '[ -s "$T/did" ]'; sleep 0.5
 	ok "a bad file while a game runs: the report on the card, and nothing is stopped" ||
 	bad "a bad file while a game runs: '$(did)'"
 word; till 'did | grep -q stop'; sleep 0.5
-[ "$(did)" = "zyperos note zyperos stop " ] && [ ! -e "$T/no-start" ] &&
-	ok "  ...the launcher's word stops ZyperOS, and no picture while the launcher is still ending" ||
+[ "$(did)" = "zyperos note zyperos stop zyperos note " ] && [ ! -e "$T/no-start" ] &&
+	ok "  ...the launcher's word stops ZyperOS; the report again, for a card that was the computer's, and no picture while the launcher is still ending" ||
 	bad "  ...after the launcher's word: '$(did)'"
 rm "$T/running"; over
 [ $? -ne 0 ] && [ "$(did)" = "zyperos note zyperos stop zyperos note picture missing " ] && [ "$(cat "$T/no-start")" = "libEGL.so" ] && [ ! -e "$T/ask" ] &&
-	ok "  ...then the picture, and the report again, for a card that was the computer's" || bad "  ...its end: '$(did)'"
+	ok "  ...then the picture" || bad "  ...its end: '$(did)'"
 printf 'egl' > "$T/closed/libEGL.so"
 
 if [ "$(id -u)" = 0 ]; then
