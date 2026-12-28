@@ -193,7 +193,8 @@ extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volum
        quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
        quick_tile_auto_off;
 /* src/quick_radio.c */
-extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable;
+extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
+       quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
  * closes (B, SELECT, a tile that leaves). The caller has the screen under
@@ -243,6 +244,8 @@ typedef struct {
 	int  down;              /* how far down the sheet is, in hundredths, for a frame of its way; 0 at rest */
 	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
+	const char *from, *to;  /* the cursor on its way from one tile of the page to another, by quick_id_word; NULL at rest */
+	int  way;               /* ...and how far on it, in hundredths of its time */
 } quick_made;
 /* --quick N: the sheet at rest on its page N (the last one for a larger N),
  * the cursor on that page's first tile, drawn into the frame as a shot takes

@@ -933,7 +933,7 @@ than any one console:
 | **LED Lights** | the Pixel 2 and the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, whose LEDs also have **Color**, **Effect**, **Brightness** and a switch for each place (above), and the R36S (its one light has Charging Bar, Low Battery, Files and Covers and Achievements, and **Color**, `Red` or its other color (`Green`, `Blue`, or `Green or Blue` where the card does not say), its color when nothing else shows, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
 | **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C`, `90°C` or `95°C`. It is `90°C` on the R36S and `85°C` on the others until you change it. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start. On the TrimUI handhelds it stays at or under where their own system slows the chip, never over it: `58°C` or `63°C` on the Brick and Brick Pro, `70°C`, `75°C` or `80°C` on the Smart Pro, `60°C`, `65°C` or `70°C` on the Smart Pro S, the highest until you change it. Lower keeps the handheld cooler, and a heavy game slows down sooner; **Getting hot** stays at `85°C` there |
 | **FN Switch** | in System, under Sticks, on the TrimUI handhelds: the FN switch's job while it is on, `Mute`, `Fast Forward`, `Night Mode`, `Lights Off`, `Wi-Fi Off` or `Nothing` - see **The FN switch** above. `Mute` on a new card, `Nothing` on the Smart Pro |
-| **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports and MP4 stay last |
+| **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports, MP4 and Album stay last |
 | **Home Systems** | which shelves the home shows: `All`, or how many are on. A opens a switch for Favorites, Recents (the ten games played last), Collections (once you have one), Album (once the card has a picture, or [Immich](#immich) shows photos) and every system with games; Left, Right or A turns one on or off. A hidden system leaves the home, Random Game and Search; its games stay on Favorites, Recents, Collections and the card. The last system on stays on. On a card it erases, ZyperOS Installer for Android's **Systems** step sets which systems are on before the card's first start |
 | **Game Names** | `Short`, as it ships, or `File Name`: how every game is named, on the shelves in every view, Favorites, Recents, Collections, Album, Search, Play Time, a game's details and the in-game menu - see [the shelf](#the-shelf) |
 | **Appearance** | `Light`, `Dark` or `Auto`, which is dark in Night Mode's hours (**Night From** to **Until**, 9:00 PM to 7:00 AM to start) and light the rest of the day. `Light` on a new device. A handheld that had `Auto` in 1.0.5 keeps it, on the hours it had; one that 1.0.6 turned to `Light` or `Dark` keeps that - see [Light and dark](#light-and-dark) |
@@ -942,7 +942,7 @@ than any one console:
 | **Achievements** | the RetroAchievements account, or `Sign in`. **A** opens its page, which downloads every game's achievements for offline play - see **Achievements** below |
 | **Shader** | `Off`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid` for ZyperOS's own screens: the home, the shelves, the menus and every screen while no game is on. A opens the list, and the choice under the cursor shows on the whole screen until you choose. Each system's games keep their own shader, set in the system's menu or in a game. `Off` on a new device and after an upgrade |
 | **Strength** | right under Shader while it is an old screen: `10%` to `100%`, how dark its lines and grid are on ZyperOS's screens. Left and right step it 10% at a time and stop at the ends. `100%` on a new device and after an upgrade |
-| **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and SSH over USB; on a development image, `On` keeps the USB link to a computer always up, `Off` asks when one is plugged in - see **Plugging into a computer** |
+| **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and SSH over USB; on a development image, `On` keeps the USB link to a computer always up, with `Off` a message says when one is plugged in - see **Plugging into a computer** |
 | **ScreenScraper** | in Connections, under USB Accessories: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
 | **About ZyperOS** | in System, under Update Channel: six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
@@ -985,6 +985,7 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice. Appearance and Auto Off are there where the page has room for them.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
+- **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
 **X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth and File Transfer are not there. Every setting here is the same one as in MENU.
 
@@ -1474,7 +1475,7 @@ starting with `#` are notes. ZyperOS reads up to 36 collections.
 
 **All Games** is one shelf with every game on the card, from every system, in one list. It is off
 until you turn it on: **MENU > Display > Home Systems**, then **All Games**. It sits on the home
-after Favorites, Recents, Collections and Album, before the first system.
+after Favorites, Recents and Collections, before the first system.
 
 It has the games of the systems you turned off the home too, and a second card's games with the
 rest. It opens as a list, A to Z by name; START turns it into covers, a grid or the video view, as
@@ -1491,8 +1492,8 @@ goes a system at a time.
 
 ### Album
 
-Once the card has a picture, the home has an **Album** after Favorites,
-Recents and Collections. It holds every screenshot you take (MENU+L1, under
+Once the card has a picture, the home has an **Album** right after MP4,
+the last shelf when there is no music or video. It holds every screenshot you take (MENU+L1, under
 Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
 folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
@@ -3197,8 +3198,9 @@ computer on the same Wi-Fi: the home, the menus and whatever you play, with
 its sound. Nothing to install on the other screen. It is on every handheld;
 on the TrimUI Smart Pro S and the Anbernic RG35XX SP it is new, and nobody has
 tried it yet. It is off until you turn
-it on, in **MENU > Connections > Share Screen**, or in the middle of a game
-in **MENU > Display > Share Screen**.
+it on, in **MENU > Connections > Share Screen**, in the middle of a game
+in **MENU > Display > Share Screen**, or from its tile in
+[Quick Settings](#quick-settings).
 
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**
@@ -3810,7 +3812,8 @@ Old saved layout and card-style values do not change this behavior.
 MENU > Home Screen selects Spotlight, Gallery or Grid; START on the home steps
 from one to the next, and its hint at the foot names the next. MENU > System Order puts the
 systems A to Z by name (3DO, 32X, Arcade, Atari 2600 ...) or by their release
-dates, as before. Favorites stays first, then Recents, and Ports and MP4 stay last.
+dates, as before. Favorites stays first, then Recents, and Ports, MP4 and
+Album stay last.
 MENU > Home Systems shows or hides each of them. Spotlight puts the system name
 beside its animated console sprite, with nearby systems below. Gallery puts the
 focused sprite between its neighbors and shows the full system name below.

@@ -45,6 +45,7 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_APPEARANCE] = &quick_tile_appearance,
 	[QUICK_AUTO_OFF]   = &quick_tile_auto_off,
 	[QUICK_SSH]        = &quick_tile_ssh,
+	[QUICK_SHARE_SCREEN] = &quick_tile_share_screen,
 };
 
 static quick_view V;
@@ -616,8 +617,19 @@ void quick_scene(app *a, SDL_Rect stage, float down)
 	quick_draw_scene(&S, stage, anim_now());
 }
 
+/* The place of the tile whose word is `w`; -1 for none */
+static int place_of(const char *w)
+{
+	int i;
+
+	for (i = 0; w && i < V.plan.n; i++)
+		if (!strcmp(quick_id_word(V.plan.at[i].id), w)) return i;
+	return -1;
+}
+
 static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a), int down)
 {
+	unsigned now = anim_now();
 	int at, i;
 
 	if (!plan_now(a, where)) return false;
@@ -628,13 +640,24 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 		if (V.plan.at[i].id == (g_made->level == OSDBAR_BRIGHT ? QUICK_BRIGHTNESS : QUICK_VOLUME)) V.cur = at = i;
 	fill_snap();
 	tween_snap(&V.turn, (float)V.plan.at[at].page);
+	if (g_made && g_made->to) {
+		const int from = place_of(g_made->from), to = place_of(g_made->to);
+
+		if (from < 0 || to < 0 || V.plan.at[from].page != V.plan.at[to].page) return false;
+		V.cur = from;
+		fill_snap();
+		tween_snap(&V.turn, (float)V.plan.at[from].page);
+		now = 1000;
+		cursor_to(to, now);
+		now += (unsigned)(DS_MS_QUICK * g_made->way / 100);
+	}
 	states_now(a, where);
 	g_look = theme_index();
 	if (!quick_draw_open(&V, under ? under : sheet_under)) return false;
 	V.dip_at = 0;
 	V.down = down > 0 && down < 100 ? (float)down / 100.0f : 1.0f;
 	(void)quick_draw_ready(&V, 0, QUICK_MAKE_ALL);
-	quick_draw_frame(&V, anim_now());
+	quick_draw_frame(&V, now);
 	quick_draw_close();
 	return true;
 }

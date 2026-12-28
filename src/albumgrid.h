@@ -77,4 +77,26 @@ void alb_zoom_fit(int w, int h, int room_w, int room_h, bool whole, int step, in
  * its edge never coming inside the room's: 0 where it fits */
 int alb_pan_most(int size, int room);
 
+/* The tabs' row, which is the top bar's too: its free room is from `x0` to
+ * `x1`, between the clock and the marks, and changes with the marks, the
+ * language and the canvas. The names and the two keys beside them stand in
+ * the middle of the screen, or as near to it as that room lets them. Where
+ * they are too wide for it they close up, then go to the smaller face, then
+ * the open tab stands alone between its keys, cut to what is left. */
+#define ALB_TABS_MOST 4
+typedef struct {
+	bool small;                 /* the smaller face */
+	int  first, n;              /* the tabs that are drawn */
+	int  x[ALB_TABS_MOST];      /* where each starts, by its number */
+	int  w;                     /* the most the open one may be wide */
+	int  prev, next;            /* where the two keys start */
+} alb_tabs_row;
+/* `w` and `small` the `n` names' widths in the two faces, the `open` one's as
+ * it is drawn open; `prev` and `next` the keys' widths */
+void alb_tabs_fit(const int *w, const int *small, int n, int open, int prev, int next, int x0, int x1,
+                  int canvas_w, alb_tabs_row *out);
+/* Where a line `w` wide starts: in the middle of the screen, or as near to it
+ * as the room lets it; at the room's start when it is wider than that */
+int alb_line_x(int w, int x0, int x1, int canvas_w);
+
 #endif

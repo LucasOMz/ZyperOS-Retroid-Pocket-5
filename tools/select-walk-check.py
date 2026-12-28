@@ -34,6 +34,9 @@ launcher started again, and turned on is By Hours again, not On.
 And two cards of their own: with no music the sheet comes and has no song's
 tile; with music and no games the empty home's sheet has it, and MP4 opens.
 
+And Share Screen's tile, on the home and over a paused game: A opens its page
+over the sheet, X does nothing there, and B is the sheet again.
+
 Cover and Video is the exception: SELECT there stays on the page (its search
 would stop). Sync's pairing pages need a second handheld, and are held by
 check-buttonrule. Every wait is for an event (tools/deskwalk.py).
@@ -144,6 +147,14 @@ class Run:
 # The tile's name goes by the way in: the cable, the Wi-Fi, or neither yet
 CABLE = 'USB Cable'     # File Transfer's tile, while a computer is on the cable
 TRANSFER = ('USB File Transfer', 'Wi-Fi File Transfer', 'File Transfer')
+
+
+def helper(card):
+    """Share Screen's own helper on the card, which gives it its row and its
+    tile; nothing here starts it"""
+    p = card / 'ZyperOS/zystream'
+    p.write_text('#!/bin/sh\nexit 1\n')
+    p.chmod(0o755)
 
 
 def find(w, name):
@@ -302,6 +313,42 @@ class Checks:
                     and check(find(w, 'Night Mode'), 'the cursor on Night Mode again'):
                 w.press('a')
                 check(mode('hours'), 'A turns it on by its hours, as it was')
+
+    def sharepage(self, w, where):
+        """Share Screen's page from its tile, and back to the sheet"""
+        if not check(find(w, 'Share Screen'), f'{where}: the cursor on Share Screen'):
+            return
+        # With no network its page says so: no share starts here
+        def page():
+            return any('Share Screen needs Wi-Fi' in s for s in w.drawn_afresh())
+
+        w.afresh()
+        w.press('a')
+        check(dw.until(page), f'{where}: A opens its page')
+        w.press('x')
+        w.state()
+        w.state()
+        w.afresh()
+        check(dw.until(page), f'{where}: X there does nothing')
+        # The page is no panel with a heading, so the sheet's own cursor says
+        # who has the keys: L1 moves it once the page is gone, not before
+        w.press('l1')
+        w.state()
+        check(w.at(dw.SHEET, 'Share Screen'), f'{where}: the sheet waits under it, the cursor on the tile')
+
+        def moves():
+            w.press('l1')
+            return w.at(dw.SHEET) and not w.at(dw.SHEET, 'Share Screen')
+        w.press('b')
+        check(dw.until(moves), f'{where}: B is the sheet again')
+
+    def share(self):
+        print("Share Screen's tile on the home:")
+        card = self.card('share')
+        helper(card)
+        with Run(self, 'share', card=card) as r:
+            if check(r.w.up('systems') and r.w.step('select', dw.SHEET), 'SELECT opens the sheet'):
+                self.sharepage(r.w, 'the home')
 
     def nomusic(self):
         print('a card with no music:')
@@ -554,6 +601,7 @@ class Checks:
         rom = sorted(p for p in (card / 'Roms/NES').iterdir() if p.is_file())[0].name
         g.GAME_TAG, g.GAME_FOLDER, g.GAME = 'NES', 'NES', rom
         g.game_left_running(card)
+        helper(card)
         dsock = Path(tempfile.gettempdir()) / f'zysw-{os.getpid()}-d2.sock'
         dsock.unlink(missing_ok=True)
         diatom = g.Diatom(dsock)
@@ -571,6 +619,8 @@ class Checks:
                 w.state()
                 w.state()
                 check(w.at(dw.SHEET, 'Night Mode') and diatom.words() == told, 'X there opens no page, and the game waits')
+                self.sharepage(w, 'over the game')
+                told = diatom.words()
                 # Auto Off has a place only where a row would have a hole
                 if find(w, 'Auto Off'):
                     w.press('a')
@@ -641,7 +691,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, share, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -649,7 +699,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'overgame', 'report', 'mesh'):
+    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))

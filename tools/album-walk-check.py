@@ -18,7 +18,7 @@ Pictures/. The home starts on Album's group. Then:
   - R1 turns to Albums, on Favorites; A on Recently Deleted (the last
     album) opens it on the deleted picture; Y there restores it: the file
     is back, and the album is empty;
-  - B, then B again, and the home is back;
+  - B, then B again, and the home is back, Album right after MP4;
   - A again: L2 zooms the Library out to months, then years, where it ends,
     and R2 back in, the focus on the same picture all along;
   - A, R2 twice and the d-pad: the picture zoomed and moved, still that one;
@@ -894,6 +894,10 @@ def main():
         check(w.text().count('album: read the card') == 1, 'and the card is read no second time for that either')
         check(w.step('b', 'Album Albums'), 'B: the albums')
         check(w.step('b', 'systems'), 'B: the home')
+        # by their places: the home goes round, so its first shelf is beside its last too
+        mp4 = w.state().get('cursor') if w.step('left', 'systems', 'MP4') else None
+        check(mp4 is not None and w.step('right', 'systems', 'SHOT') and w.state().get('cursor') == mp4 + 1,
+              'Album is right after MP4 there')
         said = lambda what, n: dw.until(lambda: proc.poll() is not None or w.text().count(what) >= n) and w.text().count(what) == n
         check(w.step('a', 'Album Library', shot[0]) and w.step('right', 'Album Library', shot[1]), 'A: the page again, one to the right')
         w.press('y')

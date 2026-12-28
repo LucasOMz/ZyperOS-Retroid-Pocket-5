@@ -356,8 +356,7 @@ void player2_hint(const system_cfg *q, const char *dir, const char *file)
 	bool is;
 	nq_item it;
 
-	if (!p2_hint_named(q->tag, file) || !db_dev()) return;
-	if (!p2_same_offered(q->tag) && !p2_offered(q->core, plat_player2())) return;
+	if (!p2_hint_for(q->tag, file, q->core, plat_player2()) || !db_dev()) return;
 	if ((said = db_get_int(db_dev(), P2_HINT_KEY, 0)) >= P2_HINT_TIMES) return;
 	snprintf(path, sizeof path, "%s/%s", dir, file);
 	if ((fd = card2io_open(path, O_RDONLY | O_CLOEXEC, 0)) < 0) return;

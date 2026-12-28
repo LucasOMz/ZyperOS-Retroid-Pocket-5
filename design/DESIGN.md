@@ -5970,8 +5970,8 @@ L1 under MENU is the DS's own L.
 My picks in the same lab. The home lists the systems **A to Z** by their
 full name, as the Gallery shows them, on a new card and after an upgrade:
 case and accents do not count, numbers count as numbers (3DO before 32X,
-Atari 2600 before Atari Lynx). **Favorites** stays first; **Ports** and **MP4**
-stay last, after the consoles; the arcade shelves (Arcade, MAME, NAOMI,
+Atari 2600 before Atari Lynx). **Favorites** stays first; **Ports**, **MP4**
+and **Album** stay last, after the consoles; the arcade shelves (Arcade, MAME, NAOMI,
 Atomiswave) take their places in A to Z with the rest. Sorted once when the
 card is read (`cfg_sort_systems`), never per frame.
 
@@ -8263,7 +8263,9 @@ the Brick, the Smart Pro and the R36S (`plat_player2`: the hotspot and the
 cable link it is built on; on the cable p2d binds the device's own address
 there, `plat_cable_addr`, the handheld's own on its cable, src/cableid.h),
 and only for a game on a core in the system table below: the NES's FCEUmm
-and the Super Nintendo's two, Snes9x 2010 and Snes9x. A Super Nintendo
+and the Super Nintendo's three, Snes9x 2010, Snes9x Beehive and Snes9x (a
+system has a row for every core of its shelf, which tools/p2-check.c holds to
+config/systems.cfg). A Super Nintendo
 game's pad on the page has Y, X, B and A as a diamond of smaller round keys
 and L and R as bars over the two halves, in the art of the NES's pad
 (design/pixel/pad), and its picture goes to the page whole, color math and
@@ -8404,7 +8406,9 @@ or the player's MENU Button *(my pick, 2026-12-26)*. After the achievements'
 own notice, if there is one. At the first two starts on a handheld, since
 one notice is easily missed, and never again once Player 2 was opened there,
 its row or its page. Only for Fetch, known by the name in its cartridge: a
-wrong hint is worse than none, and no other game's start reads its file.
+wrong hint is worse than none, and no other game's start reads its file. And
+only where the Player 2 page offers a friend's phone for it: on a core in the
+system table, on a handheld that has it.
 
 **This play only.** Same Buttons is off at every start, in the launcher
 (p2_game_over) and in Diatom (each RUN and each end), as the phone's Player
@@ -12812,8 +12816,8 @@ its own, five pictures a row cut square, A hiding the bars, and Delete into
 Recently Deleted with no question. src/album.h is the model,
 src/album_screen.h the page, src/album_view.h the viewer.)*
 
-**A group on the home**, like Favorites, Recents and Collections, after them
-(first when there are none of the three), once the card has a picture Album
+**A group on the home**, right after MP4 *(my pick, 2026-12-28; after
+Collections before)*, and at the end where there is no MP4, once the card has a picture Album
 lists, or one in its Recently Deleted: no picture, no card, as an empty
 Favorites shows none. Named **Album**
 in the language that is on, "5 pictures" under its name, A's hint **Open**.
@@ -12869,7 +12873,13 @@ the grid's window under it; then the line about the focused picture and the
 keys. Two tabs, **Library** and **Albums**, L1 and R1 turning them round,
 each keeping its place. A third, **Immich**, comes with the player's own photo
 server, once one is connected, and not before *(my pick: the tab after the
-connection)*; "Immich", below.
+connection)*; "Immich", below. The row is the top bar's, so the tabs have
+the room its clock and its marks leave (`topbar_room`), 24 clear of each: in
+the middle of the screen, or as near to it as that room lets them. Where they
+are too wide for it they close up from 30 apart to 16, then go from 34 to 28,
+and last the open tab stands alone between L1 and R1 (`alb_tabs_fit`). An open
+album's name has the same room, and slides where it is longer *(2026-12-28:
+with the time left on, the icons stood on "Immich" on a 4:3 screen)*.
 
 - **Library**: every picture, the newest first, **five a row** as it ships on a 1024
   canvas (`album-tile` 174, `album-gap` 6; a wider canvas has as many of
@@ -16373,8 +16383,8 @@ feature?". My ask, the same night: "A menu option like
 favorites/recents/screenshots. Off by default". My picks in the All Games
 lab, 2026-12-16.)*
 
-**A group on the home**, like Favorites, Recents, Collections and
-Screenshots, **after them** and before the first system (first when there
+**A group on the home**, like Favorites, Recents and
+Collections, **after them** and before the first system (first when there
 is none of them): the last of the groups, where the games of many systems
 end and one system's begin. Favorites stays first. Named **All Games** in
 the language that is on, its count under it ("10312 games"), A's hint
@@ -17334,7 +17344,7 @@ start left on the card (src/starter.h), and a file of another size under the
 same name is the player's own. A System Update adds none, and one deleted
 does not come back.
 
-**Add your games** is the home's last card, after MP4, in all three layouts.
+**Add your games** is the home's last card, after MP4 and Album, in all three layouts.
 It is there while the free games are the only ones: it goes with the first
 game of the player's own, and is back when the last of those is deleted.
 The home starts on it once, right after the tutorial *(mine, after trying the
@@ -17454,7 +17464,7 @@ size: the key at the right of its slot for on and at the left for off, so it
 reads without its color. The key stands a cell above and below the slot, and the
 tile shows there. It has its final colors in four drawings (`switch-*`), and a
 press changes it at once. Rumble says it with its meter. What has no off
-(Appearance, Auto Off, File Transfer, USB Cable, Lock Screen, Power Off) keeps
+(Appearance, Auto Off, File Transfer, Share Screen, USB Cable, Lock Screen, Power Off) keeps
 its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
 turn cream and its outline stays.
 
@@ -17473,7 +17483,8 @@ A switch at work (Wi-Fi turning on) steps its mark every 400 ms; a
 press on it plays *deny* and the cursor stays free.
 
 **The cursor** is the tile filled with the **accent**, its words in
-**on-accent**; a switch under it has its own drawing. It glides in **quick**; a press dips the tile in
+**on-accent**; a switch under it has its own drawing. It glides in **quick**, seen in the tiles
+it crosses and never on the ground between them; a press dips the tile in
 **press**. The d-pad moves by place (a row's neighbor, the nearest tile above
 and below); at a page's side it goes on to the next page's nearest tile.
 
@@ -17519,6 +17530,13 @@ there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
 SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
+
+**Share Screen** stands after File Transfer: both are for another screen. Its
+line is its row's in MENU (Off, On, Needs Wi-Fi, "2 watching", a TV's name,
+which is private). **A** opens the row's own page over the sheet at rest, at
+home and over a paused game, to start a share or to stop the one that runs; X
+is no Quit there, and B is the sheet again. Over a port the tile is there only
+while a share that went into it runs, as the in-game menu's row is.
 
 **USB Cable** stands beside the song, and Wi-Fi after it, while a computer is
 on the cable; File Transfer has no tile then, unless it runs over Wi-Fi, which

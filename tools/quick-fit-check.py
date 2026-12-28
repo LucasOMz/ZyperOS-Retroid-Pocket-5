@@ -53,6 +53,7 @@ def lay(device, tmp, red=False):
         (card / "ZyperOS/.last").write_text("PS1\n" + R.FOCUS + ".chd\n")
     cmd = [str(ROOT / "build-native/zyperos"), "--shot", str(Path(tmp) / "s.png"), "--lang", "en",
            "--screen", "systems", "--status", "10:08 24h wifi=off batt=82", "--device", device,
+           "--screen-share", "where",   # its helper is not on this machine: the tile is there as in an image
            "--quick-fit-red" if red else "--quick-fit"]
     r = subprocess.run(cmd, cwd=ROOT, env=R.env_for(card), text=True, errors="replace",
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
@@ -116,6 +117,8 @@ def main():
                     if every not in ("own", "cable") and p["placed"] != p["tiles"]:
                         fails.append("%s %s %s: %d of %d tiles placed" % (device, code, every, p["placed"],
                                                                          p["tiles"]))
+                    if "share-screen" not in mine:
+                        fails.append("%s %s %s: no Share Screen tile" % (device, code, every))
                     for n, v in sorted(mine.items()):
                         if v["lost"]:
                             fails.append("%s %s %s: %s's state word (%d units) has no room under its name in a "

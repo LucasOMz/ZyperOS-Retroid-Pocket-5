@@ -1638,6 +1638,14 @@ check-quick-square:
 	fi
 	@python3 tools/quick-square-check.py
 
+# The ground between two tiles of Quick Settings while the cursor crosses it,
+# in the host launcher's pictures
+check-quick-glide:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/quick-glide-check.py
+
 # Night Mode (src/nightmode.h): its warmth in the table, the file's nights
 # and the clock against them, the nights in two zones across summer time's
 # ends, and the migration from Appearance's Auto on a scratch database

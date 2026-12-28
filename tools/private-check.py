@@ -265,6 +265,7 @@ KNOWN = {
     "quick_radio.c:wifi_tile_state": "quick_line_who(out, w->ssid);",
     "quick_radio.c:bt_tile_state": "quick_line_who(out, g_bt.headset);",
     "quick_radio.c:ssh_state": "quick_line_who(out, way);",
+    "quick_radio.c:share_state": "quick_line_who(out, tv);",
     "btlook.c:btlook_now": "no: it hands the names on, and MENU's row, the Bluetooth page and the tile hide them",
     # the game has the panel again, whatever the last frames here did
     "capjoin.c:capjoin_behind": "if (plat_resident_shown()) private_covered();",
@@ -324,6 +325,7 @@ KNOWN = {
     "sharepanel.c:code_draw": "private_mark_live();",
     "shareview_screen.c:screenshare_show": "see sharepanel.c:code_draw",
     "shareview_screen.c:code_show": "see sharepanel.c:code_draw",
+    "shareview_screen.c:screenshare_row_tv": "see quick_radio.c:share_state",
     "shareview_screen.c:screenshare_row_value": "private_name(g_shot_screenshare ? SHOT_TV : sharetv_name())",
     "shareview_screen.c:tv_page": "private_name(sharetv_name())",
     "shareview_screen.c:where_show": ("private_name(l->tv[i].name)", "private_name(l->tv[i].model)"),
@@ -587,7 +589,7 @@ def look(src, cut=None):
 # goes through pose_name() or pose_code(), or is said here to be no name.
 POSE = re.compile(r"(?:^|_)(?:shot|pose|fixture)s?(?:_|$)|_preview$")
 # What is given to these is read or said, and not drawn
-NOT_DRAWN = re.compile(r"\b(?:str(?:n?case)?n?cmp|strstr|strchr|getenv|f?printf|fopen|_Static_assert|pose_name|pose_code|pose_ticket|shot_is)\s*\(")
+NOT_DRAWN = re.compile(r"\b(?:str(?:n?case)?n?cmp|strstr|strchr|getenv|f?printf|sscanf|fopen|_Static_assert|pose_name|pose_code|pose_ticket|shot_is)\s*\(")
 # These draw nothing: they make a real screenshot's file, or say what a check found
 NOT_POSES = {"window_shot", "shot_to_desktop", "mk_merge_shot", "controls_fit_ports", "controls_fit_report", "shot_corner_clear",
              "take_shot"}

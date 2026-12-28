@@ -283,14 +283,15 @@ static void ticks(unsigned ms)
 /* ---- the checks --------------------------------------------------------- */
 
 /* The system table: the NES's core, with its buttons and two players and
- * its frames as they always were, and the Super Nintendo's two cores, with
+ * its frames as they always were, and the Super Nintendo's three cores, with
  * its buttons and its frames with moves; no other */
 static void offered_on_its_systems(void)
 {
-	const p2_system *s = p2_system_of("fceumm"), *t = p2_system_of("snes9x2010"), *u = p2_system_of("snes9x");
+	const p2_system *s = p2_system_of("fceumm"), *t = p2_system_of("snes9x2010"), *u = p2_system_of("snes9x"),
+	                *b = p2_system_of("snes9x_beehive");
 
 	CHECK(p2_offered("fceumm", true));
-	CHECK(p2_offered("snes9x2010", true) && p2_offered("snes9x", true));
+	CHECK(p2_offered("snes9x2010", true) && p2_offered("snes9x", true) && p2_offered("snes9x_beehive", true));
 	CHECK(!p2_offered("mgba", true) && !p2_offered("genesis_plus_gx", true) && !p2_offered("mednafen_pce_fast", true));
 	CHECK(!p2_offered("", true) && !p2_offered(NULL, true) && !p2_offered("fceumm2", true) && !p2_offered("snes9x2005", true));
 	/* ...and on a device that has it: not the Brick, which never ran it */
@@ -298,10 +299,55 @@ static void offered_on_its_systems(void)
 	CHECK(s && s->buttons == 0x01FDu && s->players == 2 && !s->moves);
 	CHECK(t && t->buttons == 0x0FFFu && t->players == 2 && t->moves);
 	CHECK(u && u->buttons == 0x0FFFu && u->players == 2 && u->moves);
+	CHECK(b && b->buttons == 0x0FFFu && b->players == 2 && b->moves);
 	/* Nothing starts on a core it is not offered on, or with no link */
 	fresh();
 	CHECK(!p2_start("mgba", P2_HOTSPOT) && p2_state_now() == P2_OFF && g_nlog == 0);
 	CHECK(!p2_start("fceumm", P2_NO_LINK) && p2_state_now() == P2_OFF && g_nlog == 0);
+}
+
+/* A shelf of config/systems.cfg with one core in the table has them all there,
+ * alike: a game's Core row moves it from one to the next, and its friend's
+ * phone must not go with the core. (Snes9x Beehive joined the SNES's shelf with
+ * no row, and Fetch on it said that a friend can play with no way to.) */
+static void offered_on_the_whole_shelf(void)
+{
+	char line[512];
+	FILE *f = fopen("config/systems.cfg", "r");
+	int shelves = 0;
+
+	CHECK(f != NULL);
+	while (f && fgets(line, sizeof line, f)) {
+		const char *core[16], *name = line + 4;
+		const p2_system *first = NULL;
+		char *p = line;
+		int field, n = 0, i;
+
+		if (strncmp(line, "sys|", 4)) continue;
+		for (field = 0; field < 3 && p; field++)
+			if ((p = strchr(p, '|')) != NULL) *p++ = '\0';
+		if (!p) continue;
+		p[strcspn(p, "|\n")] = '\0';
+		for (p = strtok(p, ","); p; p = strtok(NULL, ",")) {
+			CHECK(n < 16);
+			if (n < 16) core[n++] = p;
+		}
+		for (i = 0; i < n && !first; i++) first = p2_system_of(core[i]);
+		if (!first) continue;
+		shelves++;
+		for (i = 0; i < n; i++) {
+			const p2_system *s = p2_system_of(core[i]);
+
+			if (!s) printf("  %s: %s has a row in src/p2.c's SYSTEMS and %s has none\n",
+			               name, first->core, core[i]);
+			CHECK(s != NULL);
+			CHECK(!s || (s->buttons == first->buttons && s->players == first->players &&
+			             s->moves == first->moves));
+		}
+	}
+	if (f) fclose(f);
+	/* The NES's and the Super Nintendo's */
+	CHECK(shelves == 2);
 }
 
 /* Same Buttons' systems (p2.h): exactly the lab's list, by the system's
@@ -1636,8 +1682,14 @@ static void hint_only_fetch(void)
 	CHECK(p2_hint_is(name));
 	name[5] = 'E';
 	CHECK(!p2_hint_is(name) && !p2_hint_is("ANOTHER GAME         "));
-	/* Its system has Player 2, or the key would lead nowhere */
-	CHECK(p2_same_offered("SFC"));
+	/* Only where its Player 2 page has the friend's phone: on the core it runs
+	 * on and on this device, or the pop-up says what nobody can do. Same
+	 * Buttons alone is no friend's phone */
+	CHECK(p2_hint_for("SFC", "Fetch.sfc", "snes9x2010", true) && p2_hint_for("SFC", "Fetch.sfc", "snes9x", true));
+	CHECK(p2_hint_for("SFC", "Fetch.sfc", "snes9x_beehive", true));
+	CHECK(!p2_hint_for("SFC", "Fetch.sfc", "snes9x2005", true) && !p2_hint_for("SFC", "Fetch.sfc", NULL, true));
+	CHECK(!p2_hint_for("SFC", "Fetch.sfc", "snes9x2010", false));
+	CHECK(!p2_hint_for("SFC", "Another Game.sfc", "snes9x2010", true));
 }
 
 int main(void)
@@ -1646,6 +1698,7 @@ int main(void)
 	if (!freopen("/dev/null", "w", stderr)) return 1;
 	p2_use(&FAKE);
 	offered_on_its_systems();
+	offered_on_the_whole_shelf();
 	link_choice();
 	join_urls();
 	answers();

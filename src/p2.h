@@ -40,7 +40,8 @@
  * the RetroPad buttons a guest gets (libretro's bit ids, within
  * P2S_PAD_CEILING) and how many play at once, the handheld's own player
  * included. Diatom and p2d take both from SETPLAYER2, and the page builds its
- * pad from the buttons, so a system is added here: one row, and its pad's
+ * pad from the buttons, so a system is added here: a row for each core of its
+ * shelf in config/systems.cfg (make check-p2 names one left out), and its pad's
  * layout on the page (res/web/play/pad.js) if its buttons are neither the
  * NES's nor a Super Nintendo's. `moves` says how its frames go to the page
  * (src/p2d/codec.h): false for a picture of 256 colors at most that mostly
@@ -332,6 +333,10 @@ bool p2_waiting_said(p2_choice now, p2_state st);
 /* Whether a game's file is worth a look into it: by its system's tag and its
  * name, so no other game's start reads a byte more */
 bool p2_hint_named(const char *tag, const char *file);
+/* ...and whether its Player 2 page offers the friend's phone: on the core the
+ * game runs on and on this device (p2_offered), or the pop-up would send the
+ * player to a page that cannot do what it said */
+bool p2_hint_for(const char *tag, const char *file, const char *core, bool device);
 /* ...and what the look found: the cartridge's name, P2_HINT_NAME bytes */
 bool p2_hint_is(const char *name);
 

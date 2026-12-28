@@ -200,3 +200,49 @@ int alb_pan_most(int size, int room)
 {
 	return size > room ? (size - room) / 2 : 0;
 }
+
+int alb_line_x(int w, int x0, int x1, int canvas_w)
+{
+	int x = (canvas_w - w) / 2;
+
+	if (x + w > x1) x = x1 - w;
+	return x < x0 ? x0 : x;
+}
+
+void alb_tabs_fit(const int *w, const int *small, int n, int open, int prev, int next, int x0, int x1,
+                  int canvas_w, alb_tabs_row *out)
+{
+	static const struct { int gap; bool small; } STEP[] = { { 30, false }, { 16, false }, { 16, true } };
+	const int steps = (int)(sizeof STEP / sizeof STEP[0]);
+	int gap = 16, total = 0, x, s;
+
+	memset(out, 0, sizeof *out);
+	if (n > ALB_TABS_MOST) n = ALB_TABS_MOST;
+	for (s = 0; s < steps; s++) {
+		const int *of = STEP[s].small ? small : w;
+
+		gap = STEP[s].gap;
+		total = prev + next + gap * (n + 1);
+		for (int i = 0; i < n; i++) total += of[i];
+		if (total <= x1 - x0) break;
+	}
+	out->n = n;
+	out->small = s < steps ? STEP[s].small : true;
+	out->w = (out->small ? small : w)[open];
+	if (s == steps) {
+		int room = x1 - x0 - prev - next - 2 * gap;
+
+		out->first = open;
+		out->n = 1;
+		if (out->w > room) out->w = room > 0 ? room : 0;
+		total = prev + next + 2 * gap + out->w;
+	}
+	x = alb_line_x(total, x0, x1, canvas_w);
+	out->prev = x;
+	x += prev + gap;
+	for (int i = out->first; i < out->first + out->n; i++) {
+		out->x[i] = x;
+		x += (out->n == 1 ? out->w : (out->small ? small : w)[i]) + gap;
+	}
+	out->next = x;
+}

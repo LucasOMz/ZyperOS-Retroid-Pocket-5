@@ -612,6 +612,12 @@ bool screenshare_row_live(void)
 	return live;
 }
 
+const char *screenshare_row_tv(void)
+{
+	if (g_shot_screenshare) return shot_tv() ? SHOT_TV : NULL;
+	return tv_now() == TV_ASKING || tv_now() == TV_ON ? sharetv_name() : NULL;
+}
+
 const char *screenshare_row_value(void)
 {
 	const int n = g_shot_screenshare ? (shot_is("watching") ? 2 : 0) : screenshare_viewers();
@@ -640,6 +646,7 @@ typedef struct {
 	void (*backdrop)(app *a, void *ctx, float scrim);
 	menu_result (*on_power)(app *a, void *ctx);
 	void *ctx;
+	bool no_quit;       /* over Quick Settings: X is nothing here */
 } page_over;
 
 typedef enum {
@@ -674,7 +681,7 @@ static page_pass pass_begin(app *a, const page_over *o, int lv)
 	 * in-game menu (DESIGN.md 11.28): heard as A is, and done by that menu
 	 * once every page of this one has closed. From MENU's row X has nothing
 	 * to do here, and neither have Y and SELECT anywhere: each says so. */
-	if (g_quit_asked || (o->on_power && a->in.pressed[IN_X])) {
+	if (g_quit_asked || (o->on_power && !o->no_quit && a->in.pressed[IN_X])) {
 		if (!g_quit_asked) uisound_play(DS_SOUND_ACCEPT);
 		g_quit_asked = true;
 		panel_close(a, lv, true);
@@ -1175,10 +1182,9 @@ static bool where_page(app *a, const page_over *o)
 
 /* ---- the row's A ------------------------------------------------------------------- */
 
-bool screenshare_row_open_over(app *a, void (*backdrop)(app *a, void *ctx, float scrim),
-                         menu_result (*on_power)(app *a, void *ctx), void *ctx)
+static bool row_open(app *a, const page_over *at)
 {
-	const page_over o = { backdrop, on_power, ctx };
+	const page_over o = *at;
 
 	/* A share that runs: its own page, a TV's first, which has the way to the code */
 	if (tv_now() != TV_OFF) return tv_page(a, &o);
@@ -1189,6 +1195,17 @@ bool screenshare_row_open_over(app *a, void (*backdrop)(app *a, void *ctx, float
 	if (screenshare_row_live() && recording_first()) return false;
 	if (screenshare_row_live() && screenshare_tv_here()) return where_page(a, &o);
 	return screenshare_screen(a, &o);
+}
+
+bool screenshare_row_open_over(app *a, void (*backdrop)(app *a, void *ctx, float scrim),
+                         menu_result (*on_power)(app *a, void *ctx), void *ctx)
+{
+	return row_open(a, &(page_over){ backdrop, on_power, ctx, false });
+}
+
+bool screenshare_open_sheet(app *a, const menu_style *sheet)
+{
+	return row_open(a, &(page_over){ sheet->backdrop, sheet->on_power, NULL, true });
 }
 
 void screenshare_row_open(app *a) { screenshare_row_open_over(a, NULL, NULL, NULL); }

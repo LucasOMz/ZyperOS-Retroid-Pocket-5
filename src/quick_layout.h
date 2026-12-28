@@ -45,12 +45,12 @@ typedef enum {
 	QUICK_RECORD,        /* Record Screen */
 	QUICK_NETWORK,       /* Private Network */
 	QUICK_TRANSFER,      /* Wi-Fi File Transfer; File Transfer by cable alone */
+	QUICK_SHARE_SCREEN,  /* beside it: both are for another screen */
 	QUICK_LOCK,          /* Lock Screen */
 	QUICK_POWER,         /* Power Off */
 	QUICK_APPEARANCE,
 	QUICK_AUTO_OFF,
 	QUICK_SSH,           /* with Developer Mode */
-	QUICK_SHARE_SCREEN,
 	QUICK_SHARE_GAMES,
 	QUICK_COLORS,        /* Screen Colors */
 	QUICK_SAVER,         /* Screensaver */
