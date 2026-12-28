@@ -2260,11 +2260,11 @@ function statusJobs() {
 	const g = state.games;
 	if (!page && g.paths.length && (g.scanning || g.scan)) {
 		const last = g.paths[g.paths.length - 1];
-		const name = g.paths.length > 1 ? plural(g.paths.length, "folder", "folders") : last.split(/[\\/]/).filter(Boolean).pop() || last;
+		const name = (window.zMig && window.zMig.addedFrom()) || (g.paths.length > 1 ? plural(g.paths.length, "folder", "folders") : last.split(/[\\/]/).filter(Boolean).pop() || last);
 		const at = g.scanning || g.mediaLooking ? indexAt() : null, title = "Indexing " + g.paths.join(", ") + " for games, BIOS files and media.";
 		jobs.push({ key: "index", ...(at && !at.known
 			? { state: "down is-turn", label: "Finding files in " + name + " · " + (g.indexFiles || 0).toLocaleString(), pct: "", frac: 0.25, title }
-			: at ? { state: "down", label: "Indexing " + name + (at.count ? " ·" : ""), pct: at.count + eta(at.left), frac: at.frac, title: title + (at.long ? " " + INDEX_LONG : "") }
+			: at ? { state: "down", label: "Indexing " + name + " ·", /* (a part of the whole look, never back: each of its stages counts other things) */ pct: Math.floor(100 * at.frac) + "%" + eta(at.left), frac: at.frac, title: title + (at.long ? " " + INDEX_LONG : "") }
 			: { state: "done", label: "Indexed " + name + " · " + gamesN(g.scan.games.length), pct: "", frac: 1, title: "Indexed: " + g.paths.join(", ") }) });
 	}
 	// The card's videos' sound fixed (soundfix.rs): MP3 sound labeled as MP4 audio, which the handheld plays silent
@@ -4487,7 +4487,7 @@ async function scanGames() {
 	// The games first, with no covers or videos: the table comes as soon as
 	// they're read, and those are looked for after (scanMedia)
 	try {
-		const scan = await invoke("scan_games", { paths: g.paths, card: g.scanCard, media: NO_MEDIA });
+		const scan = await invoke("scan_games", { paths: g.paths, card: g.scanCard, media: NO_MEDIA, look: asked });
 		if (asked !== scanGames.asked) return;
 		applyScan(scan);
 	} catch (e) {
@@ -4520,7 +4520,7 @@ async function scanMedia(asked, on) {
 	g.progress = null;
 	renderSoon();
 	try {
-		const scan = await invoke("scan_games", { paths: g.paths, card: g.scanCard, media: want });
+		const scan = await invoke("scan_games", { paths: g.paths, card: g.scanCard, media: want, look: asked });
 		if (asked !== scanGames.asked) return;
 		// The same games, numbered the same: everything chosen stays as it
 		// is. (Folders read again can number them otherwise: then as a new
@@ -12444,9 +12444,10 @@ function soundFixFor(card) {
 }
 listen("sound-fix", (e) => { if (state.soundFix && e.payload.all) { state.soundFix.show = true; renderStatus(); } });
 listen("scan-folders", (e) => {
-	const g = state.games;
-	g.foldersLeft = e.payload;
-	if (g.foldersAll == null) g.foldersAll = e.payload;
+	const g = state.games, [look, left] = e.payload;
+	if (look !== scanGames.asked) return;
+	g.foldersLeft = left;
+	if (g.foldersAll == null) g.foldersAll = left;
 	if (state.step === "games") renderWait();
 });
 // The card changed under the installer: the page asks to read it again
@@ -12473,6 +12474,8 @@ listen("prefetch", (e) => {
 	if (state.screen === "main" && state.step === "review") render();
 });
 listen("scanning", (e) => {
+	// (a look stopped can still send its last after the next has begun: that one is not of this look)
+	if (e.payload.look !== scanGames.asked) return;
 	state.games.progress = e.payload;
 	if (e.payload.stage === "looking") state.games.indexFiles = e.payload.files;
 	renderStatus();
@@ -13762,23 +13765,23 @@ function demo() {
 				const tick = () => {
 					if (files < 300) {
 						files += 37;
-						emit("scanning", { stage: "looking", files });
+						emit("scanning", { look: args.look, stage: "looking", files });
 						return setTimeout(tick, 120);
 					}
 					if (done < 10) {
-						emit("scanning", { stage: "reading", done, total: 10, name: ["Tetris (World)", "Chrono Trigger (USA)", "Sonic CD (USA)"][done % 3], system: ["GB", "SNES", null][done % 3] });
+						emit("scanning", { look: args.look, stage: "reading", done, total: 10, name: ["Tetris (World)", "Chrono Trigger (USA)", "Sonic CD (USA)"][done % 3], system: ["GB", "SNES", null][done % 3] });
 						done += 1;
 						return setTimeout(tick, 250);
 					}
 					if (any && demo.lastScan) {
 						if (done < 22) {
-							emit("scanning", { stage: "media", done: done - 10, total: 12, system: ["PCE", "SNES", "MD"][done % 3] });
+							emit("scanning", { look: args.look, stage: "media", done: done - 10, total: 12, system: ["PCE", "SNES", "MD"][done % 3] });
 							done += 1;
 							return setTimeout(tick, 400);
 						}
 					} else {
-						emit("scanning", { stage: "sorting", games: 10 });
-						for (let k = 0; k < 10; k++) setTimeout(() => emit("scanning", { stage: "checking", done: k, total: 10, system: ["PCE", "SNES", "MD"][k % 3] }), 150 * k);
+						emit("scanning", { look: args.look, stage: "sorting", games: 10 });
+						for (let k = 0; k < 10; k++) setTimeout(() => emit("scanning", { look: args.look, stage: "checking", done: k, total: 10, system: ["PCE", "SNES", "MD"][k % 3] }), 150 * k);
 					}
 					// What each can be made into (games.rs's makes, convert.rs's
 					// info): Beehive's sizes for a .hive at each step, a .chd

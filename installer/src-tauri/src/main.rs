@@ -2426,13 +2426,23 @@ fn scan_details(app: AppHandle, scan: u64, id: usize) -> Result<Option<esmedia::
     Ok(list.entries.get(at).and_then(|e| esmedia::details(e, &g.name)))
 }
 
+/// How far a look got, and which look of the page's it is
+#[derive(serde::Serialize, Clone)]
+struct Seen {
+    look: Option<u64>,
+    #[serde(flatten)]
+    at: games::ScanProgress,
+}
+
 /// Add games: the player's folders and files looked through for games
 /// (games.rs), and which of them the card (`card`, by its id) has already.
-/// "scanning" events say how far it got; stop_scan stops it
+/// "scanning" events say how far it got, each with the page's number of
+/// this look (`look`): one stopped can still send its last after the next
+/// has begun; stop_scan stops it
 #[tauri::command]
 /// `groups`: discs the player put together as one game, each made one
 /// after the folders' looks are joined (games::regroup)
-async fn scan_games(app: AppHandle, paths: Vec<String>, card: Option<String>, media: Option<games::MediaLook>, groups: Option<Vec<games::DiscGroup>>) -> Result<games::Scan, String> {
+async fn scan_games(app: AppHandle, paths: Vec<String>, card: Option<String>, media: Option<games::MediaLook>, groups: Option<Vec<games::DiscGroup>>, look: Option<u64>) -> Result<games::Scan, String> {
     log_line!("look: {} folders: {}", paths.len(), paths.join(" | "));
     let began = std::time::Instant::now();
     // what of the games' lists and media to read: the Covers and videos
@@ -2465,7 +2475,7 @@ async fn scan_games(app: AppHandle, paths: Vec<String>, card: Option<String>, me
         let mut seen = |p: games::ScanProgress| {
             let now = std::mem::discriminant(&p);
             if now != stage || last.elapsed().as_millis() >= 200 {
-                let _ = a.emit("scanning", p);
+                let _ = a.emit("scanning", Seen { look, at: p });
                 last = std::time::Instant::now();
                 stage = now;
             }
@@ -2501,7 +2511,7 @@ async fn scan_games(app: AppHandle, paths: Vec<String>, card: Option<String>, me
                 }
             }
             if had.is_none_or(|(_, _, s)| !s.looked.has(want)) {
-                let _ = a.emit("scan-folders", left);
+                let _ = a.emit("scan-folders", (look, left));
                 left -= 1;
             }
             let mut s = match had {
@@ -5135,6 +5145,13 @@ fn main() {
 #[cfg(test)]
 mod left_downloads_tests {
     use super::*;
+
+    /// The page reads a look's progress as one object: its number beside the stage's own fields (app.js, "scanning")
+    #[test]
+    fn a_looks_progress_has_its_number() {
+        let p = Seen { look: Some(3), at: games::ScanProgress::Looking { files: 7 } };
+        assert_eq!(serde_json::to_value(p).unwrap(), serde_json::json!({ "look": 3, "stage": "looking", "files": 7 }));
+    }
 
     #[test]
     fn only_a_quit_installers_downloads_go() {
