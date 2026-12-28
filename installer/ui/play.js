@@ -2629,8 +2629,10 @@
 		for (;;) { yield* asked(); yield* rest(); yield* asked(); idle = true; yield* ++nth % 2 === 0 ? act(nextBig(), pick(T)) : Math.random() < .5 ? act(pick([...FINDS, ...ALIVE])[0], pick(T)) : Math.random() < .2 ? swap(...T.slice(1).sort(() => Math.random() - .5).slice(0, 2)) : act(next(), pick(T)); idle = false; }
 	}
 	// ---- the card ejected: he takes it across to the handheld, puts it in, and it lights up
+	// a button clicked while the page is still coming in: all of it is there at once, and the button does what it says
+	function arrive() { if (mode !== "in") return; for (const t of pieces) { t.el.classList.remove("wait"); t.w = 17; t.z = .34; } set({ spin: 0 }); const top = T[2] || T.at(-1); score(END.points, top.cx, top.t - 40); mode = "check"; script = checks(); }
 	let ejected = false; async function eject(e) {
-		const b = e.currentTarget, x = END.eject, l = b.textContent, s0 = steps[0].querySelector("small"); if (ejected || !x || x.busy || mode === "in" || mode === "out") return; b.textContent = "Ejecting…"; b.disabled = true; await endEject(); if (!b.isConnected || !END || mode === "out") return;
+		const b = e.currentTarget, x = END.eject, l = b.textContent, s0 = steps[0].querySelector("small"); if (ejected || !x || x.busy || mode === "out") return; arrive(); b.textContent = "Ejecting…"; b.disabled = true; await endEject(); if (!b.isConnected || !END || mode === "out") return;
 		if (!x.done) { s0.textContent = x.error; s0.classList.add("bad"); b.textContent = l; b.disabled = false; whine(); kick(pieces.find((t) => t.el === steps[0]) || T[0], { x: -160 }); return; }
 		ejected = true; { const a = fin.querySelector("[data-add]"); if (a) { a.disabled = true; a.title = "The card is ejected"; } } if (over) return say1(); settle(); T.forEach((t) => pass(t));
 		function say1() { const s = steps[0]; s.classList.remove("now"); s.classList.add("done"); s.lastElementChild.querySelector("b").textContent = END.flash ? "Flash Drive ejected" : "Card ejected"; s0.textContent = END.flash ? "You can unplug the cable." : "It is safe to remove."; s0.classList.remove("bad"); b.hidden = true; steps[1].classList.add("now"); } if (still.matches || !Z || END.flash) { say1(); return; }
@@ -2714,7 +2716,7 @@
 	// the page under the finished one: `next` goes there. Seen once, as he takes this one away
 	let next = null; function turnTo() { const n = next; next = null; root.classList.remove("fin-on", "fun-bad"); n(); cur = [...document.body.children].filter((e) => !mine1(e)); }
 	const shut = () => { fin.classList.remove("up"); flat(); END = null; bad1 = false; mode = ""; page1 = pageNow(); over = ""; stillAt = performance.now(); facePaint(); };
-	function leave(f, to) { if (!END || mode === "in" || mode === "out") return; settle(); next = to; beat = null; if (still.matches || !Z) return quit(to); mode = "out"; script = (function* () { yield* f(); shut(); yield* idler(); })(); }
+	function leave(f, to) { if (!END || mode === "out") return; const early = mode === "in"; settle(); next = to; beat = null; if (still.matches || !Z || early) return quit(to); mode = "out"; script = (function* () { yield* f(); shut(); yield* idler(); })(); }
 	// plain: going back, and anything with the fun off
 	function quit(to) { settle(); drop1(); next = to; turnTo(); shut(); beat = null; script = idler(); }
 	const drop1 = () => { pieces = []; T = []; I = []; if (Z) { Z = null; zc.style.display = "none"; } };

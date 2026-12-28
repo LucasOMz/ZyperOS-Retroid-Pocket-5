@@ -11634,6 +11634,7 @@ async function endEject() {
 		e.done = true;
 	} catch (err) {
 		e.error = sentence(String(err));
+		logPage("the card was not ejected: " + err);
 	}
 	e.busy = false;
 }
