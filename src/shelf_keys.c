@@ -61,6 +61,19 @@ void enter_system(app *a)
 	prime_window(a, a->sys_cursor);
 }
 
+/* A on a system of the home: its shelf, or at once the program of a console
+ * that is one (systems.cfg's opens line), whose launch has A's sound */
+static void home_accepted(app *a)
+{
+	if (a->sys.systems[a->sys_cursor].opens_itself && a->view[a->sys_cursor].list.count > 0) {
+		a->view[a->sys_cursor].cursor = 0;
+		launch(a);
+		return;
+	}
+	uisound_play(DS_SOUND_ACCEPT);
+	enter_system(a);
+}
+
 /* Favorite in a game's details: a favorite added is a reward, one taken away goes back, and a
  * list already full (FAV_MAX) is a press nothing can act on. */
 void fav_toggle_heard(const char *tag, const char *file)
@@ -225,7 +238,7 @@ void update_systems(app *a)
 			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
 			else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
 			else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
-			else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
+			else home_accepted(a);
 		}
 		home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
 		return;
@@ -255,7 +268,7 @@ void update_systems(app *a)
 		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
 		else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
 		else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
-		else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
+		else home_accepted(a);
 	}
 	home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
 }

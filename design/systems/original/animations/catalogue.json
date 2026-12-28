@@ -9215,6 +9215,105 @@
       "still_sha256": "20ce3e073eee16b5f877b36de2257066b31bb51feab0a2b6ea25577521d8ad77"
     },
     {
+      "key": "STEAM",
+      "name": "Steam",
+      "description": "The screen comes on, a bar fills, the games show, and steam rises behind it",
+      "cell": 256,
+      "cols": 8,
+      "rows": 2,
+      "unique": 9,
+      "duration_ms": 5500,
+      "kind": "system",
+      "static": false,
+      "expected_poses": 9,
+      "pixel": true,
+      "grid": 256,
+      "motion_bounds": [
+        60,
+        28,
+        136,
+        178
+      ],
+      "frames": [
+        {
+          "tile": 0,
+          "ms": 1300
+        },
+        {
+          "tile": 1,
+          "ms": 220
+        },
+        {
+          "tile": 2,
+          "ms": 220
+        },
+        {
+          "tile": 3,
+          "ms": 260
+        },
+        {
+          "tile": 4,
+          "ms": 500
+        },
+        {
+          "tile": 5,
+          "ms": 500
+        },
+        {
+          "tile": 6,
+          "ms": 500
+        },
+        {
+          "tile": 7,
+          "ms": 1100
+        },
+        {
+          "tile": 8,
+          "ms": 900
+        }
+      ],
+      "still_time_ms": 0,
+      "decoded_atlas_bytes": 4194304,
+      "inputs": [
+        "pixel/STEAM/palette.txt",
+        "pixel/STEAM/case.txt",
+        "pixel/STEAM/scene.json",
+        "pixel/STEAM/poses/b1.txt",
+        "pixel/STEAM/poses/b2.txt",
+        "pixel/STEAM/poses/b3.txt",
+        "pixel/STEAM/poses/g0.txt",
+        "pixel/STEAM/poses/g1.txt",
+        "pixel/STEAM/poses/g2.txt",
+        "pixel/STEAM/poses/g4.txt",
+        "pixel/STEAM/poses/g5.txt",
+        "pixel/STEAM/poses/rest.txt"
+      ],
+      "renderers": [
+        "../../tools/systemart-pixel.py"
+      ],
+      "input_sha256": {
+        "pixel/STEAM/palette.txt": "c9d494de76f07043d12d772b9bb216967e366e44673cf089ba3b3de162d41a25",
+        "pixel/STEAM/case.txt": "8cd139c095e7146b28757650909fc0fb7844b03296886321b6b3e6b3408de173",
+        "pixel/STEAM/scene.json": "b6117a541e14be78312cd624ec2f6bbafd69b53c1ac97862bd0beb4941a87044",
+        "pixel/STEAM/poses/b1.txt": "5b4a900b8c1d6aa6da4730b77e93ac1d9868a331535c8dca0e4d2af14584a778",
+        "pixel/STEAM/poses/b2.txt": "247f199931e9b5d0f0c5cbd7bc2e65b3e08eae90620c400228e6fed2b30c0cd5",
+        "pixel/STEAM/poses/b3.txt": "7661c35f6c546e907d21a7620a06a1cb30a74eb56c06b4d89427f046cf5eff50",
+        "pixel/STEAM/poses/g0.txt": "7714fa55ce639ce5ba77802d72f7c19852d65d1a7eea415f0babbfaaef71c1bc",
+        "pixel/STEAM/poses/g1.txt": "e430476817555e660632e9b65dd379fb5925a0fbbe7c8d4a33f5721abdc052e4",
+        "pixel/STEAM/poses/g2.txt": "6fb5fa70965ba550deea9e7d6728c2e74f5e8afa106ec39520aa6efc200f751d",
+        "pixel/STEAM/poses/g4.txt": "40697cfb794e5e56df9c8945b6d8377ac0fc0862790427b06a1c0bf57717fbf2",
+        "pixel/STEAM/poses/g5.txt": "d6bcdca775b8f9e48ac4808e477f4450a3e568e2a4b6d86c1ea8b03717d26e9f",
+        "pixel/STEAM/poses/rest.txt": "b8ff84c8aa13d1c25532db0d39366d17a1b21cede065343c6087529fe0945c99"
+      },
+      "renderer_sha256": {
+        "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
+      },
+      "atlas": "STEAM.png",
+      "still": "STEAM-still.png",
+      "atlas_sha256": "d98cfcf89665eb178063ae7893edb49e47b8cbc7d4d5928b4d0b85975054b7d4",
+      "still_sha256": "117427d5fa4a59d29bc4f7f0f3057285bde8688c6a5da7b5c91a65ed157b6d34"
+    },
+    {
       "key": "TIC80",
       "name": "TIC-80",
       "description": "The brackets open and the star lifts",

@@ -5517,6 +5517,12 @@ check-refused-launch: native
 check-core-takes: native
 	@python3 tools/core-takes-check.py
 
+# A console that is one program (config/systems.cfg's opens line): A on the
+# home starts it, and the launcher comes back on the home
+.PHONY: check-opensitself
+check-opensitself: native
+	@python3 tools/opensitself-check.py
+
 # A game with a core of its own changes no shelf's core, a shelf coming or
 # going while it ran too (src/launch_screen.c core_lend, core_return)
 .PHONY: check-shelfcore

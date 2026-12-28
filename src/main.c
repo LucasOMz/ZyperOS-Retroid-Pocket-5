@@ -6250,7 +6250,7 @@ bool random_pick(app *a, bool all, int *shelf, int *game)
 		count[i] = sys_games(&a->view[i])->count;
 		/* Not MP4, whose cards are albums, nor - from every system -
 		 * Favorites, whose games are on their own shelves too */
-		use[i] = all ? !is_mp4(s) && !is_apps(s) && !a->view[i].owner && !pm_only_offer(a, i)
+		use[i] = all ? !is_mp4(s) && !is_apps(s) && !s->opens_itself && !a->view[i].owner && !pm_only_offer(a, i)
 		             : i == a->sys_cursor && !is_mp4(s);
 	}
 	/* Never an entry of a shelf's own that is no game (Splore's, PortMaster's
@@ -11168,10 +11168,12 @@ int main(int argc, char *argv[])
 	/* Back from a port: on its game list, as a Diatom game comes back. Not
 	 * onto Apps where the start before this one found that the handheld
 	 * starts none: that is the home, with the cursor on Apps, as it has no
-	 * shelf there (enter_system) */
+	 * shelf there (enter_system). Nor onto a console that is one program,
+	 * which the home started (opens_itself) */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));
 		if (!a.resume_menu && a.view[a.sys_cursor].list.count > 0 &&
+		    !a.sys.systems[a.sys_cursor].opens_itself &&
 		    !(is_apps(&a.sys.systems[a.sys_cursor]) && apps_closed())) {
 			a.screen = SCREEN_GAMES;
 			cf_reset(&a.view[a.sys_cursor].cf, a.view[a.sys_cursor].cursor);

@@ -131,6 +131,10 @@ typedef struct {
 	 * (plat_gpu_frames), and its games refused there with the reason. From
 	 * a `needs|tag|gpu-frames` line. */
 	bool needs_gpu_frames;
+	/* The console is one program with its own list of games (Steam's): A on
+	 * the home starts the one entry of its folder, with no shelf between, and
+	 * the launcher comes back on the home. From an `opens|tag|itself` line. */
+	bool opens_itself;
 	/* A frame that starts late is run undrawn, at 1x too, where the core can
 	 * leave a frame's drawing out (Diatom's RUN frameskip=late): the PSP's.
 	 * From a `frameskip|tag|late` line; the DS has it with its two screens,

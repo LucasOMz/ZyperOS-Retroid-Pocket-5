@@ -309,6 +309,17 @@ if [ -f "$P/cores/bluemsx_libretro.so" ]; then
 	cp -R "$VENDOR_DIR/bluemsx" "$P/bluemsx"
 fi
 
+# Steam's own system and the screen of its first start, for a device that has
+# it (sd/<id>/steam), beside its script (mk/card-scripts.sh)
+if [ -f "$ROOT/sd/$DEVICE/steam/Steam.sh" ]; then
+	for f in base.sqsh steamui; do
+		[ -f "$VENDOR_DIR/steam-$DEVICE/$f" ] ||
+			{ echo "payload: no $f in $VENDOR_DIR/steam-$DEVICE; run mk/build-steam-base.sh" >&2; exit 1; }
+		cp "$VENDOR_DIR/steam-$DEVICE/$f" "$P/steam/"
+	done
+	chmod +x "$P/steam/steamui"
+fi
+
 # Every system on the shelf must have its core on the card.
 #
 # The copy above is a glob: it ships whatever vendor/cores happens to hold and

@@ -385,6 +385,11 @@ static const sa_frame SA_FRAMES_STATES[] = {
     { 0, 0 },
 };
 
+static const sa_frame SA_FRAMES_STEAM[] = {
+    { 0, 1300 }, { 1, 220 }, { 2, 220 }, { 3, 260 }, { 4, 500 }, { 5, 500 }, { 6, 500 }, { 7, 1100 },
+    { 8, 900 },
+};
+
 static const sa_frame SA_FRAMES_TIC80[] = {
     { 0, 400 }, { 1, 400 },
 };
@@ -479,6 +484,7 @@ static const sa_asset SA_ASSETS[] = {
     { "SMS", "system-icons/SMS.png", "system-icons/SMS-still.png", 256, 2, 11, 39, 31, 31, 176, 192, 6000, SA_FRAMES_SMS },
     { "SNES", "system-icons/SNES.png", "system-icons/SNES-still.png", 256, 2, 11, 37, 32, 59, 165, 169, 6000, SA_FRAMES_SNES },
     { "STATES", "system-icons/STATES.png", "system-icons/STATES-still.png", 256, 0, 0, 1, 0, 0, 0, 0, 0, SA_FRAMES_STATES },
+    { "STEAM", "system-icons/STEAM.png", "system-icons/STEAM-still.png", 256, 2, 5, 9, 64, 30, 128, 172, 5500, SA_FRAMES_STEAM },
     { "TIC80", "system-icons/TIC80.png", "system-icons/TIC80-still.png", 256, 2, 1, 2, 59, 72, 138, 62, 800, SA_FRAMES_TIC80 },
     { "VB", "system-icons/VB.png", "system-icons/VB-still.png", 256, 3, 8, 34, 37, 113, 100, 87, 6000, SA_FRAMES_VB },
     { "VECTREX", "system-icons/VECTREX.png", "system-icons/VECTREX-still.png", 256, 4, 3, 21, 94, 65, 74, 164, 10240, SA_FRAMES_VECTREX },

@@ -1134,6 +1134,7 @@ static bool allgames_takes(const app *a, int si, const game_entry *g)
 	/* Nor an app, nor the store's entry on the Apps shelf: All Games lists
 	 * games (src/apps_screen.h) */
 	return !g->folder && !pm_is_entry(a, si, g) && !is_apps(&a->sys.systems[si]) &&
+	       !a->sys.systems[si].opens_itself &&
 	       !(!strcmp(a->sys.systems[si].tag, P8_TAG) && splore_file(g->file));
 }
 
@@ -2433,6 +2434,8 @@ int pm_shelf_offers(const app *a, int sys)
 				n++;
 		return n;
 	}
+	/* A console that is one program (Steam) has no games here, but itself */
+	if (a->sys.systems[sys].opens_itself) return gl->count;
 	/* Splore's entry is the PICO-8 shelf's own, never a game */
 	if (!strcmp(a->sys.systems[sys].tag, P8_TAG)) return splore_listing_has(gl) ? 1 : 0;
 	/* nor the store's on Apps (src/apps_screen.h) */
@@ -2445,7 +2448,8 @@ int pm_shelf_offers(const app *a, int sys)
 
 bool pm_only_offer(const app *a, int sys)
 {
-	return a->view[sys].list.count == 1 && pm_shelf_offers(a, sys) == 1;
+	/* A console that is one program is on the home for itself (Steam) */
+	return a->view[sys].list.count == 1 && pm_shelf_offers(a, sys) == 1 && !a->sys.systems[sys].opens_itself;
 }
 
 /* ---------- Splore's entry on the PICO-8 shelf (src/pico8.h) --------------

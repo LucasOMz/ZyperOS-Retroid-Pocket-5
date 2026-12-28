@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build Steam/base.sqsh, the system Steam runs in on the Retroid Pocket 5
+# Build ZyperOS/steam/base.sqsh, the system Steam runs in on the Retroid Pocket 5
 # (sd/rp5/steam/Steam.sh): Ubuntu 26.04 for 64-bit ARM, as few of its packages
 # as Valve's client, Xwayland, PulseAudio and udev want, and gamescope. Nothing
 # of Valve's client is in it: the handheld downloads that from Valve.
@@ -12,7 +12,11 @@
 # Everything runs as arm64 code, under qemu on another machine: root,
 # mmdebstrap, squashfs-tools, and qemu-aarch64 registered in binfmt_misc.
 #
-# Usage: mk/build-steam-base.sh WORK_DIR   (makes WORK_DIR/base.sqsh)
+# Usage: STEAMUI_CC=<plastron's rp5 output>/host/bin/aarch64-linux-gcc \
+#        mk/build-steam-base.sh WORK_DIR
+# makes WORK_DIR/base.sqsh and WORK_DIR/steamui, the screen of the first start,
+# which ZyperOS's own system runs and so its own compiler builds. Both go in
+# vendor/steam-rp5, where mk/payload.sh takes them from.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 W=${1:?usage: mk/build-steam-base.sh WORK_DIR}
@@ -25,7 +29,7 @@ SPIRV=d790ced752b5bfc06b6988baadef6eb2d16bdf96
 mkdir -p "$W" && W=$(cd "$W" && pwd)
 cd "$W"
 
-RUN=ca-certificates,xwayland,mesa-vulkan-drivers,libgl1-mesa-dri,libegl1,libegl-mesa0,libgles2,libglx-mesa0,libgl1,vulkan-tools,udev,dbus,pulseaudio,pulseaudio-utils,libasound2-plugins,alsa-utils,curl,xz-utils,unzip,bubblewrap,libluajit-5.1-2,libsdl2-2.0-0,libxres1,libxmu6,libxtst6,libxxf86vm1,libxcomposite1,libxcursor1,libxdamage1,libxrender1,libxi6,libdecor-0-0,libinput10,libxkbcommon0,libpixman-1-0,libxcb-ewmh2,libxcb-icccm4,libxcb-res0,libxcb-composite0,libxcb-errors0,libseat1,libdisplay-info3,libliftoff0,libnss3,libnspr4,fonts-noto-core,xdg-user-dirs,zstd,locales,e2fsprogs
+RUN=ca-certificates,xwayland,mesa-vulkan-drivers,libgl1-mesa-dri,libegl1,libegl-mesa0,libgles2,libglx-mesa0,libgl1,vulkan-tools,udev,dbus,pulseaudio,pulseaudio-utils,libasound2-plugins,alsa-utils,curl,xz-utils,unzip,bubblewrap,libluajit-5.1-2,libsdl2-2.0-0,libxres1,libxmu6,libxtst6,libxxf86vm1,libxcomposite1,libxcursor1,libxdamage1,libxrender1,libxi6,libdecor-0-0,libinput10,libxkbcommon0,libpixman-1-0,libxcb-ewmh2,libxcb-icccm4,libxcb-res0,libxcb-composite0,libxcb-errors0,libseat1,libdisplay-info3,libliftoff0,libwayland-server0,libnss3,libnspr4,fonts-noto-core,xdg-user-dirs,zstd,locales,e2fsprogs
 if [ ! -d rootfs ]; then
 	mmdebstrap --variant=minbase --architectures=arm64 --components=main,universe \
 		--aptopt='APT::Install-Recommends "false"' \
@@ -110,4 +114,6 @@ cp gamescope/LICENSE image/usr/share/doc/gamescope/copyright
 rm -rf "$W"/image/var/cache/apt/* "$W"/image/var/lib/apt/lists/*
 rm -f base.sqsh
 mksquashfs image base.sqsh -comp zstd -Xcompression-level 19 -b 1M -noappend -quiet
-ls -l base.sqsh
+${STEAMUI_CC:?the C compiler of plastron for the handheld} -O2 -Wall -Wextra -o steamui \
+	"$ROOT/sd/rp5/steam/steamui.c" -lSDL2 -lSDL2_ttf
+ls -l base.sqsh steamui

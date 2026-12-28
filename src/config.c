@@ -228,7 +228,7 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 		               !strcmp(fld[0], "controller") || !strcmp(fld[0], "stick") ||
 		               !strcmp(fld[0], "lstick") || !strcmp(fld[0], "dpadgames") ||
 		               !strcmp(fld[0], "rumble") || !strcmp(fld[0], "needs") ||
-		               !strcmp(fld[0], "frameskip") ||
+		               !strcmp(fld[0], "frameskip") || !strcmp(fld[0], "opens") ||
 	               !strcmp(fld[0], "bios") || !strcmp(fld[0], "es"))) {
 			if (nextra < (int)(sizeof extra / sizeof extra[0])) {
 				snprintf(extra[nextra].kind, sizeof extra[0].kind, "%s", fld[0]);
@@ -290,6 +290,9 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			else if (!strcmp(extra[i].kind, "needs")) {
 				/* only what the launcher knows to ask the device */
 				if (!strcmp(extra[i].value, "gpu-frames")) s->needs_gpu_frames = true;
+			}
+			else if (!strcmp(extra[i].kind, "opens")) {
+				if (!strcmp(extra[i].value, "itself")) s->opens_itself = true;
 			}
 			else if (!strcmp(extra[i].kind, "frameskip")) {
 				if (!strcmp(extra[i].value, "late")) s->late_skip = true;

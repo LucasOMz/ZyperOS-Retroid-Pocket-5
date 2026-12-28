@@ -48,6 +48,12 @@ if has_helper btalsa && grep -q '\. "$ZYPEROS_DIR/bt-alsa.sh"' "$DEVICE_SH" &&
 	echo "card-scripts: sd/$DEVICE/device.sh does not put .asoundrc in ALSA_CONFIG_PATH" >&2
 	exit 1
 fi
+# Steam's script, which the Steam console's "run:" names, for a device that has it
+if [ -f "$ROOT/sd/$DEVICE/steam/Steam.sh" ]; then
+	mkdir -p "$P/steam"
+	cp "$ROOT/sd/$DEVICE/steam/Steam.sh" "$P/steam/"
+	chmod +x "$P/steam/Steam.sh"
+fi
 if has_helper ports; then
 	# The script OpenBOR's shelf's "run:" names, beside the program
 	mkdir -p "$P/openbor"

@@ -500,14 +500,15 @@ static void home_words_of(app *a, int at, home_words *o)
 		else if (is_apps(s) && gc - apps_shelf_offers(a, at) > 0)
 			snprintf(o->line, sizeof o->line, TN(S_APPS_COUNT, gc - apps_shelf_offers(a, at)),
 			         gc - apps_shelf_offers(a, at));
-		else if (is_apps(s))
+		/* nor does a console that is one program, which is no game (Steam) */
+		else if (is_apps(s) || (s->opens_itself && gc > 0))
 			o->line[0] = '\0';
 		else if (gc > 0)
 			snprintf(o->line, sizeof o->line, TN(S_SHELF_GAMES, gc), gc);
 		else snprintf(o->line, sizeof o->line, "%s", T(S_SHELF_NO_GAMES));
 	}
 	snprintf(o->open, sizeof o->open, "%s", is_mp4(s) ? T(S_SHELF_OPEN_MP4) : is_add(s) ? T(S_STARTER_SHOW)
-	         : shots_shelf(a, at) || is_apps(s) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES));
+	         : shots_shelf(a, at) || is_apps(s) || s->opens_itself ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES));
 }
 
 /* The home as it was last, for a start's first picture: its shelves, their

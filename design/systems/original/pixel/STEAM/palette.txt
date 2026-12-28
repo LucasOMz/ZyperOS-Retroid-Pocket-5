@@ -1,0 +1,19 @@
+a #0b0e16 the outline
+b #2b3240 the case
+c #4a5568 the case, lit
+d #1c212c the case, in shade
+e #12151d a button
+f #7d8aa3 a button's edge
+g #0f1622 the screen, off
+h #17304d the screen, on
+i #24507d the screen, lit
+j #66a3d9 the bar
+k #0f2136 the bar's bed
+l #e8704f a game
+m #f2c14e a game
+n #5fc08a a game
+o #9a7be0 a game
+p #66a3d9 a game
+q #e07ba8 a game
+r #dfe9f5 the steam
+s #a9bdd6 the steam, in shade

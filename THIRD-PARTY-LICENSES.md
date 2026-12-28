@@ -215,9 +215,9 @@ Lexaloffle's.
 
 ---
 
-### Steam's system on the Retroid Pocket 5 (`Steam/base.sqsh`)
+### Steam's system on the Retroid Pocket 5 (`ZyperOS/steam/base.sqsh`)
 
-A download of its own, not part of a card image. `mk/build-steam-base.sh` makes
+In that handheld's card image alone. `mk/build-steam-base.sh` makes
 it from:
 
 | Part | License | Source |

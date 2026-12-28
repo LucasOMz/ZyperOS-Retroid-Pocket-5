@@ -1,12 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Steam, from the Ports shelf (run_port in sd/zyperos/launch.sh starts this, in
-# a mount namespace of its own). Valve's own client for 64-bit ARM under
+# Steam, a console on the home (config/systems.cfg; run_port in
+# sd/zyperos/launch.sh starts this, in a mount namespace of its own). Valve's own client for 64-bit ARM under
 # gamescope, the way ROCKNIX runs it on this chip (its packages/emulators/
 # standalone/steam, read 2026-12-28), but in a system of its own: Steam wants
 # udev, PulseAudio, Xwayland and more that ZyperOS has not.
 #
-#   Steam/base.sqsh    that system, read-only (mk/build-steam-base.sh)
+#   ZyperOS/steam/base.sqsh  that system, read-only (mk/build-steam-base.sh)
 #   Steam/data.img     ext4, made here at the first start: the client, the
 #                      games and their saves. The card is exFAT, which has no
 #                      links and no owners, and Steam needs both
@@ -16,12 +16,13 @@
 #
 # Nothing of Valve's is in either as they come: the handheld downloads the
 # client from Valve at the first start (steam-install, in the base).
+OWN=/mnt/SDCARD/ZyperOS/steam
 DIR=/mnt/SDCARD/Steam
 ROOT=/tmp/steam
 UI_PID=
 trap '' PIPE
 
-mkdir -p "$ROOT"
+mkdir -p "$ROOT" "$DIR"
 mount -t tmpfs -o mode=755 steam "$ROOT" || exit 1
 exec > "$DIR/steam.log" 2>&1
 date
@@ -32,7 +33,7 @@ ui_start() {
 	mkfifo "$ROOT/ui" || return
 	# opened for both ends, so that a screen that did not start holds nobody
 	exec 5<> "$ROOT/ui"
-	"$DIR/steamui" < "$ROOT/ui" 5>&- &
+	"$OWN/steamui" < "$ROOT/ui" 5>&- &
 	UI_PID=$!
 	exec 5> "$ROOT/ui"
 	rm -f /tmp/steam/ui
@@ -54,10 +55,10 @@ fail() {
 	exit 1
 }
 
-[ -f "$DIR/base.sqsh" ] || fail "Steam/base.sqsh is not on the card."
+[ -f "$OWN/base.sqsh" ] || fail "ZyperOS/steam/base.sqsh is not on the card."
 mkdir "$ROOT/base" "$ROOT/up" "$ROOT/work" "$ROOT/root"
-mount -t squashfs -o ro,loop "$DIR/base.sqsh" "$ROOT/base" ||
-	fail "Steam/base.sqsh does not open. Copy it to the card again."
+mount -t squashfs -o ro,loop "$OWN/base.sqsh" "$ROOT/base" ||
+	fail "ZyperOS/steam/base.sqsh does not open. Copy it to the card again."
 mount -t overlay -o "lowerdir=$ROOT/base,upperdir=$ROOT/up,workdir=$ROOT/work" steam "$ROOT/root" ||
 	fail "Steam's system could not be put together."
 R=$ROOT/root

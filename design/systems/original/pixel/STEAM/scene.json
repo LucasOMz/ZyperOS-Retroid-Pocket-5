@@ -1,0 +1,50 @@
+{
+ "key": "STEAM",
+ "name": "Steam",
+ "description": "The screen comes on, a bar fills, the games show, and steam rises behind it",
+ "region": [
+  60,
+  28,
+  136,
+  178
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "b1",
+   220
+  ],
+  [
+   "b2",
+   220
+  ],
+  [
+   "b3",
+   260
+  ],
+  [
+   "g0",
+   500
+  ],
+  [
+   "g1",
+   500
+  ],
+  [
+   "g2",
+   500
+  ],
+  [
+   "g5",
+   1100
+  ],
+  [
+   "g4",
+   900
+  ]
+ ]
+}

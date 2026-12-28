@@ -168,6 +168,12 @@ if [ -n "$pin_new" ] && [ "$pin_new" != "$pin_old" ]; then
 		cp "$ZYPEROS_DIR/scummvm/.pin" "$BIOS_PATH/scummvm/.pin"
 fi
 
+# Steam's entry, the one the home starts (config/systems.cfg's Steam row), on
+# a handheld whose payload has Steam
+if [ -f "$ZYPEROS_DIR/steam/Steam.sh" ] && [ ! -f "$ROMS_PATH/Steam/Steam.steam" ]; then
+	mkdir -p "$ROMS_PATH/Steam" && : > "$ROMS_PATH/Steam/Steam.steam"
+fi
+
 # PrBoom's base settings (config/prboom.cfg) where the Doom shelf's core
 # looks for a base config, Bios/prboom/prboom.cfg, copied again whenever a new
 # ZyperOS brings other ones. ZyperOS's file: a player's own settings go in
