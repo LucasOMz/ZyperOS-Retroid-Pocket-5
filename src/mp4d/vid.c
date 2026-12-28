@@ -148,6 +148,7 @@ typedef struct {
 	double           fdur;        /* one frame, from the stream's rate */
 	double           skip_before; /* after a seek: frames before this are not shown */
 	double           pos;         /* the newest frame's time */
+	int64_t          read;        /* the newest picture packet's, since the last seek */
 	bool             flushed, eof;
 	bool             decoded;     /* the decoder has given a picture */
 	int              refused;     /* packets it refused before that */
@@ -233,15 +234,20 @@ static void sub_packet(vdec *d)
 	if (g_wake_main) g_wake_main();
 }
 
-/* A read waits for its bytes, and another request has come. Subtitles can
- * wait for a file that is not open yet. */
+/* Another request has come. Subtitles can wait for a file that is not open
+ * yet. Read with no lock: a word late is the next look. */
+static bool vdec_asked(const vdec *d)
+{
+	return __atomic_load_n(&V.req, __ATOMIC_RELAXED) != d->req || V.quit ||
+	       (d->known && __atomic_load_n(&V.sub_req, __ATOMIC_RELAXED) != d->sub_req);
+}
+
+/* A read waits for its bytes: ended by that */
 static bool vdec_stop(void *ctx)
 {
 	vdec *d = ctx;
 
-	if (__atomic_load_n(&V.req, __ATOMIC_RELAXED) != d->req || V.quit ||
-	    (d->known && __atomic_load_n(&V.sub_req, __ATOMIC_RELAXED) != d->sub_req))
-		d->cut = true;
+	if (vdec_asked(d)) d->cut = true;
 	return d->cut;
 }
 
@@ -295,6 +301,7 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	d->tb = av_q2d(st->time_base);
 	d->fdur = st->avg_frame_rate.num > 0 ? 1.0 / av_q2d(st->avg_frame_rate) : 1.0 / 25;
 	d->skip_before = -1;
+	d->read = AV_NOPTS_VALUE;
 	fprintf(stderr, "mp4d: video: %s %dx%d %.2f fps, %d threads\n", codec->name,
 	        d->cc->width, d->cc->height, 1.0 / d->fdur, d->cc->thread_count);
 	return d;
@@ -341,10 +348,32 @@ static bool words_before(vdec *d, double at)
 	return true;
 }
 
+/* Whether the keyframe a seek to `at` starts from is behind the decoder
+ * already: it goes on from where it is, and decodes nothing twice. A file
+ * with no index gives the last one it has read for any later place: known only
+ * with one after `at` too, or it seeks. Not with words read, whose line there
+ * may have begun before (words_before). */
+static bool vdec_on_way(const vdec *d, double at)
+{
+	AVStream *st = d->fmt->streams[d->si];
+	const int64_t ts = (int64_t)(at / d->tb);
+	const AVIndexEntry *key;
+
+	if (d->cut || d->flushed || d->eof || d->ssi >= 0 || d->read == AV_NOPTS_VALUE || at <= d->pos) return false;
+	key = avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
+	return key && key->timestamp <= d->read && avformat_index_get_entry_from_timestamp(st, ts, 0);
+}
+
 static void vdec_seek(vdec *d, double at)
 {
 	const int64_t ts = (int64_t)(at / d->tb);
 
+	if (vdec_on_way(d, at)) {
+		d->skip_before = at;
+		try_restart();
+		return;
+	}
+	d->read = AV_NOPTS_VALUE;
 	d->cut = false;
 	far_again(d->fmt);
 	av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
@@ -357,7 +386,10 @@ static void vdec_seek(vdec *d, double at)
 }
 
 /* The next frame into d->fr: 1, or 0 at the end, <0 on an error. Frames
- * before a seek's target are decoded - they have to be - and not handed out. */
+ * before a seek's target are decoded - they have to be - and not handed out,
+ * but for VDEC_WAY: another request came, so the rest of the way is for
+ * nothing, and this is the picture it had come to. */
+#define VDEC_WAY 2
 static int vdec_next(vdec *d, double *pts)
 {
 	for (;;) {
@@ -371,6 +403,10 @@ static int vdec_next(vdec *d, double *pts)
 
 			d->pos = t;
 			if (d->skip_before >= 0 && t < d->skip_before - d->fdur / 2) {
+				if (vdec_asked(d)) {
+					*pts = t;
+					return VDEC_WAY;
+				}
 				av_frame_unref(d->fr);
 				continue;
 			}
@@ -394,6 +430,7 @@ static int vdec_next(vdec *d, double *pts)
 		/* A decoder that refuses every packet and gives nothing - the
 		 * GPU-only AV1 decoder of an FFmpeg without dav1d - decodes
 		 * nothing: said at once, not after reading the whole file */
+		if (d->pkt->stream_index == d->si && d->pkt->dts != AV_NOPTS_VALUE) d->read = d->pkt->dts;
 		if (d->pkt->stream_index == d->si && avcodec_send_packet(d->cc, d->pkt) < 0 &&
 		    !d->decoded && ++d->refused >= 8) {
 			av_packet_unref(d->pkt);
@@ -599,7 +636,7 @@ static void *vthread(void *arg)
 				have = false;
 				preroll = true;
 				shown = dropped = 0;
-			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut) {
+			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut || d->skip_before >= 0) {
 				if (d->sub_asked != sub) vdec_subs(d, sub);
 				vdec_seek(d, at);
 				have = false;
@@ -650,6 +687,18 @@ static void *vthread(void *arg)
 			pthread_mutex_lock(&V.mu);
 			/* Late for the network and not for this file */
 			if (far_waited() != waited) try_restart();
+			if (r == VDEC_WAY) {
+				/* Jumps faster than the decoder: the picture still
+				 * moves, as with a file too heavy for the CPU */
+				if (mono() - shown_at >= STILL) {
+					pthread_mutex_unlock(&V.mu);
+					publish(d, pts);
+					pthread_mutex_lock(&V.mu);
+					shown_at = mono();
+				}
+				av_frame_unref(d->fr);
+				continue;
+			}
 			if (r <= 0 && d->cut) continue;
 			if (r <= 0) {
 				if (r < 0) say("decoding stopped in", d->path);
