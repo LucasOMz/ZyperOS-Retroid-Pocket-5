@@ -17636,7 +17636,11 @@ a motor, no LED Lights where they cannot all go dark), and SSH only once
 Developer Mode is unlocked. **SSH** is one switch for both of the Developer
 page's: On while either is on, and Off turns both off. On turns both on, but
 not SSH over USB while something is in a port it would take the power from
-(the R36S's Wi-Fi adapter). **Over a port** SELECT in its menu opens the sheet
+(the R36S's Wi-Fi adapter): a message says so at the press, "SSH over USB stays
+off while something is in the USB port. When it is out, turn it on in Quick
+Settings." Once the port is empty and no Wi-Fi is there, the tile is **SSH over
+USB**, off, and A turns that on; it never comes on by itself, as it takes the
+port's power from the adapter that goes in next. **Over a port** SELECT in its menu opens the sheet
 as in a game's: Lock Screen is the port's own lock, with the menu back once it
 is opened, Power Off ends the port as POWER in the menu does, and the song is
 there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
