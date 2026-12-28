@@ -37,6 +37,11 @@ tile; with music and no games the empty home's sheet has it, and MP4 opens.
 And Share Screen's tile, on the home and over a paused game: A opens its page
 over the sheet, X does nothing there, and B is the sheet again.
 
+And Share Games' tile: A opens its page as MENU's row does, B there is the
+home, and Send is the shelf to pick on, whatever the sheet was over: MENU and
+MP4 close for it, and MP4 opened after it stays. Over a paused game there is
+no such tile.
+
 Cover and Video is the exception: SELECT there stays on the page (its search
 would stop). Sync's pairing pages need a second handheld, and are held by
 check-buttonrule. Every wait is for an event (tools/deskwalk.py).
@@ -350,6 +355,47 @@ class Checks:
             if check(r.w.up('systems') and r.w.step('select', dw.SHEET), 'SELECT opens the sheet'):
                 self.sharepage(r.w, 'the home')
 
+    def sharegames(self):
+        print("Share Games' tile:")
+        net = {'ZYPEROS_DESK_SHARE': '127.0.0.1', 'ZYPEROS_HTTP_PORTS': '18931,18932'}
+        with Run(self, 'sharegames', net) as r:
+            w = r.w
+
+            def page(where):
+                ok = check(find(w, 'Share Games'), f'{where}: the cursor on Share Games')
+                return ok and check(w.step('a', 'Share Games', 'Send'), f'{where}: A opens its page')
+
+            def picking(key):
+                # The pill in the top bar, read once the page, which has the
+                # same words, is gone; a step along the home draws it again
+                w.afresh()
+                w.press(key)
+                w.state()
+                w.state()
+                return 'Pick games to send' in w.drawn_afresh()
+
+            def send(where):
+                check(w.step('a', 'systems') and dw.until(lambda: picking('right')),
+                      f'{where}: Send is the home, to pick games from')
+                check(w.step('b', 'systems') and not picking('left') and w.step('select', dw.SHEET)
+                      and w.step('b', 'systems'), f'{where}: B ends it, and SELECT and B work as before')
+            if not check(w.up('systems') and w.step('select', dw.SHEET), 'SELECT opens the sheet'):
+                return
+            if page('the home'):
+                check(w.step('b', 'systems'), 'the home: B is the home again')
+            w.step('select', dw.SHEET)
+            if page('the home'):
+                send('the home')
+            w.step('menu', 'Games')
+            check(w.step('select', dw.SHEET), 'SELECT in MENU opens the sheet')
+            if page('MENU'):
+                send('MENU')
+            check(w.mp4(LIBRARY) and w.step('select', dw.SHEET), 'SELECT in MP4 opens the sheet')
+            if page('MP4'):
+                send('MP4')
+            check(w.mp4(LIBRARY), 'MP4 opens after it')
+            check(w.step('select', dw.SHEET) and w.step('b', LIBRARY), '...and stays: B on the sheet is MP4')
+
     def nomusic(self):
         print('a card with no music:')
         card = self.card('nomusic')
@@ -621,12 +667,9 @@ class Checks:
                 check(w.at(dw.SHEET, 'Night Mode') and diatom.words() == told, 'X there opens no page, and the game waits')
                 self.sharepage(w, 'over the game')
                 told = diatom.words()
-                # Auto Off has a place only where a row would have a hole
-                if find(w, 'Auto Off'):
+                if check(find(w, 'Auto Off'), 'the cursor on Auto Off'):
                     w.press('a')
                     check(dw.until(lambda: diatom.words()[len(told):] == ['SETIDLE']), 'Auto Off changed: the game is told')
-                else:
-                    print('  note Auto Off fills no row on this handheld: not pressed')
                 check(w.step('b', menu) and 'RESUME' not in diatom.words(), "B: the game's menu, the game still paused")
         finally:
             diatom.close()
@@ -691,7 +734,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, share, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -699,7 +742,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'overgame', 'report', 'mesh'):
+    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))

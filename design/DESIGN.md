@@ -17463,7 +17463,7 @@ size: the key at the right of its slot for on and at the left for off, so it
 reads without its color. The key stands a cell above and below the slot, and the
 tile shows there. It has its final colors in four drawings (`switch-*`), and a
 press changes it at once. Rumble says it with its meter. What has no off
-(Appearance, Auto Off, File Transfer, Share Screen, USB Cable, Lock Screen, Power Off) keeps
+(Appearance, Auto Off, File Transfer, Share Games, Share Screen, USB Cable, Lock Screen, Power Off) keeps
 its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
 turn cream and its outline stays.
 
@@ -17501,10 +17501,15 @@ their two ends: the keys are on the thing they move. A turn slides both
 pages in **move**. With one page there are no dots.
 
 **No page has a hole** (src/quick_layout.c), and this wins over a tile's
-size: a row with fewer tiles than its columns shares the page's width; the
-tiles are **quick-tile-tall** only where every page has room for it; and
-Appearance and Auto Off come onto a page only to fill its last row. The same
-rule on all four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
+size: a row with fewer tiles than its columns shares the page's width, and
+the tiles are **quick-tile-tall** only where every page has room for it. The
+pages are as few as hold the tiles, and all begin at one height, the tallest
+in the middle of the room, so nothing jumps as a page turns.
+
+**No tile is left out.** Every tile that this handheld can use now has its
+place, always in the same order: a part put in or taken out moves the tiles
+after it, and its row's tiles share the width again. The same rules on all
+four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
 912).
 
 **No word is cut** (the same file). A small tile has its name on one line
@@ -17530,7 +17535,15 @@ SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
 
-**Share Screen** stands after File Transfer: both are for another screen. Its
+**Share Games** (11.101) stands after File Transfer: both move files. It is
+there where its page can do something: with a radio or a network, and with no
+Wi-Fi on a handheld whose USB-C port two handhelds' cable works on. Its line
+is Sending, Receiving or Waiting while games move, and nothing else. **A** is
+its row in MENU, after the sheet has gone: the page of Send and Receive, or
+the games that move. Send is the shelf, to pick games on, so a menu, a page or
+MP4 that the sheet was over closes for it. Not over a game or a port.
+
+**Share Screen** stands after Share Games. Its
 line is its row's in MENU (Off, On, Needs Wi-Fi, "2 watching", a TV's name,
 which is private). **A** opens the row's own page over the sheet at rest, at
 home and over a paused game, to start a share or to stop the one that runs; X

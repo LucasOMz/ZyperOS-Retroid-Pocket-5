@@ -1393,6 +1393,7 @@ bool shot_confirm_fit;
 int shot_quick_fit;
 int shot_quick = -1;
 bool shot_quick_game;
+static bool shot_quick_no_wifi;   /* no-wifi: a handheld whose adapter is out */
 const char *shot_quick_net;
 const char *shot_quick_headset;
 int shot_quick_down;
@@ -1405,6 +1406,7 @@ static int shot_quick_way;       /* glide=wifi:bluetooth:50: the cursor half way
 bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
+	else if (!strcmp(w, "no-wifi")) shot_quick_no_wifi = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
 	else if (!strcmp(w, "turning=on")) shot_quick_turning = 1;
@@ -1459,7 +1461,7 @@ static void quick_shot_draw(app *a)
 {
 	const bool said = shot_st.set && (shot_st.m.wifi >= 0 || shot_st.m.bt);
 	const quick_made made = {
-		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .bt = shot_st.set && shot_st.m.bt,
+		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .no_wifi = shot_quick_no_wifi, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
 		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
 		.from = shot_quick_from, .to = shot_quick_to[0] ? shot_quick_to : NULL, .way = shot_quick_way,
@@ -1467,7 +1469,7 @@ static void quick_shot_draw(app *a)
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm

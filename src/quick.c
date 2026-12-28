@@ -45,6 +45,7 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_APPEARANCE] = &quick_tile_appearance,
 	[QUICK_AUTO_OFF]   = &quick_tile_auto_off,
 	[QUICK_SSH]        = &quick_tile_ssh,
+	[QUICK_SHARE_GAMES] = &quick_tile_share_games,
 	[QUICK_SHARE_SCREEN] = &quick_tile_share_screen,
 };
 
@@ -89,6 +90,8 @@ static void made_state(const quick_tile *t, quick_state *st)
 		st->mark_step = g_made->wifi > 0 ? g_made->wifi : 0;
 		st->line = g_made->wifi > 0 ? NULL : T(S_QUICKRADIO_NOT_CONNECTED);
 		if (g_made->wifi > 0) name = g_made->net;
+	} else if (t->id == QUICK_SHARE_SCREEN && g_made->no_wifi) {
+		st->line = T(S_MENU_NEEDS_WIFI);
 	} else if (t->id == QUICK_BLUETOOTH && g_made->bt) {
 		st->phase = QUICK_ON;
 		st->line = T(S_MENU_ON_TITLE);
@@ -108,9 +111,18 @@ static void state_of(app *a, quick_where where, const quick_tile *t, quick_state
 	if (g_made) made_state(t, st);
 }
 
+/* Whether the tile is there now, a picture's radio taken out with it */
+static bool here(app *a, quick_where where, const quick_tile *t)
+{
+	if (g_made && g_made->no_wifi && t->id == QUICK_WIFI) return false;
+	return t->has(a, where);
+}
+
 static const char *name_of(app *a, const quick_tile *t)
 {
 	const char *s = t->name_now ? t->name_now(a) : NULL;
+
+	if (g_made && g_made->no_wifi && t->id == QUICK_TRANSFER) return T(S_QUICKRADIO_TRANSFER);
 
 	return s && s[0] ? s : T(t->name);
 }
@@ -155,8 +167,7 @@ static void say_of(app *a, const quick_tile *t, const quick_state *st, quick_ite
 /* A tile as the layout takes it, measured in the language that is on */
 static void item_of(app *a, const quick_tile *t, const quick_state *st, quick_item *it)
 {
-	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .song = t->kind == QUICK_KIND_SONG,
-		            .filler = t->filler };
+	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .song = t->kind == QUICK_KIND_SONG };
 	quick_measure(name_of(a, t), &it->name_w, &it->two_w);
 	if (!it->song && !it->level) say_of(a, t, st, it);
 }
@@ -174,7 +185,7 @@ static int items_now(app *a, quick_where where, quick_item *items, unsigned *key
 		quick_state st;
 		quick_item *it;
 
-		if (!t || t->hidden_first || !t->has(a, where)) continue;
+		if (!t || t->hidden_first || !here(a, where, t)) continue;
 		state_of(a, where, t, &st);
 		it = &items[n++];
 		item_of(a, t, &st, it);
@@ -679,15 +690,14 @@ bool quick_shot(app *a, int page, const quick_made *made)
 void quick_fit_report(app *a, bool red)
 {
 	static const char *const FORM[] = { "song", "wide", "small", "pill" };
-	/* The handheld's own tiles, as a new card has them and with the two
-	 * that only fill a row placed for sure; its tiles over a game; and
-	 * every tile of the build, for a part that is put in later. The first
-	 * and the last once more with a computer on the cable: USB Cable is
-	 * there, and File Transfer is away. */
-	static const struct { const char *name; quick_where where; bool own, fill, cable; } CARD[] = {
-		{ "own", QUICK_AT_HOME, true, false, false }, { "filled", QUICK_AT_HOME, true, true, false },
-		{ "game", QUICK_OVER_GAME, true, true, false }, { "build", QUICK_AT_HOME, false, true, false },
-		{ "cable", QUICK_AT_HOME, true, false, true }, { "cable-build", QUICK_AT_HOME, false, true, true },
+	/* The handheld's own tiles, as a new card has them, and with no Wi-Fi;
+	 * its tiles over a game; and every tile of the build, for a part that
+	 * is put in later. The first and the last once more with a computer on
+	 * the cable: USB Cable is there, and File Transfer is away. */
+	static const struct { const char *name; quick_where where; bool own, no_wifi, cable; } CARD[] = {
+		{ "own", QUICK_AT_HOME, true, false, false }, { "no-wifi", QUICK_AT_HOME, true, true, false },
+		{ "game", QUICK_OVER_GAME, true, false, false }, { "build", QUICK_AT_HOME, false, false, false },
+		{ "cable", QUICK_AT_HOME, true, false, true }, { "cable-build", QUICK_AT_HOME, false, false, true },
 	};
 	const lang was = i18n_lang();
 	int l, id, i, n, c;
@@ -707,10 +717,10 @@ void quick_fit_report(app *a, bool red)
 
 				if (!t || t->hidden_first || id == (int)(CARD[c].cable ? QUICK_TRANSFER : QUICK_CABLE)) continue;
 				if (CARD[c].own && id != (int)QUICK_CABLE && !t->has(a, CARD[c].where)) continue;
+				if (CARD[c].no_wifi && id == (int)QUICK_WIFI) continue;
 				state_of(a, QUICK_AT_HOME, t, &st);
 				item_of(a, t, &st, &items[n]);
 				loose[id] = items[n].song || items[n].level ? 0 : unlisted_w(a, t, &st);
-				if (CARD[c].fill) items[n].filler = false;
 				if (red && !items[n].song && !items[n].level) {
 					items[n].name_w += canvas_w;
 					items[n].two_w += canvas_w;

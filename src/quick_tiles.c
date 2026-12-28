@@ -359,7 +359,6 @@ static quick_result appearance_press(app *a, quick_where where)
 const quick_tile quick_tile_appearance = {
 	.id = QUICK_APPEARANCE, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_APPEARANCE, .mark = "appearance",
 	.says = (const str_id[]){ S_THEME_LIGHT, S_THEME_DARK, S_THEME_AUTO, S_COUNT },
-	.filler = true,
 	.has = always, .state = appearance_state, .press = appearance_press,
 };
 
@@ -402,7 +401,6 @@ static quick_result auto_off_press(app *a, quick_where where)
 
 const quick_tile quick_tile_auto_off = {
 	.id = QUICK_AUTO_OFF, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_AUTO_OFF, .mark = "clock",
-	.filler = true,
 	.says_w = auto_off_says,
 	.has = not_over_port, .state = auto_off_state, .press = auto_off_press,
 };

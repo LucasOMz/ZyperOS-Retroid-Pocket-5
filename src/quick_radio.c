@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles for the radios and what runs over them (quick.h has
- * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Share Screen. Each reads and writes what its
- * row in MENU does.
+ * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Share Games,
+ * Share Screen. Each reads and writes what its row in MENU does.
  *
  * Each lists every word its line can say (`says`), and each word is short
  * enough for a wide tile's room beside the longest name in any language: a
@@ -22,6 +22,8 @@
 #include "devmode_screen.h"
 #include "panel.h"
 #include "platform.h"
+#include "share_screen.h"
+#include "sheetdoor.h"
 #include "shareview_screen.h"
 #include "sshlink.h"
 #include "usblink.h"
@@ -502,6 +504,45 @@ const quick_tile quick_tile_ssh = {
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NO_KEY, S_QUICKRADIO_NOT_CONNECTED,
 	                          S_QUICKRADIO_COULD_NOT_START, S_COUNT },
 	.has = ssh_has, .state = ssh_state, .press = ssh_press, .details = ssh_details,
+};
+
+/* ---- Share Games ----------------------------------------------------- */
+
+/* Where its page can do something: a radio or a network, or a port that two
+ * handhelds' cable works on (share_row_live). Not over a game: nothing is
+ * sent or taken there, and its page is the home's. */
+static bool games_has(app *a, quick_where where)
+{
+	(void)a;
+	return where == QUICK_AT_HOME && share_row_live();
+}
+
+static void games_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a; (void)where;
+	out->line = share_tile_value();
+	out->phase = out->line ? QUICK_ON : QUICK_OFF;
+}
+
+static quick_result games_press(app *a, quick_where where)
+{
+	(void)a; (void)where;
+	return QUICK_LEAVE;
+}
+
+/* The row's own page, after the sheet has gone, as MENU opens it over the
+ * shelf. Send picks games on the shelf, so what the sheet was over closes,
+ * as MENU does for its row. */
+static void games_after(app *a, quick_where where)
+{
+	(void)where;
+	if (share_row_open(a)) sheet_shelf();
+}
+
+const quick_tile quick_tile_share_games = {
+	.id = QUICK_SHARE_GAMES, .kind = QUICK_KIND_ACTION, .name = S_SHARE_ROW, .mark = "share-games",
+	.says = (const str_id[]){ S_XFER_ROW_SENDING, S_XFER_ROW_RECEIVING, S_SHARE_VALUE_WAITING, S_COUNT },
+	.has = games_has, .state = games_state, .press = games_press, .after = games_after,
 };
 
 /* ---- Share Screen ---------------------------------------------------- */
