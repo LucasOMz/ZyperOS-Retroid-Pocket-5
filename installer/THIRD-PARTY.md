@@ -53,6 +53,10 @@ The page draws the handheld's 3D model with three.js 0.187.0 (MIT, <https://gith
 
 Box-art videos, films and episodes are made smaller by ffmpeg 9.1 (<https://ffmpeg.org>) with x264 at commit b35605ace3dd (<https://code.videolan.org/videolan/x264>), built from their released sources by [`tools/ffmpeg.sh`](tools/ffmpeg.sh), which names each source's address and SHA-256 and every option it is built with, and carried inside the installer's program. With x264 in it, this ffmpeg is under the GNU GPL, version 2 or later (GPL-2.0-or-later), as x264 is; the installer is under GPL-3.0, which that allows. Their sources are at the addresses the script names.
 
+### LAME
+
+Music made smaller is written as MP3 by LAME (<https://lame.sourceforge.io>), by the LAME project: its source is in the crate `mp3lame-sys` 0.2.1 (<https://crates.io/crates/mp3lame-sys/0.2.1>), compiled into the three apps. LAME is under the GNU Library General Public License, version 2 or later (LGPL-2.0-or-later), which the installer's GPL-3.0 allows.
+
 ### Beehive's bee animations
 
 Add games shows Beehive's bee animations while it compresses and copies games: its Compress page's and its Send to Device's (MIT, <https://github.com/moroboshi69/beehive>), in `ui/beehive`, with their pictures in `ui/index.html`. Copyright (c) 2026 Sean B. Moore. Their license is in [`ui/beehive/LICENSE`](ui/beehive/LICENSE).

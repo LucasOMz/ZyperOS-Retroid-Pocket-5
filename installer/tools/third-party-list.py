@@ -389,6 +389,18 @@ def build():
       '(GPL-2.0-or-later), as x264 is; the installer is under GPL-3.0, which that allows. Their sources are at the addresses the script names.')
     w('')
 
+    # LAME, whose C source mp3lame-sys carries and builds: its crates' rows
+    # name their own license, not LAME's
+    lock = read(INSTALLER / 'src-tauri' / 'Cargo.lock')
+    lame = re.search(r'name = "mp3lame-sys"\nversion = "([^"]+)"', lock)
+    if lame:
+        w('### LAME')
+        w('')
+        w(f'Music made smaller is written as MP3 by LAME (<https://lame.sourceforge.io>), by the LAME project: its source is in the '
+          f'crate `mp3lame-sys` {cell(lame[1])} (<https://crates.io/crates/mp3lame-sys/{lame[1]}>), compiled into the three apps. '
+          'LAME is under the GNU Library General Public License, version 2 or later (LGPL-2.0-or-later), which the installer\'s GPL-3.0 allows.')
+        w('')
+
     # Beehive's bee animations, on the Write screen while Add games
     # compresses and copies (copied as they are from Beehive's gui/ui)
     if BEEHIVE.is_dir():
