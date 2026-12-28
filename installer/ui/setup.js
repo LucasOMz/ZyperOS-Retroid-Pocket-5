@@ -129,18 +129,21 @@
 	}, true);
 
 	// ---- the last step: what's erased. The steps above it say the card, the version and the games
+	// (the problem box's place on it, over the rest: problems.js)
+	const erBox = h("div", {}), erPut = (...k) => { while (erBox.nextSibling) erBox.nextSibling.remove(); er.in.append(...k); };
+	er.in.append(erBox); window.zEraseTop = () => window.zAtErase() ? erBox : null;
 	function eraseDraw() {
 		const c = selected(), fresh = state.action === "fresh";
 		if (!c) {
 			er.t.textContent = fresh ? "Erase and install" : "Review"; if (er.key === "out") return; er.key = "out";
-			return er.in.replaceChildren(h("p", { class: "imp-rev-note", text: "The card was taken out. Insert it again to continue." }));
+			return erPut();	// (the box says it)
 		}
 		const left = $("review-left"), warn = left && !left.hidden ? left.textContent.trim() : "", on = state.eraseFor === eraseKey(c), key = JSON.stringify([c, fresh, warn, on, state.verifyData]);
 		er.t.textContent = fresh ? "Erase and install" : "Review"; if (er.key === key) return; er.key = key;
 		const has = contents(c), and = (l) => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0], f = document.activeElement && document.activeElement.id;
 		const os = c.device ? "ZyperOS" : Z.osOf(c), name = (os ? "the " + os + " card" : c.name || "the SD card") + " (" + Z.printedSize(c.size_bytes) + ")";
 		const box = (id, v, text, fn) => { const i = h("input", { type: "checkbox", id }); i.checked = v; i.addEventListener("change", () => { fn(i.checked); render(); }); return h("label", { class: "check" }, i, h("span", { text })); };
-		er.in.replaceChildren(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: "Erases everything on " + name + (has.length ? ", including " + and(has) : "") + "." }),
+		erPut(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: "Erases everything on " + name + (has.length ? ", including " + and(has) : "") + "." }),
 				box("su-erase", on, "Erase this card", (v) => { state.eraseFor = v ? eraseKey(selected()) : null; }))) : null,
 			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? box("su-verify", !!state.verifyData, "Verify data after writing", (v) => { state.verifyData = v; }) : null,
 			h("p", { class: "sa-note", text: (fresh ? "Once started, these steps cannot be changed. " : "") + "Your computer may ask for your password or fingerprint." })].filter(Boolean));

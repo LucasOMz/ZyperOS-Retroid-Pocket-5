@@ -163,6 +163,8 @@
 	};
 	const home = () => {
 		if (state.screen !== "main") return null;
+		// (the last step of Setup, where the step's own page is not shown)
+		if (window.zEraseTop()) return window.zEraseTop();
 		if (state.step === "imp-review") return document.querySelector(".imp-rev");
 		if (state.step === "imp-swap") return document.querySelector('.step[data-step="imp-swap"]');
 		if (state.step === "games" || state.step === "compress") return mig() ? document.getElementById("mig-duo") : document.querySelector(`.step[data-step="${state.step}"]`);
@@ -173,7 +175,7 @@
 	const same = window.zProblemBox("page"), sameW = h("div", { class: "pb-w" }, h("div", {}, same));
 	same.say("ok", "This card already has the latest ZyperOS", "Updating again writes the same version. Games, music and saves are kept.", 0);
 	function sameDraw(c) {
-		const at = state.screen === "main" && ["action", "review"].includes(state.step) && document.querySelector(`.step[data-step="${state.step}"]`);
+		const at = state.screen === "main" && ["action", "review"].includes(state.step) && (window.zEraseTop() || document.querySelector(`.step[data-step="${state.step}"]`));
 		if (!at) return;
 		if (sameW.parentElement !== at) { sameW.classList.remove("on"); at.prepend(sameW); void sameW.offsetHeight; }
 		// (whichever is selected on What to do, so a click there moves nothing)
