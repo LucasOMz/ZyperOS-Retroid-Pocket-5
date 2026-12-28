@@ -202,14 +202,21 @@ fi
 # whenever a new ZyperOS brings another build of them: the .pin files name the
 # FreeJ2ME-Plus commit and what the jar and the runtime hold, compared with
 # built-ins. The core unpacks the runtime's archive itself, into
-# Bios/freej2me_plus_runtime, when it changes
+# Bios/freej2me_plus_runtime, when it changes. Each is renamed into place
+# whole, and the .pin written once both are on the card (sync: exFAT keeps no
+# order), so a full card or a power cut is tried again at the next start and
+# leaves the last two in use
 pin_new=; pin_old=
 [ -f "$ZYPEROS_DIR/freej2me/.pin" ] && read -r pin_new < "$ZYPEROS_DIR/freej2me/.pin"
 [ -f "$BIOS_PATH/freej2me_plus.pin" ] && read -r pin_old < "$BIOS_PATH/freej2me_plus.pin"
 if [ -n "$pin_new" ] && [ "$pin_new" != "$pin_old" ]; then
-	cp "$ZYPEROS_DIR/freej2me/freej2me_plus-lr.jar" \
-	   "$ZYPEROS_DIR/freej2me/freej2me_plus_runtime_linux-arm64.tar.gz" "$BIOS_PATH/" &&
-		cp "$ZYPEROS_DIR/freej2me/.pin" "$BIOS_PATH/freej2me_plus.pin"
+	java_app=$BIOS_PATH/freej2me_plus-lr.jar
+	java_rt=$BIOS_PATH/freej2me_plus_runtime_linux-arm64.tar.gz
+	cp "$ZYPEROS_DIR/freej2me/freej2me_plus-lr.jar" "$java_app.part" &&
+		cp "$ZYPEROS_DIR/freej2me/freej2me_plus_runtime_linux-arm64.tar.gz" "$java_rt.part" && sync &&
+		mv "$java_app.part" "$java_app" && mv "$java_rt.part" "$java_rt" && sync &&
+		cp "$ZYPEROS_DIR/freej2me/.pin" "$BIOS_PATH/freej2me_plus.pin" ||
+		rm -f "$java_app.part" "$java_rt.part"
 fi
 
 # blueMSX's databases and its C-BIOS machines, the free BIOS an MSX2 cartridge

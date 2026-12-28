@@ -1554,6 +1554,7 @@ check-wifi-watch:
 check-launch-start:
 	@sh tools/launch-start-check.sh
 	@sh tools/launch-diatom-check.sh
+	@sh tools/launch-java-copy-check.sh
 
 # launch.sh's sweep of a computer's files (card_sweep): only on a card with no
 # mark, or a computer's folder at its top, and never in .userdata or .cheevos
