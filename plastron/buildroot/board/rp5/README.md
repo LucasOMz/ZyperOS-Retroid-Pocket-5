@@ -167,12 +167,12 @@ is on one of its own (`pm8941_resin`). The sixth card's reads it. In the card:
 
 ## The sixth card
 
-Not run on a unit yet: the headphones (`package/rp5-jack`). A plug moves the
+On a unit, 2026-12-28: sound in the headphones, and VOL- over a port. The
+headphones are `package/rp5-jack`'s. A plug moves the
 mix's route in the DSP from the speakers to the WCD938x, copies the volume,
 and has the mix start again by an underrun, which every player recovers from.
 Tried on an emulated machine with a made-up card and plug, two programs
-playing: both went on after each of six changes. That says nothing of the
-codec's own sound, or of its detecting a plug.
+playing: both went on after each of six changes.
 
 ## How it starts
 
@@ -204,8 +204,7 @@ fewer. Neither has been tried.
    slots above, a boot animation for 1080x1920 (`scripts/make-splash-frames.py`)
    and the watchdog (`package/hwdog`) are not.
 2. The kernel's modules in the image: Wi-Fi's alone today.
-3. The headphones (the WCD938x's route and its jack), and a USB accessory on
-   the port, which is a computer's device for good now.
+3. A USB accessory on the port, which is a computer's device for good now.
 4. The battery, the charger, the fan and sleep. No value of these is written
    before it was read on a unit.
 5. Bluetooth (QCA6390) and the hotspot, then the drawing, the page and the
