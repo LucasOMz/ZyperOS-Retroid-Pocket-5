@@ -8,6 +8,7 @@
 #include "cheevos.h"
 #include "ctl_channel.h"
 #include "ctltab.h"
+#include "hometoast.h"
 #include "menu_panel.h"
 #include "morelist.h"
 #include "net.h"
@@ -909,13 +910,93 @@ kb_result keyboard_prompt_digits(app *a, const char *title, char *buf, int cap, 
 	return result;
 }
 
+/* What the page waits for, Wi-Fi coming on or a network joined, which holds
+ * this loop until it has ended. Its toast (DESIGN.md 11.8) comes in first over
+ * the list, which goes on drawing, and stands there meanwhile; then the page
+ * is given IN_START, a key it has no use for, and does the wait (wifi_wait). */
+#define WIFI_TOAST_MS 600000u      /* longer than any wait: its end takes it away */
+#define WIFI_COME_MS  500          /* and one that cannot be drawn is not waited for */
+static struct {
+	enum { WIFI_WAIT_NONE, WIFI_WAIT_ON, WIFI_WAIT_JOIN } what;
+	unsigned at;
+	wifi_net net;
+	char psk[80];
+} g_wifi_wait;
+
+static void wifi_wait_begin(int what)
+{
+	g_wifi_wait.what = what;
+	g_wifi_wait.at = plat_now_ms();
+	hometoast_show(&(notice){ .head = T(what == WIFI_WAIT_ON ? S_WIFI_TURNING_ON : S_WIFI_CONNECTING),
+	                          .art = TOASTART_WIFI_3, .quiet = true, .whole = true }, NULL, NULL, WIFI_TOAST_MS);
+}
+
+static void wifi_wait_over(void)
+{
+	/* The passphrase wiped as soon as it has been handed over. It still
+	 * exists in the supplicant's config, which is the point, but there is no
+	 * reason for a copy to stay in the launcher afterwards. */
+	wipe(g_wifi_wait.psk, sizeof g_wifi_wait.psk);
+	g_wifi_wait.what = WIFI_WAIT_NONE;
+}
+
+/* The runner's `take`: no press is the list's while the toast comes in */
+static void wifi_take(app *a, void *ctx, int sel)
+{
+	(void)ctx; (void)sel;
+	if (g_wifi_wait.what == WIFI_WAIT_NONE) return;
+	memset(a->in.pressed, 0, sizeof a->in.pressed);
+	if (hometoast_stands() || plat_now_ms() - g_wifi_wait.at >= WIFI_COME_MS) a->in.pressed[IN_START] = true;
+}
+
+static menu_result wifi_wait(wifi_ui *w)
+{
+	char status[96], ssid[WIFI_SSID_MAX], ip[64];
+	const bool join = g_wifi_wait.what == WIFI_WAIT_JOIN;
+	bool ok;
+
+	wdog_hold("Wi-Fi");
+	ok = join ? wifi_join_network(&g_wifi_wait.net, g_wifi_wait.psk[0] ? g_wifi_wait.psk : NULL, w->band) : wifi_up();
+	wdog_release();
+	wifi_wait_over();
+	/* Connecting is turning it on, whatever the switch said */
+	if (ok || !join) {
+		w->on = ok;
+		wifi_pref_save(ok);
+	}
+	if (!join) {
+		if (ok) {
+			hometoast_drop(T(S_WIFI_TURNING_ON), "");
+			wifi_begin_scan(w);
+		} else {
+			hometoast_say(TOASTART_WIFI_3, TOAST_FAILED, T(S_WIFI_DID_NOT_COME_UP), true);
+		}
+		return MENU_STAY;
+	}
+	if (ok) {
+		wifi_status(ssid, sizeof ssid, ip, sizeof ip);
+		snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), private_name(ssid));
+	} else {
+		snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(g_wifi_wait.net.ssid));
+	}
+	hometoast_say(TOASTART_WIFI_3, ok ? TOAST_DONE : TOAST_FAILED, status, true);
+	/* Out on success, because the job is done and the menu row behind this
+	 * screen already names the network - staying in the list makes you back
+	 * out by hand to see the result. On failure stay, because the next
+	 * thing wanted is another try or another network, and both are here. */
+	if (ok) return MENU_DONE;
+	wifi_begin_scan(w);
+	return MENU_STAY;
+}
+
 static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 {
 	wifi_ui *w = ctx;
-	char status[96], ssid[WIFI_SSID_MAX], ip[64];
+	char status[96];
 	int k = wifi_net_index(w, sel);
 	bool net_row = k >= 0;
 
+	if (g_wifi_wait.what != WIFI_WAIT_NONE) return key == IN_START ? wifi_wait(w) : MENU_STAY;
 	if (key == IN_LEFT || key == IN_RIGHT) {
 		wifi_step_band(w, sel, key == IN_LEFT ? -1 : 1);
 		return MENU_STAY;
@@ -979,24 +1060,12 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 			w->band = WIFI_AUTO;
 			w->n = 0;
 		} else {
-			wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_TURNING_ON));
-			wdog_hold("Wi-Fi");
-			w->on = wifi_up();
-			wdog_release();
-			wifi_pref_save(w->on);
-			if (!w->on) {
-				if (!result_message(a, T(S_MENU_WIFI), T(S_WIFI_DID_NOT_COME_UP)))
-					return MENU_STAY;
-			}
-			if (w->on) wifi_begin_scan(w);
+			wifi_wait_begin(WIFI_WAIT_ON);
 		}
 		return MENU_STAY;
 	}
 
 	if (net_row) {
-		char psk[80] = "";
-		bool ok;
-
 		/* A single-band network can have a different name on the other
 		 * band. Leave the working connection alone and say what to do. */
 		if (w->band && w->nets[k].bands && !(w->nets[k].bands & w->band)) {
@@ -1010,36 +1079,13 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		 * so asking again would be asking the user to retype something the
 		 * device is holding. An open network has none to ask for. */
 		if (w->nets[k].secured && !w->nets[k].known) {
-			kb_result kr = keyboard_prompt_secret(a, w->nets[k].ssid, psk, (int)sizeof psk);
+			kb_result kr = keyboard_prompt_secret(a, w->nets[k].ssid, g_wifi_wait.psk, (int)sizeof g_wifi_wait.psk);
+			if (kr != KB_ACCEPT) wifi_wait_over();
 			if (kr == KB_POWER) { panel_power(a); return MENU_DONE; }
 			if (kr != KB_ACCEPT) return MENU_STAY;
 		}
-
-		wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_CONNECTING));
-		wdog_hold("Wi-Fi");
-		ok = wifi_join_network(&w->nets[k], psk[0] ? psk : NULL, w->band);
-		wdog_release();
-		/* Wiped as soon as it has been handed over. It still exists in the
-		 * supplicant's config, which is the point, but there is no reason for
-		 * a copy to sit in the launcher's stack afterwards. */
-		wipe(psk, sizeof psk);
-
-		if (ok) {
-			/* Connecting is turning it on, whatever the switch said. */
-			wifi_pref_save(true);
-			w->on = true;
-			wifi_status(ssid, sizeof ssid, ip, sizeof ip);
-			snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), private_name(ssid));
-		} else {
-			snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(w->nets[k].ssid));
-		}
-		if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
-		/* Out on success, because the job is done and the menu row behind this
-		 * screen already names the network - staying in the list makes you back
-		 * out by hand to see the result. On failure stay, because the next
-		 * thing wanted is another try or another network, and both are here. */
-		if (ok) return MENU_DONE;
-		wifi_begin_scan(w);
+		g_wifi_wait.net = w->nets[k];
+		wifi_wait_begin(WIFI_WAIT_JOIN);
 	}
 	return MENU_STAY;
 }
@@ -1097,8 +1143,13 @@ void wifi_screen(app *a)
 	 * A joins, and X forgets, the one the player chose */
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS,
 	                           .fixed_w = menu_std_width(a), .ids = w.row_id,
-	                           .sound = w.sound, .choices = w.choices },
+	                           .sound = w.sound, .choices = w.choices, .take = wifi_take },
 	         wifi_frame, wifi_key, &w);
+	/* Left as its toast came in (a power-off, a quit): nothing waits */
+	if (g_wifi_wait.what != WIFI_WAIT_NONE) {
+		hometoast_drop(T(g_wifi_wait.what == WIFI_WAIT_ON ? S_WIFI_TURNING_ON : S_WIFI_CONNECTING), "");
+		wifi_wait_over();
+	}
 	wifi_scan_cancel();
 }
 

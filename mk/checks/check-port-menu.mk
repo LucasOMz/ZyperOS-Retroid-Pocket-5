@@ -11,7 +11,8 @@ CHECKS += check-port-menu
 #| page count drawn), B back on the row; X from the Controls tab Quit (11); the next menu opening
 #| where the last was left (`/tmp/zyperos-port-menu-mem`), B Continue (10); OpenBOR still starting
 #| (`--waiting`) Keep Waiting and Quit; an app that wants the network (`--net-wanted`): Turn On Wi-Fi
-#| under Continue with Wi-Fi off and the internet allowed, A Wi-Fi's own list with no network saved, B
+#| under Continue with Wi-Fi off and the internet allowed, A Wi-Fi's own list with no network saved,
+#| where A on the switch is the toast over the list, that it is coming on and then that it did not, B
 #| back on the row, and no such row with the internet not allowed or a network there; MENU's lock over a port (`--lock`), the launcher's own lock
 #| in its order: locked, the pop-up with the screen lit, dark by itself, a press lighting the pop-up
 #| again at the lowest rung, dark again, SELECT+START held for Hold to Unlock opening it, Continue

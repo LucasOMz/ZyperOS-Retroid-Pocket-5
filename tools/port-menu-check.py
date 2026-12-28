@@ -232,6 +232,13 @@ def net_walk(dw, start, env, card, device):
                 # the app's frame; B is back on the row, the app still stopped
                 check(w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi'),
                       'A with no network saved: the list of Wi-Fi\'s own screen')
+                # The computer's Wi-Fi does not come on. Both words are the
+                # toast's, over the list, which stays (DESIGN.md 11.8)
+                w.press('a')
+                dw.until(lambda: 'toast stands: Wi-Fi did not come' in w.text() or w.proc.poll() is not None)
+                said = [l.split('stands: ', 1)[1] for l in w.text().splitlines() if 'toast stands: ' in l]
+                check(said == ['Turning Wi-Fi on...', 'Wi-Fi did not come up'] and w.at('Wi-Fi'),
+                      f'A on the switch: the toast says it is coming on, then that it did not ({said})')
                 check(w.step('b', 'Game', 'Turn On Wi-Fi'), 'B, no network joined: back on the row')
             rc = w.ends('b')
             check(rc == CONTINUE, f'B is Continue ({rc})')

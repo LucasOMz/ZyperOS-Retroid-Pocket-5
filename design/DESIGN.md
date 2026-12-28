@@ -2817,6 +2817,10 @@ A menu panel over **scrim.menu**. One row holds for **hold.short**;
 two rows hold for **hold.long**. The hold starts after the panel opens.
 The panel fades in and out with the menu motion. B dismisses it early.
 Progress before a synchronous operation is one presented frame, without a hold.
+The Wi-Fi page's is the toast (11.7) over its list, with the Wi-Fi drawing:
+"Turning Wi-Fi on..." or "Connecting..." comes in first and stands for as long
+as it takes, and how it ended takes its place: "Connected to" the network with
+the check, as the page closes, or what failed with the cross.
 A result wider than the panel goes onto balanced lines at the menus' shared
 width, up to five, and is never cut: three cut Rename's refusal of a name in
 English, at the very characters it names (1.0.6).

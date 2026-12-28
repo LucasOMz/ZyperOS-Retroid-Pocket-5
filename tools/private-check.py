@@ -220,7 +220,8 @@ KNOWN = {
     "signin_screen.c:sgdb_enter": "see keyboard.c:kb_draw",
     # names in the menus
     "wifi_menu.c:wifi_build": "private_name(w->nets[i].ssid)",
-    "menu_runner.c:wifi_key": ("private_name(w->nets[k].ssid)", 4, "private_name(ssid)"),
+    "menu_runner.c:wifi_key": ("private_name(w->nets[k].ssid)", 3),
+    "menu_runner.c:wifi_wait": ("private_name(ssid)", "private_name(g_wifi_wait.net.ssid)"),
     "bt_menu.c:bt_menu_build": "private_name(u->dev[i].name)",
     "sysmenu_screen.c:menu_build": ("private_name(ss)", "private_name(ss_user())",
                                     "private_name(ra_user())", "private_name(l->dev[i].name)"),
@@ -389,7 +390,7 @@ FETCHES = {
     "cheats_screen.c:heading_now": 2,
     "cheats_screen.c:matches": 2,
     "wifi_menu.c:wifi_build": 1,
-    "menu_runner.c:wifi_key": 9,
+    "menu_runner.c:wifi_key": 7,
     "sysmenu_screen.c:menu_build": 3,
     "scraper_screen.c:scp_settings": 2,
     "usbdrive_screen.c:usb_ask": 2,
