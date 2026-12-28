@@ -609,7 +609,7 @@ body.su #cards .su-card.wide { grid-column: span 2; flex-direction: row; align-i
 .zv-ring circle { stroke-dasharray: 1 2; stroke-dashoffset: 1.08; transition: stroke-dashoffset .6s cubic-bezier(.4, 0, .2, 1); } .zv-on .zv-ring circle { stroke-dashoffset: 0; }
 .lockup { --zv-ease: cubic-bezier(.2, .9, .3, 1.15); } .lockup .logo:not(.blink) { transition: transform .5s var(--zv-ease); clip-path: inset(0 0 0 24.8%); } .zv-on .logo:not(.blink) { transform: translateX(6px); } .lockup .zv-face b { visibility: visible; }
 .zv-on .zv-face { cursor: pointer; border-radius: 50%; } .zv-on .zv-face:focus-visible { outline: 2px solid rgba(var(--accent-ink-rgb), .6); outline-offset: 7px; }
-.top .product, .where b { white-space: nowrap; } @media (max-width: 719px) { .where .where-wf, .where .where-dot { display: none; } } @media (prefers-reduced-motion: reduce) { .lockup .logo, .zv-ck, .zv-ring circle { transition: none !important; } }
+.top .product, .where b { white-space: nowrap; } @media (prefers-reduced-motion: reduce) { .lockup .logo, .zv-ck, .zv-ring circle { transition: none !important; } }
 .zv-bits { position: fixed; inset: 0; z-index: 44; pointer-events: none; } .zv-bits span { position: absolute; white-space: pre; display: block; }
 /* (its files counted: room for "250,000 files" from the start, so a growing count never moves the rings after it) */
 #status-line .st-job[data-key="mig-read"] .pct { width: 13ch; margin-left: 0; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }

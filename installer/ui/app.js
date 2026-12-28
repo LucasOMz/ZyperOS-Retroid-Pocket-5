@@ -178,7 +178,7 @@ const SHELF_NAME = Object.fromEntries(SYSTEMS.map((s) => [s.tag, s.name]));
 // whose screen panel is picked
 // (a New Install's last step in Setup, the erase, is on the page of the step before it, or on Review's: setup.js)
 const atEraseNow = () => state.action === "fresh" && !!window.zAtErase && window.zAtErase();
-const trackName = (s) => s === state.step && atEraseNow() || s === "review" && state.action === "fresh" ? "Erase and install" : s === "board" && PANELS[state.device] ? "Panel" : TRACK[s];
+const trackName = (s) => s === state.step && atEraseNow() || s === "review" && state.action === "fresh" ? "Erase and install" : s === "review" && (state.action === "update" || state.action === "drive") ? "Ready to update" : s === "board" && PANELS[state.device] ? "Panel" : TRACK[s];
 
 // The device picks, a card a device, from DEVICES: its picture, to scale
 // with the others (its poster, once the site's list is in: readSite()), and
@@ -2388,21 +2388,21 @@ for (const b of document.querySelectorAll(".bubble")) bubbleFollow(b);
 const WORKFLOW = { update: "Update", fresh: "New Install", drive: "Update over Flash Drive", games: "Add games and files", import: "Migration Assistant" };
 function whereSay(wf, page) {
 	const box = $("where-name");
-	if (!box.firstElementChild) box.replaceChildren(...["where-wf", "where-dot", "where-page"].map((c) => Object.assign(document.createElement("span"), { className: c })));
-	const [w, d, p] = box.children;
+	if (!box.firstElementChild) box.replaceChildren(...["where-wf", "where-page"].map((c) => Object.assign(document.createElement("span"), { className: c })));
+	const [w, p] = box.children;
 	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	// (the parts that stay slide to their new places: the line is right-aligned, so a new page name moved the job
 	// beside it at once)
-	const was = new Map([w, d, p].map((el) => [el, el.getBoundingClientRect().left]));
+	const was = new Map([w, p].map((el) => [el, el.getBoundingClientRect().left]));
 	const changed = new Set();
-	for (const [el, t] of [[w, wf], [d, wf ? " · " : ""], [p, page]]) {
+	for (const [el, t] of [[w, wf], [p, page]]) {
 		if (el.textContent === t) continue;
 		el.textContent = t;
 		changed.add(el);
 		if (t && !still) el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: REF_SPRING });
 	}
 	if (still || !changed.size) return;
-	for (const el of [w, d, p]) {
+	for (const el of [w, p]) {
 		if (changed.has(el) || !el.textContent) continue;
 		const dx = was.get(el) - el.getBoundingClientRect().left;
 		if (Math.abs(dx) > 0.5) el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 520, easing: REF_SPRING });
@@ -10120,7 +10120,7 @@ function renderFoot() {
 	// (New Install's write failed: Back goes to Review, in place of Pause and Stop)
 	const failed = working && !!state.install && state.install.how === "failed";
 	$("back").hidden = working && !failed;
-	if (failed) { $("back").classList.remove("gone"); footLabel($("back"), "Review", -1); }
+	if (failed) { $("back").classList.remove("gone"); footLabel($("back"), trackName("review"), -1); }
 	$("next").hidden = working;
 	// Add Files, Advanced, with no Compress page after it: Verify here
 	const fv = !working && state.screen === "main" && state.step === "games" && !state.basic && !flow().includes("compress")
@@ -12282,7 +12282,7 @@ async function findRelease() {
 	} catch (e) {
 		state.releaseError = String(e);
 		if (state.source === "release") state.source = "file";
-		if (!/no release/.test(state.releaseError)) setTimeout(findRelease, 30000);
+		if (!/available on GitHub/.test(state.releaseError)) setTimeout(findRelease, 30000);
 	}
 	if (state.screen === "main") render();
 }
@@ -13179,7 +13179,7 @@ function demo() {
 			case "latest_zyperos": {
 				// ?offline: GitHub out of reach, until demo.online
 				if (q.has("offline") && !demo.online) return Promise.reject("GitHub cannot be reached: check this computer's connection.");
-				if (!q.has("release")) return Promise.reject("ZyperOS has no release to download yet. Choose an image file instead.");
+				if (!q.has("release")) return Promise.reject("ZyperOS 0.1.0 is not available on GitHub. Choose an image file, or download the newest installer from zyperos.com.");
 				const images = q.has("images") ? q.get("images").split(",") : null;
 				return Promise.resolve({ version: "0.1.0", devices: DEVICES.filter((d) => !images || images.includes(d.image)).map((d) => d.id) });
 			}
