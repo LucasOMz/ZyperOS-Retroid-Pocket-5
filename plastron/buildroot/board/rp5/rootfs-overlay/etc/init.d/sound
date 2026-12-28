@@ -14,6 +14,13 @@ if [ ! -e /dev/snd/controlC0 ]; then
 	echo "sound: no card after 8 s" > /dev/kmsg
 	exit 1
 fi
+# The amplifiers and the headphones' codec kept awake, as ROCKNIX's udev rules
+# do (99-wsa881x-nosleep, 99-wcd938x-nosleep): their drivers put a chip in
+# powerdown 3 s after its last sound, and there an amplifier can come back
+# without its setup. Before the first sound, so none has slept yet
+for d in /sys/bus/soundwire/devices/sdw:*:0217:2010:* /sys/bus/soundwire/devices/sdw:*:0217:010d:*; do
+	[ -e "$d/power/control" ] && echo on > "$d/power/control"
+done
 bad=0
 set_ctl() {
 	amixer -q -c 0 cset "name=$1" "$2" > /dev/null 2>&1 && return

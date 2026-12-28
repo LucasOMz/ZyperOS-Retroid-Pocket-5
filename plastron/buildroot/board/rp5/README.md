@@ -129,8 +129,19 @@ on a headset's cord, and the launcher's search took it for the handheld's key
   the config asked for it, so nothing the launcher downloads came;
 - ports: `board/zyperos/ports.config`, the 32-bit libraries (FLAVOR=lib32fd,
   `lib32_defconfig` with Freedreno), portkeys
-  (`tools/pkdev_rp5.c`) and PortMaster's facts (`sd/rp5/portmaster.txt`). No
-  port was started on a unit yet.
+  (`tools/pkdev_rp5.c`) and PortMaster's facts (`sd/rp5/portmaster.txt`).
+
+On a unit, 2026-12-28: VOL+ works, with its bar, and PortMaster installs and
+starts, with ZyperOS's menu over it. Still no sound, from the speakers or the
+headphones (which have no route yet), and no volume or brightness bar over a
+port, though the keys work there.
+
+## The fifth card, not built yet
+
+- the amplifiers and the headphones' codec never asleep (`init.d/sound`), as
+  ROCKNIX's udev rules keep them. Whether that is the silence is not known;
+- Diatom's volume on the launcher's scale: it was left at the third card's;
+- `dmesg.txt` has the amplifiers' state and registers.
 
 ## How it starts
 

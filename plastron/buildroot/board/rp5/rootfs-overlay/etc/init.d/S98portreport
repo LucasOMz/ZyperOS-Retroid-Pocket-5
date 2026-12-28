@@ -28,6 +28,17 @@ CARD=${CARD:-/dev/mmcblk0}
 			for c in 'WSA RX0 MUX' 'WSA RX1 MUX' 'WSA_RX0 INP0' 'WSA_RX1 INP0'; do
 				amixer -c 0 cget "name=$c" 2>&1 | grep -E 'numid|: values'
 			done
+			for d in /sys/bus/soundwire/devices/sdw:*; do
+				echo "$d $(cat "$d/status" "$d/power/control" "$d/power/runtime_status" 2>&1 | tr '\n' ' ')"
+			done
+			# The path's parts that are powered, and the amplifiers' registers
+			mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+			grep -rE ': On' /sys/kernel/debug/asoc/*/*/dapm /sys/kernel/debug/asoc/*/dapm 2>/dev/null
+			for d in /sys/kernel/debug/regmap/sdw:*:0217:2010:*; do
+				echo "$d"
+				tr '\n' ' ' < "$d/registers"
+				echo
+			done
 			echo "=== cable"
 			grep . /sys/class/usb_role/*/role /sys/class/udc/*/state /sys/kernel/config/usb_gadget/*/UDC /run/usbrole/*
 			cat /sys/class/power_supply/pm8150b-charger/uevent

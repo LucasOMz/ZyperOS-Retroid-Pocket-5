@@ -4,8 +4,7 @@
  * Freedreno, with its own controls (the launcher's table, ZyperOS's
  * src/device/rp5_input.h: L2 and R2 are axes, VOL- is on a node of its own),
  * no jack read, no DMC ceiling and its levels, the launcher's own
- * (src/device/rp5_levels.h, which says the volume has no control yet), the
- * same numbers on both sides. Not run on a Retroid Pocket 5 yet. */
+ * (src/device/rp5_levels.h), the same numbers on both sides. */
 #define RK_PORT          "rp5"
 #include "../../src/device/rp5_input.h"
 #define RK_KEYS          RP5_KEYS
@@ -17,12 +16,12 @@
 
 #define RK_LEVELS        1
 #define SPK_ATT_TOP      0
-#define SPK_ATT_BOTTOM   36
+#define SPK_ATT_BOTTOM   48
 #define HP_ATT_TOP       0
-#define HP_ATT_BOTTOM    36
+#define HP_ATT_BOTTOM    48
 #define RK_GAIN_CTL      "WSA_RX0 Digital Volume"
 #define RK_GAIN_CTL2     "WSA_RX1 Digital Volume"
-#define RK_GAIN_RAW_MAX  84
+#define RK_GAIN_RAW_MAX  120
 #define RK_BACKLIGHT     "/sys/class/backlight/ae94000.dsi.0/brightness"
 #define RK_BRIGHT_LADDER { 17, 22, 28, 36, 46, 58, 74, 95, 122, 156, 199, 255 }
 
