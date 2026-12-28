@@ -12990,7 +12990,7 @@ function demoAvScan(kind, paths, cardId) {
 			: [["Album", "01 Intro.mp3", 6.1e6], ["Album", "02 Theme.mp3", 7.4e6]];
 		for (const dest of [...new Set(files.map((f) => f[0]))]) out.push({ kind, name: dest || "Singles", dest, source, tracks: files.filter((f) => f[0] === dest).map(([d, rel, bytes]) => {
 			const ext = rel.split(".").pop().toUpperCase();
-			return { path: source + "/" + (d ? d + "/" : "") + rel, rel, bytes, ext, there: false, wont: null, kbps: video ? null : 256, lossless: false,
+			return { path: source + "/" + (d ? d + "/" : "") + rel, rel, bytes, ext, there: kind !== "books" && /[?&]again/.test(location.search), wont: null, kbps: video ? null : 256, lossless: false,
 				decodes: true, converts: false, unread: video };
 		}) });
 	}
@@ -13568,6 +13568,8 @@ function demo() {
 				// (a Mac asks for the password here)
 				return new Promise((ok) => setTimeout(() => ok([{ slot: 1, label: "STORAGE", fs: "ext4", bytes: 7.8e9, mounted: null }]
 					.concat(args.card === "disk36" ? [{ slot: 2, label: "GAMES", fs: "exfat", bytes: 52.5e9, mounted: null }] : [])), 600));
+			// (?again: a second migration, most of it on the card)
+			case "import_there": return new Promise((ok) => setTimeout(() => ok(!q.has("again") ? [] : args.items.map((it, i) => it.kind === "save" && i % 9 === 0 || it.kind === "vmu" ? -1 : i).filter((i) => i >= 0)), 300));
 			case "import_plan": {
 				// (?slowread: a backup on a network share, its files counted for eight seconds)
 				if (/[?&]slowread/.test(location.search) && !args.counted) {
@@ -13825,7 +13827,7 @@ function demo() {
 						[st.id, Math.round(fixed + hours * 3600 * [6000, 10200, 12300, 16500, 23500, 32000, 111000][i])]));
 					const EXT = { SFC: "sfc", PS1: "cue", SEGACD: "cue", N64: "7z", PSP: "iso", GB: "gb", PCE: "pce" };
 					const g = (name, tag, bytes, extra = {}) => ({ name, tag, choices: tag ? [tag] : [], why: tag ? "by folder: " + SHELF_NAME[tag] : "",
-						bytes, files: 1, discs: 1, card: "new", makes: { [tag]: ["same"] }, disc_names: [],
+						bytes, files: 1, discs: 1, card: q.has("again") && name.length % 5 ? "same" : "new", makes: { [tag]: ["same"] }, disc_names: [],
 						path: "/Users/you/Games/" + (tag ? SHELF_NAME[tag] : "Misc") + "/" + name + "." + (extra.ext || EXT[tag] || "a26"),
 						info: { makes: [], hive: {}, chd: 0, unpacked: 0, noFlac: false }, ...extra });
 					const games = oldRoot(state.games.paths) ? oldScan(g, hive) : q.get("games") === "none" ? [] : [

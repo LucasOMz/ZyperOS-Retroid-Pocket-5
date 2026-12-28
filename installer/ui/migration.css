@@ -295,3 +295,16 @@ main { position: relative; }
 .imp-mig-box > .imp-mig-note { display: none !important; }
 /* the boards as a step: its tabs in the step's width (24 px less than a page's), on two rows where even so they don't fit */
 .wf-step .board-tabs { flex-wrap: wrap; } .wf-step .board-tabs > button { padding-inline: 13px; }
+
+/* Migration Settings onto a card that has files: what goes, and what is there */
+.imp-again { margin: 0 2px 8px; font-size: var(--meta); color: var(--text-soft); }
+.imp-cols .sum-row.imp-row.imp-row.imp-row { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.1fr) 88px 74px; }
+.imp-cols .sum-row.imp-row.imp-row.imp-row:has(.sl-what) { grid-template-columns: 200px minmax(0, 1fr) 74px; }
+.imp-cols .imp-heads { min-height: 30px; }
+.imp-cols .sum-s { text-align: right; }
+.imp-cols .one-row { min-height: 0; height: 28px; margin: 0; padding: 0 12px; font-size: 13px; white-space: nowrap; justify-self: end; }
+.imp-cols .imp-go { display: flex; flex-direction: column; }
+.imp-cols .imp-go small { font-size: var(--meta); color: var(--text-dim); }
+.imp-same { flex: none; width: 32px; text-align: center; color: var(--text-dim); font-weight: 400; }
+.imp-cols .same .sum-k, .imp-cols .same .sum-v { color: var(--text-dim); }
+@media (max-width: 759px) { .imp-cols .sum-row.imp-row.imp-row.imp-row { grid-template-columns: 158px minmax(0, 1fr) minmax(0, 1.1fr) 82px 64px; gap: 8px; } .imp-cols .sum-row.imp-row.imp-row.imp-row:has(.sl-what) { grid-template-columns: 170px minmax(0, 1fr) 64px; } .imp-cols .sl-what { display: none; } }

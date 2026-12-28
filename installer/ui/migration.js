@@ -222,11 +222,28 @@
 	}
 	const artLevel = () => state.games.media.coverShrink ? state.games.media.coverLevel : "original";
 	const shareOf = (jpeg) => { const s = shares && shares.of === M.plan && shares[jpeg ? "jpeg" : "png"], v = s && s[artLevel()]; return v == null ? 1 : v; };
+	// The files the card has already, of those the copy brings itself (migcopy.rs, already): asked of the card once a plan, and
+	// again when the card's own files change. Games, music and videos are looked for by Add Files' lists
+	const THERE = { of: null, key: "", set: new Set(), wait: false, n: 0 };
+	const thereKey = () => { const c = selected(); return c && !M.install && c.volume ? c.id + "\n" + c.free_bytes : ""; };
+	const thereNow = () => THERE.of === M.plan && !!THERE.key && THERE.key === thereKey();
+	const thereN = () => thereNow() ? THERE.n : 0;
+	const asking = () => !!thereKey() && (!thereNow() || THERE.wait);
+	const isThere = (it) => thereNow() && THERE.set.has(it);
+	const isNew = (it) => !isThere(it);
+	function askThere() {
+		const key = thereKey();
+		if (!key || !M.plan || !M.from || !M.from.src || thereNow()) return;
+		const items = M.plan.items.filter((it) => ["bios", "save", "state", "vmu", "pscard", "art"].includes(it.kind)), n = THERE.n + 1;
+		Object.assign(THERE, { of: M.plan, key, set: new Set(), wait: true, n });
+		invoke("import_there", { card: selected().id, source: M.from.split || M.from.src, items }).then((l) => { if (THERE.n === n) THERE.set = new Set(l.map((i) => items[i])); }, (e) => console.error("Looking for what the card has already: " + e))
+			.then(() => { if (THERE.n !== n) return; THERE.wait = false; THERE.n = n + 1; renderSoon(); });
+	}
 	const kept = () => M.plan ? M.plan.items.filter((it) => M.on[KIND[it.kind]] !== false && sysOn(it) && !M.biosOff.has(it.to)) : [];
 	// What's copied beside Add Files' part, and its bytes by how they change (est): sorted out once for a selection, not at
 	// every redraw. A backup of 55,000 files took 90 ms a redraw, a few times over as the size slider moved
 	const once = (work) => { let of = null, sig = "", out = null; return () => {
-		const s = JSON.stringify([M.on, M.sys, [...M.biosOff], M.adv, M.from && M.from.src && M.from.src.kind]);
+		const s = JSON.stringify([thereN(), M.on, M.sys, [...M.biosOff], M.adv, M.from && M.from.src && M.from.src.kind]);
 		if (of !== M.plan || sig !== s) { out = work(); of = M.plan; sig = s; }
 		return out;
 	}; };
@@ -234,7 +251,7 @@
 	const est = (b) => b.as + b.jpeg * shareOf(true) + b.png * shareOf(false);
 	const own = once(() => {
 		const items = kept().filter((it) => !viaAddFiles(it)), rest = items.filter((it) => it.kind !== "art");
-		return { rest, art: items.filter((it) => it.kind === "art"), bytes: bytesOf(rest) };
+		return { rest, art: items.filter((it) => it.kind === "art"), bytes: bytesOf(rest.filter(isNew)) };
 	});
 	// a BIOS file's good copy among the files migrated (any of its names, at its size): "goes", or "off" with BIOS not selected
 	const biosIn = once(() => {
@@ -267,7 +284,7 @@
 			if (!all.has(k)) all.set(k, { ids: games.get(k) || [], with: games.get(k) || mates.get(it.shelf) || [], shelf: it.shelf, items: [] });
 			all.get(k).items.push(it);
 		}
-		for (const a of all.values()) { a.b = bytesOf(a.items); for (const id of a.ids) { if (!byGame.has(id)) byGame.set(id, []); byGame.get(id).push(a); } }
+		for (const a of all.values()) { a.b = bytesOf(a.items.filter(isNew)); for (const id of a.ids) { if (!byGame.has(id)) byGame.set(id, []); byGame.get(id).push(a); } }
 		return out = { all: [...all.values()], byGame };
 	}; })();
 	// (and a game the new card has with no picture there gets its own: artLacking; one it has is left by the copy, migcopy.rs)
@@ -297,7 +314,7 @@
 	const artKinds = () => {
 		const g = state.games, w = g.media, all = () => kept().filter((it) => it.kind === "art");
 		if (!M.adv || !g.scan) return split(all());
-		const [p, v] = split(artGoes().flatMap((a) => a.items));
+		const [p, v] = split(artGoes().flatMap((a) => a.items).filter(isNew));
 		const sent = !mediaLooked().covers || !mediaLooked().videos ? split(all().filter(viaAddFiles))
 			: picked().reduce((t, x) => { const m = x.game.media; return !m || g.artOff.has(shelfOf(x)) ? t : [t[0] + (w.covers && m.covers > 0), t[1] + (w.videos && m.videos > 0)]; }, [0, 0]);
 		return [sent[0] + p + (mediaLooked().covers ? lacking().length : 0), sent[1] + v];
@@ -329,19 +346,45 @@
 		// (a save that is a folder, a PSP one, counted once: migplan.rs, Item.whole)
 		// (a clock (.rtc) and a state's picture go with theirs, uncounted)
 		// (a Dreamcast or PlayStation memory card, by the saves it holds: migplan.rs, Item.holds)
-		const count = (k) => { const l = (by[k] || []).filter((it) => !/\.(rtc|bmp|cfg)$/i.test(it.to)); return l.filter((it) => !it.whole).reduce((t, it) => t + (it.holds || 1), 0) + new Set(l.filter((it) => it.whole).map((it) => it.whole)).size; };
-		const size = (k) => (by[k] || []).reduce((t, it) => t + it.bytes, 0);
+		const count = (k, is) => { const l = (by[k] || []).filter((it) => is(it) && !/\.(rtc|bmp|cfg)$/i.test(it.to)); return l.filter((it) => !it.whole).reduce((t, it) => t + (it.holds || 1), 0) + new Set(l.filter((it) => it.whole).map((it) => it.whole)).size; };
+		const size = (k) => (by[k] || []).filter(isNew).reduce((t, it) => t + it.bytes, 0);
 		const where = (k) => {
 			const f = [...new Set((by[k] || []).map((it) => it.from.split("/").slice(0, -1).join("/") || "/"))].slice(0, 2);
 			return "From the " + f.join(" and ") + (f.length > 1 ? " folders" : " folder");
 		};
 		// a handheld's own, each to the same handheld's folder (migplan.rs, Kind::Settings): counted by handheld
 		const hands = (k) => by[k].filter((it) => /\/zyperos\.db$|\/wpa_supplicant\.conf$/.test(it.to)).length;
-		return Object.fromEntries(Object.keys(by).map((k) => [k, { n: count(k), b: size(k), hands: hands(k), where: where(k), }]));
+		return Object.fromEntries(Object.keys(by).map((k) => [k, { n: count(k, isNew), there: count(k, isThere), b: size(k), hands: hands(k), where: where(k), }]));
 	});
+	const avThere = (k) => avItems(k).reduce((t, it) => t + it.tracks.filter((x) => x.there).length, 0);
+	// How many of a kind the card has already, as its row says it: "" for one that is added to what is there or has none,
+	// null while it is looked for
+	const HAS = { games: "game", saves: "save", states: "state", bios: "file", music: "song", menu: "song", books: "file", videos: "video", art: "picture" };
+	const hasN = (k) => {
+		const g = state.games;
+		if (["games", "music", "menu", "books", "videos"].includes(k)) return !M.adv || slBusy() ? null : k === "games" ? addable().filter((x) => x.card !== "new").length : avThere(k);
+		if (asking()) return null;
+		const n = counts()[k] ? counts()[k].there : 0;
+		if (k !== "art" || !M.adv) return n;
+		if (slBusy()) return null;
+		if (!g.scan) return n;
+		// (pictures a gamelist.xml names go with their games: those of the games there, but for the ones it lacks)
+		return M.plan.items.filter((it) => it.kind === "art" && sysOn(it) && !viaAddFiles(it) && isThere(it)).length
+			+ addable().filter((x) => x.card !== "new" && x.media && x.media.covers && !lackIds().has(x.id)).length;
+	};
+	// (whether all of that is known: until then nothing is said of the room)
+	const settling = () => !M.install && !!M.plan && (M.adv && slBusy() || asking());
+	const ADDS = { library: "Merged with this card's", wifi: "Added to this card's", coll: "Added to this card's" };
+	// a row by its columns: what goes, what is there, its size, and whether nothing of it is new
+	function columns([k, , what, total]) {
+		const [n, size] = total.split(" · "), has = HAS[k] ? hasN(k) : 0, none = n === "None", off = M.on[k] === false;
+		const go = ["library", "settings", "accounts"].includes(k) ? what : none ? off ? "Not selected" : has ? "Nothing new" : has == null ? "…" : "None" : has == null ? "…" : n;
+		return { go, left: / left out$|^Left out/.test(what) && !none ? what : "", size: none || !size || has == null ? "" : size, nothing: none && !off && !!has && !/left out/.test(what),
+			there: has == null ? "…" : ADDS[k] || (["saves", "states"].includes(k) && !none ? "The newer one is kept" : has ? many(has, HAS[k]) : HAS[k] ? "None" : "") };
+	}
 	function kinds() {
 		if (!M.plan) return [];
-		const of = counts(), n = (k) => of[k] ? of[k].n : 0, b = (k) => of[k] ? of[k].b : 0, hands = (k) => of[k] ? of[k].hands : 0, where = (k) => of[k].where;
+		const of = counts(), n = (k) => of[k] ? of[k].n : 0, had = (k) => of[k] ? of[k].there : 0, b = (k) => of[k] ? of[k].b : 0, hands = (k) => of[k] ? of[k].hands : 0, where = (k) => of[k].where;
 		const games = M.plan.rows.filter((r) => r.kind === "game");
 		const gamesOn = games.filter((r) => M.sys[r.becomes.slice(5)] !== false);
 		const files = gamesOn.reduce((t, r) => t + r.files, 0);
@@ -351,21 +394,21 @@
 		// (counted as Add Files lists them, a disc's files one game; one already on the card isn't left out)
 		if (M.adv && state.games.scan) { const all = addable().filter((x) => x.card === "new").length, on = picked().filter((x) => x.game.card === "new").length; out.push(["games", "Games", on >= all ? "All of them" : (all - on).toLocaleString() + " left out", picked().length ? many(picked().length, "game") + " · " + about + gb(picked().reduce((t, x) => t + x.bytes, 0)) : "None"]); }
 		else if (games.length) out.push(["games", "Games", "All of them, " + many(games.length, "system"), many(files, "game") + " · " + gb(b("games"))]);
-		if (n("saves")) out.push(["saves", "Saves", M.install ? "All of them" : "The newer save is kept", many(n("saves"), "save") + " · " + gb(b("saves"))]);
-		if (n("states")) out.push(["states", "Save states", "The newer state is kept", many(n("states"), "state") + " · " + gb(b("states"))]);
+		if (n("saves") + had("saves")) out.push(["saves", "Saves", M.install ? "All of them" : "The newer save is kept", n("saves") ? many(n("saves"), "save") + " · " + gb(b("saves")) : "None"]);
+		if (n("states") + had("states")) out.push(["states", "Save states", "The newer state is kept", n("states") ? many(n("states"), "state") + " · " + gb(b("states")) : "None"]);
 		if (n("library")) out.push(["library", "Library", "Favorites, play time, achievements", M.install ? "" : "Merged with this card's"]);
 		if (hands("settings")) out.push(["settings", "Settings", "For the same handheld", many(hands("settings"), "handheld")]);
 		if (n("wifi")) out.push(["wifi", "Wi-Fi networks", M.install ? "All of them" : "Added to this card's", many(hands("wifi"), "handheld")]);
 		if (n("accounts")) out.push(["accounts", "Accounts", "RetroAchievements, ScreenScraper", many(n("accounts"), "handheld")]);
-		if (n("bios") || M.biosOff.size || M.adv && basicBiosMissing().length) out.push(["bios", "BIOS", M.biosOff.size ? M.biosOff.size.toLocaleString() + " left out" : n("bios") ? where("bios") : "", n("bios") ? many(n("bios"), "file") + " · " + gb(b("bios")) : "None"]);
+		if (n("bios") + had("bios") || M.biosOff.size || M.adv && basicBiosMissing().length) out.push(["bios", "BIOS", M.biosOff.size ? M.biosOff.size.toLocaleString() + " left out" : n("bios") ? where("bios") : "", n("bios") ? many(n("bios"), "file") + " · " + gb(b("bios")) : "None"]);
 		for (const [k, name, one] of [["music", "Music", "song"], ["menu", "Menu Music", "song"], ["books", "Audiobooks", "file"], ["videos", "Videos", "video"]]) {
-			if (!n(k)) continue;
+			if (!n(k) && !had(k)) continue;
 			const left = M.adv ? avPicks().filter((x) => (x.kind || (x.item && x.item.kind)) === k) : null, got = left ? left.length : n(k);
 			// (of all Add Files lists, which can be more than the source's own folders gave)
-			const all = left ? Math.max(n(k), avItems(k).reduce((t, it) => t + it.tracks.length, 0)) : n(k);
+			const all = left ? Math.max(n(k), avItems(k).reduce((t, it) => t + it.tracks.length, 0)) - avThere(k) : n(k);
 			out.push([k, name, got >= all ? "All of them" : (all - got).toLocaleString() + " left out", !got ? "None" : many(got, one) + " · " + (left ? about : "") + gb(left ? left.reduce((t, x) => t + (x.after != null ? x.after : x.bytes || (x.track && x.track.bytes) || 0), 0) : b(k))]);
 		}
-		if (n("art")) out.push(["art", "Box art", artLeft() ? "Left out for " + many(artLeft(), "system") : "All of them", !artOn ? artSaid(artAll()) + " · " + gb(b("art")) : artSaid(artKinds()) ? artSaid(artKinds()) + " · " + about + gb(artNow()) : "None"]);
+		if (n("art") + had("art")) out.push(["art", "Box art", artLeft() ? "Left out for " + many(artLeft(), "system") : "All of them", !artOn ? artSaid(artAll()) + " · " + gb(b("art")) : artSaid(artKinds()) ? artSaid(artKinds()) + " · " + about + gb(artNow()) : "None"]);
 		const favs = M.plan.items.filter((it) => it.kind === "gamelist" && sysOn(it)).reduce((t, it) => t + (it.favs || []).length, 0);
 		if (favs) out.push(["fav", "Favorites", "From gamelist.xml", many(favs, "game")]);
 		if (n("coll")) out.push(["coll", "Collections", "Games you grouped yourself, such as RPGs." + (M.install ? "" : " Added to the collections on this card."), many(n("coll"), "collection")]);
@@ -565,7 +608,7 @@
 		if (bgOn()) return ["action", "device", "card", "imp-sum", ...(M.pick ? [M.pick] : []), "imp-swap", ...(isPlan() ? [] : job), "imp-review"];
 		return ["action", "device", "card", ...job, ...end];
 	};
-	const over = () => { const f = free(); return f != null && need() > f; };
+	const over = () => { const f = settling() ? null : free(); return f != null && need() > f; };
 	// whether all of it goes on the card once it's erased: by the room worked out from the image, never the first guess
 	const eraseFits = () => { const c = selected(); if (!c || !c.os || M.install || c.id === "planned" || !newCard()) return false; const g = gamesRoom(c); return g.exact && need() <= g.bytes; };
 	const pb = problem;
@@ -1754,7 +1797,7 @@
 	function slDraw() {
 		if (!slEl || !slEl.isConnected) return;
 		const sec = S["imp-sum"], say = (el, t) => { if (el.textContent !== t) el.textContent = t; }, { ready, p, t, f } = slWrite(slEl);
-		if (ready) for (const [k, , , total] of kinds()) { const e = sec.querySelector(`[data-imp-on="${k}"]`); if (e) say(e.closest(".sum-row").querySelector(".sum-s"), total); }
+		if (ready) for (const [k, , , total] of kinds()) { const e = sec.querySelector(`[data-imp-on="${k}"]`); if (e) say(e.closest(".sum-row").querySelector(".sum-s"), M.install ? total : columns([k, "", "", total]).size); }
 		const saved = p ? p.base - t : 0; say(sec.querySelector("[data-one-comp]").closest(".sum-row").querySelector(".sum-s"), saved > 5e5 ? "↓ " + gb(saved) : "");
 		if (ready && fitDone) { const done = fitDone; fitDone = null; done(f == null || t <= f); }
 	}
@@ -1885,12 +1928,12 @@
 	});
 	// ---- whether it all fits, right of the two cards, where the rows lose nothing to it (the user, 2026-12-23): the first
 	// problem and the way to fix it (problems.js), or that everything fits. One element, written in place
-	const spotBad = () => { if (!M.plan || M.slide && !slReady()) return ""; const f = free(), n = need(); return f != null && n > f ? gb(n - f) : ""; };
+	const spotBad = () => { if (!M.plan || settling() || M.slide && !slReady()) return ""; const f = free(), n = need(); return f != null && n > f ? gb(n - f) : ""; };
 	let spot = null;
 	const spotEl = () => spot || (spot = window.zProblemBox("spot"));
 	function spotDraw() {
 		if (!spot || !spot.isConnected) return;
-		const f = free(), bad = spotBad(), wait = M.slide && !slReady(), l = window.zProblems();
+		const f = free(), bad = spotBad(), wait = M.slide && !slReady() || settling(), l = window.zProblems();
 		if (wait) return spot.say("wait", slWait().split("…")[0] + "…", slWait().split("… ")[1] || "", 0);
 		if (bad) return spot.say("stop", bad + " will not fit", "Must be fixed to continue", l.length);
 		if (l.length) return spot.say("soft", l.length === 1 ? l[0].what : l.length + " problems found", window.zProblemSub(l), l.length);
@@ -1919,6 +1962,17 @@
 				h("span", { class: "sum-v" }, h("span", {}, k === "bios" && !off && !review && biosLost().length ? missSay() : what), review || !ROW_LIST[k] ? null : rowButton(k, "Change…", "Change " + name)),
 				h("span", { class: "sum-s", text: total })));
 		}
+		if (!review && !M.install) rows.splice(0, rows.length, h("div", { class: "sum-row imp-row imp-heads" }, h("span", { class: "sum-k" }), h("span", { class: "sum-v", text: "To copy" }), h("span", { class: "sum-v", text: "Already on the card" }), h("span"), h("span", { class: "sum-s", text: "Size" })),
+			...kinds().map((r) => {
+				const [k, name] = r, c = columns(r), off = M.on[k] === false, lost = k === "bios" && !off && biosLost().length;
+				return h("div", { class: "sum-row imp-row" + (off ? " off" : "") + (c.nothing ? " same" : "") },
+					h("span", { class: "sum-k" }, c.nothing ? h("span", { class: "imp-same", role: "img", "aria-label": "Already on the card", text: "✓" })
+						: h("button", { type: "button", class: "sw", role: "switch", "aria-checked": String(!off), "aria-label": name, "data-imp-on": k }), icon(k), name),
+					h("span", { class: "sum-v imp-go" }, h("span", { text: c.go }), lost ? missSay() : c.left ? h("small", { text: c.left }) : null),
+					h("span", { class: "sum-v", text: c.there }),
+					ROW_LIST[k] ? rowButton(k, "Change…", "Change " + name) : h("span"),
+					h("span", { class: "sum-s", text: c.size }));
+			}));
 		if (!review) rows.push(slRow());
 		if (!review && M.slide) rows.push(slPanel());
 		if (!review) { const l = linuxRow(); if (l) rows.push(l); }
@@ -1958,7 +2012,8 @@
 		const b = busyLine(), ask = srcAsk() ? srcWays() : "";
 		if (b || !M.plan) return putIn(s, [srcLineRow(), ask, b && !M.error ? b : ""]);
 		putIn(s, [srcLineRow(), ask,
-			h("div", { class: "sum-table" }, ...sumRows()),
+			M.install ? "" : h("p", { class: "imp-again", text: "Files already on the card are not copied again." }),
+			h("div", { class: "sum-table" + (M.install ? "" : " imp-cols") }, ...sumRows()),
 			h("h2", { class: "cant-h", text: "Not copied" }),
 			notTable("sum")]);
 	}
@@ -2106,6 +2161,7 @@
 			if (M.install) state.setup = "now";
 		}
 		throughLists();
+		if (M.picked && state.screen === "main") askThere();
 		if (M.picked && M.adv) { artShares(); askShares(); }
 		follow();
 		ezKeep();
@@ -2154,7 +2210,7 @@
 			M.from && M.from.key, M.from && M.from.src, M.from && M.from.split, M.linuxBusy, M.plan && M.plan.items.length, state.cardId, state.release, sources().map((s) => s.key + s.os), looking.size, fromGone(), M.auto,
 			state.step === "imp-review" ? picked().map((x) => x.id + x.make) : 0, free(),
 			// (every amount it says: the box art is read after the games, with nothing else changed. The size slider writes its own)
-			state.step === "imp-sum" && !M.slide && M.plan ? [need(), ...kinds().map((k) => k[3])] : 0]);
+			state.step === "imp-sum" && !M.slide && M.plan ? [need(), ...kinds().map((k) => M.install ? k[3] : columns(k))] : M.slide && !M.install && M.plan && state.step === "imp-sum" ? [settling(), ...kinds().map((k) => { const c = columns(k); return [c.go, c.left, c.there]; })] : 0]);
 		if (S[state.step].dataset.key !== key) {
 			S[state.step].dataset.key = key;
 			drawNow();
@@ -2175,7 +2231,7 @@
 			nx.disabled = M.backup === "running" || M.backup === "swap" || (M.backup === "ask" && !backupOld());
 			$("note").textContent = { ask: backupOld() ? "" : backupOlds().length > 1 ? "Remove all but one card to migrate from." : "Waiting for the card you're migrating from…", running: "", swap: M.dest && M.dest.os ? "Waiting for the ZyperOS card…" : "Waiting for the card you're migrating to…", done: "" }[M.backup];
 		} else if (state.step === "imp-sum") {
-			nx.disabled = !M.plan || gone() || fromGone() || (free() != null && need() > free()) || slBusy() || M.slide && !slReady() || bgOn() && M.backup === "running";
+			nx.disabled = !M.plan || gone() || fromGone() || (free() != null && need() > free()) || slBusy() || settling() || M.slide && !slReady() || bgOn() && M.backup === "running";
 			// (that it doesn't fit is said beside the cards)
 			$("note").textContent = bgOn() && M.backup === "running" ? "You can swap cards when the backup is done." : !M.plan || over() && !M.slide ? ""
 				: M.slide && !slReady() || slBusy() && !slIndexing() ? nextAfter("imp-sum") + " opens when the space is calculated" : slBusy() && !state.games.error ? nextAfter("imp-sum") + " opens when indexing is done" : "";
