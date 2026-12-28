@@ -505,8 +505,17 @@ body.su-on #main > .head { display: none; }
 #su [data-group="action"] .tile > span:not(.tile-scene) { line-height: 1.4; }
 #su [data-group="action"] .tile-scene { height: 118px; margin: 0 0 8px; overflow: hidden; }
 @media (max-height: 740px) { #su [data-group="action"] .tile-scene { height: 62px; margin: 0; } #su [data-group="action"] .tile-scene > * { zoom: .55; } #su [data-group="action"] .tile { padding: 8px 14px 10px; } #su [data-group="action"].tiles { gap: 10px; } }
-/* Fix a dark screen: its line under its own words */
-.su-dark { margin: 10px 0 14px; } .su-dark p { margin: -4px 0 0 30px; font-size: var(--meta); color: var(--text-soft); }
+/* Verify, and Fix a dark screen: each one's line under its own words */
+.su-under { margin: 10px 0 14px; } .su-under p { margin: -4px 0 0 30px; font-size: var(--meta); color: var(--text-soft); }
+.su-erase p + .su-keep { margin-top: 2px; color: var(--text-soft); }
+/* no card in yet: which card, and what happens to it */
+.card-facts { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 10px; text-align: left; width: min(520px, 100%); } .card-facts[hidden] { display: none; }
+.card-facts li { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: baseline; } .empty .card-facts :is(b, span) { margin: 0; font-size: var(--label); line-height: 1.45; } .card-facts b { color: var(--text); } .card-facts span { color: var(--text-soft); } .empty .card-facts .warn b { color: var(--warning); }
+.empty:has(.card-facts:not([hidden])) .pace { height: 86px; } .empty:has(.card-facts:not([hidden])) .pace img { height: 84px; width: auto; }
+/* the board: where its name is */
+.board-where { margin: 8px 0 12px; color: var(--text-soft); } .board-where[hidden] { display: none; }
+#mk-bioswhat { margin-left: auto; order: 9; } #mk-bioswhat[hidden] { display: none; }
+#mk-easycard { margin: -8px 0 12px; font-size: var(--meta); color: var(--text-soft); }
 /* (nothing is joined to a question that stands alone) */
 #su .wf-step[data-su="action"].on .wf-w::before, #su .wf-step[data-su="action"].on .wf-w::after { opacity: 0; }
 #su .wf-in > .step { height: auto; min-height: 0; }

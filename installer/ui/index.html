@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="stages.css">
 <link rel="stylesheet" href="problems.css">
 <link rel="stylesheet" href="howto.css">
+<link rel="stylesheet" href="explain.css">
 <link rel="stylesheet" href="play.css">
 <link rel="stylesheet" href="sources.css">
 </head>
@@ -142,6 +143,7 @@
 		<div class="empty" id="no-card">
 			<span class="pace" aria-hidden="true"><img class="zy" data-zy="carry-card" src="zyper/carry-card-0.svg" alt="" width="170" height="137"></span>
 			<b id="no-card-title">Looking for cards</b>
+			<ul class="card-facts" id="no-card-facts" hidden></ul>
 			<span id="no-card-what">Asking this computer for its removable disks.</span>
 		</div>
 	</section>
@@ -177,16 +179,16 @@
 			<button class="src-btn" type="button" id="motor-ask">Rumble motor…</button>
 			<span id="motor-said"></span>
 		</div>
-		<!-- The board from the card the handheld came with, for a player who can't see its name: the boards that card fits,
-		     the only one picked, several for the player to pick (app.js, renderStock(); stocktree.rs) -->
+		<p class="board-where" id="board-where">The name is printed on the circuit board, under the back cover. For example: R36S-V12.</p>
+		<!-- The board from the card the handheld came with, for a player who can't see its name: read in its own window,
+		     which shows the boards that card fits (app.js, stockAsk(); stocktree.rs) -->
 		<div class="stock-group" id="stock-group" hidden>
-			<b>Cannot see its name?</b>
-			<span class="stock-acts"><button class="src-btn" type="button" id="stock-read">Read My Stock Card</button><button class="src-btn" type="button" id="stock-pick">Choose a .dtb File…</button></span>
-			<span class="stock-what" id="stock-what" aria-live="polite"></span>
-			<div class="board-chips" id="stock-boards" role="radiogroup" aria-label="From your stock card" hidden></div>
+			<b>Cannot see the name?</b>
+			<span id="stock-say">The card your R36S came with can tell which board it has. The card is only read, never changed.</span>
+			<button class="src-btn" type="button" id="stock-open">Read That Card…</button>
 		</div>
 		<div id="boards"></div>
-		<p class="hint" id="board-hint">If the screen stays black, pick another board and install again.</p>
+		<p class="hint" id="board-hint" hidden>If the screen stays black, choose another panel and install again.</p>
 	</section>
 
 	<section class="step" data-step="source" hidden>
@@ -447,7 +449,7 @@
 		<!-- Games: Beehive's credit (its About text on the bee) and the switch -->
 		<div class="sec-head" id="compress-games-head">
 			<h3>Games</h3>
-			<span class="sec-by"><span class="gt-can">.hive</span>compression powered by Beehive<img class="sec-bee" id="compress-bee" src="beehive/logo.svg" alt="Beehive" width="22" height="22"></span>
+			<span class="sec-by"><span class="gt-can">.hive</span>compression powered by Beehive<img class="sec-bee" id="compress-bee" src="beehive/logo.svg" alt="Beehive" width="22" height="22"><button class="ex-link" type="button" data-explain="beehive">What is Beehive?</button></span>
 			<span class="sec-sw">Compress<button type="button" class="sw" role="switch" id="compress-sw" aria-label="Compress games"></button></span>
 		</div>
 		<p class="sec-total" id="compress-off" hidden></p>
@@ -480,6 +482,7 @@
 			<div class="cpav" id="cz-av-table"></div>
 			<p class="sec-total" id="cz-av-total"></p>
 		</div>
+		<p class="mk-bt-none" id="cz-av-none" hidden>No audio or video files were added.</p>
 		</div></div>
 		<!-- For every file compressed: then, how each is checked -->
 		<div class="compress-end">
@@ -695,6 +698,7 @@
 <script src="access.js"></script>
 <script src="hive.js"></script>
 <script src="howto.js"></script>
+<script src="explain.js"></script>
 <script src="run.js"></script>
 <script src="visits.js"></script>
 <script src="turn.js"></script>

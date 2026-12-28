@@ -708,11 +708,9 @@ img.zy, .zy img { image-rendering: pixelated; display: block; }
  * page; on it one line per model, its boards as buttons */
 .board-sure { margin-bottom: 14px; }
 /* the board read from the card the handheld came with */
-.stock-group { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 12px; }
-.stock-group[hidden] { display: none; }
-.stock-acts { display: flex; gap: 8px; }
-.stock-what, .stock-group .board-chips { grid-column: 1 / -1; }
-.stock-what { font-size: var(--meta); color: var(--text-dim); }
+.stock-group { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: 12px; }
+.stock-group[hidden] { display: none; } .stock-group > span { color: var(--text-soft); font-size: var(--meta); } .stock-group .src-btn { grid-row: 1 / span 2; grid-column: 2; }
+.stock-what { min-height: 104px; } .stock-what ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; } .stock-what b { display: block; margin-bottom: 4px; } .stock-what p { margin: 0; color: var(--text-soft); line-height: 1.45; } .stock-what .board-chips { margin-top: 14px; }
 .stock-ok { margin: 10px 2px; }
 .stock-ok .hint { margin: 0 0 0 26px; color: var(--warning); }
 .board-tabs { display: flex; gap: 2px; padding: 0 10px; position: relative; z-index: 1; margin-bottom: calc(-1 * var(--frame)); }

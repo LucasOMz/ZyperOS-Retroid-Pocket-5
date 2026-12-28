@@ -724,7 +724,7 @@
 	// between two; every visit once, shuffled, before any comes again, and never the same twice running
 	const names = Object.keys(V); let bag = [], prev = "", busy = 0;
 	const next = () => { if (!bag.length) { bag = names.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.at(-1) === prev) bag.unshift(bag.pop()); } return prev = bag.pop(); };
-	// (the user, 2026-12-23. Installing and copying: a minute in he comes, at once in Zyper mode, and keeps coming whatever anyone does, ten to fifteen seconds apart;
+	// (the user, 2026-12-23. Installing and copying: a minute in he comes, 15 seconds in with Zyper mode, and keeps coming whatever anyone does, ten to fifteen seconds apart;
 	// only the switch stops him. A backup, with choices to make over it: the same spells, a minute after the last thing anyone did.
 	// Any other page: only in Zyper mode, a quiet minute first, then 30 to 60 seconds apart. Someone back: he's off, and one thump)
 	const IDLE = 60000;
@@ -757,13 +757,17 @@
 	const setFace = () => { const y = shown && sw.getAttribute("aria-checked") === "true"; lock.classList.toggle("zv-on", y); face.tabIndex = y ? 0 : -1; if (y) { face.removeAttribute("aria-hidden"); face.setAttribute("aria-label", "Zyper Visits"); face.setAttribute("aria-pressed", "true"); } else { for (const a of ["aria-label", "aria-pressed", "title"]) face.removeAttribute(a); face.setAttribute("aria-hidden", "true"); } if (window.zPool) zPool.paint(); };
 	new MutationObserver(setFace).observe(sw, { attributes: true, attributeFilter: ["class", "aria-checked"] }); face.firstChild.firstChild.src = logo.currentSrc || logo.src; setFace();
 	face.addEventListener("click", () => { if (window.zPool) { zPool.cycle(); return; } if (lock.classList.contains("zv-on") && !waking) return allow(false); if (quiet.matches) return; if (waking) return; wakeUp(); setTimeout(() => allow(true), 900); setTimeout(() => { if (mode !== "on" || on) return; since = -1e9; if (window.zPool && zPool.fun()) { zPool.want(); return; } if (play(next())) { busy = 1; calm = true; } }, 1800); });	// (and out he comes)
+	// (which page it is, and since when)
+	const pageOf = () => { const l = copying(), k = typeof state === "undefined" ? "" : [state.screen, state.screen === "main" ? state.step : "", l].join(); if (k !== key1) { key1 = k; since = performance.now(); after = 0; if (on && busy) leave(); } return l; };
+	// The install and copy page is seen first: nothing of his in its first 15 seconds, at any level (the user, 2026-12-27)
+	const FIRST = 15000, settled = () => !pageOf() || performance.now() - since >= FIRST;
 	const beatOne = () => {
-		const now = performance.now(), l = copying(), bk = backing(), wait = l || bk, k = typeof state === "undefined" ? "" : [state.screen, state.screen === "main" ? state.step : "", l].join(); if (k !== key1) { key1 = k; since = now; after = 0; if (on && busy) leave(); }
+		const l = pageOf(), now = performance.now(), bk = backing(), wait = l || bk;
 		if (mode === null && !wait && shown) swShow(false); if (!(mode === "on" || mode === null && wait)) { if (on && busy) leave(); return; }
 		if (window.zPool && (zPool.fun() || zPool.over())) return; if (on || document.hidden) return; if (busy) { busy = 0; after = now + (l ? rnd(10, 15) : bk ? 10 : rnd(30, 60)) * 1000; }
-		if (now - (l ? since : touched) < (l && mode === "on" ? 0 : IDLE) || now < after || $q("dialog[open]")) return; if (play(next())) { busy = 1; calm = false; if (!shown) { checked(true); swShow(true); } } else after = now + 5000;
+		if (now - (l ? since : touched) < (l && mode === "on" ? FIRST : IDLE) || now < after || $q("dialog[open]")) return; if (play(next())) { busy = 1; calm = false; if (!shown) { checked(true); swShow(true); } } else after = now + 5000;
 	};
 	addEventListener("zvisitend", () => { if (busy) setTimeout(beatOne, 0); });
 	setInterval(beatOne, 1000);
-	const may = () => mode === "on" || mode === null && (copying() || backing()); window.zVisits = { gale, long: copying, may, allow, wake: wakeUp, now() { if (on) return; if (play(next())) { busy = 1; calm = true; } }, pool() { if (on || !may() || $q("dialog[open]")) return false; for (let n = 0; n < 3; n++) if (play(next())) { busy = 1; calm = false; if (!shown) { checked(true); swShow(true); } return true; } return false; }, get stays() { return copying(); }, turn, play, leave, names, next, get on() { return on; }, get name() { return name; }, get Z() { return Z; }, get things() { return things; }, get bodies() { return bodies; }, get bag() { return bag; }, messy, get mode() { return mode; }, get since() { return since; }, set since(t) { since = t; }, get touched() { return touched; }, set touched(t) { touched = t; }, beat: beatOne };
+	const may = () => mode === "on" || mode === null && (copying() || backing()); window.zVisits = { gale, settled, long: copying, may, allow, wake: wakeUp, now() { if (on) return; if (play(next())) { busy = 1; calm = true; } }, pool() { if (on || !may() || $q("dialog[open]")) return false; for (let n = 0; n < 3; n++) if (play(next())) { busy = 1; calm = false; if (!shown) { checked(true); swShow(true); } return true; } return false; }, get stays() { return copying(); }, turn, play, leave, names, next, get on() { return on; }, get name() { return name; }, get Z() { return Z; }, get things() { return things; }, get bodies() { return bodies; }, get bag() { return bag; }, messy, get mode() { return mode; }, get since() { return since; }, set since(t) { since = t; }, get touched() { return touched; }, set touched(t) { touched = t; }, beat: beatOne };
 })();

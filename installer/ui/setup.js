@@ -14,7 +14,7 @@
 	const line = (id, what, off, ask) => {
 		const a = h("b"), b = h("button", { type: "button", id }), el = h("div", { class: "su-line" }, h("span", { text: what }), a, b); let is = null;
 		b.addEventListener("click", () => { sfx("tap"); (is ? off : ask)(); });
-		return { el, set: (on) => { if (on === is) return; is = on; a.textContent = on ? "On" : "Off"; b.textContent = on ? "Turn Off" : "Change"; b.setAttribute("aria-label", b.textContent + ": " + what); el.classList.toggle("on", on); } };
+		return { el, set: (on) => { if (on === is) return; is = on; a.textContent = on ? "On" : "Off"; b.textContent = on ? "Turn Off" : "Change"; b.setAttribute("aria-label", b.textContent + ": " + what); el.classList.toggle("on", on); }, lock: (v) => { b.hidden = v; } };
 	};
 	// ---- a rumble motor: its line right under the board it was answered for (app.js, askMotor)
 	const motor = line("su-motor-b", "Rumble motor", () => { state.motor = false; render(); }, () => askMotor(() => {}));
@@ -131,12 +131,15 @@
 		er.t.textContent = fresh ? "Erase and install" : "Review"; if (er.key === key) return; er.key = key;
 		const has = contents(c), and = (l) => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0], f = document.activeElement && document.activeElement.id;
 		const os = c.device ? "ZyperOS" : Z.osOf(c), name = (os ? "the " + os + " card" : c.name || "the SD card") + " (" + Z.printedSize(c.size_bytes) + ")";
+		// (an empty card has the few files a computer puts on any)
+		const used = c.free_bytes != null && c.size_bytes - c.free_bytes > 1e8 ? c.size_bytes - c.free_bytes : 0;
 		const box = (id, v, text, fn) => { const i = h("input", { type: "checkbox", id }); i.checked = v; i.addEventListener("change", () => { fn(i.checked); render(); }); return h("label", { class: "check" }, i, h("span", { text })); };
-		erPut(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: "Erases everything on " + name + (has.length ? ", including " + and(has) : "") + "." }),
+		erPut(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: "Erases everything on " + name + (used ? ": " + size(used) + " of files" : "") + (has.length ? ", including " + and(has) : "") + "." }),
+				used || has.length ? h("p", { class: "su-keep", text: "To keep any of them, copy them to this computer first." }) : null,
 				box("su-erase", on, "Erase this card", (v) => { state.eraseFor = v ? eraseKey(selected()) : null; }))) : null,
-			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? box("su-verify", !!state.verifyData, "Verify data after writing", (v) => { state.verifyData = v; }) : null,
+			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? h("div", { class: "su-under" }, box("su-verify", !!state.verifyData, "Verify data after writing", (v) => { state.verifyData = v; }), h("p", { text: "Reads the card back to check that everything was written correctly. Takes longer." })) : null,
 			// Fix a dark screen (Tarik's; its place and words the user's, 2026-12-27): this update, with both start lines written (install.rs, Dark)
-			!fresh && darkOffered(c) ? h("div", { class: "su-dark" }, box("su-dark", state.dark, "Fix a dark screen", (v) => { state.dark = v; }), h("p", { text: "For an R36S that shows nothing since an update. Turns its fast start off. Games and saves are kept." })) : null,
+			!fresh && darkOffered(c) ? h("div", { class: "su-under" }, box("su-dark", state.dark, "Fix a dark screen", (v) => { state.dark = v; }), h("p", { text: "For an R36S that shows nothing since an update. Turns its fast start off. Games and saves are kept." })) : null,
 			h("p", { class: "sa-note", text: (fresh ? "Once started, these steps cannot be changed. " : "") + "Your computer may ask for your password or fingerprint." })].filter(Boolean));
 		if (f && $(f)) $(f).focus({ preventScroll: true });
 	}
@@ -184,7 +187,7 @@
 		for (const b of document.querySelectorAll("[data-group=action] [data-value]")) b.disabled = Z.bg() && b.dataset.value !== "migrate";
 		// (the board's own page asks, or has its button: the line is for once it's been left)
 		const bd = G("board"), ml = bd.li.classList.contains("done") && !boardKept(state.device, state.action) && motorAsks() && state.motorAsked === motorKey();
-		motorW.classList.toggle("open", ml); motorW.inert = !ml; if (ml) motor.set(motorOn());
+		motorW.classList.toggle("open", ml); motorW.inert = !ml; if (ml) { motor.set(motorOn()); /* (being installed: nothing to change any more) */ motor.lock(!!state.install && state.install.how !== "failed"); }
 		ol.classList.toggle("su-own", own);
 		const key = cur + "|" + own; if (was !== key) { const flip = cur === "card" && /^card\|/.test(was || ""); was = key; if (flip) return; // (migrating, turned on or off here: the page stays put)
 		 if (first) { first = false; main.scrollTop = 0; } else if (!own) see(cur); }

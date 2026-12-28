@@ -430,7 +430,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		return out;
 	};
 	const artOfAlbum = (name) => art.got.has(name) ? "dl" : art.ask.has(name) ? "choose" : TAGGED.has(name) && !(art.how === "all" && art.got.has(name)) ? "tags" : art.miss.has(name) ? "notfound" : "none";
-	const wanted = () => albums().filter((a) => art.redo.has(a.name) || artOfAlbum(a.name) === "none");
+	// (an album not selected isn't copied, so nothing is missing for it)
+	const wanted = () => albums().filter((a) => art.redo.has(a.name) || a.on() && artOfAlbum(a.name) === "none");
 	const artRun = async () => {
 		if (art.run) return;
 		if (art.how !== "all") await tagScan();
@@ -3761,8 +3762,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		let n = d.getElementById("mk-easynote");
 		if (easy && title && /Choose Your Files/.test(title.textContent)) {
 			if (n && n.previousElementSibling !== title.parentElement) { n.remove(); n = null; }
-			if (!n) { n = d.createElement("p"); n.id = "mk-easynote"; n.textContent = "Everything you add that ZyperOS can play is copied. Switch to Advanced to choose files one by one."; title.parentElement.after(n); }
-		} else if (n) n.remove();
+			if (!n) { n = d.createElement("p"); n.id = "mk-easynote"; n.textContent = "Everything you add that ZyperOS can play is copied. Files already on the card and second copies are left out. Switch to Advanced to choose files one by one."; title.parentElement.after(n); }
+			// (a card that keeps its games: where they are deleted and renamed)
+			const c = zApp.state.action === "games" && !(w.zMig && w.zMig.M.picked), l = d.getElementById("mk-easycard");
+			if (c && !l) { const p = d.createElement("p"); p.id = "mk-easycard"; p.innerHTML = 'Delete or rename games on the card: <button type="button" class="ex-link">Manage SD Card…</button>'; p.lastElementChild.onclick = () => { w.sfx("tap"); w.zMig.manage(); }; n.after(p); }
+			else if (!c && l) l.remove();
+		} else { if (n) n.remove(); const l = d.getElementById("mk-easycard"); if (l) l.remove(); }
 		if (wasEasy === true && !easy && !advGlowed) { const vn = d.getElementById("mk-viewnote"); if (vn) { advGlowed = true; noteGlow(vn); } }
 		if (!(wasEasy === true && !easy && !advGlowed)) wasEasy = easy;
 	}, 150);
@@ -4046,7 +4051,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// line above them what it all comes to, and what's below the tabs (after they're on the card) stays on every tab
 		const CZ = [
 			{ k: "games", name: "Games", icon: "src-files", parts: ["#compress-games-head", "#compress-off", "#compress-opts"], total: "#compress-total", sw: "#compress-sw" },
-			{ k: "av", name: "Audio and Video", icon: "src-av", parts: ["#cz-av"], total: "#cz-av-total", sw: "#cz-av .sec-sw .sw" },
+			{ k: "av", name: "Audio and Video", icon: "src-av", parts: ["#cz-av", "#cz-av-none"], total: "#cz-av-total", sw: "#cz-av .sec-sw .sw" },
 			{ k: "art", name: "Artwork", icon: "src-media", parts: ["#mk-cz-art"], total: "#mk-cza-total", sw: "#mk-cza-sw" },
 		];
 		let czTab = "games";
@@ -4740,7 +4745,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (tabSel === "media") { /* Download Now is in the tab's settings */ }
 		else {
 		const n = tabSel === "av" ? (zApp.AV_KINDS.reduce((n, k) => n + zApp.state.av.paths[k].length, 0)) : zApp.state.games.paths.length;
-		const ft = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.4 1.5h5.6c.7 0 1.2.5 1.2 1.2v6.4c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 7v4M6 9h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>' + (tabSel === "bios" ? "Add BIOS folder" : tabSel === "av" ? "Add A/V folders" : "Add game folders");
+		const ft = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.4 1.5h5.6c.7 0 1.2.5 1.2 1.2v6.4c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 7v4M6 9h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>' + (tabSel === "bios" ? "Add BIOS folder" : tabSel === "av" ? "Add Audio and Video folders" : "Add game folders");
 		if (fb.dataset.h !== ft) { const first = !fb.dataset.h; const put = () => { fb.dataset.h = ft; fb.innerHTML = ft; }; if (first) put(); else { widthEase(fb, put); if (!stillMo()) { for (const c of fb.childNodes) if (c.nodeType === 1) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" }); fb.animate([{ color: "transparent" }, { color: getComputedStyle(fb).color }], { duration: 300, easing: "ease-out" }); } } }
 		const ftip = tabSel === "av" ? "Add or remove folders of music, audiobooks and videos" : tabSel === "bios" ? "Add a folder that has your BIOS files" : "Add or remove folders of games and BIOS files";
 		if (fb.dataset.tip !== ftip) fb.dataset.tip = ftip;
@@ -4754,6 +4759,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		for (const id of ["games-table", "card-table", "av-table", "gt-add-empty", "games-left", "games-none", "skip-games", "games-status"]) { const el = d.getElementById(id); if (el) el.classList.toggle("mk-tabhide", (tabSel === "bios" && !(noBios && id === "gt-add-empty")) || tabSel === "media"); }
 		// the search box and Filter fold away on the BIOS tab, and open again on the others
 		for (const el of d.querySelectorAll("#gt-tools > #gt-search, #gt-tools > .mk-filter")) { el.classList.remove("mk-tabhide"); el.classList.toggle("mk-srchoff", tabSel === "bios" || tabSel === "media"); if (el.id === "gt-search") el.tabIndex = tabSel === "bios" || tabSel === "media" ? -1 : 0; }
+		// (beside what adds them: what a BIOS file is)
+		let bw = d.getElementById("mk-bioswhat"); if (!bw) { bw = d.createElement("button"); bw.type = "button"; bw.id = "mk-bioswhat"; bw.className = "ex-link"; bw.dataset.explain = "bios"; bw.textContent = "What is a BIOS file?"; }
+		if (bw.parentElement !== tools) tools.append(bw);
+		bw.hidden = tabSel !== "bios";
 		biosDraw(); mediaTab();
 	};
 	setInterval(onChange(tabsDraw), 200);
@@ -4807,7 +4816,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the footer with nothing added, and Review's tooltip
 	setInterval(onChange(() => {
 		const nx = d.getElementById("next"); if (!nx) return;
-		const tip = nx.disabled && state.step === "games" ? "Add files first" : nx.dataset.nextTip || ""; if ((nx.dataset.tip || "") !== tip) { if (tip) nx.dataset.tip = tip; else delete nx.dataset.tip; }
+		const tip = nx.disabled && state.step === "games" ? state.games.scanning || state.games.mediaLooking ? "Still reading your files" : "Add files first" : nx.dataset.nextTip || ""; if ((nx.dataset.tip || "") !== tip) { if (tip) nx.dataset.tip = tip; else delete nx.dataset.tip; }
 	}), 300);
 	d.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-mk-add]"); if (b) { e.preventDefault(); addPick(/Folders/.test(b.textContent)); } }, true);
 	// ---- which list this is: the buttons say it, and a line above the list

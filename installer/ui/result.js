@@ -58,6 +58,7 @@ function endOf(say, f, job, sent, mig) {
 		// (not all of it went on: not titled as though it did)
 		if (bad.length && /^Files /.test(end.title)) end.title = "Some Files Were Not Copied";
 		end.rows = bad; end.again = at.length > 0 && !!say.scan;
+		if (mig && mig.copied) end.notes = [...(end.notes || []), window.zFrom().replace(/^t/, "T") + " was not changed. Keep it until you have checked the games and saves on the handheld."];
 		end.more = !flash && !job.later;
 		const yours = n || s.alreadyThere ? "Your games are in its menu." : s.audio || s.audioThere ? "SELECT opens MP4, its music and video player." : "Your files are ready to use.";
 		const last = job.action === "drive" ? ["Install the update", "Open MENU > System Update, choose Install, then Restart Now."]

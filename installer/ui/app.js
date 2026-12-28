@@ -447,7 +447,7 @@ function cardFull(c) {
 }
 
 // What a page that waits for a card says from the start
-const CARD_WAIT = "It shows up here by itself. If it does not, take it out and push it all the way in, unplug the reader and plug it back in, or try another card reader.";
+const CARD_WAIT = "Not showing up? Take it out and push it all the way in, or try another card reader.";
 
 function contents(c) {
 	const parts = [];
@@ -1698,15 +1698,15 @@ function problem(step, card) {
 	case "card":
 		if (state.session.resume && state.session.resume.stage === "card") return { text: "Waiting for the card from your last session." };
 		if (!card && inPlace()) return { text: isStock(inPlace()) && !stockAgreed(inPlace()) ? "This is the card your handheld came with, which is only read. Take it out, and insert the card for ZyperOS."
-			: state.cardLeft ? "The card was taken out. Choose it again."
+			: state.step !== "card" && state.screen === "main" ? "" /* (the box at the top says it, problems.js) */ : state.cardLeft ? "The card was taken out. Choose it again."
 			: "This is not the card you chose. Choose the card again.", warn: true };
-		if (!card && state.cardId) return { text: "The card is not there anymore. Insert it again, or choose another.", warn: true };
-		if (!state.cards.some((c) => !cardLeftOut(c) && !c.fixed)) return state.listed ? { text: "Insert a card in this computer." } : { text: "Looking for cards.", wait: true };
+		if (!card && state.cardId) return { text: state.step !== "card" && state.screen === "main" ? "" : "The card is not there anymore. Insert it again, or choose another.", warn: true };
+		if (!state.cards.some((c) => !cardLeftOut(c) && !c.fixed)) return state.listed ? { text: state.step === "card" ? "" /* (the page says it) */ : "Insert a card in this computer." } : { text: "Looking for cards.", wait: true };
 		// A handheld's Flash Drive and no card that can be chosen: the card
 		// itself has to go in a reader
 		if (!card && !state.cards.some(choosable) && state.cards.some((c) => c.flash_drive))
 			return { text: "Insert the card in a card reader." };
-		if (!card) return { text: "Choose the card." };
+		if (!card) return { text: state.step === "card" ? "" : "Choose the card." };
 		if (card.flash_drive && !card.handheld) return { text: FLASH_DRIVE, warn: true };
 		if (card.fixed) return { text: "This is a hard drive, not a card. Choose another.", warn: true };
 		if (card.locked) return { text: "This card is locked: slide the switch on its side up.", warn: true };
@@ -1728,7 +1728,7 @@ function problem(step, card) {
 		return state.want ? null : { text: "" };
 	case "board":
 		// (the card chosen may be the stock card, which the read is to tell)
-		if (state.stockReading) return { text: "Reading your stock card.", wait: true };
+		if (state.stockReading) return { text: "Reading the card.", wait: true };
 		return boardNeeded(state.device, state.action) ? { text: "Choose your board, or Not sure." } : null;
 	case "games": {
 		const g = state.games;
@@ -1796,7 +1796,7 @@ function problem(step, card) {
 		// before it restarts
 		if (update.state === "installing") return { text: "The installer is updating itself. It opens again in a moment." };
 		// (also for a handheld with no Board step, picked while the card was read)
-		if (state.stockReading) return { text: "Reading your stock card.", wait: true };
+		if (state.stockReading) return { text: "Reading the card.", wait: true };
 		if (state.action === "fresh" && state.eraseFor !== eraseKey(card)) return { text: "Select the checkbox to erase this card." };
 		return null;
 	}
@@ -1811,7 +1811,7 @@ function blocker(card) {
 		// (installing: the steps up to Review are done with)
 		if (state.install && f.indexOf(s) < f.indexOf("games")) continue;
 		const p = problem(s, card);
-		if (p && s !== state.step) return { text: trackName(s) + ": " + p.text, warn: true, step: s };
+		if (p && s !== state.step) return { text: p.text && trackName(s) + ": " + p.text, warn: true, step: s };
 		if (p) return p;
 		if (s === state.step) return null;
 	}
@@ -1925,7 +1925,7 @@ function pickSaid(card, step = state.step) {
 	switch (step) {
 	case "device": return say(state.device && (DEVICES.find((x) => x.id === state.device) || {}).name);
 	case "setup": return say(state.setup === "now" ? "Add games now" : state.setup === "later" ? "Add games later" : "");
-	case "card": return say(card && cardFull(card));
+	case "card": return say(card && (card.device ? (card.os || "ZyperOS") + " card · " + cardGB(card.size_bytes) : cardFull(card)));
 	case "action": return say(WANTS[state.want]);
 	case "board": {
 		const b = (state.boards[state.device] || []).find((x) => x.id === state.board);
@@ -2073,7 +2073,7 @@ function renderNow() {
 	const lockSay = state.screen === "main" && lockedTo(f) >= 0 && at > lockedTo(f) ? lockWhy() : "";
 	if ($("note-lock").textContent !== lockSay) $("note-lock").textContent = lockSay;
 	// Review: that it's the last step, a message of its own (the user, 2026-12-21: Save to Card writes it all)
-	const lastSay = state.screen === "main" && card && (state.step === "review" || state.step === "imp-review") && state.action !== "fresh" && !(state.step === "review" && easyOver()) ? "Last step: everything listed here is written to the card." : "";
+	const lastSay = state.screen === "main" && card && (state.step === "review" || state.step === "imp-review") && state.action !== "fresh" && !(state.step === "review" && easyOver()) ? state.action === "update" ? "Last step: ZyperOS is updated. Games, music, and saves stay on the card." : "Last step: everything listed here is written to the card." : "";
 	if ($("note-last").textContent !== lastSay) $("note-last").textContent = lastSay;
 	$("back").classList.toggle("gone", at <= 0 || locked);
 	if (at > 0) footLabel($("back"), trackName(f[at - 1]), -1);
@@ -2676,10 +2676,21 @@ function renderCards() {
 	list.hidden = !any;
 	$("no-card").hidden = any;
 	const r = resuming();
-	$("no-card-title").textContent = r ? "Insert the card from your last session" : state.listed ? "Insert the card in this computer" : "Looking for cards";
-	$("no-card-what").textContent = r ? sessionCardName(r.card) + ". Your last session resumes once it's in."
+	const fresh = state.want === "fresh";
+	$("no-card-title").textContent = r ? "Insert the card from your last session" : !state.listed ? "Looking for cards" : fresh ? "Insert the microSD card to install ZyperOS on" : "Insert your ZyperOS card";
+	$("no-card-what").textContent = r ? sessionCardName(r.card) + ". Your last session resumes once the card is in."
 		: state.listed ? CARD_WAIT
 		: "Asking this computer for its removable disks.";
+	// which card, and what happens to it, before one is in
+	const facts = $("no-card-facts"), say = r || !state.listed || !state.want ? "" : fresh ? "fresh" : "keep";
+	facts.hidden = !say;
+	if (say && facts.dataset.for !== say) {
+		facts.dataset.for = say;
+		facts.replaceChildren(...(fresh ? [["Which card", "A new one, or the one in your handheld. 4\u00a0GB or larger."], ["It will be erased", "Copy anything you want to keep to this computer first."]]
+			: [["Which card", "The microSD card from your handheld, with ZyperOS on it."], ["It is not erased", "The games and saves on it are kept."]])
+			.concat([["If it does not fit", "A microSD card needs an SD adapter to fit a full-size slot."]])
+			.map(([a, b], i) => h("li", { class: i === 1 && fresh ? "warn" : "" }, h("b", { text: a }), h("span", { text: b }))));
+	}
 	renderCardSay();
 }
 
@@ -2717,7 +2728,7 @@ function renderCardSay() {
 		: "Insert the card from your last session, " + sessionCardName(r.card) + ", to continue.";
 	else if (asking) said = "This card is for " + THE[other] + ". You chose " + THE[state.device] + ".";
 	else if (other) said = "Keeping " + THE[state.device] + ". New Install sets this card up for it.";
-	else if (!c) said = n + " cards here. Which one is it?";
+	else if (!c) said = n + " cards here. " + ({ fresh: "Which one do you want to erase and install ZyperOS on?", update: "Which one do you want to update?", games: "Which one do you want to add games to?" }[state.want] || "Which one is it?");
 	else if (c.fixed || c.unread || isStock(c) && !stockAgreed(c)) said = describe(c)[0];
 	else if (c.locked) said = "This one's locked. Slide the switch on its side up.";
 	else if (c.device && c.started && c.games) said = "Found it. Your " + (c.os || "ZyperOS") + " card already has " + plural(c.games, "game", "games") + " on it.";
@@ -2751,7 +2762,7 @@ function darkOffered(card) {
 // Panel 4; one whose name doesn't say its panel has its own, or the
 // default's (a clone board without one in its name has its own tree)
 function boardParts(b) {
-	if (b.id === "not-sure" || b.group === "panel") return { name: b.name, panel: "" };
+	if (b.id === "not-sure" || b.group === "panel") return { name: b.group === "panel" && b.panel ? panelName(b.panel) : b.name, panel: "" };
 	const m = /^(.*?)\s*(?:·\s*|\()[Pp]anel ([^)]*)\)?$/.exec(b.name);
 	if (m) return { name: m[1], panel: "Panel " + m[2] };
 	return { name: b.name, panel: b.clone ? "" : panelName(b.panel || DEFAULT_PANEL) };
@@ -2781,7 +2792,9 @@ function renderBoards() {
 	const box = $("boards");
 	const boards = state.boards[state.device];
 	if (!boards || !(BOARDS[state.device] || PANELS[state.device])) return;
-	$("board-hint").textContent = "If the screen stays black, pick another " + (PANELS[state.device] ? "panel" : "board") + " and install again.";
+	// (a board's name is printed on it, and Not sure says what to do; a panel has neither)
+	$("board-hint").hidden = !PANELS[state.device];
+	$("board-where").hidden = !!PANELS[state.device];
 	const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 	if (box.dataset.device !== state.device && PANELS[state.device]) {
 		box.dataset.device = state.device;
@@ -2809,7 +2822,7 @@ function renderBoards() {
 			o.dataset.value = ns.id;
 			o.setAttribute("role", "radio");
 			const text = mk("span", "text");
-			text.append(mk("b", "", ns.name), mk("span", "", "Uses " + panelName(DEFAULT_PANEL) + ", the default."));
+			text.append(mk("b", "", ns.name), mk("span", "", "Installs with " + panelName(DEFAULT_PANEL) + ". If the screen stays black, choose another board and install again."));
 			o.append(text, mk("span", "value"));
 			sure.append(o);
 		}
@@ -2857,7 +2870,7 @@ function renderBoards() {
 					c.title = [part.name, part.panel].filter(Boolean).join(" · ");
 					if (b.clone) {
 						c.classList.add(b.tested ? "runs" : "untested");
-						c.title += b.tested ? " · Runs dArkOS" : " · Untested";
+						c.title += b.tested ? " · Tested with dArkOS, another system" : " · Untested";
 					}
 					chips.append(c);
 				}
@@ -2866,7 +2879,7 @@ function renderBoards() {
 			}
 			if (these.some((b) => b.clone)) {
 				const key = mk("p", "board-key");
-				key.append(mk("span", "dot"), "Runs dArkOS", mk("span", "dot off"), "Untested");
+				key.append(mk("span", "dot"), "Tested with dArkOS, another system", mk("span", "dot off"), "Untested");
 				pg.append(key);
 			}
 			pages.append(pg);
@@ -2877,7 +2890,7 @@ function renderBoards() {
 	}
 	renderStock();
 	const picked = boardFor(state.device, state.action);
-	for (const b of document.querySelectorAll("#boards [data-value], #stock-boards [data-value]")) {
+	for (const b of document.querySelectorAll("#boards [data-value]")) {
 		const on = !!picked && b.dataset.value === picked.id;
 		b.classList.toggle("on", on);
 		b.setAttribute("aria-checked", on);
@@ -2892,40 +2905,63 @@ function renderBoards() {
 	renderMotor();
 }
 
-// The boards the stock card's own device tree is the tree of, over the list:
-// the only one is picked (readStock). What the card can't tell apart shows
-// together, for the player to pick
+// The box over the boards, and its window: the boards the stock card's own
+// device tree is the tree of. The only one is picked (readStock); what the
+// card can't tell apart shows together, for the player to pick
+let stockWin = null;
 function renderStock() {
-	const group = $("stock-group"), list = $("stock-boards"), what = $("stock-what");
-	group.hidden = !BOARDS[state.device];
-	if (group.hidden) return;
-	for (const id of ["stock-read", "stock-pick"]) $(id).disabled = state.stockReading;
+	$("stock-group").hidden = !BOARDS[state.device];
+	if (stockWin && !stockWin.el.isConnected) stockWin = null;
+	if (!stockWin) return;
 	const s = state.stock, rows = stockBoards(state.device).map((id) => state.boards[state.device].find((b) => b.id === id));
-	const key = rows.map((b) => b.id).join(" ");
-	if (list.dataset.boards !== key) {
-		list.dataset.boards = key;
-		list.replaceChildren(...rows.map((b) => {
-			const p = boardParts(b);
-			return h("button", { type: "button", class: "board-chip", "data-value": b.id, role: "radio", text: [p.name, p.panel].filter(Boolean).join(" · ") });
-		}));
+	const picked = boardFor(state.device, state.action);
+	const key = state.stockReading ? "reading" : s ? JSON.stringify([s, rows.map((b) => b.id)]) : "";
+	const { what, read, pick } = stockWin;
+	if (what.dataset.key !== key) {
+		what.dataset.key = key;
+		what.replaceChildren(...(state.stockReading ? [h("p", { text: "Reading the card…" })]
+			: !s ? [h("ol", {}, h("li", { text: "Insert the card your " + DEVICE[state.device] + " came with in this computer." }), h("li", { text: "Click Read Card. The card is only read, never changed." }))]
+			: !rows.length ? [h("p", { text: stockText(s, rows) })]
+			: [h("b", { text: plural(rows.length, "board fits", "boards fit") + " this card" }), h("p", { text: stockText(s, rows) }),
+				h("div", { class: "board-chips", role: "radiogroup", "aria-label": "Boards that fit this card" }, ...rows.map((b) => {
+					const p = boardParts(b);
+					return h("button", { type: "button", class: "board-chip", "data-value": b.id, role: "radio", text: [p.name, p.panel].filter(Boolean).join(" · "), onclick: () => { sfx("tap"); state.board = b.id; stockWin.shut(); boardTab = boardTabOf(b.id); render(); } });
+				}))]));
 	}
-	list.hidden = !rows.length;
-	const text = state.stockReading ? "Reading your stock card." : s ? stockText(s, rows) : "For the card your handheld came with. It is only read.";
-	if (what.textContent !== text) what.textContent = text;
+	for (const b of what.querySelectorAll("[data-value]")) {
+		const on = !!picked && b.dataset.value === picked.id;
+		b.classList.toggle("on", on);
+		b.setAttribute("aria-checked", on);
+	}
+	read.disabled = pick.disabled = state.stockReading;
+	const done = !!rows.length && !state.stockReading;
+	read.classList.toggle("go", !done);
+	read.textContent = s && !state.stockReading ? "Read Again" : "Read Card";
+}
+function stockAsk() {
+	// (what a card that could not be read said is over; the boards one fitted stay)
+	if (state.stock && !stockBoards(state.device).length) state.stock = null;
+	const what = h("div", { class: "stock-what", "aria-live": "polite" });
+	const read = h("button", { type: "button", class: "go", text: "Read Card", onclick: () => { sfx("tap"); readStock("read_stock_card"); } });
+	const pick = h("button", { type: "button", class: "src-btn", text: "Choose a .dtb File…", onclick: () => { sfx("tap"); readStock("pick_stock_tree"); } });
+	const win = window.zExplain.open({ title: "Find the board from its card", body: [what], foot: [pick, h("i"), read] });
+	if (!win) return;
+	stockWin = { ...win, what, read, pick };
+	renderStock();
 }
 function stockText(s, rows) {
 	if (s.error) return sentence(s.error);
 	switch (s.found) {
-	case "no-card": return "No stock card was found. Insert the card your handheld came with, and read it again.";
-	case "several": return "There is more than one stock card in this computer. Leave only the one your handheld came with, and read it again.";
+	case "no-card": return "That card was not found. Insert the card your handheld came with, then click Read Again.";
+	case "several": return "There is more than one card with a handheld's own system in this computer. Leave only the one your handheld came with, then click Read Again.";
 	case "unclear": return "The card has several .dtb files, and does not say which one your handheld starts.";
 	case "unreadable": return s.file + " could not be read.";
-	case "unread": return "This computer has not read that card yet. Take it out, insert it again, and read it again.";
+	case "unread": return "This computer has not read that card yet. Take it out, insert it again, then click Read Again.";
 	}
-	if (!rows.length) return "Your stock card fits no board on this list.";
-	if (rows.length === 1) return "Your stock card fits this board, so it is selected.";
+	if (!rows.length) return "The card fits no board on this list.";
+	if (rows.length === 1) return "It is selected.";
 	const panel = rows.find((b) => b.group === "panel");
-	return "Your stock card fits these. Choose the name printed on your board" + (panel ? ", or " + panel.name + " if you cannot see it." : ", or your handheld's.");
+	return "Choose the name printed on your board" + (panel ? ", or " + boardParts(panel).name + " if you cannot see it." : ", or your handheld's.");
 }
 // The stock card, or its .dtb kept as a file. A file chooser closed with
 // nothing chosen changes nothing
@@ -2942,7 +2978,7 @@ async function readStock(command) {
 			// picked before that is not among them is picked again; an update
 			// keeps what it had
 			const fits = stockBoards(state.device);
-			if (fits.length === 1) state.board = fits[0];
+			if (fits.length === 1) { state.board = fits[0]; boardTab = boardTabOf(state.board); }
 			else if (fits.length && state.action !== "update" && !fits.includes(state.board)) state.board = null;
 		}
 	} catch (e) { state.stock = { error: String(e) }; }
@@ -4221,8 +4257,9 @@ function renderCompress() {
 	$("quality-head").dataset.tip = CODEC[QUALITY[i].id];
 	$("quality").dataset.tip = CODEC[QUALITY[i].id];
 	const descs = $("quality-descs");
-	if (!descs.children.length) for (const q of QUALITY) { const d = document.createElement("span"); d.className = "hint"; d.textContent = q.desc; descs.append(d); }
-	[...descs.children].forEach((d, n) => d.classList.toggle("on", n === i));
+	// (its last: with compression off, what the slider at Original comes to)
+	if (!descs.children.length) for (const q of [...QUALITY, { desc: "Original size · Nothing is compressed" }]) { const d = document.createElement("span"); d.className = "hint"; d.textContent = q.desc; descs.append(d); }
+	[...descs.children].forEach((d, n) => d.classList.toggle("on", n === (g.compress ? i : QUALITY.length)));
 	document.querySelectorAll(".quality-ticks i").forEach((t, n) => t.classList.toggle("on", !!g.compress && n === i));
 	// The games' total under their table
 	const on = list.filter((x) => g.on.has(x.id));
@@ -5079,6 +5116,7 @@ function renderCzAv() {
 	const groups = avCzGroups();
 	const shown = AV_CZ.filter(([g]) => groups[g].length);
 	$("cz-av").hidden = !shown.length;
+	$("cz-av-none").hidden = !!shown.length;
 	if (!shown.length) return;
 	const sz = (b, after, out) => c.copy && after === b ? `<span class="cpav-b">${size(b)}</span><span class="cpav-a"></span><span class="cpav-z"></span><span class="cpav-p"></span>` : out
 		? `<span class="cpav-b">${size(b)}</span><span class="cpav-a">→</span><span class="cpav-z">Left out</span><span class="cpav-p"></span>`
@@ -8801,14 +8839,21 @@ $("games-folders").addEventListener("click", async () => {
 $("games-pico8").addEventListener("click", async () => {
 	if (state.pico8Checking) return;
 	if (state.pico8) { state.pico8 = null; return render(); }
-	let path;
-	try { path = await invoke("pick_pico8"); } catch (e) { state.games.error = String(e); render(); return; }
-	if (path) usePico8(path);
+	window.zExplain.pico8(async () => {
+		let path;
+		try { path = await invoke("pick_pico8"); } catch (e) { state.games.error = String(e); render(); return; }
+		if (path) usePico8(path);
+	});
 });
 $("games-pm").addEventListener("click", () => {
-	state.portmaster = !state.portmaster;
-	if (state.portmaster && !state.pmRelease) findPortMaster();
-	render();
+	if (state.portmaster) { state.portmaster = false; return render(); }
+	// (its size, for the window: asked for as it opens)
+	if (!state.pmRelease) findPortMaster();
+	window.zExplain.portmaster(() => {
+		state.portmaster = true;
+		if (!state.pmRelease) findPortMaster();
+		render();
+	});
 });
 $("games-files").addEventListener("click", async () => {
 	const k = $("add-menu").anchor && $("add-menu").anchor.dataset.addmenu;
@@ -9318,14 +9363,7 @@ document.querySelector("[data-group=setup]").addEventListener("click", (e) => {
 	state.setup = b.dataset.value;
 	render();
 });
-$("stock-read").addEventListener("click", () => { sfx("tap"); readStock("read_stock_card"); });
-$("stock-pick").addEventListener("click", () => { sfx("tap"); readStock("pick_stock_tree"); });
-$("stock-boards").addEventListener("click", (e) => {
-	const b = e.target.closest("[data-value]");
-	if (!b) return;
-	state.board = b.dataset.value;
-	render();
-});
+$("stock-open").addEventListener("click", () => { sfx("tap"); stockAsk(); });
 $("motor-ask").addEventListener("click", () => { sfx("tap"); if (!motorOn()) return askMotor(render); state.motor = false; render(); });
 $("boards").addEventListener("click", (e) => {
 	const tab = e.target.closest("[data-tab]");

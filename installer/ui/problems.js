@@ -173,11 +173,11 @@
 	};
 	// an Update that writes the version the card has already: said where Update is selected and on Review
 	const same = window.zProblemBox("page"), sameW = h("div", { class: "pb-w" }, h("div", {}, same));
-	same.say("ok", "This card already has the latest ZyperOS", "Updating again writes the same version. Games, music and saves are kept.", 0);
 	function sameDraw(c) {
 		const at = state.screen === "main" && state.step === "review" && (window.zEraseTop() || document.querySelector(`.step[data-step="${state.step}"]`));
 		if (!at) return;
 		if (sameW.parentElement !== at) { sameW.classList.remove("on"); at.prepend(sameW); void sameW.offsetHeight; }
+		if (upToDate(c)) same.say("ok", "This card already has the latest version, " + c.version + ".", "Updating again writes the same version. Games, music and saves are kept.", 0);
 		sameW.classList.toggle("on", upToDate(c));
 	}
 	// a card with no ZyperOS chosen for an update or for games: said under the cards, with the way to have it on there

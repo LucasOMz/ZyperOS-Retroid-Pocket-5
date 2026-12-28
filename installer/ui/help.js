@@ -68,7 +68,10 @@
 			{ t: "Choose what's copied", how: () => "A system's checkbox selects all its games.", done: nextOn },
 			{ t: "Look at the other files", how: () => "'Box Art and Videos', 'Audio and Video' and 'BIOS and Saves' are above the list.", done: null },
 			{ t: "Look for ⚠", how: () => "It marks something missing, like a BIOS file. Click it to see what.", done: null },
-			next] : adv() ? [
+			next] : adv() && state.games.view === "card" ? [
+			{ t: "Delete or rename a file", how: () => "Click " + chip("⋯", "[data-view-card] .mk-dots, .gt .mk-dots") + " in its row, or right-click the row.", done: null },
+			{ t: "Undo a change", how: () => "Until you save, every change can be undone.", done: null },
+			{ t: "Save your changes", how: () => "Nothing on the card changes until the Finish step. Click " + NEXT() + ".", done: () => false }] : adv() ? [
 			{ t: "Add your games", how: () => "Click " + adds() + " and choose the folders with your games.", done: () => !noGames() },
 			{ t: "Choose what's copied", how: () => "Only selected rows are copied. A system's checkbox selects all its games.", done: () => !noGames() && nextOn() },
 			{ t: "Look for ⚠", how: () => "It marks something missing, like a BIOS file. Click it to see what.", done: null },

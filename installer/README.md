@@ -131,9 +131,10 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    lines whatever the board, once each: `zy_start=plain` (its last line) and
    `zy_quick=0` (any line of it); every other line is the image's.
 
-   **Read My Stock Card** shows the boards that the card the handheld came
-   with fits, by the device tree its boot partition starts, and **Choose a
-   .dtb File…** the same from a copy of the tree
+   **Read That Card…** opens a window that finds the board from the card the
+   handheld came with. **Read Card** shows the boards that card fits, by the
+   device tree its boot partition starts, and **Choose a .dtb File…** the
+   same from a copy of the tree
    (`src-tauri/src/stocktree.rs`; what each board's tree says is
    `stock-boards.json`, which `make installer-data` writes). It reads only a
    volume the computer has mounted, and asks for no password. The only board

@@ -241,7 +241,7 @@ start(); await look(mine, k5);
 f.answer({ found: "unread", boards: [], file: "", card: k5.id, key: null });
 await f.readStock("read_stock_card");
 assert(f.isStock(state.cards[1]), "a stock card read before its ids is known by its reader");
-assert.match(f.stockText(state.stock, []), /read it again/);
+assert.match(f.stockText(state.stock, []), /Read Again/);
 await look(card("a1b2/c3", { id: "disk5" }));
 assert(f.isStock(state.cards[0]) && !f.selected(), "its ids read now, still the stock card, and not chosen");
 // Known by its reader only: a blank card in another reader isn't the stock card
