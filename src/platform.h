@@ -255,6 +255,11 @@ bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share);
 bool plat_sign_shown(void);   /* optional: false */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
+/* The screen as it is drawn now, not shown, for launch.sh to put on the panel
+ * once a port or an app has ended, until the launcher has drawn again
+ * (src/kernelfb.h). False, and no file, where the panel shows no picture
+ * between two programs, or keeps the last one's by itself. */
+bool plat_save_back(const char *path);   /* optional: false */
 /* The size of plat_save_screen_hidden's picture as it is seen, landscape,
  * where it is the panel's own; false where the device saves the canvas at
  * usbdrive's 480 rows (src/usbdrive_pics.h) */

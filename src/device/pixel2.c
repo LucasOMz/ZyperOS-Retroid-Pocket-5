@@ -37,6 +37,7 @@
 #include "heldframe.h"
 #include "hwput.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
+#include "kernelfb.h"
 #include "nightkeep.h"
 #include "levels.h"
 #include "panelgamma.h"
@@ -407,7 +408,8 @@ static bool video_shown;
 static pthread_t video_thread;
 static bool      video_thread_known;
 
-static void take_from_splash(void)
+/* False with the display still not ours */
+static bool take_from_splash(void)
 {
 	int told = px_splash.told, err = 0;
 	int took = displayback_splash_take(&px_splash, drm_fd, g_port_menu ? NULL : tell_splash,
@@ -454,6 +456,7 @@ static void take_from_splash(void)
 			close(fd);
 		}
 	}
+	return took >= 0;
 }
 
 /* ---- the first picture, without the graphics (plat_soft_begin) ----------- */
@@ -834,10 +837,12 @@ void plat_present(void)
 	plat_grab_frame(ren, under.on ? &(plat_under){ under.tex, under.src, under.dst, under.bg } : NULL);
 	plat_overlay_present(ren);
 	if (!video_shown) {
+		bool ours;
+
 		if (!video_thread_known) { video_thread = pthread_self(); video_thread_known = true; }
 		start_early_mark("first-present");
 		soft_let_go();
-		take_from_splash();
+		ours = take_from_splash();
 		start_early_mark("display-taken");
 		show_screen();
 		start_early_mark("shown-1");
@@ -846,6 +851,11 @@ void plat_present(void)
 		soft_forget();
 		if (!g_port_menu) signal_splash(SIGTERM);
 		video_shown = true;
+		/* The first home, drawn in the kernel's frame buffer, out of it: this
+		 * frame is on the panel now, and that home would be back in every
+		 * moment with no program on the display (kernelfb.h). Not from the
+		 * in-game menu over a port, whose loading screen is in there. */
+		if (ours && !g_port_menu) kernelfb_black();
 	} else if (display_lost) {
 		int err = 0;
 
@@ -909,33 +919,64 @@ bool plat_sign_shown(void)
 }
 
 /* The picture as plat_save_screen writes it, drawn in a texture of the
- * panel's size and read back from there: the panel itself is not touched,
- * so pages made only to be saved (Flash Drive's, which usbdrive shows
- * later) never flash past (2026-11-11: three pages and the atlas went over
- * the panel before "One moment"). */
-bool plat_save_screen_hidden(const char *path)
+ * panel's size and read back from there: the panel itself is not touched.
+ * The panel's rows, XRGB8888, to be freed; NULL when it could not be read */
+static void *read_hidden(void)
 {
 	SDL_Rect dest = pic;
-	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
 	SDL_Texture *t = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, panel_w, panel_h);
-	void *px = malloc(n);
-	FILE *f;
+	void *px = malloc((size_t)panel_w * (size_t)panel_h * 4);
 	bool ok = false;
 
 	if (t && px && SDL_SetRenderTarget(ren, t) == 0) {
 		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 		SDL_RenderClear(ren);
 		draw_picture(&dest, true);
-		if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, px, panel_w * 4) == 0 &&
-		    (f = fopen(path, "wb"))) {
-			ok = fwrite(px, 1, n, f) == n;
-			if (fclose(f) != 0) ok = false;
-		}
+		ok = SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, px, panel_w * 4) == 0;
 	}
-	free(px);
 	SDL_SetRenderTarget(ren, screen_tex);
 	if (t) SDL_DestroyTexture(t);
+	if (ok) return px;
+	free(px);
+	return NULL;
+}
+
+/* That picture in a file, so pages made only to be saved (Flash Drive's,
+ * which usbdrive shows later) never flash past (2026-11-11: three pages and
+ * the atlas went over the panel before "One moment"). */
+bool plat_save_screen_hidden(const char *path)
+{
+	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
+	void *px = read_hidden();
+	FILE *f;
+	bool ok = false;
+
+	if (px && (f = fopen(path, "wb"))) {
+		ok = fwrite(px, 1, n, f) == n;
+		if (fclose(f) != 0) ok = false;
+	}
+	free(px);
 	return ok;
+}
+
+/* For launch.sh, which copies it into the kernel's frame buffer as it is */
+bool plat_save_back(const char *path)
+{
+	return kernelfb_fits(panel_w, panel_h) && plat_save_screen_hidden(path);
+}
+
+/* The last frame into the kernel's frame buffer, which the panel shows from
+ * the moment this process lets go of the display until the next one draws
+ * (kernelfb.h). Not from the in-game menu, which gives the panel back to the
+ * port under it; and with the light off nothing, so it stays black. */
+static bool light_on(void);     /* below, with the backlight */
+static void leave_last_frame(void)
+{
+	void *px;
+
+	if (!video_shown || g_port_menu || !light_on() || !ren || !screen_tex || !kernelfb_fits(panel_w, panel_h)) return;
+	if ((px = read_hidden())) kernelfb_put(px, panel_w, panel_h);
+	free(px);
 }
 
 /* The panel as it is seen: plat_save_screen_hidden's picture, turned back */
@@ -1149,6 +1190,7 @@ void plat_video_hand_over(void)
 
 void plat_video_quit(void)
 {
+	leave_last_frame();
 	if (screen_tex) { SDL_DestroyTexture(screen_tex); screen_tex = NULL; }
 	plat_osd_forget();
 	sfx_forget();
@@ -2182,13 +2224,20 @@ static long ram_switches(void);
 static void clocks_line(bool dark);
 static bool ram_for_sound;   /* the DDR held for the launcher's sound (plat_sound_clocks) */
 
-void plat_backlight(bool on, const char *why)
+static bool light_on(void)
 {
 	bool lit;
 
 	pthread_mutex_lock(&backlight_mx);
 	lit = backlight.lit != 0;
 	pthread_mutex_unlock(&backlight_mx);
+	return lit;
+}
+
+void plat_backlight(bool on, const char *why)
+{
+	const bool lit = light_on();
+
 	if (!on && lit && ren && video_shown && display_held && !display_lost &&
 	    video_thread_known && pthread_equal(pthread_self(), video_thread))
 		show_black();

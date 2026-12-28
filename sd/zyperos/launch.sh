@@ -772,6 +772,34 @@ port_quit() {
 	echo "port: Quit in the in-game menu, ending it" >> "$LOG"
 	port_end
 }
+# What the panel shows while no program has the display. On a handheld whose
+# display is DRM that is the kernel's own frame buffer: it comes back the
+# moment the last program closes the display, and stays until the next one
+# draws (src/kernelfb.h). So the picture for such a gap is written there
+# before the gap: FILE as it is, the panel's rows, or black for off. The
+# launcher leaves its own last frame there, the loading screen, and the shelf
+# it comes back on in PORT_BACK, only where the frame buffer takes the rows as
+# they are (plat_save_back); with none, nothing is written here. The Brick
+# and the Smart Pro have no DRM: theirs keeps the last program's picture by
+# itself, and is never written here
+PORT_BACK=/tmp/zyperos_back.raw
+KERNEL_FB=/dev/fb0
+fb_put() {
+	[ "$HAS_PORT_STILL" = 1 ] && [ -s "$PORT_BACK" ] && [ -w "$KERNEL_FB" ] || return 0
+	if [ "$1" = off ]; then
+		dd if=/dev/zero of="$KERNEL_FB" bs=$(($(wc -c < "$PORT_BACK"))) count=1 2> /dev/null
+	elif [ -s "$1" ]; then
+		cat "$1" 2>> "$LOG" > "$KERNEL_FB"
+	fi
+}
+# splash's hold of the loading screen ended, and waited for: its display is
+# closed then, and the frame buffer on the panel, before the next program
+# opens it. One that opened it earlier would keep the kernel from putting it
+# back, and the panel would be black until that program draws
+still_end() {
+	[ -n "$still" ] && kill "$still" 2> /dev/null && wait "$still" 2> /dev/null
+	still=
+}
 # The loading screen the launcher left, held on the panel by splash until
 # the port draws (run_port says why); again for a start again, with the one
 # before ended first. On a panel mounted turned (HAS_PORT_TURN) only when
@@ -780,8 +808,9 @@ port_quit() {
 # 640x480) always, its picture the panel's as it scans. splash shows it only
 # when it is the panel's size
 port_still() {
-	[ -n "$still" ] && kill "$still" 2> /dev/null
-	still=
+	# In the frame buffer first, for the moment between the two
+	fb_put /tmp/zyperos_loading.raw
+	still_end
 	if [ "$HAS_PORT_STILL" = 1 ] && { [ -n "$turn" ] || [ "$HAS_PORT_TURN" != 1 ]; } &&
 	   [ -f /tmp/zyperos_loading.raw ] && [ -x /usr/lib/zyperos/splash ]; then
 		rm -f /tmp/zyperos_menu_up
@@ -979,6 +1008,15 @@ port_strays() {
 port_keys_end() {
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
 }
+# The program is over: from the loading screen, which the panel shows again as
+# it closes the display, to the shelf the launcher comes back on, or to black
+# with a power-off asked for, when no launcher comes. In the frame buffer
+# before splash ends, whose end puts that on the panel. As soon as nothing of
+# the program is left to have the display and no start again is to come
+port_back() {
+	if [ -e /tmp/zyperos_poweroff ]; then fb_put off; else fb_put "$PORT_BACK"; fi
+	still_end
+}
 # The display left for the launcher: the traps, the loading screen and its
 # files. No in-game menu is left up here: it is portkeys's child, and
 # portkeys, waited for before this, waits for it to end, TERM or not
@@ -990,8 +1028,8 @@ port_keys_end() {
 # port on.
 port_screen_end() {
 	trap - USR1 USR2
-	[ -n "$still" ] && kill "$still" 2> /dev/null
-	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
+	port_back
+	rm -f "$PORT_BACK" /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
 }
 run_port() {
 	local i rc
@@ -1348,6 +1386,7 @@ run_port() {
 	# Waited for: while the bar is up it holds a copy of the port's display,
 	# and the launcher cannot take the display until that copy is gone
 	port_keys_end
+	port_back
 	# The follower ends, its queue written for the launcher that comes next
 	# (a stopped one goes on to take the TERM), and is waited for, 2 s at
 	# most
@@ -1988,6 +2027,10 @@ run_app() {
 			kill -KILL $left 2> /dev/null
 		fi
 		PORT_PID=
+		# The shelf on the panel now, before the rest of its end is seen to,
+		# but for the folder picker, which the loading screen stays for
+		port_keys_end
+		[ "$rc" = "$APP_PICK" ] || port_back
 		# Nor what it made of the system's shared memory and semaphores:
 		# gone after every end of it, however it ended, before the folder
 		# picker, the launcher or a game opens the sound; and its group of
@@ -1999,7 +2042,6 @@ run_app() {
 			kill "$logger" 2> /dev/null
 			wait "$logger" 2> /dev/null
 		fi
-		port_keys_end
 		# The folder picker: its status, and the file that says the status is
 		# a request and not the app's own end. Never for an app whose end
 		# was asked for, never over a power-off, and by the rules above
@@ -2022,8 +2064,7 @@ run_app() {
 		fi
 		picks=$((picks + 1))
 		echo "app: $id asks for the folder picker" >> "$LOG"
-		[ -n "$still" ] && kill "$still" 2> /dev/null
-		still=
+		still_end
 		"$ZYPEROS_DIR/zyperos.elf" --pick-folder "$SDCARD" "$dir" >> "$LOG" 2>&1 &
 		APP_PICKER=$!
 		while :; do
@@ -2376,6 +2417,8 @@ while : ; do
 			echo "app: $APP not started: $APPS_WHY" >> "$LOG"
 			app_no closed "$APP"
 		fi
+		# One that never started leaves its loading screen behind
+		port_screen_end
 		# POWER, or the battery run flat, over the app (app_power)
 		[ -f /tmp/zyperos_poweroff ] && break
 		cd "$ZYPEROS_DIR"
