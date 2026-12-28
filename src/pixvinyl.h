@@ -43,10 +43,11 @@
 #define PV_CX    29
 #define PV_CY    33
 
-/* A cell of the grooves: where, its angle in degrees, and its tone under a
- * light mark and under a dark one */
+/* A cell of the grooves: where, the next one of its ring (-1 for none), its
+ * angle in degrees, and its tone under a light mark and under a dark one */
 typedef struct {
 	short     i, j;
+	int       next;
 	float     a;
 	SDL_Color light, dark;
 } pv_cell;
@@ -56,8 +57,8 @@ typedef struct {
 typedef struct {
 	SDL_Texture *still, *top, *arm, *stage;
 	SDL_Texture *print;              /* the label with no cover */
-	pv_cell *groove;                 /* ring k's from ring[k] to ring[k + 1] */
-	int ring[PV_RINGS + 1];
+	pv_cell *groove;                 /* the rings' cells, each ring's from ring[k] on */
+	int ring[PV_RINGS];
 	ds_rgb raised, edge, ground;     /* what it was drawn for */
 	bool dark;
 	unsigned vinyl;
