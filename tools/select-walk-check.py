@@ -411,6 +411,18 @@ class Checks:
             check(w.mp4(LIBRARY), 'MP4 opens after it')
             check(w.step('select', dw.SHEET) and w.step('b', LIBRARY), '...and stays: B on the sheet is MP4')
 
+    def freecard(self, name):
+        """A card with one free game alone, so its home ends in Add your games"""
+        card = self.card(name)
+        for f in sorted((card / 'Roms').rglob('*')):
+            folder = f.relative_to(card / 'Roms')
+            if f.is_file() and not any(p.startswith('.') for p in folder.parts):
+                f.unlink()
+        (card / 'Roms/NES/Free.nes').write_bytes(bytes(4096))
+        (card / 'shared/starter.txt').write_text(
+            f'game|NES|Free.nes|4096|{"0" * 64}|Somebody|MIT|https://example.com\n')
+        return card
+
     def sendover(self):
         """Send over each page that is a loop of its own, or that keeps a menu
         under it: the shelf is wanted, so every page under the sheet closes"""
@@ -510,14 +522,7 @@ class Checks:
                 return True
             return way
         for name, where, menu in (('add', "Add Your Games' page", False), ('addmenu', "MENU over Add Your Games' page", True)):
-            card = self.card('send-' + name)
-            for f in sorted((card / 'Roms').rglob('*')):
-                folder = f.relative_to(card / 'Roms')
-                if f.is_file() and not any(p.startswith('.') for p in folder.parts):
-                    f.unlink()
-            (card / 'Roms/NES/Free.nes').write_bytes(bytes(4096))
-            (card / 'shared/starter.txt').write_text(
-                f'game|NES|Free.nes|4096|{"0" * 64}|Somebody|MIT|https://example.com\n')
+            card = self.freecard('send-' + name)
             over(name, where, add(menu), card)
 
     def nomusic(self):
@@ -607,6 +612,46 @@ class Checks:
                 check(dw.until(lambda: w.state().get('cursor') == -1) and LIBRARY != w.state().get('screen'),
                       'the page is there again')
             check('xfer: closed' not in w.text(), 'and it was not closed')
+
+    def addtransfer(self):
+        """File Transfer from Add your games' page, hidden with MENU: what is
+        opened there next stays open"""
+        print("File Transfer from Add your games' page:")
+        x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
+        root = self.tmp / 'addcable'
+        x.cable(root, True, 'configured', True, True)
+        with Run(self, 'addtransfer', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0},
+                 self.freecard('addtransfer')) as r:
+            w = r.w
+            if not check(w.up('systems') and dw.cable_told(w), 'a computer is on the cable'):
+                return
+            for _ in range(10):
+                if w.at('systems', 'ADD'):
+                    break
+                w.press('left')
+                w.state()
+                w.state()
+            if not check(w.step('a', 'add'), 'its page is up'):
+                return
+
+            def stays(key, there):
+                """`key` opens it, and it is there still after some more passes"""
+                w.press(key)
+                up = dw.until(there, 5)
+                for _ in range(20):
+                    w.state()
+                return bool(up and there())
+
+            def transfer():
+                return w.state().get('screen') != 'add' and w.at(None, 'the way in')
+            check(stays('a', transfer), 'A opens File Transfer')
+            check(w.step('menu', 'add'), 'MENU hides it: the page')
+            check(stays('menu', lambda: w.at('Games')), f"MENU there opens the home's menu ({w.state().get('screen')})")
+            if w.at('Games'):
+                w.step('b', 'add')
+            w.press('a')
+            check(dw.until(transfer) and w.step('menu', 'add'), 'A and MENU: opened and hidden once more')
+            check(stays('a', transfer), f"A opens it again, and it stays ({w.state().get('screen')})")
 
     def tiletransfer(self):
         """File Transfer from the USB Cable tile, over a page: it is the page in sight,
@@ -890,7 +935,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -898,7 +943,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
+    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))
