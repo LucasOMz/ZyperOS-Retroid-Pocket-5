@@ -638,7 +638,7 @@ static void view_draw(viewer *v)
 			dst = (SDL_FRect){ (float)q.x, (float)q.y, (float)q.w, (float)q.h };
 		}
 		SDL_SetTextureScaleMode(vt, SDL_ScaleModeLinear);
-		SDL_RenderCopyF(r, vt, &vs, &dst);
+		plat_copy_turned(r, vt, &vs, dst, 0);
 	} else if (x) {
 		SDL_Rect src = { 0, 0, x->w, x->h };
 		SDL_FRect dst = at;
