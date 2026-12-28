@@ -1156,12 +1156,12 @@ def launcher(tmp):
         got = dict(l.split(' ', 1) for l in said.splitlines() if ' ' in l)
         check(got.get('ZY_THEME') in ('light', 'dark') and got.get('ZY_TONE', '').isalpha() and
               got.get('ZY_ACCENT', '').isalpha() and got.get('ZY_LANG') == 'en' and
-              got.get('ZY_CLOCK') in ('12', '24') and got.get('ZY_RUMBLE_LEVEL') == '100' and
+              got.get('ZY_CLOCK') in ('12', '24') and got.get('TZ') == 'America/New_York' and got.get('ZY_RUMBLE_LEVEL') == '100' and
               got.get('ZY_BATTERY_ICON') == 'percentage' and said.endswith('\n'),
               f'with the request, what the player set: the theme, its tone and accent, the language, the '
               f'clock, the motor\'s level and the battery icon ({said!r})')
         known = {'ZY_FACTS', 'ZY_THEME', 'ZY_TONE', 'ZY_ACCENT', 'ZY_LANG', 'ZY_SOUNDS', 'ZY_SOUND_LEVEL',
-                 'ZY_CLOCK', 'ZY_RUMBLE_LEVEL', 'ZY_BATTERY_ICON', 'card2'}
+                 'ZY_CLOCK', 'TZ', 'ZY_RUMBLE_LEVEL', 'ZY_BATTERY_ICON', 'card2'}
         check(set(got) <= known and 'card2' not in got and
               all(v.startswith('/usr/share/zyperos/') for k, v in got.items() if k in ('ZY_FACTS', 'ZY_SOUNDS')),
               'every line is one of the names zyapp takes; no second card named where there is none; '
