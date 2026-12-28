@@ -509,9 +509,10 @@ static void subs(const face *f, int ring_d)
 
 int main(void)
 {
-	static const char *LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko" };
+	static const char *LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko", "ru" };
 	face lexend = face_open("design/fonts/menu.ttf"), zh = face_open("design/fonts/zh-menu.otf"),
-	     ja = face_open("design/fonts/ja-menu.otf"), ko = face_open("design/fonts/ko-menu.ttf");
+	     ja = face_open("design/fonts/ja-menu.otf"), ko = face_open("design/fonts/ko-menu.ttf"),
+	     ru = face_open("design/fonts/ru-menu.ttf");
 	const int ring_d = ring();
 
 	tiles();
@@ -533,7 +534,8 @@ int main(void)
 	}
 
 	for (size_t i = 0; i < sizeof LANGS / sizeof LANGS[0]; i++) {
-		const face *f = !strcmp(LANGS[i], "zh-Hans") ? &zh : !strcmp(LANGS[i], "ja") ? &ja : !strcmp(LANGS[i], "ko") ? &ko : &lexend;
+		const face *f = !strcmp(LANGS[i], "zh-Hans") ? &zh : !strcmp(LANGS[i], "ja") ? &ja : !strcmp(LANGS[i], "ko") ? &ko
+		              : !strcmp(LANGS[i], "ru") ? &ru : &lexend;
 		static const str_id SUB[] = { S_MESH_GETTING_CODE, S_MESH_WAITING };
 		static const str_id END[] = { S_MENU_NEEDS_WIFI, S_SCREENSHARE_WIFI_GONE, S_SCREENSHARE_NO_START,
 		                              S_SCREENSHARE_NEWS_NO_PICTURE, S_SCREENSHARE_NEWS_STOPPED };
