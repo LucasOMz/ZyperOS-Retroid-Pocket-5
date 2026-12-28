@@ -51,6 +51,20 @@ pub fn discs(romdir: &Path, file: &str) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
+/// Whether `name` is of `stem`'s own MSU-1 set: <stem>.msu, or a track,
+/// <stem>-<number>.pcm. Never by how it starts: "Mega Man X2.msu" and
+/// "Mega Man X2-1.pcm" are another game's, not Mega Man X's
+fn msu_of(stem: &str, name: &str) -> bool {
+    let base = stem_of(name);
+    match ext_of(name).as_str() {
+        "msu" => base.eq_ignore_ascii_case(stem),
+        "pcm" => base.rsplit_once('-').is_some_and(|(s, n)| {
+            s.eq_ignore_ascii_case(stem) && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+        }),
+        _ => false,
+    }
+}
+
 /// A disc's files, by its sheet's names and its MSU-1 set's
 pub fn disc_files(romdir: &Path, rel: &str) -> Vec<PathBuf> {
     let mut names = vec![rel.to_string()];
@@ -66,7 +80,7 @@ pub fn disc_files(romdir: &Path, rel: &str) -> Vec<PathBuf> {
         if let Ok(rd) = std::fs::read_dir(&dir) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().into_owned();
-                if n.len() > stem.len() && n[..stem.len()].eq_ignore_ascii_case(&stem) && matches!(ext_of(&n).as_str(), "msu" | "pcm") {
+                if msu_of(&stem, &n) {
                     names.push(format!("{}{n}", rel.rfind('/').map_or("", |i| &rel[..=i])));
                 }
             }
@@ -349,6 +363,19 @@ mod tests {
     /// A cue and its bin made a .chd on the card: checked, named, its
     /// state, library row and collection line following it, the old files
     /// gone
+    /// A game's MSU-1 set is its own alone: not that of a game whose name
+    /// begins with its name, which Compress and Replace would then delete
+    #[test]
+    fn an_msu_set_is_one_games() {
+        for (n, own) in [
+            ("Mega Man X.msu", true), ("mega man x-1.PCM", true), ("Mega Man X-12.pcm", true),
+            ("Mega Man X2.msu", false), ("Mega Man X2-1.pcm", false), ("Mega Man X-Hack.msu", false),
+            ("Mega Man X-Hack-1.pcm", false), ("Mega Man X-.pcm", false), ("Mega Man X.sfc", false), ("Pok\u{e9}mon.msu", false),
+        ] {
+            assert_eq!(msu_of("Mega Man X", n), own, "{n}");
+        }
+    }
+
     #[test]
     fn a_disc_compressed_on_a_card() {
         let v = std::env::temp_dir().join(format!("zyperos-cardcomp-v-{}", std::process::id()));
