@@ -342,6 +342,13 @@ late_home() {
 # Nothing where the job has had its word (no FIFO). Opened for reading and
 # writing, so it never waits, also when the job is gone and nobody reads.
 late_no_home() {
+	# A device that asks whether ZyperOS may be stopped (plastron's
+	# init.d/brick, closed_read) has its answer here too: nothing runs
+	if [ -p "$LATE.stop" ]; then
+		echo "launch: the launcher ended with no home drawn: ZyperOS may be stopped" >> "$LOG"
+		echo 1 1<> "$LATE.stop"
+		return 0
+	fi
 	[ -p "$LATE" ] || return 0
 	echo "launch: the launcher ended with no home drawn: the device's work that can wait runs now" >> "$LOG"
 	echo 1 1<> "$LATE"

@@ -77,44 +77,102 @@ out=$(check); [ $? -ne 0 ] && [ "$out" = "(no list of them)" ] && ok "no lists i
 # bad place on the card on a handheld): the start's check, which asks the file
 # system alone, passes it, and `closed_check read` names it. The whole read
 # is closed_read's: quiet with a line in /tmp/boot-times when all is well; a
-# bad file is the start's own report on the card, ZyperOS stopped and the
-# picture asked for.
+# bad file is the start's own report on the card and, once nothing runs,
+# ZyperOS stopped and the picture asked for.
 mkdir -p "$T/closed"
 printf 'egl' > "$T/closed/libEGL.so"
 printf 'firmware' > "$T/closed/rgx.fw.22.102.54.38"
 printf '3 libEGL.so\n8 rgx.fw.22.102.54.38\n' > "$T/lists/pvr-ge8300.list"
 readwhole() { (BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed; . "$INIT"; closed_check read); }
-late() { # late: closed_read with stand-ins for ZyperOS's script and the splash; its status
-	rm -f "$T/no-start" "$T/no-start.txt" "$T/did" "$T/klog" "$T/marks"
-	(BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed CLOSED_NOTE=$T/no-start CLOSED_ZYPEROS=$T/zyperos CLOSED_KMSG=$T/klog
-		. "$INIT"; mark() { echo "$1" >> "$T/marks"; }; closed_read brick "$T/picture" missing; rc=$?; wait; exit $rc)
+# closed_read with stand-ins for ZyperOS's script, the splash and pidof (which
+# finds the launcher for as long as $T/running is there). late: in the
+# background, as launch.sh's job has it; over: its end, its status kept
+late() {
+	rm -f "$T/no-start" "$T/no-start.txt" "$T/did" "$T/klog" "$T/marks" "$T/ask"
+	(BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed CLOSED_NOTE=$T/no-start CLOSED_ZYPEROS=$T/zyperos CLOSED_KMSG=$T/klog CLOSED_ASK=$T/ask
+		. "$INIT"; mark() { echo "$1" >> "$T/marks"; }
+		pidof() { [ -e "$T/running" ]; }
+		closed_read brick "$T/picture" missing; rc=$?; wait; exit $rc) &
+	LATE=$!
 }
+over() { wait "$LATE"; }
+did() { tr '\n' ' ' < "$T/did" 2> /dev/null; }
+# Until the condition holds, 5 s at most
+till() { i=0; while ! eval "$1" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done; eval "$1"; }
+# The launcher's word (src/latework.h, latework_hook_start), once it is asked for
+word() { till '[ -p "$T/ask" ]' && echo 1 > "$T/ask"; }
 printf '#!/bin/sh\necho "zyperos $1" >> "%s"\n' "$T/did" > "$T/zyperos"
 printf '#!/bin/sh\necho "picture $1" >> "%s"\n' "$T/did" > "$T/picture"
 chmod +x "$T/zyperos" "$T/picture"
-late && [ "$(cat "$T/marks" 2> /dev/null)" = "closed files read" ] && [ ! -e "$T/no-start" ] && [ ! -e "$T/did" ] && [ ! -e "$T/klog" ] &&
+late; over && [ "$(cat "$T/marks" 2> /dev/null)" = "closed files read" ] && [ ! -e "$T/no-start" ] && [ ! -e "$T/did" ] && [ ! -e "$T/klog" ] &&
 	ok "after the start: files that read whole stop nothing, one line in the start's marks" || bad "after the start: whole files"
+
+# A bad file: the report is on the card at once, and whatever has begun since
+# (a game, a port, USB Drive) goes on until the launcher says that nothing
+# runs. Neither the word for the splash is there yet, which a port's loading
+# screen would take for its own. Then ZyperOS is stopped, and the picture waits
+# for the launcher's end, which has the display until then.
+printf 'eg' > "$T/closed/libEGL.so"
+: > "$T/running"
+late
+till '[ -s "$T/did" ]'; sleep 0.5
+[ "$(did)" = "zyperos note " ] && [ ! -e "$T/no-start" ] && grep -q "libEGL.so: 3, 2$" "$T/no-start.txt" &&
+	grep -q "can't be read whole (libEGL.so)" "$T/klog" && kill -0 "$LATE" 2> /dev/null &&
+	ok "a bad file while a game runs: the report on the card, and nothing is stopped" ||
+	bad "a bad file while a game runs: '$(did)'"
+word; till 'did | grep -q stop'; sleep 0.5
+[ "$(did)" = "zyperos note zyperos stop " ] && [ ! -e "$T/no-start" ] &&
+	ok "  ...the launcher's word stops ZyperOS, and no picture while the launcher is still ending" ||
+	bad "  ...after the launcher's word: '$(did)'"
+rm "$T/running"; over
+[ $? -ne 0 ] && [ "$(did)" = "zyperos note zyperos stop zyperos note picture missing " ] && [ "$(cat "$T/no-start")" = "libEGL.so" ] && [ ! -e "$T/ask" ] &&
+	ok "  ...then the picture, and the report again, for a card that was the computer's" || bad "  ...its end: '$(did)'"
+printf 'egl' > "$T/closed/libEGL.so"
+
 if [ "$(id -u)" = 0 ]; then
-	echo "  skip a file that cannot be read: root reads every file"
+	echo "  skipped: a file that cannot be read, root reads every file"
 else
 	chmod 000 "$T/closed/libEGL.so"
 	out=$(check) && [ -z "$out" ] && ok "one that cannot be read: the start asks its size and does not open it" ||
 		bad "one that cannot be read: the start says '$out'"
 	out=$(readwhole); [ $? -ne 0 ] && [ "$out" = "libEGL.so" ] && ok "  ...and the whole read names it" ||
 		bad "  ...the whole read says '$out'"
-	late; [ $? -ne 0 ] && [ "$(cat "$T/no-start")" = "libEGL.so" ] &&
+	late; word; over; [ $? -ne 0 ] && [ "$(cat "$T/no-start")" = "libEGL.so" ] &&
 		grep -q "libEGL.so: 3, unreadable (" "$T/no-start.txt" &&
 		[ "$(head -n 1 "$T/no-start.txt")" = "This card needs ZyperOS Installer." ] &&
-		grep -q "can't be read whole (libEGL.so)" "$T/klog" &&
-		[ "$(tr '\n' ' ' < "$T/did")" = "zyperos note zyperos stop picture missing " ] &&
-		ok "  ...with the start's report on the card, the kernel's log, ZyperOS stopped, then the picture" ||
-		bad "  ...its report: '$(cat "$T/no-start" "$T/did" "$T/klog" 2>&1)'"
+		ok "  ...with the start's report on the card" || bad "  ...its report: '$(cat "$T/no-start.txt" 2>&1)'"
 	chmod 644 "$T/closed/libEGL.so"
 fi
-printf 'eg' > "$T/closed/libEGL.so"
-late; [ $? -ne 0 ] && grep -q "libEGL.so: 3, 2$" "$T/no-start.txt" && ok "after the start: one short is reported too" || bad "after the start: one short"
 rm "$T/closed/libEGL.so"
-late; [ $? -ne 0 ] && grep -q "libEGL.so: 3, not there" "$T/no-start.txt" && ok "after the start: one gone is reported too" || bad "after the start: one gone"
+late; word; over; [ $? -ne 0 ] && grep -q "libEGL.so: 3, not there" "$T/no-start.txt" && ok "after the start: one gone is reported too" || bad "after the start: one gone"
+
+# The next start after one that found it and was powered off before it could
+# say so: ZyperOS's init (zyperos.init, `note`) left a word on the card, and
+# has the files read whole before anything starts. Its own script, up to the
+# point where it starts something, on a card and with a closed script of the
+# check's
+ZINIT=$ROOT/plastron/buildroot/package/zyperos/zyperos.init
+mkdir -p "$T/k/card" "$T/k/tmp"
+sed -e "s|/tmp/|$T/k/tmp/|g" -e "s|^CARD=.*|CARD=$T/k/card|" -e "s|/dev/kmsg|$T/k/klog|g" -e "s|/etc/init.d/closed|$T/k/closed|g" \
+	-e 's|^	bright_keep$|	echo started >> "$K/did"; return 0|' "$ZINIT" > "$T/k/init"
+{ echo '#!/bin/sh'; echo "BRICK_INIT_TEST=1 CLOSED_LISTS=$T/lists CLOSED_DIR=$T/closed CLOSED_NOTE=$T/k/tmp/zyperos-no-start CLOSED_KMSG=$T/k/klog"
+	echo ". '$INIT'; mark() { :; }"; echo 'echo "closed $1" >> "$K/did"; [ "$1" != again ] || closed_again brick "$K/picture"'; } > "$T/k/closed"
+printf '#!/bin/sh\necho picture >> "$K/did"\n' > "$T/k/picture"
+chmod +x "$T/k/closed" "$T/k/picture"
+echo "/dev/mmcblk0p5 $T/k/card exfat rw,noatime 0 0" > "$T/k/mounts"
+zinit() { rm -f "$T/k/did"; K=$T/k ZYPEROS_MOUNTS=$T/k/mounts sh "$T/k/init" "$1"; sleep 0.2; [ ! -e "$T/k/did" ] || tr '\n' ' ' < "$T/k/did"; }
+out=$(zinit start); [ "$out" = "started " ] && ok "a start with no word on the card reads no file whole" || bad "a start with no word: '$out'"
+echo "a report" > "$T/k/tmp/zyperos-no-start.txt"
+zinit note > /dev/null; rm -f "$T/k/tmp/"*
+[ "$(cat "$T/k/card/zyperos-no-start.txt" 2> /dev/null)" = "a report" ] && [ -e "$T/k/card/.plastron/closed-files.txt" ] &&
+	ok "ZyperOS's init puts the report on the card when asked, and a word for the next start" || bad "note leaves nothing for the next start"
+out=$(zinit start); [ "$out" = "closed again picture " ] && [ -e "$T/k/card/.plastron/closed-files.txt" ] &&
+	grep -q "libEGL.so: 3, not there" "$T/k/card/zyperos-no-start.txt" &&
+	ok "the next start reads them first: still bad, the report and the picture, and nothing starts" || bad "the next start: '$out'"
+rm -f "$T/k/tmp/"*
+printf 'egl' > "$T/closed/libEGL.so"
+out=$(zinit start); [ "$out" = "closed again started " ] && [ ! -e "$T/k/card/.plastron/closed-files.txt" ] &&
+	ok "  ...the files whole again: it starts, and the word is gone" || bad "  ...with the files whole again: '$out'"
 rm -r "$T/closed" "$T/lists/"*.list
 
 # Who asks for it, by the project's hook for work after the first frame
@@ -126,8 +184,10 @@ for d in brick smartpros; do
 		ok "$d reads them whole once the start is over" || bad "$d: device_late or init.d/$d's closed"
 done
 [ "$ROOT/sd/smartpro/device.sh" -ef "$ROOT/sd/brick/device.sh" ] && ok "  ...and the Smart Pro, by the Brick's" || bad "sd/smartpro/device.sh is not the Brick's"
-grep -q '^note) no_start_note ;;' "$ROOT/plastron/buildroot/package/zyperos/zyperos.init" &&
-	ok "ZyperOS's init puts the report on the card when asked" || bad "no note in zyperos.init"
+for d in brick smartpros; do
+	[ "$(readlink "$OV/$d/rootfs-overlay/etc/init.d/closed")" = "$d" ] && grep -q "^again) closed_again $d " "$OV/$d/rootfs-overlay/etc/init.d/$d" &&
+		ok "$d: the next start's read is its own script's" || bad "$d: no /etc/init.d/closed, or init.d/$d has no again"
+done
 # `stat -c` is in the BusyBox of each image whose start asks it
 for c in brick smartpro smartpros; do
 	f=$(sed -n 's/^BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="\(.*\)"$/\1/p' "$ROOT/plastron/buildroot/configs/${c}_defconfig" |
@@ -338,7 +398,6 @@ fi
 # ZyperOS's init copies the report to the top of the card's games partition
 # (package/zyperos/zyperos.init, no_start_note), once the card is mounted,
 # and never deletes one there
-ZINIT=$ROOT/plastron/buildroot/package/zyperos/zyperos.init
 sed -n '/^no_start_note() {$/,/^}$/p' "$ZINIT" > "$T/note.sh"
 grep -q '^no_start_note() {' "$T/note.sh" || bad "no no_start_note in $ZINIT"
 note() { (CARD=$T/card ZYPEROS_NO_START_NOTE=$T/why.txt ZYPEROS_MOUNTS=$T/mounts; . "$T/note.sh"; no_start_note); }

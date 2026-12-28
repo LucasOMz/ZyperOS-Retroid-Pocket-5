@@ -20,9 +20,11 @@ CLOSED_DIR=${CLOSED_DIR:-/boot/closed}
 # the Smart Pro S's overlays have one), the Brick's without it
 CLOSED_DEFAULT=${CLOSED_DEFAULT:-/etc/default/closed}
 # The word that ZyperOS can't start (the report beside it, .txt), and
-# ZyperOS's own start script (closed_read)
+# ZyperOS's own start script and the FIFO that asks it whether it may be
+# stopped (closed_read; ZyperOS's src/main.c, STOP_HOOK)
 CLOSED_NOTE=${CLOSED_NOTE:-/tmp/zyperos-no-start}
 CLOSED_ZYPEROS=${CLOSED_ZYPEROS:-/etc/init.d/zyperos}
+CLOSED_ASK=${CLOSED_ASK:-/run/zyperos-late.stop}
 
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /tmp/boot-times; }
 
@@ -147,15 +149,38 @@ closed_report() {
 	echo "--- end ---"
 }
 
+# A file that does not read whole, said as the start says it: a line in the
+# kernel's log and closed_report for the card. $1 is the script's name, $2
+# the file
+closed_bad() {
+	echo "$1: a closed file on the card can't be read whole ($2)" > "${CLOSED_KMSG:-/dev/kmsg}"
+	closed_report "$2" 0 "the files were read whole" > "$CLOSED_NOTE.txt" 2>&1
+}
+
 # The closed files read whole, once the home is up and nothing plays
 # (`brick closed`, `smartpros closed`: ZyperOS's sd/<device>/device.sh,
 # device_late, at the lowest priority), or as a launcher ends that drew no
-# home: the part of closed_check the start does not wait for. A bad file ends
-# as it does at the start: a line in the kernel's log, closed_report on the
-# card, and the missing-files picture until POWER, for which ZyperOS stops as
-# for a power-off (a running game is saved). $1 is the script's name, the
-# rest the command that puts the picture up. Not in the card's folder, and
-# nothing of the card held open: USB Drive may want it meanwhile.
+# home: the part of closed_check the start does not wait for. $1 is the
+# script's name, the rest the command that puts the missing-files picture up.
+# Not in the card's folder, and nothing of the card held open: USB Drive may
+# want it meanwhile.
+#
+# A bad file ends as it does at the start, the picture until POWER, but not
+# at once: the read takes seconds, and a game, a port, an app or USB Drive can
+# have begun in them. Only ZyperOS knows, so it is asked: CLOSED_ASK is a FIFO
+# that ZyperOS writes to when the home shows and nothing runs, and which it
+# then ends by itself (its src/latework.h, latework_stop_may; launch.sh's
+# late_no_home for a launcher that draws no home). Whichever launcher is
+# there answers: one that starts after a port finds the FIFO too. Until then
+# the report is on the card, with a word for the next start (zyperos.init,
+# note), which reads the files first (closed_again): a power-off or a crash
+# before the answer loses nothing. CLOSED_NOTE, the word the Smart Pro S's
+# splash looks for, comes last: a port's loading screen is that splash too.
+#
+# The launcher and Diatom have the display until they are gone, and stop does
+# not wait for the launcher: its end can take seconds (Sync's, the card's
+# writes), and a mode-set before it is refused. So they are waited for with no
+# bound; one that never ends leaves the picture to the next start.
 closed_read() {
 	who=$1
 	shift
@@ -164,13 +189,46 @@ closed_read() {
 		mark "closed files read"
 		return 0
 	fi
-	echo "$who: a closed file on the card can't be read whole ($missing): ZyperOS stops" > "${CLOSED_KMSG:-/dev/kmsg}"
-	closed_report "$missing" 0 "the files were read after the start" > "$CLOSED_NOTE.txt" 2>&1
-	echo "$missing" > "$CLOSED_NOTE"
+	closed_bad "$who" "$missing"
 	"$CLOSED_ZYPEROS" note
+	rm -f "$CLOSED_ASK"
+	mkfifo "$CLOSED_ASK" || return 1
+	# Opening it waits for a writer; one that goes with no line said nothing
+	until read -r _ < "$CLOSED_ASK"; do
+		[ -p "$CLOSED_ASK" ] || return 1
+	done
+	rm -f "$CLOSED_ASK"
 	"$CLOSED_ZYPEROS" stop
+	while pidof zyperos.elf diatom > /dev/null; do sleep 0.1; done
+	# Again, for a card that was a computer's (USB Drive) the first time
+	"$CLOSED_ZYPEROS" note
+	echo "$missing" > "$CLOSED_NOTE"
 	"$@" &
 	return 1
+}
+
+# The files read whole before anything starts (`brick again`, by
+# /etc/init.d/closed, which each of these boards has as a link to its own
+# script): ZyperOS's init asks for it where a start before found a bad one.
+# Still bad: the report, the word and the picture ($2 on, as for closed_read),
+# and it fails
+closed_again() {
+	who=$1
+	shift
+	if missing=$(closed_check read); then
+		mark "closed files read"
+		return 0
+	fi
+	closed_bad "$who" "$missing"
+	echo "$missing" > "$CLOSED_NOTE"
+	"$@"
+	return 1
+}
+
+# The missing-files picture in the boot animation's place, until POWER
+closed_picture() {
+	kill $(pidof splash) 2>/dev/null
+	/usr/lib/zyperos/splash missing &
 }
 
 start() {
@@ -218,8 +276,7 @@ start() {
 		echo "brick: the closed files are not all on the card ($missing missing, the boot partition's mount status $boot_status): ZyperOS can't start" > /dev/kmsg
 		closed_report "$missing" "$boot_status" "$boot_said" > /tmp/zyperos-no-start.txt 2>&1
 		echo "$missing" > /tmp/zyperos-no-start
-		kill $(pidof splash) 2>/dev/null
-		/usr/lib/zyperos/splash missing &
+		closed_picture
 		return
 	fi
 	mark closed
@@ -297,5 +354,6 @@ start() {
 [ -n "$BRICK_INIT_TEST" ] || case "$1" in
 start) start ;;
 closed) closed_read brick /usr/lib/zyperos/splash missing ;;
-*) echo "usage: $0 start|closed" >&2; exit 1 ;;
+again) closed_again brick closed_picture ;;
+*) echo "usage: $0 start|closed|again" >&2; exit 1 ;;
 esac

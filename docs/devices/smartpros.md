@@ -258,6 +258,11 @@ partition's `closed/`. Without it (a card written from the image by another
 tool) the splash shows the missing-files picture in the boot screen's
 language, with a QR code to zyperos.com/fix/, until POWER turns it off, and
 the card's `zyperos-no-start.txt` says what to do and why.
+The start checks the library's size alone, and it is read whole ten seconds
+after the home. One that does not read gives the same picture once nothing
+runs: ZyperOS answers from the home, never over a game, a port or USB Drive.
+A power-off before that leaves a word on the card, and the next start reads
+the file first.
 
 ### What to send back
 
