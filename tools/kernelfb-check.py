@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""The kernel's own frame buffer over a port's start and end (make
+check-kernelfb; src/kernelfb.h).
+
+A DRM handheld's panel shows that frame buffer whenever no program has the
+display, so what launch.sh's run_port leaves in it is what the player sees
+between the launcher, the held loading screen and the port. launch.sh runs on
+a copy with the card, /tmp and /dev/fb0 in a scratch folder. The word HOME is
+in the frame buffer, as the start left its first home there, and the launcher
+left LOADING and SHELF as its two pictures. Stand-ins say what the frame
+buffer holds at the moments it is on the panel: splash as it is ended, and
+the launcher as it comes back.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+fails = []
+
+
+def check(ok, what):
+    print(f'  {"ok  " if ok else "FAIL"} {what}')
+    if not ok:
+        fails.append(what)
+
+
+def put(path, text, run=True):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    if run:
+        path.chmod(0o755)
+
+
+def run(tmp, device, script, gfx=False):
+    """One port, `script` its body, then the launcher, then a power-off.
+    What the stand-ins said, in order. `gfx`: it asks for Vulkan"""
+    d = tmp / 'sh'
+    card, bin_, lib, calls = d / 'card', d / 'bin', d / 'lib', d / 'calls'
+    zy, fb = card / 'ZyperOS', d / 'fb0'
+
+    def edit(src):
+        text = src.read_text()
+        for pat in ('KERNEL_FB=/dev/fb0', 'PORT_BACK=/tmp/zyperos_back.raw', '/usr/lib/zyperos/splash --still'):
+            if src.name == 'launch.sh' and pat not in text:
+                check(False, f'launch.sh has {pat!r}')
+        return (text.replace('/tmp/', f'{d}/tmp/').replace('=/dev/fb0', f'={fb}').replace('/mnt/SDCARD', str(card))
+                .replace('/sys/', f'{d}/sys/').replace('/usr/share/zyperos/card', str(d / 'seed'))
+                .replace('/dev/kmsg', str(d / 'kmsg')).replace('/usr/lib/zyperos/', f'{lib}/')
+                .replace('/usr/lib/fna3d/', f'{lib}/fna3d/'))
+
+    shutil.rmtree(d, ignore_errors=True)
+    for p in (d / 'tmp', card / '.userdata' / device):
+        p.mkdir(parents=True)
+    put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
+    # Its panel not turned here: which way is asked of the display's folder
+    put(zy / 'device.sh', edit(ROOT / 'sd' / device / 'device.sh') +
+        '\ndevice_radios() { :; }\ndevice_display() { :; }\nHAS_PORTS=1\nHAS_PORT_TURN=0\n', False)
+    for c, does in (('poweroff', ':'), ('reboot', ':'), ('sync', ':'), ('killall', ':'), ('dmesg', ':'),
+                    ('mount', ':'), ('pidof', 'exit 1')):
+        put(bin_ / c, f'#!/bin/sh\n{does}\n')
+    put(bin_ / 'setsid', '#!/usr/bin/env python3\nimport os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])\n')
+    put(zy / 'diatom', '#!/bin/sh\nexit 0\n')
+    put(zy / 'portkeys', "#!/bin/sh\ntrap 'exit 0' TERM\nwhile :; do sleep 0.05; done\n")
+    put(lib / 'portroot', '#!/bin/sh\nexec "$@"\n')
+    said = f'$(tr "\\\\0" 0 < "{fb}")'
+    put(lib / 'splash', f'#!/bin/sh\ntrap \'echo "gap {said}" >> "{calls}"; exit 0\' TERM\n'
+                        f'echo "held $(cat "$2") over {said}" >> "{calls}"\nwhile :; do sleep 0.02; done\n')
+    put(fb, 'HOME', False)
+    put(d / 'tmp/zyperos_loading.raw', 'LOADING', False)
+    put(d / 'tmp/zyperos_back.raw', 'SHELF', False)
+    # The port runs once splash holds its screen
+    put(card / 'Roms/Ports/Short.sh', f'#!/bin/bash\nn=$(grep -c "^port" "{calls}")\n'
+        f'while [ $(grep -c "^held" "{calls}") -le $n ] && [ -x "{lib}/splash" ] && [ $((i++)) -lt {100 if device == "pixel2" else 5} ]; '
+        f'do sleep 0.02; done\necho port >> "{calls}"\n' + script.replace('TMP', f'{d}/tmp') + '\n')
+    fna = card / 'Roms/Ports/short/libFNA3D.so.0'
+    put(fna, 'its own', False)
+    put(lib / 'fna3d/libFNA3D.so.0', 'the system\'s', False)
+    request = '\t'.join((str(card / 'Roms/Ports/Short.sh'), '', '', 'aspect', '', '', '', str(fna) if gfx else ''))
+    put(zy / 'zyperos.elf', f'''#!/bin/sh
+case $1 in --*) exit 0 ;; esac
+n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
+echo "launcher over {said}" >> "{calls}"
+if [ $n = 1 ]; then printf '%s\\n' '{request}' > "{d}/tmp/zyperos_port"; else : > "{d}/tmp/zyperos_poweroff"; fi
+''')
+    try:
+        subprocess.run(['bash', str(zy / 'launch.sh')], env=dict(os.environ, PATH=f'{bin_}:{os.environ["PATH"]}'),
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
+    except subprocess.TimeoutExpired:
+        check(False, 'launch.sh ended (it ran 40 s)')
+    return calls.read_text().splitlines(), sorted(p.name for p in (d / 'tmp').glob('zyperos_*.raw'))
+
+
+def main():
+    print('check-kernelfb, launch.sh\'s part:')
+    first, last = 'launcher over HOME', ['gap SHELF', 'launcher over SHELF']
+    held = ['held LOADING over LOADING', 'port']
+    with tempfile.TemporaryDirectory() as t:
+        got, left = run(Path(t), 'pixel2', 'exit 0')
+        check(got == [first] + held + last,
+              f'a port: the loading screen until it draws, the shelf from its end until the launcher draws ({got})')
+        check(left == [], f'and no picture left for the next program ({left})')
+        got, _ = run(Path(t), 'pixel2', 'exit 1', gfx=True)
+        check(got == [first] + held + ['gap LOADING'] + held + last,
+              f'started again without Vulkan: the loading screen between the two starts ({got})')
+        got, _ = run(Path(t), 'pixel2', ': > TMP/zyperos_poweroff')
+        check(got == [first] + held + ['gap 00000'], f'POWER over it: black, no home and no shelf ({got})')
+        for dev in sorted(p.parent.name for p in (ROOT / 'sd').glob('*/device.sh')
+                          if 'HAS_PORT_STILL=0' in p.read_text() and 'HAS_PORTS=1' in p.read_text()):
+            got, _ = run(Path(t), dev, 'exit 0')
+            check(got == [first, 'port', first], f'{dev}, with no DRM splash: its frame buffer is never written ({got})')
+    print('check-kernelfb:', f'FAIL {len(fails)}' if fails else 'ok')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

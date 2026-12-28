@@ -280,7 +280,7 @@ def sha(text):
 def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request='block-drop\taspect',
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
-        device='pixel2', asks=1, tried='124', ca=False, first=None, sums=True, books=None, files=None):
+        device='pixel2', asks=1, tried='124', ca=False, first=None, sums=True, books=None, files=None, gap=False):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -309,7 +309,11 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     each until killall has named it). `group`: the kernel has the pids
     controller and a file to kill a group by, so zyapp's stand-in makes the
     app's group of processes as the real one does, with that file in it
-    (a folder of the check's stands for /sys/fs/cgroup).
+    (a folder of the check's stands for /sys/fs/cgroup). `gap`: a file
+    stands for the kernel's frame buffer, with the word HOME in it as the
+    start left it, the launcher left its loading screen and its shelf
+    (LOADING and SHELF), and splash's stand-in says what the frame buffer
+    holds as it ends: what the panel shows until the next program draws.
     The stand-ins' lines, the launcher's log, and the scratch folder"""
     # A handheld's image names it: one device.sh can be two handhelds'
     image = image.replace('device pixel2\n', f'device {device}\n')
@@ -338,6 +342,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         # here, where the app's stand-in writes its own line
         # /tmp/ first: the scratch folder is itself under /tmp on Linux
         text = text.replace('/tmp/', f'{d}/tmp/')
+        text = text.replace('=/dev/fb0', f'={d}/fb0')
         text = text.replace('APPS_KERNEL_LINE=/proc/version', f'APPS_KERNEL_LINE={d}/kernel-line')
         if not Path('/proc/self/stat').exists():
             text = text.replace('/proc/', f'{d}/proc/')
@@ -376,7 +381,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     put(zy / 'device.sh', script + '\ndevice_radios() { :; }\n' +
         ('' if asks is None else f'APPS_KERNEL={asks}\n') + f'APPS_TRIED={tried}\n' +
         ('' if has_apps else 'HAS_APPS=0\n') + ('' if keys else 'HAS_PORTKEYS=0\n') +
-        ('APP_FB=1\n' if fb else ''), False)
+        ('APP_FB=1\n' if fb else '') + ('HAS_PORT_TURN=0\n' if gap else ''), False)
     put(d / 'etc/system', image, False)
     put(d / 'kernel-line', kernel + '\n', False)
     if kept is not None:
@@ -447,6 +452,15 @@ echo "zystore: a line of its own" >&2
 [ -z "{store[1]}" ] || echo "{store[1]}"
 exit {store[0]}
 ''')
+    if gap:
+        put(d / 'fb0', 'HOME', False)
+        put(d / 'tmp/zyperos_loading.raw', 'LOADING', False)
+        put(d / 'tmp/zyperos_back.raw', 'SHELF', False)
+        put(lib / 'splash', f'''#!/bin/sh
+trap 'echo "gap $(tr "\\0" 0 < "{d}/fb0")" >> "{calls}"; exit 0' TERM
+echo "splash $2" >> "{calls}"
+while :; do sleep 0.02; done
+''')
     said_line = f'printf \'%s\\n\' \'{said}\' > "{d}/tmp/zyperos_app_env"' if said else ':'
     put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in
@@ -456,6 +470,7 @@ case $1 in
 esac
 if [ "$1" = --pick-folder ]; then
 	echo "picker $2 $3" >> "{calls}"
+	[ ! -f "{d}/fb0" ] || {{ echo "picker over $(cat "{d}/fb0")" >> "{calls}"; printf PICKER > "{d}/fb0"; }}
 	echo "picker keys $(grep -c '^portkeys ' "{calls}") $(pgrep -f "{zy}/portkeys" > /dev/null && echo up || echo gone)" >> "{calls}"
 	case {picker} in
 	a) exit 0 ;;
@@ -473,6 +488,7 @@ if [ "$1" = --pick-folder ]; then
 fi
 n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
 echo "launcher $n" >> "{calls}"
+[ ! -f "{d}/fb0" ] || echo "over $(tr '\\0' 0 < "{d}/fb0")" >> "{calls}"
 echo "system file ${{ZYPEROS_SYSTEM_FILE:-image}}" >> "{calls}"
 [ -z "$ZYPEROS_APPS_FIRST" ] || echo "first packs $ZYPEROS_APPS_FIRST" >> "{calls}"
 if [ $n = 1 ]; then
@@ -1307,6 +1323,34 @@ def picker(tmp):
             sock.unlink()
 
 
+def gaps(tmp, shell, name):
+    """What the panel shows between two programs (src/kernelfb.h)"""
+    print(f'launch.sh run by {name}, the kernel\'s frame buffer between two programs:')
+
+    def shown(**more):
+        lines, _, d = run(tmp, shell, more.pop('signal', None), gap=True, **more)
+        return ([l for l in lines if l.split()[0] in ('gap', 'over') or l.startswith(('picker over', 'splash '))],
+                [p.name for p in (d / 'tmp').glob('zyperos_*.raw')])
+
+    still = 'splash ' + str(tmp / 'sh/tmp/zyperos_loading.raw')
+    got, left = shown(mode='ends')
+    check(got == ['over HOME', still, 'gap SHELF', 'over SHELF'],
+          f'an app that ends: the shelf from its end until the launcher draws ({got})')
+    check(left == [], 'and none of the pictures left for the next program')
+    got, _ = shown(mode='pick')
+    check(got == ['over HOME', still, 'gap LOADING', 'picker over LOADING', still, 'gap SHELF', 'over SHELF'],
+          f'the folder picker: the loading screen before it and after it, the shelf at the end ({got})')
+    got, _ = shown(signal='USR1')
+    check(got == ['over HOME', still, 'gap 00000'], f'POWER over an app: black, never the home or the shelf ({got})')
+    got, _ = shown(on_card=False)
+    check(got == ['over HOME', 'over SHELF'], f'an app that is not started: the shelf, not its loading screen ({got})')
+    off = [p.parent.name for p in sorted((ROOT / 'sd').glob('*/device.sh'))
+           if 'HAS_PORT_STILL=0' in p.read_text() and 'HAS_APPS=1' in p.read_text()]
+    for dev in off:
+        got, _ = shown(mode='ends', device=dev)
+        check(got == ['over HOME', 'over HOME'], f'{dev}, with no DRM splash: its frame buffer is never written ({got})')
+
+
 def main():
     shells = [(['sh'], 'sh')]
     if shutil.which('dash'):
@@ -1326,6 +1370,7 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         for shell, name in shells:
             one_shell(Path(t), shell, name)
+            gaps(Path(t), shell, name)
             gates(Path(t), shell, name)
         print('the launcher, an app opened on its command channel, and a kernel that holds no box:')
         if BINARY.is_file():

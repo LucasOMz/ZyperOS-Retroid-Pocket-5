@@ -31,7 +31,12 @@ CHECKS += check-store-ui
 #| starting it as the shelf does, the shelf coming back on it; an update that asks for more
 #| (status 6) putting Update App, Not Now keeping the version on the card, Update passing the new
 #| word alone; no list and no network said and Try Again asking again; a system with no store, a
-#| list that needs a newer ZyperOS and a refused one each said; a card with no room leaving the
+#| list that needs a newer ZyperOS and a refused one each said; one look for the pictures of the
+#| cursor's app and its neighbors, each picture on the screen as its file comes while the look goes
+#| on, a look that has nothing of the cursor's app stopped for one that has, and one stopped for an
+#| install asked for again after it; the store opening on the first tab with something and staying
+#| on the player's; a list no network could bring asked for once more by a new lease or the
+#| network's coming back, and never by the clock; a card with no room leaving the
 #| button on Get; an install asked for and not begun showing the ring at nothing, never Paused; a
 #| download cut by the network Paused and going on when asked, the ring again; a yes passed whole
 #| (`--allow`, `--build`, `--folder`), zystore's status naming a thing the record has no row for

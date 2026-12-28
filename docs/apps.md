@@ -1359,7 +1359,7 @@ and the status file's lines.
 | `zystore update ID --allow "WORDS" [--build N] [--folder NAME]` | Step 6, for one app, now, held to the record the same way. |
 | `zystore auto` | Step 6 by itself: the list once a day at most, then each update that asks for nothing new. |
 | `zystore remove ID` | Step 7. |
-| `zystore art ID` | Its icon and pictures into `Apps/.store/art/<id>/`, each checked. |
+| `zystore art ID [ID ...]` | Their icons and pictures into `Apps/.store/art/<id>/`, each checked: every app's icon first, then the pictures of the first app, then the next one's. |
 | `zystore gate ID` | Whether the app may start: status 0 for yes, which is the one status `launch.sh` starts an app on; 5 for a build the list stops, with the reason. |
 
 This program is built, with its check (`make check-zystore`). It has run on
@@ -1386,10 +1386,15 @@ leaves on the card, and wait for nothing in a frame:
   records of their kind whose level is at or under the handheld's, whose
   every `needs` word the handheld has (`stick`: a stick of either side, from
   its profile, never its name), and whose build the catalog did not stop.
-- **Pictures**: `zystore art ID` for the app under the cursor and the four
-  either side of it, the cursor's first, each app once while the store is
-  open. One call gets an app's icon and then its pictures; there is no call
-  for icons alone. They are read and decoded on a thread, each held to a
+- **Pictures**: one `zystore art` for the app under the cursor and the four
+  either side of it, the cursor's first, each app once while the list is
+  the same. It gets all their icons first and then the pictures, the
+  cursor's app before the others, up to four files at a time over
+  connections it keeps. Each file is held to its size and SHA-256 by itself
+  and gets its name when it passes, and the status file's count goes up, so
+  the launcher shows it then and does not wait for the look's end. A look
+  that has nothing of the app the cursor is on now is told to stop, and one
+  for that app starts. They are read and decoded on a thread, each held to a
   picture's size from its own header before it is decoded, as an icon is.
 - **A yes is for the rows that were on the screen, of the record they were
   made from, and nothing wider.** Install App and Update App are one rule
@@ -1438,7 +1443,15 @@ leaves on the card, and wait for nothing in a frame:
   System Update's look runs on), never from a game's: each time the network
   comes unless one was started in the last 5 minutes, once a day, and after
   the store was left with an update waiting. The last start is kept in the
-  handheld's settings (`store.auto_at`).
+  handheld's settings (`store.auto_at`); one that ended with no network does
+  not count, and the time before it is put back.
+- **A list that no network could bring is asked for once more**, by itself,
+  when the network comes: when the launcher sees the network gone and then
+  back, or when the handheld gets a new lease (its name servers are written
+  again, `/etc/resolv.conf`). An address comes a moment before the name
+  servers do, so with no name server there it does not ask. Nothing asks
+  again by the clock. It is the store's `refresh` while the store is open,
+  and `zystore auto` elsewhere.
 - **`zystore state`** is asked for when the Apps shelf is built and
   `state.txt` is older than the kept list, once for each list. The shelf is
   read again whenever zystore ends something that changes an app or what

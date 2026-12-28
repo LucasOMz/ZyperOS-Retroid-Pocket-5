@@ -1187,6 +1187,7 @@ bool store_page_left_by_menu(void)
 void store_page_run(app *a, const char *id, bool update)
 {
 	bool closing = false, first = true;
+	unsigned reads = 0;
 	pace pc;
 	int at;
 
@@ -1215,9 +1216,14 @@ void store_page_run(app *a, const char *id, bool update)
 		at = stm_set_find(set, P.id);
 		if (at < 0) break;              /* removed, and the list has none of it */
 		ap = &set->app[at];
+		/* Its pictures, and again after a look for the list ended: a new
+		 * one, or a network that came */
+		if (first || reads != store_reads()) {
+			reads = store_reads();
+			store_art_want(&ap, 1);
+		}
 		if (first) {
 			first = false;
-			store_art_want(&ap, 1);
 			/* Stopped App's Update led here: the safe version, now */
 			if (update && ap->kind == STM_STOPPED && ap->safe) {
 				update_first(a);

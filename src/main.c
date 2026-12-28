@@ -5691,8 +5691,12 @@ static void route_table(char *out, size_t cap)
 #elif defined(ZYPEROS_DESK)
 	/* A check's own table, for one that needs a way out (Sync's engine) */
 	const char *t = getenv("ZYPEROS_DESK_ROUTE");
+	/* ...or a file of it, for one whose network comes and goes */
+	FILE *f = t && t[0] == '/' ? fopen(t, "r") : NULL;
 
-	if (t) return (void)snprintf(out, cap, "%s", t);
+	if (t && t[0] != '/') return (void)snprintf(out, cap, "%s", t);
+	n = f ? fread(out, 1, cap - 1, f) : 0;
+	if (f) fclose(f);
 #endif
 	out[n] = '\0';
 }
@@ -5720,6 +5724,36 @@ bool net_internet(bool *metered)
 	}
 	if (metered) *metered = out && meter;
 	return out;
+}
+
+/* When the name servers were written last: the DHCP client's script writes
+ * them after the address and the routes, at each lease and at each end of one
+ * (/usr/share/udhcpc/default.script), so from then on a network that came can
+ * be asked for a name. 0 while it names none. */
+unsigned long long net_lease(void)
+{
+	const char *path = "/etc/resolv.conf", *word = "nameserver ";
+	struct stat st;
+	char line[256];
+	bool named = false;
+	FILE *f;
+#ifdef ZYPEROS_DESK
+	const char *t = getenv("ZYPEROS_DESK_ROUTE");
+
+	/* A check's file of routes stands for both */
+	path = t && t[0] == '/' ? t : "";
+	word = "";
+#endif
+	if (!(f = fopen(path, "r"))) return 0;
+	while (!named && fgets(line, sizeof line, f)) named = !strncmp(line, word, strlen(word));
+	if (fstat(fileno(f), &st) != 0) named = false;
+	fclose(f);
+	if (!named) return 0;
+#ifdef __APPLE__
+	return (unsigned long long)st.st_mtimespec.tv_sec * 1000000000ull + (unsigned long long)st.st_mtimespec.tv_nsec;
+#else
+	return (unsigned long long)st.st_mtim.tv_sec * 1000000000ull + (unsigned long long)st.st_mtim.tv_nsec;
+#endif
 }
 
 static bool g_shot_phone_online;    /* --phone-online */

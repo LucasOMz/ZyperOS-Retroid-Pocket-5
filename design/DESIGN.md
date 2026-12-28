@@ -3522,6 +3522,16 @@ and not at all while anything else is (splash/src/portout.h), so a port's or
 PortMaster's own window is never drawn over. A splash older than 1.0.6 shows
 the screen without it.
 
+**Between two programs** no home flashes past: from the launcher's end until
+the port draws the panel has this screen, and from the port's end until the
+launcher draws, the shelf it comes back on, with no menu, volume bar or pop-up
+over it; the same around an app and its folder picker. A power-off over either
+goes to black. On a handheld whose display is DRM the panel shows the kernel's
+own frame buffer in those moments, so the picture is written there before each
+of them (src/kernelfb.h; `fb_put` in sd/zyperos/launch.sh), and nothing has to
+hold the display for it. `make check-kernelfb` and `make check-app-run` hold
+the order.
+
 A name too wide for its box breaks balanced, not greedy: one line when it
 fits, else the fewest lines that fit and, of those, the break whose widest
 line is narrowest (src/linebreak.c). A sentence set left in a list's place
@@ -18409,16 +18419,22 @@ list to show (below).
   longer has and the ones that came over the cable too. A tab with nothing:
   "Nothing installed yet" or "Nothing here yet" in **menu** **text-soft**,
   in the middle, under its picture (below).
-- **The pictures** are zystore's to fetch (`zystore art ID`, each checked
+- **The store opens on the first tab that has something**, from Games to
+  Installed, and on Games where none has. It is found once, as the list
+  comes up: no newer list moves the player to another tab, and a tab the
+  player turned to before that stays.
+- **The pictures** are zystore's to fetch (`zystore art`, each checked
   against the list) for the app under the cursor and the four either side
-  of it, the cursor's first, and a thread's to read and decode. A frame
-  never waits for one: an icon's place is a plain plate in **raised** until
-  it is there.
+  of it, and a thread's to read and decode. All the icons come first, then
+  the pictures of the app under the cursor. Each shows as its own file
+  arrives. A frame never waits for one: an icon's place is a plain plate in
+  **raised** until it is there.
 
 **The list is the kept one, at once**, and zystore is asked for a new one as
 the store opens (`zystore refresh`); when one comes the tabs are built
-again in place. With no list to show the page says so in its middle, in
-**menu**, with what this handheld can do under it in **meta** **text-dim**,
+again in place. One that no network could bring is asked for again when the
+network comes, with no press. With no list to show the page says so in its
+middle, in **menu**, with what this handheld can do under it in **meta** **text-dim**,
 as Downloads says its own (11.53), and **each state has its picture over
 its words** *(my ask, 2026-12-23: more illustration on the store's
 states; my picks of what moves on them, 2026-12-24)*:
