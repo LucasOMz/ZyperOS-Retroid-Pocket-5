@@ -175,15 +175,23 @@
 	const same = window.zProblemBox("page"), sameW = h("div", { class: "pb-w" }, h("div", {}, same));
 	same.say("ok", "This card already has the latest ZyperOS", "Updating again writes the same version. Games, music and saves are kept.", 0);
 	function sameDraw(c) {
-		const at = state.screen === "main" && ["action", "review"].includes(state.step) && (window.zEraseTop() || document.querySelector(`.step[data-step="${state.step}"]`));
+		const at = state.screen === "main" && state.step === "review" && (window.zEraseTop() || document.querySelector(`.step[data-step="${state.step}"]`));
 		if (!at) return;
 		if (sameW.parentElement !== at) { sameW.classList.remove("on"); at.prepend(sameW); void sameW.offsetHeight; }
-		// (whichever is selected on What to do, so a click there moves nothing)
-		sameW.classList.toggle("on", state.step === "action" ? hasLatest(c) : upToDate(c));
+		sameW.classList.toggle("on", upToDate(c));
+	}
+	// a card with no ZyperOS chosen for an update or for games: said under the cards, with the way to have it on there
+	const none = window.zProblemBox("page"), noneW = h("div", { class: "pb-w under" }, h("div", {}, none)); $("cards").after(noneW);
+	function noneDraw(c) {
+		const on = state.screen === "main" && state.step === "card" && !!state.device && noSystem(c);
+		if (on) none.say("stop", "There is no ZyperOS on this card", (state.want === "update" ? "Only a ZyperOS card can be updated." : "Games can only be added to a ZyperOS card.") + " Installing ZyperOS erases everything on this card.", 1,
+			{ go: "Install ZyperOS…", run: () => { chooseWant("fresh"); window.zSetupOn("card"); } });
+		noneW.classList.toggle("on", on); $("card-say").classList.toggle("quiet", on);
 	}
 	function draw() {
 		const at = home(), c = selected();
 		sameDraw(c);
+		noneDraw(c);
 		if (state.step !== "imp-swap") swap = "";
 		if (!at) { wrap.classList.remove("on"); return; }
 		if (wrap.parentElement !== at) { const lead = at.querySelector(".sa-lead"); wrap.classList.remove("on"); if (lead) lead.after(wrap); else at.prepend(wrap); void wrap.offsetHeight; }

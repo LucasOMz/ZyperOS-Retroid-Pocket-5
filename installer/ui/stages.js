@@ -9,7 +9,7 @@
 		t.querySelector("b").after(h("span", { class: "rd-line", text: line }));
 	}
 	const STAGES = ["Setup", "Files", "Finish"], LAST = STAGES.length - 1;
-	const SETUP = ["device", "card", "action", "setup", "board", "source", "imp-src", "imp-backup", "imp-new"];
+	const SETUP = ["action", "device", "card", "setup", "board", "source", "imp-src", "imp-backup"];
 	const REVIEWS = ["review", "summary", "imp-review"];
 	const migrating = () => flow(selected()).some((s) => s.startsWith("imp-"));
 	// New Install with games now: the erase is confirmed on the ZyperOS page
@@ -79,8 +79,6 @@
 			if (dl) { n.disabled = true; n.style.setProperty("--fill", (pf && pf.total ? 100 * pf.done / pf.total : 0).toFixed(1) + "%"); }
 			n.dataset.nextTip = n.dataset.tip = "Erases the card and installs ZyperOS. Next: Add Files, while it installs";
 		}
-		// What to do: audio and video too (a Flash Drive's words stay)
-		if ($("games-what").textContent === "Add your games, BIOS files, PICO-8 and PortMaster.") $("games-what").textContent = "Adds games, audio, videos, BIOS files, PICO-8 and PortMaster.";
 		where();
 	};
 	// (New Install's button follows the download on this page too)
@@ -221,7 +219,7 @@
 		}
 		ran = "";
 		const f = flow(selected()), at = f.indexOf(state.step), ai = f.indexOf("action");
-		const act = migrating() ? "import" : ai >= 0 && at >= ai ? state.action : ai < 0 && at > f.indexOf("card") ? state.action : null;
+		const act = at <= ai ? null : migrating() ? "import" : state.action;
 		const wf = act ? WORKFLOW[act] || "" : "", page = trackName(state.step);
 		whereSay(wf === page ? "" : wf, page);
 	}

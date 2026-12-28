@@ -164,7 +164,7 @@ const SYSTEMS = /* systems */[
 
 // The steps, in their order, and their names on the track. Past the review,
 // the track has one more, the write (working and finished)
-const FLOW = ["device", "card", "action", "setup", "board", "source", "games", "compress", "summary", "review"];
+const FLOW = ["action", "device", "card", "setup", "board", "source", "games", "compress", "summary", "review"];
 const TRACK = { device: "Handheld", setup: "Games", card: "Card", action: "What to do", board: "Board", source: "ZyperOS",
 	games: "Add Files", compress: "Compression Settings", summary: "Review", review: "Review", write: "Write" };
 // The last step's name: what the job does (Add for files, Install for ZyperOS)
@@ -224,7 +224,9 @@ for (const d of DEVICES) {
 const state = {
 	// The screen (main, working, finished), and on main the step on it
 	screen: "main",
-	step: "device",
+	step: "action",
+	// What the player wants to do, the first page's answer: fresh, update, games, or migrate (chooseWant())
+	want: null,
 	cards: [],
 	usage: {},
 	// The Add games session kept as it goes (sessions, at the end): held
@@ -285,7 +287,6 @@ const state = {
 	// card (faster, and the default), or "now", set up here so games and
 	// BIOS files can go on as part of the install
 	setup: "later",
-	actionByHand: false,   // the action picked on What to do, not guessed from the card
 	// The review's box, selected for this card ("id size"), for an erase
 	eraseFor: null,
 	// Update, as Fix a dark screen (install.rs, Dark): both start lines written too
@@ -839,7 +840,7 @@ function toGames() {
 	state.games.cardAsk++;
 	state.opened = false;
 	state.openError = null;
-	state.action = "games";
+	onlyAdd();
 	state.step = "games";
 	state.reached = FLOW.indexOf("games");
 	show("main");
@@ -883,15 +884,44 @@ function gamesBlocked(card) {
 	return null;
 }
 
-// What the card can take, for each action: the default is Update, where it
-// can be done; else nothing until the player chooses
+// What the first page asks, by what the player calls it (the user, 2026-12-27: asked before the handheld and the card)
+const WANTS = { fresh: "Install ZyperOS", update: "Update ZyperOS", games: "Add or manage games", migrate: "Migrate from another system" };
+// What is done to the card, from that answer: an update is copied over a handheld's Flash Drive where the card is in
+// one. A migration's own steps say it (migration.js)
 function defaultAction(card) {
-	if (updatable(card)) return state.device && !driveBlocked(card) ? "drive" : null;
-	// A card with no system of this installer's on it: a new install
-	if (card && !card.device && !card.flash_drive && state.device) return "fresh";
-	// (one that has the latest ZyperOS already is more likely in for games)
-	if (hasLatest(card) && state.device && !gamesBlocked(card)) return "games";
-	return card && state.device && !updateBlocked(card) ? "update" : null;
+	if (state.want === "update") return updatable(card) ? "drive" : "update";
+	return state.want === "migrate" ? null : state.want;
+}
+// The first page's answer, or another one (Change)
+function chooseWant(want) {
+	if (state.want === want) return render();
+	state.want = want;
+	state.dark = false;
+	state.eraseFor = null;
+	window.zMig.migrate(want === "migrate");
+	state.action = defaultAction(selected());
+	render();
+}
+// On to adding files to a card this installer just did, whatever was asked for it: never the erase again. A
+// migration's files go on being its own
+function onlyAdd() {
+	if (state.want !== "migrate") state.want = "games";
+	state.action = "games";
+}
+// Why the card chosen can't have done to it what was asked, as problem() says it, or null. One with no ZyperOS is said
+// in the box under the cards, with the way to install it (problems.js)
+const noSystem = (card) => !!card && !card.device && !card.flash_drive && (state.want === "update" || state.want === "games");
+function wantBlocked(card) {
+	const warn = (text) => text ? { text, warn: true } : null;
+	if (!card || !state.device || state.want === "migrate" || state.afterWrite) return null;
+	if (noSystem(card)) return { text: "", warn: true };
+	// (for another handheld: Zyper asks which, renderCardSay)
+	if (otherHandheld(card) && (state.want !== "fresh" || state.cardKept !== cardKeptKey())) return { text: "Choose the handheld, or another card." };
+	if (state.want === "fresh") return card.flash_drive ? warn("To install ZyperOS, insert the card in a card reader.") : null;
+	if (state.want === "update") return warn(updatable(card) ? driveBlocked(card) : updateBlocked(card));
+	if (!gamesAble(card)) return warn(card.flash_drive ? FLASH_DRIVE : "This card has not been started in the handheld yet. Start the handheld with the card in it once, then add games.");
+	const why = gamesBlocked(card);
+	return why && why.startsWith("Opening") ? { text: why, wait: true } : warn(why);
 }
 
 // The player's PICO-8: a zip checked and good
@@ -990,13 +1020,10 @@ function renderExtraLinks() {
 // ZyperOS when a system is written; Add Files and Compress for games
 function applies(step, card) {
 	const a = state.action;
-	// How a new card is set up: asked before the card, so until the action
-	// is one chosen by hand that isn't an erase. What a card already on
-	// the computer suggests (an update for one with ZyperOS on it) is only
-	// a guess, and an Erase chosen after it would have left this behind
+	// How a new card is set up
 	if (step === "setup") return a === "fresh";
 	// Update over Flash Drive: the handheld's own channel, nothing else
-	if (a === "drive") return ["device", "card", "action", "review"].includes(step);
+	if (a === "drive") return ["action", "device", "card", "review"].includes(step);
 	// The files' Review, after Add Files, Easy's and Advanced's alike: Add games' only one, and New Install's last
 	// page (the erase, ZyperOS's, comes before Add Files)
 	if (step === "summary") return a === "games" || gamesFirst();
@@ -1007,14 +1034,11 @@ function applies(step, card) {
 		return state.step === "compress" || go.to === "compress" || window.zCompressOn() && compressible();
 	}
 	// Add games: the games, and how to compress those that can be
-	if (a === "games") return ["device", "card", "action", "games"].includes(step);
+	if (a === "games") return ["action", "device", "card", "games"].includes(step);
 	// New Install with games now: chosen while ZyperOS installs, and copied once it is on (one job)
 	if (gamesFirst() && step === "games") return true;
 	if (step === "games") return false;
 	switch (step) {
-	// What to do: only where there is more than Erase to choose, a card
-	// with a system of this installer's on it; a new card is erased
-	case "action": return !card || !!card.device || !!card.flash_drive;
 	case "board": return !!(BOARDS[state.device] || PANELS[state.device]) && !!(state.boards[state.device] || []).length;
 	case "source": return true;
 	default: return true;
@@ -1398,6 +1422,13 @@ const plainSave = (s) => !hasMarks(s) ? s : s.split(MARKS).map((part) => part ==
 	: part === CLICK ? (saveAt.here ? "you click '" + saveAt.name + "'" : stepAhead()) : part).join("");
 function chipsSync() { for (const e of document.querySelectorAll(".save-ref")) saveRefFill(e); }
 
+// What the card has to stay in for, by name, never only "it" (the user, 2026-12-27)
+function keepIn() {
+	const j = state.screen === "main" ? { action: state.action, gamesNow: gamesFirst() } : state.job || {};
+	return "Keep " + (window.zMig.twoIn() ? "both cards" : "the card") + " plugged in until "
+		+ (j.action === "update" ? "ZyperOS has been updated." : j.action === "fresh" && !j.gamesNow ? "ZyperOS has been installed." : "the file copy has completed.");
+}
+
 // Update Card, and Update Again: asked first, with the version on the card and the one written over it. Nothing is written
 // before its button is clicked
 function updateAsk(card) {
@@ -1411,7 +1442,7 @@ function updateAsk(card) {
 		h("div", { class: "cu-top" }, h("b", { text: "Update ZyperOS on this card?" })),
 		h("table", { class: "s-facts sa-table" }, h("tbody", null, tr("Card", cardFull(card) + " · " + cardGB(card.size_bytes)), tr("On it now", on), tr("Updates to", to))),
 		h("p", { class: "sa-lead", text: "The ZyperOS system on the card is replaced. Games, music and saves are kept." }),
-		h("p", { class: "sa-lead", text: "Keep the card in until it is finished." }),
+		h("p", { class: "sa-lead", text: keepIn() }),
 		h("div", { class: "sa-acts" }, cancel, go));
 	const u = updateAsk;
 	u.card = card.id;
@@ -1680,16 +1711,11 @@ function problem(step, card) {
 		if (card.fixed) return { text: "This is a hard drive, not a card. Choose another.", warn: true };
 		if (card.locked) return { text: "This card is locked: slide the switch on its side up.", warn: true };
 		if (card.blocked) return { text: "macOS is blocking the SD card.", warn: true };
-		return null;
-	case "action":
-		if (!state.action) return { text: "Choose what to do." };
-		if (state.action === "games") {
-			const why = gamesBlocked(card);
-			if (why) return { text: why, warn: true };
+		{
+			const why = wantBlocked(card);
+			if (why) return why;
 		}
 		if (state.action === "drive") {
-			const why = driveBlocked(card);
-			if (why) return { text: why, warn: true };
 			const offer = card && state.drive[driveKey(card.handheld)];
 			if (!offer) return { text: "Looking for ZyperOS on GitHub.", wait: true };
 			if (offer.error) return { text: sentence(offer.error), warn: true };
@@ -1698,6 +1724,8 @@ function problem(step, card) {
 					+ " channel. There is no update to copy." };
 		}
 		return null;
+	case "action":
+		return state.want ? null : { text: "" };
 	case "board":
 		// (the card chosen may be the stock card, which the read is to tell)
 		if (state.stockReading) return { text: "Reading your stock card.", wait: true };
@@ -1898,7 +1926,7 @@ function pickSaid(card, step = state.step) {
 	case "device": return say(state.device && (DEVICES.find((x) => x.id === state.device) || {}).name);
 	case "setup": return say(state.setup === "now" ? "Add games now" : state.setup === "later" ? "Add games later" : "");
 	case "card": return say(card && cardFull(card));
-	case "action": return say({ update: "Update", fresh: "New Install", games: "Add games and files", drive: "Update over Flash Drive" }[state.action]);
+	case "action": return say(WANTS[state.want]);
 	case "board": {
 		const b = (state.boards[state.device] || []).find((x) => x.id === state.board);
 		const p = b && boardParts(b);
@@ -1993,7 +2021,6 @@ function renderNow() {
 	if (state.device && !devices.includes(state.device)) {
 		state.device = null;
 		state.deviceByHand = false;
-		state.action = null;
 	}
 	// Tab comes to the chosen card, or the first; the arrows go to the others
 	const tabTo = devices.includes(state.device) ? state.device : devices[0];
@@ -2002,22 +2029,13 @@ function renderNow() {
 		b.querySelector(".test").hidden = !testing(b.dataset.value);
 		b.tabIndex = b.dataset.value === tabTo ? 0 : -1;
 	}
-	// An action this card can no longer take is chosen again
-	// (no card: it was taken out, and what was chosen is kept for when it's back)
-	if (card) {
-		if (state.action === "update" && updateBlocked(card)) state.action = null;
-		if (state.action === "drive" && !updatable(card)) state.action = null;
-		// (not a card just set up here, whose games partition is still opening)
-		if (state.action === "games" && !gamesAble(card) && !state.afterWrite) state.action = null;
-	}
-	if (state.action !== "drive" && state.action !== "games" && card && card.flash_drive) state.action = defaultAction(card);
 	askDrive(card);
 	openCard(card);
 	openGames(card);
 	// A step with nothing to ask now: the one before it
 	if (state.screen === "main" && !applies(state.step, card)) {
 		const before = FLOW.slice(0, FLOW.indexOf(state.step)).filter((s) => applies(s, card));
-		state.step = before[before.length - 1] || "device";
+		state.step = before[before.length - 1] || "action";
 	}
 
 	if (state.step !== "games" && document.querySelector(".src-pop:not([hidden])")) popClose();
@@ -2027,13 +2045,11 @@ function renderNow() {
 	$("step-title").textContent = title;
 	$("step-sub").textContent = sub || "";
 	$("step-sub").hidden = !sub;
-	// What to do's card, said in the marquee
-	const cardSay = state.step === "action" && card ? "This card: " + cardFull(card) + " · " + cardGB(card.size_bytes) : "";
-	if ($("note-card").textContent !== cardSay) $("note-card").textContent = cardSay;
 
 	renderDevice(card);
 	renderCards();
-	renderAction(card);
+	setOn("action", state.want);
+	setOn("setup", state.setup);
 	renderBoards();
 	renderSource();
 	avCardChanged();
@@ -2209,7 +2225,7 @@ function statusJobs() {
 			: s.part && BEFORE_WRITE[s.phase] ? { state: "down", label: BEFORE_WRITE[s.phase] + " ·", pct: Math.floor(s.part[0] / s.part[1] * 100) + "%", frac: s.part[0] / s.part[1],
 				title: BEFORE_WRITE[s.phase] + rel + ". The card is written after this." }
 			: { state: "down", label: (s.how === "check" ? "Checking" : "Installing") + " ZyperOS ·", pct, frac: s.f,
-				title: (s.how === "check" ? "Verifying ZyperOS's data" + rel : "Installing ZyperOS" + rel) + " · " + pct + ". Your files are copied once it's done." }) });
+				title: (s.how === "check" ? "Verifying ZyperOS's data" + rel : "Installing ZyperOS" + rel) + " · " + pct + ". Your files are copied once ZyperOS is on the card." }) });
 	}
 	// Adding files: each panel's whole job, its ring up top (the panel's bars
 	// are its part and its game)
@@ -2316,7 +2332,7 @@ function renderReviewDl() {
 		const name = "ZyperOS" + (p.version ? " " + p.version : "");
 		if (p.error) text = "The download of " + name + " stopped: " + sentence(p.error) + " Downloaded again at install.";
 		else if (p.ready) text = name + " is downloaded and checked.";
-		else { text = "Still downloading " + name + (p.total ? ", " + size(p.done) + " of " + size(p.total) : "") + ": the write starts as soon as it's done."; spin = true; }
+		else { text = "Still downloading " + name + (p.total ? ", " + size(p.done) + " of " + size(p.total) : "") + ": the write starts as soon as the download is complete."; spin = true; }
 	}
 	$("review-dl-spin").hidden = !spin;
 	const t = $("review-dl-text");
@@ -2350,7 +2366,7 @@ function bubbleFollow(b) {
 }
 for (const b of document.querySelectorAll(".bubble")) bubbleFollow(b);
 
-// The jobs by their names on What to do, for the header
+// The jobs by their names, for the header
 const WORKFLOW = { update: "Update", fresh: "New Install", drive: "Update over Flash Drive", games: "Add games and files", import: "Migration Assistant" };
 function whereSay(wf, page) {
 	const box = $("where-name");
@@ -2397,11 +2413,9 @@ function renderTrack(card) {
 	// The header says where: the step's number and name
 	const where = Math.min(at, items.length - 1);
 	$("where-n").textContent = "Step " + (where + 1) + " of " + items.length;
-	// and which job, once What to do is reached: "New Install · Games" (the user, 2026-12-21: so they know where they are);
+	// and which job, once what to do is chosen: "New Install · Games" (the user, 2026-12-21: so they know where they are);
 	// a part that changes fades in, the rest stays
-	// (a migration's steps begin with its own, chosen on What to do or by the handheld's switch)
-	const ai = f.indexOf("action"), act = !main ? j && j.action : f.includes("imp-sum") ? (ai < 0 || at >= ai ? "import" : null)
-		: ai >= 0 && at >= ai ? state.action : null;
+	const ai = f.indexOf("action"), act = !main ? j && j.action : at <= ai ? null : f.includes("imp-sum") ? "import" : state.action;
 	const wf = act ? WORKFLOW[act] || "" : "", page = name(items[where]);
 	whereSay(wf === page ? "" : wf, page);
 	const list = $("track-list");
@@ -2688,13 +2702,14 @@ function renderCardSay() {
 	const r = resuming();
 	const wrong = r ? wrongCards(r) : 0;
 	// The card chosen is for another handheld: said here, with Use and Keep,
-	// not two steps on (What to do). Kept, it isn't asked again
+	// not a step on. Kept, it isn't asked again: for an install, as nothing else can be done to it for the one chosen
 	const other = !r && selected() ? otherHandheld(selected()) : null;
 	const asking = other && state.cardKept !== cardKeptKey();
 	$("card-say").classList.toggle("wrong", wrong > 0 || !!asking);
 	if (asking) {
 		$("card-ask-use").textContent = "Use " + DEVICE[other];
 		$("card-ask-keep").textContent = "Keep " + DEVICE[state.device];
+		$("card-ask-keep").hidden = state.want !== "fresh" && state.want !== "migrate";
 	}
 	waitShow($("card-ask"), !!asking && ["card", "imp-swap"].includes(state.step));
 	let said;
@@ -2730,40 +2745,6 @@ function askDrive(card) {
 // Fix a dark screen: offered for an R36S's card that Update card can take
 function darkOffered(card) {
 	return state.device === "r36s" && !!card && !updatable(card) && !updateBlocked(card);
-}
-
-// What to do: Update where the card has ZyperOS for this handheld (else it
-// says why not), Fix a dark screen for an R36S's, Erase and install always,
-// and Add for a card that has started
-function renderAction(card) {
-	const blocked = updateBlocked(card);
-	const row = (v) => document.querySelector(`[data-group=action] [data-value="${v}"]`);
-	// A handheld's Flash Drive: Update over Flash Drive, and Add games
-	const flash = !!(card && card.flash_drive);
-	const drive = updatable(card);
-	const up = row("update");
-	up.hidden = flash;
-	up.disabled = flash || !!blocked;
-	$("update-what").textContent = blocked || "Updates ZyperOS and keeps everything on the card.";
-	row("dark").hidden = !darkOffered(card);
-	row("fresh").hidden = flash;
-	row("fresh").disabled = flash;
-	row("drive").hidden = !flash;
-	row("drive").disabled = !drive || !!driveBlocked(card);
-	$("drive-what").textContent = (flash && !drive && card.handheld ? card.handheld.off : driveBlocked(card))
-		|| "Copies it to the handheld's card. The handheld installs it from MENU > System Update.";
-	const games = row("games");
-	const gamesWhy = gamesBlocked(card);
-	games.hidden = !gamesAble(card);
-	games.disabled = games.hidden || !!gamesWhy;
-	// (PICO-8 and PortMaster go on a card in a reader, not a Flash Drive)
-	$("games-what").textContent = gamesWhy || (flash ? "Add your games and BIOS files." : "Add your games, BIOS files, PICO-8 and PortMaster.");
-	const offer = drive && state.drive[driveKey(card.handheld)];
-	$("drive-value").textContent = offer && offer.version ? offer.version : "";
-	// a pane none of whose tiles apply, gone
-	for (const pane of document.querySelectorAll(".action-pane")) pane.hidden = ![...pane.querySelectorAll(".tile")].some((t) => !t.hidden);
-	setOn("action", state.dark && state.action === "update" ? "dark" : state.action);
-	setOn("setup", state.setup);
 }
 
 // A board's name and its panel apart: "R36S-V12 · panel 4" is R36S-V12 on
@@ -3106,7 +3087,7 @@ function reviewNeed() {
 	return picked().filter((x) => over || x.game.card !== "same").reduce((n, x) => n + x.bytes, 0) - (over ? overThere(picked()) : 0) + mediaBytes() + extrasBytes() + avBytes();
 }
 // What each page asks, in a few words: Help's Coming up, and Next's tooltip
-const PAGE_ASKS = { card: "Choose the card", action: "Choose what to do", "imp-new": "Choose what to do", source: "Choose which ZyperOS", board: "Choose the board",
+const PAGE_ASKS = { card: "Choose the card", action: "Choose what to do", source: "Choose which ZyperOS", board: "Choose the board",
 	setup: "Games now or later", games: "Add your games",
 	compress: "Choose whether files are compressed. Optional: off unless you turn it on.",
 	summary: "Check everything before it's written", review: "Check everything before it's written", "imp-review": "Check what's copied, before it starts",
@@ -9084,7 +9065,6 @@ function setDevice(id, byHand) {
 	if (FLOW.indexOf(state.step) > FLOW.indexOf("device")) state.deviceOk = id;
 	state.deviceByHand = byHand;
 	state.action = defaultAction(selected());
-	state.actionByHand = false;
 	if (byHand) try { localStorage.setItem(LAST_HANDHELD, id); } catch (_) { /* not kept */ }
 }
 
@@ -9113,7 +9093,6 @@ function cardChanged() {
 	const d = cardDevice(card);
 	if (d && !state.deviceByHand && offered().includes(d)) state.device = d;
 	state.action = defaultAction(card);
-	state.actionByHand = false;
 	state.dark = false;
 	render();
 }
@@ -9331,12 +9310,7 @@ function answerStock(ticked) {
 $("stock-ok").addEventListener("change", (e) => answerStock(e.target.checked));
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
-	if (!b || b.disabled) return;
-	// Fix a dark screen is Update, written with both start lines
-	state.dark = b.dataset.value === "dark";
-	state.action = state.dark ? "update" : b.dataset.value;
-	state.actionByHand = true;
-	render();
+	if (b && !b.disabled) chooseWant(b.dataset.value);
 });
 document.querySelector("[data-group=setup]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
@@ -11602,8 +11576,7 @@ function endGo(kind, leave) {
 	// (the card as it is now: a New Install gave it a new name, and it is only added to from here, never erased again)
 	const same = () => {
 		againCard(e.job.card.id);
-		state.action = "games";
-		state.actionByHand = true;
+		onlyAdd();
 		state.eraseFor = null;
 		state.deviceOk = state.device;
 		if (e.job.installed && window.zMigAdd) window.zMigAdd();
@@ -11652,8 +11625,7 @@ function endMore() {
 	if (window.zMigOff) window.zMigOff();
 	state.deviceOk = state.device;
 	againCard(e.job.card.id);
-	state.action = "games";
-	state.actionByHand = true;
+	onlyAdd();
 	state.eraseFor = null;
 	state.games.rest = null;
 	state.reached = FLOW.indexOf("games");
@@ -11673,7 +11645,7 @@ function endReview() {
 	if (state.finishedOk) {
 		state.cardId = null;
 		state.stockOk = null;
-		state.action = null;
+		state.action = defaultAction(null);
 		state.step = "card";
 		state.reached = FLOW.indexOf("card");
 	} else if (state.finishedOsOn) {
@@ -12235,8 +12207,6 @@ async function findRelease() {
 	try {
 		const latest = await invoke("latest_zyperos");
 		state.release = latest.version;
-		// (the card was looked at before the newest version was known, and nothing was chosen for it yet)
-		if (state.action === "update" && !state.actionByHand && state.screen === "main" && FLOW.indexOf(state.step) < FLOW.indexOf("action")) state.action = defaultAction(selected());
 		state.devices = latest.devices;
 		state.releaseError = null;
 	} catch (e) {
@@ -12479,7 +12449,7 @@ if (!TAURI && new URLSearchParams(location.search).has("autorun")) (async () => 
 	const w = (ms) => new Promise((r) => setTimeout(r, ms));
 	await w(1500);
 	state.cards = await invoke("list_cards"); state.cardId = "disk29"; cardChanged();
-	state.action = "games"; go("games"); render();
+	onlyAdd(); go("games"); render();
 	for (const k of ["music", "menu", "books", "videos"]) avAdd(k, DEMO_AV_PICK[k]);
 	addGamePaths(await invoke("pick_games", { folders: true }));
 	for (let i = 0; i < 50 && !(picked().length >= 3 && !state.games.scanning); i++) await w(200);
@@ -12611,7 +12581,7 @@ function sessionWrite(s, now) {
 // carried along (the card found, the look done)
 function sessionTick() {
 	const s = state.session;
-	const offer = !s.held && s.offer && !s.resume && state.step === "device" && !state.deviceByHand;
+	const offer = !s.held && s.offer && !s.resume && state.step === "action" && !state.want;
 	$("restore-last").hidden = !offer;
 	if (offer) {
 		const when = new Date(s.offer.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -12739,7 +12709,6 @@ function sessionFresh() {
 	g.on = new Set();
 	g.bios = {};
 	g.biosSkip = new Set();
-	if (state.action === "games") state.action = null;
 	invoke("session_clear", { made: true }).catch((e) => console.error("Starting fresh: " + e));
 	render();
 }
@@ -12768,8 +12737,7 @@ function sessionRestore(saved, carry) {
 	state.deviceOk = saved.device;
 	state.deviceByHand = true;
 	if (saved.board) state.board = saved.board;
-	state.action = "games";
-	state.actionByHand = true;
+	onlyAdd();
 	Object.assign(g, {
 		compress: saved.compress, make: saved.make, preset: saved.preset, keep: false, keepDir: null,
 		media: { ...g.media, ...saved.media }, checkCopies: !!saved.checkCopies, hideThere: !!saved.hideThere,
@@ -12819,9 +12787,6 @@ function resumeStep() {
 		const right = state.cards.find((c) => sameCard(r.card, c));
 		if (right) {
 			holdCard(right);
-			// What to do goes with no card chosen (render): Add games again
-			state.action = "games";
-			state.actionByHand = true;
 			r.stage = "scan";
 			g.paths = r.paths.slice();
 			// render() again from the look, not from within this one

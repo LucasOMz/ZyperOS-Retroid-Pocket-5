@@ -58,7 +58,31 @@ at a time.
 Setup is one page of numbered steps. Choosing in one opens the next, and
 **Change** goes back to it. A step with nothing to ask is left out.
 
-1. **Choose your handheld.** Each one this installer's release carries, and
+1. **What do you want to do?** The first page asks it, before the handheld
+   and the card, and **Change** on its line asks it again. What was already
+   answered is kept wherever it still holds.
+   - **Install ZyperOS** erases the card, then installs ZyperOS. The ZYPEROS
+     partition for your games is made on this computer, where the handheld's
+     first start would make it: formatted exFAT as its `mkfs.exfat` formats
+     it (`src-tauri/src/exfat.rs`), with ZyperOS's own files on it from the
+     same image (`src-tauri/src/seed.rs`). The partition table is written
+     last.
+   - **Update ZyperOS** writes the system part, and keeps the games, music,
+     saves and settings. The card must be one for the handheld chosen: to go
+     to another handheld, [migrate](#migrating-from-another-system). For a
+     handheld connected by its USB cable the update is copied to its Flash
+     Drive: see [What it never writes](#what-it-never-writes).
+   - **Add or manage games** copies to the ZYPEROS partition of a card that
+     has it, and renames or deletes what is there. No system is written, and
+     no password is asked.
+   - **Migrate from another system**: see
+     [Migrating](#migrating-from-another-system).
+
+   **Restore last session** shows here when the last run added games and
+   didn't finish. It puts back the folders, games and settings, and asks for
+   the same card. Games compressed for that run are kept on this computer
+   until they are on the card; **Delete them** removes them.
+2. **Choose your handheld.** Each one this installer's release carries, and
    any the newest release has a card image for
    (`ZyperOS-v<version>-<id>.img.xz`). One marked *In testing* is in no
    release yet, and takes an image file. A card already in the computer
@@ -76,14 +100,6 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
 
    The ZyperOS image starts downloading as soon as the handheld is chosen
    (`src-tauri/src/prefetch.rs`).
-
-   **Restore last session** shows here when the last run added games and
-   didn't finish. It puts back the folders, games and settings, and asks for
-   the same card. Games compressed for that run are kept on this computer
-   until they are on the card; **Delete them** removes them.
-2. **Migrating from another operating system?** Asked in a window after the
-   handheld: see [Migrating](#migrating-from-another-system). **Not
-   migrating** goes on with the steps here.
 3. **Choose your card.** A card shows up by itself when it is put in, with
    what is on it. The only card is chosen by itself. One with its lock
    switch down, one the computer calls a fixed disk, and one that could not
@@ -96,31 +112,14 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    erases or updates it. Two blank cards of one size are alike, and so are
    two just written from one image and not started yet: the name and size
    on the page are all there is to tell them by.
-4. **Choose what to do.** Asked for a card that has ZyperOS; any other is a
-   New Install.
-   - **Update** writes the system part, and keeps the games, music, saves
-     and settings. To copy files too, choose **Add games and files** once it
-     is done. The card must be one for the handheld chosen: to go to another
-     handheld, [migrate](#migrating-from-another-system).
-   - **Fix a dark screen**, for an R36S's card, is for a handheld that shows
-     nothing since the update. It is Update, with `zy_start=plain` and
-     `zy_quick=0` written in `r36s-boot.txt` once each whatever the card had
-     (`install.rs`, `Dark`). Refused, with nothing written, for any other
-     handheld's image.
-   - **New Install** erases the card, then installs ZyperOS. The ZYPEROS
-     partition for your games is made on this computer, where the handheld's
-     first start would make it: formatted exFAT as its `mkfs.exfat` formats
-     it (`src-tauri/src/exfat.rs`), with ZyperOS's own files on it from the
-     same image (`src-tauri/src/seed.rs`). The partition table is written
-     last.
-   - **Add games and files** copies to the ZYPEROS partition of a card that
-     has it. No system is written, and no password is asked.
-   - **Update over Flash Drive** is for a handheld connected by its USB
-     cable: see [What it never writes](#what-it-never-writes).
-5. **Add games now or later** (New Install). **Add games now** goes on to
+
+   A card with no ZyperOS on it can't be updated, and can't have games added:
+   a red box says so, with **Install ZyperOS…**, which makes the job an
+   install of that card.
+4. **Add games now or later** (New Install). **Add games now** goes on to
    Add Files while ZyperOS installs, and copies the files once it has.
    **Add games later** installs ZyperOS only.
-6. **Choose the board** (the R36S, the BatleXP G350 and the Anbernic RG35XX
+5. **Choose the board** (the R36S, the BatleXP G350 and the Anbernic RG35XX
    SP, when a system is written). For the R36S it is the name printed on the
    board, under the back cover; for the others, the screen panel.
    *Not sure*, for the R36S, keeps the card's default. The answer goes in a file on the
@@ -142,15 +141,21 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    before going on. Where the name printed on a board and its tree disagree
    about the panel, the tree is right, as it drives that screen. The stock
    card is never the card written unless its own checkbox is selected.
-7. **Choose your ZyperOS.** **Latest release**, downloaded from GitHub and
+6. **Choose your ZyperOS.** **Latest release**, downloaded from GitHub and
    checked against the release's `SHA256SUMS`; or **Image file**, an
    `.img.xz` or `.img` on this computer. A file with a `SHA256SUMS` beside
    it that names it is checked against that first. An image that isn't
    ZyperOS's, or is another handheld's, is refused.
-8. **Erase and install** (New Install). Says what will be erased, and waits
+7. **Erase and install** (New Install). Says what will be erased, and waits
    for **Erase this card** to be selected. **Verify data after writing**, on
    to start with, reads back everything written. An Update is always read
    back.
+
+   An R36S card's update has **Fix a dark screen** here, for a handheld that
+   shows nothing since an update: the same update, with `zy_start=plain` and
+   `zy_quick=0` written in `r36s-boot.txt` once each whatever the card had
+   (`install.rs`, `Dark`). Refused, with nothing written, for any other
+   handheld's image.
 
 ### Add Files
 

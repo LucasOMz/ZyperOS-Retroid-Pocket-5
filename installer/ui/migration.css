@@ -28,10 +28,6 @@
 .imp-room.over .imp-room-bar i { background: var(--warning); }
 .imp-bar { height: 6px; margin-top: 12px; border-radius: 99px; background: var(--raised); overflow: hidden; }
 .imp-bar i { display: block; width: 41%; height: 100%; background: var(--accent-ink); }
-/* What to do: square tiles, two to a row, as large as the window lets both rows show */
-.action-panes:has([data-value=import]) { --sq: clamp(240px, calc((100vh - 330px) / 2), 380px); grid-template-columns: repeat(2, var(--sq)); justify-content: center; }
-.action-panes:has([data-value=import]) [data-group=action] .tile, .action-panes:has([data-value=import]) .tile { aspect-ratio: 1 / 1; min-height: 0; height: auto; overflow: hidden; }
-[data-group=action] .tile[data-value=import] { --tint: #9b6bd6; }
 .imp-row { grid-template-columns: 215px minmax(0, 1fr) auto; }
 .imp-row .sum-k .sw { margin-right: 2px; }
 .sum-row.off .sum-k .sw { opacity: 1; }
@@ -45,7 +41,6 @@
 .imp-bak td small { display: block; color: var(--text-dim); }
 .imp-bak.restored small { color: var(--accent-ink); }
 .imp-bak td small { font-size: var(--meta); }
-.action-panes:has([data-value=import]) .tile-scene { height: 120px; margin-bottom: 10px; }
 .imp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .imp-tiles:has(.imp-os) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .tile.imp-os { min-height: 92px; padding: 12px 14px; }

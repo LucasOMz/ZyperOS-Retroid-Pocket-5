@@ -147,54 +147,24 @@
 	</section>
 
 	<section class="step" data-step="action" hidden>
-		<!-- What to do, as tiles in two panes: building the handheld's
-		     system (an update, or an erase and install), and adding to a card
-		     that has one. Each its icon, what it does and what it keeps.
-		     Erase in warning's color, Zyper worried beside it -->
-		<div class="action-panes" data-group="action" role="radiogroup" aria-labelledby="step-title">
-		<div class="group action-pane" id="build-pane">
-			<h2>ZyperOS</h2>
-			<div class="tiles">
-				<button class="tile" data-value="update" role="radio">
-					<span class="tile-scene" data-scene="tinker" aria-hidden="true"></span>
-					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5"/></svg></span>
-					<b>Update</b><span id="update-what">Updates ZyperOS and keeps everything on the card.</span>
-					<span class="keeps"><span>Games</span><span>Music</span><span>Saves</span></span>
-				</button>
-				<!-- An R36S's card only: Update that also writes both start lines, the plain start and the quick loader off
-				     (install.rs, Dark) -->
-				<button class="tile" data-value="dark" role="radio" hidden>
-					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17z M9 20h6 M12 16v4 M8.5 10.5l2.5 2.5 4.5-4.5"/></svg></span>
-					<b>Fix a dark screen</b><span>For a handheld that shows nothing since the last update.</span>
-					<span class="keeps"><span>Games</span><span>Music</span><span>Saves</span></span>
-				</button>
-				<button class="tile erase" data-value="fresh" role="radio">
-					<span class="tile-scene" data-scene="super" aria-hidden="true"></span>
-					<img class="zy tile-zy" src="zyper/head-worried.svg" alt="" width="40" height="40">
-					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z M12 10v4.5 M12 17v.2"/></svg></span>
-					<b>New Install</b><span>Erases everything on the card, then installs ZyperOS. Can also copy games and files.</span>
-					<span class="keeps gone-too"><span>Games</span><span>Music</span><span>Saves</span></span>
-				</button>
-				<!-- A handheld's Flash Drive only: the update its handheld takes,
-				     into one folder on its card (drive.rs) -->
-				<button class="tile" data-value="drive" role="radio" hidden>
-					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg></span>
-					<b>Update over Flash Drive <span class="value" id="drive-value"></span></b><span id="drive-what">Copies the update to the handheld's card.</span>
-				</button>
-			</div>
-		</div>
-		<div class="group action-pane" id="add-pane">
-			<h2>Games and files</h2>
-			<div class="tiles">
-				<!-- A started card, or a handheld's Flash Drive: the player's games
-				     from this computer, each onto its system's shelf (games.rs) -->
-				<button class="tile" data-value="games" role="radio" hidden>
-					<span class="tile-scene" data-scene="bones" aria-hidden="true"></span>
-					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 9.5h10a4 4 0 0 1 0 8c-1.6 0-2.4-1.5-3-2.5h-4c-.6 1-1.4 2.5-3 2.5a4 4 0 0 1 0-8z M8 12v3M6.5 13.5h3 M15.5 12.5v.2M17 14.5v.2"/></svg></span>
-					<b>Add games and files</b><span id="games-what">Add your games, BIOS files, PICO-8 and PortMaster.</span>
-				</button>
-			</div>
-		</div>
+		<!-- What the player wants to do, asked before the handheld and the card (app.js, WANTS), Zyper on each -->
+		<div class="tiles" data-group="action" role="radiogroup" aria-labelledby="step-title">
+			<button class="tile" data-value="fresh" role="radio">
+				<span class="tile-scene" data-scene="super" aria-hidden="true"></span>
+				<b>Install ZyperOS</b><span>Erases a microSD card, then installs ZyperOS. Can also copy games.</span>
+			</button>
+			<button class="tile" data-value="update" role="radio">
+				<span class="tile-scene" data-scene="tinker" aria-hidden="true"></span>
+				<b>Update ZyperOS</b><span>Installs the newest version. Keeps the games and saves on the card.</span>
+			</button>
+			<button class="tile" data-value="games" role="radio">
+				<span class="tile-scene" data-scene="bones" aria-hidden="true"></span>
+				<b>Add or manage games</b><span>Adds, renames, or deletes files on a ZyperOS card.</span>
+			</button>
+			<button class="tile" data-value="migrate" role="radio">
+				<span class="tile-scene" data-scene="clone" aria-hidden="true"></span>
+				<b>Migrate from another system</b><span>Copies games, saves, and settings to a ZyperOS card.</span>
+			</button>
 		</div>
 	</section>
 

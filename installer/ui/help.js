@@ -38,7 +38,6 @@
 	const PAGES = {
 		device: () => [
 			{ t: "Choose your handheld", how: () => "Click its picture.", done: nextOn },
-			{ t: "Migrating from another system?", how: () => "It's asked once you choose the handheld. Choose 'Migrate' to copy your games, saves and settings.", done: null },
 			next],
 		setup: () => [
 			{ t: "Games now or later", how: () => "'Add games now' adds them with this install. 'Add games later' installs ZyperOS alone.", done: nextOn },
@@ -48,9 +47,8 @@
 			{ t: "Choose your card", how: () => "Click it in the list.", done: nextOn },
 			next],
 		action: () => [
-			{ t: "Choose what to do", how: () => "'Update' keeps everything on the card. 'New Install' erases it first. 'Add games and files' only adds.", done: nextOn },
+			{ t: "Choose what to do", how: () => "'Install' erases the card first. 'Update' and 'Add or manage games' keep the games and saves on it. 'Migrate' copies from another system's card or backup.", done: nextOn },
 			next],
-		"imp-new": () => PAGES.action(),
 		source: () => { const erase = window.zAtErase && window.zAtErase(); return [{ t: "Choose which ZyperOS", how: () => "The latest release is already chosen. Most people keep it.", done: erase ? () => true : nextOn },
 			...(erase ? [{ t: "Erase the card", how: () => "Everything on it is deleted. Select 'Erase this card'.", done: () => { const c = q("#su-erase"); return !!c && c.checked; } }] : []), next]; },
 		board: () => [{ t: "Choose your board", how: () => "Choose the one that matches your R36S.", done: nextOn }, next],
@@ -93,10 +91,10 @@
 		summary: () => PAGES.review(),
 		review: () => [
 			{ t: "Check the list", how: () => "What's written to the card, and the space it takes.", done: null },
-			{ t: "Write to the card", how: () => ($("next").classList.contains("dl") ? "Click 'Erase and Install' once ZyperOS is downloaded." : "Click " + NEXT() + ".") + " Keep the card in until it's done.", done: () => false }],
+			{ t: "Write to the card", how: () => ($("next").classList.contains("dl") ? "Click 'Erase and Install' once ZyperOS is downloaded." : "Click " + NEXT() + ".") + " " + keepIn(), done: () => false }],
 		"imp-review": () => PAGES.review(),
 		working: () => [
-			{ t: "Keep the card in", how: () => "Taking it out now can leave it half written.", done: () => false },
+			{ t: window.zMig.twoIn() ? "Keep both cards plugged in" : "Keep the card plugged in", how: () => keepIn().replace(/^.* until /, "Until ") + " Taking it out now can leave it half written.", done: () => false },
 			{ t: "Wait for Finished", how: () => "It shows when everything's on the card. You can walk away.", done: () => false }],
 		finished: () => [
 			{ t: "Take the card out", how: () => "Click " + chip("Eject Card", "#fin [data-eject]") + ", then put the card in your handheld.", done: () => false }],
@@ -115,7 +113,7 @@
 		const from = own && at === f.indexOf("source") && atEraseNow() ? at + 1 : l.findIndex((x) => x[0] === state.step);
 		return l.slice(from).map(([, name, about], i) => [from + i + 1, name, i ? about : "You're here"])
 			.map((r) => r[1] === TRACK.games && r[2] === ABOUT.games && migrating() ? [r[0], r[1], "Choose what's copied from " + oldOne()] : r)
-			.concat([[null, "Copying", "Keep the card in until it's done. You can walk away."]]);
+			.concat([[null, "Copying", keepIn() + " You can walk away."]]);
 	};
 	const CARD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 1.5h5l3 3v10h-8z M6.5 4v2.5 M8.5 4v2.5 M10.5 5v1.5"/></svg>';
 	// the panel's foot, in view on every page however far its steps are scrolled: the installer's logs in a zip on the
@@ -128,7 +126,7 @@
 	const facts = () => {
 		const c = selected(), d = DEVICES.find((x) => x.id === state.device);
 		return [["Handheld", d ? d.name : "none chosen"], ["SD card", c ? [c.size_bytes ? cardGB(c.size_bytes) : "", c.os ? (c.os + " " + (c.version || "")).trim() : ""].filter(Boolean).join(", ") || "size not known" : "none chosen"],
-			["What to do", state.action || "none chosen"], ["Page", state.screen === "main" ? trackName(state.step) || state.step : state.screen]];
+			["What to do", state.want ? WANTS[state.want] : "none chosen"], ["Page", state.screen === "main" ? trackName(state.step) || state.step : state.screen]];
 	};
 	// (Settings has it too)
 	window.zSaveLogs = () => invoke("save_logs", { facts: facts(), day: today() });

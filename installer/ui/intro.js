@@ -143,7 +143,7 @@
 		for (let i = 0; i < 3; i++) { const u = sp(t, .4 + i * .32, 1.3 + i * .32); if (u <= 0 || u >= 1 || t > T.wake + .1) continue; const s = Math.max(2, Math.round(R * (.022 + i * .007))), x = cx + R * (.42 + u * .5) + Math.sin(u * 7) * R * .05, y = cy - R * (.45 + u * .75); g.globalAlpha = Math.sin(u * Math.PI) * (1 - sp(t, T.wake, T.wake + .1)); g.fillStyle = "#a9c4ee"; zed.forEach((l, b) => [...l].forEach((ch, a) => { if (ch === "1") g.fillRect(Math.round(x + a * s), Math.round(y + b * s), s, s); })); }
 		g.restore();
 	}
-	// The Handheld page, coming in: every part's own entrance on the scene's clock. The handhelds that circled him
+	// The first page, coming in: every part's own entrance on the scene's clock. The handhelds that circled him
 	// are drawn by the scene until each lands; then its picture on the page takes over, with a bounce. The big one spins up in its place, and the badge lands as the first step's number.
 	function parts(doc) {
 		let last = 0; const list = [], W = doc.defaultView.innerWidth, H = doc.defaultView.innerHeight, { cx, cy } = geo(W, H), q = (s) => [...doc.querySelectorAll(s)], box = (e) => e.getBoundingClientRect();
@@ -154,7 +154,17 @@
 		if (shot) { const b = box(shot); hero.x = b.x + b.width / 2; hero.y = b.y + b.height / 2; add(shot, T.home - .25, 1250, [{ opacity: 0, transform: "perspective(900px) translateY(30px) rotateY(-560deg) scale(.12)" }, { opacity: 1, offset: .06 }, { opacity: 1, transform: "perspective(900px) translateY(0) rotateY(0deg) scale(1)" }], "cubic-bezier(.16,.9,.24,1)"); }
 		const n1 = doc.querySelector(".wf-n"), nb = n1 && n1.offsetWidth ? box(n1) : null, one = nb && { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2, r: nb.width / 2 };
 		const pads = [];
-		q(".picks .pick").forEach((p, i) => {
+		// (the first page asks what to do: each handheld flies to one of its four choices and goes in, and that one springs open around the first)
+		const TI = q("[data-group=action] .tile").filter((e) => e.offsetWidth).map((e) => { const b = box(e), sc = box(e.querySelector(".tile-scene")); return { e, x: b.x + b.width / 2, y: sc.y + sc.height / 2 }; }), first = new Map();
+		if (TI.length) {
+			q(".picks .pick img.pick-poster").forEach((img, i) => {
+				if (!img.naturalWidth) return;
+				const k = Math.min(60 / img.naturalWidth, 78 / img.naturalHeight), to = TI[i % TI.length], at = O + i * .06, land = at + T.fly;
+				if (!first.has(to)) first.set(to, land);
+				pads.push({ img, x: to.x, y: to.y, b: to.y + 30, w: 60, iw: img.naturalWidth * k, ih: img.naturalHeight * k, at, land });
+			});
+			TI.forEach((x) => add(x.e, (first.get(x) || T.home) - .02, 900, [{ opacity: 0, scale: ".35" }, { opacity: 1, offset: .18 }, { opacity: 1, scale: "1" }]));
+		} else q(".picks .pick").forEach((p, i) => {
 			const pic = p.querySelector(".pic"), img = p.querySelector("img.pick-poster"), b = box(img), k = Math.min(b.width / img.naturalWidth, b.height / img.naturalHeight) || 0, at = O + i * .06, land = at + T.fly, fr = [];
 			if (!k) return;
 			for (let n = 0; n <= 24; n++) { const v = n / 24, hop = -Math.abs(Math.sin(v * Math.PI)) * 14 * (1 - v * .4), sq = Math.exp(-5 * v) * Math.cos(v * 14) * .16 * (v ? 1 : 0); fr.push({ offset: v, opacity: 1, transform: `translateY(${hop.toFixed(1)}px) scale(${(1 + sq).toFixed(3)},${(1 - sq).toFixed(3)})` }); }

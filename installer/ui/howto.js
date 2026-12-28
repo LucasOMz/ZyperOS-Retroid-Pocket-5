@@ -32,14 +32,11 @@
 			async play({ $q, T, hold, at, live }) { const m = $q(".lk-ms"), a = "translate(0,-34px)", b = "translate(0,14px)", c = "translate(245px,14px)", d = "translate(245px,-52px)"; m.style.transform = a;
 				while (live()) { at(0); await hold(1500); if (!live()) return; at(1); await T(m, [{ transform: a }, { transform: b }], 800); await hold(900); if (!live()) return; at(2); await T(m, [{ transform: b }, { transform: c }], 900); await T(m, [{ transform: c }, { transform: d }], 600); await hold(1500); await T(m, [{ transform: d, opacity: 1 }, { transform: d, opacity: 0 }], 200); await T(m, [{ transform: a, opacity: 1 }, { transform: a, opacity: 1 }], 1); } }, rest() {} },
 	};
-	const pickAction = (v) => document.querySelector(`[data-group=action] [data-value="${v}"]`).click();
 	// one for each warning: its title, why, a picture and steps, or what can be done instead; `fixed`, looked at each time the page is drawn
 	const HOW = {
 		locked: (c) => ({ t: "Unlock the SD card", why: "A locked card cannot be changed.", scene: "lock", steps: ["Take the card out of the computer.", "Slide the small switch up, toward the end that goes in the computer.", "Put the card back in."], note: "Using a microSD card? The switch is on the adapter.", wait: "Waiting for the unlocked card…", ok: "✓ The card is unlocked.", fixed: () => card(c.id) && !card(c.id).locked }),
 		handheld: (c, was) => ({ t: "Put the handheld's SD card in a card reader", why: "The installer cannot set up the card while it is inside the handheld.", scene: "handheld", steps: ["Eject the handheld on this computer, then unplug it.", "Turn the handheld off and take out its SD card.", "Put the card in a card reader on this computer."], note: "The card slot may be in a different place on your handheld.", wait: "Waiting for the card…", ok: "✓ The card is in.", fixed: () => state.cards.some((x) => !x.flash_drive && choosable(x) && !was.has(x.id)) }),
 		reopen: (c) => ({ t: "Put the SD card in again", why: "This computer cannot open the card. Taking it out and putting it back in usually fixes this.", scene: "reseat", steps: ["Take the card out of the computer.", "Put the card back in."], note: "If this keeps happening, try another card reader.", wait: "Waiting for the card…", ok: "✓ The card is open.", fixed: () => card(c.id) && !!card(c.id).volume }),
-		other: (c) => { const d = cardDevice(c); return { t: "This card is for " + THE[d], why: "The handheld chosen is " + THE[state.device] + ". Choose which one to set up.", acts: [["Use " + DEVICE[d], () => { state.device = d; render(); }], ["Choose Another Card…", () => go("card")]], note: c.flash_drive ? "" : "New Install can also set this card up for " + THE[state.device] + ". It erases everything on the card." }; },
-		noos: () => ({ t: "This card does not have ZyperOS yet", why: "Update works on cards that already have ZyperOS. New Install puts ZyperOS on this card. It erases everything on the card.", acts: [["Choose New Install", () => pickAction("fresh")], ["Choose Another Card…", () => go("card")]] }),
 		offline: () => ({ t: "ZyperOS cannot be downloaded", why: "This computer cannot reach GitHub, the website ZyperOS is downloaded from.", steps: ["Check that this computer is connected to the internet.", "If it is, a VPN or firewall may be blocking GitHub. Turn off the VPN, or try another network."], note: "You can also install from an image file already on this computer.", wait: "Checking again every 30 seconds…", ok: "✓ Connected", fixed: () => !!state.release }),
 		// (not ZyperOS's at all, main.rs's inspect; any other reason in its own words, under the general title)
 		image: () => { const e = state.imageError || "", not = /^ZyperOS was not found in /.test(e), of = IMAGE_OF[state.device]; return { t: not ? "This is not a ZyperOS image" : "This image file cannot be used", why: sentence(e), note: not && state.release && of ? `ZyperOS image names look like this: ZyperOS-v${state.release.replace(/^v/, "")}-${of}.img.xz` : "ZyperOS images end in .img or .img.xz.", acts: [["Choose Another File…", () => pickImage()], ...(state.release ? [["Use Latest Release", () => document.querySelector('[data-group=source] [data-value="release"]').click()]] : [])] }; },
@@ -97,10 +94,6 @@
 		if (n) n.textContent = "Handheld";
 		ids.forEach((e, k) => { if (k) e.remove(); else e.textContent = window.zMig.printedSize(c.size_bytes) + " SD card inside"; });
 	};
-	const howUpdate = (c) => !updateBlocked(c) || c.flash_drive ? null : c.device ? "other" : "noos";
-	const howGames = (c) => !gamesBlocked(c) ? null : !cardFor(c.flash_drive ? c.handheld.device : c.device, state.device) ? "other"
-		: !c.volume && !c.flash_drive && !(CARD_OPEN.id === c.id && CARD_OPEN.state === "opening") ? "reopen" : null;
-	const WORDS = { noos: () => "This card does not have ZyperOS yet.", other: (c) => "This card is for " + THE[cardDevice(c)] + ".", reopen: () => "This computer cannot open the card." };
 	function draw() {
 		if (open) open.look();
 		for (const t of document.querySelectorAll(".tile.how, .row.how")) t.classList.remove("how");
@@ -109,6 +102,8 @@
 			const row = document.querySelector(`#cards [data-id="${CSS.escape(c.id)}"]`), at = row && row.querySelector(".card-what"); if (!at) continue;
 			if (c.flash_drive && (!c.handheld || c.handheld.off)) { put(at, "handheld", () => said("Your handheld is connected by USB.", "Put its SD card in a card reader instead…", "handheld", c)); asHandheld(row, c); }
 			else if (c.locked) put(at, "locked", () => said("Locked.", "Show how to unlock it…", "locked", c));
+			// (a card with ZyperOS on it that this computer does not open)
+			else if (state.want === "games" && c.device && c.started && !c.volume && CARD_OPEN.id === c.id && CARD_OPEN.state === "shut") put(at, "reopen", () => said("This computer cannot open the card.", "Show how to fix it…", "reopen", c));
 			else delete at.dataset.how;
 		}
 		if (state.step === "source") {
@@ -116,14 +111,6 @@
 			const off = !state.release && state.releaseError && !/no release/.test(state.releaseError), rel = document.querySelector('[data-group=source] [data-value="release"]'), a = $("release-what"), b = $("file-what");
 			if (off) { rel.disabled = false; rel.setAttribute("aria-disabled", "true"); rel.classList.add("how"); rel.dataset.why = "offline"; put(a, "offline", () => said("This computer cannot reach GitHub.", "Show how to fix it…", "offline")); } else delete a.dataset.how;
 			if (state.imageError && !state.imageReading) put(b, "image" + state.imageError, () => said(sentence(state.imageError), "Show how to fix it…", "image")); else delete b.dataset.how;
-		}
-		const c = selected(); if (!c || state.step !== "action") return;
-		for (const [v, id, why] of [["update", "update-what", howUpdate(c)], ["games", "games-what", howGames(c)]]) {
-			const t = document.querySelector(`[data-group=action] [data-value="${v}"]`), at = $(id);
-			if (!why || !t.disabled) { delete at.dataset.how; continue; }
-			// (still a button: a click opens the window, never chooses the action)
-			t.disabled = false; t.setAttribute("aria-disabled", "true"); t.classList.add("how"); t.dataset.why = why;
-			put(at, why + c.id, () => said(WORDS[why](c), "Show how to fix it…", why, c));
 		}
 	}
 	addEventListener("click", (e) => {

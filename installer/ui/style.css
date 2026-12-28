@@ -616,43 +616,17 @@ section:not(.chosen) .pick:focus-visible .pick-name b { color: var(--accent-ink)
 .tile.on .mark-glyph { background: var(--accent); color: var(--on-accent); }
 .tile:disabled b { color: var(--text-dim); }
 .tile:disabled .tile-scene { opacity: .45; }
-.tile.erase b, .tile.erase .mark-glyph { color: var(--warning); }
-.tile.erase.on { border-color: var(--warning); box-shadow: var(--card-lift), 0 0 0 4px rgba(var(--warning-rgb), 0.18); }
-.tile.erase.on .mark-glyph { background: var(--warning); color: var(--on-warning); }
-.tile-zy { position: absolute; right: 12px; top: 12px; }
-/* Erase and install set apart from the update beside it: a warning tint */
-.tile.erase { background: color-mix(in srgb, var(--warning) 7%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 45%, var(--edge)); }
-.action-pane[hidden] { display: none; }
-/* What to do: the three in one row, no headings; New Install no warning
-   (the erase is warned of on Review); a soft tint each, deeper chosen */
-.action-panes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.action-pane, .action-pane .tiles { display: contents; }
-.action-pane h2 { display: none; }
-[data-group=action] .keeps { display: none; }
-[data-group=action] .tile.erase b, [data-group=action] .tile.erase .mark-glyph { color: inherit; }
-[data-group=action] .tile.erase b { color: var(--text); }
-[data-group=action] .tile.erase { border-color: var(--edge); }
-[data-group=action] .tile.erase:hover:not(.on) { border-color: var(--text-dim); }
-[data-group=action] .tile.erase.on { border-color: var(--accent-ink); box-shadow: var(--card-lift), var(--ring); }
-[data-group=action] .tile.erase.on .mark-glyph { background: var(--accent); color: var(--on-accent); }
-[data-group=action] .tile.erase .tile-zy { display: none; }
 [data-group=action] .tile[data-value=update] { --tint: #3a7bd5; }
 [data-group=action] .tile[data-value=fresh] { --tint: #bef23c; }
 [data-group=action] .tile[data-value=games] { --tint: #e0a92a; }
-[data-group=action] .tile[data-value=drive] { --tint: #3a7bd5; }
+[data-group=action] .tile[data-value=migrate] { --tint: #9b6bd6; }
 [data-group=action] .tile[data-value] { background: linear-gradient(170deg, color-mix(in srgb, var(--tint) 10%, var(--surface)), color-mix(in srgb, var(--tint) 3%, var(--surface)) 70%); }
 [data-group=action] .tile[data-value].on { background: linear-gradient(170deg, color-mix(in srgb, var(--tint) 17%, var(--surface)), color-mix(in srgb, var(--tint) 6%, var(--surface)) 70%); }
-.keeps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.keeps span { padding: 1px 8px; border-radius: 99px; font-size: var(--meta); background: var(--raised); color: var(--text-soft); }
-.keeps span::before { content: "\2713  "; color: var(--accent-ink); }
-.keeps.gone-too span { color: var(--warning); text-decoration: line-through; }
-.keeps.gone-too span::before { content: ""; }
 .tile .value { font-weight: 400; color: var(--text-dim); margin-left: 6px; }
 .tile .tag { padding: 1px 8px; margin-bottom: 6px; border-radius: 99px; font-size: var(--meta); background: var(--raised); color: var(--text-soft); }
 .tile.on .tag { background: var(--accent); color: var(--on-accent); }
 .setup { margin-top: 18px; }
 .setup .tile { min-height: 0; }
-@media (prefers-color-scheme: dark) { .keeps span::before { color: var(--accent-ink); } }
 
 /* Zyper, as pixel art: his cells stay square at any size */
 img.zy, .zy img { image-rendering: pixelated; display: block; }
@@ -1599,6 +1573,9 @@ section[data-step=compress] #quality-card { margin: 0 0 10px; }
 .restore-kept[hidden] { display: none; }
 .resume-card { margin: 10px 0 0; }
 .card-say.wrong .bubble { color: var(--warning); }
+/* (the box under the cards says what is wrong) */
+.card-say.quiet { display: none; }
+.pb-w.under.on { margin-top: 14px; }
 
 /* Add Files' three panes, each folded by its title: what it holds, in a
    line, beside the title while folded (app.js, renderFolds) */
@@ -2196,9 +2173,8 @@ section[data-step=compress] #quality-card { margin: 0 0 10px; }
 .tile-scene img.zy { height: 84px; width: auto; image-rendering: pixelated; }
 .scene { position: relative; overflow: hidden; }
 .scene img { position: absolute; image-rendering: pixelated; max-width: none; pointer-events: none; }
-[data-group=action] .tile, [data-group=setup] .tile { min-height: 300px; justify-content: flex-start; padding: 16px 18px 18px; }
-[data-group=action] .tile:has(.tile-scene) .mark-glyph, [data-group=action] .tile .tile-zy { display: none; }
-[data-group=action] .tile > span:not(.keeps):not(.tile-scene), [data-group=setup] .tile > span:not(.tag):not(.tile-scene) { line-height: 1.45; }
+[data-group=setup] .tile { min-height: 300px; justify-content: flex-start; padding: 16px 18px 18px; }
+[data-group=setup] .tile > span:not(.tag):not(.tile-scene) { line-height: 1.45; }
 [data-group=setup].tiles { gap: 16px; }
 [data-group=source].list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; background: none; border: 0; padding: 0; box-shadow: none; }
 [data-group=source] .row { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 300px; padding: 16px 18px 18px;

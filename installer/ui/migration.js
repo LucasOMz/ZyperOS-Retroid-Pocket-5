@@ -4,7 +4,6 @@
 // 2026-12-20 and 21). It starts from Choose your handheld's switch (the new
 // card after the old one, New Install or Add games and files) or from What to
 // do's tile (a card that has ZyperOS already). Pages:
-//   imp-new     the job, from the handheld switch: New Install or Add games
 //   imp-src     the old card: one tile for each system that runs on a
 //               handheld ZyperOS supports, its card in its slot when it's in;
 //               Choose a folder…; Card Backup, for one reader
@@ -21,8 +20,6 @@
 (() => {
 	const M = {
 		picked: false,       // a migration under way
-		later: false,        // from What to do (the card keeps its ZyperOS), not the question after the handheld
-		asked: null,         // the handheld that question was answered for
 		dest: null,          // the card chosen to copy to, by what's on it: { key, os }
 		auto: false,         // the old card was found, not picked
 		fresh: false,        // a card with ZyperOS on it: erased and installed again, not kept
@@ -45,7 +42,7 @@
 		chose: false,        // the list was opened: some may be left out
 		pick: false,         // the page open from Migration Settings: "games" (the list) or "compress"
 	};
-	const IMP = ["imp-src", "imp-backup", "imp-new", "imp-sum", "imp-swap", "imp-review"];
+	const IMP = ["imp-src", "imp-backup", "imp-sum", "imp-swap", "imp-review"];
 
 	// ---- the systems the tiles show: those that run on a handheld ZyperOS supports (the user, 2026-12-20),
 	// each with those handhelds (being checked against each project's list, research 3 and 4)
@@ -473,8 +470,7 @@
 		want.forEach((n, i) => { if (box.childNodes[i] !== n) box.insertBefore(n, box.childNodes[i] || null); });
 	}
 
-	// ---- the Migration Assistant, started or left: asked in a window once the handheld is chosen, and its line in the
-	// Setup steps (setup.js)
+	// ---- the Migration Assistant, started or left: one of the first page's answers (app.js, chooseWant)
 	// (said in the marquee during a migration, marquee.js)
 	const migNote = h("p", { class: "imp-mig-note", id: "imp-mig-note" }, h("span", { class: "imp-mig-i", "aria-hidden": "true" }, icon("card")), h("span", { text: "Uses a second SD card reader, backs up the card you're migrating from to this computer first, or copies from an existing backup." }));
 	const migBox = h("div", { class: "imp-mig-box" }, migNote);
@@ -482,15 +478,13 @@
 	const devStep = document.querySelector('.step[data-step="device"]');
 	devStep.insertBefore(migBox, devStep.querySelector(".picks"));
 	const migrate = (on) => {
-		M.asked = state.device;
-		if (on === (M.picked && !M.later)) return;
+		if (on === M.picked) return;
 		M.picked = on;
-		M.later = false;
-		if (!on) { reset(); state.action = defaultAction(selected()); state.actionByHand = false; }
+		if (!on) reset();
 		render();
 	};
 	// (from the finished page: back to Add Files with the migration over; and its files again, onto a card ZyperOS is on by now)
-	window.zMigOff = () => { if (M.picked) { M.picked = M.later = false; reset(); } };
+	window.zMigOff = () => { if (M.picked) { M.picked = false; state.want = "games"; reset(); } };
 	window.zMigAdd = () => { if (M.picked) M.install = false; };
 	function other() {
 		if (!M.adv) return;
@@ -518,35 +512,13 @@
 	// Migration Settings: what's copied is chosen in Add Files' own lists from the start, filled in from the card, so a game
 	// that has to be converted or repacked is, whether or not a list is opened
 	function throughLists() {
-		if (!M.picked || M.later || M.adv || M.reading || state.step !== "imp-sum" || state.screen !== "main" || !M.plan || !M.from || !M.from.src) return;
+		if (!M.picked || M.adv || M.reading || state.step !== "imp-sum" || state.screen !== "main" || !M.plan || !M.from || !M.from.src) return;
 		M.adv = true;
 		state.basic = false;
 		mediaTurn("art", M.on.art !== false);
 		mediaTurn("fav", M.on.fav !== false);
 		queueMicrotask(() => { if (M.adv && M.plan) fillFromOld(); });
 	}
-
-	// ---- What to do: the tile, for a card that has ZyperOS already ------------
-	const tiles = document.querySelector("#add-pane .tiles");
-	const tile = h("button", { class: "tile", "data-value": "import", role: "radio", type: "button", "aria-checked": "false" },
-		h("span", { class: "tile-scene", "data-scene": "clone", "aria-hidden": "true" }), glyph("card"), h("b", { text: "Migration Assistant" }),
-		h("span", { text: "Copies your games, saves and settings from another system. Keeps ZyperOS, or installs it again." }),
-		h("span", { class: "keeps" }, h("span", { text: "Games" }), h("span", { text: "Saves" }), h("span", { text: "Music" })));
-	if (tiles) tiles.append(tile);
-	// (capture: the app's own tile handler never sees this tile)
-	document.addEventListener("click", (e) => {
-		const t = e.target.closest && e.target.closest('[data-group="action"] [data-value]');
-		if (!t) return;
-		if (t === tile) {
-			e.stopPropagation();
-			M.picked = true;
-			M.later = true;
-			M.dest = null; M.fresh = false;
-			state.action = null;
-			sfx("tap");
-			render();
-		} else if (M.later) { M.picked = false; M.later = false; reset(); }
-	}, true);
 
 	// ---- the app's flow, during a migration ------------------------------------
 	const eh = extrasHere;
@@ -558,23 +530,21 @@
 		const f = fl(c);
 		if (!M.picked) return f;
 		const end = [...(state.step === "imp-backup" ? ["imp-backup"] : []), "imp-sum", ...(M.pick ? [M.pick] : []), "imp-review"];
-		const job = [...(M.later && M.dest && M.dest.os ? ["imp-new"] : []), ...(M.install ? [...(!newCard() && ap("board", c) ? ["board"] : []), ...(newCard() ? [] : ["source"])] : [])];
-		if (M.later) return ["device", "card", "action", ...job, ...end];
-		if (bgOn()) return ["device", "card", "imp-sum", ...(M.pick ? [M.pick] : []), "imp-swap", ...(isPlan() ? [] : job), "imp-review"];
-		return ["device", "card", ...job, ...end];
+		const job = [...(M.install ? [...(!newCard() && ap("board", c) ? ["board"] : []), ...(newCard() ? [] : ["source"])] : [])];
+		if (bgOn()) return ["action", "device", "card", "imp-sum", ...(M.pick ? [M.pick] : []), "imp-swap", ...(isPlan() ? [] : job), "imp-review"];
+		return ["action", "device", "card", ...job, ...end];
 	};
 	const over = () => { const f = free(); return f != null && need() > f; };
 	// whether all of it goes on the card once it's erased: by the room worked out from the image, never the first guess
-	const eraseFits = () => { const c = selected(); if (!c || !c.os || M.install || c.id === "planned" || !newCard() && !flow(c).includes("imp-new")) return false; const g = gamesRoom(c); return g.exact && need() <= g.bytes; };
+	const eraseFits = () => { const c = selected(); if (!c || !c.os || M.install || c.id === "planned" || !newCard()) return false; const g = gamesRoom(c); return g.exact && need() <= g.bytes; };
 	const pb = problem;
 	problem = (s, c) => M.picked && s === "imp-sum" && M.plan && over() ? { text: "Not enough space on the card.", warn: true } : pb(s, c);
 	const wn = writeName;
 	writeName = () => M.picked ? (M.install ? "Install" : "Copy") : wn();
-	Object.assign(TRACK, { "imp-src": "Migration Assistant", "imp-backup": "Card Backup", "imp-new": "Keep or Erase", "imp-sum": "Migration Settings", "imp-swap": "Swap Cards", "imp-review": "Review" });
+	Object.assign(TRACK, { "imp-src": "Migration Assistant", "imp-backup": "Card Backup", "imp-sum": "Migration Settings", "imp-swap": "Swap Cards", "imp-review": "Review" });
 	const nextAfter = (step) => { const f = flow(selected()); return TRACK[f[f.indexOf(step) + 1]]; };
 	HEADS["imp-src"] = () => ["Migration Assistant", "Select what you're migrating from, and click " + nextAfter("imp-src") + ". To copy straight from a card, insert it first."];
 	HEADS["imp-backup"] = () => ["Card Backup", null];
-	HEADS["imp-new"] = () => ["This Card Already Has ZyperOS", null];
 	HEADS["imp-swap"] = () => ["Swap Cards", null];
 	HEADS["imp-sum"] = () => ["Migration Settings", null];
 	// what the old system is, said whole: its card, or its backup on this computer
@@ -582,15 +552,15 @@
 		: M.from.os ? "the " + M.from.os + " card" : "the card you're migrating from";
 	window.zFrom = () => M.from && (M.from.os || M.from.folder) ? fromWhat() : "the card you're migrating from";
 	HEADS["imp-review"] = () => HEADS[flow(selected()).includes("imp-swap") ? "imp-swap" : "imp-sum"]();
-	const newCard = () => M.picked && !M.later;
+	const newCard = () => M.picked;
 	// the card copied to: the one chosen, and no other in its place once past its page (one reader's swap gives it back,
 	// perhaps under another name). Left as it was while the old card is found, and once the work has begun
 	const cardKey = (c) => JSON.stringify([c.name, c.size_bytes, c.volume_id || ""]);
 	const isOld = (c) => !!(M.from && M.from.card) && c.id === M.from.card.id && cardKey(c) === cardKey(M.from.card);
 	function follow1() {
-		if (!M.picked || state.screen !== "main" || state.install || state.step === "device" || state.step === "imp-src" || state.step === "imp-backup") return;
+		if (!M.picked || state.screen !== "main" || state.install || ["action", "device"].includes(state.step) || state.step === "imp-src" || state.step === "imp-backup") return;
 		const c = selected();
-		if (wfPage() || state.step === "action" || !M.dest) {
+		if (wfPage() || !M.dest) {
 			if (!c) { if (wfPage()) { M.dest = null; M.fresh = false; } return; }
 			if (!M.dest || M.dest.key !== cardKey(c)) { M.dest = { key: cardKey(c), os: !!c.os }; M.fresh = false; }
 			return;
@@ -603,7 +573,7 @@
 	// the only old card found is copied from; before Migration Settings, let go when it's taken out or another comes in
 	function follow2() {
 		if (!M.picked || state.screen !== "main" || state.install || state.step === "imp-backup" || M.one || M.from && M.from.folder) return;
-		const l = known(), s = l.length === 1 && !looking.size ? l[0] : null, on = !["device", "card", "action", "imp-new", "board", "source"].includes(state.step);
+		const l = known(), s = l.length === 1 && !looking.size ? l[0] : null, on = !["device", "card", "action", "board", "source"].includes(state.step);
 		const drop = () => { M.from = null; M.plan = null; M.error = null; M.auto = false; };
 		if (M.from && !M.from.backedUp && M.dest && cardKey(M.from.card) === M.dest.key) drop();
 		if (M.from && M.auto && !on && M.from !== s) drop();
@@ -612,6 +582,8 @@
 		M.from = s; M.auto = true; M.plan = null; M.error = null;
 		queueMicrotask(() => { if (M.from === s && !M.reading) readSource(s); });
 	}
+	// both cards have to stay in: read from the one migrated from, not from a backup of it
+	const twoIn = () => M.picked && !!M.from && !!M.from.card && !M.from.folder && !M.from.backedUp;
 	const fromGone = () => M.picked && !!M.from && !!M.from.card && !M.from.backedUp && !state.cards.some(isOld);
 	const gone = () => M.picked && !!M.dest && !selected();
 	const hc = HEADS.card;
@@ -702,7 +674,7 @@
 	const pcPic = (os) => { const e = h("span", { class: "wf-pc pc-os", "aria-hidden": "true" }, icon("computer"), h("b", { text: os || "" })); if (os && os !== "ZyperOS") e.style.setProperty("--hue", hueOf(os)); else e.classList.add("zy"); return e; };
 	const fromPic = (sub) => M.from && (M.from.folder || M.from.backedUp) ? pcPic(M.from.os) : sdPic(M.from ? srcName(M.from) : "", "", sub);
 	// the strip over a page's choices; its Settings page and its Review have the same two, larger
-	const TWO = ["games", "compress", "imp-new", "imp-swap", "board", "source"], twos = {};
+	const TWO = ["games", "compress", "imp-swap", "board", "source"], twos = {};
 	// what each is: a backup's own size, not its card's; a card not in yet only its size
 	// where a folder is: a drive's or a share's own name, or "" for this computer
 	const placeOf = (p) => { const m = String(p || "").match(/^\/Volumes\/([^/]+)|^\/(?:run\/)?media\/[^/]+\/([^/]+)|^\/mnt\/([^/]+)|^\\\\([^\\]+\\[^\\]+)/), d = /^[A-Za-z]:/.exec(p || ""); return m ? m[1] || m[2] || m[3] || m[4] : d && pcAt && /^[A-Za-z]:/.test(pcAt) && d[0].toUpperCase() !== pcAt.slice(0, 2).toUpperCase() ? d[0] : ""; };
@@ -880,7 +852,7 @@
 	const stackOrder = (l) => { const had = new Set(), first = [], more = []; for (const x of l.filter((y) => y.kind !== "folder").concat(l.filter((y) => y.kind === "folder"))) { const k = x.kind === "folder" ? x.what[0] : x.path; (had.has(k) ? more : first).push(x); had.add(k); } return [...first, ...more]; };
 	const stack = (l) => h("span", { class: "plc", "aria-hidden": "true" }, ...l.slice(0, 3).map((x) => { const e = placePic(x); e.dataset.at = x.path; return e; }), l.length > 3 ? h("b", { class: "plc-n", text: "+" + (l.length - 3) }) : null);
 	// from the card being confirmed to the end of the copy (the user, 2026-12-22: "are there other places where this could go?")
-	const PL_STEPS = ["action", "setup", "board", "source", "games", "compress", "review", "summary"];
+	const PL_STEPS = ["setup", "board", "source", "games", "compress", "review", "summary"];
 	const placesOn = () => !M.picked && !!selected() && state.action !== "drive" && (state.screen === "main" ? PL_STEPS.includes(state.step) : state.screen === "working" && !!pls.e);
 	// (files are copied from somewhere, or may be: not an update, nor New Install with games later)
 	const plFiles = (l) => l.length > 0 || state.screen === "main" && (state.action === "games" || !state.action || state.action === "fresh" && state.setup !== "later" || ["games", "compress"].includes(state.step));
@@ -1038,12 +1010,12 @@
 		const b = (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('[data-end][role="button"]') && e.target; if (b) { e.preventDefault(); e.stopPropagation(); endOpen(b); }
 	}, true);
 	addEventListener("resize", () => endClose());
-	window.zMig = { get M() { return M; }, migrate, spaceHow: () => spaceHow(), need: () => need(), free: () => free(), over: () => over(), eraseFits: () => eraseFits(), fit: () => fitNow(), least: () => !!slOf().slide && slReady() && slJust() == null, canComp: () => canComp(),
+	window.zMig = { twoIn, get M() { return M; }, migrate, spaceHow: () => spaceHow(), need: () => need(), free: () => free(), over: () => over(), eraseFits: () => eraseFits(), fit: () => fitNow(), least: () => !!slOf().slide && slReady() && slJust() == null, canComp: () => canComp(),
 		// (the card the files go to, chosen again)
 		toCard: () => { if (!wfSwap()) go("card"); wfUp = wfSwap() || M.readers === 2 ? "to" : "size"; render(); },
 		waiting: () => !!M.slide && !slReady(), list: (tab) => { if (state.step !== "games") openFiles(); duo.tab = tab; render(); }, swapBad: () => wfSwap() && !problem("imp-swap", selected()) && over(),
-		keep: () => { if (wfSwap()) { M.fresh = true; state.action = M.install ? "fresh" : "games"; return render(); } if (!newCard()) return go("imp-new"); go("card"); wfUp = "keep"; render(); }, sdPic, hueOf, newCard: () => newCard(), bg: () => bgOn(), shortOf: (t) => shortOf(t), printedSize, osOf: (c) => { const s = [...seen.values()].find((x) => x.card && x.card.id === c.id); return s && s.os !== "ZyperOS" && s.os || ""; } };
-	const wfFirst = () => !wfSwap() && document.body.classList.contains("su") ? 1 : 0;
+		keep: () => { if (wfSwap()) { M.fresh = true; state.action = M.install ? "fresh" : "games"; return render(); } go("card"); wfUp = "keep"; render(); }, sdPic, hueOf, newCard: () => newCard(), bg: () => bgOn(), shortOf: (t) => shortOf(t), printedSize, osOf: (c) => { const s = [...seen.values()].find((x) => x.card && x.card.id === c.id); return s && s.os !== "ZyperOS" && s.os || ""; } };
+	const wfFirst = () => !wfSwap() && document.body.classList.contains("su") ? 2 : 0;
 	function drawTwos() {
 		const c = selected(), to = c || (M.size && !M.dest ? planned() : null), at = state.step, none = !to && !M.dest;
 		// (from the moment the source is confirmed, on the card page too, to the end of the copy; Migration Settings has them larger)
@@ -1298,7 +1270,7 @@
 		const show = newCard();
 		if (wfl.hidden === show) { wfl.hidden = !show; if (show) { wfG("to").in.append(wfRest); wfG("ver").in.append(verL); wfG("board").in.append(boardBox); } else { verAt.after(verL); boardSec.append(boardBox); wfRest.hidden = false; S0().append(wfRest); } }
 		{ const to = wfSwap() ? S["imp-swap"] : S0(); /* (Review is over it: it stays) */ if (show && wfl.parentNode !== to && state.step !== "imp-review") { to.prepend(wfl); wfUp = null; wfSaid = ""; wfSeen = null; } }
-		if (!show || !wfPage() || state.screen !== "main") { if (state.step === "device") wfUp = null; wfSaid = ""; wfSeen = null; if (wfHold) { clearTimeout(wfHold.t); wfHold = null; } return; }
+		if (!show || !wfPage() || state.screen !== "main") { if (["action", "device"].includes(state.step)) wfUp = null; wfSaid = ""; wfSeen = null; if (wfHold) { clearTimeout(wfHold.t); wfHold = null; } return; }
 		wfRead(); wfPick(); outSee(); wfNew(); verDraw();
 		// (files copied from the ZyperOS card, with another system's card in the other reader: that one is erased)
 		{ const k = M.readers === 2 && !wfSwap() && wfDone("from") && M.from.card && M.from.os === "ZyperOS" ? wfHint() : null;
@@ -1506,16 +1478,6 @@
 			h("p", { class: "sum-skip", text: "Saved to " + (parent ? placeSaid(parent[0]) : "Documents / ZyperOS Backups") + ". The backup can be kept or deleted after " + SAVE + "." }));
 	}
 
-	function drawNew() {
-		const s = S["imp-new"];
-		const t = (v, scene, name, what) => h("button", { class: "tile" + (M.install === v ? " on" : ""), type: "button", role: "radio", "aria-checked": String(M.install === v), "data-imp-inst": String(v) },
-			h("span", { class: "tile-scene", "data-scene": scene, "aria-hidden": "true" }), h("b", { text: name }), h("span", { text: what }));
-		s.replaceChildren(h("div", { class: "tiles imp-new-tiles", role: "radiogroup", "aria-label": "Keep or erase" },
-			t(false, "bones", "Keep ZyperOS and add your files" + (noKeep() ? "" : " (Recommended)"), noKeep() ? noKeepSay() : KEEPS),
-			t(true, "super", "Erase the card and install ZyperOS", erases(selected()))));
-		s.querySelector('[data-imp-inst="false"]').disabled = !!noKeep();
-	}
-
 	// ---- Card Backup --------------------------------------------------------
 	// where the backup is saved: the folder and its free bytes; `saveAt`, one chosen, or null for this computer's own
 	let parent = null, saveAt = null, pcAt = null;
@@ -1552,7 +1514,7 @@
 			s.src = { kind: "folder", path: b.path };
 			s.split = null;
 			if (M.from === s && filledFrom === s.key) moveFiles(roots);
-			M.backup = M.later || state.step === "imp-backup" ? "swap" : "done";
+			M.backup = state.step === "imp-backup" ? "swap" : "done";
 			notice = true;
 			if (M.from === s) M.plan = await invoke("import_plan", { source: s.src, os: s.osKey, games: s.games });
 		} catch (e) {
@@ -2047,15 +2009,12 @@
 		$(M.install ? "imp-rev-no" : "imp-rev-go").focus({ preventScroll: true });
 	}
 	document.addEventListener("keydown", (e) => { if (e.key === "Escape" && rev) { e.preventDefault(); e.stopPropagation(); revShut(); } }, true);
-	const drawers = { "imp-src": drawSrc, "imp-backup": drawBackup, "imp-new": drawNew, "imp-sum": drawSum, "imp-swap": () => {}, "imp-review": () => {} };
+	const drawers = { "imp-src": drawSrc, "imp-backup": drawBackup, "imp-sum": drawSum, "imp-swap": () => {}, "imp-review": () => {} };
 	const drawNow = () => { if (drawers[state.step]) drawers[state.step](); };
 	const rn = renderNow;
 	renderNow = function () {
-		// from What to do's tile: the app's Add games and files, once past What to do (its tile isn't shown selected)
 		settle(); follow1(); follow2();
-		if (M.picked && M.later && state.step === "action") state.action = null;
-		else if (M.picked && M.later && !M.install) state.action = "games";
-		else if (M.picked && M.install !== null && state.step !== "device") {
+		if (M.picked && M.install !== null && !["action", "device"].includes(state.step)) {
 			state.action = M.install ? "fresh" : "games";
 			// New Install: the app's Add games now (the write, then the games and these files on the same screen)
 			if (M.install) state.setup = "now";
@@ -2070,17 +2029,11 @@
 		if (state.step === "imp-review") { S["imp-review"].hidden = true; S[revBack()].hidden = false; if (!S["imp-sum"].firstChild) drawSum(); $("note-last").textContent = ""; }
 		if (M.picked || ["games", "device", "action"].includes(state.step)) lookAtCards();
 		const on = IMP.includes(state.step) && state.screen === "main";
-		tile.classList.toggle("on", M.picked && M.later && state.step === "action");
-		tile.setAttribute("aria-checked", String(M.picked && M.later));
 		migBox.hidden = state.step !== "device" || state.screen !== "main";
-		migNote.classList.toggle("on", M.picked && !M.later);
+		migNote.classList.toggle("on", M.picked);
 		if (state.step === "device") { const l = known(), t = l.length === 1 ? "Found: " + srcName(l[0]) + " card" + (l[0].card.name && l[0].card.name !== srcName(l[0]) ? " · " + l[0].card.name : "") + " · " + srcSize(l[0]) : l.length ? l.length + " cards to migrate from found" : "Insert the card you're migrating from, or use a backup later.", el = migNote.lastElementChild; if (el.textContent !== t) el.textContent = t; }
 		// (on its pages the note below says what's chosen: the app's own line for that, a message of its own, stays empty)
-		if (IMP.includes(state.step) || state.step === "action" && M.picked && M.later) $("note-pick").textContent = "";
-		if (state.step === "action" && M.picked && M.later) {
-			$("next").disabled = false;
-			$("note").textContent = "Migration Assistant selected";
-		}
+		if (IMP.includes(state.step)) $("note-pick").textContent = "";
 		if (false && known().length && !state.cards.some((c) => choosable(c) && !cardLeftOut(c) && !known().some((s) => s.card.id === c.id))) $("note").textContent = (known().length === 1 ? "Only the " + srcName(known()[0]) + " card is in." : "Only cards to migrate from are in.") + " Insert the card you're migrating to.";
 		if (newCard() && wfPage() && state.screen === "main" && M.install && !$("note").textContent) { $("note").textContent = eraseSay(); $("note").classList.add("warn"); }
 		// Card Backup's swap: the old card out, a card to copy to in
@@ -2111,7 +2064,7 @@
 			$("note").textContent = $("next").disabled && !state.games.error ? "Migration Settings open when indexing is done" : "";
 		}
 		if (!on) return;
-		const key = JSON.stringify([state.step, M.picked, M.later, M.install, M.one, M.backup, M.pct, M.adv, M.on, M.sys, M.open, !!M.slide, M.pick, M.chose, !!state.games.scan, M.adv ? picked().length + avPicks().length : 0, M.reading, M.error,
+		const key = JSON.stringify([state.step, M.picked, M.install, M.one, M.backup, M.pct, M.adv, M.on, M.sys, M.open, !!M.slide, M.pick, M.chose, !!state.games.scan, M.adv ? picked().length + avPicks().length : 0, M.reading, M.error,
 			M.from && M.from.key, M.from && M.from.src, M.from && M.from.split, M.linuxBusy, M.plan && M.plan.items.length, state.cardId, state.release, sources().map((s) => s.key + s.os), looking.size, fromGone(), M.auto,
 			state.step === "imp-review" ? picked().map((x) => x.id + x.make) : 0, free(),
 			// (every amount it says: the box art is read after the games, with nothing else changed. The size slider writes its own)
@@ -2135,9 +2088,6 @@
 			if (M.backup !== "done") footLabel(nx, "Back Up", 1);
 			nx.disabled = M.backup === "running" || M.backup === "swap" || (M.backup === "ask" && !backupOld());
 			$("note").textContent = { ask: backupOld() ? "" : backupOlds().length > 1 ? "Remove all but one card to migrate from." : "Waiting for the card you're migrating from…", running: "", swap: M.dest && M.dest.os ? "Waiting for the ZyperOS card…" : "Waiting for the card you're migrating to…", done: "" }[M.backup];
-		} else if (state.step === "imp-new") {
-			nx.disabled = M.install === null;
-			$("note").textContent = M.install === null ? "" : (M.install ? "Erase and install" : "Keep ZyperOS") + " selected";
 		} else if (state.step === "imp-sum") {
 			nx.disabled = !M.plan || gone() || fromGone() || (free() != null && need() > free()) || slBusy() || M.slide && !slReady() || bgOn() && M.backup === "running";
 			// (that it doesn't fit is said beside the cards)
@@ -2156,7 +2106,7 @@
 			$("note").textContent = "";
 		}
 		{ const c = selected(); if (c && M.dest && cardKey(c) === M.dest.key) { const o = [...seen.values()].find((s) => s.card.id === c.id && s.os), w = o ? o.os : c.os; M.dest.said = "Insert the " + (w ? w + " " : "") + "card you chose" + cardIs(c) + "."; } }
-		if (gone() && ["imp-new", "imp-sum", "imp-review"].includes(state.step)) { nx.disabled = true; $("note").textContent = M.dest.said || "Insert the card you chose."; }
+		if (gone() && ["imp-sum", "imp-review"].includes(state.step)) { nx.disabled = true; $("note").textContent = M.dest.said || "Insert the card you chose."; }
 		if (!gone() && fromGone() && ["imp-sum", "imp-review"].includes(state.step)) $("note").textContent = "Insert the " + srcName(M.from) + " card again" + cardIs(M.from.card) + ".";
 		drawMode();
 	};
@@ -2569,7 +2519,6 @@
 			if (duo.tab === "av") for (const x of AV_ON) if (x === k) state.av.shut.delete(x); else state.av.shut.add(x);
 			return openFiles();
 		}
-		if (t.closest("#next") && state.step === "action" && M.picked && M.later) { e.stopPropagation(); sfx("next"); return go("imp-new"); }
 		if (t.closest("#next") && IMP.includes(state.step)) {
 			e.stopPropagation();
 			if (state.step === "imp-backup" && M.backup !== "done") {

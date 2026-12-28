@@ -486,21 +486,29 @@ body.su-on #main > .head { display: none; }
 #su .step:not(.chosen) .picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; max-width: 640px; margin: 0 auto; }
 #su .wf-in > .step[data-step="device"] { margin-left: 0; }
 #su .step:not(.chosen) .pick { padding: 4px 4px 2px; } #su .step:not(.chosen) .pick .pic { height: clamp(58px, calc((100vh - 440px) / 3), 170px); } #su .step:not(.chosen) .pick-name { margin-top: 6px; } #su .step:not(.chosen) .pick .test { margin-top: 2px; }
-/* what's moving to another system: a line of its own between the handheld and the card */
-.su-mig > .wf-w::before { background: var(--track); }
 /* (a migration's own steps go on right below) */
-#su.su-own + #su-after { margin-top: 0; } #su.su-own { padding-bottom: 0; } #su.su-own .wf-step.su-mig .wf-w::before, #su.su-own .wf-step.su-mig .wf-w::after, #su.su-own .wf-step[data-su="device"] .wf-w::before, #su.su-own .wf-step[data-su="device"] .wf-w::after { opacity: 1; }
-.su-mig > .wf-w::before, .su-mig > .wf-w::after { top: 0 !important; height: auto !important; bottom: 0 !important; } .wf-step.done + .su-mig > .wf-w::after { transform: none; }
+#su.su-own + #su-after { margin-top: 0; } #su.su-own { padding-bottom: 0; } #su.su-own .wf-step[data-su="device"] .wf-w::before, #su.su-own .wf-step[data-su="device"] .wf-w::after { opacity: 1; }
 /* (the handhelds, once one is chosen, are the page's whole width: the steps' line does not go through the first of them) */
 #su .wf-step[data-su="device"].on:has(.step.chosen) .wf-w::before, #su .wf-step[data-su="device"].on:has(.step.chosen) .wf-w::after { opacity: 0; }
 /* the tiles, no taller than they need to be, side by side */
 #su .step .tiles { gap: 10px; } #su .tile { min-height: 0; }
-/* What to do and the games: Zyper beside the words, two to a row, so every choice is in the window */
-#su .step[data-step="action"] .action-panes, #su [data-group="setup"].tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; align-content: start; height: auto; min-height: 0; flex: none; gap: 12px; width: auto; max-width: none; justify-content: stretch; }
-#su [data-group="action"] .tile:not([hidden]), #su [data-group="setup"] .tile { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: none; align-content: center; column-gap: 16px; row-gap: 4px; align-items: center; justify-items: start; aspect-ratio: auto; min-height: 128px; width: auto; max-width: none; padding: 10px 16px 10px 10px; text-align: left; }
-#su [data-group="action"] .tile > *, #su [data-group="setup"] .tile > * { grid-column: 2; }
-#su [data-group="action"] .tile > b, #su [data-group="setup"] .tile > b { grid-row: 2; } #su [data-group="action"] .tile > span:not(.tile-scene):not(.keeps):not(.mark-glyph), #su [data-group="setup"] .tile > span:not(.tile-scene):not(.tag):not(.mark-glyph) { grid-row: 3; }
-#su [data-group="action"] .tile > .tile-scene, #su [data-group="setup"] .tile > .tile-scene { grid-column: 1; grid-row: 1 / -1; width: 208px; height: 150px; zoom: .72; margin: 0; overflow: hidden; justify-self: start; }
+/* The games: Zyper beside the words, two to a row, so every choice is in the window */
+#su [data-group="setup"].tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; align-content: start; height: auto; min-height: 0; flex: none; gap: 12px; width: auto; max-width: none; justify-content: stretch; }
+#su [data-group="setup"] .tile { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: none; align-content: center; column-gap: 16px; row-gap: 4px; align-items: center; justify-items: start; aspect-ratio: auto; min-height: 128px; width: auto; max-width: none; padding: 10px 16px 10px 10px; text-align: left; }
+#su [data-group="setup"] .tile > * { grid-column: 2; grid-row: auto; }
+#su [data-group="setup"] .tile > .tile-scene { grid-column: 1; grid-row: 1 / span 4; width: 208px; height: 150px; zoom: .72; margin: 0; overflow: hidden; justify-self: start; }
+#su [data-group="setup"] .tile > .tag { position: static; margin: 0; }
+/* The first question, alone on the page: Zyper over the words, four in two rows, smaller in a short window */
+#su .wf-in > .step[data-step="action"] { margin-left: 0; }
+#su [data-group="action"].tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+#su [data-group="action"] .tile { min-height: 0; padding: 14px 16px 16px; align-items: center; justify-content: flex-start; text-align: center; }
+#su [data-group="action"] .tile > span:not(.tile-scene) { line-height: 1.4; }
+#su [data-group="action"] .tile-scene { height: 118px; margin: 0 0 8px; overflow: hidden; }
+@media (max-height: 740px) { #su [data-group="action"] .tile-scene { height: 62px; margin: 0; } #su [data-group="action"] .tile-scene > * { zoom: .55; } #su [data-group="action"] .tile { padding: 8px 14px 10px; } #su [data-group="action"].tiles { gap: 10px; } }
+/* Fix a dark screen: its line under its own words */
+.su-dark { margin: 10px 0 14px; } .su-dark p { margin: -4px 0 0 30px; font-size: var(--meta); color: var(--text-soft); }
+/* (nothing is joined to a question that stands alone) */
+#su .wf-step[data-su="action"].on .wf-w::before, #su .wf-step[data-su="action"].on .wf-w::after { opacity: 0; }
 #su .wf-in > .step { height: auto; min-height: 0; }
 #su :is([data-group="action"], [data-group="setup"]) .tile > * { grid-row: auto !important; } #su :is([data-group="action"], [data-group="setup"]) .tile > .tile-scene { grid-row: 1 / span 4 !important; }
 #su [data-group="setup"] .tile > .tag { position: static; margin: 0; } #su [data-group="action"] .tile > .tile-zy { display: none; }
@@ -514,8 +522,8 @@ body.su .track .skip .st-name { opacity: .5; } body.su .track .skip .st-num { bo
 /* (Review with no files is a window over Setup: its old page isn't behind it) */
 body.su-on #main > .step { display: none !important; }
 @media (max-width: 700px) {
-	#su [data-group="action"] .tile:not([hidden]), #su [data-group="setup"] .tile { grid-template-columns: 84px minmax(0, 1fr); column-gap: 10px; min-height: 0; padding: 8px 10px 8px 6px; }
-	#su [data-group="action"] .tile > .tile-scene, #su [data-group="setup"] .tile > .tile-scene { zoom: .4; }
+	#su [data-group="setup"] .tile { grid-template-columns: 84px minmax(0, 1fr); column-gap: 10px; min-height: 0; padding: 8px 10px 8px 6px; }
+	#su [data-group="setup"] .tile > .tile-scene { zoom: .4; }
 }
 /* the strip under the large one: all nine in the page's width, their whole names */
 #su .chosen .picks { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; align-items: start; }
@@ -555,8 +563,6 @@ body.su #cards .su-card.wide { grid-column: span 2; flex-direction: row; align-i
 .su-line > button { min-height: 0; padding: 6px 0; background: none; border: 1px solid transparent; font: inherit; font-size: var(--meta); color: var(--accent-ink); transition: padding .42s var(--spring, ease-out), background .2s, border-color .2s; }
 .su-line.on > button { padding: 6px 12px; border-color: var(--edge); border-radius: var(--radius-row); background: var(--raised); color: var(--text); }
 .su-motor { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 420ms var(--spring, ease), opacity 260ms ease, visibility 0s 420ms; } .su-motor.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 420ms var(--spring, ease), opacity 260ms ease; } .su-motor > div { min-height: 0; overflow: clip; }
-/* the question's pictures: one card, or one card's files going to the other */
-.su-mig-p { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 128px; margin-bottom: 4px; } .su-mig-p > .sdp { flex: none; zoom: .84; }
 /* files on their way from one place to the other: dots, one after another */
 .go-dots { position: relative; flex: none; align-self: center; width: 32px; height: 24px; } .go-dots i { position: absolute; left: 0; top: 9px; width: 7px; height: 7px; background: var(--accent-ink); animation: go-dots 1.6s linear var(--t, 0ms) infinite; } .go-dots i:nth-child(2) { animation-delay: calc(var(--t, 0ms) - .4s); } .go-dots i:nth-child(3) { animation-delay: calc(var(--t, 0ms) - .8s); } .go-dots i:nth-child(4) { animation-delay: calc(var(--t, 0ms) - 1.2s); }
 .go-dots.still i { animation: none; } .go-dots.still i:nth-child(2) { left: 12px; } .go-dots.still i:nth-child(n+3) { left: 24px; }
