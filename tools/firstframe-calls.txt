@@ -35,6 +35,7 @@ bgm_set_on
 bgm_set_track
 bgm_set_volume
 bgm_volume_parse
+boot_theme_begin one flag: this process is the launcher
 btjob_main Bluetooth's slow work, a process of its own
 canvas_init
 capjoin_behind
