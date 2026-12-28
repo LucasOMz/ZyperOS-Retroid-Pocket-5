@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""A new card's home starts on Add your games after the tutorial.
+"""A new card's home starts on the SNES, once, after the tutorial.
 
     make check-starter-home
 
 DESIGN.md 11.97. The real host launcher in desk mode's dummy window, on a
-card of three consoles, played with keys; where the home's cursor is comes
-from desk's `state`:
+card of four consoles, the SNES the last by name, played with keys; where
+the home's cursor is comes from desk's `state`:
 
 - free games alone, the tutorial not seen: START skips it, and the home is on
-  Add your games, its last card; Right goes round to the first console;
+  the SNES, where Fetch is; Add your games is the last card, and Right from it
+  goes round to the first console;
 - on its page, MENU and SELECT open the home's menu and MP4, and B on them
   comes back to the page: MP4's Videos, drawn over the page, on a card with a
   film alone, and MP4's Library on one with a song;
-- the next start is on a console, as the tutorial is done;
-- with a game of the player's own there is no such card, and the home starts
-  on the first console.
+- the tutorial cut off by POWER, or with no word of where it was: the SNES
+  again, as the home was not seen yet;
+- the next start is where the player left, and with no place kept it is not
+  the SNES again;
+- a place kept wins over it (a card used in another handheld), and so does a
+  startup_system somebody set; one kept on a home with no shelf is no place;
+- the SNES turned off by ZyperOS Installer, or with no games: the first
+  system.
 """
 import importlib.util
 import os
@@ -39,10 +45,16 @@ def check(ok, what):
         fails.append(what)
 
 
-def card(base, own):
-    env = H.card(base, 3)
-    for f in (base / 'Roms').rglob('Example.*'):
-        f.unlink()
+TAGS = ('NES', 'MD', 'SFC', 'GBA')   # by name, as the home has them: GBA, MD, NES, SFC
+
+
+def card(base, own=False, tags=TAGS, last=None, startup=None, hidden=None):
+    env = H.card(base, 0)
+    config = [l for l in (ROOT / 'config/systems.cfg').read_text().splitlines() if l.startswith('sys|')]
+    lines = [l for l in config if l.split('|')[4] in tags]
+    for line in lines:
+        (base / 'Roms' / line.split('|')[2]).mkdir(parents=True)
+    (base / 'ZyperOS/systems.cfg').write_text('\n'.join(lines) + '\n')
     rows = [line.split('|') for line in (base / 'ZyperOS/systems.cfg').read_text().splitlines()]
     lines = []
     for f in rows:
@@ -53,14 +65,19 @@ def card(base, own):
     if own:
         f = rows[1]
         (base / 'Roms' / f[2] / ('Mine.' + f[7].split(',')[0])).write_bytes(b'\0' * 8192)
-    subprocess.run([str(BIN), '--set', 'tour.done=0'], env=env, check=True, stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL)
+    for kv in ['tour.done=0'] + ([f'startup_system={startup}'] if startup else []):
+        subprocess.run([str(BIN), '--set', kv], env=env, check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+    if last is not None:
+        (base / 'ZyperOS/.last').write_text(last)
+    if hidden:
+        (base / 'userdata/home-setup.txt').write_text(f'hidden={hidden}\n')
     (base / 'flags').mkdir()
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_FLAG_DIR=str(base / 'flags'), ZYPEROS_CTL_DIR=str(base / 'ctl'),
                ZYPEROS_MP4_SOCKET=str(base / 'mp4.sock'))
     env.pop('ZYPEROS_HEADLESS', None)
-    return env, rows
+    return env
 
 
 def media(base, name):
@@ -90,8 +107,10 @@ def page(sock, key, what, shown):
           f'B comes back to the page ({st.get("screen")}, {st.get("focus")})')
 
 
-def start(base, env, tour, song=False):
-    """The home's focus as the launcher comes to it, and after Right"""
+def start(base, env, tour, walk=False, song=False, cut=None):
+    """The home's focus as the launcher comes to it, and after Right from Add
+    your games. `cut`: the launcher ends in the tutorial instead, by POWER or
+    killed as a power cut is"""
     sock = Path(tempfile.gettempdir()) / f'zyperos-sthome-{os.getpid()}.sock'
     log = base / 'log'
     with open(log, 'w') as f:
@@ -103,32 +122,43 @@ def start(base, env, tour, song=False):
         check(('tour: the ' in log.read_text()) == tour, 'the tutorial comes first' if tour else 'no tutorial')
         if tour:
             settle(sock)
+            if cut:
+                if cut == 'power':
+                    tap(sock, 'power')
+                    p.wait(timeout=30)
+                return None, None
             tap(sock, 'start')
         state = until(lambda: ask(sock, 'state'), lambda s: s.get('screen') == 'systems', 20)
         settle(sock)
         first = state.get('focus')
-        if first == 'ADD':
-            tap(sock, 'a')
+        if not walk:
+            return first, None
+        for _ in range(12):
+            if ask(sock, 'state').get('focus') == 'ADD':
+                break
+            tap(sock, 'left')
             settle(sock)
+        tap(sock, 'a')
+        settle(sock)
+        if song:
+            page(sock, 'select a', "MP4's Library", lambda s: s.startswith('MP4 / Library'))
+        else:
             page(sock, 'menu', 'the menu', lambda s: s not in ('add', 'mp4', 'systems'))
             page(sock, 'select', 'Quick Settings', lambda s: s == 'Quick Settings')
             page(sock, 'select a', "MP4's Videos", lambda s: s == 'MP4 / Videos')
-            tap(sock, 'b')
-            settle(sock)
+        tap(sock, 'b')
+        settle(sock)
         tap(sock, 'right')
         settle(sock)
-        right = ask(sock, 'state').get('focus')
-        if song:
-            for k in ('left', 'left', 'a'):   # back over the first console, round to the last card
-                tap(sock, k)
-                settle(sock)
-            page(sock, 'select a', "MP4's Library", lambda s: s.startswith('MP4 / Library'))
-        return first, right
+        return first, ask(sock, 'state').get('focus')
     finally:
-        try:
-            ask(sock, 'quit')
-            p.wait(timeout=10)
-        except Exception:
+        if not cut:
+            try:
+                ask(sock, 'quit')
+                p.wait(timeout=10)
+            except Exception:
+                pass
+        if p.poll() is None:
             p.kill()
             p.wait()
         sock.unlink(missing_ok=True)
@@ -139,20 +169,40 @@ def main():
         print(f'check-starter-home: no {BIN} (make native)')
         return 1
     with tempfile.TemporaryDirectory(prefix='zyperos-sthome-') as d:
+        d = Path(d)
         print('free games alone, after the tutorial:')
-        env, rows = card(Path(d) / 'new', False)
-        media(Path(d) / 'new', 'Videos/A Film.mp4')
-        first, right = start(Path(d) / 'new', env, True)
-        check(first == 'ADD', f'the home is on Add your games ({first})')
-        check(right == rows[0][4], f'Right goes round to the first console ({right})')
-        print('the next start:')
-        media(Path(d) / 'new', 'Music/Somebody/An Album/01 A Song.mp3')
-        first, _ = start(Path(d) / 'new', env, False, song=True)
-        check(first == rows[0][4], f'on the first console ({first})')
-        print('with a game of the player\'s own, after the tutorial:')
-        env, rows = card(Path(d) / 'own', True)
-        first, _ = start(Path(d) / 'own', env, True)
-        check(first == rows[0][4], f'on the first console ({first})')
+        new = d / 'new'
+        env = card(new)
+        media(new, 'Videos/A Film.mp4')
+        start(new, env, True, cut='kill')         # a power cut in it: no place kept
+        first, right = start(new, env, True, walk=True)
+        check(first == 'SFC', f'the home is on the SNES ({first})')
+        check(right == 'GBA', f'Right from Add your games goes round to the first console ({right})')
+        print('the next start, with no place kept:')
+        (new / 'ZyperOS/.last').unlink(missing_ok=True)
+        media(new, 'Music/Somebody/An Album/01 A Song.mp3')
+        first, _ = start(new, env, False, walk=True, song=True)
+        check(first == 'NES', f'on the seeded startup_system ({first})')
+        print('the next start, left on another shelf:')
+        (new / 'ZyperOS/.last').write_text('MD\n\n\n')
+        first, _ = start(new, env, False)
+        check(first == 'MD', f'where the player left ({first})')
+        for name, says, want, how in (
+                ('own', "with a game of the player's own", 'SFC', {'own': True}),
+                ('power', 'the tutorial cut off by POWER', 'SFC', {'cut': 'power'}),
+                ('used', 'a place kept, by another handheld', 'MD', {'last': 'MD\n\n\n'}),
+                ('noshelf', 'a place kept on a home with no shelf', 'SFC', {'last': '\n\n\n'}),
+                ('startup', 'startup_system set', 'MD', {'startup': 'Genesis'}),
+                ('hidden', 'the SNES turned off', 'GBA', {'hidden': 'SFC'}),
+                ('none', 'no SNES, and no NES first', 'A2600', {'tags': ('A2600', 'NES', 'GBA')})):
+            print(f'a new card, {says}:')
+            cut = how.pop('cut', None)
+            env = card(d / name, **how)
+            if cut:
+                start(d / name, env, True, cut=cut)
+                check((d / name / 'ZyperOS/.last').read_text().startswith('SFC\n'), 'POWER keeps the SNES as the place')
+            first, _ = start(d / name, env, True)
+            check(first == want, f'on {want} ({first})')
     print(f'check-starter-home: {len(fails)} FAILED' if fails else 'check-starter-home: ok')
     return 1 if fails else 0
 

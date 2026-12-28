@@ -140,7 +140,6 @@ icons_kept_begin after the first picture: the next start's icons
 idle_due_home the empty battery's stop, asked each pass
 immich_start  copies the names of the systems, and asks nothing of a card or a network
 immichd_load  a few settings: Album is on the home for a server's photos alone, too
-is_add a new card's home stands on Add your games: a comparison of the shelf's own tag
 is_apps back from a port, whether it was one of Apps: a tag compared
 jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main

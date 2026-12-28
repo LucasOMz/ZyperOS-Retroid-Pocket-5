@@ -8863,7 +8863,7 @@ static void soft_show(app *s, home_layout layout)
 }
 
 /* The home as it was last, while the library is still being read: only for
- * a plain start to the home */
+ * a plain start to the home, so never a new card's (restore_place's `first`) */
 static void soft_saved(home_layout layout)
 {
 	char p[CFG_STR * 2], last[64] = "", startup[CFG_STR];
@@ -9125,7 +9125,6 @@ int main(int argc, char *argv[])
 {
 	app a = { 0 };
 	char path[CFG_STR * 2];
-	char startup[CFG_STR];
 	bool hand_back = false;
 	const bool asks = argc > 1 && cli_asks(argv[1]);
 
@@ -11264,6 +11263,8 @@ int main(int argc, char *argv[])
 			if (g_saved_cursor < 0) soft_saved(a.home_layout);
 		}
 	}
+	/* The tutorial is still to come; never in a shot */
+	const bool tour_due = !shot_path && tour_wanted(db_dev());
 	/* The library, read meanwhile (scan_thread): what follows needs it */
 	if (scanner) SDL_WaitThread(scanner, NULL);
 	scanner = NULL;
@@ -11279,10 +11280,7 @@ int main(int argc, char *argv[])
 		 * are in their order. */
 		clock24_load();
 		batt_icon_load();
-		db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
-		for (int i = 0; startup[0] && i < a.sys.count; i++)
-			if (strcasecmp(a.sys.systems[i].name, startup) == 0) { a.sys_cursor = i; break; }
-		restore_place(&a);
+		restore_place(&a, tour_due);
 		home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 		a.tint = a.sys.systems[a.sys_cursor].accent;
 		/* A start back into its game: said here, since what follows
@@ -11296,7 +11294,7 @@ int main(int argc, char *argv[])
 			bar = false;
 		}
 		if (!bar && !game && a.screen == SCREEN_SYSTEMS && access(plat_flag(PORT_RETURN), F_OK) != 0 &&
-		    !tour_wanted(db_dev()) && !charge_boot() && access(plat_flag(MP4HAND_PATH), F_OK) != 0)
+		    !tour_due && !charge_boot() && access(plat_flag(MP4HAND_PATH), F_OK) != 0)
 			first_picture(&a);
 		t_mark("first picture");
 		/* What it did not need, in the order it has without one */
@@ -11339,17 +11337,8 @@ int main(int argc, char *argv[])
 	t_step("the update channel");
 	if (shot_path && shot_st.h24 >= 0) g_clock24 = shot_st.h24;
 	if (shot_path && shot_st.icon >= 0) g_batt_mode = shot_st.icon;
-	a.sys_cursor = 0;
-	db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
-	if (startup[0])
-		for (int i = 0; i < a.sys.count; i++)
-			if (strcasecmp(a.sys.systems[i].name, startup) == 0) {
-				a.sys_cursor = i;
-				break;
-			}
-	t_step("the startup system");
-	restore_place(&a);
-	t_step("the place on the shelf (.last)");
+	restore_place(&a, tour_due);
+	t_step("the place on the shelf (.last, the startup system)");
 	/* After restore_place, so it wins: `.last` says where the shelf was and
 	 * this says what was actually being played. Before the card priming
 	 * below, because that loads textures for whatever the cursor is on, and
@@ -11362,13 +11351,7 @@ int main(int argc, char *argv[])
 	 * for again among them */
 	if (!shot_path) card2_shelf_first(&a);
 	t_step("the second card's kept list");
-	/* A new card's home, after the tutorial, starts on Add your games
-	 * (DESIGN.md 11.97): with free games alone on it, how the player's own
-	 * get there comes first. This start only; the next is where they left. */
-	const bool tour_first = !a.resume_menu && tour_wanted(db_dev());   /* one read: asked again below */
-	if (tour_first && !shot_path)
-		for (int i = 0; i < a.sys.count; i++)
-			if (is_add(&a.sys.systems[i])) a.sys_cursor = i;
+	const bool tour_first = !a.resume_menu && tour_due;
 	/* Back from a port: on its game list, as a Diatom game comes back. Not
 	 * onto Apps where the start before this one found that the handheld
 	 * starts none: that is the home, with the cursor on Apps, as it has no

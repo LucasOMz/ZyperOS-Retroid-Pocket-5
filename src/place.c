@@ -3,6 +3,7 @@
 
 #include "atomic.h"
 #include "config.h"
+#include "db.h"
 #include "homesys.h"
 #include "platform.h"
 #include "playrec.h"
@@ -13,6 +14,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -358,19 +360,52 @@ static struct {
 
 static bool place_apply(app *a, const char *tag, const char *file, const char *dir);
 
-void restore_place(app *a)
+/* Where the shelf was left: false with no `.last`, or with one written on a
+ * home with no shelf, which names no place */
+static bool place_read(char tag[64], char file[LIB_PATH], char dir[LIB_PATH])
 {
-	char p[CFG_STR * 2], tag[64] = { 0 }, file[LIB_PATH] = { 0 }, dir[LIB_PATH] = { 0 };
+	char p[CFG_STR * 2];
 	FILE *f;
+
+	tag[0] = file[0] = dir[0] = 0;
 	snprintf(p, sizeof p, "%s/.last", P_ROOT);
-	f = fopen(p, "r");
-	if (!f) return;
-	if (fgets(tag, sizeof tag, f)) tag[strcspn(tag, "\r\n")] = 0;
-	if (fgets(file, sizeof file, f)) file[strcspn(file, "\r\n")] = 0;
-	if (fgets(dir, sizeof dir, f)) dir[strcspn(dir, "\r\n")] = 0;
+	if (!(f = fopen(p, "r"))) return false;
+	if (fgets(tag, 64, f)) tag[strcspn(tag, "\r\n")] = 0;
+	if (fgets(file, LIB_PATH, f)) file[strcspn(file, "\r\n")] = 0;
+	if (fgets(dir, LIB_PATH, f)) dir[strcspn(dir, "\r\n")] = 0;
 	fclose(f);
+	return tag[0] != 0;
+}
+
+/* The value every library is seeded with, which nobody chose */
+static bool startup_seeded(const char *startup)
+{
+	size_t n;
+	const db_default *d = db_defaults(DB_LIBRARY, &n);
+
+	for (size_t i = 0; i < n; i++)
+		if (!strcmp(d[i].key, "startup_system")) return !strcmp(d[i].value, startup);
+	return false;
+}
+
+/* A new card's first home is on the SNES, where Fetch is (DESIGN.md 11.97) */
+#define FIRST_TAG "SFC"
+
+void restore_place(app *a, bool first)
+{
+	char tag[64], file[LIB_PATH], dir[LIB_PATH], startup[CFG_STR];
+	const bool left = place_read(tag, file, dir), fresh = first && !left;
+
 	g_pending.on = false;
-	if (place_apply(a, tag, file, dir) || !tag[0]) return;
+	a->sys_cursor = 0;
+	if (fresh)
+		for (int i = 0; i < a->sys.count; i++)
+			if (!strcmp(a->sys.systems[i].tag, FIRST_TAG)) { a->sys_cursor = i; break; }
+	db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
+	if (startup[0] && !(fresh && startup_seeded(startup)))
+		for (int i = 0; i < a->sys.count; i++)
+			if (!strcasecmp(a->sys.systems[i].name, startup)) { a->sys_cursor = i; break; }
+	if (!left || place_apply(a, tag, file, dir)) return;
 	/* Its shelf is not on the home yet: kept for the second card's games */
 	g_pending.on = true;
 	snprintf(g_pending.tag, sizeof g_pending.tag, "%s", tag);
