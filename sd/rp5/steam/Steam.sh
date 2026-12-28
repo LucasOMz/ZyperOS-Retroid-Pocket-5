@@ -12,7 +12,7 @@
 #                      links and no owners, and Steam needs both
 #   Steam/size-gb.txt  how big data.img is to be, 32 without it. Made bigger,
 #                      the disk grows at the next start; it never shrinks
-#   Steam/steam.log    the last start's log
+#   Steam/steam.log    the last start's log, and steam-before.log the one before
 #
 # Nothing of Valve's is in either as they come: the handheld downloads the
 # client from Valve at the first start (steam-install, in the base).
@@ -24,6 +24,7 @@ trap '' PIPE
 
 mkdir -p "$ROOT" "$DIR"
 mount -t tmpfs -o mode=755 steam "$ROOT" || exit 1
+[ ! -f "$DIR/steam.log" ] || mv "$DIR/steam.log" "$DIR/steam-before.log"
 exec > "$DIR/steam.log" 2>&1
 date
 
@@ -101,12 +102,17 @@ if [ ! -f "$DIR/data.img" ]; then
 	sync
 	mv "$DIR/data.new" "$DIR/data.img" || fail "The games' disk could not be made."
 fi
+[ "$(mb "$DIR/data.img")" -ge "$want" ] || fill "$DIR/data.img" "$want" "More room for the games"
+# The disk grows to its file where it is smaller, one cut short before that too.
+# Only then: resize2fs wants a full check (-f) first of a disk that was in use,
+# and refuses without it even with nothing to do
+fsmb=$(chroot "$R" dumpe2fs -h /run/card/data.img 2> /dev/null |
+	awk -F: '/^Block count/ { n = $2 } /^Block size/ { b = $2 } END { print int(n * b / 1048576) }')
 grow=
-[ "$(mb "$DIR/data.img")" -ge "$want" ] || { fill "$DIR/data.img" "$want" "More room for the games"; grow=1; }
+[ "$fsmb" -ge "$(mb "$DIR/data.img")" ] || grow=1
 chroot "$R" e2fsck ${grow:+-f} -p /run/card/data.img
 [ $? -lt 4 ] || fail "Steam/data.img has errors that need a computer: e2fsck -f."
-# Fills the file; nothing to do where it does already
-chroot "$R" resize2fs /run/card/data.img || fail "The games' disk could not grow."
+[ -z "$grow" ] || chroot "$R" resize2fs /run/card/data.img || fail "The games' disk could not grow."
 mount -t ext4 -o loop,noatime "$DIR/data.img" "$R/home" ||
 	fail "The games' disk (Steam/data.img) does not open."
 umount "$R/run/card"
