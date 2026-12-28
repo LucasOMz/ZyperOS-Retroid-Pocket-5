@@ -161,8 +161,8 @@ static struct {
 /* Desk mode's network, for a check of both ends with no handheld
  * (tools/share-screens-check.py): with ZYPEROS_DESK_SHARE naming an address
  * ("127.0.0.1") this computer's loopback is the network the launcher is on:
- * its home listens there, and Send To asks that address too, as it asks a
- * handheld's own network's. This computer's own Wi-Fi is never touched. */
+ * its home listens there, and Send To asks that address alone (loopback_only
+ * in src/share.c). This computer's own Wi-Fi is never touched. */
 static const char *desk_net(void)
 {
 	const char *e = getenv("ZYPEROS_DESK_SHARE");
