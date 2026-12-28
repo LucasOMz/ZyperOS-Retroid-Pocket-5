@@ -387,6 +387,24 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
               f'{name}: a computer on the port at rest: the toast, as on every handheld')
         check(not request.exists() and not (s.root / 'gadget/UDC').read_text().strip(),
               f'{name}: only told of: the port not held, a host still, no link bound')
+        # Its list from the resting port: the port held, and Web Portal, which
+        # was chosen there, not asked for again once the computer has the link
+        m = s.mark()
+        by.computer = True
+        check(dw.cable_choose(w, 'Web Portal') and dw.until(lambda: s.said(r'xfer: opened in', m)) and
+              dw.until(request.exists) and dw.until(bound),
+              f'{name}: SELECT, USB Cable, Web Portal: File Transfer over the cable, the port held for it')
+        by.network = True
+        check(dw.until(lambda: w.at(HEADING, 'the way in')) and not asked(s, m),
+              f'{name}: the computer has the link: the way in, Web Portal not asked for again')
+        w.press('b')
+        check(dw.until(lambda: s.said(r'xfer: closed', m)) and dw.until(lambda: not request.exists()) and
+              dw.until(lambda: shelf(w)), f'{name}: B: closed, the port let go, the shelf')
+        time.sleep(1.5)
+        check(s.said(r'usb: the port let go', m) and not s.said(r'usb: told of a computer', m),
+              f'{name}: the same computer, still on the cable, is not told of again')
+        by.computer = by.network = False
+        by.at_rest = 'nothing'
         m = s.mark()
         check(opened(m), f'{name}: MENU > Connections > {HEADING}, A: File Transfer opens, MENU\'s row asks nothing')
         check(dw.until(lambda: s.said(r'usb: the port held for a computer: a device in \d+ ms', m)) and
