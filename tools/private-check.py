@@ -141,6 +141,7 @@ KNOWN = {
     "main.c:panel_show": "if (g_menu_secret) private_mark();",
     "main.c:snap_draw": "if (s->secret) private_mark();",
     "main.c:snap_record": "s->secret = g_menu_secret;",
+    "immichvid.c:where": "no: the request a video is fetched with, on its own thread; nothing of it is drawn",
     "main.c:menu_wifi": "no: it hands the name on, and its callers are looked at themselves",
     "main.c:menu_draw_styled": "g_menu_secret = st->secret;",
     "devtools_screen.c:dt_page_draw": "g_menu_secret = ops()->secret;",
@@ -374,6 +375,7 @@ KNOWN = {
 # one draws before its number goes up
 FETCHES = {
     "diatompid.c:is_by_name": 2,
+    "immichvid.c:where": 3,                    # the request itself, not drawn
     "share_screen.c:to_list": 3,               # only a name with Share Games' prefix
     "player2_screen.c:p2_view_now": 6,
     "sync_screen.c:devices_build": 2,
@@ -596,7 +598,7 @@ I Am Not Left Handed Either, But I Can Still Beat You | Not So Disaster | Stormi
 Clear the second stage without losing a life. | Reach the fortress above the clouds. | Unlocked · 5 points | 74/100
 Beat the Koma Faction's general in the arena on Hard, with no  | continues, no items and no help from a second player, and do it
 before the timer reaches thirty seconds.\\n\\nYour score must be  | higher than the arena's own for the stage, or it does not count.
-firmware.bin | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
+firmware.bin | Celeste | my-game.zip | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
 Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | Hagane: The Final Conflict
 Contra (USA).zip | receiving Contra (USA).zip | PICO-8 | pico-8_0.2.7_windows.zip | pico-8_0.2.7_raspi.zip | DTOV
 Mega Man 3 | Mega Man 2 | Tetris | Metal Gear | Castlevania | Tekken | Crash | Tony Hawk | Spyro
@@ -633,7 +635,7 @@ http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
 85 -5 4100 wall 1 1 | 100 -5 4290 wall 1 1 | 92 1480 4150 wall 1 | 62 1480 4120 wall 1""",
     "a button, a page or a state, by the word the code has for it": """
 MP4 | SELECT | SELECT+%s | SELECT+R2 | SELECT+L1 | PIN | Wi-Fi password | Storage | Controls | Ports | (none) | selected | eject-first | works | refused | port
-MENU | idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
+MENU | installing | no-room | not-port | there | need-pm | idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
 sending | sending-items | receiving | offer-more | offer-port-long | no %.32s | full
 screenshot | launcher_shader | dpad | select | start | menu | volup | voldn | power | l1 | r1 | l2 | r2 | f1 | f2 | l3 | r3
 home | rest | menu-dot-low | menu-dot-middle | menu-dot-high | us | jp | eu | kr | au | wor | br | av1 | prores

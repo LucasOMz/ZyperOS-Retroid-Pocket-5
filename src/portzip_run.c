@@ -168,6 +168,8 @@ void portzip_tick(app *a)
 	static unsigned at;
 	unsigned t = plat_now_ms();
 
+	/* The installer starts after the first frame, never beside it */
+	if (!late_work_may()) return;
 	if (at && t - at < PZ_LOOK_MS) return;
 	at = t ? t : 1;
 	say_news();

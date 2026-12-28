@@ -253,6 +253,8 @@ port_menu_main
 port_played_main
 port_quiet_hand
 port_rec_main the recording of a port, a process of its own
+portzip_shelf_due one flag, set only by portzip_tick
+portzip_tick starts only when late_work_may() says so
 pose_code a pose's flags alone (--player2, --shot): a start on a handheld has none
 pose_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 power_button_load
