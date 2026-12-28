@@ -466,7 +466,7 @@ expect "a list that cannot be written ends with 1" $? 1
 mkdir "$T/shut"
 chmod 000 "$T/shut"
 if [ "$(id -u)" = 0 ]; then
-	echo "  skip a folder that cannot be read: root reads it"
+	echo "skipped: a folder that cannot be read, root reads it"
 else
 	list "$T/shut" "$T/list" 20261222
 	expect "a folder that cannot be read ends with 1" $? 1
@@ -477,7 +477,7 @@ if cp "$T/l-linked.zytest" "$T/latin1/$(printf 'caf\351.zytest')" 2> /dev/null; 
 	list "$T/latin1" "$T/list" 20261222
 	expect "a name that is not UTF-8 is not listed" "$? $(wc -c < "$T/list" | tr -d ' ')" "0 0"
 else
-	echo "  skip a name that is not UTF-8: this file system takes none"
+	echo "skipped: a name that is not UTF-8, this file system takes none"
 fi
 # A folder of 245 bytes: a name of 9 more is a path the launcher holds, one of
 # 22 more is not

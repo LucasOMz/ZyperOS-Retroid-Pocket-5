@@ -476,6 +476,8 @@ static void saves(void)
 			chmod(logs, 0300);
 			CHECK(!btest_save(&t, &end, a, 0, false), "a log whose folder is not flushed is not kept");
 			chmod(logs, 0755);
+		} else {
+			puts("skipped: a folder that cannot be opened, root opens it");
 		}
 	}
 	{

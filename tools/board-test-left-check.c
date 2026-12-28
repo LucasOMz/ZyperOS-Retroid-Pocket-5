@@ -334,6 +334,7 @@ int main(int argc, char **argv)
 #ifdef __linux__
 	return linux_main(argc, argv);
 #else
+	puts("skipped: what a test leaves running, it takes Linux's /proc and ptrace");
 	return 2;
 #endif
 }
