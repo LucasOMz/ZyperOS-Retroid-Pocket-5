@@ -345,7 +345,16 @@ pub fn plan(card: &Card, g: &Game, others: &[Other], typed: &str) -> Result<Plan
                 b.pair(romdir.join(&rel), romdir.join(format!("{pre}{to}.{w}")), copy, false);
             }
         }
-        for e in ["srm", "sav", "dsv"] {
+        // Its save in its system's folder of Saves/, which the handheld reads
+        // first (src/syncd.c, syncd_save_dir): where Sync and a migration keep
+        // it. A game of the same stem on this shelf alone shares it
+        let shared_in = others.iter().any(|o| o.folder == g.folder && same(stem_of(&o.file), stem));
+        for e in ["srm", "rtc"] {
+            let d = card.saves.join(g.folder);
+            b.save(d.join(format!("{stem}.{e}")), d.join(format!("{to}.{e}")), shared_in);
+        }
+        // and those at its top, a cartridge's clock (.rtc) with its save
+        for e in ["srm", "sav", "dsv", "rtc"] {
             b.save(card.saves.join(format!("{stem}.{e}")), card.saves.join(format!("{to}.{e}")), shared);
         }
         if ext_is(g.file, "pak") && g.core.contains("OpenBOR") {
@@ -1037,7 +1046,7 @@ mod tests {
         for f in ["A.cue", "A.sbi", ".media/A.png", ".cheevos/A.set", "images/A-image.png", "images/other.png"] {
             touch(&ps.join(f));
         }
-        for f in ["Saves/A.srm", "Saves/A.srm.bak2", ".userdata/shared/.zyperos/PS/A.cue.1.state", ".userdata/shared/.zyperos/PS/A.cue.1.state.bak"] {
+        for f in ["Saves/A.srm", "Saves/A.rtc", "Saves/PS/A.srm", "Saves/PS/A.srm.bak", "Saves/PS/A.rtc", "Saves/GBA/A.srm", "Saves/A.srm.bak2", ".userdata/shared/.zyperos/PS/A.cue.1.state", ".userdata/shared/.zyperos/PS/A.cue.1.state.bak"] {
             touch(&v.join(f));
         }
         std::fs::write(ps.join("gamelist.xml"), "<gameList>\n<game><path>./A.cue</path><image>./images/A-image.png</image><thumbnail>./images/other.png</thumbnail></game>\n<game><path>./B.cue</path></game>\n</gameList>\n").unwrap();
@@ -1056,6 +1065,11 @@ mod tests {
         }
         assert!(!ps.join("A.cue").exists() && v.join("Saves/Alpha.srm").exists() && !v.join("Saves/A.srm").exists());
         assert!(v.join(".userdata/shared/.zyperos/PS/Alpha.cue.1.state").exists());
+        // those in the system's folder and the clocks too, another system's not
+        for f in ["A.rtc", "PS/A.srm", "PS/A.srm.bak", "PS/A.rtc"] {
+            assert!(v.join("Saves").join(f.replace('A', "Alpha")).exists() && !v.join("Saves").join(f).exists(), "{f}");
+        }
+        assert!(v.join("Saves/GBA/A.srm").exists());
         // the older ones kept beside them, with them
         assert!(v.join("Saves/Alpha.srm.bak2").exists() && !v.join("Saves/A.srm.bak2").exists());
         assert!(v.join(".userdata/shared/.zyperos/PS/Alpha.cue.1.state.bak").exists());
