@@ -89,6 +89,8 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
     r = Run()
     sock, base = f"{TMP}/s{len(os.listdir(TMP))}", f"{TMP}/{tag}/Screenshots/Stub/Game"
     inp = f"{TMP}/{tag}.input"
+    for old in (inp, f"{inp}.at"):               # a run done again counts its own frames
+        if os.path.exists(old): os.remove(old)
     e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
              DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, STUBCORE_SHOWN_LOG=f"{inp}.at",
              DIATOM_HOLD_LOG="1", FAKE_REC=fake,
