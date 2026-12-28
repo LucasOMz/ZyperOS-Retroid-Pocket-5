@@ -117,6 +117,7 @@ install -m 644 "$ROOT/sd/rp5/steam/zyperos-pulse.pa" image/etc/
 install -m 755 "$ROOT/sd/rp5/steam/steamos-session-select" image/usr/bin/
 cp gamescope/LICENSE image/usr/share/doc/gamescope/copyright
 : > image/etc/asound.conf
+printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' > image/etc/hosts
 # The locale the client asks for by name
 chroot image localedef -i en_US -f UTF-8 en_US.UTF-8
 rm -rf "$W"/image/var/cache/apt/* "$W"/image/var/lib/apt/lists/*

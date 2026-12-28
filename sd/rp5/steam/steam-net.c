@@ -12,7 +12,10 @@
  * The objects and their properties: NetworkManager's D-Bus reference,
  * https://networkmanager.dev/docs/api/latest/spec.html
  *
- *   steam-net WPA_SOCKET      wlan0's control socket of wpa_supplicant
+ *   steam-net WPA_SOCKET RESOLV_CONF
+ *
+ * wlan0's control socket of wpa_supplicant, and ZyperOS's resolv.conf, which
+ * is kept the same in here.
  *
  * It says "ready" once it is on the bus. */
 #include <arpa/inet.h>
@@ -48,7 +51,7 @@ typedef struct {
 	guint freq, prefix, strength;
 } net;
 static net now;
-static const char *wpa_path;
+static const char *wpa_path, *names_path;
 
 /* One question to wpa_supplicant, its answer in `out`. Bound to an address the
  * kernel picks, with no file, as the two sides see different folders */
@@ -131,6 +134,25 @@ static void address(net *w)
 	}
 }
 
+/* The name servers, for every program in here: ZyperOS writes them anew at
+ * each join (its udhcpc script), into a file of its own. The one here was
+ * copied once as Steam started, so a join after that gave an address and no
+ * names. Written in place: true with a server in it */
+static bool names(void)
+{
+	g_autofree char *new = NULL, *old = NULL;
+	FILE *f;
+
+	if (!g_file_get_contents(names_path, &new, NULL, NULL)) return false;
+	if ((!g_file_get_contents("/etc/resolv.conf", &old, NULL, NULL) || strcmp(old, new)) &&
+	    (f = fopen("/etc/resolv.conf", "w"))) {
+		fputs(new, f);
+		fclose(f);
+		fprintf(stderr, "steam-net: the name servers changed\n");
+	}
+	return g_str_has_prefix(new, "nameserver") || strstr(new, "\nnameserver");
+}
+
 static net look(void)
 {
 	char text[4096], v[256];
@@ -148,7 +170,9 @@ static net look(void)
 	if (wpa_ask("SIGNAL_POLL", text, sizeof text) && value(text, "RSSI", v, sizeof v))
 		w.strength = (guint)(100 - (CLAMP(-(int)g_ascii_strtoll(v, NULL, 10), 40, 100) - 40) * 100 / 60);
 	address(&w);
-	w.up = w.ip[0];
+	/* The client tries the internet as soon as it hears of a network, so not
+	 * before a name can be looked up */
+	w.up = names() && w.ip[0];
 	return w;
 }
 
@@ -479,7 +503,10 @@ static void changed(GDBusConnection *c, size_t i, const net *was)
 static void say(void)
 {
 	/* No name of the network: the log is sent to people */
-	fprintf(stderr, "steam-net: Wi-Fi %s\n", now.up ? "connected" : now.on ? "on, no network" : "off");
+	g_autoptr(GDateTime) t = g_date_time_new_now_local();
+	g_autofree char *at = g_date_time_format(t, "%T");
+
+	fprintf(stderr, "steam-net: %s Wi-Fi %s\n", at, now.up ? "connected" : now.on ? now.ip[0] ? "joined, no name servers" : "on, no network" : "off");
 }
 
 static gboolean tick(gpointer u)
@@ -541,8 +568,9 @@ int main(int argc, char **argv)
 	g_autoptr(GError) e = NULL;
 	GDBusConnection *c;
 
-	if (argc != 2) return 2;
+	if (argc != 3) return 2;
 	wpa_path = argv[1];
+	names_path = argv[2];
 	now = look();
 	say();
 	if (!(c = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, &e))) {

@@ -31,6 +31,8 @@ end() {
 	# their log is inside the games' disk
 	echo "steam: the interface's log, its end:"
 	tail -n 80 "$STEAM/logs/steamwebhelper.log"
+	echo "steam: the client's own internet tests:"
+	grep -rhi 'connectivity test' "$STEAM/logs" | tail -n 20
 	echo "steam: the pads' log, its end:"
 	tail -n 60 "$STEAM/logs/controller.txt"
 	echo "$maps" > /proc/sys/vm/max_map_count
@@ -53,7 +55,11 @@ cat "$HOME/.machine-id" > /etc/machine-id
 dbus-daemon --system --fork --nopidfile
 # ZyperOS's Wi-Fi, as Steam asks for it (steam-net.c); on the bus before the
 # client starts
-read -r _ < <(/usr/lib/zyperos-steam/steam-net /run/zyperos/wpa_supplicant/wlan0)
+read -r _ < <(/usr/lib/zyperos-steam/steam-net /run/zyperos/wpa_supplicant/wlan0 /run/zyperos/resolv.conf)
+# The internet as the client tries it (the address is in steamclient.so): 204
+# is right. For the log
+curl -s -o /dev/null -m 20 -w 'steam: the internet test: %{http_code} in %{time_total} s %{errormsg}\n' \
+	http://steamconnecttest.com/204 &
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 dbus-daemon --session --nofork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" &
 # The display without a seat daemon: libseat's own, for root
