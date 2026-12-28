@@ -1,40 +1,32 @@
-# Getting help
+# Ajuda
 
-ZyperOS has no GitHub issues. Bugs and ideas live on
-[the ZyperOS Board](https://zyperos.com/board), where everyone can see them,
-vote for them and follow each one to their handheld.
+Este é um projeto independente, que porta o ZyperOS para o Retroid Pocket 5 e só para ele. O projeto ZyperOS não dá suporte a este port: por favor, não leve problemas do RP5 ao quadro nem ao Discord deles.
 
-## Something does not work
+*[English below](#in-english)*
 
-Look at [the Board's open bugs](https://zyperos.com/board?kind=bug) first. If
-yours is there, vote for it and add what you see. If not,
-[report it](https://zyperos.com/board/new?kind=bug).
+## Algo não funciona no RP5
 
-On the handheld, **MENU > About > Report a Bug** opens the Board on your phone
-with your handheld and version filled in, and takes your logs along over
-Wi-Fi. With no Wi-Fi, **Download logs** on the File Transfer page gets them
-([the guide](docs/guide.md#sending-the-logs)), and you attach the file to the bug.
+1. Veja [na página principal](README.md#em-que-pé-está) se isso já funciona, está em teste ou ainda não foi feito.
+2. Procure nos [problemas abertos](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues).
+3. Se não estiver lá, [abra um problema](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues/new) e conte:
+   - o que você fez, o que esperava e o que aconteceu;
+   - qual cartão de teste você gravou;
+   - qual opção usou para iniciar, **Panel 1** ou **Panel 2**.
 
-## An idea, or another handheld
+O arquivo `dmesg.txt`, na partição **RP5BOOT** do cartão, ajuda a achar a causa. **Ele traz dados da sua rede**, como endereços do Wi-Fi e do aparelho. Os problemas são públicos: apague esses dados antes de anexar, ou diga só que tem o arquivo.
 
-[Suggest it on the Board](https://zyperos.com/board/new?kind=idea), or vote
-for it if someone already did.
+## Ideias e dúvidas
 
-## A question
+[Abra um problema](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues/new) também.
 
-- [The guide](docs/guide.md) covers installing, each handheld, every menu,
-  File Transfer and the systems ZyperOS plays.
-- [The ZyperOS Discord](https://discord.gg/Ust8sE22Tm) is where players and
-  testers help each other, and where I answer too.
+## Outro portátil
 
-## A security hole
+Este projeto não atende outros aparelhos. Use o ZyperOS oficial, em [zyperos.com](https://zyperos.com), que tem suporte próprio.
 
-Not on the Board or on Discord, please: [SECURITY.md](SECURITY.md) says how to
-tell me privately.
+## In English
 
-## Helping out
+This independent project ports ZyperOS to the Retroid Pocket 5 alone, and the ZyperOS project does not support it. Please report the RP5's problems [here](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues), not on ZyperOS's Board or Discord.
 
-[Start here](https://zyperos.com/docs/contributing/start-here/) gets ZyperOS
-running on your computer, [Contributing to ZyperOS](https://zyperos.com/docs/contributing/pull-requests/)
-says how a change gets in, and [the porting pages](https://zyperos.com/docs/porting/before-you-start/)
-how a new handheld does.
+Say what you did, what happened, which test card you wrote and whether you started Panel 1 or Panel 2. `dmesg.txt`, on the card's RP5BOOT partition, helps, but it holds your network's addresses and issues are public: take those out before you attach it.
+
+For any other handheld, use the [official ZyperOS](https://zyperos.com).
