@@ -37,12 +37,6 @@ usbcable_choice usbcable_now(const usbcable_facts *f);
  * Developer (SSH) on a development image alone, and there no Charge Only
  * while Developer Mode is on, as the link would come back at once. */
 int usbcable_list(const usbcable_facts *f, usbcable_choice out[USBCABLE_CHOICES]);
-/* The row that row `c` looks like: itself, but for the first one on a port
- * that does not charge (`charges` false) while SSH runs on the cable (`ssh`)
- * and nothing else does. "Off" would be wrong there, so it is Developer
- * (SSH)'s, and choosing it still does what the first row does. Never on a
- * development image, whose list has that row already. */
-usbcable_choice usbcable_face(const usbcable_facts *f, usbcable_choice c, bool charges, bool ssh);
 /* The row the cursor starts on: Web Portal, what a cable is mostly put in
  * for, whatever is on now */
 int usbcable_start(const usbcable_choice *list, int n);

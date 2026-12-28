@@ -25,12 +25,6 @@ int usbcable_list(const usbcable_facts *f, usbcable_choice out[USBCABLE_CHOICES]
 	return n;
 }
 
-usbcable_choice usbcable_face(const usbcable_facts *f, usbcable_choice c, bool charges, bool ssh)
-{
-	if (c == USBCABLE_CHARGE && usbcable_now(f) == c && ssh && !charges && !f->dev_image) return USBCABLE_DEV;
-	return c;
-}
-
 int usbcable_start(const usbcable_choice *list, int n)
 {
 	int i;

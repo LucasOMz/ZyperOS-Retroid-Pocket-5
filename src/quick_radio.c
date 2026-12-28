@@ -407,7 +407,7 @@ static quick_result cable_press(app *a, quick_where where)
 const quick_tile quick_tile_cable = {
 	.id = QUICK_CABLE, .kind = QUICK_KIND_ACTION, .name = S_QUICKRADIO_USB_CABLE, .mark = "cable",
 	.says = (const str_id[]){ S_XFER_MODE_CHARGE, S_XFER_MODE_PORTAL, S_QUICKRADIO_SSH, S_XFER_STEP_UNPLUGGED,
-	                          S_MENU_OFF_TITLE, S_COUNT },
+	                          S_COUNT },
 	.has = cable_has, .state = cable_state, .press = cable_press,
 };
 

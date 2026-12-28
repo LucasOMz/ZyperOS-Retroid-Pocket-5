@@ -238,16 +238,13 @@ typedef struct device_profile {
 	 * the profiles links no USB code with them. All false: a USB device
 	 * first, whose PHY tells a computer by itself. And `pads`: the port
 	 * powers a pad or a keyboard and the kernel reads it, so the launcher
-	 * may offer one (plat_usb_pad); false on a port that is never a host.
-	 * `no_charge`: a computer on it does not charge the battery, and no
-	 * word says it does */
+	 * may offer one (plat_usb_pad); false on a port that is never a host */
 	struct {
 		bool host_default;
 		bool udc_peer;
 		int  cable_hint;
 		bool host_demand;
 		bool pads;
-		bool no_charge;
 	} usb_port;
 	/* Its battery charges through a charger the system cannot stop: the
 	 * R36S's DC port feeds one of its own, beside the RK817's, which says

@@ -2355,10 +2355,7 @@ Transfer, and that screen asks once the computer is there (below).
 **The R36S has the message too.** Plug the computer into its OTG port with a
 USB-A to USB-C cable (a USB-C to USB-C one leaves the computer waiting for
 power), and **Computer Connected** comes within about two seconds, with the
-screen on. A computer does not charge the R36S, which charges from its other
-port: its **USB Cable** says **Off** in place of **Charge Only**. The OTG port
-gives no power while the computer is there, and powers an adapter again once
-the cable is out. You can also open **USB File Transfer** first and then plug
+screen on. You can also open **USB File Transfer** first and then plug
 the computer in; leaving the screen gives the port
 back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
 on the computer, a USB-A to USB-C adapter into it, and a USB-C to USB-C

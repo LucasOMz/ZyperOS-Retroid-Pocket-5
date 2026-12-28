@@ -17,9 +17,6 @@
 bool usb_cable_here(void);
 usbcable_choice usb_cable_now(void);
 /* A choice's name, in the language that is on */
-/* Whether a computer on the port charges the battery (its profile, no_charge):
- * where not, the cable that does nothing says Off for Charge Only */
-bool usb_cable_charges(void);
 const char *usb_cable_name(usbcable_choice c);
 
 /* The list over the shelf, or over `over`'s backdrop with its power rule
