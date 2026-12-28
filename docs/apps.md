@@ -437,6 +437,7 @@ and no app is built again for it.
 | `ZY_LANG` | The player's language, as the system names it (`pt-BR`). With none, English. |
 | `ZY_FONTS` | The folder of the system's faces. With none, the image's own copy, `/usr/share/zyperos/card/ZyperOS`. |
 | `ZY_CLOCK` | MENU > Clock: `12` or `24`. With none, 24. |
+| `TZ` | MENU > Clock's time zone, by its name in `/usr/share/zoneinfo`. With none, UTC. |
 | `ZY_SOUNDS`, `ZY_SOUND_LEVEL` | The folder of the voice MENU > UI Sounds has on (`.../res/sounds/wood`), and how loud its sounds are, 0 to 100. With either missing, or UI Sounds Off, an app's `zy_sound` is silent. |
 | `ZY_RUMBLE_LEVEL` | MENU > Sound > Rumble as a percent of what an app asks, as it was when the app started: 0, 35, 65 or 100. What an app may show; the system reads the level itself for each run of the motor. With none, 100. |
 | `ZY_BATTERY_ICON` | MENU > Battery Icon, in the setting's own words. With none, the charge in the battery. |
@@ -444,7 +445,7 @@ and no app is built again for it.
 The launcher says what the player set as it hands the app over, in one
 small file (`src/appenv.h`): the theme as it is at that moment, Auto already
 turned into light or dark, with its tone and accent, the language, the
-clock's form, UI Sounds' voice and level (neither with UI Sounds Off), the
+clock's form and zone, UI Sounds' voice and level (neither with UI Sounds Off), the
 motor's level, the battery icon, and the facts of the handheld it wears.
 `zyapp` makes the app's environment of it, in the system image where no
 card can change it. It takes a line only when its name is one of those

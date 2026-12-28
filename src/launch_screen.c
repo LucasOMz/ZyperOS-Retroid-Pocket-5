@@ -716,6 +716,7 @@ static bool app_env_write(void)
 		.voice = voice >= 0 && voice < UIS_OFF ? uisound_setting_id(voice) : NULL,
 		.sound_level = 100,
 		.clock24 = g_clock24,
+		.zone = getenv("TZ"),
 		.rumble_pct = rumble_level_pct(rumble_menu()),
 		.battery_icon = BATT_IDS[g_batt_mode >= 0 && g_batt_mode < BATT_MODES ? g_batt_mode : BATT_PCT],
 		.there = app_env_there,

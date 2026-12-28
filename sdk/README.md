@@ -254,6 +254,7 @@ says what it has through the environment. `libzyper` reads it; an app asks
 | `ZY_ACCENT` | The player's accent: `lime`, `green`, `teal`, `blue`, `purple`, `pink`, `red`, `orange`, `yellow` or `silver`. Not set: `lime`. |
 | `ZY_LANG` | The player's language as the system names it: `en`, `zh-Hans`, `es`, `pt-BR`, `fr`, `de`, `ja`, `it`, `vi`, `ko`. Not set: `en`. |
 | `ZY_CLOCK` | How the player writes the time: `12` or `24`. Not set: `24`. |
+| `TZ` | The player's time zone, `America/Sao_Paulo`: the C library's own variable, so `localtime_r` is the player's time with nothing asked for. Not set: UTC on a handheld. |
 | `ZY_SOUNDS` | The folder of the player's voice of the system's sounds, one WAV a sound (`move.wav`, `accept.wav`, `back.wav`, `deny.wav`, `edge.wav`, `reward.wav`). Not set: no sounds. |
 | `ZY_SOUND_LEVEL` | How loud they are, 0 to 100. Not set, or 0: no sounds. |
 | `ZY_RUMBLE_LEVEL` | The player's level for the motor as the app started, 0 to 100 percent of what an app asks: what an app may show. On a handheld the system reads the level itself at each run. Not set: 100. |
