@@ -3836,10 +3836,10 @@ under a rule, **Thank you for every tip** over the row **The list**,
 `zyperos.com/tip`, with no name of theirs here; and held at the foot,
 under the footer's rule, the note "All licenses are in Licenses/". The last
 two have a QR code each, one a page so a phone's scanner never picks the wrong one, since a handheld cannot
-open a link. The fifth, headed **Thank You**, says "Thank you for playing,
+open a link. The fifth, **Discord**, says "Thank you for playing,
 testing and sharing ZyperOS." beside the Discord's code, named **Join the
-Discord** over `discord.gg/Ust8sE22Tm`. The sixth, headed **Support
-ZyperOS**, says "If you'd like to help me keep it going, a one-time tip is
+Discord** over `discord.gg/Ust8sE22Tm`. The sixth, **Leave a
+Tip**, says "If you'd like to help me keep it going, a one-time tip is
 welcome. It's optional and unlocks nothing." (as zyperos.com/tip says)
 beside the tip page's code, named **Leave a Tip** over `zyperos.com/tip`.
 On both the code is on a tile at the panel's left, as large as the panel
@@ -3851,10 +3851,14 @@ code is drawn as Wi-Fi File Transfer's (11.16, `hotpanel_code_in`: ink on
 Beard's surface in both themes). No colon in their words, in any language.
 `check-about-shots` reads exactly one code a page with zbarimg on every
 handheld.
-Every page uses the standard menu panel and one measured width. The **meta**
-**text-dim** page count, "1 / 6" to "6 / 6",
-sits at the right of the panel's heading, with space reserved around the
-centered title. No page text floats over the shelf. No row changes a
+Every page uses the standard menu panel and one measured width. The pages are
+its tabs, in MENU's own tab row (11.3) in the heading's place: **ZyperOS**,
+**Handheld**, **The name**, **Thanks**, **Discord** and **Leave a Tip**, going
+round. L1 and R1 turn them, and Left and Right too, as no row here has a use
+for them. The panel is as tall as the screen allows whichever is on, a page
+that walks the same whole number of rows as one that fits, so it holds still
+as they turn; the photo and the codes come in from the side with their page.
+No page text floats over the shelf. No row changes a
 setting. Host shots: `--about 0` to `5`, and `--about-scroll F` (0 to 1) for any of the first four pages scrolled F of the way down; the Panel row comes from a `boot-times` in `ZYPEROS_FLAG_DIR`. *(I picked Details, then put its page information inside the panel,
 2026-11-04. On 2026-11-06 came the page on the name, a tribute to my dog,
 and a thank-you page to the open-source work ZyperOS is built on. On 2026-11-07 it stopped scrolling by itself, so I can scroll it. On 2026-11-16 the thanks became one page that scrolls, like the name's, so I can thank those who help me with other handhelds there. On 2026-11-28 a helper's handhelds went on to a second line rather than be cut or shortened, and a thank-you page with the Discord's QR code came, with a page of its own for an honest, optional tip: one code a page. On 2026-12-14 the first pages stopped scrolling by themselves too, for the Up and Down the others have, and the second page came to name the panel, as the Brick's start does under Zyper.)*

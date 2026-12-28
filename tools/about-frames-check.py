@@ -85,7 +85,8 @@ def main():
                 for _ in range(12):
                     w.press('down')
                 still('the thanks, walked down')
-            w.press('right')
+            # R1 turns the page as Right does (DESIGN.md 11.3)
+            w.press('right' if page == 'the system' else 'r1')
     finally:
         if p.poll() is None:
             p.kill()

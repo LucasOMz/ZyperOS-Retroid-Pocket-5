@@ -619,8 +619,12 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			head_gap = MENU_CLOSE_GAP;
 		}
 	}
-	if (content_off + rows_h + foot_pad + side_foot > MENU_AVAIL_H) {
-		int avail = MENU_AVAIL_H - content_off - foot_pad - side_foot;
+	int avail = MENU_AVAIL_H - content_off - foot_pad - side_foot;
+
+	/* A tab walked by hand is as tall as the tabs whose rows fit, a whole
+	 * number of rows (`tall` below), so the panel holds still between them */
+	if (g_menu_tabs && (g_menu_scroll_hold >= 0 || g_menu_scroll_frac >= 0)) avail = avail / row_h * row_h;
+	if (rows_h > avail) {
 
 		if (sel >= 0) {
 			/* A FOOTER STAYS, where the menu asks (pin_foot). What an
