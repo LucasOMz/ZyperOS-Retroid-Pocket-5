@@ -198,7 +198,7 @@ static inline int onesector_new(int dir, const char *name, int fd, bool *split)
 	char kept[ONESECTOR_TRIES][NAME_MAX + 1];
 	struct stat st;
 	int n = 0, nth = 1, err;
-	bool again, moved;
+	bool again, made;
 
 	while ((*split = onesector_split(dir, name)) && n < ONESECTOR_TRIES &&
 	       onesector_keeper(dir, kept[n], sizeof kept[n], &nth) &&
@@ -210,13 +210,16 @@ static inline int onesector_new(int dir, const char *name, int fd, bool *split)
 	}
 	err = errno;
 	again = n && fd < 0;
-	moved = n && fd >= 0;
+	made = n > 0;
 	/* Still the empty one made here, and not another write's kept file */
 	while (n--)
 		if (!fstatat(dir, kept[n], &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) && !st.st_size)
 			unlinkat(dir, kept[n], 0);
-	if (again) return openat(dir, name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-	if (moved && SAFEMOVE_FSYNC(dir)) {
+	if (again) {
+		fd = openat(dir, name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		err = errno;
+	}
+	if (made && fd >= 0 && SAFEMOVE_FSYNC(dir)) {
 		safemove_close(fd);
 		return -1;
 	}
