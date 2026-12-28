@@ -228,7 +228,7 @@ void xs_way_set(bool cable, bool phone, bool there, const char *name, const char
 	}
 	snprintf(g_way.first, sizeof g_way.first, "%s", addr);
 	/* a phone's: where to type it, as no name is shown there */
-	if (away && away[0]) snprintf(g_way.second, sizeof g_way.second, T(S_XFER_AWAY), away);
+	if (there && away && away[0]) snprintf(g_way.second, sizeof g_way.second, T(S_XFER_AWAY), away);
 	else if (name && name[0])
 		snprintf(g_way.second, sizeof g_way.second, "%s", name);
 	else

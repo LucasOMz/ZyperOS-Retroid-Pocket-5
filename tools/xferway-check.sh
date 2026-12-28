@@ -116,6 +116,7 @@ says() {
 echo "what the page says"
 says "Wi-Fi just gone: no code to wait at" "Wi-Fi went away" "Waiting for your phone" wifi gone
 says "Wi-Fi gone: nothing to scan" "Connect to Wi-Fi first." "Scan the code" wifi unplugged
+says "Wi-Fi gone: no address of another network" "Wi-Fi went away" "100.124" wifi gone --hare-away 100.124.255.248
 says "a phone's cable just out" "Cable unplugged" "Waiting for your phone" phone gone
 says "a phone's cable out: no browser to go to" "Cable unplugged" "in the phone's browser" phone unplugged
 says "a phone's cable out: nothing to scan" "Cable unplugged" "Scan the code" phone unplugged
