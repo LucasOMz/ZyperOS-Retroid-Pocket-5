@@ -99,6 +99,7 @@ printf 'aspect=%s:%s\\n' "$ASPECT_X" "$ASPECT_Y"
 printf 'sticks=%s\\n' "$ANALOG_STICKS"
 printf 'analogsticks=%s\\n' "$ANALOGSTICKS"
 printf 'caps=%s\\n' "$DEVICE_CAPABILITIES"
+printf 'pad=%s\\n' "$(printf '%s' "$sdl_controllerconfig" | tr '\\n' '|')"
 '''
 
 fails = 0
@@ -168,6 +169,7 @@ def run(root, bash, image, line, stale=None):
         got['board'] = board.read_text().strip() if board.exists() else '-'
         got['saw'] = (sb / 'saw').read_text().strip() if (sb / 'saw').exists() else '(device_info.txt did not run)'
         got['stderr'] = r.stderr.strip()
+        got['db'] = (sb / 'gamecontrollerdb.txt').read_text().replace('\n', '|').rstrip('|')
         return got
 
 
@@ -220,6 +222,29 @@ def board_ok(hid, got, how, stale):
             'such handheld')
         return False
     return True
+
+
+def pad_ok(root, hid, image, got):
+    """The pad's database line for both kinds of reader: SDL since 2.26, by
+    the GUID with its CRC, and what compares the whole GUID as the kernel's
+    numbers make it, with none (gilrs, Godot, an older SDL)"""
+    m = re.search(r'^PM_SDL_LINE="([^"]*)"$', (root / 'sd' / image / 'portmaster.txt').read_text(), re.M)
+    if got['db'] != got['pad']:
+        bad(f'{hid}: the database file and the variable differ: "{got["db"]}", "{got["pad"]}"')
+        return
+    if not m:
+        if got['pad']:
+            bad(f'{hid}: a database line, "{got["pad"]}", where its file gives none')
+        return
+    want = m.group(1)
+    guid, rest = want.split(',', 1)
+    plain = guid[:4] + '0000' + guid[8:] + ',' + re.sub(r'crc:[0-9a-f]+,', '', rest)
+    if not re.search(r',crc:[0-9a-f]{4},', want) or guid[4:8] == '0000':
+        bad(f'{hid}: PM_SDL_LINE has no CRC')
+    elif got['pad'].split('|') != [want, plain]:
+        bad(f'{hid}: the pad\'s lines are "{got["pad"]}", not its own and then the same with no CRC, "{plain}"')
+    else:
+        ok(f'{hid}: its pad\'s line as it is, then with no CRC, the letters as printed in both')
 
 
 # Buildroot's os-release as its target-finalize writes it (NAME with no
@@ -346,6 +371,8 @@ def main():
             if got['stderr']:
                 bad(f'{hid} {how}: control.txt printed "{got["stderr"][:200]}"')
                 good = False
+        if got is not None:
+            pad_ok(root, hid, image, got)
         if good:
             told = PM_IS.get(hid)
             ok(f'{hid} {how}: "{want["name"]}", {want["w"]}x{want["h"]}, {want["sticks"]} sticks; '
