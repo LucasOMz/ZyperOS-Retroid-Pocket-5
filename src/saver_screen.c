@@ -704,6 +704,9 @@ void saver_demo_end(void)
 
 void saver_demo_shot(app *a, int which)
 {
+	/* A shot is one moment, as the small one's (saver_pick_draw): the host's
+	 * time made the clock's a day's or a night's picture */
+	if (!g_shot_clock) g_shot_clock = "10:08";
 	saver_demo_begin(a);
 	g_demo.of = which;
 	if (which == SAVER_SHOWS_GAMES) saver_shot_load(a);

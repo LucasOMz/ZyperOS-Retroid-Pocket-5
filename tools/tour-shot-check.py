@@ -196,8 +196,11 @@ LIT_SIDE = {"move": "lr", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "r",
 # tilted back to show the top, the lock's L2 facing front with MENU a tab).
 SHOULDERS = ("l1", "r1", "l2", "r2")
 # When a lesson's picture is taken, in ms: at 2000 its keys are up, but Record
-# a Game's are held then and sit pressed in, their lit faces a line
-AT = {"record": "3000"}
+# a Game's are held then and sit pressed in, their lit faces a line. At 6000
+# they are up again, and a handheld with its shoulders on the back, turned
+# round to show L1 from 2100 on, faces front again (src/device/td_model.c's
+# td_swing: from 5700 to 7500)
+AT = {"record": "6000"}
 LIT_SHOULDERS = {"move": ("l1", "r1"), "select": ("l2", "r2"), "shot": ("l1",), "record": ("l1",), "lock": ("l2",)}
 
 
@@ -579,7 +582,7 @@ def rgb20s():
 # lessons turned round to the back.
 # Over the R36H's (R36H_LIT): the lessons its FN and its shoulders change.
 R36ULTRAX_LIT = {"move": ("dpad", "l3"), "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",),
-                 "lock": ("menu",), "select": ("select",), "bright": ("voldn", "volup", "menu")}
+                 "record": ("menu",), "lock": ("menu",), "select": ("select",), "bright": ("voldn", "volup", "menu")}
 R36ULTRAX_BACK = {"move": ("l1", "r1"), "select": ("l2", "r2")}
 
 
@@ -949,7 +952,7 @@ def r46h():
 # own landscape handheld: the R46H's front, and on its top edge L2 and R2
 # behind L1 and R1, the volume keys and FN, its MENU.
 R36HPROMAX_LIT = {**R36H_LIT, "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"),
-                  "lock": ("l2", "menu"), "bright": ("voldn", "volup", "menu")}
+                  "record": ("l1", "menu"), "lock": ("l2", "menu"), "bright": ("voldn", "volup", "menu")}
 
 
 def r36hpromax():

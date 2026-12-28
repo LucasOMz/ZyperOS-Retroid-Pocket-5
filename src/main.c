@@ -9389,7 +9389,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--store-net") && i + 1 < argc) shot_store_net = atoi(argv[++i]);
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
-		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-10 Rename's) */
+		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-11 Rename's) */
 		else if (!strcmp(argv[i], "--gm-said") && i + 1 < argc) shot_gm_said = atoi(argv[++i]);
 		/* The game under the cursor deleted as Delete Game's yes deletes it,
 		 * then the shot: the shelf after, and what went on stderr */

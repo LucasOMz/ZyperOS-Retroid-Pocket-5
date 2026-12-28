@@ -435,7 +435,7 @@ ja = %s 長押しで録画、押すと停止。
 it = Tieni %s: registra. Premi: ferma.
 vi = Giữ %s để quay, nhấn để dừng.
 ko = %s 길게 눌러 녹화, 짧게 눌러 중지.
-ru = Удерж. %s — запись, нажатие — стоп.
+ru = Держите %s: запись. Нажмите: стоп.
 
 [tour.record.note]
 note = Record a Game's second line, on a handheld that records games alone and not its whole screen: which systems' games depends on the handheld. It must not promise every game.
