@@ -1180,6 +1180,18 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			                                      content_w, DS_RULE });
 			continue;
 		}
+		/* A page walked by hand draws the rows its window shows and no
+		 * other: the clip hid the rest, whose every text was still
+		 * measured and rendered. About's Thanks has over a hundred texts,
+		 * more than ui.c keeps, so each frame made all of them again. A
+		 * note passed over still counts, or the next long one would take
+		 * another marquee's clock. */
+		if (scroll_h && fk < 0 && i < scroll_split &&
+		    (y + ROW_H(rows[i]) <= content_y || y >= content_y + scroll_h)) {
+			if (rows[i].label && ROW_IS_NOTE(rows[i]) && !keyhints_is(rows[i].label) && !ROW_IS_QUIET(rows[i]))
+				notes_drawn++;
+			continue;
+		}
 		/* Centered in ITS OWN row, not in row_h: a note is shorter. */
 		ty = ui_cap_y(fm, y + ROW_H(rows[i]) / 2);
 

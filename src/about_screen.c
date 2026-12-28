@@ -158,6 +158,9 @@ void about_pages(app *a, about_view *v)
 	snprintf(v->kernel, sizeof v->kernel, T(S_ABOUT_THANKS_KERNEL), d->short_name);
 	about_thanks_build(&v->thanks, d->kernel, v->kernel, menu_std_width(a), menu_most_w(), menu_row_h(),
 	                   thanks_width);
+	/* Once: its rows do not change, and every text of them is more than the
+	 * text memo holds (ui.c) */
+	v->thanks_w = menu_measure(v->thanks.rows, v->thanks.n, T(S_ABOUT_THANKS));
 }
 
 /* One width for every page, grown only if a value needs it */
@@ -167,8 +170,7 @@ int about_width(app *a, const about_view *v)
 
 	if ((m = menu_measure(v->details, v->ndetails, T(S_ABOUT_HEADING))) > w) w = m;
 	if ((m = menu_measure(v->system, v->nsystem, T(S_ABOUT_HEADING))) > w) w = m;
-	if ((m = menu_measure(v->thanks.rows, v->thanks.n, T(S_ABOUT_THANKS))) > w) w = m;
-	return w;
+	return v->thanks_w > w ? v->thanks_w : w;
 }
 
 /* The first page's fifth row, only when there is something to say: Developer
@@ -192,6 +194,10 @@ void about_refresh(about_view *v, unsigned now)
 		v->primed = true;
 		v->refreshed = now;
 		about_read(&v->info, P_CARD, plat_battery_info_path());
+		/* The card and the settings asked here, not in every frame */
+		v->report = lastboot_about(v->restart, sizeof v->restart);
+		v->test = g_up_test && up_have();
+		v->dev = devmode_unlocked(db_dev());
 		v->ndetails = about_detail_rows(&v->info, v->details, &v->values);
 		/* After the six, on a handheld built with more than one panel
 		 * (2026-12-07, the line its start shows, in About too) */
@@ -217,20 +223,19 @@ void about_refresh(about_view *v, unsigned now)
 	/* The last restart ZyperOS made, for LASTBOOT_KEEP_DAYS after it was
 	 * said, so its code is still here once Zyper's bubble has gone
 	 * (src/lastboot.h, DESIGN.md 11.70) */
-	v->report = lastboot_about(v->restart, sizeof v->restart);
 	v->hold_row = -1;
 	if (v->report)
 		v->system[v->nsystem++] = (menu_row){ T(S_LASTBOOT_ROW), v->restart, false };
 	/* On the Test channel, said where the version is (docs/updates.md,
 	 * "Channels"), as Developer Mode is below */
-	if (g_up_test && up_have())
+	if (v->test)
 		v->system[v->nsystem++] = (menu_row){ T(S_UPDATE_CHANNEL), T(S_UPDATE_CHANNEL_TEST), false };
 	if (devmode_hold_permille(&v->hold, now) > 0) {
 		/* The row comes with the hold (or stays, to turn it off), its bar
 		 * drawn over its value (about_draw) */
 		v->hold_row = v->nsystem;
 		v->system[v->nsystem++] = (menu_row){ T(S_SYSMENU_DEVELOPER), NULL, false };
-	} else if (devmode_unlocked(db_dev())) {
+	} else if (v->dev) {
 		v->system[v->nsystem++] = (menu_row){ T(S_SYSMENU_DEVELOPER), T(S_MENU_ON_TITLE), false };
 	}
 	/* While Last Restart shows, the page's one hint, a note after its rows:
