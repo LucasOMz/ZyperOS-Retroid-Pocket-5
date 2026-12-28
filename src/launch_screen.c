@@ -850,6 +850,7 @@ static void p8_page_screen(app *a)
 		}
 		if (a->in.pressed[IN_ACCEPT] && update_page_key(&p, "A") == SUA_NONE)
 			uisound_play(DS_SOUND_DENY);
+		if (g_menu_closing) break;          /* the sheet wants the shelf (sheet_shelf) */
 		tick_tint(a);
 		tick_theme(a);
 		update_page_draw(a, T(S_PICO8_PAGE_TITLE), &p, np, nnotes, icon);
@@ -1176,6 +1177,7 @@ static void pm_install_loop(app *a, const system_cfg *s, SDL_Texture *icon)
 			break;
 		}
 
+		if (g_menu_closing) break;          /* the sheet wants the shelf (sheet_shelf) */
 		tick_tint(a);
 		tick_theme(a);
 		{
