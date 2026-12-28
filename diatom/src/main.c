@@ -47,6 +47,18 @@
 #include "thname.h"
 #include "../port/recpill.h"     /* RECPILL_TV */
 #define SHARESIGN_TV_HERE sharesign_tv_beside()
+#ifdef DIATOM_SHARE_STATE_ENV
+/* Another file in the desktop build only, so a test's share and another
+ * program's never meet; a device build has the one that zystream writes */
+static const char *share_state(void)
+{
+	const char *p = getenv("DIATOM_SHARE_STATE");
+
+	return p && *p ? p : "/tmp/zyperos-share.state";
+}
+#define SHARESIGN_STREAM share_state()
+#define SHARESIGN_TV     "/tmp/zyperos-sharetv.state"
+#endif
 #include "../port/sharesign.h"
 #include "../../src/crashcode.h"   /* the code of a crash, kept for the launcher */
 
