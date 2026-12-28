@@ -706,6 +706,13 @@ pub fn write_details(volume: &Path, folder: &str, games: &[(Vec<String>, crate::
     merge_onto(volume, folder, &new)
 }
 
+/// The games a list marks favorites (<favorite>true</favorite>), each by its file's name, as <path> has it
+pub fn favorites(text: &str) -> Vec<String> {
+    parse(text).unwrap_or_default().iter().filter(|e| e.field("favorite").is_some_and(|v| v.trim().eq_ignore_ascii_case("true")))
+        .filter_map(|e| Some(unescape(e.field("path")?).replace('\\', "/").trim_end_matches('/').rsplit('/').next()?.trim().to_string()))
+        .filter(|n| !n.is_empty()).collect()
+}
+
 /// `new` merged into the card's list for `folder`, written whole beside it and renamed over
 fn merge_onto(volume: &Path, folder: &str, new: &[Entry]) -> Result<(), String> {
     if new.is_empty() {

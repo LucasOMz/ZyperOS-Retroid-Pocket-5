@@ -299,7 +299,9 @@
 	migrationSend = () => {
 		if (!M.picked || !M.plan || !M.from || !M.from.src) return null;
 		const items = [...own().rest, ...artGoes().flatMap((a) => a.items)];
-		return items.length ? { source: M.from.split || M.from.src, items, coverLevel: state.games.media.coverShrink ? state.games.media.coverLevel : null } : null;
+		// (a game list's favorites, for every game on the card: migcopy.rs, favorites)
+		const lists = kept().filter((it) => it.kind === "gamelist" && it.favs && it.favs.length);
+		return items.length || lists.length ? { source: M.from.split || M.from.src, items, lists, coverLevel: state.games.media.coverShrink ? state.games.media.coverLevel : null } : null;
 	};
 
 	// the summary's rows: each kind, its count and size
@@ -309,7 +311,7 @@
 		// (a save that is a folder, a PSP one, counted once: migplan.rs, Item.whole)
 		// (a clock (.rtc) and a state's picture go with theirs, uncounted)
 		// (a Dreamcast or PlayStation memory card, by the saves it holds: migplan.rs, Item.holds)
-		const count = (k) => { const l = (by[k] || []).filter((it) => !/\.(rtc|bmp)$/i.test(it.to)); return l.filter((it) => !it.whole).reduce((t, it) => t + (it.holds || 1), 0) + new Set(l.filter((it) => it.whole).map((it) => it.whole)).size; };
+		const count = (k) => { const l = (by[k] || []).filter((it) => !/\.(rtc|bmp|cfg)$/i.test(it.to)); return l.filter((it) => !it.whole).reduce((t, it) => t + (it.holds || 1), 0) + new Set(l.filter((it) => it.whole).map((it) => it.whole)).size; };
 		const size = (k) => (by[k] || []).reduce((t, it) => t + it.bytes, 0);
 		const where = (k) => {
 			const f = [...new Set((by[k] || []).map((it) => it.from.split("/").slice(0, -1).join("/") || "/"))].slice(0, 2);
@@ -346,7 +348,8 @@
 			out.push([k, name, got >= all ? "All of them" : (all - got).toLocaleString() + " left out", !got ? "None" : many(got, one) + " · " + (left ? about : "") + gb(left ? left.reduce((t, x) => t + (x.after != null ? x.after : x.bytes || (x.track && x.track.bytes) || 0), 0) : b(k))]);
 		}
 		if (n("art")) out.push(["art", "Box art", artLeft() ? "Left out for " + many(artLeft(), "system") : "All of them", !artOn ? artSaid(artAll()) + " · " + gb(b("art")) : artSaid(artKinds()) ? artSaid(artKinds()) + " · " + about + gb(artNow()) : "None"]);
-		if (n("fav")) out.push(["fav", "Favorites", "From gamelist.xml", many(n("fav"), "list")]);
+		const favs = M.plan.items.filter((it) => it.kind === "gamelist" && sysOn(it)).reduce((t, it) => t + (it.favs || []).length, 0);
+		if (favs) out.push(["fav", "Favorites", "From gamelist.xml", many(favs, "game")]);
 		if (n("coll")) out.push(["coll", "Collections", "Games you grouped yourself, such as RPGs." + (M.install ? "" : " Added to the collections on this card."), many(n("coll"), "collection")]);
 		return out;
 	}
@@ -679,8 +682,8 @@
 	// where a folder is: a drive's or a share's own name, or "" for this computer
 	const placeOf = (p) => { const m = String(p || "").match(/^\/Volumes\/([^/]+)|^\/(?:run\/)?media\/[^/]+\/([^/]+)|^\/mnt\/([^/]+)|^\\\\([^\\]+\\[^\\]+)/), d = /^[A-Za-z]:/.exec(p || ""); return m ? m[1] || m[2] || m[3] || m[4] : d && pcAt && /^[A-Za-z]:/.test(pcAt) && d[0].toUpperCase() !== pcAt.slice(0, 2).toUpperCase() ? d[0] : ""; };
 	const onPlace = (p) => "on " + (placeOf(p) || "this computer");
-	// "This computer / Documents / ZyperOS Backups", "Samsung T7 / Backups"
-	const placeSaid = (p) => { const n = placeOf(p); return [n || "This computer", ...String(p).replace(n ? /^\/Volumes\/[^/]+|^\/(?:run\/)?media\/[^/]+\/[^/]+|^\/mnt\/[^/]+|^\\\\[^\\]+\\[^\\]+|^[A-Za-z]:/ : /^\/(?:Users|home)\/[^/]+|^[A-Za-z]:\\Users\\[^\\]+/, "").split(/[\\/]/).filter(Boolean)].join(" / "); };
+	// "This computer / Home folder / ZyperOS Backups", "Samsung T7 / Backups"
+	const placeSaid = (p) => { const n = placeOf(p); return [n || "This computer", !n && /^\/(?:Users|home)\/[^/]+|^[A-Za-z]:\\Users\\[^\\]+/.test(p) ? "Home folder" : "", ...String(p).replace(n ? /^\/Volumes\/[^/]+|^\/(?:run\/)?media\/[^/]+\/[^/]+|^\/mnt\/[^/]+|^\\\\[^\\]+\\[^\\]+|^[A-Za-z]:/ : /^\/(?:Users|home)\/[^/]+|^[A-Za-z]:\\Users\\[^\\]+/, "").split(/[\\/]/)].filter(Boolean).join(" / "); };
 	const srcAtPath = () => M.from.backedUp ? M.from.backedUp.path : M.from.path;
 	const fromSub = (hh) => (M.from.folder || M.from.backedUp ? ["On " + (placeOf(srcAtPath()) || "this computer"), M.from.backedUp ? gb(M.from.backedUp.bytes) : M.from.bytes ? gb(srcAll()) : ""] : [hh || M.from.card && M.from.card.name, srcSize(M.from)]).filter(Boolean).join(" · ");
 	const toSub = (c, hh) => !c ? "" : c.id === "planned" ? c.gb + " GB" : [hh || c.name, printedSize(c.size_bytes)].filter(Boolean).join(" · ");
@@ -1475,7 +1478,7 @@
 				step(2, h("span", { class: "rd-bay" }, sdPic(M.dest && M.dest.os ? "ZyperOS" : "To", at === 2 ? "going-in" : ""), slot()), M.dest && M.dest.os ? "Insert the ZyperOS card" : "Insert the card you're migrating to", "Remove " + name + " first.")),
 			st === "running" ? bar : "",
 			M.error ? errEl(M.error) : "",
-			h("p", { class: "sum-skip", text: "Saved to " + (parent ? placeSaid(parent[0]) : "Documents / ZyperOS Backups") + ". The backup can be kept or deleted after " + SAVE + "." }));
+			h("p", { class: "sum-skip", text: "Saved to " + (parent ? placeSaid(parent[0]) : "This computer / Home folder / ZyperOS Backups") + ". The backup can be kept or deleted after " + SAVE + "." }));
 	}
 
 	// ---- Card Backup --------------------------------------------------------

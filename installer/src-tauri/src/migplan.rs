@@ -115,6 +115,9 @@ pub struct Item {
     /// Box art and videos from a folder with no gamelist.xml: Add Files, which goes by the lists, doesn't send them
     #[serde(default)]
     pub unlisted: bool,
+    /// The games a gamelist.xml marks favorites, by the names of their files (migcopy.rs, favorites)
+    #[serde(default)]
+    pub favs: Vec<String>,
 }
 
 /// One thing that doesn't come over, and why
@@ -367,6 +370,39 @@ const NOT_SYSTEMS: &[&str] = &[
     "ports_scripts", "gamedata", "homebrew", "imageviewer", "update", "build", "apps", "imgs", "saves", "states",
 ];
 
+/// MAME cores whose saves are of no core ZyperOS has: their folders
+const OTHER_MAME: &[&str] = &["mame2000", "mame2003", "mame2003_midway", "mame2010", "mame2015", "mame2016", "mame"];
+/// (tools/from-rogue.sh leaves the same behind)
+const MAME_SAVES: &str = "High scores of a MAME version ZyperOS does not have";
+
+/// An arcade game's high scores and memory, `from` in the source, to where the same core keeps them on ZyperOS (as
+/// tools/from-rogue.sh and docs/system/saves.md have it): FinalBurn Neo's .hi .nv .fs .memcard, in its folder fbneo,
+/// Saves/fbneo; MAME 2003-Plus's hi, nvram, cfg, memcard and diff folders, in its folder mame2003-plus,
+/// Saves/mame2003-plus. Another MAME's are named as not copied. Whether it was one of these
+fn arcade_save(from: &str, f: &Entry, shelf: &'static str, plan: &mut Plan) -> bool {
+    let low = from.to_lowercase();
+    let mut up = low.rsplit('/').skip(1);
+    let (dir, above) = (up.next().unwrap_or_default(), up.next().unwrap_or_default());
+    let x = ext(&f.name);
+    let kept = ["hi", "nvram", "cfg", "memcard", "diff"].contains(&dir);
+    let to = if kept && matches!(above, "mame2003-plus" | "mame2003_plus") {
+        format!("Saves/mame2003-plus/{dir}/{}", f.name)
+    } else if matches!(dir, "fbneo" | "fba" | "finalburn neo") && ["hi", "nv", "fs", "memcard"].contains(&x.as_str()) {
+        format!("Saves/fbneo/{}", f.name)
+    } else if matches!(dir, "hi" | "nvram" | "memcard") && OTHER_MAME.contains(&above) {
+        let core = from.rsplitn(3, '/').nth(2).unwrap_or_default().to_string();
+        match plan.skipped.iter_mut().find(|s| s.reason == MAME_SAVES && s.path == core) {
+            Some(s) => s.files += 1,
+            None => plan.skipped.push(Skip { path: core, reason: MAME_SAVES.into(), files: 1, to: None }),
+        }
+        return true;
+    } else {
+        return false;
+    };
+    plan.items.push(item(Kind::Save, from, &to, f, None, shelf));
+    true
+}
+
 /// What a games folder's system folder holds: its games, its art and
 /// gamelist, and the saves beside its games
 fn system_folder(r: &Reader, dir: &str, shelf: &'static str, plan: &mut Plan, stems: &mut BTreeMap<String, Vec<&'static str>>) {
@@ -386,7 +422,16 @@ fn system_folder(r: &Reader, dir: &str, shelf: &'static str, plan: &mut Plan, st
         let from = join(dir, &rel);
         let x = ext(&e.name);
         if e.name.eq_ignore_ascii_case("gamelist.xml") && !rel.contains('/') {
-            plan.items.push(item(Kind::Gamelist, &from, &format!("Roms/{folder}/gamelist.xml"), &e, None, shelf));
+            let mut it = item(Kind::Gamelist, &from, &format!("Roms/{folder}/gamelist.xml"), &e, None, shelf);
+            it.favs = match r.read(&from) {
+                Ok(b) => crate::esmedia::favorites(&String::from_utf8_lossy(&b)),
+                Err(e) => {
+                    log_line!("the favorites in {from}: {e}");
+                    Vec::new()
+                }
+            };
+            plan.items.push(it);
+        } else if arcade_save(&from, &e, shelf, plan) {
         } else if is_state(&e.name) {
             plan.skipped.push(Skip { path: from, reason: STATES.into(), files: 1, to: None });
         } else if shelf == "N64" && N64_PARTS.contains(&x.as_str()) {
@@ -506,7 +551,7 @@ fn save_ext(x: &str) -> &str {
 }
 
 fn item(kind: Kind, from: &str, to: &str, e: &Entry, convert: Option<Convert>, shelf: &'static str) -> Item {
-    Item { kind, from: from.to_string(), to: to.to_string(), bytes: e.bytes, modified: e.modified, convert, shelf: Some(shelf.to_string()), whole: None, holds: None, unlisted: false }
+    Item { kind, from: from.to_string(), to: to.to_string(), bytes: e.bytes, modified: e.modified, convert, shelf: Some(shelf.to_string()), whole: None, holds: None, unlisted: false, favs: Vec::new() }
 }
 
 /// A folder of plain files (BIOS, music, video) to one on the card, its
@@ -528,7 +573,7 @@ fn plain(r: &Reader, dir: &str, to: &str, kind: Kind, plan: &mut Plan, flatten_t
             shelf: None,
             whole: None,
             holds: None,
-            unlisted: false,
+            unlisted: false, favs: Vec::new(),
         });
     }
     if row.files > 0 {
@@ -628,6 +673,13 @@ pub fn plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
             }
         }
     }
+    // the arcade cores' own, a folder a core in the folders of saves (saves/fbneo/fbneo/, ZyperOS's Saves/fbneo/)
+    let own: &[&str] = if os == Some(Os::ZyperOS) { &["saves"] } else { &[] };
+    for d in p.saves_by_system.iter().chain(p.saves_by_core).chain(own).filter_map(|d| find(r, d)) {
+        for (rel, f) in files_under(r, &d, 3, &|n| n.eq_ignore_ascii_case("ppsspp") || n.eq_ignore_ascii_case("psp")) {
+            arcade_save(&join(&d, &rel), &f, "ARCADE", &mut plan);
+        }
+    }
     if os == Some(Os::ZyperOS) {
         zyperos_saves(r, &stems, &mut plan);
         handhelds(r, &mut plan);
@@ -685,7 +737,8 @@ pub fn plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
     plan.items.retain(|i| {
         // (the accounts are rows of the settings' database, not a file of their own)
         // (and every Dreamcast memory card goes into the card's one)
-        let fresh = matches!(i.kind, Kind::Accounts | Kind::Vmu | Kind::PsCard)
+        // (and each game list's favorites are looked for)
+        let fresh = matches!(i.kind, Kind::Accounts | Kind::Vmu | Kind::PsCard | Kind::Gamelist)
             || (i.kind != Kind::Save || i.whole.is_some() || i.modified == newest[&i.to.to_lowercase()]) && seen.insert(i.to.to_lowercase());
         if !fresh {
             *doubles.entry((parent(&i.from), parent(&i.to))).or_default() += 1;
@@ -710,7 +763,7 @@ pub fn plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
     plan.skipped.extend(states.into_iter().map(|(path, files)| Skip { path, reason: STATES.into(), files, to: None }));
     // (a save that is a folder, a PSP one, counted once)
     let wholes: BTreeSet<&str> = plan.items.iter().filter(|i| i.kind == Kind::Save).filter_map(|i| i.whole.as_deref()).collect();
-    let saves = (plan.items.iter().filter(|i| i.kind == Kind::Save && i.whole.is_none() && !i.to.ends_with(".rtc")).count() + wholes.len()) as u32;
+    let saves = (plan.items.iter().filter(|i| i.kind == Kind::Save && i.whole.is_none() && !i.to.ends_with(".rtc") && !i.to.ends_with(".cfg")).count() + wholes.len()) as u32;
     if saves > 0 {
         let bytes = plan.items.iter().filter(|i| i.kind == Kind::Save).map(|i| i.bytes).sum();
         plan.rows.push(Row { from: "Saves".into(), becomes: "Saves".into(), kind: Kind::Save, files: saves, bytes });
@@ -763,7 +816,7 @@ fn save_by_name(dir: &str, f: &Entry, shelf: &'static str, folder: &str, os: Opt
         shelf: Some(shelf.to_string()),
         whole: None,
         holds: None,
-        unlisted: false,
+        unlisted: false, favs: Vec::new(),
     });
 }
 
@@ -871,7 +924,7 @@ fn zyperos_saves(r: &Reader, stems: &BTreeMap<String, Vec<&'static str>>, plan: 
             shelf: shelf.map(str::to_string),
             whole: None,
             holds: None,
-            unlisted: false,
+            unlisted: false, favs: Vec::new(),
         });
     };
     if let Some(saves) = find(r, "saves") {
@@ -896,7 +949,7 @@ fn zyperos_saves(r: &Reader, stems: &BTreeMap<String, Vec<&'static str>>, plan: 
                 cards.sort_by_key(|f| f.name.to_ascii_lowercase());
                 for f in cards {
                     let it = Item { kind: Kind::Vmu, from: join(&from, &f.name), to: String::new(), bytes: f.bytes, modified: f.modified,
-                                    convert: None, shelf: None, whole: None, holds: None, unlisted: false };
+                                    convert: None, shelf: None, whole: None, holds: None, unlisted: false, favs: Vec::new() };
                     memory_card(r, plan, it, "Saves/flycast/vmu_save_A1.bin");
                 }
                 continue;
@@ -935,7 +988,7 @@ fn handhelds(r: &Reader, plan: &mut Plan) {
         let dir = join(&ud, &dev.name);
         let files = r.list(&dir);
         let one = |kind: Kind, from: String, e: &Entry, plan: &mut Plan| {
-            plan.items.push(Item { kind, to: from.clone(), from, bytes: e.bytes, modified: e.modified, convert: None, shelf: None, whole: None, holds: None, unlisted: false });
+            plan.items.push(Item { kind, to: from.clone(), from, bytes: e.bytes, modified: e.modified, convert: None, shelf: None, whole: None, holds: None, unlisted: false, favs: Vec::new() });
         };
         let Some(db) = files.iter().find(|e| !e.dir && e.name == "zyperos.db") else { continue };
         let from = join(&dir, &db.name);
@@ -986,7 +1039,7 @@ fn psp_saves(r: &Reader, stick: &str, plan: &mut Plan) {
                 shelf: Some("PSP".to_string()),
                 whole: Some(whole.clone()),
                 holds: None,
-                unlisted: false,
+                unlisted: false, favs: Vec::new(),
             });
         }
     }
@@ -1006,7 +1059,7 @@ fn collections(r: &Reader, plan: &mut Plan) {
             shelf: None,
             whole: None,
             holds: None,
-            unlisted: false,
+            unlisted: false, favs: Vec::new(),
         });
     }
 }
@@ -1191,6 +1244,32 @@ mod tests {
         }
     }
 
+    /// The arcade cores' high scores and memory, beside the games and in the folder of saves, the newer kept; those of
+    /// a MAME ZyperOS has no core of are said
+    #[test]
+    fn arcade_scores() {
+        let d = tree("arcade", &[
+            ("roms/fbneo/sf2.zip", b"z"), ("roms/fbneo/fbneo/sf2.hi", b"h"), ("roms/fbneo/FinalBurn Neo/fbneo/sf2.nv", b"n"),
+            ("roms/mame/pacman.zip", b"z"), ("roms/mame/mame2003-plus/hi/pacman.hi", b"h"), ("roms/mame/mame2003-plus/nvram/pacman.nv", b"n"),
+            ("roms/mame/mame2003-plus/cfg/pacman.cfg", b"c"), ("roms/mame/mame2010/hi/galaga.hi", b"h"), ("roms/mame/mame2010/nvram/galaga.nv", b"h"),
+            ("roms/mame/mame2010/cfg/galaga.cfg", b"h"), ("saves/fbneo/fbneo/sf2.hi", b"newer"), ("saves/neogeo/fbneo/mslug.memcard", b"m"),
+        ]);
+        let t = |s: u64| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s);
+        for (f, s) in [("roms/fbneo/fbneo/sf2.hi", 1_600_000_000), ("saves/fbneo/fbneo/sf2.hi", 1_700_000_000)] {
+            std::fs::File::options().write(true).open(d.join(f)).unwrap().set_modified(t(s)).unwrap();
+        }
+        let p = plan(&Reader::open(&crate::migsource::Source::Folder { path: d.clone() }).unwrap(), Some(Os::Knulli), "roms");
+        let mut got: Vec<(&str, &str)> = p.items.iter().filter(|i| i.kind == Kind::Save).map(|i| (i.from.as_str(), i.to.as_str())).collect();
+        got.sort_by_key(|x| x.1);
+        assert_eq!(got, [
+            ("saves/neogeo/fbneo/mslug.memcard", "Saves/fbneo/mslug.memcard"), ("saves/fbneo/fbneo/sf2.hi", "Saves/fbneo/sf2.hi"),
+            ("roms/fbneo/FinalBurn Neo/fbneo/sf2.nv", "Saves/fbneo/sf2.nv"), ("roms/mame/mame2003-plus/cfg/pacman.cfg", "Saves/mame2003-plus/cfg/pacman.cfg"),
+            ("roms/mame/mame2003-plus/hi/pacman.hi", "Saves/mame2003-plus/hi/pacman.hi"), ("roms/mame/mame2003-plus/nvram/pacman.nv", "Saves/mame2003-plus/nvram/pacman.nv")]);
+        let said: Vec<_> = p.skipped.iter().filter(|s| s.reason == MAME_SAVES).map(|s| (s.path.as_str(), s.files)).collect();
+        assert_eq!(said, [("roms/mame/mame2010", 2)]);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn a_minui_card() {
         let d = tree("minui", &[
@@ -1303,6 +1382,7 @@ mod tests {
             let r = Reader::open(&src).unwrap();
             let p = plan(&r, Some(c.os), &games);
             println!("{path}: {} — {} items, {} not copied", c.name, p.items.len(), p.skipped.len());
+            println!("    {} favorites", p.items.iter().map(|i| i.favs.len()).sum::<usize>());
             for row in &p.rows {
                 println!("    {} → {} ({} files, {} MB)", row.from, row.becomes, row.files, row.bytes >> 20);
             }

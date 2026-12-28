@@ -37,6 +37,9 @@ use crate::shrink::{cover_from, is_jpeg, CoverLevel};
 pub struct Migration {
     pub source: Source,
     pub items: Vec<Item>,
+    /// The game lists whose favorites go onto the card (favorites)
+    #[serde(default)]
+    pub lists: Vec<Item>,
     /// How far its box art is made smaller (Compression Settings), as Add
     /// Files' is; None: as it is, a JPEG a PNG all the same
     #[serde(rename = "coverLevel", default)]
@@ -67,6 +70,10 @@ pub struct Sent {
     /// PlayStation saves left out: slot 2's card had too few free blocks (psmc.rs)
     #[serde(rename = "playstationFull")]
     pub playstation_full: Vec<String>,
+    /// Games made favorites on the card, and those left out: no game of that name is on it, [its folder, its file]
+    pub favorites: u32,
+    #[serde(rename = "favoritesNone")]
+    pub favorites_none: Vec<(String, String)>,
     /// Pictures left out: JPEGs that can't be read, so can't be made the PNG ZyperOS draws
     pub unreadable: Vec<String>,
 }
@@ -75,6 +82,8 @@ impl Sent {
     fn one(&mut self, it: &Item) {
         self.copied += 1;
         match it.kind {
+            // (MAME 2003-Plus's settings of a game are no save)
+            Kind::Save if it.to.ends_with(".cfg") => {}
             Kind::Save | Kind::Vmu | Kind::PsCard => self.saves += 1,
             // (a state's picture goes with it, and is no save of its own)
             Kind::State if !it.to.ends_with(".bmp") => self.saves += 1,
@@ -509,8 +518,51 @@ pub fn write(
         put(&r, it, bytes, &dir, &name, ext4, cache, check)?;
         sent.one(it);
     }
+    favorites(volume, &m.lists, &mut sent)?;
     progress(m.items.len(), m.items.len());
     Ok(sent)
+}
+
+/// The game lists' favorites onto the card, for every game it has by now, copied in this run or there before: a row
+/// each in its library (src/favorites.c), made if it has none yet. The handheld takes a list's own favorites only for
+/// a game it has not seen before (src/esmedia.c, es_import)
+fn favorites(volume: &Path, lists: &[Item], sent: &mut Sent) -> Result<(), String> {
+    let mut rows = Vec::new();
+    for it in lists.iter().filter(|it| !it.favs.is_empty()) {
+        let Some(s) = it.shelf.as_deref().and_then(crate::games::shelf_of) else { continue };
+        let on_card = crate::cardgames::shelf(volume, s.tag, s.folder, s.exts);
+        let stem = |n: &str| n.rsplit_once('.').map_or(n, |(a, _)| a).to_lowercase();
+        for f in &it.favs {
+            // by its file's name, or the game's: a compressed game has another type, a disc game a folder of its own
+            let (whole, bare) = (f.to_lowercase(), stem(f));
+            let base = |g: &crate::cardgames::CardGame| g.file.rsplit('/').next().unwrap_or_default().to_string();
+            let game = on_card.iter().find(|g| base(g).to_lowercase() == whole)
+                .or_else(|| on_card.iter().find(|g| stem(&base(g)) == bare || g.name.to_lowercase() == bare || g.name.to_lowercase() == whole));
+            match game {
+                Some(g) => rows.push(format!("fav.{}\t{}", g.tag, g.file)),
+                None => sent.favorites_none.push((s.folder.to_string(), f.clone())),
+            }
+        }
+    }
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let to = crate::cardlib::db_path(volume);
+    let dir = to.parent().unwrap_or(volume);
+    std::fs::create_dir_all(dir).map_err(|e| format!("Making {}: {e}", dir.display()))?;
+    sent.favorites = (|| -> rusqlite::Result<u32> {
+        let mut conn = rusqlite::Connection::open(&to)?;
+        conn.execute_batch(LIBRARY_SCHEMA)?;
+        let tx = conn.transaction()?;
+        let mut n = 0;
+        for k in &rows {
+            n += tx.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?1, '1')", [k])? as u32;
+        }
+        tx.commit()?;
+        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(n)
+    })().map_err(|e| format!("The favorites could not be saved on the card: {e}"))?;
+    Ok(())
 }
 
 fn file_name(p: &Path) -> String {
@@ -595,7 +647,7 @@ mod tests {
         let src = Source::Folder { path: old.clone() };
         let r = Reader::open(&src).unwrap();
         let p = plan(&r, Some(Os::MinUI), "Roms");
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind != Kind::Game).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind != Kind::Game).collect() };
         let sent = write(&card, &m, &cache, true, &mut |_, _| {}, &|| false).unwrap();
         let read = |p: &str| std::fs::read(card.join(p)).unwrap();
         assert_eq!(read("Saves/Game Boy Advance/Golden Sun.srm"), b"newer save");
@@ -612,6 +664,34 @@ mod tests {
         for d in [old, card, cache] {
             std::fs::remove_dir_all(d).unwrap();
         }
+    }
+
+    /// A game list's favorites: for a game copied now and for one there before, by its name whatever its type; one with
+    /// no game on the card is said. A favorite of the card's own stays
+    #[test]
+    fn favorites_of_every_game_on_the_card() {
+        let d = temp("favs");
+        let (old, card) = (d.join("old"), d.join("card"));
+        put_at(&old, "roms/nes/gamelist.xml", b"<gameList><game><path>./A &amp; B.zip</path><favorite>true</favorite></game><game><path>./Not.nes</path></game>\
+            <game><path>./Gone.nes</path><favorite>true</favorite></game><game><path>./There.nes</path><name>x</name><favorite>True</favorite></game></gameList>");
+        put_at(&old, "roms/nes/A & B.zip", b"a");
+        put_at(&card, "Roms/NES/A & B.nes", b"a");
+        put_at(&card, "Roms/NES/There.nes", b"t");
+        put_at(&card, "Roms/NES/Mine.nes", b"m");
+        let src = Source::Folder { path: old.clone() };
+        let p = plan(&Reader::open(&src).unwrap(), Some(Os::Knulli), "roms");
+        let lists: Vec<Item> = p.items.into_iter().filter(|i| i.kind == Kind::Gamelist).collect();
+        assert_eq!(lists[0].favs, ["A & B.zip", "Gone.nes", "There.nes"]);
+        let m = Migration { source: src, cover_level: None, lists, items: Vec::new() };
+        let sent = write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
+        assert_eq!(sent.favorites, 2);
+        assert_eq!(sent.favorites_none, [("NES".to_string(), "Gone.nes".to_string())]);
+        crate::cardset::change(&card, "NES", "NES", "Mine.nes", crate::cardset::Change::Favorite(true)).unwrap();
+        write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
+        let mut got: Vec<String> = crate::cardlib::Library::open(&card).unwrap().unwrap().favorites().into_iter().collect();
+        got.sort();
+        assert_eq!(got, ["NES\tA & B.nes", "NES\tMine.nes", "NES\tThere.nes"]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// A game's save beside it and another in the saves folder: the newer goes, whichever is read first, and with its
@@ -636,7 +716,7 @@ mod tests {
                 let run = || {
                     let source = Source::Folder { path: from.clone() };
                     let p = plan(&Reader::open(&source).unwrap(), Some(Os::Knulli), "roms");
-                    write(&card, &Migration { source, cover_level: None, items: p.items }, &cache.join("c"), true, &mut |_, _| {}, &|| false).unwrap()
+                    write(&card, &Migration { source, cover_level: None, lists: Vec::new(), items: p.items }, &cache.join("c"), true, &mut |_, _| {}, &|| false).unwrap()
                 };
                 let to = card.join("Saves/SNES/Zelda.srm");
                 run();
@@ -690,7 +770,7 @@ mod tests {
             let src = Source::Folder { path: old.clone() };
             let p = plan(&Reader::open(&src).unwrap(), Some(os), "");
             assert!(!p.skipped.iter().any(|s| s.reason.contains("PSP")), "{os:?}: {:?}", p.skipped);
-            let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind == Kind::Save).collect() };
+            let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Save).collect() };
             assert_eq!(m.items.len(), 9, "{os:?}");
             let sent = write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
             let read = |p: &str| std::fs::read(card.join(p)).unwrap();
@@ -742,7 +822,7 @@ mod tests {
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::ZyperOS), "Roms");
         let row = p.rows.iter().find(|r| r.kind == Kind::Save).unwrap();
         assert_eq!(row.files, 2, "the clock and the backup are not saves");
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| matches!(i.kind, Kind::Save | Kind::State)).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| matches!(i.kind, Kind::Save | Kind::State)).collect() };
         assert!(m.items.iter().all(|i| i.shelf.as_deref() == Some("GBA")), "{:?}", m.items);
         write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
         let read = |p: &str| String::from_utf8(std::fs::read(card.join(p)).unwrap()).unwrap();
@@ -802,7 +882,7 @@ mod tests {
         drop(n);
         let src = Source::Folder { path: old.clone() };
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::ZyperOS), "Roms");
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind == Kind::Library).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Library).collect() };
         assert_eq!(m.items.len(), 1);
         write(&card, &m, &card.join(".cache"), false, &mut |_, _| {}, &|| false).unwrap();
         let n = rusqlite::Connection::open(card.join(lib)).unwrap();
@@ -851,7 +931,7 @@ mod tests {
         let kinds = |k: Kind| p.items.iter().filter(|i| i.kind == k).count();
         assert_eq!((kinds(Kind::Settings), kinds(Kind::Accounts), kinds(Kind::Wifi)), (2, 1, 1), "{:?}", p.items);
         let get = |items: Vec<Item>| {
-            let m = Migration { source: src.clone(), cover_level: None, items };
+            let m = Migration { source: src.clone(), cover_level: None, lists: Vec::new(), items };
             write(&card, &m, &card.join(".cache"), false, &mut |_, _| {}, &|| false).unwrap();
             let n = rusqlite::Connection::open(card.join(dev).join("zyperos.db")).unwrap();
             let mut st = n.prepare("SELECT key || '=' || value FROM settings ORDER BY key").unwrap();
@@ -894,7 +974,7 @@ mod tests {
         assert_eq!(cards, [("userdata/bios/vmu_save_B1.bin", "Bios/dc/vmu_save_A1.bin", Some(1)),
                            ("userdata/bios/vmu_save_C1.bin", "Bios/dc/vmu_save_A1.bin", Some(1))]);
         assert!(p.items.iter().any(|i| i.kind == Kind::Bios && i.to == "Bios/dc_boot.bin"));
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind == Kind::Vmu).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Vmu).collect() };
         let sent = write(&card, &m, &card.join(".cache"), false, &mut |_, _| {}, &|| false).unwrap();
         let after = std::fs::read(card.join("Bios/dc/vmu_save_A1.bin")).unwrap();
         assert_eq!(after.len(), crate::vmu::SIZE);
@@ -910,7 +990,7 @@ mod tests {
         put_at(&zy, "Saves/flycast/vmu_save_A1.bin", &vmu(&[("SOULCALIBUR_", 6, 0x01, 5)]));
         let src = Source::Folder { path: zy.clone() };
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::ZyperOS), "Roms");
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind == Kind::Vmu).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Vmu).collect() };
         write(&card2, &m, &card2.join(".cache"), false, &mut |_, _| {}, &|| false).unwrap();
         assert_eq!(names(&std::fs::read(card2.join("Saves/flycast/vmu_save_A1.bin")).unwrap()), ["SOULCALIBUR_".to_string()]);
         for d in [old, card, zy, card2] {
@@ -949,7 +1029,7 @@ mod tests {
         assert_eq!(got, [(Kind::Save, "Saves/PlayStation/Final Fantasy VII (USA).srm", None),
                          (Kind::PsCard, "Saves/pcsx-card2.mcd", Some(1)), (Kind::PsCard, "Saves/pcsx-card2.mcd", Some(2))]);
         assert!(p.skipped.iter().any(|s| s.path.ends_with("Odd_1.mcd") && s.reason == "Not a PlayStation memory card ZyperOS reads"));
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| matches!(i.kind, Kind::Save | Kind::PsCard)).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| matches!(i.kind, Kind::Save | Kind::PsCard)).collect() };
         let sent = write(&card, &m, &card.join(".cache"), false, &mut |_, _| {}, &|| false).unwrap();
         assert_eq!(names(&std::fs::read(card.join("Saves/PlayStation/Final Fantasy VII (USA).srm")).unwrap()), ["BASCUS-94163FF7".to_string()]);
         let slot2 = std::fs::read(card.join("Saves/pcsx-card2.mcd")).unwrap();
@@ -984,7 +1064,7 @@ mod tests {
         got.sort();
         assert_eq!(got, [(Kind::Game, "Roms/Game Boy Advance/Pokemon.gba"), (Kind::Game, "Roms/PlayStation/Rayman (USA).cue"),
                          (Kind::Save, "Saves/Game Boy Advance/Pokemon.srm"), (Kind::Save, "Saves/PlayStation/Rayman (USA).srm")]);
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind == Kind::Save).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Save).collect() };
         write(&card, &m, &card.join(".cache"), false, &mut |_, _| {}, &|| false).unwrap();
         assert_eq!(std::fs::read(card.join("Saves/Game Boy Advance/Pokemon.srm")).unwrap(), b"save");
         assert!(crate::psmc::saves(&std::fs::read(card.join("Saves/PlayStation/Rayman (USA).srm")).unwrap()).unwrap()
@@ -1004,7 +1084,7 @@ mod tests {
         put_at(&old, "Roms/GBA/Game.gba", b"g");
         let src = Source::Folder { path: old.clone() };
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::Onion), "Roms");
-        let m = Migration { source: src, cover_level: None, items: p.items.into_iter().filter(|i| i.kind == Kind::Art).collect() };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Art).collect() };
         write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
         let png = std::fs::read(card.join("Roms/Game Boy Advance/.media/Game.png")).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
@@ -1029,7 +1109,7 @@ mod tests {
         }
         let src = Source::Folder { path: old.clone() };
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::Onion), "Roms");
-        let m = Migration { source: src, cover_level: Some(CoverLevel::Smallest), items: p.items.into_iter().filter(|i| i.kind == Kind::Art).collect() };
+        let m = Migration { source: src, cover_level: Some(CoverLevel::Smallest), lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::Art).collect() };
         let sent = write(&card, &m, &card, true, &mut |_, _| {}, &|| false).unwrap();
         let at = card.join("Roms/Game Boy Advance/.media");
         let big = std::fs::read(at.join("Big.png")).unwrap();
@@ -1054,7 +1134,7 @@ mod tests {
         let src = Source::Ext4 { card: "test-copy".into(), slot: 0 };
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::Rocknix), "roms");
         let card = temp("ext4-card");
-        let m = Migration { source: src, cover_level: None, items: p.items };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items };
         let sent = write(&card, &m, &card.join(".cache"), true, &mut |_, _| {}, &|| false).unwrap();
         assert_eq!(std::fs::read(card.join("Roms/Game Boy Advance/Pokemon.gba")).unwrap(), std::fs::read(Path::new(&dir).join("Pokemon.gba")).unwrap());
         assert_eq!(std::fs::read(card.join("Saves/Game Boy Advance/Pokemon.srm")).unwrap(), b"save\n");
@@ -1072,7 +1152,7 @@ mod tests {
         put_at(&old, "Saves/GBA/Golden Sun.gba.sav", b"save");
         let src = Source::Folder { path: old.clone() };
         let p = plan(&Reader::open(&src).unwrap(), Some(Os::MinUI), "Roms");
-        let m = Migration { source: src, cover_level: None, items: p.items };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items };
         let first = write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
         assert_eq!((first.copied, first.backups), (2, 0));
         let again = write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
@@ -1108,7 +1188,7 @@ mod tests {
         }
         let new: Vec<String> = p.items.iter().map(|i| i.to.clone()).filter(|to| !card.join(to).exists()).collect();
         std::fs::write(work.join("new.txt"), new.join("\n")).unwrap();
-        let m = Migration { source: src, cover_level: None, items: p.items };
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items };
         let sent = write(&card, &m, &work.join("cache"), true, &mut |_, _| {}, &|| false).unwrap();
         println!("{:.1} s  copied: {sent:?}", t.elapsed().as_secs_f64());
         let again = write(&card, &m, &work.join("cache"), true, &mut |_, _| {}, &|| false).unwrap();

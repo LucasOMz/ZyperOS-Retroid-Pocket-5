@@ -346,7 +346,8 @@ async fn import_backup(app: AppHandle, source: migsource::Source, parent: String
     .map_err(|e| e.to_string())?
 }
 
-/// Where Card Backup puts a card: Documents/ZyperOS Backups, and the free
+/// Where Card Backup puts a card: ZyperOS Backups in the home folder (never
+/// Documents, which iCloud and OneDrive copy to the internet), and the free
 /// bytes for it. Not made here: only a backup makes it (migbackup.rs). Or
 /// `folder`, chosen instead (import_backup_pick), while it is there
 #[tauri::command]
@@ -355,7 +356,7 @@ fn import_backup_parent(app: AppHandle, folder: Option<String>) -> Result<(Strin
         let free = Path::new(&f).is_dir().then(|| migbackup::free_for(Path::new(&f)));
         return free.map(|free| (f, free)).ok_or_else(|| "gone".into());
     }
-    let d = app.path().document_dir().map_err(|e| e.to_string())?.join("ZyperOS Backups");
+    let d = app.path().home_dir().map_err(|e| e.to_string())?.join("ZyperOS Backups");
     let free = migbackup::free_for(&d);
     Ok((d.to_string_lossy().into_owned(), free))
 }
@@ -4553,7 +4554,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
     let jobs: Vec<games::Job> = if job == Job::Games || ahead {
         let picks = games.unwrap_or_default();
         if picks.is_empty() && bios.is_empty() && av.is_empty() && card_art.is_empty() && !ahead && zip.is_none() && !portmaster
-            && migration.as_ref().is_none_or(|m| m.items.is_empty())
+            && migration.as_ref().is_none_or(|m| m.items.is_empty() && m.lists.is_empty())
         {
             return Err("Choose the games to add first.".into());
         }

@@ -11437,14 +11437,20 @@ function finish(f) {
 		const mig = state.migrated;
 		if (mig && mig.copied) {
 			const more = mig.copied - (mig.saves || 0) - (mig.bios || []).length;
-			parts.push([mig.saves && plural(mig.saves, "save", "saves"), mig.bios && mig.bios.length && plural(mig.bios.length, "BIOS file", "BIOS files"), more > 0 && plural(more, "file", "files") + " of settings, favorites and collections"].filter(Boolean).join(", ") + " from " + window.zFrom());
+			parts.push([mig.saves && plural(mig.saves, "save", "saves"), mig.bios && mig.bios.length && plural(mig.bios.length, "BIOS file", "BIOS files"), more > 0 && plural(more, "file", "files") + " of settings and collections"].filter(Boolean).join(", ") + " from " + window.zFrom());
 		}
+		if (mig && mig.favorites) parts.push(plural(mig.favorites, "game", "games") + " made favorites");
 		if (mig && mig.backups) parts.push(plural(mig.backups, "older save", "older saves") + " kept as .bak");
 		if (mig && mig.biosReplaced && mig.biosReplaced.length) parts.push(plural(mig.biosReplaced.length, "BIOS file", "BIOS files") + " replaced: the card's " + (mig.biosReplaced.length === 1 ? "was" : "were") + " the wrong size");
 		if (mig && mig.left.length) parts.push(plural(mig.left.length, "file", "files") + " left as the card had " + (mig.left.length === 1 ? "it" : "them"));
 		if (mig && mig.dreamcastFull && mig.dreamcastFull.length) say.notes.push(plural(mig.dreamcastFull.length, "Dreamcast save", "Dreamcast saves") + " not copied: the memory card is full");
 		if (mig && mig.dreamcastGames && mig.dreamcastGames.length) say.notes.push(plural(mig.dreamcastGames.length, "VMU game", "VMU games") + " not copied");
 		if (mig && mig.playstationFull && mig.playstationFull.length) say.notes.push(plural(mig.playstationFull.length, "PlayStation save", "PlayStation saves") + " not copied: memory card 2 is full");
+		const noFav = (mig && mig.favoritesNone) || [];
+		if (noFav.length) {
+			say.notes.push(plural(noFav.length, "favorite", "favorites") + " not copied: no game of that name on the card");
+			logPage("favorites not copied: " + noFav.map(([d, f]) => d + "/" + f).join("; ").slice(0, 3700));
+		}
 		if (mig && mig.unreadable && mig.unreadable.length) say.notes.push(plural(mig.unreadable.length, "picture", "pictures") + " not copied: cannot be read");
 		const failed = sent ? sent.failed : [];
 		// Games with no cover, and why: none that fits, or GitHub not reached
@@ -13521,7 +13527,7 @@ function demo() {
 				items.push({ kind: "vmu", from: rock ? "bios/dc/vmu_save_A1.bin" : "Bios/dc/vmu_save_A1.bin", to: "Bios/dc/vmu_save_A1.bin", bytes: 131072, modified: 1766300000, convert: null, shelf: null, holds: 4 });
 				for (let i = 0; i < (rock ? 24 : 0); i++) add("music", "roms/music/Song " + (i + 1) + ".mp3", "Music/Song " + (i + 1) + ".mp3", 6e6);
 				if (rock) add("video", "roms/mplayer/Film.mkv", "Videos/Film.mkv", 1.4e9);
-				if (rock) add("gamelist", "roms/snes/gamelist.xml", "Roms/Super Nintendo (SFC)/gamelist.xml", 40000);
+				if (rock) { add("gamelist", "roms/snes/gamelist.xml", "Roms/Super Nintendo (SFC)/gamelist.xml", 40000); items[items.length - 1].favs = Array.from({ length: 12 }, (_, i) => "Game " + (i + 1) + ".sfc"); }
 				else for (const [kind, dir] of [["music", "Music"], ["menumusic", "Menu Music"], ["audiobook", "Audiobooks"], ["video", "Videos"]])
 					for (const [, ts] of DEMO_AV_TREE["/Volumes/ROMS/" + dir]) for (const [rel, bytes] of ts) add(kind, dir + "/" + rel, dir + "/" + rel, bytes);
 				if (!rock) add("collection", "Collections/RPGs.txt", "Collections/RPGs.txt", 900);
@@ -13537,9 +13543,9 @@ function demo() {
 			}
 			case "media_shares": return new Promise((ok) => setTimeout(() => ok(args.videos ? { light: .9, balanced: .83, small: .67, smallest: .56 } : { original: 1, lossless: .8, sharp: .45, balanced: .35, smallest: .22 }), args.videos ? 1500 : 400));
 			case "import_art_shares": return new Promise((ok) => setTimeout(() => ok({ png: { original: 1, lossless: 0.8, sharp: 0.45, balanced: 0.35, smallest: 0.22 }, jpeg: { original: 1.4, lossless: 1.4, sharp: 0.7, balanced: 0.55, smallest: 0.35 } }), 500));
-			case "import_backup_parent": return Promise.resolve(args && args.folder ? [args.folder, 812e9] : ["/Users/you/Documents/ZyperOS Backups", /[?&]tight/.test(location.search) ? 41e9 : 182536110080]);
+			case "import_backup_parent": return Promise.resolve(args && args.folder ? [args.folder, 812e9] : ["/Users/you/ZyperOS Backups", /[?&]tight/.test(location.search) ? 41e9 : 182536110080]);
 			case "import_backup_pick": return Promise.resolve(["/Volumes/Samsung T7/Backups", 812e9]);
-			case "import_pick_folder": return Promise.resolve("/Users/you/Documents/ZyperOS Backups/NextUI card 2026-12-20");
+			case "import_pick_folder": return Promise.resolve("/Users/you/ZyperOS Backups/NextUI card 2026-12-20");
 			case "import_backup": {
 				demo.migStop = false;
 				return new Promise((ok, no) => {
@@ -13884,7 +13890,7 @@ function demo() {
 							const n = args.migration.items.length;
 							demo.migDone = true;
 							for (let k = 1; k <= 10; k++) setTimeout(() => emit("progress", { phase: "migrating", done: Math.round(n * k / 10), total: n }), 200 * k);
-							return setTimeout(() => { emit("migration-copied", { copied: n, backups: 2, left: [] }); end(); }, 2200);
+							return setTimeout(() => { emit("migration-copied", { copied: n, backups: 2, left: [], favorites: 11, favoritesNone: [["NES", "Gone.nes"]] }); end(); }, 2200);
 						}
 						demo.migDone = false;
 						emit("games-copied", sent);
@@ -14046,7 +14052,7 @@ function demo() {
 						demo.migDone = true;
 						for (let k = 1; k <= 10; k++) setTimeout(() => emit("progress", { phase: "migrating", done: Math.round(n * k / 10), total: n }), 200 * k);
 						// (on past the last stage: the copy's end)
-						return setTimeout(() => { emit("migration-copied", { copied: n, backups: 2, left: [] }); phase--; done = Infinity; tick(); }, 2200);
+						return setTimeout(() => { emit("migration-copied", { copied: n, backups: 2, left: [], favorites: 11, favoritesNone: [["NES", "Gone.nes"]] }); phase--; done = Infinity; tick(); }, 2200);
 					}
 					demo.migDone = false;
 					if (args.action === "games") {
@@ -14088,7 +14094,7 @@ function oldGame(shelf, i) {
 	return { name: l[i] || t + " Game " + (i + 1), bytes: Math.round(t === "PS" || t === "SEGACD" ? 2.6e8 + r * 4.4e8 : t === "N64" ? 8e6 + r * 3e7 : t === "GBA" ? 2e6 + r * 6e6 : 3e5 + r * 2.4e6) };
 }
 // where the sample card's files are: the card itself, or its backup on this computer, which holds the same ones
-function oldRoot(paths) { for (const p of paths) { const m = /^(\/Volumes\/ROMS|\/Users\/you\/Documents\/ZyperOS Backups\/[^/]+|\/Volumes\/Samsung T7\/Backups\/[^/]+)(?=\/|$)/.exec(p); if (m) return m[1]; } return null; }
+function oldRoot(paths) { for (const p of paths) { const m = /^(\/Volumes\/ROMS|\/Users\/you\/ZyperOS Backups\/[^/]+|\/Volumes\/Samsung T7\/Backups\/[^/]+)(?=\/|$)/.exec(p); if (m) return m[1]; } return null; }
 function oldScan(g, hive) {
 	const out = [];
 	for (const [shelf, tag, n, ext] of [["Super Nintendo (SFC)", "SFC", 1188, "sfc"], ["Game Boy Advance (GBA)", "GBA", 1296, "gba"], ["PlayStation (PS)", "PS1", 37, "cue"], ["Sega Genesis (MD)", "MD", 154, "md"], ["Sega CD (SEGACD)", "SEGACD", 6, "cue"]])

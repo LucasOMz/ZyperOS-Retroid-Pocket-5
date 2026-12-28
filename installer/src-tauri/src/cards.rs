@@ -2155,7 +2155,7 @@ pub fn stock_keyed(mut stock: crate::stocktree::Stock, cards: &[Card]) -> crate:
 }
 
 /// What a write asked of a card whose ids couldn't be read says
-pub const UNREAD: &str = "This computer couldn't read that card's table, so nothing tells it from another card. Take it out, put it in again, and choose it again. Nothing was written.";
+pub const UNREAD: &str = "This computer could not read that card's partition table, so it cannot be told from another card. Take it out, put it in again, and choose it again. Nothing was written.";
 
 /// What a write asked of a fixed disk says
 pub const FIXED_REFUSED: &str = "This looks like a fixed disk, as a hard drive is. Put the card in another card reader. Nothing was written.";

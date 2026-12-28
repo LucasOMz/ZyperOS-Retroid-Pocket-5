@@ -263,8 +263,9 @@ ever read.
   erased, and gets ZyperOS.
 - **With two card readers,** the files go from one card to the other. **With
   one,** the card is first copied to this computer and every file checked,
-  then a page asks for the cards to be swapped. The backup stays until you
-  delete it.
+  then a page asks for the cards to be swapped. The backup goes in **ZyperOS
+  Backups** in your home folder, or where **Change…** says, and stays until
+  you delete it.
 
 **Migration Settings** lists what will be copied: games, saves, BIOS files,
 music, menu music, audiobooks, videos, box art, favorites and collections.
@@ -279,6 +280,13 @@ of a game, the newer one is used and the older kept beside it as a backup, which
 the game's Saves section can restore. Collections and libraries are merged,
 and a BIOS file on the card is replaced only when its size is wrong
 (`src-tauri/src/migcopy.rs`).
+
+A game a gamelist.xml marks as a favorite becomes one in ZyperOS, whether it
+was copied now or was on the card before. One with no game on the card is
+said at the end. The high scores and memory of arcade games go with the saves,
+FinalBurn Neo's to `Saves/fbneo` and MAME 2003-Plus's to
+`Saves/mame2003-plus`; those of other MAME versions are listed under
+**Not copied**.
 
 ### The closed files some handhelds need
 
