@@ -58,7 +58,8 @@ def function(name):
 # The planned source guard holds coverage of all 23 sites. The C harness below
 # then executes the actual loop, with the real timer, motion and snapshots.
 sites = {
-    "wifi_key": (0, 4), "ra_signin_screen": (2, 0), "ss_signin_screen": (2, 0),
+    # Turning on and connecting are the toast's (src/hometoast.c)
+    "wifi_key": (0, 2), "ra_signin_screen": (2, 0), "ss_signin_screen": (2, 0),
     # File Transfer's session (main.c, xs_*): could not start and the hotspot's could
     # not start (xs_open), the hotspot stopped (xs_stop), and closed for a game
     # (xs_before_game)
@@ -71,11 +72,12 @@ sites = {
     # own file is empty or cut short (src/gamefile.h), a zip packed with a
     # method Diatom cannot read, a game's firmware fixed by itself, the
     # original kept (src/biosfile.h), a disc whose firmware is missing or the
-    # wrong size, and a core that would not load (src/startfail.h); launch_on
+    # wrong size, a core that would not load (src/startfail.h), and a Java game
+    # that ended itself (S_LAUNCH_ENDED); launch_on
     # is launch's body, launch the game's own core around it, and
     # launch_on_run is what launch_on runs inside the game's span
     # (src/latework.h)
-    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on_run": (0, 6),
+    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on_run": (0, 7),
 }
 for name, counts in sites.items():
     body = function(name)

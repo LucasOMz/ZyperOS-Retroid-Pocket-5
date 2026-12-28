@@ -26,7 +26,14 @@ docker image inspect mgba-xbuild >/dev/null 2>&1 ||
 	docker build -q -f "$ROOT/mk/mgba-bridge.Dockerfile" -t mgba-xbuild "$ROOT/mk" >/dev/null
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/mgba-save.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 cp "$SO" "$W/core.so"
 [ -z "$OTHER" ] || cp "$OTHER" "$W/other.so"
 docker run --rm --network none -v "$ROOT:/zy:ro" -v "$W:/w" mgba-xbuild sh -c '
@@ -34,3 +41,4 @@ docker run --rm --network none -v "$ROOT:/zy:ro" -v "$W:/w" mgba-xbuild sh -c '
 aarch64-linux-gnu-gcc -std=gnu11 -O1 -Wall -Wextra -Werror -I/zy/diatom/src \
 	-o /w/check /zy/tools/mgba-save-check.c -ldl &&
 /w/check /w/core.so $([ ! -f /w/other.so ] || echo /w/other.so)'
+DONE=1
