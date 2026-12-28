@@ -937,6 +937,8 @@ static void is(db *d, const char *key, const char *want, const char *what)
 	ck(!strcmp(v, want), what);
 }
 
+static const char *g_self;      /* this program, to start again */
+
 /* A full card gave no room for the -shm, the open was given up, and the
  * launcher came up on the shipped defaults with every setting on the card
  * (2026-12-27) */
@@ -998,8 +1000,8 @@ static void a_full_card_keeps_its_settings(void)
 	/* A launcher that was killed left its last settings in the -wal */
 	fflush(stdout);
 	if (!(p = fork())) {
-		d = db_open(DEV, DB_DEVICE);
-		_exit(!d || !db_set_str(d, "night.mode", "light"));
+		execl(g_self, g_self, "--killed", DEV, (char *)NULL);
+		_exit(127);
 	}
 	ck(p > 0 && waitpid(p, &said, 0) == p && WIFEXITED(said) && !WEXITSTATUS(said), "a launcher that is killed");
 	snprintf(side, sizeof side, "%s-wal", DEV);
@@ -1033,8 +1035,20 @@ static void a_full_card_keeps_its_settings(void)
 	scrub();
 }
 
-int main(void)
+/* The launcher that is killed (a_full_card_keeps_its_settings), a program of
+ * its own: macOS's log, which its SQLite writes to, crashes now and then in a
+ * process that was only forked */
+static int killed(const char *path)
 {
+	db *d = db_open(path, DB_DEVICE);
+
+	_exit(!d || !db_set_str(d, "night.mode", "light"));
+}
+
+int main(int argc, char **argv)
+{
+	if (argc == 3 && !strcmp(argv[1], "--killed")) return killed(argv[2]);
+	g_self = argv[0];
 	if (!mkdtemp(test_dir)) { perror("mkdtemp"); return 1; }
 	snprintf(DEV, sizeof DEV, "%s/device.db", test_dir);
 	snprintf(LIB, sizeof LIB, "%s/library.db", test_dir);
