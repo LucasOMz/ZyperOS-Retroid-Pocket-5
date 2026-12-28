@@ -1368,7 +1368,7 @@ mod tests {
     fn folders_at_the_top() {
         let files: &[(&str, &[u8])] = &[("Roms/Game Boy (GB)/Tetris.gb", b"g"), ("Music/A/song.mp3", b"m"), ("Videos/clip.mp4", b"v"), ("Audiobooks/Book/1.m4b", b"a"),
             ("Homework/essay.txt", b"e"), ("Empty/_info.txt", b"i"), ("System Volume Information/x", b"x"), (".system/x", b"x"), ("Saves/GB/none.txt", b"n")];
-        let d = tree("top", files);
+        let d = tree("folders-at-the-top", files);
         let p = plan(&Reader::open(&Source::Folder { path: d.clone() }).unwrap(), Some(Os::MinUI), "Roms");
         assert_eq!(to_of(&p, "Music/A/song.mp3").as_deref(), Some("Music/A/song.mp3"));
         assert_eq!(to_of(&p, "Videos/clip.mp4").as_deref(), Some("Videos/clip.mp4"));
