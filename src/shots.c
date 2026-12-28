@@ -2642,7 +2642,7 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_coreopts >= 0) coreopts_shot_draw(a, shot_coreopts);
 	/* Share Screen's own screen, unless the shot is of a menu with its row */
-	if (g_shot_screenshare && !shot_gamemenu && !shot_menu) screenshare_shot_draw(a);
+	if (g_shot_screenshare && !shot_gamemenu && !shot_menu && shot_quick < 0) screenshare_shot_draw(a);
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);
 	if (shot_gamemenu && a->sys.count > 0 && !shot_look_over_game(a)) shot_draw_gamemenu(a);

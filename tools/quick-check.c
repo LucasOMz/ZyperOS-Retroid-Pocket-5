@@ -57,7 +57,8 @@ static quick_item item(quick_id id, int name_w, int two_w)
 enum {
 	P_WIFI = 1, P_BT = 2, P_NIGHT = 4, P_RUMBLE = 8, P_LIGHTS = 16, P_RECORD = 32, P_DEV = 64, P_SONG = 128,
 	P_CABLE = 256,   /* a computer on the cable */
-	PARTS_ALL = 511
+	P_SHARE = 512,   /* Share Screen; over a port only while one runs */
+	PARTS_ALL = 1023
 };
 
 static int card(unsigned parts, quick_item *out)
@@ -67,7 +68,7 @@ static int card(unsigned parts, quick_item *out)
 		{ QUICK_WIFI, P_WIFI, 0 }, { QUICK_BRIGHTNESS, 0, 0 }, { QUICK_VOLUME, 0, 0 },
 		{ QUICK_BLUETOOTH, P_BT, 0 }, { QUICK_NIGHT, P_NIGHT, 0 }, { QUICK_RUMBLE, P_RUMBLE, 0 },
 		{ QUICK_LIGHTS, P_LIGHTS, 0 }, { QUICK_RECORD, P_RECORD, 0 }, { QUICK_NETWORK, P_WIFI, 0 },
-		{ QUICK_TRANSFER, 0, P_CABLE }, { QUICK_LOCK, 0, 0 }, { QUICK_POWER, 0, 0 }, { QUICK_SSH, P_WIFI | P_DEV, 0 },
+		{ QUICK_TRANSFER, 0, P_CABLE }, { QUICK_SHARE_SCREEN, P_SHARE, 0 }, { QUICK_LOCK, 0, 0 }, { QUICK_POWER, 0, 0 }, { QUICK_SSH, P_WIFI | P_DEV, 0 },
 		{ QUICK_APPEARANCE, 0, 0 }, { QUICK_AUTO_OFF, 0, 0 },
 	};
 	int n = 0;

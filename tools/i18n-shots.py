@@ -932,6 +932,9 @@ EXTRA.setdefault("quick-headset", ("demo", "PS1", [
     "--quick", "0", "headset=Headphones", "--status", "10:08 24h wifi=off bt batt=82 date=2026-03-04"]))
 EXTRA.setdefault("quick-song", ("demo", "PS1", ["--quick", "0", "--nowplaying", "0", "0", "83"]))
 EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplaying", "0", "0", "83", "--paused"]))
+# Share Screen's tile, with two who watch and with the TV it is on
+EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "--screen-share", "watching"]))
+EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "--screen-share", "tv"]))
 EXTRA.setdefault("quick-game", ("demo", "PS1", ["--quick", "0", "game"]))
 # The save slots: the slot in view saved in each other month (August is the
 # slots shot's), in 12 hours in January (AM) and February (PM); an empty

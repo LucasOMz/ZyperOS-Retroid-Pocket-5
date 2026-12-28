@@ -17460,7 +17460,7 @@ size: the key at the right of its slot for on and at the left for off, so it
 reads without its color. The key stands a cell above and below the slot, and the
 tile shows there. It has its final colors in four drawings (`switch-*`), and a
 press changes it at once. Rumble says it with its meter. What has no off
-(Appearance, Auto Off, File Transfer, USB Cable, Lock Screen, Power Off) keeps
+(Appearance, Auto Off, File Transfer, Share Screen, USB Cable, Lock Screen, Power Off) keeps
 its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
 turn cream and its outline stays.
 
@@ -17526,6 +17526,13 @@ there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
 SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
+
+**Share Screen** stands after File Transfer: both are for another screen. Its
+line is its row's in MENU (Off, On, Needs Wi-Fi, "2 watching", a TV's name,
+which is private). **A** opens the row's own page over the sheet at rest, at
+home and over a paused game, to start a share or to stop the one that runs; X
+is no Quit there, and B is the sheet again. Over a port the tile is there only
+while a share that went into it runs, as the in-game menu's row is.
 
 **USB Cable** stands beside the song, and Wi-Fi after it, while a computer is
 on the cable; File Transfer has no tile then, unless it runs over Wi-Fi, which

@@ -193,7 +193,8 @@ extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volum
        quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
        quick_tile_auto_off;
 /* src/quick_radio.c */
-extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable;
+extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
+       quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
  * closes (B, SELECT, a tile that leaves). The caller has the screen under

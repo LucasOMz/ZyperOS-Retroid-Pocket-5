@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles for the radios and what runs over them (quick.h has
- * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH. Each reads and writes what its
+ * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH, Share Screen. Each reads and writes what its
  * row in MENU does.
  *
  * Each lists every word its line can say (`says`), and each word is short
@@ -25,7 +25,9 @@
 #include "shareview_screen.h"
 #include "sshlink.h"
 #include "usblink.h"
+#include "screenshare.h"
 #include "status.h"
+#include "uisound.h"
 #include "usbcable_screen.h"
 #include "wifi.h"
 #include "wifinow.h"
@@ -500,4 +502,57 @@ const quick_tile quick_tile_ssh = {
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_QUICKRADIO_NO_KEY, S_QUICKRADIO_NOT_CONNECTED,
 	                          S_QUICKRADIO_COULD_NOT_START, S_COUNT },
 	.has = ssh_has, .state = ssh_state, .press = ssh_press, .details = ssh_details,
+};
+
+/* ---- Share Screen ---------------------------------------------------- */
+
+/* Over a port only while a share that went into it runs, to look at and to
+ * stop, as the in-game menu's row has it (screenshare_row_here) */
+static bool share_has(app *a, quick_where where)
+{
+	(void)a; (void)where;
+	return screenshare_row_here();
+}
+
+static void share_state(app *a, quick_where where, quick_state *out)
+{
+	const char *tv = screenshare_row_tv();
+
+	(void)a; (void)where;
+	out->phase = tv || screenshare_running() ? QUICK_ON : QUICK_OFF;
+	/* A TV's name is no word of the tile's: cut to its room, and never in a
+	 * recording's or a share's picture */
+	if (tv) quick_line_who(out, tv);
+	else out->line = screenshare_row_value();
+}
+
+#define SHARE_MOST 4   /* the most that watch at once (S_SCREENSHARE_VALUE_WATCHING) */
+
+static int share_says(app *a)
+{
+	char s[64];
+	int n, w, most = 0;
+
+	(void)a;
+	for (n = 1; n <= SHARE_MOST; n++) {
+		snprintf(s, sizeof s, TN(S_SCREENSHARE_VALUE_WATCHING, n), n);
+		if ((w = quick_word_w(s)) > most) most = w;
+	}
+	return most;
+}
+
+/* The row's own page, over the sheet: it starts a share, and stops one that
+ * runs. Left with B, the sheet is there again. */
+static quick_result share_press(app *a, quick_where where)
+{
+	(void)where;
+	uisound_play(DS_SOUND_ACCEPT);
+	return screenshare_open_sheet(a, quick_over()) ? QUICK_PAGE : QUICK_PANEL;
+}
+
+const quick_tile quick_tile_share_screen = {
+	.id = QUICK_SHARE_SCREEN, .kind = QUICK_KIND_ACTION, .name = S_SCREENSHARE_ROW, .mark = "share-screen",
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_SCREENSHARE_VALUE_ON, S_COUNT },
+	.says_w = share_says,
+	.has = share_has, .state = share_state, .press = share_press,
 };

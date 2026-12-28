@@ -982,6 +982,7 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice. Appearance and Auto Off are there where the page has room for them.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
+- **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
 **X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth and File Transfer are not there. Every setting here is the same one as in MENU.
 
@@ -3194,8 +3195,9 @@ computer on the same Wi-Fi: the home, the menus and whatever you play, with
 its sound. Nothing to install on the other screen. It is on every handheld;
 on the TrimUI Smart Pro S and the Anbernic RG35XX SP it is new, and nobody has
 tried it yet. It is off until you turn
-it on, in **MENU > Connections > Share Screen**, or in the middle of a game
-in **MENU > Display > Share Screen**.
+it on, in **MENU > Connections > Share Screen**, in the middle of a game
+in **MENU > Display > Share Screen**, or from its tile in
+[Quick Settings](#quick-settings).
 
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**

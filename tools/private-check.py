@@ -265,6 +265,7 @@ KNOWN = {
     "quick_radio.c:wifi_tile_state": "quick_line_who(out, w->ssid);",
     "quick_radio.c:bt_tile_state": "quick_line_who(out, g_bt.headset);",
     "quick_radio.c:ssh_state": "quick_line_who(out, way);",
+    "quick_radio.c:share_state": "quick_line_who(out, tv);",
     "btlook.c:btlook_now": "no: it hands the names on, and MENU's row, the Bluetooth page and the tile hide them",
     # the game has the panel again, whatever the last frames here did
     "capjoin.c:capjoin_behind": "if (plat_resident_shown()) private_covered();",

@@ -45,6 +45,7 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_APPEARANCE] = &quick_tile_appearance,
 	[QUICK_AUTO_OFF]   = &quick_tile_auto_off,
 	[QUICK_SSH]        = &quick_tile_ssh,
+	[QUICK_SHARE_SCREEN] = &quick_tile_share_screen,
 };
 
 static quick_view V;
