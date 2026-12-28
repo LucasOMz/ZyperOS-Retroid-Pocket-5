@@ -33,7 +33,7 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Bluetooth: fones | ✅ Funciona |
 | Bluetooth: controles | 🧪 Feito, falta confirmar no aparelho |
 | GameCube (Dolphin) | ✅ Funciona |
-| PlayStation 2 (ARMSX2) | 🧪 Feito, falta confirmar no aparelho. Precisa da BIOS do seu próprio console em `Bios/pcsx2/bios` |
+| PlayStation 2 (ARMSX2) | ✅ Funciona, com a BIOS do seu próprio console em `Bios/pcsx2/bios` |
 
 ## O aparelho
 
