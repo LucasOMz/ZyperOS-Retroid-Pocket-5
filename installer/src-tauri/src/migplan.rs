@@ -469,9 +469,10 @@ fn system_folder(r: &Reader, dir: &str, shelf: &'static str, plan: &mut Plan, st
         } else if OWN_ART.contains(&low.as_str()) {
             own_art(r, &sub, folder, shelf, &files, plan);
         } else if low == "backup" && shelf == "NDS" {
-            // DraStic's saves (ArkOS's nds/backup): ZyperOS's DSperate takes .dsv over on its first start
+            // DraStic's saves (ArkOS's nds/backup): ZyperOS takes a .dsv over at the game's first
+            // start, from the top of Saves/ alone (src/launch_screen.c, dsv_import)
             for (_, f) in files_under(r, &sub, 0, &|_| false).into_iter().filter(|(_, f)| ext(&f.name) == "dsv") {
-                plan.items.push(item(Kind::Save, &join(&sub, &f.name), &format!("Saves/{folder}/{}", f.name), &f, None, shelf));
+                plan.items.push(item(Kind::Save, &join(&sub, &f.name), &format!("Saves/{}", f.name), &f, None, shelf));
             }
         } else if low == "ppsspp" && shelf == "PSP" {
             // ArkOS's and dArkOS's PPSSPP keeps its memory stick in the PSP games' folder
@@ -816,7 +817,8 @@ fn save_by_name(dir: &str, f: &Entry, shelf: &'static str, folder: &str, os: Opt
         name = stem(&name).to_string();
     }
     let convert = (os == Some(Os::MinUI) && x == "srm").then_some(Convert::Rzip);
-    let to = format!("Saves/{folder}/{name}.{}", save_ext(&x));
+    // (a .dsv where the handheld takes DraStic's over: the top of Saves/)
+    let to = if x == "dsv" { format!("Saves/{name}.dsv") } else { format!("Saves/{folder}/{name}.{}", save_ext(&x)) };
     plan.items.push(Item {
         kind: Kind::Save,
         from: join(dir, &f.name),
@@ -1180,7 +1182,7 @@ mod tests {
         assert_eq!(to_of(&p, "bgmusic/song.mp3").as_deref(), Some("Menu Music/song.mp3"));
         assert_eq!(to_of(&p, "bios/scph1001.bin").as_deref(), Some("Bios/scph1001.bin"));
         assert_eq!(to_of(&p, "movies/clip.mp4").as_deref(), Some("Videos/clip.mp4"));
-        assert_eq!(to_of(&p, "nds/backup/Pokemon.dsv").as_deref(), Some("Saves/Nintendo DS/Pokemon.dsv"));
+        assert_eq!(to_of(&p, "nds/backup/Pokemon.dsv").as_deref(), Some("Saves/Pokemon.dsv"));
         // the handheld variant's copy is the same game: kept once
         assert!(to_of(&p, "gbah/Golden Sun (USA).gba").is_none());
         let why = |path: &str| p.skipped.iter().find(|s| s.path == path).map(|s| s.reason.clone());
