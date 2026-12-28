@@ -3852,13 +3852,11 @@ Discord** over `discord.gg/Ust8sE22Tm`. The sixth, **Leave a
 Tip**, says "If you'd like to help me keep it going, a one-time tip is
 welcome. It's optional and unlocks nothing." (as zyperos.com/tip says)
 beside the tip page's code, named **Leave a Tip** over `zyperos.com/tip`.
-On both the code is on a tile at the panel's left, as large as the panel
-leaves beside the longer address, in whole units a module from the longer
-address's code, the same tile in the same place on both pages; beside it the
-words in **meta** **text-soft** filled to the column, and at the tile's foot
-the name in **meta** **text** over the address in **meta** **text-soft**. A
-code is drawn as Wi-Fi File Transfer's (11.16, `hotpanel_code_in`: ink on
-Beard's surface in both themes). No colon in their words, in any language.
+On both the tile and the column beside it are every code's (11.16): the
+tile as large as the panel leaves beside the longer address, in whole units a
+module from the longer address's code, the same in the same place on both
+pages; the words in **meta** **text-soft** from its top, and the name over the
+address on its foot. No colon in their words, in any language.
 `check-about-shots` reads exactly one code a page with zbarimg on every
 handheld.
 Every page uses the standard menu panel and one measured width. The pages are
@@ -4369,12 +4367,15 @@ Album: they are no folder. `GET` and `PUT /api/borders`, `GET
 letter for letter and nothing else.
 
 ### 11.16 The page with a code
-One component for every screen that lets a phone or a computer in by a QR
-code: `codepage_draw` (src/codepage.c), its places and its fit in
-src/hotfit.h. A page gives it the words; no page places a part itself.
-Wi-Fi File Transfer's two pages are below, Share Screen's is 11.96, Private
-Network's sign-ins 11.98. It is a whole screen on the **ground**, with no status
-corner, and everything is 48 (6 grid steps) from the left and from the right.
+One component for every screen with a QR code to scan: `codepage_draw`
+(src/codepage.c), its places and its fit in src/hotfit.h. A page gives it the
+words; no page places a part itself, and `make check-codepage` fails for a
+code drawn anywhere else. Wi-Fi File Transfer's pages are below, Share
+Screen's is 11.96, Private Network's and Immich's What You Need and the
+sign-ins 11.98, Report a Bug and Suggest an Idea 11.84 and 11.86, Test This
+Build 11.85, Sync's Pair From Away 11.83. It is a whole screen on the
+**ground**, with no status corner, and everything is 48 (6 grid steps) from
+the left and from the right.
 
 - **The top.** Zyper, 100, from the left edge, his middle at 112, and 24 to his
   right the title in **title** **text** (its middle at 84; **label** where
@@ -4383,7 +4384,11 @@ corner, and everything is 48 (6 grid steps) from the left and from the right.
   (**accent-ink**, 900 ms): "Waiting for your phone", or "Getting the code".
   With somebody there it says how many and one dot stands still. What went
   wrong is in **warning**, and Zyper does not smile. That is the dots'
-  only place.
+  only place. A line wider than the page is in **support**; a file's news
+  slides. With no line the title stands at the middle of him. A flow's pages
+  with no code (Private Network's, Immich's, Share Screen's end) have this
+  same top (`codepage_page`), a long line there on two, so Zyper stands still
+  from page to page.
 - **The code** is on a square tile from 208 down to 68 over the keys' middle:
   444 on 1024 x 768, larger on a larger canvas, 588 on the Smart Pro's, but
   never so large that the column has less than 420; what is over on a square
@@ -4402,33 +4407,44 @@ corner, and everything is 48 (6 grid steps) from the left and from the right.
 | A name over a value | **meta** **text-dim** over **menu** **text**: a network, a password. One too long slides |
 | An address | the same, whole and still: on one line, else broken after the host, `192.168.1.45` over `:81`. In **meta** only where the host alone is wider, or, on one line, where the column is too full. The other way there is under it in **meta** **text-soft** |
 | A PIN | its name over four cells across the column, 96 tall and 16 apart, **raised** in an **edge** frame with **radius.key**, a digit each in **title**. Empty before there is one. Only a PIN has cells |
-| A step | its number on a **raised** disc of 40, and its words |
+| A step | its number on a **raised** disc of 40, and its words. Where one is to do now (Test This Build), that one's disc is **accent** and its words **text**; one done an **edge** ring with a tick, **text-soft**; one to come a ring with its number, **text-dim** |
 | Words | **meta** **text-soft**, on as many lines as they need |
 | A link | words, and under them the address of a page, broken after a slash; both left out where it is too long for anybody to type |
-| A row | **text-soft** at the left, its value **text-dim** at the right margin |
+| A row | **text-soft** at the left, its value **text-dim** at the right margin; rows one after another stand close, as a list |
 
 - **It is whole.** Steps, words and links are in **support** where in **meta**
-  they are more than the column holds. No word is cut and no address slides.
+  they are more than the column holds, and past that a PIN's cells are 72 tall.
+  No word is cut and no address slides.
   `make check-hotfit` holds every page in every language on every canvas, and
   `make check-qr` reads each page's code back at each panel's own size.
 - **It is private.** The page is hidden whole from a recording and from who
   watches, before its code is there too (`private_mark`); a page with marks of
   its own says so (`open`, Share Screen's alone).
+- **A code not to scan yet** (Test This Build, while the logs go) is at a
+  quarter under the tile's **surface**, with a bar in the tile's foot for how far
+  it is; the tile and the column stand still.
+- **In a panel** the tile and the column are the same two parts
+  (`codepage_tile`, `codepage_column`), as large as the panel has room for:
+  Player 2 (11.43), with its choices where Zyper would be, and About's Discord
+  and Leave a Tip (11.13). Where the column is too full (three friends and a
+  PIN) its first name and value stand on one line.
 - **The keys** are centered at the foot (720, DS_FOOT_Y).
 
 **Wi-Fi File Transfer on its own network** (src/hotspot.h). It opens and
 closes as a panel does (8.2), the whole screen being the panel: from 96% and
 clear to full over the dimmed shelf in **move**, back in **exit**. The code
 joins the network, and the page then opens on the phone. The column: Network,
-Password, the PIN, and a row, **Phones** with how many joined, or **Now**
-with the transfer's news once there is some. "B: Close", "B: keep going or
+Password and the PIN. How many joined, and then the transfer's news, are the
+line under the title. "B: Close", "B: keep going or
 stop" while files move (11.23).
 
 **On a joined network** the code opens the address the page is at. The column:
 the address with the handheld's name under it, or the address for the player's
 other networks while Private Network is up; the PIN; and "Scan the code on the
 same Wi-Fi." With the Wi-Fi gone the tile is empty, the line under the title
-says so, and the words are "Connect to Wi-Fi first." Over the cable there is no code: a computer has no camera, and
+says so, and the words are "Connect to Wi-Fi first." Through a phone's USB
+tethering it is this page too: the address with "in the phone's browser"
+under it, the PIN, and "Scan the code with your phone." Over the cable there is no code: a computer has no camera, and
 what to type stays in the panel (11.35).
 
 - **The Wi-Fi's code** is the camera's form,
@@ -4456,7 +4472,8 @@ what to type stays in the panel (11.35).
 *(My picks in the hotspot lab,
 2026-11-05: "A whole screen", the adapter-tagged name, letters and digits, a
 note at the top. 2026-12-28: one page for every code, on that screen's
-places, with Zyper and the PIN's cells.)*
+places, with Zyper and the PIN's cells; how many joined only under the
+title.)*
 
 ### 11.17 System Update
 MENU > System Update, on System over Update Channel and About ZyperOS
@@ -8369,7 +8386,7 @@ hotkey.
 
 **The page.** A on the row opens one page over the paused game, a panel as
 the in-game menu's (11.3), always at the phone's code size (944 wide, the
-code's 333-unit square at the left) so it never changes size as the cursor
+code's 370-unit square at the left) so it never changes size as the cursor
 moves. Its top is the choice, where a heading would be *(my pick: one page,
 the heading is the choice)*: **Off**, **Same Buttons**, where the handheld
 reads a controller **Controller**, and, where the phone
@@ -8391,11 +8408,11 @@ Quit as from any row of the in-game menu the page opened from (11.28's **X
 is Quit**, as on Core Settings, 11.65): the page closes and the game ends
 as Quit ends it, which stops Player 2.
 
-The body: a line of two in **meta** **text-dim** under the rule that says
+The body: a line in **meta** **text-dim** under the rule, on one line of
+**support** or two where it is long, that says
 what the choice is ("Nobody plays player 2.", "One handheld, two players,
 in turns.", "A friend plays player 2 on a USB controller.", "A friend plays
-player 2 on a phone."), a line of one in the
-middle of the room for two, then at the left the
+player 2 on a phone."), always in the same room, then at the left the
 code or, in its place, a **raised** tile with a picture of the choice: the
 handheld it runs on, its own 3D model as the tutorial and the Controls tab
 draw it (src/tourdevice.h), and beside it, in the same art and the same
@@ -8441,14 +8458,14 @@ after it), **A** Stop on the phone while it is on, **Y** Switch Wi-Fi under
 the phone where both Wi-Fi ways are there, **B** Close.
 
 Under the phone, once on or on its way, the page is the phone's: on the
-hotspot, once it is up, laid out as 11.16 lays out its code: "Scan with
+hotspot, once it is up, with 11.16's tile and column: "Scan with
 your phone's camera; the game opens." in **meta** **text-dim** under the
-rule, the Wi-Fi's QR code at the left at 9 units a module (333 units with
-its quiet zone, 4.1 cm on the Pixel 2), and beside it the network and its
-password as 11.16's entries, with "Or open 10.42.1.1/play" under them in
-**meta** **text-dim** for a phone whose sign-in sheet does not open by
-itself; and a line for each player a friend can be ("Player 2" in
-**text-soft**, its state at the right in **text-dim**) at the column's
+rule, the Wi-Fi's QR code at the left at 10 units a module (370 units with
+its quiet zone, 4.6 cm on the Pixel 2; a longer code on the same tile), and
+beside it the network and its password, or on the home network the game's PIN
+in cells; "Or open 10.42.1.1/play" for a phone whose sign-in sheet does not
+open by itself; and a row for each player a friend can be ("Player 2", its
+state at the right), the last on the tile's
 foot. On the cable the line says "Open zyperos.local/play on the
 computer.", in the code's place the cable's picture: the handheld, the
 cord to the computer and the USB mark. With neither
@@ -9335,7 +9352,7 @@ sentence under a picture, and the keys, are in the middle.
   back here. An image with one service has no such page.
 - **What You Need**, on Y there, for a player with neither service: a code
   that opens the guide's section, and beside it the three steps before a
-  sign-in, from its top to its foot (`need_steps_draw`, src/codepage.c). It
+  sign-in and the address (11.16). It
   names both services in the tiles' order, recommends none, and says that each
   has its own prices.
 - **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
@@ -13204,9 +13221,8 @@ accepted from **2.0.0**, the first whose API its makers call stable.
    server: Immich on a computer of their own, an account on it, then its
    address here, with "Immich is free, and not a part of ZyperOS." and
    zyperos.com/immich as a code and in words, which is the guide's section
-   (site/_redirects). It is Private Network's page of that name (11.98), drawn
-   by the same functions (`need_steps_draw`, src/mesh_screen.h), and it names
-   nothing to buy.
+   (site/_redirects). It is the page with a code (11.16), as Private Network's
+   of that name (11.98), and it names nothing to buy.
 2. The server. Each address of the handheld's own /24 is asked once, on
    Immich's port 2283, for Immich's greeting (`GET /api/server/ping`), 32 at
    a time 60 ms apart, 3.5 s at most (src/immichfind.h). With a private network
@@ -15849,10 +15865,11 @@ makes it the handhelds' introducer, the dots going round until it takes
 them; "Linked with Den PC" and **reward** once it shares a folder back. The
 page left before that (B, MENU) takes it out again, nothing trusted. Pair
 From Away's ask shows the asking device's ID the same way. **Pair From
-Away** stays for a phone's camera on another network: this handheld's
-device ID as a QR code on Beard's surface (11.16's tile), and X again as
-text in two lines, which a phone or computer adds with Add Remote Device;
-it asks here once it reaches this one over global discovery or a relay
+Away** stays for a phone's camera on another network: the page with a code
+(11.16), "Waiting" under its title, with this handheld's device ID as the code
+and the two steps beside it, or on Y the ID as text in their place, two of its
+groups a line, which a phone or computer adds with Add Remote Device; hidden
+whole from a recording. It asks here once it reaches this one over global discovery or a relay
 (Accept, "Adding Den PC" with the dots, then Linked). A computer or phone
 is the handhelds' introducer: every other handheld it syncs the folders
 with is added here too, by name, and taken out here when it is taken out
@@ -16146,36 +16163,19 @@ screen, not a page of About ZyperOS; the logs always, with Wi-Fi on; the board b
 the id ZyperOS Installer writes. The first design was crowded: on the
 Pixel 2 only the code, its name and one line.)*
 
-**The panel** (src/reportpanel.c), 40 units in from each side of the 4:3
-block, no heading. At its left the code on a tile drawn as Wi-Fi File
-Transfer's (11.16, `hotpanel_code_in`: ink on Beard's surface in both
-themes, four modules of light), the tile as large as the panel leaves
-beside the column, the same whatever the link says so it holds still, and
-the code in it as large as it holds, whole units a module. Beside it a
-column lined up with the code *(my pick in the Report a Bug lab's second
-round, 2026-12-19: the column had floated in the middle of the tile, as
-wide as the address, touching the panel's edge)*: **Report a Bug** in
-**label** **text**, its capitals' top on the code's first row; "Scan it
-with your phone." in **meta** **text-soft**, its lines balanced so no word
-stands alone; `zyperos.com/board` in **meta** **text-dim** (to type where a
-camera cannot read); and at the column's foot the logs' status line, its
-last line's baseline on the code's last row: "Sending logs…" in
-**text-dim**, then the tick and **Logs sent** in **accent-ink**, or **Logs
-not sent** in **text-dim** where the Board did not take them, or **Too many
-reports. Try again later.** in **warning** where it answered 429 (its five
-an hour from one network); "Saving logs…", then the to-card mark and **Logs
-saved on the card.** (**No Wi-Fi: logs saved on the card.** on a handheld
-with Wi-Fi) in **text-soft**, or **Logs not saved** in **text-dim**. The
-column is as wide as the address, which is the same in every language, and
-never under 416 units (52 grid steps); the words go on more lines in it
-(the name two at most, the line and the status three), so the code is as
-large in every language. It keeps the room of the longest status, so
-nothing moves as the logs go; words too long for the two ends to fit apart
-put the status under the rest, and the panel grows. Under a rule the
-hints: **Y** while the logs are on the card (below), **X** What It Sends
-and **B** Back. Nothing else is on it. In English on a 4:3 canvas the tile
-is 424 units, the code 33 squares of 10 units (330 units, about 16 mm on
-the Pixel 2) and 37 of 9 with a ticket.
+**The page** is the one with a code (11.16), a whole screen since 2026-12-28.
+Under the title, **Report a Bug**, how the logs go: "Sending logs" or "Saving
+logs" with the dots going round; **Logs sent**, or **Logs saved on the card.**
+(**No Wi-Fi: logs saved on the card.** on a handheld with Wi-Fi), with one dot
+standing still; and in **warning** **Logs not sent** where the Board did not
+take them, **Logs not saved**, or **Too many reports. Try again later.** where
+it answered 429 (its five an hour from one network). With nothing to say the
+title stands alone. The column: "Scan it with your phone.", and on the tile's
+foot "On a computer:" over `zyperos.com/board`, to type where a camera cannot
+read. The hints: **Y** while the logs are on the card (below), **X** What It
+Sends and **B** Back. The code is anybody's until the logs' ticket is in it,
+and hidden from a recording from then on. The tile is the same whatever the link says, the
+code 33 squares, or 37 with a ticket.
 
 **The link** (src/reportlink.c): the Board's short address,
 `zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&r=<code>&t=<ticket>`,
@@ -16274,13 +16274,8 @@ integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
 tests on the handheld, one screen, three steps; the logs after the tests,
 so they hold everything.)*
 
-**The screen** is Report a Bug's panel (11.84, src/reportpanel.c), the code
-the same size, with three steps in place of its line and address, each a
-disc a grid step taller than a **meta** line with its number in the top
-bar's size beside its words in **meta**: the step lit on an **accent** disc
-with its number in **on-accent** and its words in **text**, a step done an
-**edge** ring with a tick and its words in **text-soft**, a step to come an
-**edge** ring with its number in **text-dim**.
+**The screen** is the page with a code (11.16), the build's version under its
+title, and beside the code three steps, the one to do now lit.
 
 1. **Scan: your tests open.** The code is the Board's tests of this
    version, `zyperos.com/board/t?h=<handheld>&v=<version>&b=<board>`: the
@@ -16299,11 +16294,11 @@ with its number in **on-accent** and its words in **text**, a step done an
    action is **Send Without**.
 
 From that yes the name is **Last Step**: steps 1 and 2 ticked, step 3 "Scan
-again to send" lit, and while the logs go "Sending logs · N%" in
-**text-dim** with the progress bar under it (curl's own progress, read
-from its stderr, `net_async_percent`) and the code faded to a quarter under
-the panel's **surface**; B alone in the hints. Once the Board has them, the
-tick and Logs sent in **accent-ink**, and the code gains the ticket
+again to send" lit, and while the logs go "Sending logs · N%" under the
+title (curl's own progress, read
+from its stderr, `net_async_percent`), the code faded to a quarter with the
+bar in the tile's foot; B alone in the hints. Once the Board has them, Logs
+sent, and the code gains the ticket
 (`&t=`): scanned again, the phone sends the report with its logs. Without
 logs the Last Step says nothing about them and its code has no ticket. A
 send the Board did not take says so as Report a Bug does (Logs not sent, or

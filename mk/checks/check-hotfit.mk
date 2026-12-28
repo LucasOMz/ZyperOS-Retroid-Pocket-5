@@ -2,7 +2,8 @@ CHECKS += check-hotfit
 #| what stands on a page with a code to scan is whole in every language and on every handheld's canvas
 #| (src/hotfit.h, drawn by src/codepage.c): the code's tile at least 444 a side, inside the page and over the
 #| keys, a whole number of units a module; the column beside it from the tile's top to its foot for Share
-#| Screen's page, File Transfer's two and both sign-ins, its longest address 255.255.255.255:83 whole, on one
+#| Screen's page, File Transfer's three, both What You Need, both sign-ins, Report a Bug, Suggest an Idea, Test
+#| This Build and Pair From Away, and in Player 2's panel up to three friends, its longest address 255.255.255.255:83 whole, on one
 #| line or broken after the host, a sign-in's link broken after a slash or left out, no word cut and no two
 #| parts touching; the line under the title with its dots, with the widths of the fonts themselves; and
 #| nothing in the code that draws them that cuts or slides. And the line under the title of the list of
