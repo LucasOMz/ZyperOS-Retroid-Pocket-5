@@ -145,7 +145,7 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: await dayFullWords(env.DB, p, lim), status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await (await import("./meaning.js")).findSimilar(env, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { ...(f.get("told") ? { told: "1" } : {}), kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "", app: /^[a-z][a-z0-9-]{2,31}$/.test(String(f.get("app") || "")) ? String(f.get("app")) : "" } };
+    if (sim.length) return { similar: sim, draft: { ...(f.get("told") ? { told: "1" } : {}), kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: kind === "bug" ? ver : "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "", app: /^[a-z][a-z0-9-]{2,31}$/.test(String(f.get("app") || "")) ? String(f.get("app")) : "" } };
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: firstStatus(p) });
   if (f.get("told")) await tellLink(env, id);

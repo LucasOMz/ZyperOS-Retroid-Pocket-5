@@ -777,6 +777,15 @@ logs, 50 in all), the person's day, and what is in an archive. A log is kept as 
 sent it, the developers on the item's approved claim and maintainers. The comment says
 only how many came with it, and a hidden comment leaves its log under Logs.
 
+The form of a new post has the same button (`filesField` in `src/pages/new.js`). Its files
+are not part of the form: the page's script sends the post first, reads its number
+from the answer (`x-zb-async`), then sends each file to `/board/:id/media` or `/board/:id/logs`,
+as the item's page does, so they have the same limits, checks and private logs. The page
+stays until all is there: after a refusal, "Is it one of these?" or an ended sign-in the
+files are still picked, and a file the item did not take is named. A file does not live
+through a sign-in, so a visitor signs in first; their words are kept in the browser. With
+no script the form says that files go on the next page.
+
 A maintainer can remove one log for good (`removeLog`): the file, its links and who read
 it go, the history says who did it, and its sender is told. A log's slot is one past the
 last one's, so the next upload has a place.
