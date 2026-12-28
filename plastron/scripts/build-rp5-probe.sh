@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Retroid Pocket 5's first card (board/rp5/probe): plastron's RP5 kernel
 # with the probe as the whole initramfs, started by OpenABL from two Boot
-# Loader Specification entries, one for each of the RP5's panels. Needs
-# build-rp5-kernel.sh's output, an aarch64 compiler, genimage, mtools and
-# dosfstools; no Buildroot and no Docker.
+# Loader Specification entries, one for each of the RP5's panels, or by
+# Retroid's own boot loader through GRUB with the same two. Needs
+# build-rp5-kernel.sh's output, an aarch64 compiler, genimage, mtools,
+# dosfstools, wget, dpkg-deb and grub-mkimage (grub-common); no Buildroot and
+# no Docker.
 #
 # Output in /work/rp5-probe: rp5-first-card.img.
 set -eu
@@ -45,7 +47,21 @@ find "$OUT/initramfs" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 
 cp "$KERNEL/Image" "$OUT/input/"
 cp "$KERNEL"/sm8250-retroidpocket-rp5*.dtb "$OUT/input/dtbs/"
-cp -r "$PROBE/loader" "$PROBE/rp5-probe.txt" "$PROBE/LEIAME.txt" "$OUT/input/"
+cp -r "$PROBE/loader" "$PROBE/EFI" "$PROBE/rp5-probe.txt" "$PROBE/LEIAME.txt" "$OUT/input/"
+
+# GRUB for arm64 (GPL-3.0-or-later), Ubuntu's build of 2.12, by its sum
+GRUB=grub-efi-arm64-bin_2.12-1ubuntu7_arm64.deb
+GRUB_SHA=162dfc0052711ed9a264293dca9730f60d7fec35b645d427ede06fc2f3aea7d7
+mkdir -p "$OUT/dl"
+[ -f "$OUT/dl/$GRUB" ] || {
+	wget -q -O "$OUT/dl/$GRUB.part" "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/grub2-unsigned/$GRUB"
+	mv "$OUT/dl/$GRUB.part" "$OUT/dl/$GRUB"
+}
+echo "$GRUB_SHA  $OUT/dl/$GRUB" | sha256sum -c - > /dev/null
+dpkg-deb -x "$OUT/dl/$GRUB" "$OUT/build/grub"
+grub-mkimage -O arm64-efi -d "$OUT/build/grub/usr/lib/grub/arm64-efi" -p /EFI/BOOT \
+	-o "$OUT/input/EFI/BOOT/BOOTAA64.EFI" \
+	part_gpt part_msdos fat normal configfile linux fdt gzio echo test all_video efi_gop
 
 genimage --config "$PROBE/genimage.cfg" --rootpath "$OUT/root" --tmppath "$OUT/tmp" \
 	--inputpath "$OUT/input" --outputpath "$OUT" > "$OUT/genimage.log" 2>&1 ||

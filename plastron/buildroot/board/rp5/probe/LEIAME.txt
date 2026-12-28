@@ -5,12 +5,11 @@ codigo cada botao envia. Ele so abre esta particao do cartao; o
 armazenamento interno do aparelho (Android) nunca e montado nem gravado.
 Nao apague o arquivo rp5-probe.txt: o programa procura por ele antes de gravar.
 
-Voce precisa do OpenABL no aparelho (a instalacao do ROCKNIX coloca).
-
 1. Grave rp5-first-card.img em um microSD reserva. TUDO no cartao e apagado.
 2. Com o aparelho desligado, coloque o cartao. Segure VOLUME - e ligue: abre
-   o menu do OpenABL. Coloque Boot mode em Linux e Boot source em SD card, e
-   escolha Start.
+   um menu. No da Retroid, coloque Boot mode em Loader e escolha Start. No do
+   OpenABL, coloque Boot mode em Linux e Boot source em SD card, e escolha
+   Start. Um menu so com Android e UEFI nao inicia este cartao: pare ali.
 3. Escolha a entrada do seu painel. Se a tela ficar preta por um minuto,
    segure POWER ate desligar e tente a outra entrada.
 4. Aperte cada botao que a tela pedir ("Press"). Se ele nao existir, espere

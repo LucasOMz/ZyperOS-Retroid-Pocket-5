@@ -585,3 +585,6 @@ A port that has begun, in no release (`buildroot/board/rp5/README.md`).
   (`LICENSE.qcom` and `LICENSE.qcom-3` there), which
   `scripts/build-rp5-kernel.sh` fetches at build time and the kernel embeds. It
   is not in this repository.
+- **GRUB** 2.12 (GPL-3.0-or-later), https://www.gnu.org/software/grub, Ubuntu's
+  `grub-efi-arm64-bin` 2.12-1ubuntu7, which `scripts/build-rp5-probe.sh`
+  fetches for the first card (`buildroot/board/rp5/probe`).

@@ -21,7 +21,7 @@ sums in `scripts/build-rp5-kernel.sh`; none of it is in this repository.
 ## Building the first card
 
 On Linux with an aarch64 cross compiler, `flex bison bc libssl-dev libelf-dev
-kmod cpio genimage mtools dosfstools wget`:
+kmod cpio genimage mtools dosfstools wget grub-common`:
 
 ```bash
 KERNEL_DIR=$HOME/rp5/kernel sh plastron/scripts/build-rp5-kernel.sh
@@ -48,7 +48,14 @@ KERNEL_DIR=$HOME/rp5/kernel PROBE_DIR=$HOME/rp5/probe sh plastron/scripts/build-
 OpenABL (github.com/OpenHandheldCollective/OpenABL), which ROCKNIX's install
 puts in the handheld's `abl` partitions, starts Linux from Boot Loader
 Specification entries on the card. The probe's card has two, one a panel, and
-always shows the menu. No U-Boot is involved.
+shows a menu.
+
+Without OpenABL, Retroid's own boot menu has a "Boot mode: Loader" on older
+firmware, which starts Retroid's U-Boot, and that starts
+`EFI/BOOT/BOOTAA64.EFI` from the card (github.com/robbyczgw-cla/pocket-ui,
+`docs/INSTALL-DUAL-BOOT.md`, seen there on a Pocket Mini V2; not confirmed on an
+RP5). For it the card has GRUB with the same two entries. OpenABL starts that
+file too, ahead of the entries. Tried in QEMU's UEFI firmware alone.
 
 **Open, for the maintainer to decide:** ZyperOS's two system slots, their
 trial starts and the way back are U-Boot script (`board/zyperos/bootstate.cmd`).
