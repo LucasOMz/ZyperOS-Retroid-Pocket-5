@@ -3,14 +3,18 @@
 #include "codepage.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "design.h"
 #include "ds/layout.h"
+#include "ds/focus.h"      /* ds_round_ring */
+#include "ds/mark.h"
 #include "ds/panel.h"      /* ds_panel_legend */
 #include "hotpanel.h"      /* the code's tile */
 #include "linebreak.h"
 #include "look.h"
+#include "panel.h"
 #include "platform.h"
 #include "private.h"
 #include "theme.h"
@@ -73,14 +77,14 @@ static void address_draw(SDL_Renderer *r, int x, int y, const hotfit *f)
 
 /* A PIN's four cells, side by side across `room`: **raised** in an **edge**
  * frame, a digit each in **title**, as the browser's four boxes take it */
-static void cells_draw(SDL_Renderer *r, int x, int y, int room, const char *pin)
+static void cells_draw(SDL_Renderer *r, int x, int y, int room, int h, const char *pin)
 {
 	const ds_theme *t = theme();
 	TTF_Font *f = ui_font(UI_F_TITLE);
 	const int n = *pin ? (int)strlen(pin) : 4, w = (room - (n - 1) * HOT_CELL_GAP) / n;
 
 	for (int i = 0; i < n; i++, x += w + HOT_CELL_GAP) {
-		SDL_Rect k = { x, y, w, HOT_CELL_H };
+		SDL_Rect k = { x, y, w, h };
 		char d[2] = { *pin ? pin[i] : '\0', '\0' };
 
 		ui_round_rect(r, &k, DS_RADIUS_KEY, ui_col(t->edge, 255));
@@ -92,28 +96,65 @@ static void cells_draw(SDL_Renderer *r, int x, int y, int room, const char *pin)
 
 /* A value where it fits, sliding where it is wider (a network's name of 32
  * letters); an address never comes here */
-static void value_draw(SDL_Renderer *r, ui_font_role role, const char *s, int x, int y, int room, int align, unsigned now, SDL_Color c)
+static void value_draw(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int y, int room, int align, unsigned now, SDL_Color c)
 {
-	TTF_Font *f = ui_font(role);
-
-	if (ui_text_tabular_width(f, s) <= room) ui_text_tabular(r, f, s, align > 0 ? x + room : x, ui_line_y(role, y), align, c);
-	else ui_text_marquee(r, f, s, x, ui_line_y(role, y), room, now, c);
+	if (ui_text_tabular_width(f, s) <= room) ui_text_tabular(r, f, s, align > 0 ? x + room : x, y, align, c);
+	else ui_text_marquee(r, f, s, x, y, room, now, c);
 }
 
-/* The parts, from the tile's top to its foot (hotfit_column_of) */
-static void column_draw(SDL_Renderer *r, const codepage *p, int x, int top, int room, int tall, unsigned now)
+/* A step's number on its disc, `lh` the line of words it is level with. With
+ * one of them to do now that one's disc is **accent**, and the others an
+ * **edge** ring, a tick in it once done; else each is **raised**. The ink of
+ * the words beside it. */
+static SDL_Color step_draw(SDL_Renderer *r, int x, int y, int lh, int step, int now_at)
 {
-	static const hotfit_face FACE = { address_width, words_width, words_lines, NULL };
-	hotfit_column c;
-	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(DS_TYPE_SUPPORT, true), *fw;
+	TTF_Font *f = ui_face_at(DS_TYPE_SUPPORT, true);
+	const bool now = step == now_at, done = step < now_at;
+	const SDL_Color c = !now_at || done ? UI_TEXT_SOFT : now ? UI_TEXT : UI_TEXT_DIM;
+	const SDL_Rect disc = { x, y + (lh - HOT_DISC) / 2, HOT_DISC, HOT_DISC };
+	const SDL_Rect hole = { disc.x + DS_FRAME, disc.y + DS_FRAME, HOT_DISC - 2 * DS_FRAME, HOT_DISC - 2 * DS_FRAME };
+	char no[8];
+
+	if (now_at && !now) ds_round_ring(r, disc, hole, HOT_DISC / 2, HOT_DISC / 2 - DS_FRAME, ui_col(theme()->edge, 255));
+	else ui_round_rect(r, &disc, HOT_DISC / 2, ui_col(now_at ? theme()->accent : theme()->raised, 255));
+	if (done) {
+		ui_glyph_draw(r, UI_GLYPH_CHECK, x + HOT_DISC / 2, y + lh / 2, DS_LINE_CHROME, c);
+	} else if (f) {
+		snprintf(no, sizeof no, "%d", step);
+		ui_text(r, f, no, x + HOT_DISC / 2, ui_cap_y(f, y + lh / 2), 0,
+		        now ? ui_col(theme()->on_accent, 255) : now_at ? c : UI_TEXT);
+	}
+	return c;
+}
+
+static const hotfit_face FACE = { address_width, words_width, words_lines, NULL };
+
+void codepage_close_up(codepage *p, int room, int tall)
+{
+	static hotfit_column c;
+
+	hotfit_close_up(p->part, p->n, room, tall, &FACE, &c);
+}
+
+void codepage_column_of(const codepage *p, int room, int tall, hotfit_column *c)
+{
+	hotfit_column_of(p->part, p->n, room, tall, &FACE, c);
+}
+
+/* The parts, from the tile's top to its foot */
+void codepage_column(SDL_Renderer *r, const codepage *p, int x, int top, int room, int tall, unsigned now)
+{
+	static hotfit_column c;
+	TTF_Font *fm = ui_font(UI_F_META), *fv = ui_font(UI_F_MENU), *fw;
 	int i, k, step = 0, lh, y;
 
-	hotfit_column_of(p->part, p->n, room, tall, &FACE, &c);
+	codepage_column_of(p, room, tall, &c);
 	fw = words_font(c.small);
 	lh = c.small ? DS_LINE_SUPPORT : DS_LINE_META;
 	for (i = 0; i < c.n; i++) {
 		const codepage_part *q = &p->part[i];
 		const hotfit_part *f = &c.part[i];
+		SDL_Color ink = UI_TEXT_SOFT;
 
 		y = top + f->y;
 		switch (q->kind) {
@@ -121,21 +162,16 @@ static void column_draw(SDL_Renderer *r, const codepage *p, int x, int top, int 
 		case CODEPAGE_ADDRESS:
 		case CODEPAGE_CELLS:
 			ui_text(r, fm, q->name, x, ui_line_y(UI_F_META, y), -1, UI_TEXT_DIM);
-			if (q->kind == CODEPAGE_NAME) value_draw(r, UI_F_MENU, q->value, x, y + DS_LINE_META, room, -1, now, UI_TEXT);
+			if (q->kind == CODEPAGE_NAME) value_draw(r, fv, q->value, x, ui_line_y(UI_F_MENU, y + DS_LINE_META), room, -1, now, UI_TEXT);
 			else if (q->kind == CODEPAGE_ADDRESS) address_draw(r, x, y + DS_LINE_META, &f->at);
-			else cells_draw(r, x, y + DS_LINE_META + HOT_CELL_TOP, room, q->value);
+			else cells_draw(r, x, y + DS_LINE_META + HOT_CELL_TOP, room, c.cell, q->value);
 			break;
-		case CODEPAGE_STEP: {
-			char no[8];
-
-			snprintf(no, sizeof no, "%d", ++step);
-			ui_round_rect(r, &(SDL_Rect){ x, y + (lh - HOT_DISC) / 2, HOT_DISC, HOT_DISC }, HOT_DISC / 2, ui_col(theme()->raised, 255));
-			if (fn) ui_text(r, fn, no, x + HOT_DISC / 2, ui_cap_y(fn, y + lh / 2), 0, UI_TEXT);
+		case CODEPAGE_STEP:
+			ink = step_draw(r, x, y, lh, ++step, p->step_now);
 			break;
-		}
 		case CODEPAGE_ROW:
-			k = ui_text(r, fm, q->name, x, ui_line_y(UI_F_META, y), -1, UI_TEXT_SOFT) + HOT_ROW_GAP;
-			value_draw(r, UI_F_META, q->value, x + k, y, room - k, 1, now, UI_TEXT_DIM);
+			k = ui_text(r, fw, q->name, x, ui_cap_y(fw, y + lh / 2), -1, UI_TEXT_SOFT) + HOT_ROW_GAP;
+			value_draw(r, fw, q->value, x + k, ui_cap_y(fw, y + lh / 2), room - k, 1, now, UI_TEXT_DIM);
 			break;
 		case CODEPAGE_WORDS:
 		case CODEPAGE_LINK:
@@ -144,7 +180,7 @@ static void column_draw(SDL_Renderer *r, const codepage *p, int x, int top, int 
 		if (q->kind == CODEPAGE_ADDRESS) y += f->h - f->n * lh;
 		for (k = 0; k < f->n; k++)
 			ui_text(r, fw, f->line[k], q->kind == CODEPAGE_STEP ? x + HOT_DISC + HOT_DISC_GAP : x,
-			        ui_cap_y(fw, y + k * lh + lh / 2), -1, UI_TEXT_SOFT);
+			        ui_cap_y(fw, y + k * lh + lh / 2), -1, ink);
 		/* drawn in lines, said whole to the host's check */
 		if (f->n > 1) ui_fit_drawn(private_plain(q->kind == CODEPAGE_ADDRESS ? q->more : q->kind == CODEPAGE_LINK ? q->name : q->value));
 	}
@@ -163,8 +199,8 @@ static void head_lines(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int c
 
 /* Zyper, and beside him the title and its line: each smaller where it is
  * wider than the page. Past that the title is cut and the line, a file's news,
- * slides; or with `tall`, no code under them, a title alone and the line go
- * over two lines. */
+ * slides, or with `tall`, no code under them, it goes over two lines. A title
+ * alone stands at the middle of him, on two lines where it needs them. */
 static void head_draw(SDL_Renderer *r, const char *title, const char *sub, codepage_state st, bool tall, unsigned now)
 {
 	TTF_Font *ft = ui_font(UI_F_TITLE), *fs = ui_font(UI_F_META);
@@ -191,14 +227,13 @@ static void head_draw(SDL_Renderer *r, const char *title, const char *sub, codep
 		x += zw + 3 * DS_GRID;
 	}
 	room = x1 - x;
-	if (tall && (!sub || !*sub)) {
+	if (!sub || !*sub) {
 		head_lines(r, ft, title, x, HOT_ZYPER_Y, 2 * DS_PAGE_HEAD_STEP, room, UI_TEXT);
 		return;
 	}
 	if (ui_text_width(ft, title) > room) ft = ui_font(UI_F_LABEL);
 	ui_fit_text(ft, title, fit, sizeof fit, room);
 	ui_text(r, ft, fit, x, ui_cap_y(ft, HOT_TITLE_Y), -1, UI_TEXT);
-	if (!sub || !*sub) return;
 	room -= dots ? dots + 2 * DS_GRID : 0;
 	if (tall && ui_text_width(fs, sub) > room) {
 		head_lines(r, fs, sub, x, HOT_SUB_Y + DS_LINE_META / 2, DS_LINE_META, room, c);
@@ -209,6 +244,48 @@ static void head_draw(SDL_Renderer *r, const char *title, const char *sub, codep
 	if (w <= room) ui_text(r, fs, sub, x, ui_cap_y(fs, HOT_SUB_Y), -1, c);
 	else ui_text_marquee(r, fs, sub, x, ui_cap_y(fs, HOT_SUB_Y), w = room, now, c);
 	dots_draw(r, x + w + 2 * DS_GRID, HOT_SUB_Y, x1, st, now);
+}
+
+/* The page's rows: the line under the title and the code, live for one that
+ * is anybody's; the keys and the numbers; and two for each part, what it says
+ * and what kind it is */
+enum { CP_TOP, CP_KEYS, CP_PART, CP_ROWS = CP_PART + 2 * CODEPAGE_PARTS };
+
+void codepage_show(app *a, const codepage *p)
+{
+	menu_row rows[CP_ROWS];
+	char say[48], kind[CODEPAGE_PARTS][8];
+	int i, n = CP_PART;
+
+	snprintf(say, sizeof say, "%d %d %d %d", (int)p->state, p->step_now, p->dim, p->percent);
+	rows[CP_TOP] = (menu_row){ p->sub ? p->sub : "", p->qr ? p->qr : "", p->open };
+	rows[CP_KEYS] = (menu_row){ p->legend, say, false };
+	for (i = 0; i < p->n; i++) {
+		snprintf(kind[i], sizeof kind[i], "%d", (int)p->part[i].kind);
+		rows[n++] = (menu_row){ p->part[i].name, p->part[i].value, false };
+		rows[n++] = (menu_row){ kind[i], p->part[i].more, false };
+	}
+	panel_show(a, PANEL_CODE, p->title, rows, n, -1, 0, 0u, NULL, false, 0, NULL);
+}
+
+void codepage_panel(app *a, const char *heading, const menu_row *rows, int n, mm_pose pose)
+{
+	const SDL_Rect screen = { 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H };
+	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f;
+	int state = 0, dim = 0, i;
+	codepage p;
+
+	if (n < CP_PART) return;
+	p = (codepage){ .title = heading, .sub = rows[CP_TOP].label, .qr = rows[CP_TOP].value, .open = rows[CP_TOP].live,
+	                .legend = rows[CP_KEYS].label };
+	if (rows[CP_KEYS].value) sscanf(rows[CP_KEYS].value, "%d %d %d %d", &state, &p.step_now, &dim, &p.percent);
+	p.state = (codepage_state)state;
+	p.dim = dim != 0;
+	for (i = CP_PART; i + 1 < n && p.n < CODEPAGE_PARTS; i += 2)
+		p.part[p.n++] = (codepage_part){ (codepage_kind)atoi(rows[i + 1].label), rows[i].label, rows[i].value, rows[i + 1].value };
+	if (posed) posed = panel_pass_begin(a);
+	codepage_draw(a, &p, anim_now());
+	if (posed) panel_pass_end(a, &screen, pose);
 }
 
 ds_page_frame codepage_ground(app *a)
@@ -238,6 +315,30 @@ ds_page_frame codepage_page(app *a, const char *title, const char *sub, codepage
 	return pf;
 }
 
+/* The bar at the foot of a tile whose code is dimmed: as far in as the light
+ * round a code, in the light theme's colors, as the tile is */
+static void tile_bar(SDL_Renderer *r, int x, int y, int side, int percent)
+{
+	const ds_theme *t = &DS_THEME[DS_LIGHT];
+	const SDL_Rect q = { x + 4 * DS_GRID, y + side - 3 * DS_GRID, side - 8 * DS_GRID, UI_BAR_H };
+
+	ds_bar_in(r, &q, q.w * (percent < 0 ? 0 : percent > 100 ? 100 : percent) / 100, ui_col(t->track, 255), ui_col(t->accent_ink, 255));
+}
+
+void codepage_tile(SDL_Renderer *r, const codepage *p, int x, int y, int side)
+{
+	if (!p->qr || !*p->qr) {
+		hotpanel_code_none(r, x, y, side);
+		return;
+	}
+	if (!p->open) private_mark();
+	hotpanel_code_in_open(r, x, y, side, side / (hotpanel_code_modules(p->qr) + 2 * HOT_QUIET), p->qr);
+	if (!p->dim) return;
+	ui_round_rect(r, &(SDL_Rect){ x + DS_FRAME, y + DS_FRAME, side - 2 * DS_FRAME, side - 2 * DS_FRAME }, DS_RADIUS_ROW - DS_FRAME,
+	              ui_col(DS_THEME[DS_LIGHT].surface, 191));
+	tile_bar(r, x, y, side, p->percent);
+}
+
 void codepage_draw(app *a, const codepage *p, unsigned now)
 {
 	SDL_Renderer *r = a->r;
@@ -245,12 +346,11 @@ void codepage_draw(app *a, const codepage *p, unsigned now)
 	const int side = hotfit_tile(w, foot), top = hotfit_tile_y(w, foot), room = hotfit_room(w, foot);
 
 	/* The whole page, before its code is there too */
-	if (!p->open) private_mark();
+	if (!p->open) private_mark();   /* also with an empty tile: the column has its PIN */
 	draw_background(a);
 	head_draw(r, p->title, p->sub, p->state, false, now);
-	if (p->qr && *p->qr) hotpanel_code_in_open(r, HOT_LEFT, top, side, hotfit_module(w, foot, hotpanel_code_modules(p->qr)), p->qr);
-	else hotpanel_code_none(r, HOT_LEFT, top, side);
-	column_draw(r, p, w - HOT_LEFT - room, top, room, side, now);
+	codepage_tile(r, p, HOT_LEFT, top, side);
+	codepage_column(r, p, w - HOT_LEFT - room, top, room, side, now);
 	ds_panel_legend(r, p->legend, DS_INSET, w - DS_INSET, foot);
 }
 

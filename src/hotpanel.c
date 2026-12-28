@@ -77,41 +77,15 @@ static void draw_tile(SDL_Renderer *r, int x, int y, int side, int module, int n
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 }
 
-/* The code on its tile, its quiet zone round it. The tile is `side` units,
- * or the code's own with its quiet zone when `side` is 0, the code centred
- * in it. Returns the tile's side. */
-int hotpanel_code_in_open(SDL_Renderer *r, int x, int y, int side, int module, const char *qr)
+void hotpanel_code_in_open(SDL_Renderer *r, int x, int y, int side, int module, const char *qr)
 {
 	const unsigned char *m;
-	int n = code(qr, &m), own = (n + 2 * HOT_QUIET) * module;
+	const int n = code(qr, &m);
 
-	if (side < own) side = own;
 	draw_tile(r, x, y, side, module, n, m);
-	return side;
 }
 
 void hotpanel_code_none(SDL_Renderer *r, int x, int y, int side) { draw_tile(r, x, y, side, 1, 0, NULL); }
-
-int hotpanel_code_in(SDL_Renderer *r, int x, int y, int side, int module, const char *qr)
-{
-	private_mark();
-	return hotpanel_code_in_open(r, x, y, side, module, qr);
-}
-
-/* The code as big as the tile `side` units across lets it: whole units a
- * module, one module of light between the code and the frame */
-void hotpanel_code_fill_open(SDL_Renderer *r, int x, int y, int side, const char *qr)
-{
-	const unsigned char *m;
-	int n = code(qr, &m), module = n ? (side - 2 * DS_FRAME) / (n + 2) : 1;
-
-	draw_tile(r, x, y, side, module > 1 ? module : 1, n, m);
-}
-
-int hotpanel_code(SDL_Renderer *r, int x, int y, int module, const char *qr)
-{
-	return hotpanel_code_in(r, x, y, 0, module, qr);
-}
 
 int hotpanel_lines(SDL_Renderer *r, int x, int y, int room, int cap, const char *text, SDL_Color c)
 {

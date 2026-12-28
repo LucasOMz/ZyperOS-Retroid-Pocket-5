@@ -583,14 +583,12 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
- * and Suggest an Idea's */
-/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
- * (src/testbuild_screen.h) */
+/* PANEL_CODE: a page with a code to scan (src/codepage.h, codepage_show):
+ * Report a Bug's, Suggest an Idea's, Test This Build's, Pair From Away's */
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST, PANEL_SHARE };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */

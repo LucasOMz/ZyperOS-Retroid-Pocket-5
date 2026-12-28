@@ -5,10 +5,11 @@
 
 #include "about.h"
 #include "aout_route.h"
+#include "codepage.h"
 #include "app.h"
 #include "devmode.h"
 #include "devmode_screen.h"
-#include "hotpanel.h"   /* hotpanel_code: the QR codes on the last page */
+#include "hotpanel.h"   /* hotpanel_code_side */
 #include "private.h"
 #include "lastboot.h"
 #include "ingame_screen.h"
@@ -55,41 +56,38 @@
  * one time and unlocks nothing (as zyperos.com/tip says). A handheld cannot
  * open a link, so each has its QR code for a phone, one code a page, so a
  * phone's scanner never picks the wrong one: Thank You has the Discord's,
- * Support ZyperOS the tip's. A code is drawn as Wi-Fi File Transfer's
- * (hotpanel_code_in: ink on Beard's surface in both themes, four modules of
- * light at least), on a tile at the panel's left, as large as the panel
- * leaves beside the longer address and its words, the module whole units
- * from the longer address's code; both pages one tile, one module, one
- * place. Beside it, top to bottom, the page's words in **meta**
- * **text-soft** filled to the column, and at the tile's foot the code's name
- * in **meta** **text** over its address in **meta** **text-soft**, to type.
- * The panel is as tall on both pages: the taller of the two. */
+ * Support ZyperOS the tip's. The tile and the column beside it are every
+ * page's with a code (src/codepage.h): the page's words, and at the tile's
+ * foot the code's name over its address, to type. The tile is as large as the
+ * panel leaves beside the longer address, whole units a module from the longer
+ * address's code; both pages one tile, one place, and the panel is as tall on
+ * both. */
 #define SUPPORT_DISCORD_QR   "https://discord.gg/Ust8sE22Tm"
 #define SUPPORT_DISCORD      "discord.gg/Ust8sE22Tm"
 #define SUPPORT_TIP_QR       "https://zyperos.com/tip/"
 #define SUPPORT_TIP          ABOUT_TIP_ADDRESS
-#define SUPPORT_LINES        10
 #define SUPPORT_GAP          (4 * DS_GRID)   /* the tile to its column */
-#define SUPPORT_NAME_GAP     DS_SECTION      /* the words to the name, at least */
-
-typedef struct {
-	char lines[SUPPORT_LINES][LB_LINE];
-	int nlines;
-} support_words;
 
 static struct {
-	support_words page[2];   /* Thank You's, Support ZyperOS's */
-	int w, side, module, h;
+	int w, side, tall, h;    /* the panel's width it is for; the tile; the column under it */
 } g_sup;
 static int g_sup_page;     /* 0 the Discord's, 1 the tip's (support_header) */
 static int g_sup_dx;       /* how far to the side it is as the tabs turn */
+
+/* The page's code and what stands beside it */
+static codepage support_page(int page)
+{
+	return (codepage){ .qr = page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR, .open = true, .n = 2, .part = {
+		{ CODEPAGE_WORDS, NULL, T(page ? S_ABOUT_SUPPORT_TIP_NOTE : S_ABOUT_SUPPORT_THANKS), NULL },
+		{ CODEPAGE_ADDRESS, T(page ? S_ABOUT_SUPPORT_TIP : S_ABOUT_SUPPORT_DISCORD), page ? SUPPORT_TIP : SUPPORT_DISCORD, NULL } } };
+}
 
 /* The tile, the column beside it and the panel's height under its heading,
  * for a content width `w` and the `room` under the heading; once a width */
 static int support_layout(int w, int room)
 {
 	TTF_Font *fs = ui_font(UI_F_META);
-	int line = ui_font_line(UI_F_META), most, col, k, n, need;
+	int most, col, k, n;
 
 	if (w == g_sup.w) return g_sup.h;
 	g_sup.w = w;
@@ -104,35 +102,28 @@ static int support_layout(int w, int room)
 	 * code and its quiet zone */
 	n = hotpanel_code_side(SUPPORT_DISCORD_QR, 1);
 	if ((k = hotpanel_code_side(SUPPORT_TIP_QR, 1)) > n) n = k;
-	g_sup.module = most / n > 1 ? most / n : 1;
-	g_sup.side = n * g_sup.module;
-	col = w - g_sup.side - SUPPORT_GAP;
-	g_sup.page[0].nlines = ui_fill_lines(fs, T(S_ABOUT_SUPPORT_THANKS), col, SUPPORT_LINES, g_sup.page[0].lines);
-	g_sup.page[1].nlines = ui_fill_lines(fs, T(S_ABOUT_SUPPORT_TIP_NOTE), col, SUPPORT_LINES, g_sup.page[1].lines);
-	/* the taller of the tile and the longer column */
-	need = g_sup.page[0].nlines > g_sup.page[1].nlines ? g_sup.page[0].nlines : g_sup.page[1].nlines;
-	need = need * line + SUPPORT_NAME_GAP + 2 * line;
-	g_sup.h = (need > g_sup.side ? need : g_sup.side) + menu_pad() / 2;
+	g_sup.side = most / n > 1 ? most / n * n : n;
+	/* the column to the tile's foot, or where a language's words need more
+	 * to the panel's */
+	g_sup.tall = g_sup.side;
+	for (k = 0; k < 2; k++) {
+		static hotfit_column c;
+		const codepage p = support_page(k);
+
+		codepage_column_of(&p, w - g_sup.side - SUPPORT_GAP, g_sup.side, &c);
+		if (!c.whole) g_sup.tall = room - menu_pad() / 2;
+	}
+	g_sup.h = (g_sup.tall > g_sup.side ? g_sup.tall : g_sup.side) + menu_pad() / 2;
 	return g_sup.h;
 }
 
 static void support_header(app *a, const SDL_Rect *r)
 {
-	TTF_Font *fs = ui_font(UI_F_META);
-	const support_words *p = &g_sup.page[g_sup_page];
-	int i, line = ui_font_line(UI_F_META), x = r->x + g_sup_dx + g_sup.side + SUPPORT_GAP;
-	int foot = r->y + (g_sup.side > r->h ? r->h : g_sup.side);
-	int ny = foot - 2 * line, y = r->y;
+	const codepage p = support_page(g_sup_page);
+	const int x = r->x + g_sup_dx;
 
-	hotpanel_code_fill_open(a->r, r->x + g_sup_dx, r->y, g_sup.side, g_sup_page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR);
-	for (i = 0; i < p->nlines; i++, y += line)
-		ui_text(a->r, fs, p->lines[i], x, ui_line_y(UI_F_META, y), -1, UI_TEXT_SOFT);
-	/* the name and the address at the tile's foot, or under the words */
-	if (ny < y + SUPPORT_NAME_GAP) ny = y + SUPPORT_NAME_GAP;
-	ui_text(a->r, fs, T(g_sup_page ? S_ABOUT_SUPPORT_TIP : S_ABOUT_SUPPORT_DISCORD), x, ui_line_y(UI_F_META, ny),
-	        -1, UI_TEXT);
-	ui_text(a->r, fs, g_sup_page ? SUPPORT_TIP : SUPPORT_DISCORD, x, ui_line_y(UI_F_META, ny + line), -1,
-	        UI_TEXT_SOFT);
+	codepage_tile(a->r, &p, x, r->y, g_sup.side);
+	codepage_column(a->r, &p, x + g_sup.side + SUPPORT_GAP, r->y, g_sup.w - g_sup.side - SUPPORT_GAP, g_sup.tall, anim_now());
 }
 
 static int thanks_width(const char *text) { return ui_text_width(ui_font(UI_F_MENU), text); }

@@ -38,6 +38,7 @@
 /* A PIN's cell, one a digit across the column, and the air between two and
  * over them */
 #define HOT_CELL_H   (12 * DS_GRID)
+#define HOT_CELL_LOW (9 * DS_GRID)       /* ...in a column too full for them, a panel's */
 #define HOT_CELL_GAP (2 * DS_GRID)
 #define HOT_CELL_TOP DS_GRID
 /* A step's number on its disc, and the air after it */
@@ -86,14 +87,18 @@ typedef struct {
 
 /* An address "host:port" in `room`: one line in **menu**; else two there,
  * the host and then ":port"; else the same two in **meta**, the smallest
- * a value is. */
+ * a value is, which one with no port is at once. */
 static inline hotfit hotfit_address(const char *s, int room, hotfit_width width, void *ctx)
 {
 	const char *port = strrchr(s, ':');
 	hotfit f = { .lines = 1 };
 
 	snprintf(f.line[0], sizeof f.line[0], "%s", s);
-	if (width(ctx, false, s) <= room || !port || port == s) return f;
+	if (width(ctx, false, s) <= room) return f;
+	if (!port || port == s) {
+		f.small = true;
+		return f;
+	}
 	f.lines = 2;
 	snprintf(f.line[0], sizeof f.line[0], "%.*s", (int)(port - s), s);
 	snprintf(f.line[1], sizeof f.line[1], "%s", port);
@@ -136,7 +141,8 @@ typedef enum {
 	CODEPAGE_WORDS,     /* `value` as words, on as many lines as they need */
 	CODEPAGE_LINK,      /* `name` as words, and under it `value`, a page's address, whole
 	                     * (hotfit_link); neither where it is too long for anybody to type */
-	CODEPAGE_ROW,       /* `name` at the left and `value` at the right margin */
+	CODEPAGE_ROW,       /* `name` at the left and `value` at the right margin; rows one after another
+	                     * stand close, as a list */
 } codepage_kind;
 
 typedef struct {
@@ -145,7 +151,7 @@ typedef struct {
 } codepage_part;
 
 #define CODEPAGE_PARTS 6
-#define PART_LINES 5
+#define PART_LINES 8
 
 /* The fonts, of whoever asks: an address's width; and words in **meta** or,
  * `small`, in **support**, a text's width and its lines, `cap` at most */
@@ -166,6 +172,7 @@ typedef struct {
 	hotfit_part part[CODEPAGE_PARTS];
 	int  n;                      /* the parts that stand; the last is left out where it is a link too long */
 	bool small;                  /* the words in **support** */
+	int  cell;                   /* a PIN's cells' height */
 	bool whole;                  /* nothing is cut, and no two parts closer than HOT_AIR */
 } hotfit_column;
 
@@ -197,7 +204,7 @@ static inline bool hotfit_words(hotfit_part *p, const char *text, int room, bool
 }
 
 /* The parts' heights in one size of words; their sum */
-static inline int hotfit_parts(const codepage_part *q, int n, int room, bool small, const hotfit_face *f, hotfit_column *c)
+static inline int hotfit_parts(const codepage_part *q, int n, int room, bool small, int cell, const hotfit_face *f, hotfit_column *c)
 {
 	const int lh = small ? DS_LINE_SUPPORT : DS_LINE_META;
 	char at[2][LB_LINE];
@@ -205,6 +212,7 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, bool sma
 
 	c->n = n;
 	c->small = small;
+	c->cell = cell;
 	c->whole = true;
 	for (i = 0; i < n; i++, q++) {
 		hotfit_part *p = &c->part[i];
@@ -225,7 +233,7 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, bool sma
 			p->h = DS_LINE_META + p->at.lines * (p->at.small ? DS_LINE_META : DS_LINE_MENU) + p->n * lh;
 			break;
 		case CODEPAGE_CELLS:
-			p->h = DS_LINE_META + HOT_CELL_TOP + HOT_CELL_H;
+			p->h = DS_LINE_META + HOT_CELL_TOP + cell;
 			break;
 		case CODEPAGE_STEP:
 			if (!hotfit_words(p, q->value, room - HOT_DISC - HOT_DISC_GAP, small, f)) c->whole = false;
@@ -246,7 +254,7 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, bool sma
 			p->h = p->n * lh;
 			break;
 		case CODEPAGE_ROW:
-			p->h = DS_LINE_META;
+			p->h = lh;
 			break;
 		}
 		sum += p->h;
@@ -254,27 +262,50 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, bool sma
 	return sum;
 }
 
+/* Whether there is air between part `i` and the one over it */
+static inline bool hotfit_apart(const codepage_part *q, int i)
+{
+	return i > 0 && !(q[i].kind == CODEPAGE_ROW && q[i - 1].kind == CODEPAGE_ROW);
+}
+
 /* `n` parts in a column `room` wide, from the tile's top to its foot, `tall`
  * under it: the words in **meta**, or in **support** where they are too many
- * or one is too wide; and what is over shared out between the parts. */
+ * or one is too wide, and a PIN's cells lower where that is still too much;
+ * and what is over shared out between the parts. */
 static inline void hotfit_column_of(const codepage_part *q, int n, int room, int tall, const hotfit_face *f, hotfit_column *c)
 {
-	int meta, sum, over, i, y = 0;
+	int meta, sum, over, i, gaps = 0, k = 0, y = 0;
 
 	/* The last line of words stands on the tile's edge with its letters and
 	 * not its box; a cell with its frame */
 	if (n > 0 && q[n - 1].kind != CODEPAGE_CELLS) tall += DS_GRID;
-	meta = sum = hotfit_parts(q, n, room, false, f, c);
-	if (!c->whole || sum + (n - 1) * HOT_AIR > tall) {
-		sum = hotfit_parts(q, n, room, true, f, c);
+	for (i = 0; i < n; i++) gaps += hotfit_apart(q, i);
+	meta = sum = hotfit_parts(q, n, room, false, HOT_CELL_H, f, c);
+	if (!c->whole || sum + gaps * HOT_AIR > tall) {
+		sum = hotfit_parts(q, n, room, true, HOT_CELL_H, f, c);
+		if (sum + gaps * HOT_AIR > tall) sum = hotfit_parts(q, n, room, true, HOT_CELL_LOW, f, c);
 		/* smaller words did not make it whole: an address that is left out */
-		if (!c->whole && meta + (n - 1) * HOT_AIR <= tall) sum = hotfit_parts(q, n, room, false, f, c);
+		if (!c->whole && meta + gaps * HOT_AIR <= tall) sum = hotfit_parts(q, n, room, false, HOT_CELL_H, f, c);
 	}
-	if (n > 0 && !c->part[n - 1].h) c->n = --n;
+	if (n > 0 && !c->part[n - 1].h) {
+		gaps -= hotfit_apart(q, n - 1);
+		c->n = --n;
+	}
 	over = tall - sum;
-	if (over < (n - 1) * HOT_AIR) c->whole = false;
+	if (over < gaps * HOT_AIR) c->whole = false;
 	if (over < 0) over = 0;
-	for (i = 0; i < n; y += c->part[i++].h) c->part[i].y = y + (n > 1 ? over * i / (n - 1) : 0);
+	for (i = 0; i < n; y += c->part[i++].h) {
+		k += hotfit_apart(q, i);
+		c->part[i].y = y + (gaps ? over * k / gaps : 0);
+	}
+}
+
+/* A panel's column that is too full: its first name and value stand on one
+ * line, as a row, where that is what makes it whole */
+static inline void hotfit_close_up(codepage_part *q, int n, int room, int tall, const hotfit_face *f, hotfit_column *c)
+{
+	hotfit_column_of(q, n, room, tall, f, c);
+	if (n > 0 && !c->whole && q[0].kind == CODEPAGE_NAME) q[0].kind = CODEPAGE_ROW;
 }
 
 /* `say`, a sentence with a TV's `name` at its %s, into `out`, for `most` lines

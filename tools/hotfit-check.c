@@ -177,6 +177,25 @@ static int words_lines(void *ctx, bool small, const char *text, int room, int ca
 /* A page's column on every canvas: nothing of it is cut, the parts stand
  * apart, and the last ends at the tile's foot. How many had their words in
  * **support**. */
+/* The same in a panel's column `room` wide beside a tile of `tall` */
+static int beside(const face *f, const char *page, codepage_part *q, int n, int room, int tall)
+{
+	const hotfit_face at = { typed_wide, words_wide, words_lines, (void *)f };
+	const char *l = lang_code(i18n_lang());
+	hotfit_column c;
+
+	hotfit_close_up(q, n, room, tall, &at, &c);
+	hotfit_column_of(q, n, room, tall, &at, &c);
+	check(c.whole && c.n == n, "%s, %s: a part is cut, left out or too close to the next", l, page);
+	check(c.part[n - 1].y + c.part[n - 1].h <= tall + DS_GRID, "%s, %s: the column ends under the tile", l, page);
+	for (int k = 0; k < n; k++) {
+		if (q[k].kind != CODEPAGE_ROW) continue;
+		check(words_wide((void *)f, c.small, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, c.small, q[k].value) <= room,
+		      "%s, %s: \"%s\" and \"%s\" are wider than %d", l, page, q[k].name, q[k].value, room);
+	}
+	return c.small;
+}
+
 static int column(const face *f, const char *page, const codepage_part *q, int n)
 {
 	const hotfit_face at = { typed_wide, words_wide, words_lines, (void *)f };
@@ -195,7 +214,7 @@ static int column(const face *f, const char *page, const codepage_part *q, int n
 
 			/* a row that waits stands still (only the news slides) */
 			if (q[k].kind == CODEPAGE_ROW) {
-				const int w = words_wide((void *)f, false, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, false, q[k].value);
+				const int w = words_wide((void *)f, c.small, q[k].name) + HOT_ROW_GAP + words_wide((void *)f, c.small, q[k].value);
 
 				check(w <= room, "%s, %s on %d: \"%s\" and \"%s\" are %d wide, the column %d", l, page, CANVAS[i].w, q[k].name, q[k].value, w, room);
 			}
@@ -282,6 +301,37 @@ static int pages(const face *f)
 	smaller += column(f, "Meshnet's sign-in", (codepage_part[]){
 		{ CODEPAGE_STEP, NULL, T(S_MESH_STEP_SCAN), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_PASTE), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_ON), NULL },
 		{ CODEPAGE_WORDS, NULL, line, NULL } }, 4);
+	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
+	for (size_t k = 0; k < 2; k++)
+		smaller += column(f, k ? "Suggest an Idea" : "Report a Bug", (codepage_part[]){
+			{ CODEPAGE_WORDS, NULL, T(k ? S_REPORT_IDEA_SCAN : S_REPORT_SCAN), NULL }, { CODEPAGE_LINK, line, "zyperos.com/board", NULL } }, 2);
+	for (size_t k = 0; k < 2; k++)
+		smaller += column(f, k ? "Last Step" : "Test This Build", (codepage_part[]){
+			{ CODEPAGE_STEP, NULL, T(S_REPORT_TEST_SCAN), NULL }, { CODEPAGE_STEP, NULL, T(S_REPORT_TEST_TEST), NULL },
+			{ CODEPAGE_STEP, NULL, T(k ? S_REPORT_TEST_AGAIN : S_REPORT_TEST_BACK), NULL } }, 3);
+	smaller += column(f, "Pair From Away", (codepage_part[]){
+		{ CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_LINE), NULL }, { CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_WAIT), NULL } }, 2);
+	smaller += column(f, "Pair From Away, the ID as text", (codepage_part[]){
+		{ CODEPAGE_WORDS, NULL, "MFZWI3D-BONSGYC", NULL }, { CODEPAGE_WORDS, NULL, "YLTMRWG-C43ENR5", NULL }, { CODEPAGE_WORDS, NULL, "QXGZDMM-FZWI3DP", NULL },
+		{ CODEPAGE_WORDS, NULL, "WWWWWWW-WWWWWWW", NULL }, { CODEPAGE_WORDS, NULL, T(S_SYNC_AWAY_WAIT), NULL } }, 5);
+	/* Player 2's panel (src/p2panel.c): 944 wide, a tile of 370 and 48 to the column */
+	for (int who = 1; who <= 3; who++) {
+		for (int net = 0; net < 2; net++) {
+			codepage_part q[CODEPAGE_PARTS] = {
+				{ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), "ZyperOS-7A2B", NULL },
+				{ net ? CODEPAGE_CELLS : CODEPAGE_NAME, T(net ? S_PLAYER2_PIN : S_PANEL_PASSWORD), net ? "4071" : "q7mx-3kpa", NULL },
+				{ CODEPAGE_WORDS, NULL, away, NULL } };
+			char name[3][64];
+
+			snprintf(away, sizeof away, T(S_PLAYER2_OR_OPEN), net ? "192.168.100.200/play" : "10.42.1.1/play");
+			for (int k = 0; k < who; k++) {
+				snprintf(name[k], sizeof name[k], T(S_PLAYER2_PLAYER), k + 2);
+				q[3 + k] = (codepage_part){ CODEPAGE_ROW, name[k], T(k ? S_PLAYER2_WAITING : S_PLAYER2_CONNECTED), NULL };
+			}
+			snprintf(line, sizeof line, "Player 2's panel, %s, %d friends", net ? "a network" : "the hotspot", who);
+			smaller += beside(f, line, q, 3 + who, 944 - 2 * 32 - 370 - 48, 370);
+		}
+	}
 	return smaller;
 }
 
@@ -345,7 +395,7 @@ static bool sub_whole(const char *body)
 /* Nothing in the functions that draw them cuts or slides */
 static void drawn_whole(void)
 {
-	static const char *FN[] = { "static void address_draw(", "static void column_draw(" };
+	static const char *FN[] = { "static void address_draw(", "void codepage_column(" };
 	static char body[16 * 1024], bad[16 * 1024];
 	const char *src = source("src/codepage.c");
 	char *at;
@@ -355,6 +405,7 @@ static void drawn_whole(void)
 		check(draws_whole(body), "src/codepage.c, %s: it cuts or slides", FN[i]);
 	}
 	check(strstr(body, "CODEPAGE_ADDRESS) address_draw(r, x, ") != NULL, "src/codepage.c: the address does not go through address_draw");
+	check(function(src, "void codepage_draw(", body, sizeof body) && strstr(body, "codepage_column(r, p,"), "src/codepage.c, codepage_draw: its column is not codepage_column");
 	check(function(source("src/sharepanel.c"), "static void code_draw(", body, sizeof body) && strstr(body, "{ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), "),
 	      "src/sharepanel.c, code_draw: its address is no CODEPAGE_ADDRESS");
 	check(function(source("src/xfer_screen.c"), "void hot_panel(", body, sizeof body) && strstr(body, "net ? CODEPAGE_ADDRESS : CODEPAGE_NAME, "),
@@ -500,6 +551,17 @@ int main(void)
 		/* as large as it fits, and whole in the smaller words */
 		check(words_wide((void *)f, true, T(S_MESH_NEED_PRICES)) <= code && words_wide((void *)f, true, T(S_IMMICH_NEED_LINE)) <= code,
 		      "%s: the line of What You Need is cut", LANGS[i]);
+		{
+			static const str_id SAID[] = { S_REPORT_SENDING, S_REPORT_SAVING, S_REPORT_SENT, S_REPORT_SAVED, S_REPORT_SAVED_NO_WIFI,
+			                               S_REPORT_NOT_SENT, S_REPORT_NOT_SAVED, S_REPORT_LIMIT, S_XFER_WAITING };
+
+			for (size_t k = 0; k < sizeof SAID / sizeof SAID[0]; k++)
+				check(words_wide((void *)f, true, T(SAID[k])) <= code - dots, "%s: \"%s\" is wider than the line under the title", LANGS[i], T(SAID[k]));
+			snprintf(who, sizeof who, T(S_REPORT_TEST_SENDING), 100);
+			lines_of(f, who, code - dots, 1);
+			check(!strstr(T(S_REPORT_SENDING), "\xe2\x80\xa6") && !strstr(T(S_REPORT_SAVING), "\xe2\x80\xa6"),
+			      "%s: a line with its dots drawn has them in its words too", LANGS[i]);
+		}
 		snprintf(who, sizeof who, T(S_MESH_TOKEN_REFUSED), "Nord");
 		lines_of(f, who, code, 1);
 		printf("  %-7s %d of a page's columns with smaller words\n", LANGS[i], pages(f));
