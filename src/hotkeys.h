@@ -61,6 +61,9 @@ enum { HK_RW_AUTO, HK_RW_ON, HK_RW_OFF, HK_RW_STATES };
 /* How far back it can go, in seconds: 10, 30 or 60 */
 enum { HK_RL_10, HK_RL_30, HK_RL_60, HK_RL_STEPS };
 /* Slow motion's speed: 3/4x, 1/2x or 1/4x */
+/* Last Time On...: a game's last seconds played as it goes on from a save,
+ * never, where the save is a day old, or always */
+enum { HK_LT_OFF, HK_LT_DAY, HK_LT_ALWAYS, HK_LT_STEPS };
 enum { HK_SM_34, HK_SM_12, HK_SM_14, HK_SM_STEPS };
 
 /* The buttons SELECT can be held with, in the order the capture screen reads
@@ -80,6 +83,8 @@ typedef struct {
 	signed char slow;             /* slow motion's speed, HK_SM_* */
 	bool        vhs;              /* a video tape's picture and words */
 	bool        alone;            /* L2 and R2 with no SELECT, where no game uses them */
+	signed char last;             /* Last Time On..., HK_LT_* */
+	signed char saves;            /* Rewind Saves: HK_RW_*, by the system as Rewind is */
 } hk_table;
 
 /* ZyperOS's own: the four with their shoulders, the Microphone on Y, the
@@ -115,6 +120,7 @@ int hk_seconds(int length);
 
 /* Whether a game rewinds: the player's On or Off, else its system's own */
 bool hk_rewinds(const hk_table *t, bool system_on);
+bool hk_saves(const hk_table *t, bool system_on);
 
 /* Everything of t Diatom is told but the keys, the RUN fields after
  * hotkeys= and SETHOTKEYS's after keys=, tabs between: "ffspeed=2\trewind=30

@@ -31,6 +31,7 @@ typedef struct {
 	rw_what  cut;                      /* its state came by a load or a reset */
 	struct { int off; rw_what what; } ix[NAMES];
 	int      nix;
+	bool     bare;                     /* from a file: its pictures were not kept */
 	int      frames;
 	size_t   n, x;                     /* the state's bytes; and of the change, the longer of the two */
 	uint8_t *data;                     /* the change, packed */
@@ -309,7 +310,7 @@ static cell *cell_part(const cell *c, int frames)
 	int i;
 
 	if (!d) return NULL;
-	*d = (cell){ .cut = c->cut, .at = c->at, .frames = frames, .n = c->n, .x = c->x, .z = c->z, .ready = true };
+	*d = (cell){ .bare = c->bare && frames > 1, .cut = c->cut, .at = c->at, .frames = frames, .n = c->n, .x = c->x, .z = c->z, .ready = true };
 	d->data = malloc((size_t)c->z);
 	if (!d->data || !grown((void **)&d->in, &d->cin, nin + 1, sizeof *d->in) ||
 	    !grown((void **)&d->ends, &d->cends, frames + 1, sizeof *d->ends) ||
@@ -992,6 +993,179 @@ bool rw_copy(long frames, clip_pic **pics, int *n, long *had)
 	*pics = out;
 	*had = g.now - from;
 	return *n > 0;
+}
+
+typedef struct { uint8_t *p; size_t n, cap; bool bad; } sink;
+
+static void put_in(sink *s, const void *p, size_t n)
+{
+	if (s->bad) return;
+	if (s->n + n > s->cap) {
+		const size_t cap = (s->n + n) * 3 / 2 + 4096;
+		uint8_t *q = realloc(s->p, cap);
+
+		if (!q) { s->bad = true; return; }
+		s->p = q;
+		s->cap = cap;
+	}
+	if (n) memcpy(s->p + s->n, p, n);
+	s->n += n;
+}
+
+/* Before a cell's own bytes, and before them all */
+typedef struct { uint32_t frames, nin, z, cut; uint64_t n, x; } cell_head;
+typedef struct { uint32_t cells, spare; uint64_t last_n; double fps; } tape_head;
+
+uint8_t *rw_pack(double seconds, size_t *n)
+{
+	sink s = { 0 };
+	tape_head th;
+	int from, i;
+
+	if (!rw_on() || !g.n || g.held) return NULL;
+	if (g.tape[g.n - 1]->frames || g.cut) {
+		settle();
+		if (!begin_cell()) return NULL;
+	}
+	settle();
+	if (!rw_on()) return NULL;
+	for (from = g.n - 1; from > 0 && g.tape[from]->at > g.now - (long)(seconds * g.fps); from--) ;
+	if (from == g.n - 1) return NULL;
+	th = (tape_head){ (uint32_t)(g.n - from), 0, g.last_n, g.fps };
+	put_in(&s, &th, sizeof th);
+	put_in(&s, g.last.p, g.last_n);
+	for (i = from; i < g.n; i++) {
+		const cell *c = g.tape[i];
+		/* Nothing is before the first: what it changed is not wanted */
+		const cell_head h = { (uint32_t)c->frames, (uint32_t)c->nin, i > from ? (uint32_t)c->z : 0,
+		                      (uint32_t)c->cut, c->n, c->x };
+
+		put_in(&s, &h, sizeof h);
+		put_in(&s, c->ends, (size_t)c->frames * sizeof *c->ends);
+		put_in(&s, c->in, (size_t)c->nin * sizeof *c->in);
+		put_in(&s, c->data, h.z);
+	}
+	if (s.bad) {
+		free(s.p);
+		return NULL;
+	}
+	*n = s.n;
+	return s.p;
+}
+
+static bool take_out(const uint8_t **p, size_t *left, void *to, size_t n)
+{
+	if (n > *left) return false;
+	if (n) memcpy(to, *p, n);
+	*p += n;
+	*left -= n;
+	return true;
+}
+
+bool rw_unpack(const uint8_t *p, size_t left)
+{
+	tape_head th;
+	long at = 0;
+	uint32_t i, k;
+
+	if (!rw_on() || g.n || !take_out(&p, &left, &th, sizeof th)) return false;
+	if (!th.cells || th.cells > (1u << 20) || !th.last_n || th.last_n > left || !grow(&g.last, th.last_n) ||
+	    !grown((void **)&g.tape, &g.cap, (int)th.cells + 1, sizeof *g.tape))
+		return false;
+	(void)take_out(&p, &left, g.last.p, th.last_n);
+	for (i = 0; i < th.cells; i++) {
+		cell_head h;
+		cell *c;
+		int was = 0;
+
+		if (!take_out(&p, &left, &h, sizeof h) || h.frames > (1u << 20) || h.nin > (1u << 24) || h.z > left ||
+		    h.x > LZ4_MAX_INPUT_SIZE || h.n > h.x || (i && !h.z) || !(c = calloc(1, sizeof *c)))
+			goto no;
+		g.tape[g.n++] = c;
+		*c = (cell){ .at = at, .cut = (rw_what)h.cut, .n = h.n, .x = h.x, .z = (int)h.z, .ready = true,
+		             .frames = (int)h.frames, .nin = (int)h.nin, .bare = h.frames > 1 };
+		if (!(c->data = malloc(h.z + 1u)) ||
+		    !grown((void **)&c->ends, &c->cends, c->frames + 1, sizeof *c->ends) ||
+		    !grown((void **)&c->in, &c->cin, c->nin + 1, sizeof *c->in) ||
+		    !take_out(&p, &left, c->ends, (size_t)c->frames * sizeof *c->ends) ||
+		    !take_out(&p, &left, c->in, (size_t)c->nin * sizeof *c->in) ||
+		    !take_out(&p, &left, c->data, h.z))
+			goto no;
+		for (k = 0; k < h.frames; k++) {
+			if (c->ends[k] < was || c->ends[k] > c->nin) goto no;
+			was = c->ends[k];
+		}
+		g.bytes += h.z;
+		at += c->frames;
+	}
+	if (g.tape[g.n - 1]->frames || g.tape[g.n - 1]->n != th.last_n) goto no;
+	g.last_n = th.last_n;
+	if (g.st.state < g.last_n) g.st.state = g.last_n;
+	g.now = at;
+	g.pic_at = at - PIC_EVERY;
+	return true;           /* and the next frame begins with a state of its own */
+no:
+	while (g.n) cell_free(g.tape[--g.n]);
+	g.last_n = 0;
+	g.bytes = 0;
+	return false;
+}
+
+long rw_bare(long at)
+{
+	int c;
+
+	if (!g.held || !g.n) return -1;
+	c = cell_of(at);
+	/* Its own first moment is the end of the one before */
+	if (c > 0 && at == g.tape[c]->at) c--;
+	return g.tape[c]->bare ? g.tape[c]->at + 1 : -1;
+}
+
+static void paste(int i, long at, const void *px, int w, int h, size_t pitch, int bpp)
+{
+	cell *c = g.tape[i];
+	pic p = { .off = (int)(at - c->at), .w = w, .h = h, .bpp = bpp };
+	uint8_t *b;
+	int y;
+
+	settle();
+	c->bare = false;
+	if (!px || w <= 0 || h <= 0 || (c->npics && c->pics[c->npics - 1].off >= p.off)) return;
+	if (!(b = malloc((size_t)w * (size_t)h * (size_t)bpp))) return;
+	for (y = 0; y < h; y++) memcpy(b + (size_t)y * (size_t)(w * bpp), (const uint8_t *)px + (size_t)y * pitch, (size_t)(w * bpp));
+	g.shown_of = NULL;             /* the list may move */
+	if (grown((void **)&c->pics, &c->cpics, c->npics + 1, sizeof *c->pics) && pack_pic(&p, b)) {
+		c->pics[c->npics++] = p;
+		g.bytes += (size_t)p.z;
+	}
+	free(b);
+}
+
+bool rw_cell(long at, int *frames)
+{
+	int i;
+
+	*frames = 0;
+	if (!g.held) return false;
+	for (i = 0; i < g.n && !(g.tape[i]->at == at && g.tape[i]->frames); i++) ;
+	if (i == g.n) return false;
+	if (!walk_to(i) || !g.core.put(g.core.ctx, g.walk.p, g.tape[i]->n)) { g.broke = true; return false; }
+	g.play = g.tape[i];
+	g.play_at = g.play_end = 0;
+	*frames = g.tape[i]->frames;
+	return true;
+}
+
+void rw_picture(long at, const void *px, int w, int h, size_t pitch, int bpp)
+{
+	/* The end of a cell is its own, not the next one's start */
+	paste(cell_of(at - 1), at, px, w, h, pitch, bpp);
+}
+
+void rw_paste(long at, const void *px, int w, int h, size_t pitch, int bpp)
+{
+	paste(cell_of(at), at, px, w, h, pitch, bpp);
 }
 
 void rw_figures(rw_stats *out)

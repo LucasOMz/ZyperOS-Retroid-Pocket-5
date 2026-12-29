@@ -382,6 +382,10 @@ static void parse_line(char *line, diatom_msg *out)
 			out->slow = !strcmp(v, "0.75") ? 0.75 : !strcmp(v, "0.5") ? 0.5 : !strcmp(v, "0.25") ? 0.25 : 0.0;
 		else if (!strcmp(field, "vhs"))
 			out->vhs = !strcmp(v, "1");
+		else if (!strcmp(field, "rewsave"))
+			out->rewsave = !strcmp(v, "1");
+		else if (!strcmp(field, "lasttime"))
+			out->lasttime = !strcmp(v, "always") ? 2 : !strcmp(v, "day") ? 1 : 0;
 		else if (!strcmp(field, "alone"))
 			out->alone = (strstr(v, "l2") ? DIATOM_BIT(DIATOM_BTN_L2) : 0) |
 			             (strstr(v, "r2") ? DIATOM_BIT(DIATOM_BTN_R2) : 0);

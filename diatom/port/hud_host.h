@@ -15,6 +15,7 @@
  * the words read into a style once, here, and kept for the line it makes
  * next; a word this does not know keeps the default's */
 static hud_style g_hud_style_now;
+static bool g_hud_says;             /* a line of the game's own is up (diatom_port_say) */
 static bool      g_hud_clock24 = true;
 
 void diatom_port_hud_style(const diatom_hud_words *w)
@@ -115,7 +116,6 @@ static int hud_cpu_pct(void)
  * the line made here, on the emulation thread, before g_mx, with what else
  * its items say read now and only those, and the look's colors read as
  * osd_show reads the theme; painted by the render thread */
-static bool g_hud_says;
 
 void diatom_port_say(const char *text)
 {

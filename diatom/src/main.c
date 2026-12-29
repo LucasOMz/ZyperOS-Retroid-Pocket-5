@@ -24,6 +24,7 @@
 #include <zlib.h>
 
 #include "clip.h"
+#include "rewsave.h"
 #include "rewind.h"
 #include "tapelook.h"
 #include "autorate.h"
@@ -177,6 +178,8 @@ typedef struct diatom_session {
 	 * and the sound of a video tape; L2 and R2 without SELECT */
 	double        slow;
 	bool          vhs;
+	bool          rewsave;       /* RUN rewsave=, lasttime= (diatom.h) */
+	int           lasttime;
 	uint32_t      alone;
 	bool          ffmute;
 	/* RUN shots=: a screenshot's folder and name, "" for none */
@@ -1783,12 +1786,15 @@ static bool   g_slow_on;
 /* Whether the picture carries the words of the speed, and a tape's look over
  * it (live_look): the launcher then has none to say */
 static bool   g_vhs;
+static bool   g_rewsave;
 static bool   speed_drawn(void);
 static bool   live_look(tape_look *l);
 static void   say_plain(const tape_look *l);
 static void   pop_up(const char *top, const char *under, const char *foot, unsigned longer);
 static void   tape_cut(rw_what what);
 static void   tape_saved(const char *path);
+static void   rewsave_take(const char *path);
+static void   rewsave_give(const char *path, bool ok, bool at_once);
 static void   speeds_set(int rewind, double slow, bool vhs, uint32_t alone);
 
 /* "1", "1.5", "2", "3", "max": the step as SPEED says it */
@@ -3132,6 +3138,7 @@ static bool state_plane_msg(const diatom_msg *m)
 		ffspeed_set(m->ffspeed);
 		g_ff_mute = m->ffmute;
 		speeds_set(m->rewind, m->slow, m->vhs, m->alone);
+		g_rewsave = m->rewsave;
 		hotkeys_set(m->hotkeys, true);
 		return true;
 	case DIATOM_MSG_SETFFWD:    g_ffwd_set = m->on != 0; return true;
@@ -3253,6 +3260,7 @@ static void say_saved(const char *path, bool ok)
 	size_t n = strlen(path), k = sizeof undo - 1;
 
 	if (n > k && !strcmp(path + n - k, undo)) g_undo_lost = !ok;
+	rewsave_give(path, ok, false);
 	diatom_proto_send(ok ? "SAVED\tpath=%s" : "ERROR\tcode=save_failed\tmsg=%s", path);
 }
 
@@ -3296,6 +3304,7 @@ static bool game_msg(const diatom_msg *m)
 	case DIATOM_MSG_SAVE:
 		bg_report(true, true);
 		tape_saved(m->path);
+		rewsave_take(m->path);
 		if (!g_paused) {
 			size_t n = 0;
 			uint8_t *pic = m->preview[0] ? preview_encode(&n) : NULL;
@@ -3849,6 +3858,7 @@ static void say_plain(const tape_look *l)
 			out[n] = known || (k == 0 && (n == 0 || i == 2)) ? t[k] : (char)tolower((unsigned char)t[k]);
 		out[n] = 0;
 	}
+	if (n > 2 && !strcmp(out + n - 2, " >")) out[n - 2] = 0;
 	diatom_port_say(n ? out : NULL);
 }
 
@@ -4023,6 +4033,31 @@ static void tape_saved(const char *path)
 	if (n < k || strcmp(path + n - k, ".undo.state")) rw_index(rw_last(), RW_SAVE);
 }
 
+/* Rewind Saves (rewsave.h): the tape's last seconds, taken as the state is,
+ * and on the card once the state is */
+#define REWSAVE_SECONDS 10.0
+
+static struct { char path[1024]; uint8_t *p; size_t n; } g_rs;
+
+static void rewsave_take(const char *path)
+{
+	const size_t n = strlen(path), k = strlen(".undo.state");
+
+	free(g_rs.p);
+	g_rs.p = NULL;
+	if (!g_rewsave || (n >= k && !strcmp(path + n - k, ".undo.state"))) return;
+	g_rs.p = rw_pack(REWSAVE_SECONDS, &g_rs.n);
+	snprintf(g_rs.path, sizeof g_rs.path, "%s", path);
+}
+
+static void rewsave_give(const char *path, bool ok, bool at_once)
+{
+	if (!g_rs.p || strcmp(path, g_rs.path)) return;
+	if (ok) rs_write(path, g_rs.p, g_rs.n, at_once);
+	else free(g_rs.p);
+	g_rs.p = NULL;
+}
+
 static const char *place_name(rw_what w)
 {
 	return w == RW_LOAD ? "BEFORE THE LOAD" : w == RW_RESET ? "BEFORE THE RESET" : w == RW_SAVE ? "YOUR SAVE"
@@ -4189,6 +4224,142 @@ static void clip_begin(double fps)
 #define STEP_FIRST_MS 350        /* left or right held: the next picture after this, */
 #define STEP_NEXT_MS  70         /* and then after this */
 #define STILL_MS  1000           /* a still picture's noise and words */
+
+/* Last Time On...: the saved tape played through at 2x, the machine run
+ * again with the answers it had, before the game goes on from its end. Any
+ * button goes there at once. The pictures and the sound go on the tape, so
+ * the game has them to rewind. False for a game to be left. */
+#define LAST_SPEED    2
+#define LAST_BLACK_MS 700
+
+static bool last_time(const diatom_session *sn, double fps)
+{
+	const double frame_us = 1000000.0 / fps;
+	uint32_t *dark = g_frame_w > 0 && g_frame_h > 0 ? calloc((size_t)g_frame_w * (size_t)g_frame_h, 4) : NULL;
+	const uint64_t t0 = diatom_port_now_us();
+	uint32_t was = diatom_env_input_state();
+	double next = (double)t0, lead = 0;
+	char name[64] = "";
+	long at, end;
+	int i = 0, left = 0, cw, ch;
+	bool any = false, stop = false, owed = false;
+	diatom_msg m;
+
+	if (!rw_hold()) {
+		free(dark);
+		return true;
+	}
+	diatom_rumble_hold(true);
+	diatom_audio_tape_cue(0, g_ff_mute);
+	tape_begin();
+	at = rw_first();
+	end = rw_last();
+	tape_name(sn->rom ? sn->rom : "", name, sizeof name, 24);
+	printf("diatom: last time on: %.1f s\n", (double)(end - at) / fps);
+	fflush(stdout);
+	while (!diatom_port_should_quit() && !g_terminate && !stop && !owed) {
+		const uint64_t ms = (diatom_port_now_us() - t0) / 1000;
+		const bool black = ms < LAST_BLACK_MS;
+		uint32_t pad;
+		int k, ran = 0;
+
+		diatom_env_input_poll();
+		pad = diatom_env_input_state();
+		if (pad & ~was) any = true;
+		was = pad;
+		/* The game's from when all are let go of */
+		if (any && !pad) break;
+		if (diatom_proto_active()) {
+			switch (diatom_proto_poll(&m, 0, true)) {
+			case DIATOM_MSG_NONE: break;
+			case DIATOM_MSG_QUIT: g_quit_requested = true; stop = true; break;
+			case DIATOM_MSG_STOP: stop = true; break;
+			case DIATOM_MSG_PAUSE: g_pause_requested = true; m.kind = DIATOM_MSG_NONE; owed = true; break;
+			default: owed = true; break;     /* of the game as it goes on */
+			}
+		}
+		for (k = 0; k < LAST_SPEED && !black && !any && at < end; k++) {
+			if (i >= left) {
+				/* The next kept state, and the frames after it */
+				if (!rw_cell(at, &left)) { at = end; break; }
+				i = 0;
+			}
+			rw_replay(i++);
+			diatom_env_frame_shown(true);
+			diatom_env_frame_begin();
+			g_frame_pic = false;
+			g_core->run();
+			diatom_audio_tape_frame();
+			rw_replay_end();
+			at++;
+			ran++;
+			if (at % 2 == 0) rw_picture(at, g_frame_pic ? frame_px() : NULL, g_frame_w, g_frame_h, g_frame_pitch,
+			                            g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
+		}
+		if (ran) lead += (fmax(-1.0, fmin(1.0, diatom_audio_tape_behind() - LAST_SPEED - 1.0)) * .05 - lead) * .1;
+		diatom_audio_tape_worn(!g_vhs || g_ff_mute || !ran ? 0.0 : 1.0, .1, false, false, tape_slips());
+		diatom_audio_tape_play(ran ? LAST_SPEED * (1.0 + lead) : 0.0, frame_us);
+		if (black) {
+			if (dark && frame_px())
+				diatom_port_present(dark, g_frame_w, g_frame_h, (size_t)g_frame_w * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+		} else if (frame_px()) {
+			const bool over = at >= end;
+			tape_look l = { .k = g_vhs ? .7 : 0.0, .forward = true, .top = over ? "PRESS ANY" : "LAST TIME",
+			                .under = over ? "BUTTON >" : "ON...", .foot = over ? name : "ANY BUTTON SKIPS" };
+			const uint32_t *px;
+
+			if (!g_vhs) {
+				say_plain(&l);
+				l = (tape_look){ .forward = true };
+			}
+			px = tape_draw(frame_px(), g_frame_w, g_frame_h, g_frame_pitch,
+			               g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
+			if (px) diatom_port_present(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+		}
+		diatom_levels_frame();
+		levels_tick();
+		audio_tick();
+		next += frame_us;
+		if (next > (double)diatom_port_now_us()) diatom_port_sleep_us(next - (double)diatom_port_now_us());
+		else next = (double)diatom_port_now_us();
+	}
+	free(dark);
+	diatom_port_say(NULL);
+	/* The very machine the game was left with; the sound not played is
+	 * silence on the tape, which stays in step */
+	for (; at < end; at++) diatom_audio_tape_frame();
+	(void)rewind_land(end);
+	rw_forget_undo();
+	diatom_audio_tape_cue(0, g_ff_mute);
+	diatom_audio_tape_stop();
+	diatom_audio_rebase();
+	diatom_audio_tape_worn(0, 0, false, false, tape_slips());
+	diatom_rumble_forget();
+	diatom_rumble_hold(false);
+	autorate_moved();
+	diatom_cheats_apply(g_core);
+	idle_restart();
+	if (owed && m.kind != DIATOM_MSG_NONE) game_msg(&m);
+	return !stop;
+}
+
+/* The game goes on from a state: what is beside it goes on its tape */
+static bool rewsave_begin(const diatom_session *sn, double fps)
+{
+	size_t n = 0;
+	long age = 0;
+	uint8_t *p;
+	bool on = true;
+
+	if (!g_rewsave || !rw_on() || !sn->state_load || !(p = rs_read(sn->state_load, &n, &age))) return true;
+	if (rw_unpack(p, n)) {
+		printf("diatom: %.1f s to rewind from the state\n", (double)(rw_last() - rw_first()) / fps);
+		fflush(stdout);
+		if (!sn->paused && (sn->lasttime == 2 || (sn->lasttime == 1 && age >= 24 * 3600))) on = last_time(sn, fps);
+	}
+	free(p);
+	return on;
+}
 
 /* False when the launcher ended the game meanwhile. `bare`: L2 alone, whose
  * short press is a short rewind; `*tap` says the chord was one, and nothing
@@ -4360,6 +4531,18 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		                       forward ? .1 : .15 + .85 * worn, false, !forward, tape_slips());
 		diatom_audio_tape_play(start || speed <= 0.0 ? 0.0 : forward ? heard : -heard, frame_us);
 
+		/* A saved tape has no pictures: one is made where it stands */
+		{
+			const long bare = rw_bare(lround(pos));
+
+			if (bare >= 0) {
+				const bool made = rewind_still(bare);
+
+				rw_paste(bare, made ? frame_px() : NULL, g_frame_w, g_frame_h, g_frame_pitch,
+				         g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
+				run_for = -1;
+			}
+		}
 		have = rw_show(lround(pos), &pic);
 		if (have) at = (double)pic.at;
 		if (stands) {
@@ -4727,6 +4910,7 @@ static int run_session_inner(const diatom_session *sn)
 	memset(&g_slow_held, 0, sizeof g_slow_held);
 	g_look_rom = sn->rom;
 	speeds_set(sn->rewind, sn->slow, sn->vhs, sn->alone);
+	g_rewsave = sn->rewsave;
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
@@ -5205,6 +5389,8 @@ static int run_session_inner(const diatom_session *sn)
 	hud_hide();
 
 	rewind_open(av.timing.fps);
+	if (!stop && !rewsave_begin(sn, av.timing.fps)) stop = true;
+	next_us = (double)diatom_port_now_us();
 	g_hold_sn = sn;
 	g_link_held_us = 0;
 	g_link_hold_stop = false;
@@ -6246,7 +6432,12 @@ static int run_session_inner(const diatom_session *sn)
 	 * or from none. */
 	diatom_save_shutdown();
 	save_report(true);
-	if (sn->state_exit && !left_in_boot) saved = diatom_state_save(g_core, sn->state_exit);
+	if (sn->state_exit && !left_in_boot) {
+		rewsave_take(sn->state_exit);
+		saved = diatom_state_save(g_core, sn->state_exit);
+		rewsave_give(sn->state_exit, saved, true);
+	}
+	rs_wait();
 	if (!saved) state_lost = diatom_state_failed();
 	if (state_lost) diatom_proto_send("ERROR\tcode=state_failed\tmsg=%s", sn->state_exit);
 	/* A recording's file is whole, and said, before EXIT: the launcher
@@ -6775,6 +6966,8 @@ int main(int argc, char **argv)
 			sn.rewind = m.rewind;
 			sn.slow = m.slow;
 			sn.vhs = m.vhs;
+			sn.rewsave = m.rewsave;
+			sn.lasttime = m.lasttime;
 			sn.alone = m.alone;
 			sn.ffmute = m.ffmute;
 			sn.shots   = m.shots;

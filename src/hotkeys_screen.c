@@ -35,7 +35,7 @@ enum { HKR_SCOPE = 100, HKR_HOME, HKR_FOOT_RULE, HKR_RESET, HKR_ALL,
        HKR_MK_RULE, HKR_FOOT, HKR_MK_SHOT, HKR_MK_LOCK, HKR_MK_HOLD,
        /* Which button opens MENU (src/menubutton.h), first of MENU's */
        HKR_MK_BUTTON };
-#define HKR_MAX (HK_ACTS + 13)
+#define HKR_MAX (HK_ACTS + 16)
 
 /* The capture screen's glyphs, as the keyboard's big keys: 11.9's 112 */
 #define HK_CAPTURE_GLYPH 112
@@ -43,8 +43,16 @@ enum { HKR_SCOPE = 100, HKR_HOME, HKR_FOOT_RULE, HKR_RESET, HKR_ALL,
 #define HK_CAPTURE_H     (HK_CAPTURE_GLYPH + DS_GRID * 8)
 
 /* Rewind and Speed's rows, every one a choice of a few words */
-enum { HKR_FF_SPEED = 120, HKR_FF_SOUND, HKR_REWIND, HKR_LENGTH, HKR_SLOW, HKR_VHS, HKR_ALONE };
-#define SPD_ROWS 7
+enum { HKR_FF_SPEED = 120, HKR_FF_SOUND, HKR_REWIND, HKR_LENGTH, HKR_SLOW, HKR_VHS, HKR_ALONE, HKR_LAST, HKR_SAVES,
+       HKR_GUIDE };
+#define SPD_ROWS 9
+
+/* The Button Guide's rows: what every button does as a game is played, and
+ * then with Rewind held */
+enum { HKR_G_REWIND = 140, HKR_G_SLOW, HKR_G_FF, HKR_G_FF_ON, HKR_G_RULE, HKR_G_WHILE,
+       HKR_G_FORWARD, HKR_G_PICTURE, HKR_G_MARK, HKR_G_RETRY, HKR_G_JUMP, HKR_G_UNDO,
+       HKR_G_CUT, HKR_G_VIDEO, HKR_G_END };
+#define GUIDE_ROWS (HKR_G_END - HKR_G_REWIND)
 
 typedef struct {
 	app              *a;
@@ -52,6 +60,7 @@ typedef struct {
 	const char       *file, *title;
 	bool              running;
 	bool              speed;      /* Rewind and Speed's list, not Hotkeys' */
+	char              guide_val[GUIDE_ROWS][CTL_KEYS_MAX];
 	hks_scope         scope;
 	/* the screen this opened over, and its context (a game's Controls tab) */
 	const menu_style *over;
@@ -214,6 +223,22 @@ static str_id speed_foot_id(const hk_page *p, int id)
 	case HKR_ALONE:
 		free_triggers(p->s, p->file, &l2, &r2);
 		return p->s && !l2 && !r2 ? S_SPEED_ALONE_USED_NOTE : S_SPEED_ALONE_NOTE;
+	case HKR_LAST:
+		return hk_saves(&t, !p->s || p->s->rewind_on) ? S_SPEED_LAST_NOTE : S_SPEED_LAST_NEEDS_NOTE;
+	case HKR_GUIDE:    return S_SPEED_GUIDE_NOTE;
+	case HKR_G_REWIND: return S_SPEED_G_REWIND_NOTE;
+	case HKR_G_SLOW:
+	case HKR_G_FF_ON:  return S_SPEED_G_TAP_NOTE;
+	case HKR_G_FF:     return S_SPEED_G_FF_NOTE;
+	case HKR_G_FORWARD: return S_SPEED_G_FORWARD_NOTE;
+	case HKR_G_PICTURE: return S_SPEED_G_PICTURE_NOTE;
+	case HKR_G_MARK:   return S_SPEED_G_MARK_NOTE;
+	case HKR_G_RETRY:  return S_SPEED_G_RETRY_NOTE;
+	case HKR_G_JUMP:   return S_SPEED_G_JUMP_NOTE;
+	case HKR_G_UNDO:   return S_SPEED_G_UNDO_NOTE;
+	case HKR_G_CUT:    return S_SPEED_G_CUT_NOTE;
+	case HKR_G_VIDEO:  return S_SPEED_G_VIDEO_NOTE;
+	case HKR_SAVES:    return (p->s ? p->s->rewind_on : t.saves != HK_RW_ON) ? S_SPEED_SAVES_NOTE : S_SPEED_SAVES_BIG_NOTE;
 	default:           return S_COUNT;
 	}
 }
@@ -249,7 +274,8 @@ static void at_row(app *a, void *ctx, int sel)
  * only says something), `cur` the one on and `was` the one the scope under
  * this has. Returns the row's name. */
 static const int SPD_ORDER[SPD_ROWS] = {
-	HKR_REWIND, HKR_LENGTH, HKR_FF_SPEED, HKR_SLOW, HKR_FF_SOUND, HKR_VHS, HKR_ALONE
+	HKR_REWIND, HKR_LENGTH, HKR_FF_SPEED, HKR_SLOW, HKR_FF_SOUND, HKR_VHS, HKR_ALONE,
+	HKR_LAST, HKR_SAVES
 };
 
 static str_id speed_row(hk_page *p, int id, const hk_table *t, const hk_table *back, int at,
@@ -314,6 +340,32 @@ static str_id speed_row(hk_page *p, int id, const hk_table *t, const hk_table *b
 		*cur = t->vhs;
 		*was = back->vhs;
 		break;
+	case HKR_LAST:
+		/* Nothing to play where no rewind is saved */
+		name = S_SPEED_LAST;
+		*count = gpu ? 0 : hk_saves(t, !p->s || p->s->rewind_on) ? HK_LT_STEPS : 1;
+		*cur = *count == HK_LT_STEPS ? t->last : 0;
+		*was = *count == HK_LT_STEPS ? back->last : 0;
+		snprintf(txt[HK_LT_OFF], sizeof txt[0], "%s", T(S_MENU_OFF_TITLE));
+		snprintf(txt[HK_LT_DAY], sizeof txt[0], "%s", T(S_SPEED_LAST_DAY));
+		snprintf(txt[HK_LT_ALWAYS], sizeof txt[0], "%s", T(S_SPEED_LAST_ALWAYS));
+		break;
+	case HKR_SAVES:
+		name = S_SPEED_SAVES;
+		if (gpu) {
+			*count = 0;
+		} else if (p->s) {
+			*cur = hk_saves(t, p->s->rewind_on);
+			*was = hk_saves(back, p->s->rewind_on);
+		} else {
+			*count = HK_RW_STATES;
+			*cur = t->saves;
+			*was = back->saves;
+			snprintf(txt[HK_RW_AUTO], sizeof txt[0], "%s", T(S_SLOTS_AUTO));
+			snprintf(txt[HK_RW_ON], sizeof txt[0], "%s", T(S_MENU_ON_TITLE));
+			snprintf(txt[HK_RW_OFF], sizeof txt[0], "%s", T(S_MENU_OFF_TITLE));
+		}
+		break;
 	default:
 		name = S_SPEED_ALONE;
 		*cur = t->alone;
@@ -354,11 +406,82 @@ static bool speed_step(hk_page *p, int id, int d)
 	case HKR_SLOW:     t.slow = (signed char)cur; break;
 	case HKR_FF_SOUND: t.ff_mute = !cur; break;
 	case HKR_VHS:      t.vhs = cur; break;
+	case HKR_LAST:     t.last = (signed char)cur; break;
+	case HKR_SAVES:
+		if (!p->s) t.saves = (signed char)cur;
+		else if (cur == was) t.saves = back.saves;
+		else t.saves = cur ? HK_RW_ON : HK_RW_OFF;
+		break;
 	default:           t.alone = cur; break;
 	}
 	hks_put(p->scope, p->s ? p->s->tag : NULL, p->file, &t);
 	send(p);
 	return true;
+}
+
+/* The keys of an action, and the shoulder that does it alone here */
+static void guide_keys(const hk_table *t, hk_act a, const char *alone, char *out, size_t n)
+{
+	char chord[24];
+
+	hk_chord(t, a, chord, sizeof chord);
+	if (!chord[0] && !alone) snprintf(out, n, "%s", T(S_HOTKEYS_NONE));
+	else snprintf(out, n, "%s%s%s%s", MENU_KEYS_MARK, chord, chord[0] && alone ? "/" : "", alone ? alone : "");
+}
+
+static int guide_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	static const struct { int id; str_id name; const char *keys; } HELD[] = {
+		{ HKR_G_FORWARD, S_SPEED_G_FORWARD, "R2" }, { HKR_G_PICTURE, S_SPEED_G_PICTURE, "< >" },
+		{ HKR_G_MARK, S_SPEED_G_MARK, "A" }, { HKR_G_RETRY, S_SPEED_G_RETRY, "B" },
+		{ HKR_G_JUMP, S_SPEED_G_JUMP, "^ v" }, { HKR_G_UNDO, S_SPEED_G_UNDO, "Y" },
+		{ HKR_G_VIDEO, S_SPEED_G_VIDEO, "X" }
+	};
+	hk_page *p = ctx;
+	const bool gpu = p->s && p->s->needs_gpu_frames;
+	hk_table t, back;
+	bool l2, r2;
+	int n = 0;
+	size_t i;
+
+	shown(p, &t, &back, NULL);
+	free_triggers(p->s, p->file, &l2, &r2);
+	*heading = T(S_SPEED_GUIDE);
+#define VAL(id_) p->guide_val[(id_) - HKR_G_REWIND]
+#define ROW(id_, r_) do { if (n < max && n < HKR_MAX) { p->ids[n] = (id_); rows[n] = (r_); \
+	p->vcol[n] = 0u; p->sound[n] = MENU_SND_NO_A; p->choice[n] = (menu_choice){ 0 }; n++; } } while (0)
+	if (!gpu) {
+		guide_keys(&t, HK_REWIND, t.alone && l2 ? "L2" : NULL, VAL(HKR_G_REWIND), CTL_KEYS_MAX);
+		ROW(HKR_G_REWIND, ((menu_row){ T(S_SPEED_G_REWIND), VAL(HKR_G_REWIND), true }));
+	}
+	guide_keys(&t, HK_REWIND, NULL, VAL(HKR_G_SLOW), CTL_KEYS_MAX);
+	ROW(HKR_G_SLOW, ((menu_row){ T(S_SPEED_G_SLOW), VAL(HKR_G_SLOW), true }));
+	guide_keys(&t, HK_FFWD, t.alone && r2 ? "R2" : NULL, VAL(HKR_G_FF), CTL_KEYS_MAX);
+	ROW(HKR_G_FF, ((menu_row){ T(S_SPEED_G_FF), VAL(HKR_G_FF), true }));
+	guide_keys(&t, HK_FFWD, NULL, VAL(HKR_G_FF_ON), CTL_KEYS_MAX);
+	ROW(HKR_G_FF_ON, ((menu_row){ T(S_SPEED_G_FF_ON), VAL(HKR_G_FF_ON), true }));
+	if (!gpu) {
+		ROW(HKR_G_RULE, MENU_RULE);
+		ROW(HKR_G_WHILE, MENU_NOTE(T(S_SPEED_G_WHILE)));
+		for (i = 0; i < sizeof HELD / sizeof HELD[0]; i++) {
+			snprintf(VAL(HELD[i].id), CTL_KEYS_MAX, "%s%s", MENU_KEYS_MARK, HELD[i].keys);
+			ROW(HELD[i].id, ((menu_row){ T(HELD[i].name), VAL(HELD[i].id), true }));
+		}
+		guide_keys(&t, HK_REWIND, t.alone && l2 ? "L2" : NULL, VAL(HKR_G_CUT), CTL_KEYS_MAX);
+		ROW(HKR_G_CUT, ((menu_row){ T(S_SPEED_G_CUT), VAL(HKR_G_CUT), true }));
+	}
+	ROW(HKR_FOOT_RULE, MENU_RULE);
+	ROW(HKR_FOOT, MENU_NOTE(p->foot));
+#undef ROW
+#undef VAL
+	p->n = n;
+	return n;
+}
+
+static menu_result guide_key(app *a, void *ctx, in_button k, int sel)
+{
+	(void)a; (void)ctx; (void)k; (void)sel;
+	return MENU_STAY;
 }
 
 static int build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -407,6 +530,7 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 			if (count > 1) CHOICES(count, cur, p->spd_lab[j]);
 		}
 	}
+	if (p->speed) ROW(HKR_GUIDE, ((menu_row){ T(S_SPEED_GUIDE), NULL, true }), 0u, 0);
 	for (j = 0; j < HK_ACTS && !p->speed; j++) {
 		const hk_act i = hk_order[j];
 		char chord[24];
@@ -776,6 +900,8 @@ static void reset_ask(app *a, hk_page *p)
 	send(p);
 }
 
+static void guide_open(app *a, hk_page *p);
+
 static menu_result key(app *a, void *ctx, in_button k, int sel)
 {
 	hk_page *p = ctx;
@@ -783,6 +909,10 @@ static menu_result key(app *a, void *ctx, in_button k, int sel)
 	const bool side = k == IN_LEFT || k == IN_RIGHT;
 
 	if (id < 0 || (!side && k != IN_ACCEPT)) return MENU_STAY;
+	if (id == HKR_GUIDE) {
+		if (!side) guide_open(a, p);
+		return MENU_STAY;
+	}
 	/* The option rows step on Left and Right alone: A opens their list,
 	 * the runner's (menu_choose), and comes back as those steps */
 	if (!side && (id == HKR_MK_BUTTON || id == HKR_MK_HOLD || id == HKR_SCOPE || p->speed))
@@ -876,6 +1006,16 @@ static void page_init(hk_page *p, app *a, const menu_style *over, void *ctx, con
 	p->st.choices = p->choice;
 }
 
+static void guide_open(app *a, hk_page *p)
+{
+	hk_page g;
+
+	page_init(&g, a, p->over, p->over_ctx, p->s, p->file, p->title, p->running);
+	g.scope = p->scope;
+	g.speed = true;
+	menu_run(a, &g.st, guide_build, guide_key, &g);
+}
+
 void hotkeys_screen(app *a)
 {
 	hk_page p;
@@ -924,7 +1064,7 @@ void hotkeys_shot(app *a, const system_cfg *s, const char *file, int sel, int ca
 	if (s && scope >= 0 && scope <= HKS_GAME) p.scope = (hks_scope)scope;
 	/* A row of Rewind and Speed's is that list; Applies To's is Hotkeys' */
 	p.speed = sel >= HKR_FF_SPEED;
-	n = build(&p, rows, HKR_MAX, &heading);
+	n = sel >= HKR_G_REWIND ? guide_build(&p, rows, HKR_MAX, &heading) : build(&p, rows, HKR_MAX, &heading);
 	if (capture_at) {
 		g_cap.sel = capture_at == 2;
 		g_cap.key = capture_at == 2 ? k : -1;

@@ -143,6 +143,24 @@ bool rw_peek(long at, int *behind);
  * none, or no memory. */
 bool rw_copy(long frames, clip_pic **pics, int *n, long *had);
 
+/* The newest `seconds` of the tape in one piece (rewsave.h), up to the machine
+ * as it is now: the states' changes and the answers, no pictures. malloc'd;
+ * NULL without a tape. And a tape just started given one back: its newest
+ * moment is the machine's now. False, and the tape untouched, where the
+ * piece is not whole. */
+uint8_t *rw_pack(double seconds, size_t *n);
+bool rw_unpack(const uint8_t *p, size_t n);
+/* No picture was kept of the frames around `at` (rw_unpack's): the moment of
+ * the first of them, or -1. rw_paste gives it one, the caller having run the
+ * frame (rw_peek); with no `px` it is not asked for again. */
+long rw_bare(long at);
+/* The cell a moment begins: its state goes to the core, and `*frames` are to
+ * be run with rw_replay's answers; false where none begins there */
+bool rw_cell(long at, int *frames);
+/* A picture for a moment of the tape as its frames are run again */
+void rw_picture(long at, const void *px, int w, int h, size_t pitch, int bpp);
+void rw_paste(long at, const void *px, int w, int h, size_t pitch, int bpp);
+
 /* For the log: what is kept and what it cost the game's thread */
 typedef struct {
 	long   cells, moments;

@@ -638,6 +638,12 @@ typedef struct {
 	 * have no use for ("l2", "r2", "l2r2"), which rewind and fast forward
 	 * without SELECT, for as long as they are held; absent, neither */
 	uint32_t alone;
+	/* RUN and SETHOTKEYS rewsave=1: Rewind Saves, the tape's last seconds
+	 * beside each state (src/rewsave.h). lasttime=always, or =day where the
+	 * state is a day old or more: Last Time On..., those seconds played as
+	 * the game goes on from it; absent, never. */
+	bool rewsave;
+	int  lasttime;             /* 0 never, 1 after a day, 2 always */
 	/* RUN shots=: where a screenshot goes, a path and the start of a file's
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */

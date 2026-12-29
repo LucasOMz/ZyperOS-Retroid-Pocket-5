@@ -22,6 +22,7 @@ static const int FF_QUARTERS[HK_FF_STEPS] = { 6, 8, 12, 0 };
 static const char *const SLOW_WORD[HK_SM_STEPS] = { "0.75", "0.5", "0.25" };
 static const char *const SECS_WORD[HK_RL_STEPS] = { "10", "30", "60" };
 static const int SECS[HK_RL_STEPS] = { 10, 30, 60 };
+static const char *const LAST_WORD[HK_LT_STEPS] = { "off", "day", "always" };
 static const char *const YES_NO[2] = { "0", "1" };
 /* The game's own Screenshot until 1.1.1, now MENU's chord: passed over */
 #define SHOT_PAIR "shot"
@@ -48,6 +49,8 @@ void hk_default(hk_table *t)
 	t->slow = HK_SM_12;
 	t->vhs = true;
 	t->alone = true;
+	t->last = HK_LT_DAY;
+	t->saves = HK_RW_AUTO;
 }
 
 /* The keys as they were before Rewind, which a "1;" table's pairs differ
@@ -73,7 +76,8 @@ bool hk_keys_equal(const hk_table *a, const hk_table *b)
 bool hk_speed_equal(const hk_table *a, const hk_table *b)
 {
 	return a->ff == b->ff && a->ff_mute == b->ff_mute && a->rewind == b->rewind &&
-	       a->length == b->length && a->slow == b->slow && a->vhs == b->vhs && a->alone == b->alone;
+	       a->length == b->length && a->slow == b->slow && a->vhs == b->vhs && a->alone == b->alone &&
+	       a->last == b->last && a->saves == b->saves;
 }
 
 const char *hk_key_name(int key)
@@ -135,6 +139,11 @@ bool hk_rewinds(const hk_table *t, bool system_on)
 	return t->rewind == HK_RW_AUTO ? system_on : t->rewind == HK_RW_ON;
 }
 
+bool hk_saves(const hk_table *t, bool system_on)
+{
+	return t->saves == HK_RW_AUTO ? system_on : t->saves == HK_RW_ON;
+}
+
 void hk_run_speed(const hk_table *t, bool system_on, bool free_l2, bool free_r2, char *out, size_t n)
 {
 	size_t at = 0;
@@ -145,6 +154,10 @@ void hk_run_speed(const hk_table *t, bool system_on, bool free_l2, bool free_r2,
 	if (t->ff_mute) text_addf(out, n, &at, "\tffmute=1");
 	if (hk_rewinds(t, system_on)) text_addf(out, n, &at, "\trewind=%d", hk_seconds(t->length));
 	if (t->vhs) text_addf(out, n, &at, "\tvhs=1");
+	if (hk_saves(t, system_on)) {
+		text_addf(out, n, &at, "\trewsave=1");
+		if (t->last != HK_LT_OFF) text_addf(out, n, &at, "\tlasttime=%s", LAST_WORD[t->last]);
+	}
 	if (t->alone && (free_l2 || free_r2))
 		text_addf(out, n, &at, "\talone=%s%s", free_l2 ? "l2" : "", free_r2 ? "r2" : "");
 }
@@ -221,6 +234,8 @@ void hk_store(const hk_table *t, char *out, size_t n)
 	if (t->slow != def.slow) pair_add(out, n, &at, "slow", hk_slow_word(t->slow));
 	if (t->vhs != def.vhs) pair_add(out, n, &at, "vhs", YES_NO[t->vhs]);
 	if (t->alone != def.alone) pair_add(out, n, &at, "alone", YES_NO[t->alone]);
+	if (t->last != def.last) pair_add(out, n, &at, "lasttime", LAST_WORD[t->last]);
+	if (t->saves != def.saves) pair_add(out, n, &at, "rwsaves", YES_NO[t->saves == HK_RW_ON]);
 }
 
 /* A pair of the store that is no action's, "ffspeed:max": 1 read into t, 0
@@ -228,10 +243,11 @@ void hk_store(const hk_table *t, char *out, size_t n)
  * place in its words is what is kept. */
 static int pair_read(hk_table *t, const char *name, size_t nl, const char *value, size_t vl)
 {
-	static const char *const NAME[] = { "ffspeed", "ffmute", "rwon", "rwsecs", "slow", "vhs", "alone" };
+	static const char *const NAME[] = { "ffspeed", "ffmute", "rwon", "rwsecs", "slow", "vhs", "alone",
+	                                    "lasttime", "rwsaves" };
 	static const struct { const char *const *words; int count; } VALUE[] = {
 		{ FF_WORD, HK_FF_STEPS }, { YES_NO, 2 }, { YES_NO, 2 }, { SECS_WORD, HK_RL_STEPS },
-		{ SLOW_WORD, HK_SM_STEPS }, { YES_NO, 2 }, { YES_NO, 2 }
+		{ SLOW_WORD, HK_SM_STEPS }, { YES_NO, 2 }, { YES_NO, 2 }, { LAST_WORD, HK_LT_STEPS }, { YES_NO, 2 }
 	};
 	const int which = index_of(NAME, (int)(sizeof NAME / sizeof NAME[0]), name, nl);
 	int v;
@@ -247,6 +263,8 @@ static int pair_read(hk_table *t, const char *name, size_t nl, const char *value
 	case 4: t->slow = (signed char)v; break;
 	case 5: t->vhs = v; break;
 	case 6: t->alone = v; break;
+	case 7: t->last = (signed char)v; break;
+	case 8: t->saves = v ? HK_RW_ON : HK_RW_OFF; break;
 	}
 	return 1;
 }
