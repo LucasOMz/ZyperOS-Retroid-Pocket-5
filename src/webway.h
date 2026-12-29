@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ZYPEROS_WEBWAY_H
+#define ZYPEROS_WEBWAY_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "hotspotuse.h"
+
+/* How a browser reaches a page of the handheld's, for every screen that has
+ * one (File Transfer, Share Screen, Player 2): the way itself held and let
+ * go, the network's state, the address as it is typed, and the handheld's
+ * name on it. The page's own server, port and rules stay the screen's. */
+typedef enum {
+	WEBWAY_WIFI,        /* the network the player is on */
+	WEBWAY_HOTSPOT,     /* the handheld's own (hotspot.h) */
+	WEBWAY_CABLE,       /* a computer's cable */
+	WEBWAY_PHONE        /* a phone's USB tethering */
+} webway_kind;
+
+typedef struct {
+	hotspot_user  user;
+	webway_kind   kind;
+	hotspot_state hs;       /* the hotspot's, at the last look */
+	bool          came_up;  /* it came up: a failure after is its stop, not its start */
+	bool          failed;
+} webway;
+
+/* The hotspot begun, or shared with who has it (hotspotuse.h), and never
+ * waited on; every other way is there already. False when it cannot be. */
+bool webway_open(webway *w, hotspot_user user, webway_kind kind);
+/* Each pass of the screen's loop: the hotspot a step on, its questions
+ * answered, and zyperos.local on it as soon as it is up. */
+void webway_poll(webway *w);
+/* The end, the page's server gone already. A second call does nothing. */
+void webway_close(webway *w);
+
+static inline bool webway_hot(const webway *w) { return w->kind == WEBWAY_HOTSPOT; }
+/* The hotspot is on its way */
+static inline bool webway_starting(const webway *w) { return webway_hot(w) && w->hs == HOTSPOT_STARTING; }
+/* The phones on the hotspot, 0 off it or before hostapd has said */
+int webway_phones(const webway *w);
+/* The hotspot's address as it is typed for a page on `port` */
+void webway_hot_typed(char *out, size_t n, int port);
+
+#endif

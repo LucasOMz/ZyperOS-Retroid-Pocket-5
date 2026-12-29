@@ -196,7 +196,7 @@ static bool hotspot_ok(void)
 	 * a joined-network SSH session. An existing browser hotspot is shared. */
 	return hotspot_available() && !link_holds_radio() && !share_holds_radio() &&
 	       tv_now() == TV_OFF && p2_link_on() != P2_NETWORK &&
-	       !(g_xs.on && !g_xs.hot && !g_xs.cable && !g_xs.phone) &&
+	       !(g_xs.on && !webway_hot(&g_xs.way) && !g_xs.cable && !g_xs.phone) &&
 	       !(sshlink_running() == SSHLINK_NET && sshlink_sessions() > 0);
 }
 

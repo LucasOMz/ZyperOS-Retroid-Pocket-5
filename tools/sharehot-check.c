@@ -1,10 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The real hotspot users over a fake radio. No socket or device. */
+/* The real hotspot users, and a browser's way over them (src/webway.c), on a
+ * fake radio. No socket or device. */
 #include <stdio.h>
-#include "../src/hotspotuse.h"
+#include <string.h>
+#include "../src/captive.h"
+#include "../src/mdns.h"
+#include "../src/webway.h"
 
 static hotspot_state state;
-static int starts, stops, changes, fails;
+static int starts, stops, changes, fails, names, phones;
 static bool dns, refuse;
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL at %d: %s\n", __LINE__, #x); fails++; } } while (0)
@@ -20,6 +24,64 @@ bool hotspot_start_dns(bool own)
 }
 void hotspot_dns(bool own) { changes++; dns = own; }
 void hotspot_stop(void) { stops++; state = HOTSPOT_OFF; }
+const char *hotspot_addr(void) { return CAPTIVE_ADDR; }
+int hotspot_phones(void) { return phones; }
+bool mdns_start(const char *ifname, const char *addr, bool probe)
+{
+	CHECK(!strcmp(ifname, "wlan0") && !strcmp(addr, CAPTIVE_ADDR) && probe && state == HOTSPOT_UP);
+	names++;
+	return true;
+}
+
+/* File Transfer's way on the hotspot, from the press to its end */
+static void ways(void)
+{
+	webway w, other;
+	char at[32];
+
+	starts = stops = 0;
+	state = HOTSPOT_OFF;
+	CHECK(webway_open(&w, HOT_FILES, WEBWAY_HOTSPOT) && webway_starting(&w) && starts == 1 && dns);
+	phones = -1;                    /* hostapd has not said */
+	webway_poll(&w);
+	CHECK(webway_starting(&w) && !names && !w.came_up && !webway_phones(&w));
+	state = HOTSPOT_UP;
+	webway_poll(&w);
+	webway_poll(&w);
+	phones = 2;
+	CHECK(names == 1 && w.came_up && !webway_starting(&w) && webway_phones(&w) == 2);
+	/* Share Screen beside it, and its end, leave the network up */
+	CHECK(webway_open(&other, HOT_WATCH, WEBWAY_HOTSPOT) && starts == 1);
+	webway_close(&other);
+	CHECK(!stops && !webway_hot(&other) && !webway_phones(&other));
+	webway_hot_typed(at, sizeof at, 80);
+	CHECK(!strcmp(at, CAPTIVE_ADDR));
+	/* It goes: a stop, as it had come up; and the end is told once */
+	state = HOTSPOT_FAILED;
+	webway_poll(&w);
+	CHECK(w.failed && w.came_up);
+	webway_close(&w);
+	webway_close(&w);
+	CHECK(stops == 1 && !hotspot_in_use());
+	/* One that never came up, and a radio that is not to be had */
+	CHECK(webway_open(&w, HOT_FILES, WEBWAY_HOTSPOT));
+	state = HOTSPOT_FAILED;
+	webway_poll(&w);
+	CHECK(w.failed && !w.came_up);
+	webway_close(&w);
+	refuse = true;
+	CHECK(!webway_open(&w, HOT_FILES, WEBWAY_HOTSPOT) && !webway_hot(&w) && !hotspot_in_use());
+	refuse = false;
+	/* Every other way touches no radio */
+	starts = stops = names = 0;
+	for (webway_kind k = WEBWAY_WIFI; k <= WEBWAY_PHONE; k++) {
+		if (k == WEBWAY_HOTSPOT) continue;
+		CHECK(webway_open(&w, HOT_FILES, k) && w.kind == k);
+		webway_poll(&w);
+		webway_close(&w);
+	}
+	CHECK(!starts && !stops && !names);
+}
 
 int main(void)
 {
@@ -63,6 +125,7 @@ int main(void)
 	CHECK(hotspot_acquire(HOT_WATCH));
 	hotspot_release(HOT_WATCH); /* cancel during setup */
 	CHECK(stops == 4 && !hotspot_in_use());
+	ways();
 	if (fails) return 1;
 	puts("sharehot-check: ok");
 	return 0;

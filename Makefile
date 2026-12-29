@@ -2364,10 +2364,10 @@ build-native/zyperrig-check: tools/zyperrig-check.c src/zyperrig.c src/zyperrig.
 check-captive: build-native/captive-check
 	@./build-native/captive-check
 
-build-native/captive-check: tools/captive-check.c src/captive.c src/captive.h FORCE
+build-native/captive-check: tools/captive-check.c src/captive.c src/captive.h src/captivedns.c src/captivedns.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/captive-check.c src/captive.c
+	      -o $@ tools/captive-check.c src/captive.c src/captivedns.c
 
 # zyperos.local (src/mdns.h): the queries a Mac sent, read off the wire, each
 # answered as RFC 6762 says (QU, the group, a one-shot resolver, the NSEC
@@ -5188,9 +5188,9 @@ build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/sharetv-check.c src/sharetv.c
 
-build-native/sharehot-check: tools/sharehot-check.c src/hotspotuse.c src/hotspotuse.h src/hotspot.h FORCE
+build-native/sharehot-check: tools/sharehot-check.c src/hotspotuse.c src/hotspotuse.h src/hotspot.h src/webway.c src/webway.h src/captive.c src/captive.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/sharehot-check.c src/hotspotuse.c
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/sharehot-check.c src/hotspotuse.c src/webway.c src/captive.c
 
 build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/shareusb.h src/latework.h FORCE
 	@mkdir -p build-native

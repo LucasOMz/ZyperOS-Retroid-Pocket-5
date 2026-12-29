@@ -40,6 +40,7 @@
 
 #include <zlib.h>
 
+#include "joins.h"
 #include "../src/card2io.h"
 #include "../src/card2.h"
 #include "../src/card2lib.h"
@@ -432,6 +433,24 @@ static int host_req(const char *method, const char *host, const char *path,
 		snprintf(outbody, outn, "%s", b ? b + 4 : "");
 	}
 	return status;
+}
+
+/* `say` as it is, and the whole answer into `out` */
+static void raw_req(const char *say, char *out, size_t n)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((unsigned short)hare_port()) };
+	struct timeval tv = { WAIT_MS / 1000, 0 };
+	const int fd = socket(AF_INET, SOCK_STREAM, 0);
+	size_t got = 0;
+	ssize_t r;
+
+	out[0] = '\0';
+	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+	if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 && write(fd, say, strlen(say)) == (ssize_t)strlen(say))
+		while (got + 1 < n && !complete(out, got) && (r = recv(fd, out + got, n - got - 1, 0)) > 0)
+			out[got += (size_t)r] = '\0';
+	close(fd);
 }
 
 /* A file's bytes into `out`: how many, or -1 when it is not there or is
@@ -2048,6 +2067,19 @@ int main(void)
 		      "the page itself was redirected");
 		CHECK(host_req("GET", "10.42.1.1:80", "/web/captive.js", NULL, NULL, 0, b, sizeof b) == 200 &&
 		      !strcmp(b, "note();"), "on the hotspot, captive.js is not the file");
+		/* What a phone and a computer ask as they join, each answer to
+		 * the byte, on port 80 and on another */
+		for (int k = 0; k < 2 * JOINS_N; k++) {
+			static char ask[2048], want[2048], got[4096];
+			const char *who = JOINS_ASKED[k / 2];
+
+			hare_set_captive(k % 2 ? "10.42.1.1:8080" : "10.42.1.1");
+			CHECK(joins_part("ask", who, "", 0, ask, sizeof ask) &&
+			      joins_part("answer", "files", "10.42.1.1", k % 2 ? 8080 : 80, want, sizeof want),
+			      "tools/fixtures/phone-joins.txt has no %s", who);
+			raw_req(ask, got, sizeof got);
+			CHECK(!strcmp(got, want), "%s was answered\n%s\nwanted\n%s", who, got, want);
+		}
 		hare_set_captive(NULL);
 		CHECK(host_req("GET", "captive.apple.com", "/", NULL, loc, sizeof loc, NULL, 0) == 200,
 		      "off the hotspot, another host is still redirected");

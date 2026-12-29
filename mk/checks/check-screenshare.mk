@@ -39,4 +39,6 @@ CHECKS += check-screenshare
 #| number and zystream's port; port 80 free at the moment File Transfer or Player 2 asks for it and
 #| the share's again after them, a name that another part has never stopped by the share, and one the share
 #| started gone with it; the QR code the same through all of it; and a TV's answer that came to the name's
-#| socket listed by the search
+#| socket listed by the search. And the hotspot that the browsers' screens share (`tools/sharehot-check.c`):
+#| who has it, whose DNS it answers with, its end with the last of them, and a browser's way over it
+#| (`src/webway.c`), up, stopped, never up and refused

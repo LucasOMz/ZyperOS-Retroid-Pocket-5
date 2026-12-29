@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "captive.h"
+#include "captivedns.h"
 #include "device/profile.h"   /* plat_system_has */
 #include "fileio.h"
 #include "hotspot.h"
@@ -24,10 +25,8 @@ int         hotspot_phones(void)   { return g_phones; }
 
 #ifdef __linux__
 
-#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <netinet/in.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -60,7 +59,7 @@ int         hotspot_phones(void)   { return g_phones; }
 #define START_MS  15000
 
 static pid_t    g_hostapd, g_udhcpd;
-static int      g_dns = -1, g_ctrl = -1;
+static int      g_ctrl = -1;
 static bool     g_own_dns = true;    /* this file answers the DNS */
 static bool     g_was_on;            /* the supplicant ran before us */
 static bool     g_asked;             /* this start looked at the Wi-Fi: no turn of it was under way */
@@ -227,27 +226,13 @@ static void fail(const char *what)
 
 void hotspot_dns(bool own)
 {
-	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(53) };
-	int one = 1;
+	static const uint8_t ip[4] = { 10, 42, 1, 1 };       /* CAPTIVE_ADDR */
 
-	g_own_dns = own;
-	if (!own) {
-		if (g_dns >= 0) close(g_dns);
-		g_dns = -1;
-		return;
-	}
-	if (g_state != HOTSPOT_UP || g_dns >= 0) return;
-	inet_pton(AF_INET, CAPTIVE_ADDR, &a.sin_addr);
 	/* Without its own DNS (a game's hotspot) port 53 is p2d's: no socket. */
-	g_dns = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-	if (g_dns >= 0) {
-		setsockopt(g_dns, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-		if (bind(g_dns, (struct sockaddr *)&a, sizeof a) < 0) {
-			fprintf(stderr, "hotspot: DNS on port 53: %s\n", strerror(errno));
-			close(g_dns);
-			g_dns = -1;
-		}
-	} else fprintf(stderr, "hotspot: DNS socket: %s\n", strerror(errno));
+	g_own_dns = own;
+	if (!own) captivedns_close();
+	else if (g_state == HOTSPOT_UP && !captivedns_open(ip, 53))
+		fprintf(stderr, "hotspot: DNS on port 53: %s\n", strerror(errno));
 }
 
 /* The access point is up: its address, DNS and DHCP for the phones. */
@@ -266,27 +251,6 @@ static void bring_up(void)
 	write_pid(DIR "/udhcpd.pid", g_udhcpd);
 	fprintf(stderr, "hotspot: up as %s at %s after %u ms, hostapd %u of them (%ld)\n", g_ssid,
 	        CAPTIVE_ADDR, now_ms32() - g_t0, now_ms32() - g_step_t0, (long)time(NULL));
-}
-
-/* Every question waiting, at most a handful a frame. */
-static void dns_answer(void)
-{
-	static const uint8_t ip[4] = { 10, 42, 1, 1 };
-	uint8_t q[512], r[512];
-	int k;
-
-	if (g_dns < 0) return;
-	for (k = 0; k < 16; k++) {
-		struct sockaddr_in from;
-		socklen_t fl = sizeof from;
-		ssize_t n = recvfrom(g_dns, q, sizeof q, MSG_DONTWAIT,
-		                     (struct sockaddr *)&from, &fl);
-		size_t len;
-
-		if (n <= 0) break;
-		len = captive_dns_answer(q, (size_t)n, ip, r, sizeof r);
-		if (len) sendto(g_dns, r, len, MSG_DONTWAIT, (struct sockaddr *)&from, fl);
-	}
 }
 
 /* "num_sta[0]=2" out of hostapd's STATUS, and whether it says ENABLED. */
@@ -546,7 +510,7 @@ hotspot_state hotspot_poll(void)
 		/* A successful fork is not proof that the DHCP server ran.
 		 * A failed exec or an early exit leaves clients without an address. */
 		if (!alive(g_udhcpd)) { g_udhcpd = 0; fail("udhcpd stopped"); break; }
-		dns_answer();
+		captivedns_poll();
 		if (!alive(g_hostapd)) { g_hostapd = 0; fail("hostapd stopped"); break; }
 		if ((int)(now - g_next_ask) >= 0) {
 			g_next_ask = now + 1000;
@@ -570,8 +534,7 @@ void hotspot_stop(void)
 
 	/* A failed named start must not stop another service. */
 	if (hotspot_in_use()) return;
-	if (g_dns >= 0) close(g_dns);
-	g_dns = -1;
+	captivedns_close();
 	ctrl_close();
 	unlink(HOSTAPD_CONF);
 	h.first[0] = g_wifi_off;
