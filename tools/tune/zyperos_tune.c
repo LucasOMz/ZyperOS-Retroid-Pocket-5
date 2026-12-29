@@ -26,6 +26,7 @@
  * One plugin, stereo: two inputs and two outputs, the config binding the
  * program's two channels to them (policy none). Label "zyperos_tune".
  */
+#define _GNU_SOURCE   /* F_OFD_SETLK, src/speakerhold.h */
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>

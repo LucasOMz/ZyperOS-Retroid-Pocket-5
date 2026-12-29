@@ -25,6 +25,12 @@
 #include <string.h>
 #include <unistd.h>
 
+/* glibc names this lock only for _GNU_SOURCE. Without the name both sides
+ * below would compile to nothing, and nobody would hear of it */
+#if defined(__linux__) && !defined(F_OFD_SETLK)
+#error "speakerhold.h needs _GNU_SOURCE before the first include (-D_GNU_SOURCE)"
+#endif
+
 #define TUNE_SHARE_PATH "/run/zyperos/eqtune"
 
 static inline const char *tune_share_path(void)
