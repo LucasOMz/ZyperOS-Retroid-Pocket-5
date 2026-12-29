@@ -66,6 +66,7 @@
 #include "panelgamma_sunxi.h"
 #include "cpuborder.h"
 #include "fbrefresh.h"
+#include "page_pick.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "speakerquiet.h"
@@ -115,8 +116,9 @@ static bool                      g_pan_broken; /* pan failed; draw to front */
  *   g_page_front    on glass (last pan that completed)
  *   g_page_inflight being panned right now, -1 if none
  *   g_page_pending  published by present(), waiting for the thread, -1 if none
- * present() draws into any page holding none of those roles; when all three
- * are taken it steals g_page_pending back, which is safe precisely because the
+ * present() draws into a page holding none of those roles, the one that left
+ * the panel the longest ago (g_page_ages, page_pick.h); when all three are
+ * taken it steals g_page_pending back, which is safe precisely because the
  * thread only takes pending under the same lock. Latest wins, nothing waits. */
 static pthread_t        g_flip_thread;
 static pthread_mutex_t  g_flip_mx = PTHREAD_MUTEX_INITIALIZER;
@@ -125,6 +127,7 @@ static pthread_cond_t   g_flip_idle = PTHREAD_COND_INITIALIZER;
 static int              g_page_front;
 static int              g_page_inflight = -1;
 static int              g_page_pending  = -1;
+static page_ages        g_page_ages;
 static bool             g_flip_stop;
 static bool             g_flip_running;
 
@@ -1185,6 +1188,14 @@ static int flip_drain(void)
 	return front;
 }
 
+/* Under g_flip_mx: the panel shows this page now, and the one before it has
+ * left the panel */
+static void page_on_glass(int page)
+{
+	if (page != g_page_front) page_left(&g_page_ages, g_page_front);
+	g_page_front = page;
+}
+
 static uint8_t *page_base(int page)
 {
 	return g_fb + (size_t)page * g_vinfo.yres * g_finfo.line_length;
@@ -1246,7 +1257,7 @@ static void park(diatom_park park_mode, int front)
 		return;
 	}
 	pthread_mutex_lock(&g_flip_mx);
-	g_page_front = pg;
+	page_on_glass(pg);
 	pthread_mutex_unlock(&g_flip_mx);
 }
 
@@ -1376,7 +1387,7 @@ static void *flip_worker(void *arg)
 		}
 
 		pthread_mutex_lock(&g_flip_mx);
-		g_page_front    = page;
+		page_on_glass(page);
 		g_page_inflight = -1;
 		pthread_cond_broadcast(&g_flip_idle);
 	}
@@ -2317,18 +2328,17 @@ static void gl_stop(void)
 	g_egl_display = EGL_NO_DISPLAY;
 }
 
-/* A page holding no role in the flip mailbox; when all are taken, the pending
- * one, which the flip thread has not started: a frame nobody saw. The CPU
- * path's choice too (present). */
+/* A page holding no role in the flip mailbox, the one that left the panel the
+ * longest ago (page_pick.h); when all are taken, the pending one, which the
+ * flip thread has not started: a frame nobody saw. The CPU path's choice too
+ * (present). */
 static int page_take(void)
 {
 	int page;
 
 	pthread_mutex_lock(&g_flip_mx);
-	for (page = 0; page < g_pages; page++)
-		if (page != g_page_front && page != g_page_inflight && page != g_page_pending)
-			break;
-	if (page == g_pages) {
+	page = page_pick(&g_page_ages, g_pages, g_page_front, g_page_inflight, g_page_pending);
+	if (page < 0) {
 		page = g_page_pending;
 		g_page_pending = -1;
 	}

@@ -42,6 +42,7 @@ def at(s): return int(s * FPS)
 FIGHT, EASY = (60, 21000, 13000), (60, 9000, 5000)
 MIDDLE = (60, 15000, 6000)          # keeps 60, with no room to spare
 FILM, OWN30 = (30, 3000, 2000), (30, 40000, 12000)
+STILL, UNEVEN = (6, 2000, 0), (13, 3000, 2000)
 
 def gpu_root():
     """A /proc with a GPU that has counted a little and works no more"""
@@ -135,6 +136,9 @@ GAMES = {
     "climb":  dict(plan=[(0, EASY)], secs=90, start="\tframerate=30"),
     "failed": dict(plan=[(0, EASY), (75, FIGHT), (110, EASY)], secs=260, start="\tframerate=30"),
     "nogpu":  dict(plan=[(0, EASY)], secs=120, start="\tframerate=30", gpu=False),
+    "nogpu failed": dict(plan=[(0, EASY), (75, FIGHT), (110, EASY)], secs=260, start="\tframerate=30", gpu=False),
+    "still":  dict(plan=[(0, FIGHT), (30, STILL), (40, FIGHT), (70, STILL), (80, FIGHT), (110, STILL), (190, FIGHT)], secs=210),
+    "uneven": dict(plan=[(0, UNEVEN)], secs=60, start="\tframerate=30"),
     "middle": dict(plan=[(0, MIDDLE)], secs=120),
     "film":   dict(plan=[(0, FIGHT), (30, FILM), (60, FIGHT)], secs=90),
     "own30":  dict(plan=[(0, OWN30)], secs=60),
@@ -168,7 +172,13 @@ check("after the climb every picture is drawn", g.part(80, 90) and all(r[1:] == 
       g.part(80, 90)[-4:])
 g = G["failed"]
 check("a climb that fails goes back, and there is no other", g.rates() == [60, 30], g.changes)
-check("the GPU's time not known: no climb", G["nogpu"].rates() == [], G["nogpu"].changes)
+check("the GPU's time not known: a minute of room climbs, and stays", G["nogpu"].rates() == [60], G["nogpu"].changes)
+check("and a climb that fails there is the last", G["nogpu failed"].rates() == [60, 30], G["nogpu failed"].changes)
+check("a fight with still screens in it: one change", G["still"].rates() == [30], G["still"].changes)
+g = G["uneven"]
+check("a game that shows 30 by itself, unevenly, is let go", g.rates() == [60] and g.changes[0][0] <= 12, g.changes)
+check("15 pictures a second before, its own 30 after", 13 <= len(g.part(3, 6)) / 3 <= 17 and
+      29 <= len(g.part(30, 50)) / 20 <= 31, (len(g.part(3, 6)) / 3, len(g.part(30, 50)) / 20))
 check("a game that keeps 60 stays there", G["middle"].rates() == [], G["middle"].changes)
 g = G["film"]
 film = g.part(35, 58)
