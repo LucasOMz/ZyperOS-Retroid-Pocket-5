@@ -2947,7 +2947,7 @@ function renderStock() {
 	const s = state.stock, rows = stockBoards(state.device).map((id) => state.boards[state.device].find((b) => b.id === id));
 	const picked = boardFor(state.device, state.action);
 	const key = state.stockReading ? "reading" : s ? JSON.stringify([s, rows.map((b) => b.id)]) : "";
-	const { what, read, pick } = stockWin;
+	const { what, read, pick, again, done } = stockWin;
 	if (what.dataset.key !== key) {
 		what.dataset.key = key;
 		what.replaceChildren(...(state.stockReading ? [h("p", { text: "Reading the card…" })]
@@ -2965,8 +2965,13 @@ function renderStock() {
 		b.setAttribute("aria-checked", on);
 	}
 	read.disabled = pick.disabled = state.stockReading;
-	const done = !!rows.length && !state.stockReading;
-	read.classList.toggle("go", !done);
+	const found = !!rows.length && !state.stockReading;
+	read.classList.toggle("go", !found);
+	// One of them selected: Done takes Read Card's place, and Read Again goes beside the file's button
+	const over = found && rows.some((b) => picked && b.id === picked.id), held = document.activeElement === read || document.activeElement === again;
+	read.hidden = over;
+	again.hidden = done.hidden = !over;
+	if (held) (over ? done : read).focus({ preventScroll: true });
 	read.textContent = s && !state.stockReading ? "Read Again" : "Read Card";
 }
 function stockAsk() {
@@ -2975,9 +2980,11 @@ function stockAsk() {
 	const what = h("div", { class: "stock-what", "aria-live": "polite" });
 	const read = h("button", { type: "button", class: "go", text: "Read Card", onclick: () => { sfx("tap"); readStock("read_stock_card"); } });
 	const pick = h("button", { type: "button", class: "src-btn", text: "Choose a .dtb File…", onclick: () => { sfx("tap"); readStock("pick_stock_tree"); } });
-	const win = window.zExplain.open({ title: "Find the board from its card", body: [what], foot: [pick, h("i"), read] });
+	const again = h("button", { type: "button", class: "src-btn", text: "Read Again", hidden: "", onclick: () => read.click() });
+	const done = h("button", { type: "button", class: "go", text: "Done", hidden: "", onclick: () => { sfx("tap"); stockWin.shut(); } });
+	const win = window.zExplain.open({ title: "Find the board from its card", body: [what], foot: [pick, again, h("i"), done, read] });
 	if (!win) return;
-	stockWin = { ...win, what, read, pick };
+	stockWin = { ...win, what, read, pick, again, done };
 	renderStock();
 }
 function stockText(s, rows) {
