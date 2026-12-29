@@ -194,7 +194,9 @@ $(BUILD)/zyrec: $(ZYREC_SRC) $(wildcard src/zyrec/*.h) src/recproto.h src/capsha
 # the codec's ring. -O3 for the CPU's way with a picture (cpuread.c). On the
 # A133 handhelds the panel is a framebuffer and no DRM one: fb/fbdev.c reads
 # it by the CPU, in place of the four files of the DRM one, and no GPU library
-# is linked.
+# is linked. It has the version, since a test version tries something there that
+# a release does not: made again for another one (the launcher's flags), so no
+# release has a test version's.
 ZYCAP_DRM_SRC := $(addprefix src/zycap/,handheld.c panel.c gpu.c cpuread.c)
 ifeq ($(ZYDEV_BACKEND),brick)
 ZYCAP_SRC := $(filter-out $(ZYCAP_DRM_SRC),$(wildcard src/zycap/*.c)) src/zycap/fb/fbdev.c
@@ -203,9 +205,9 @@ else
 ZYCAP_SRC := $(wildcard src/zycap/*.c)
 ZYCAP_LIBS := -lEGL -lGLESv2 -lgbm
 endif
-$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h src/zycap/fb/*.h) src/capshare.h src/recplane.h src/sunxi_layer.h
+$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h src/zycap/fb/*.h) src/capshare.h src/recplane.h src/sunxi_layer.h $(OBJ)/flags
 	mkdir -p $(BUILD)
-	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE \
+	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -DZYPEROS_VERSION='"$(VERSION)"' \
 	      -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/libdrm $(LDFLAGS) -o $@ $(ZYCAP_SRC) \
 	      $(ZYCAP_LIBS) -lasound -lpthread -lm
 

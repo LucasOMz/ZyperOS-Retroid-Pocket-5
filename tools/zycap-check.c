@@ -5,6 +5,7 @@
  *
  *     zycap-check ZYCAP FOLDER */
 #include "../src/capsay.h"
+#include "../src/zycap/busy.h"
 #include "../src/zycap/card.h"
 #include "../src/zycap/ear.h"
 #include "../src/zycap/headset.h"
@@ -949,6 +950,124 @@ static void plays(const char *dir)
 	unlink(g_heard);
 }
 
+/* ---- what it says as it ends ---------------------------------------------- */
+
+typedef struct { double s, read_s, given_s, apart, longest, busy, most; unsigned read, given; long cores; char end[160]; } cost;
+
+/* The next line about what the pictures cost; how many lines came before it */
+static int cost_line(FILE *log, cost *c)
+{
+	char line[300];
+
+	*c = (cost){ 0 };
+	for (int n = 0; fgets(line, sizeof line, log); n++)
+		if (sscanf(line, "zycap: %lf s, %u pictures read and %u given (%lf and %lf a second), %lf ms from one to the next, %lf at most%159[^\n]",
+		           &c->s, &c->read, &c->given, &c->read_s, &c->given_s, &c->apart, &c->longest, c->end) >= 7) {
+			int at = 0;
+
+			if (sscanf(c->end, "; %lf of %ld cores busy, %lf at most%n", &c->busy, &c->cores, &c->most, &at) == 3 && at)
+				memmove(c->end, c->end + at, strlen(c->end + at) + 1);
+			return n;
+		}
+	return -1;
+}
+
+/* The time between two pictures is the whole time shared among them; the cores
+ * are said where the kernel counts them */
+static bool cost_apart(const cost *c)
+{
+	return c->read > 1 && c->apart * (c->read - 1) / 1000 <= c->s + 0.1 && c->apart * (c->read + 6) / 1000 >= c->s - 0.35 && c->longest >= c->apart;
+}
+
+static bool cost_cores(const cost *c)
+{
+	uint64_t t;
+
+	if (!busy_read(&t)) return !c->cores;
+	return c->cores == sysconf(_SC_NPROCESSORS_ONLN) && c->busy >= 0 && c->most >= c->busy && c->most <= (double)c->cores * 1.1 + 0.1;
+}
+
+static void cores(void)
+{
+	uint64_t t = 0;
+	char say[64];
+	busy b;
+
+	printf("how many cores were busy\n");
+	ck(busy_ticks("cpu  100 20 30 5000 700 4 6 8 90 1\ncpu0 1 2 3", &t) && t == 168, "the kernel's count without idle and iowait", "%llu", (unsigned long long)t);
+	ck(!busy_ticks("intr 1 2 3 4 5 6 7 8 9", &t) && !busy_ticks("", &t), "no such line: nothing counted", "%llu", (unsigned long long)t);
+	busy_from(&b, 1000000000, 500);
+	busy_add(&b, 2000000000, 650, 100);
+	busy_add(&b, 3000000000, 1000, 100);
+	busy_add(&b, 5000000000, 1200, 100);
+	ck(fabs(b.most - 3.5) < 0.001, "the second with the most, whatever came after it", "%.2f", b.most);
+	ck(fabs(busy_cores(b.last - b.first, b.at - b.from, 100) - 1.75) < 0.001, "and the mean of all", "%.2f", busy_cores(b.last - b.first, b.at - b.from, 100));
+	b.on = false;
+	ck(!*busy_say(&b, 6000000000, say, sizeof say), "not counted: not said", "\"%s\"", say);
+}
+
+static bool cost_adds(const cost *c)
+{
+	return c->s > 0 && fabs(c->read_s - c->read / c->s) < 2 && fabs(c->given_s - c->given / c->s) < 2 && !strcmp(c->end, FAKE_SPENT);
+}
+
+/* Two readers one after the other, the second one there as it is told to go */
+static pid_t two_readers(FILE **log)
+{
+	cap_welcome w;
+	int p[2], err, r, s;
+	pid_t pid;
+
+	if (pipe(p)) return -1;
+	err = dup(2);
+	dup2(p[1], 2);
+	pid = start("nv12", "0", true);
+	dup2(err, 2);
+	close(err);
+	close(p[1]);
+	*log = fdopen(p[0], "r");
+	s = come(CAP_SCREEN, 0, 0);
+	says(s, CAP_CLEAR);
+	for (int i = 0; i < 2; i++) {
+		r = come(CAP_READER, 30, CAP_WHOLE);
+		welcomed(r, &w);
+		nap(i ? 700 : 1500);
+		if (i) kill(pid, SIGTERM);
+		else close(r);
+		nap(300);
+	}
+	close(r);
+	close(s);
+	return pid;
+}
+
+static void costs(void)
+{
+	FILE *log;
+	pid_t pid;
+	cost a, b, c;
+	int st;
+
+	printf("what the pictures cost\n");
+	pid = two_readers(&log);
+	waitpid(pid, &st, 0);
+	ck(cost_line(log, &a) >= 0 && cost_adds(&a), "one line as the last reader goes, with what the source counted", "%.1f s, %u read, %u given, \"%s\"", a.s, a.read, a.given, a.end);
+	ck(a.read > 8 && a.given > 0 && a.given < a.read / 2, "pictures that stood still are read and not given", "%u read, %u given", a.read, a.given);
+	ck(cost_line(log, &b) >= 0 && cost_adds(&b), "and one as it is told to go with a reader there", "%.1f s, %u read, %u given, \"%s\"", b.s, b.read, b.given, b.end);
+	ck(b.s < a.s && b.read < a.read, "counted from its own first reader on", "%.1f s after %.1f, %u after %u", b.s, a.s, b.read, a.read);
+	ck(cost_apart(&a) && cost_apart(&b), "how long from one picture to the next, and the longest", "%.1f ms and %.1f, %.1f and %.1f", a.apart, a.longest, b.apart, b.longest);
+	ck(cost_cores(&a) && cost_cores(&b), "and the cores that were busy, where the kernel counts them", "%.1f of %ld, %.1f; %.1f of %ld, %.1f", a.busy, a.cores, a.most, b.busy, b.cores, b.most);
+	ck(cost_line(log, &c) < 0, "and no other", "%.1f s", c.s);
+	fclose(log);
+
+	setenv("ZYCAP_FAKE_NOISE", "1", 1);
+	pid = two_readers(&log);
+	unsetenv("ZYCAP_FAKE_NOISE");
+	waitpid(pid, &st, 0);
+	ck(cost_line(log, &a) >= 0 && a.read > 8 && a.given == a.read, "each one new: each one given", "%u read, %u given", a.read, a.given);
+	fclose(log);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc != 3) return 2;
@@ -965,6 +1084,8 @@ int main(int argc, char **argv)
 	hangs(argv[2], false);
 	hangs(argv[2], true);
 	program();
+	cores();
+	costs();
 	headsets(argv[2]);
 	plays(argv[2]);
 	moves();

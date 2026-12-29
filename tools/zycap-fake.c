@@ -89,6 +89,8 @@ static void hang(void)
 	while (access(f, F_OK) == 0) nanosleep(&(struct timespec){ 0, 2000000 }, NULL);
 }
 
+static bool g_looked;      /* since the last source_close */
+
 const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 {
 	static uint8_t px[FAKE_W * FAKE_H * 4];
@@ -97,6 +99,7 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	const size_t n = (size_t)FAKE_W * FAKE_H / (half ? 4 : 1);
 
 	hang();
+	g_looked = true;
 	source_is(half, is);
 	*waited = atof(set("ZYCAP_FAKE_BUSY", "0"));
 	switch (is->fmt) {
@@ -148,7 +151,8 @@ bool source_signed(void)
 }
 
 void source_done(void) { }
-void source_close(void) { }
+const char *source_spent(void) { return g_looked ? FAKE_SPENT : ""; }
+void source_close(void) { g_looked = false; }
 bool source_arg(const char *arg) { (void)arg; return false; }
 const char *source_name(void) { return "made here"; }
 
