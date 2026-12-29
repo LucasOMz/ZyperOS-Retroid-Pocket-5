@@ -185,7 +185,7 @@ def main():
                         os._exit(139)
                     plays = root / 'diatom-plays'
                     if plays.exists() and (verb == 'SETIDLE' or (root / 'diatom-idle').exists()):
-                        subprocess.run(['sh', str(plays)])
+                        subprocess.run(['sh', str(plays)], pass_fds=(int(number),))
                     playing = False
                     c.sendall(b'EXIT\treason=user\n')
         c.close()

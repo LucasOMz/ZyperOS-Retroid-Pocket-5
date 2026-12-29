@@ -273,7 +273,11 @@ def detached_diatom():
                 assert owner.stdout.readline() == b'installed\n'
                 with tempfile.TemporaryDirectory(prefix='d-', dir='/tmp') as addr:
                     sock = str(Path(addr) / 'd')
-                    with subprocess.Popen([str(Path(d) / 'diatom'), '--socket', sock], start_new_session=True) as fake:
+                    hook = Path(d) / 'hook'
+                    (Path(d) / 'diatom-plays').write_text(
+                        f'sleep 3 &\necho "$$ $!" > "{hook}.tmp"\nmv "{hook}.tmp" "{hook}"\nwait\n')
+                    with subprocess.Popen([str(Path(d) / 'diatom'), '--socket', sock], start_new_session=True) as fake, \
+                            subprocess.Popen(['sleep', '60']) as other:
                         try:
                             until = time.monotonic() + 10
                             while not os.path.exists(sock) and time.monotonic() < until and fake.poll() is None:
@@ -282,13 +286,27 @@ def detached_diatom():
                                 c.settimeout(10)
                                 c.connect(sock)
                                 assert c.recv(100).startswith(b'READY')
+                                c.sendall(b'RUN\nSETIDLE\n')
+                                until = time.monotonic() + 10
+                                while not hook.exists() and time.monotonic() < until:
+                                    time.sleep(0.01)
+                                shell, command = map(int, hook.read_text().split())
+                                assert living(shell) and living(command)
                             if stop == 'kill':
                                 owner.kill()
                             _, err = owner.communicate(timeout=30)
                             check(not err and owner.returncode == (0 if stop == 'pass' else -signal.SIGKILL)
                                   and fake.poll() == -signal.SIGKILL,
                                   f'a detached Diatom ends after {stop} even when the launcher closed its descriptors')
+                            check(not living(shell) and not living(command) and other.poll() is None,
+                                  f'{stop}: the play hook and its command end, an unrelated sleep stays')
+                            # The old hook exits on its own if the regression fails.
+                            until = time.monotonic() + 5
+                            while (living(shell) or living(command)) and time.monotonic() < until:
+                                time.sleep(0.02)
                         finally:
+                            other.kill()
+                            other.wait()
                             fake.kill()
                             fake.wait()
 

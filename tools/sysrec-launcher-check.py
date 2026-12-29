@@ -52,9 +52,26 @@ def main():
     # The recorder, with its pid said: a save as long as this check wants it
     (base / 'ZyperOS/real').mkdir()
     shutil.copy(built / 'zyrec', base / 'ZyperOS/real/zyrec')
-    (base / 'ZyperOS/zyrec').write_text(f'#!/bin/sh\necho $$ > {tmp}/zyrec.pid\nexec {base}/ZyperOS/real/zyrec "$@"\n')
-    (base / 'ZyperOS/zyrec').chmod(0o755)
-    shutil.copy(built / 'zycap-fake', base / 'ZyperOS/zycap')
+    shutil.copy(built / 'zycap-fake', base / 'ZyperOS/real/zycap')
+    # The launcher starts both daemons with extra descriptors closed.
+    # Restore only the check's private writer before each exec. The process
+    # number still belongs to the recorder when the test stops and resumes it.
+    for name in ('zycap', 'zyrec'):
+        wrapper = base / 'ZyperOS' / name
+        wrapper.write_text(f"""#!/usr/bin/env python3
+import os, socket, sys
+from pathlib import Path
+with socket.socket(socket.AF_UNIX) as client:
+    client.connect({scratch.detached_writer()!r})
+    number, (writer,), _, _ = socket.recv_fds(client, 32, 1)
+    os.dup2(writer, int(number), inheritable=True)
+    if writer != int(number):
+        os.close(writer)
+if {name!r} == 'zyrec':
+    Path({str(tmp / 'zyrec.pid')!r}).write_text(str(os.getpid()))
+os.execv({str(base / 'ZyperOS/real' / name)!r}, sys.argv)
+""")
+        wrapper.chmod(0o755)
     folder = base / 'Roms' / sfc[0].split('|')[2]
     folder.mkdir(parents=True)
     for g in mk.GAMES:
