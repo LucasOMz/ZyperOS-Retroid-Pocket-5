@@ -37,12 +37,12 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Link Cable over one USB-C cable | Yes | Not tried yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not tried yet | Not tried yet | Not tried yet |
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Share Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
+| Share Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Album backup to Immich | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Album on Wi-Fi File Transfer's page | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Share Screen | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
-| Share Screen on a TV | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
+| Share Screen | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Share Screen on a TV | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
@@ -370,6 +370,7 @@ Yes where its image carries the Meshnet program (the "has" line's `meshnet`) and
 - **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has sent a game from an RGB20S yet. ([Board #19](https://zyperos.com/board/19)) ([pull request #901](https://github.com/tarikbc/ZyperOS/pull/901))
 - **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has sent a game from a Brick Pro yet. ([Board #19](https://zyperos.com/board/19)) ([pull request #901](https://github.com/tarikbc/ZyperOS/pull/901))
 - **R36H Pro Max** (Not tried yet): on, and nobody has sent a game from one yet.
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has sent a game from an R36 Ultra X yet. ([Board #19](https://zyperos.com/board/19)) ([pull request #901](https://github.com/tarikbc/ZyperOS/pull/901))
 
 <details><summary>How the table knows</summary>
 
@@ -453,6 +454,7 @@ Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`).
 - **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has shared the screen of an RGB20S yet. ([Board #96](https://zyperos.com/board/96))
 - **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share. ([Board #96](https://zyperos.com/board/96))
 - **R36H Pro Max** (Not tried yet): it is built in, and nobody has shared the screen of an R36H Pro Max yet. ([Board #96](https://zyperos.com/board/96))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has shared the screen of an R36 Ultra X yet. ([Board #96](https://zyperos.com/board/96))
 
 <details><summary>How the table knows</summary>
 
@@ -478,6 +480,7 @@ Yes where its image's build carries `DEV_HELPER_ZYSTREAM`: the screen and the so
 - **Powkiddy RGB20S** (Not tried yet): it is built in, and no real TV has shown the picture of an RGB20S yet. ([Board #96](https://zyperos.com/board/96))
 - **TrimUI Brick Pro** (Not tried yet): it is built in, and no real TV has shown the picture of a TrimUI Brick Pro yet. ([Board #96](https://zyperos.com/board/96))
 - **R36H Pro Max** (Not tried yet): it is built in, and no real TV has shown the picture of an R36H Pro Max yet. ([Board #96](https://zyperos.com/board/96))
+- **R36 Ultra X** (Not tried yet): it is built in, and no real TV has shown the picture of an R36 Ultra X yet. ([Board #96](https://zyperos.com/board/96))
 
 <details><summary>How the table knows</summary>
 

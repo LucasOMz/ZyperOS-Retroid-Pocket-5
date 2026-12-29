@@ -141,6 +141,7 @@ rgb20s | Share Screen | untried | it is built in, and nobody has shared the scre
 brickpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
 r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
 r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
+r36ultrax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36 Ultra X yet | board/96
 pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
 brick | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick yet | board/96
 smartpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Smart Pro yet | board/96
@@ -154,6 +155,7 @@ rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has sho
 brickpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick Pro yet | board/96
 r46h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R46H yet | board/96
 r36hpromax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H Pro Max yet | board/96
+r36ultrax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36 Ultra X yet | board/96
 pixel2 | Share Games | untried | it is built in, and nobody has sent a game from a Pixel 2 yet | board/19 pull/901
 brick | Share Games | untried | it is built in, and nobody has sent a game from a Brick yet | board/19 pull/901
 smartpro | Share Games | untried | it is built in, and nobody has sent a game from a Smart Pro yet | board/19 pull/901
@@ -166,6 +168,7 @@ r36h | Share Games | untried | it is built in, and nobody has sent a game from a
 rgb20s | Share Games | untried | it is built in, and nobody has sent a game from an RGB20S yet | board/19 pull/901
 brickpro | Share Games | untried | it is built in, and nobody has sent a game from a Brick Pro yet | board/19 pull/901
 r46h | Share Games | untried | it is built in, and nobody has sent a game from an R46H yet | board/19 pull/901
+r36ultrax | Share Games | untried | it is built in, and nobody has sent a game from an R36 Ultra X yet | board/19 pull/901
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
