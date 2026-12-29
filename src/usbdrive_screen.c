@@ -1106,6 +1106,13 @@ void usb_computer_look(void)
 	}
 }
 
+/* What a computer on the cable does before the person chooses: nothing to say
+ * where it does not charge */
+const char *usb_computer_line(void)
+{
+	return usb_cable_charges() ? T(S_XFER_TOAST_CHARGE_ONLY) : "";
+}
+
 void usb_computer_say(app *a, bool key)
 {
 	const char *ssh;
@@ -1120,7 +1127,7 @@ void usb_computer_say(app *a, bool key)
 	putdown_home_light("a computer was plugged in");
 	/* What to type, alone: with words before it, it is cut in five languages */
 	if (ssh) snprintf(line, sizeof line, "ssh root@%s", ssh);
-	else snprintf(line, sizeof line, "%s", T(S_XFER_TOAST_CHARGE_ONLY));
+	else snprintf(line, sizeof line, "%s", usb_computer_line());
 	/* Its button where a press of it finds the USB Cable tile: not on a page
 	 * the sheet itself opened, nor while File Transfer over Wi-Fi has the
 	 * tile's place */

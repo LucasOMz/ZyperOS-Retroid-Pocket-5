@@ -2809,7 +2809,7 @@ static void shot_compose_once(app *a)
 	if (shot_menu_lock >= 0) mk_lock_shot(a, shot_menu_lock);
 	if (shot_menu_notice) mk_notice_shot(a);
 	if (shot_cable_toast) {
-		usb_computer_toast(shot_cable_toast == 3 ? "ssh root@zyperos.local" : T(S_XFER_TOAST_CHARGE_ONLY), shot_cable_toast != 2);
+		usb_computer_toast(shot_cable_toast == 3 ? "ssh root@zyperos.local" : usb_computer_line(), shot_cable_toast != 2);
 		draw_shelf(a);          /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 	}

@@ -64,6 +64,15 @@ int main(void)
 		ck(row(l, n, now) >= 0, "what is on now is not in the list", b);
 		if (f.dev_image && f.dev_mode)
 			ck(row(l, n, USBCABLE_CHARGE) == -1, "Charge Only under Developer Mode, which it cannot end", b);
+		/* How the rows look, by whether the port charges and SSH runs */
+		for (i = 0; i < n * 4; i++) {
+			const usbcable_choice c = l[i / 4];
+			const bool charges = i & 1, ssh = i & 2;
+			const bool dev = c == USBCABLE_CHARGE && now == USBCABLE_CHARGE && !charges && ssh && !f.dev_image;
+
+			ck(usbcable_face(&f, c, charges, ssh) == (dev ? USBCABLE_DEV : c),
+			   dev ? "Off said while SSH runs on the cable" : "a row that looks like another", b);
+		}
 	}
 	/* The plain ones by name */
 	{

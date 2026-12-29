@@ -61,6 +61,11 @@ usbcable_choice usb_cable_now(void)
 	return usbcable_now(&f);
 }
 
+bool usb_cable_charges(void)
+{
+	return !plat_profile()->usb_port.no_charge;
+}
+
 const char *usb_cable_name(usbcable_choice c)
 {
 	switch (c) {
@@ -70,7 +75,7 @@ const char *usb_cable_name(usbcable_choice c)
 	case USBCABLE_CHARGE:
 	case USBCABLE_CHOICES: break;
 	}
-	return T(S_XFER_MODE_CHARGE);
+	return T(usb_cable_charges() ? S_XFER_MODE_CHARGE : S_MENU_OFF_TITLE);
 }
 
 static const char *line_of(usbcable_choice c)
@@ -82,7 +87,7 @@ static const char *line_of(usbcable_choice c)
 	case USBCABLE_CHARGE:
 	case USBCABLE_CHOICES: break;
 	}
-	return T(S_XFER_MODE_CHARGE_LINE);
+	return usb_cable_charges() ? T(S_XFER_MODE_CHARGE_LINE) : "";
 }
 
 void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
@@ -95,16 +100,19 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 
 	if (sel >= n) sel = n - 1;
 	for (i = 0; i < n; i++) {
+		const bool has_ssh = ssh && ssh[0];
+		const usbcable_choice face = usbcable_face(f, list[i], usb_cable_charges(), has_ssh);
 		const char *under = list[i] == now ? T(S_XFER_CABLE_NOW) : line_of(list[i]);
 
 		/* A release image's Developer Mode has SSH on the cable while it
-		 * only charges: what to type, where the player looks */
-		if (list[i] == USBCABLE_CHARGE && now == USBCABLE_CHARGE && ssh && ssh[0]) {
-			snprintf(line, sizeof line, T(S_XFER_SSH_ON), ssh);
+		 * only charges: what to type, where the player looks. Under
+		 * Developer (SSH) that alone, as in the toast */
+		if (list[i] == USBCABLE_CHARGE && now == USBCABLE_CHARGE && has_ssh) {
+			snprintf(line, sizeof line, face == USBCABLE_DEV ? "ssh root@%s" : T(S_XFER_SSH_ON), ssh);
 			under = line;
 		}
-		marks[i] = QUICKART_MARK + quickart_at(MARKS[list[i]]);
-		rows[i] = (menu_row){ usb_cable_name(list[i]), under, true };
+		marks[i] = QUICKART_MARK + quickart_at(face == USBCABLE_CHARGE && !usb_cable_charges() ? "cable" : MARKS[face]);
+		rows[i] = (menu_row){ usb_cable_name(face), under, true };
 	}
 	rows[n] = MENU_NOTE(list_hints(T(S_KEYHINT_CLOSE)));
 	tiles_show(a, PANEL_LIST, T(S_QUICKRADIO_USB_CABLE), rows, n + 1, marks, n, sel);
