@@ -2118,7 +2118,7 @@ for _name, _args in (("info-cover", ["--info-cover"]), ("cover-own", ["--media",
 # backup, and MENU's row; then Album with it: the backup's words and marks on
 # the Library, the third tab, All Photos, an album, with no network, and a
 # photo in the viewer and its menu.
-for _k in ("intro", "need", "looking", "found", "none-here", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
+for _k in ("intro", "need", "looking", "found", "none-here", "none-here-one", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
            "fail-old", "fail-lock", "fail-not-immich", "fail-refused", "settings"):
     EXTRA.setdefault("immich-" + _k, ("demo", "PS1", ["--immich", _k]))
 for _k in ("seen", "unseen", "gone", "one-gone", "one-wifi", "one-away", "away", "one-mesh-away", "mesh-away", "mesh-other", "one-server", "one-battery", "one-not-taken", "busy", "no-wifi", "sign-in", "other-card", "new-card", "not-taken", "no-server", "battery", "screen", "one-screen", "card", "backup-off", "none"):

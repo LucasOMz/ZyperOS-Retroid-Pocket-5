@@ -172,20 +172,6 @@ vi = Immich có trên máy nào đây? Chọn máy đó và nhập cổng.
 ko = 이 중에 Immich가 있나요? 선택하고 포트를 입력하세요.
 ru = Immich на одном из них? Выберите и введите его порт.
 
-[immich.on_private]
-note = The small line of a tile that is one of the player's own devices on their private network, under the device's name. tight
-en = On your private network
-zh-Hans = 在你的专用网络中
-es = En tu red privada
-pt-BR = Na sua rede privada
-fr = Sur votre réseau privé
-de = In deinem privaten Netz
-ja = 専用ネットワーク上
-it = Nella tua rete privata
-vi = Mạng riêng của bạn
-ko = 내 사설 네트워크
-ru = В вашей частной сети
-
 [immich.another]
 note = The tile that opens the keyboard for a server's address typed by hand. tight
 en = Another Address
