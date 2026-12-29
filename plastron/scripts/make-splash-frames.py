@@ -145,6 +145,18 @@ from genfirststart.py --panel 1024x768's build/first-start-r46h.
     scripts/make-splash-frames.py --r46h --light [build/boot-frames-light-r46h]
     scripts/make-splash-frames.py --first-start-r46h [build/first-start-r46h]
 
+The Retroid Pocket 5's (--rp5, with --light for Beard's) is the Smart Pro S's
+way at its own size: 1440x1080, the panel's whole height, in the middle of
+1920x1080 on the animation's own ground, turned 90 degrees counter-clockwise
+onto the 1080x1920 panel, into package/splash/rp5/. ZyperOS's genboot.py --rp5
+draws those frames on cells of 11 (build/boot-frames-rp5 and
+build/boot-frames-light-rp5, the defaults here); --first-start-rp5 takes
+genfirststart.py --panel 1440x1080's build/first-start-rp5.
+
+    scripts/make-splash-frames.py --rp5 [build/boot-frames-rp5]
+    scripts/make-splash-frames.py --rp5 --light [build/boot-frames-light-rp5]
+    scripts/make-splash-frames.py --first-start-rp5 [build/first-start-rp5]
+
 The Brick's (--brick) is "TSPZ" instead, for splash-fb.c: the same header and
 offsets, then per frame only the band of rows that changed from the frame
 before (frame 0 whole), as u16 first row, u16 rows, u32 length, and that
@@ -170,10 +182,12 @@ TREE = os.path.normpath(os.path.join(HERE, "..", ".."))
 # The other panels the R36S's card runs, by the flag that names each: the
 # panel, and the 4:3 block's place on it (rows above it; none on a 4:3 panel)
 PANELS = {"r36splus": (720, 720, 90), "r46h": (1024, 768, 0)}
-# The Smart Pro S's: its 720x1280 panel as it scans, turned from the Smart
-# Pro's 1280x720 picture, whose 960x720 animation sits SPS_PAD from its left
-SPS_W, SPS_H, SPS_PAD = 720, 1280, 160
-SPS_DIR = os.path.join(PACKAGE, "smartpros")
+# The wide panels mounted turned, by the flag that names each, which is also
+# its folder: the panel as it scans, and how far from the landscape picture's
+# left its 4:3 animation sits. The Smart Pro S's 720x1280, turned from the
+# Smart Pro's 1280x720 picture with its 960x720 animation, and the Retroid
+# Pocket 5's 1080x1920, from 1920x1080 with 1440x1080
+TURNED = {"smartpros": (720, 1280, 160), "rp5": (1080, 1920, 240)}
 
 
 def main():
@@ -191,17 +205,20 @@ def main():
         if args and args[0] == "--first-start-" + name:
             first_start_panel(name, args[1] if len(args) > 1 else os.path.join(TREE, "build", "first-start-" + name))
             return
-    if args and args[0] == "--first-start-smartpros":
-        first_start_smartpros(args[1] if len(args) > 1 else os.path.join(TREE, "build", "first-start-smartpros"))
-        return
+    for name in TURNED:
+        if args and args[0] == "--first-start-" + name:
+            first_start_wide(name, args[1] if len(args) > 1 else os.path.join(TREE, "build", "first-start-" + name))
+            return
     brick = "--brick" in args
     smartpro = "--smartpro" in args
-    smartpros = "--smartpros" in args
+    turned = next((n for n in TURNED if "--" + n in args), None)
     panel = next((n for n in PANELS if "--" + n in args), None)
     light = "--light" in args
-    args = [a for a in args if a not in ["--brick", "--smartpro", "--smartpros", "--light"] + ["--" + n for n in PANELS]]
+    # The panels genboot.py draws frames of their own for
+    own = panel or (turned if turned == "rp5" else None)
+    args = [a for a in args if a not in ["--brick", "--smartpro", "--light"] + ["--" + n for n in [*PANELS, *TURNED]]]
     video = args[0] if args else (
-        os.path.join(TREE, "build", "boot-frames-light-" + panel if light else "boot-frames-" + panel) if panel
+        os.path.join(TREE, "build", "boot-frames-light-" + own if light else "boot-frames-" + own) if own
         else DEFAULT_VIDEO)
     fps = FPS
     loop = None
@@ -211,10 +228,11 @@ def main():
     if brick:
         W, H, OUT = 1024, 768, os.path.join(PACKAGE, "frames-brick-light.bin" if light else "frames-brick.bin")
         vf = "fps=%d" % fps
-    elif smartpros:
-        W, H, OUT = SPS_W, SPS_H, os.path.join(SPS_DIR, "frames-light.bin" if light else "frames.bin")
-        vf = "fps=%d,scale=960:720:flags=lanczos,pad=1280:720:%d:0:color=0x%s,transpose=2" % (
-            fps, SPS_PAD, ground_of(video))
+    elif turned:
+        W, H, pad = TURNED[turned]
+        OUT = os.path.join(PACKAGE, turned, "frames-light.bin" if light else "frames.bin")
+        vf = "fps=%d,scale=%d:%d:flags=lanczos,pad=%d:%d:%d:0:color=0x%s,transpose=2" % (
+            fps, H - 2 * pad, W, H, W, pad, ground_of(video))
     elif smartpro:
         W, H, OUT = 1280, 720, os.path.join(PACKAGE, "smartpro", "frames.bin")
         vf = "fps=%d,scale=960:720:flags=lanczos,pad=1280:720:160:0:color=0x%s" % (fps, ground_of(video))
@@ -444,10 +462,10 @@ def first_start_landscape(name, folder, pics_dir, theme, out_path, bar_png=None)
         os.path.normpath(out_path), x0, y0 + PY, x1 - x0, y1 - y0, *bar, len(out)))
 
 
-def first_start_smartpros(folder):
-    """package/splash/smartpros/first-start*.bin: genfirststart.py --panel
-    960x720's pictures, in the middle of the Smart Pro's 1280x720 picture,
-    turned counter-clockwise onto the Smart Pro S's 720x1280 panel, every
+def first_start_wide(panel, folder):
+    """package/splash/<panel>/first-start*.bin for one of TURNED's:
+    genfirststart.py --panel 960x720's (1440x1080's) pictures, in the middle
+    of the panel's landscape picture, turned counter-clockwise onto it, every
     language and both themes, as first_start() makes the Pixel's"""
     pairs = [("", "dark", "first-start.bin", None), ("light", "light", "first-start-light.bin", None)]
     for code in sorted(os.listdir(folder)):
@@ -455,17 +473,19 @@ def first_start_smartpros(folder):
             pairs.append((code, "dark", "first-start-%s.bin" % code, os.path.join(folder, "bar.png")))
             pairs.append((os.path.join("light", code), "light", "first-start-light-%s.bin" % code,
                           os.path.join(folder, "light", "bar.png")))
-    os.makedirs(SPS_DIR, exist_ok=True)
+    out = os.path.join(PACKAGE, panel)
+    os.makedirs(out, exist_ok=True)
     for sub, theme, name, bar_png in pairs:
-        first_start_turned(folder, os.path.join(folder, sub), theme, os.path.join(SPS_DIR, name), bar_png)
+        first_start_turned(panel, folder, os.path.join(folder, sub), theme, os.path.join(out, name), bar_png)
 
 
-def first_start_turned(folder, pics_dir, theme, out_path, bar_png=None):
-    """One TSPC file for the Smart Pro S's turned panel: each 960x720
-    picture padded to 1280x720 at SPS_PAD and turned 90 degrees
-    counter-clockwise (landscape x is the panel's row 1279 - x, landscape y
-    its column), as first_start_one() turns the Pixel's"""
-    W, H, LW = SPS_W, SPS_H, SPS_H
+def first_start_turned(panel, folder, pics_dir, theme, out_path, bar_png=None):
+    """One TSPC file for a wide panel mounted turned: each 4:3 picture padded
+    to the panel's landscape shape and turned 90 degrees counter-clockwise
+    (landscape x is the panel's row LW - 1 - x, landscape y its column), as
+    first_start_one() turns the Pixel's"""
+    W, H, pad = TURNED[panel]
+    LW = H
     geo = {}
     with open(os.path.join(folder, "first-start.txt")) as f:
         for line in f:
@@ -478,11 +498,11 @@ def first_start_turned(folder, pics_dir, theme, out_path, bar_png=None):
         path = bar_png if pic == "bar" and bar_png else os.path.join(pics_dir, pic + ".png")
         raw = subprocess.run(
             ["ffmpeg", "-v", "error", "-i", path,
-             "-vf", "format=rgba,pad=%d:%d:%d:0:color=black@0,transpose=2" % (LW, W, SPS_PAD),
+             "-vf", "format=rgba,pad=%d:%d:%d:0:color=black@0,transpose=2" % (LW, W, pad),
              "-f", "rawvideo", "-pix_fmt", "bgra", "-"],
             check=True, stdout=subprocess.PIPE).stdout
         if len(raw) != W * H * 4:
-            sys.exit("%s.png: not 960x720" % pic)
+            sys.exit("%s.png: not %dx%d" % (pic, LW - 2 * pad, W))
         pics.append(raw)
     xs, ys = [], []
     for raw in pics:
@@ -493,7 +513,7 @@ def first_start_turned(folder, pics_dir, theme, out_path, bar_png=None):
                 ys.append(y); xs += [hit[0], hit[-1]]
     x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
     bx, by, bw, bh = geo["bar"]
-    bx += SPS_PAD
+    bx += pad
     bar = (by - x0, by + bh - x0, LW - (bx + bw) - y0, LW - bx - y0)
     out = bytearray(b"TSPC" + struct.pack("<HHHH", x0, y0, x1 - x0, y1 - y0))
     out += struct.pack("<HHHHHH", *bar, len(pics), 0)

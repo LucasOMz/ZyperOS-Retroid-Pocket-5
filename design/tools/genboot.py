@@ -6,6 +6,7 @@ Run from the repo root:  python3 design/tools/genboot.py   (or make boot)
                          python3 design/tools/genboot.py --smartpro   the Smart Pro's
                          python3 design/tools/genboot.py --r36splus   the R36S Plus's, both themes
                          python3 design/tools/genboot.py --r46h   the R46H's, both themes
+                         python3 design/tools/genboot.py --rp5   the Retroid Pocket 5's, both themes
 
 Output: its PNG frames in build/boot-frames (1024x768, 60 fps) with
 build/boot-frames/loop.txt, and design/illustrations/boot/zyperos-fly.mp4, the intro and the
@@ -49,7 +50,9 @@ R36S Plus's at 720x540, the 4:3 block of its 720x720 panel at the launcher's
 0.703 px a unit, on cells of 5 (--r36splus, both themes: its splash draws
 through DRM as the R36S's does, Beard's frames too); the R46H's at 1024x768
 on cells of 8, as the Brick's (--r46h, both themes: its 4:3 panel is the
-launcher's canvas 1:1, as its splash draws through DRM).
+launcher's canvas 1:1, as its splash draws through DRM); the Retroid Pocket 5's at
+1440x1080, its 1920x1080 panel's whole height, on cells of 11 (--rp5, both
+themes, as its splash draws through DRM).
 """
 
 import math
@@ -86,12 +89,18 @@ THEMES = {
 # block in the middle of its 1:1 canvas, as the launcher lays a one-piece
 # screen out), on whole cells of 5 as the Smart Pro's take 7 of 7.5.
 # And the R46H's at 1024x768, the 4:3 panel the launcher draws 1:1: the
-# drawing's own, on its cells of 8.
-SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7), "r36splus": (720 / 1024.0, 5), "r46h": (1.0, 8)}
+# drawing's own, on its cells of 8. The Retroid Pocket 5's at 1440x1080 (its
+# splash pads it to 1920x1080), on whole cells of 11 for 11.25.
+SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7), "r36splus": (720 / 1024.0, 5), "r46h": (1.0, 8),
+         "rp5": (1440 / 1024.0, 11)}
 # focus-small in Beard, in the launcher's units (1 px here): 8 down, 20 blur
 # (src/blur.h's box, as a Gaussian of the same spread), ink at 18%
 SHADOW_Y, SHADOW_A = 8.0, 0.18
 SHADOW_SIGMA = math.sqrt(3 * (21 * 21 - 1) / 12.0)
+# None of it over this row, in units: a slow start's help is there, 11 under its
+# baseline at 136 (plastron's splash/src/slowline.h), and a line taken away
+# leaves the plain ground, a level off the shadow's last trace
+SHADOW_TOP = 148
 SHADOW_SOFTEN, SHADOW_FADE = 0.20 / 11.2, 0.25 / 11.2   # per px of lift, as genloading's per 7 panel px
 
 W, H = 1024, 768
@@ -287,7 +296,9 @@ def shadow(pose, alpha, size, scale, cell):
     blur = moved.filter(ImageFilter.GaussianBlur(SHADOW_SIGMA * scale * (1.0 + SHADOW_SOFTEN * lift)))
     k = SHADOW_A * max(0.0, 1.0 - SHADOW_FADE * lift) * alpha
     layer = Image.new("RGBA", sil.size, Z.INK + (0,))
-    layer.putalpha(blur.point(lambda v: int(v * k + 0.5)))
+    ink = blur.point(lambda v: int(v * k + 0.5))
+    ink.paste(0, (0, 0, sil.size[0], int(round(SHADOW_TOP * scale))))
+    layer.putalpha(ink)
     return layer
 
 
@@ -323,6 +334,10 @@ def main():
     if "--r46h" in sys.argv[1:]:
         frames_only("dark", "r46h")
         frames_only("light", "r46h")
+        return
+    if "--rp5" in sys.argv[1:]:
+        frames_only("dark", "rp5")
+        frames_only("light", "rp5")
         return
     if len(sys.argv) == 3 and sys.argv[1] == "--frame-light":
         render(loop(0), "light").save(sys.argv[2])

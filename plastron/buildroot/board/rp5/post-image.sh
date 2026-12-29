@@ -60,6 +60,8 @@ for f in $(sed -nE 's/^(linux|initrd|devicetree)[[:space:]]+//p' "$BOARD_DIR"/lo
 done
 for e in "$BOARD_DIR"/loader/entries/*.conf; do
 	line=$(sed -n 's/^options *//p' "$e")
-	[ "$(grep -cF "linux /Image $line" "$BOARD_DIR/loader/EFI/BOOT/grub.cfg")" = 2 ] ||
+	grep -qxF "set zy_line=\"$line\"" "$BOARD_DIR/loader/EFI/BOOT/grub.cfg" ||
 		fail "grub.cfg and $(basename "$e") start the kernel with other lines"
+	grep -qF "$(sed -n 's/^devicetree *//p' "$e")" "$BOARD_DIR/loader/EFI/BOOT/grub.cfg" ||
+		fail "grub.cfg does not start $(basename "$e")'s device tree"
 done

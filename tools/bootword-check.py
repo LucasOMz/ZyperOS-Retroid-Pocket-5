@@ -52,6 +52,8 @@ FILES = (
     ("smartpro/frames.bin", "dark", "smartpro"),
     ("smartpros/frames.bin", "dark", "smartpros"),
     ("smartpros/frames-light.bin", "light", "smartpros"),
+    ("rp5/frames.bin", "dark", "rp5"),
+    ("rp5/frames-light.bin", "light", "rp5"),
 )
 
 NEED = 4.5          # designdef.TEXT_ON: accent-ink (and text) on ground
@@ -100,6 +102,9 @@ def to_pixel(device, x, y):
     if device == "smartpros":    # the Smart Pro's, turned counter-clockwise onto 720x1280
         lx, ly = 160 + x * 0.9375, y * 0.9375
         return ly, 1279 - lx
+    if device == "rp5":          # 1440x1080 in the middle of 1920x1080, turned onto 1080x1920
+        lx, ly = 240 + x * 1.40625, y * 1.40625
+        return ly, 1919 - lx
     return x, y                  # the Brick: the launcher's own 1024x768
 
 

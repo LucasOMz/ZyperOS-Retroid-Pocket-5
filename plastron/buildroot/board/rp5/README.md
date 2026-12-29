@@ -273,11 +273,20 @@ Without OpenABL, Retroid's own boot menu has a "Boot mode: Loader" on older
 firmware, which starts Retroid's U-Boot, and that starts
 `EFI/BOOT/BOOTAA64.EFI` from the card (github.com/robbyczgw-cla/pocket-ui,
 `docs/INSTALL-DUAL-BOOT.md`, seen there on a Pocket Mini V2). For it the card has
-GRUB with the same two entries. On the unit, a restart with VOLUME UP held
+GRUB. On the unit, a restart with VOLUME UP held
 opened U-Boot's own menu (reset, boot, serial console gadget, mass storage,
 clocks, environment, board info, bootargs, fastboot, shell, mmc 0, scsi 0 to 5),
 and the card started from there. OpenABL starts GRUB too, ahead of the
-entries; that is untried.
+entries: seen on the unit with OpenABL 1.4, its Boot source on SD card, which
+then starts the card at every power-on (2026-12-29).
+
+GRUB can't tell the two panels apart, so it starts panel 1, with no menu and
+no text. An empty file named `panel2` on RP5BOOT makes that panel 2, and one
+named `boot-menu` brings a menu with both (`loader/EFI/BOOT/grub.cfg`). From
+there on the first picture is ZyperOS's boot animation (`package/splash`), in
+the theme, language and brightness `theme.txt` keeps; the kernel writes nothing
+but a panic. A start that has to be read takes `quiet loglevel=1` off
+grub.cfg's `zy_line`.
 
 **Open, for the maintainer to decide:** ZyperOS's two system slots, their
 trial starts and the way back are U-Boot script (`board/zyperos/bootstate.cmd`).
@@ -289,8 +298,7 @@ fewer. Neither has been tried.
 ## What is left, in order
 
 1. The system and `src/device/rp5*` on a unit: written, not run there. The
-   slots above, a boot animation for 1080x1920 (`scripts/make-splash-frames.py`)
-   and the watchdog (`package/hwdog`) are not.
+   slots above and the watchdog (`package/hwdog`) are not.
 2. The kernel's modules in the image: Wi-Fi's alone today.
 3. A USB accessory on the port, which is a computer's device for good now.
 4. The charger's values: none is written before it was read on a unit.

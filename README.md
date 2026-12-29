@@ -43,7 +43,9 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Processador | Snapdragon 865 (SM8250) |
 | Vídeo | Adreno 650, com o driver livre Freedreno |
 | Tela | 1920 × 1080 |
-| Início | Pelo cartão SD, com o U-Boot da Retroid |
+| Início | Pelo cartão SD, com o U-Boot da Retroid ou o [OpenABL](https://github.com/OpenHandheldCollective/OpenABL) |
+
+O RP5 saiu com dois painéis, e o início não tem como saber qual é o seu. O cartão começa no **painel 1** (CH13726A), o testado. Se a tela ficar preta, crie um arquivo vazio chamado `panel2` na partição `RP5BOOT` do cartão para usar o **painel 2** (Visionox), que ainda não foi testado. Com um arquivo `boot-menu` no lugar dele, aparece um menu com os dois.
 
 ## Onde fica cada coisa
 

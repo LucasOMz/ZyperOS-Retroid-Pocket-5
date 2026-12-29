@@ -162,6 +162,11 @@ static const handheld HANDHELDS[] = {
 	 * R36S's 640x480, so the R36S's frames are its own */
 	{ "rgb20s-dark", "rgb20s", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "rgb20s-light", "rgb20s", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
+	/* The Retroid Pocket 5's: 1440x1080 in the middle of 1920x1080, turned
+	 * onto its 1080x1920 panel (make-splash-frames.py --rp5), with lines of
+	 * its own scale, in both themes */
+	{ "rp5-dark", "rp5", PKG "rp5/frames.bin", "rp5", 1, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	{ "rp5-light", "rp5", PKG "rp5/frames-light.bin", "rp5", 1, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
 	/* The BatleXP G350's: same 640x480 landscape panel and splash frames as R36S */
 	{ "g350-dark", "g350", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "g350-light", "g350", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },

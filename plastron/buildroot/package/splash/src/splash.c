@@ -182,7 +182,7 @@ static uint32_t get32(const uint8_t *p)
 
 /*
  * Band n over the frame before it, in ordinary memory (frame_w * 4 bytes a
- * row; the dumb buffer's pitch is checked to be the same), and the rows it
+ * row; buffer_rows puts them at the dumb buffer's pitch), and the rows it
  * covers in *first and *rows: unpacked, then each byte given back the same
  * byte of the pixel to its left, which the encoder took away as PNG's Sub
  * filter does. Ordinary memory and a copy of the rows after, because the
@@ -410,6 +410,23 @@ struct buffer {
 	uint32_t fb;
 	uint32_t *map;
 };
+
+/* Rows [lo, hi) of a picture w pixels wide, its rows one after the other, into
+ * a buffer at its own pitch. A display's driver may align a row past the
+ * picture's: msm's to 32 pixels (align_pitch, drivers/gpu/drm/msm/msm_drv.h),
+ * so a 1080 px row is 1088 long. */
+static void buffer_rows(struct buffer *b, uint32_t pitch, const uint32_t *px, unsigned w, unsigned lo, unsigned hi)
+{
+	size_t row = (size_t)w * 4;
+
+	if (hi <= lo) return;
+	if (pitch == row) {
+		memcpy((uint8_t *)b->map + lo * row, px + (size_t)lo * w, (hi - lo) * row);
+		return;
+	}
+	for (unsigned y = lo; y < hi; y++)
+		memcpy((uint8_t *)b->map + (size_t)y * pitch, px + (size_t)y * w, row);
+}
 
 static int buffer_create(int fd, const drmModeModeInfo *mode, struct buffer *b,
 			 uint32_t *pitch, uint64_t *size)
@@ -719,7 +736,8 @@ int main(int argc, char **argv)
 		perror("splash: buffers");
 		return 1;
 	}
-	uint32_t *pixels = malloc(size);
+	const unsigned W = mode.hdisplay, H = mode.vdisplay;
+	uint32_t *pixels = malloc((size_t)W * H * 4);
 	if (!pixels) {
 		perror("splash: memory");
 		return 1;
@@ -730,16 +748,15 @@ int main(int argc, char **argv)
 	unsigned first, rows;
 	int animated = !charging && frames_open() == 0 &&
 		       frame_w == mode.hdisplay && frame_h == mode.vdisplay &&
-		       pitch == frame_w * 4 &&
 		       frame_decode(0, (uint8_t *)pixels, &first, &rows) == 0;
 	if (!animated) {
 		uint32_t ground = charging && light_ground ? GROUND_LIGHT : BACKGROUND;
 
-		for (uint64_t i = 0; i < size / 4; i++) pixels[i] = ground;
+		for (size_t i = 0; i < (size_t)W * H; i++) pixels[i] = ground;
 		frame_count = 1;
 		loop_from = 1;
 	}
-	memcpy(buf[0].map, pixels, size);
+	buffer_rows(&buf[0], pitch, pixels, W, 0, H);
 
 	/* The player's brightness before the first light */
 	bright_apply();
@@ -786,7 +803,7 @@ int main(int argc, char **argv)
 			if (closedpic_load(missing_base, pixels, frame_w, frame_h) == 0) {
 				int flipped = 0;
 
-				memcpy(next->map, pixels, size);
+				buffer_rows(next, pitch, pixels, W, 0, H);
 				if (drmModePageFlip(fd, crtc, next->fb, DRM_MODE_PAGE_FLIP_EVENT, &flipped) == 0)
 					while (!flipped)
 						if (drmHandleEvent(fd, &ev) && errno != EINTR) break;
@@ -815,7 +832,7 @@ int main(int argc, char **argv)
 		/* A start slower than usual says so, and beats (slow_tick) */
 		if (animated) slow_tick(pixels, since_boot(), light_ground, copy.shown);
 		if (seq == 1) {
-			memcpy(next->map, pixels, size);
+			buffer_rows(next, pitch, pixels, W, 0, H);
 		} else {
 			unsigned lo = frame_h, hi = 0;
 			if (prev_rows) { lo = prev_first; hi = prev_first + prev_rows; }
@@ -830,9 +847,7 @@ int main(int argc, char **argv)
 			}
 			/* ...and the slow lines' rows, this frame's and the last's */
 			sl_copy(&lo, &hi);
-			if (hi > lo)
-				memcpy(next->map + lo * frame_w, pixels + lo * frame_w,
-				       (size_t)(hi - lo) * frame_w * 4);
+			buffer_rows(next, pitch, pixels, W, lo, hi);
 		}
 		while (!stop) {
 			double wait = due - since_boot();

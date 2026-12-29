@@ -1,8 +1,9 @@
 # ZyperOS's inittab (board/zyperos/rootfs-overlay/etc/inittab, whose comments
 # say why each line is there) for the Retroid Pocket 5, with the programs its
-# image has: no boot animation, and no hwdog,
-# whose part of the board is not written yet (board/rp5/README.md). Keep the
-# rest in step with it.
+# image has: no hwdog, whose part of the board is not written yet
+# (board/rp5/README.md). Keep the rest in step with it.
+# The picture first, as there: it needs only /dev
+::sysinit:/etc/init.d/splash start
 ::sysinit:/bin/mount -t proc proc /proc
 ::sysinit:/bin/mkdir -p /dev/pts /dev/shm
 ::sysinit:/bin/mount -a

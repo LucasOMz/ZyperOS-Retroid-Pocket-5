@@ -65,6 +65,7 @@ Beside them, each handheld's glyphs.bin: the tester's view's ASCII letters
 (design/tools/genclosed.py's format), TESTER units tall, drawn at the handheld's own
 pixel size, so the view looks the same on every panel.
 """
+import math
 import os
 import re
 import struct
@@ -97,7 +98,8 @@ OUT = os.path.join(ROOT, "plastron", "buildroot", "package", "splash", "slow")
 LABEL, META = 55, 37             # DESIGN.md 4's label and meta, in units
 LINE_MAX = 1024 - 2 * 64         # 64 in from each edge, as the first start's line
 # The handhelds' scales: panel pixels a unit
-SCALES = {"px2": 0.625, "brick": 1.0, "smartpro": 720 / 768, "720x720": 720 / 1024, "1024x768": 1.0}
+SCALES = {"px2": 0.625, "brick": 1.0, "smartpro": 720 / 768, "720x720": 720 / 1024, "1024x768": 1.0,
+          "rp5": 1080 / 768}
 # The steps, in the order a start goes through them, with their codes
 STAGES = (("C1", "boot.stage_mount"), ("C2", "boot.stage_format"), ("C3", "boot.stage_check"),
           ("U1", "boot.stage_switch"), ("L1", "boot.stage_launch"))
@@ -194,6 +196,15 @@ def strip(text, face, size, scale, ascent, height, cell=False):
     """One segment's coverage: drawn at units, brought down to pixels; a
     digit in the middle of its cell"""
     w = cell_of(face) if cell else max(1, int(round(face.getlength(text))))
+    if scale > 1.0:
+        # Larger than the units: drawn at a whole multiple of them, so it is
+        # brought down too, never up
+        k = math.ceil(scale)
+        big = ImageFont.truetype(face.path, face.size * k)
+        im = Image.new("L", (w * k, height * k), 0)
+        x = (w * k - big.getlength(text)) / 2 if cell else 0
+        ImageDraw.Draw(im).text((x, ascent * k), text, font=big, fill=255, anchor="ls")
+        return im.resize((max(1, int(round(w * scale))), max(1, int(round(height * scale)))), Image.LANCZOS)
     im = Image.new("L", (w, height), 0)
     x = (w - face.getlength(text)) / 2 if cell else 0
     ImageDraw.Draw(im).text((x, ascent), text, font=face, fill=255, anchor="ls")
@@ -321,7 +332,7 @@ def check():
     if max(w.values()) > LINE_MAX:
         print("check-genbootslow: %s's widest line is %d units, past %d" % (max(w, key=w.get), max(w.values()), LINE_MAX))
         return 1
-    print("check-genbootslow: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus and the R46H, and the"
+    print("check-genbootslow: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus, the R46H and the Retroid Pocket 5, and the"
           " tester's letters, there and as wide as this draws them; the widest %d of %d units (%s)"
           % (len(w), max(w.values()), LINE_MAX, max(w, key=w.get)))
     return 0
@@ -344,7 +355,7 @@ def main():
             print("check-genbootslow-drift: not what design/tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
             return 1
         w = widest()
-        print("check-genbootslow-drift: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus and the R46H, and the"
+        print("check-genbootslow-drift: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus, the R46H and the Retroid Pocket 5, and the"
               " tester's letters, as drawn; the widest %d of %d units (%s)" % (len(w), max(w.values()), LINE_MAX, max(w, key=w.get)))
         return 0
     why = other_pillow("nothing written")

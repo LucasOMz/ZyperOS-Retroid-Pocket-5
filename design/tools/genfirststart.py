@@ -12,7 +12,9 @@
                                                 make-splash-frames.py --first-start-r36splus
                                                 takes from build/first-start-r36splus; the
                                                 R46H's 1024x768, --first-start-r46h's
-                                                build/first-start-r46h)
+                                                build/first-start-r46h; the
+                                                Retroid Pocket 5's 1440x1080,
+                                                --first-start-rp5's build/first-start-rp5)
 
 A card with no ZyperOS on it gets the copy the system image carries on its
 first start, and a newer system image puts its own in the same way on its
@@ -33,7 +35,8 @@ Everything is in PANEL pixels, the GKD Pixel 2's 640x480 landscape, as
 design/tools/genloading.py's frames are: the splash draws straight to the panel.
 Drawn at the launcher's 1024x768 and brought down with LANCZOS, as the boot
 frames are brought down from it, so the line is the size and weight the
-launcher's meta is on the panel.
+launcher's meta is on the panel. For a panel larger than that, at the whole
+multiple of it that is not smaller, so it is always brought down and never up.
 
     setup.png    "Setting up ZyperOS on this card" and the empty bar
     update.png   "Updating ZyperOS on this card" and the empty bar
@@ -120,14 +123,17 @@ def draw(line, full, theme="dark", code="en"):
     """The bar fills in accent-ink on track, as DESIGN.md's progress strip:
     lime on Salt & Pepper, the dark green on Beard, where lime is too pale"""
     c = COLORS[theme]
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    k = max(1, -(-PANEL_W // W))    # 1 up to the launcher's own size
+    im = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     if line:
         font = ImageFont.truetype(font_for(code), META)
         if font.getlength(line) > LINE_MAX:
             sys.exit("genfirststart: %s's line is %d wide, past %d: %s" % (code, font.getlength(line), LINE_MAX, line))
-        d.text((W / 2, LINE_Y), line, font=font, fill=c["text-soft"] + (255,), anchor="ms")
-    d.rounded_rectangle(bar_box(), radius=BAR_H // 2,
+        if k > 1:
+            font = ImageFont.truetype(font_for(code), META * k)
+        d.text((W * k / 2, LINE_Y * k), line, font=font, fill=c["text-soft"] + (255,), anchor="ms")
+    d.rounded_rectangle(tuple(v * k for v in bar_box()), radius=BAR_H * k // 2,
                         fill=(c["accent-ink"] if full else c["track"]) + (255,))
     return im.resize((PANEL_W, PANEL_H), Image.LANCZOS)
 
