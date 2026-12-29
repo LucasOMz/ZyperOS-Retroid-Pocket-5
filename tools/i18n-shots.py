@@ -1064,7 +1064,7 @@ for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to
 for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
-           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+           "old-port", "bad-library", "bad-runtime", "program", "crash", "error"):
     EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Install App with its rows at their most, which stand in a window (DESIGN.md
 # 11.105): as it opens, the cursor on Cancel and the right answer reading
