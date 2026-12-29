@@ -26,10 +26,11 @@ def manifest(arch):
     }}).encode()
 
 
-def install(root, on=True, error=None, gl32=False):
+def install(root, on=True, error=None, gl32=False, opt=True):
     cmd = ["make", "-s", "-f", "-", "BASE_DIR=" + str(root / "o"),
            "TARGET_DIR=" + str(root / "target"), "BR2_EXTERNAL_PX2_PATH=" + str(BR),
            "INSTALL=install", "BR2_PACKAGE_LIB32_GL32=" + ("y" if gl32 else ""),
+           "BR2_PACKAGE_LIB32_PANVK=" + ("y" if opt else ""),
            "BR2_PACKAGE_MESA3D_PX2_PANVK=" + ("y" if on else "")]
     recipe = "include package/lib32/lib32.mk\nall:\n\t$(LIB32_INSTALL_TARGET_CMDS)\n"
     result = subprocess.run(cmd, cwd=BR, input=recipe, text=True, capture_output=True)
@@ -62,13 +63,32 @@ def check_cache_sync(root, files):
 def check_flavors(root):
     # Run the selection that precedes the recursive build, without starting Buildroot.
     select = '. "$1"; flavor_lib32 "$2"'
-    for mesa, bridge, want in [(False, False, "lib32"), (True, False, "lib32vk"),
-                               (False, True, "lib32gl"), (True, True, "lib32gl")]:
-        config = ("BR2_PACKAGE_MESA3D_PX2_PANVK=y\n" if mesa else "") + ("BR2_PACKAGE_LIB32_GL32=y\n" if bridge else "")
+    def selected(config):
         (root / ".config").write_text(config)
-        result = subprocess.check_output(["sh", "-eu", "-c", select, "check", BR.parent / "scripts/flavor.sh",
-                                          root / ".config"], text=True)
-        assert result.strip() == want, (config, result)
+        return subprocess.check_output(["sh", "-eu", "-c", select, "check", BR.parent / "scripts/flavor.sh",
+                                        root / ".config"], text=True).strip()
+
+    request = "BR2_PACKAGE_LIB32_PANVK=y\n"
+    for mesa in (False, True):
+        for bridge in (False, True):
+            config = ("BR2_PACKAGE_MESA3D_PX2_PANVK=y\n" if mesa else "") + (
+                "BR2_PACKAGE_LIB32_GL32=y\n" if bridge else "")
+            assert selected(config) == ("lib32gl" if bridge else "lib32"), config
+            want = "lib32gl" if bridge else "lib32vk" if mesa else "lib32"
+            assert selected(config + request) == want, (config, want)
+    # A release must keep its original selection, including on 64-bit PanVK systems.
+    for entry in (BR / "board").glob("*/*.flavor"):
+        values = dict(line.split("=", 1) for line in entry.read_text().splitlines()
+                      if line and not line.startswith("#"))
+        if values.get("RELEASE") != "1":
+            continue
+        paths = [BR / "configs" / values["DEFCONFIG"]]
+        paths.extend(BR / "board" / f for f in values.get("FRAGMENTS", "").split())
+        config = "\n".join(path.read_text() for path in paths)
+        assert request.strip() not in config.splitlines(), entry
+        bridge = "BR2_PACKAGE_LIB32_GL32=y" in config.splitlines()
+        assert selected(config) == ("lib32gl" if bridge else "lib32"), entry
+    assert (BR / "board/lib32/enable-panvk.config").read_text().splitlines().count(request.strip()) == 1
     flavor = (BR / "board/lib32/lib32vk.flavor").read_text()
     files = dict(line.split("=", 1) for line in flavor.splitlines() if line and not line.startswith("#"))
     assert files["DEFCONFIG"] == "lib32_defconfig"
@@ -87,6 +107,7 @@ with tempfile.TemporaryDirectory() as tmp:
     put(interpreter, b"interpreter")
     interpreter.chmod(0o755)
     put(target / ICDS / NAME, manifest("64"))
+    install(root, opt=False)  # PanVK in the parent alone must not install armhf Vulkan.
     install(root, on=False)
     install(root, on=False, gl32=True)
     install(root, on=True, gl32=True)
@@ -126,9 +147,10 @@ with tempfile.TemporaryDirectory() as tmp:
     install(root, error="library_arch")
     (src / ICDS / NAME).unlink()
     install(root, error="panfrost_icd")
+    install(root, opt=False, error="libvulkan")
     install(root, on=False, error="libvulkan")
     for so in (LIB, LOADER):
         (src / "usr/lib" / so).unlink()
-    install(root, on=False)
+    install(root, opt=False)
     assert not arm_icd.exists() and (target / ICDS / NAME).read_bytes() == manifest("64")
     print("lib32: separate PanVK manifests, only with armhf libraries of the correct ABI")

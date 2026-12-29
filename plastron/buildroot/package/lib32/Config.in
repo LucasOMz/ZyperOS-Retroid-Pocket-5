@@ -7,9 +7,7 @@ config BR2_PACKAGE_LIB32
 	  PortMaster's 32-bit ports: the x86 games it runs through box86,
 	  an armhf program, and the ports that come built for armhf
 	  only. scripts/build.sh builds them first with lib32_defconfig
-	  in this output's -lib32 sibling. An image with PanVK also takes
-	  the 32-bit Vulkan loader and driver (FLAVOR=lib32vk). Its
-	  manifest names the driver in /usr/lib32. The RK3326 handhelds'
+	  in this output's -lib32 sibling. The RK3326 handhelds'
 	  CPUs run 32-bit programs (the kernel's CONFIG_COMPAT,
 	  board/px2/linux.config).
 
@@ -24,3 +22,12 @@ config BR2_PACKAGE_LIB32_GL32
 	  gl32 as their libEGL.so.1 and libGLESv2.so.2, and the image
 	  carries the 64-bit server they start,
 	  /usr/libexec/gl32-server (package/gl32).
+
+config BR2_PACKAGE_LIB32_PANVK
+	bool "lib32: test the armhf Vulkan loader and PanVK driver"
+	depends on BR2_PACKAGE_LIB32 && BR2_PACKAGE_MESA3D_PX2_PANVK
+	depends on !BR2_PACKAGE_LIB32_GL32
+	help
+	  Test builds only. Use lib32vk for the 32-bit libraries and
+	  install the separate armhf manifest in the parent image.
+	  The 64-bit driver alone does not select this option.

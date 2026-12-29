@@ -23,7 +23,7 @@ LIB32_BIN_ARCH_EXCLUDE = /usr/lib32
 
 # The Vulkan loader picks an ICD by its library_arch. Both builds use
 # /usr/lib in their own roots, and only this one moves to /usr/lib32.
-ifeq ($(BR2_PACKAGE_MESA3D_PX2_PANVK):$(BR2_PACKAGE_LIB32_GL32),y:)
+ifeq ($(BR2_PACKAGE_LIB32_PANVK):$(BR2_PACKAGE_MESA3D_PX2_PANVK):$(BR2_PACKAGE_LIB32_GL32),y:y:)
 LIB32_PANVK = on
 else
 LIB32_PANVK = off

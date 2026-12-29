@@ -27,6 +27,21 @@ OUTPUT=$(flavor_get "$flavor" OUTPUT)
 # A release builds in an empty output folder of its own (scripts/release.sh)
 OUTPUT=${PLASTRON_OUTPUT:-$OUTPUT}
 
+# In the builder, for example: FLAVOR=r36s PLASTRON_LIB32_PANVK=1 sh /src/scripts/build.sh lib32
+# Keep both outputs apart from ordinary builds. Only the parent takes the request.
+case ${PLASTRON_LIB32_PANVK:-0} in
+0) ;;
+1)
+	if [ -n "${PLASTRON_RELEASE:-}" ]; then
+		echo "plastron: armhf PanVK tests cannot run in a release" >&2
+		exit 1
+	fi
+	OUTPUT=$OUTPUT-armhf-panvk
+	FRAGMENTS="$FRAGMENTS lib32/enable-panvk.config"
+	;;
+*) echo "plastron: PLASTRON_LIB32_PANVK must be 0 or 1" >&2; exit 1 ;;
+esac
+
 # One build of an output at a time (scripts/lock.sh); builds of different
 # outputs go on side by side
 . /src/scripts/lock.sh
@@ -86,6 +101,13 @@ if [ -n "$FRAGMENTS" ]; then
 	# shellcheck disable=SC2086 # one path a word, none with a space
 	"$BUILDROOT/support/kconfig/merge_config.sh" -m -O "$OUTPUT" "$OUTPUT/.config" $files >/dev/null
 	make -C "$OUTPUT" olddefconfig >/dev/null
+fi
+if [ "${PLASTRON_LIB32_PANVK:-0}" = 1 ]; then
+	if ! grep -qx 'BR2_PACKAGE_LIB32_PANVK=y' "$OUTPUT/.config"; then
+		echo "plastron: this configuration does not support armhf PanVK" >&2
+		exit 1
+	fi
+	unset PLASTRON_LIB32_PANVK
 fi
 # A development build compiles through ccache, its cache shared by every
 # output in /work/ccache (board/zyperos/dev.config): a package built again
