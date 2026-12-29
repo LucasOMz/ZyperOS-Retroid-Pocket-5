@@ -495,9 +495,8 @@ bool battery_now(int *pct, bool *charging)
 	/* The cable ends a discharge: its average, if trusted, is the use the
 	 * next one starts from. Before the reading below clears it */
 	if (g_battery.charging && !was) battery_use_keep();
-	/* A full charge asked for ends with the cable out, or full */
+	/* Y belongs to this cable. At 100% the charger ends the charge itself. */
 	if (was && !g_battery.charging) charge_full_end();
-	if (g_battery.valid && g_battery.pct >= 100) charge_full_end();
 	was = g_battery.charging;
 	/* Every reading goes to the time-left estimate, whatever draws or does
 	 * not: the falls it learns from happen with the screen as it is. It

@@ -919,7 +919,7 @@ void auto_off_save(int seconds);
 void game_idle_say(const app *a);
 void saver_save(int seconds);
 void saver_load(void);                 /* both, from the settings */
-void charge_limit_apply(void);
+void charge_limit_reset(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);
 void up_channel_save(bool test);

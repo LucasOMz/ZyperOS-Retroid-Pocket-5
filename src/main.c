@@ -3701,10 +3701,10 @@ void saver_save(int seconds)
  * off at the limit and on again 2 points under, so 80% holds between 78 and
  * 80%. The kernel forgets it at a power-off, so it is set at every start. */
 const int CHARGE_LIMITS[] = { 0, 80, 85, 90 };
-/* "Hold A for a full charge" on the charging screen: this charge goes to
- * 100%, and the limit is back when the cable comes out (charge_full_end).
- * In /tmp, so a power-off ends it too. */
-#define CHG_FULL_ONCE "/tmp/zyperos_charge_full"
+/* Y on the charging screen: 100% for this cable. The flag in /tmp
+ * survives a launcher restart, but not a new boot. */
+#define CHG_FULL_ONCE plat_flag("/tmp/zyperos_charge_full")
+#define CHG_LOCK      plat_flag("/tmp/zyperos_charge_lock")
 int g_charge_limit;
 
 static int charge_limit_load(void)
@@ -3734,6 +3734,20 @@ int charge_limit_now(void)
 	return g_charge_limit;
 }
 
+/* The gauge lives across launcher exits. Serialize the choice and
+ * threshold with its disconnect handler (gauge/src/charge_once.h). */
+static int charge_lock(void)
+{
+	int fd = open(CHG_LOCK, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+
+	if (fd >= 0 && flock(fd, LOCK_EX) == 0) return fd;
+	fprintf(stderr, "charging: cannot lock the charge limit: %s\n", strerror(errno));
+	if (fd >= 0) close(fd);
+	return -1;
+}
+
+/* With the charge lock held. Only a process that loaded or edited the
+ * preference can interpret zero as Off. The separate menus never call this. */
 void charge_limit_apply(void)
 {
 	int l = charge_limit_now();
@@ -3741,27 +3755,100 @@ void charge_limit_apply(void)
 	if (charge_limit_offered()) plat_charge_limit_set(l ? l : 100);
 }
 
-/* A full charge, this time: the limit off until the cable comes out */
+/* Startup and deliberate edits use the database preference. Keep the
+ * marker change and the corresponding driver write in one transaction. */
+static void charge_limit_sync(bool reset)
+{
+	int guard;
+
+	if (!charge_limit_offered()) return;
+	guard = charge_lock();
+	if (guard < 0) return;
+	if (reset && unlink(CHG_FULL_ONCE) != 0 && errno != ENOENT)
+		fprintf(stderr, "charging: cannot clear the full charge: %s\n", strerror(errno));
+	charge_limit_apply();
+	close(guard);
+}
+
+void charge_limit_reset(void) { charge_limit_sync(true); }
+
+/* Record the limit to restore without opening the settings database from
+ * gauge. A disconnect already queued before Y belongs to an older cable. */
 void charge_full_once(void)
 {
-	FILE *f = fopen(CHG_FULL_ONCE, "w");
+	int guard = charge_lock();
+	unsigned long long seq = 0;
+	ch_reading r;
+	FILE *f;
 
-	if (f) fclose(f);
+	if (guard < 0) return;
+	f = fopen(plat_flag("/sys/kernel/uevent_seqnum"), "r");
+	if (f) {
+		int ok = fscanf(f, "%llu", &seq);
+		fclose(f);
+		if (ok != 1) goto fail;
+	}
+#ifndef ZYPEROS_DESK
+	else goto fail;
+#endif
+	if (!plat_charge_read(&r) || !r.online) {
+		close(guard);
+		return;
+	}
+	const char *path = CHG_FULL_ONCE;
+	f = atomic_open(path, 0600);
+	if (!f) goto fail;
+	if (fprintf(f, "%d %llu\n", g_charge_limit, seq) < 0) {
+		atomic_abort(f, path);
+		goto fail;
+	}
+	if (!atomic_commit(f, path)) goto fail;
 	charge_limit_apply();
+	close(guard);
 	fprintf(stderr, "charging: a full charge, this time\n");
+	return;
+fail:
+	fprintf(stderr, "charging: cannot record this cable's full charge\n");
+	close(guard);
 }
 
 bool g_full_shot;          /* --charging N tofull: asked for, in a shot */
 bool charge_full_active(void) { return g_full_shot || access(CHG_FULL_ONCE, F_OK) == 0; }
 int  charge_limit_saved(void) { return g_charge_limit; }
 
-/* The cable out: a full charge asked for is over, and the limit back */
+/* The first observer of an unplug owns the restore. The app and port
+ * menus also poll the battery, but their g_charge_limit is uninitialized.
+ * Read the recorded limit under the same lock as gauge, and only the
+ * process that took the flag writes it. Never turn a missing value into
+ * 100% or a second observation into a second write. */
 void charge_full_end(void)
 {
-	if (access(CHG_FULL_ONCE, F_OK) != 0) return;
-	remove(CHG_FULL_ONCE);
-	charge_limit_apply();
-	fprintf(stderr, "charging: the full charge is over, the limit back\n");
+	unsigned long long seq;
+	int guard, limit;
+
+	if (access(CHG_FULL_ONCE, F_OK) != 0 || !charge_limit_offered()) return;
+	guard = charge_lock();
+	if (guard < 0) return;
+	const char *path = CHG_FULL_ONCE;
+	int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+
+	if (fd >= 0) {
+		FILE *f = fdopen(fd, "r");
+		bool valid = f && fscanf(f, "%d %llu", &limit, &seq) == 2 &&
+		             (limit == 80 || limit == 85 || limit == 90);
+
+		if (f) fclose(f);
+		else close(fd);
+		if (!valid || unlink(path) != 0) {
+			fprintf(stderr, "charging: cannot take the recorded charge limit\n");
+		} else {
+			plat_charge_limit_set(limit);
+			fprintf(stderr, "charging: the full charge is over, the limit back\n");
+		}
+	} else if (errno != ENOENT) {
+		fprintf(stderr, "charging: cannot read the recorded charge limit: %s\n", strerror(errno));
+	}
+	close(guard);
 }
 
 /* ---------- what the account already has, read while the game runs ------- */
@@ -9035,8 +9122,7 @@ static void after_picture(app *a, bool bar)
 	usblink_release_dev(dev_usb_on());
 	usblink_port_start(devmode_usb(db_dev()));
 	power_button_load();
-	if (!on_charger()) remove(CHG_FULL_ONCE);
-	charge_limit_apply();
+	charge_limit_sync(!on_charger());
 	plat_resident_ready();
 	screenshare_sound_start();
 	plat_settings_init();
@@ -11050,7 +11136,7 @@ int main(int argc, char *argv[])
 		putdown_load(a.auto_off);
 		g_charge_limit = charge_limit_load();
 		/* A full charge asked for ends with the cable out, here too */
-		if (!early) { if (!on_charger()) remove(CHG_FULL_ONCE); charge_limit_apply(); }
+		if (!early) charge_limit_sync(!on_charger());
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 

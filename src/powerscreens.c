@@ -456,18 +456,15 @@ void chg_draw(app *a, unsigned now, float dim, float k)
 			        0, ui_fade(ui_col(t->text_dim, 255), k));
 	}
 	if (unplugged || dim > 0.0f) return;
-	/* "Hold (POWER) to start", the button drawn as the lock screen draws
-	 * its pair (DESIGN.md 11.9, 11.14); held at the charge limit, "Hold (A)
-	 * for a full charge" before it (11.26), and the bar under them fills
-	 * for whichever is held */
+	/* "Hold (POWER) to start", with Y's hint until the battery is full. */
 	{
 		char start_pre[64], full_pre[96];
 		const char *start_post, *full_post, *dot = "·";
 		/* Y to 100% this time, offered with a limit saved and short of
 		 * full; once asked for, what it does, in its place, with no button */
-		const bool active = charge_full_active() && g_chg.valid && g_chg.r.online;
-		const bool kept = active || (g_chg.valid && g_chg.s.step != CS_UNPLUGGED &&
-		                             ch_full_offered(&g_chg.r, charge_limit_saved(), false));
+		const bool kept = g_chg.valid && g_chg.s.step != CS_UNPLUGGED &&
+		                  ch_full_offered(&g_chg.r, charge_limit_saved(), false);
+		const bool active = kept && charge_full_active();
 		const char *fbtn = active ? NULL : "Y";
 		SDL_Color dimc = ui_fade(ui_col(t->text_dim, 255), k);
 		int gw = ui_button_width("POWER", CHG_GLYPH), ga = active ? 0 : ui_button_width("Y", CHG_GLYPH);
@@ -688,7 +685,7 @@ static int charging_run(app *a)
 			if (step == CS_START) plat_power_consume();
 			return step;
 		}
-		/* Y: to 100% this time; over with the cable out or full */
+		/* Y: to 100% on this cable */
 		if (g_chg.valid) {
 			switch (ch_full_step(&g_chg.r, charge_limit_saved(), charge_full_active(),
 			                     a->in.pressed[IN_Y], was_lit)) {
