@@ -2098,16 +2098,6 @@ void mp4_menu_facts(int *place, bool *music, bool *videos)
 	}
 }
 
-int mp4_menu_rows(sm_mp4_row *out)
-{
-	int place;
-	bool music, videos;
-
-	mp4_menu_facts(&place, &music, &videos);
-	return sys_menu_mp4_rows((sm_mp4_place)place, music, videos,
-	                          !plat_has_wifi() && !net_internet(NULL), out);
-}
-
 /* How many kinds the card has: the Library is MP4's front when it is two
  * or more, or one of them is music. */
 int mp4_kinds(void)
@@ -7330,34 +7320,13 @@ int menu_measure(const menu_row *rows, int n, const char *heading)
  * system or another font widens the frame instead of overflowing it.
  * Cached because it is a few hundred text measurements and none of its inputs
  * change while a menu is open. */
-/* Where a console shelf's menu has the row `which`, or -1: the enum's numbers
- * are the full list's, and a shelf's list is what sys_menu_system_rows makes
- * of it (no Box Art without a radio, Game Language only on the DS). */
-static int sm_pos(const app *a, int sys, sm_row which)
-{
-	sys_ui dev = { .no_wifi = !plat_has_wifi(), .online = net_internet(NULL),
-	               .dslang = dslang_row_shown(a, sys) ? "" : NULL,
-	               .sgb = sgb_row_shown(a, sys) ? "" : NULL,
-	               .border = border_row_value(a, sys),
-	               .border_color = border_color_value(a, sys),
-	               .pace = pacing_row_shown(a, sys) ? "" : NULL,
-	               .no_strength = !shader_has_strength(a->view[sys].shader) };
-	sm_row ids[SM_ROWS];
-	int n = sys_menu_system_rows(&dev, ids), k;
-
-	for (k = 0; k < n; k++)
-		if (ids[k] == which) return k;
-	return -1;
-}
-
-/* The widest row of every menu reached from the shelf, in the language
- * that is on and its faces (menu_shelf_width) */
 static int menu_rows_widest(app *a)
 {
 	menu_row rows[MENU_MAX_ROWS];
 	menu_bufs bufs;
 	const char *heading;
 	int w, n, i, k;
+	const int limit = menu_most_w();
 
 	/* MENU's every tab, so the panel is one width on all of them, and on
 	 * the tab with Shader every value of it, so stepping it does not resize
@@ -7366,52 +7335,49 @@ static int menu_rows_widest(app *a)
 		int t, at = g_tabs.at, mw;
 
 		w = 0;
-		for (t = 0; t < g_tabs.count; t++) {
+		for (t = 0; t < g_tabs.count && w < limit; t++) {
 			g_tabs.at = t;
 			n = menu_build(a, SCREEN_SYSTEMS, a->sys_cursor, rows, &bufs, &heading);
 			mw = menu_measure(rows, n, heading);
 			if (mw > w) w = mw;
-			for (k = 0; k < n; k++)
-				if (rows[k].label == T(S_GAMEMENU_SHADER)) break;
-			if (k < n) {
+			k = sys_menu_find(rows, n, S_GAMEMENU_SHADER);
+			if (k >= 0) {
 				const char *keep = rows[k].value;
 				int j;
 
 				for (j = 0; j < SHADER_COUNT; j++) {
 					if (!screen_shader_offered(j)) continue;
 					rows[k].value = shader_label(j);
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[k], 1, NULL);
 					if (mw > w) w = mw;
 				}
 				rows[k].value = keep;
 				/* And Strength under it, there or not, at its widest */
 				if (n < MENU_MAX_ROWS) {
 					rows[n] = (menu_row){ T(S_GAMEMENU_STRENGTH), "100%", true };
-					mw = menu_measure(rows, n + 1, heading);
+					mw = menu_measure(&rows[n], 1, NULL);
 					if (mw > w) w = mw;
 				}
 			}
 			/* And Appearance at each of its three, Auto the longest in
 			 * most languages ("Automatisch") */
-			for (k = 0; k < n; k++)
-				if (rows[k].label == T(S_SYSMENU_APPEARANCE)) break;
-			if (k < n) {
+			k = sys_menu_find(rows, n, S_SYSMENU_APPEARANCE);
+			if (k >= 0) {
 				const char *keep = rows[k].value;
 				int j;
 
 				for (j = 0; j < APPEARANCES; j++) {
 					rows[k].value = appearance_name((appearance)j);
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[k], 1, NULL);
 					if (mw > w) w = mw;
 				}
 				rows[k].value = keep;
 			}
 			/* And Night Mode's row, the tab's last, at its longest mode
 			 * (night_row_widest) */
-			for (k = 0; k < n; k++)
-				if (rows[k].label == T(S_SYSMENU_NIGHT_MODE)) break;
-			if (k < n && night_row_widest(rows + k)) {
-				mw = menu_measure(rows, k + 1, heading);
+			k = sys_menu_find(rows, n, S_SYSMENU_NIGHT_MODE);
+			if (k >= 0 && night_row_widest(rows + k)) {
+				mw = menu_measure(&rows[k], 1, NULL);
 				if (mw > w) w = mw;
 			}
 		}
@@ -7423,48 +7389,49 @@ static int menu_rows_widest(app *a)
 	 * Display Mode in that category the moment it stopped being a
 	 * placeholder - "Recently Added" is 187px wider than "Name".
 	 *
-	 * MP4's menu and Favorites' are their own rows, Sort By second and no
-	 * Display Mode, so the enum's row numbers are only the rest's. Written
-	 * through them on MP4's, this measured Rescan Folder carrying a sort
-	 * order, a row no menu has. */
-	for (i = 0; i < a->sys.count; i++) {
+	 * Sort By, View and Favorites First move or disappear across shelves.
+	 * Use the rows just built, without asking the device again for every
+	 * possible position. Stop once no wider panel fits on the screen. */
+	for (i = 0; i < a->sys.count && w < limit; i++) {
 		bool mp4 = is_mp4(&a->sys.systems[i]);
-		/* Apps' menu is Favorites' rows too (sys_menu's fav) */
-		bool own  = mp4 || a->view[i].owner || is_apps(&a->sys.systems[i]);
-		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), lookrow = -1;
-		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
-		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
-		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
-		int  lrow = own ? -1 : sm_pos(a, i, SM_DSLANG);
-		int  prow = own ? -1 : sm_pos(a, i, SM_PACE);
-		int  grow = own ? -1 : sm_pos(a, i, SM_SGB);
-		int  brow = own ? -1 : sm_pos(a, i, SM_BORDER);
-		int  bcrow = own ? -1 : sm_pos(a, i, SM_BORDER_COLOR);
-		int  vrow = mp4 ? -1 : a->view[i].owner ? 3 : sm_pos(a, i, SM_VIEW);
-		int  ffrow = own ? -1 : sm_pos(a, i, SM_FAVFIRST);
 
 		/* Album's group has no menu: A on its card opens its page */
 		if (i == shelf_shots_at(a)) continue;
 		n = menu_build(a, SCREEN_GAMES, i, rows, &bufs, &heading);
+		/* Measure the heading and all fixed values once. The width is
+		 * the maximum of independent rows, so only the changed row
+		 * needs another measurement for each alternate value. */
+		int base = menu_measure(rows, n, heading);
+		if (base > w) w = base;
+		if (w >= limit) break;
+
+		int srow = sys_menu_find(rows, n, S_SYSMENU_SORT_BY);
+		int vrow = sys_menu_find(rows, n, S_SYSMENU_VIEW);
+		int ffrow = sys_menu_find(rows, n, S_SYSMENU_FAVORITES_FIRST);
+		int picrow = sys_menu_find(rows, n, S_SYSMENU_CARD_PICTURE);
+		int drow = sys_menu_find(rows, n, S_GAMEMENU_DISPLAY);
+		int hrow = sys_menu_find(rows, n, S_GAMEMENU_SHADER);
+		int crow = sys_menu_find(rows, n, S_SYSMENU_CORE);
+		int lrow = sys_menu_find(rows, n, S_SYSMENU_DSLANG);
+		int prow = sys_menu_find(rows, n, S_SYSMENU_PACE);
+		int grow = sys_menu_find(rows, n, S_SYSMENU_SGB);
+		int brow = sys_menu_find(rows, n, S_GAMEMENU_BORDER);
+		int bcrow = sys_menu_find(rows, n, S_GAMEMENU_BORDER_COLOR);
+
 		/* Recents' Card Picture at the longer of its two (DESIGN.md 11.48) */
-		if (i == shelf_recents_at(a) && n > SM_FAV_ROWS) {
-			const char *keep = rows[SM_FAV_ROWS].value;
+		if (picrow >= 0) {
+			const char *keep = rows[picrow].value;
 			int mw;
 
-			rows[SM_FAV_ROWS].value = T(S_SYSMENU_CARD_PICTURE_SCREEN);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[SM_FAV_ROWS].value = T(S_SYSMENU_CARD_PICTURE_COVER);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[SM_FAV_ROWS].value = keep;
+			rows[picrow].value = T(S_SYSMENU_CARD_PICTURE_SCREEN);
+			if ((mw = menu_measure(&rows[picrow], 1, NULL)) > w) w = mw;
+			rows[picrow].value = T(S_SYSMENU_CARD_PICTURE_COVER);
+			if ((mw = menu_measure(&rows[picrow], 1, NULL)) > w) w = mw;
+			rows[picrow].value = keep;
 		}
 		if (mp4) {
-			sm_mp4_row ids[SM_MP4_ROWS];
-			int nn = mp4_menu_rows(ids);
+			int lookrow = sys_menu_find(rows, n, S_SYSMENU_MP4_LOOK);
 
-			for (k = 0; k < nn; k++) {
-				if (ids[k] == SMM_SORT) srow = k;
-				if (ids[k] == SMM_LOOK) lookrow = k;
-			}
 			/* Player Look at each look, so turning it over does not change
 			 * the menu's width under the cursor; with the key after it where
 			 * the row says one (over a song's Now Playing) */
@@ -7479,7 +7446,7 @@ static int menu_rows_widest(app *a)
 
 					snprintf(with, sizeof with, "%s%s", bufs.choice[lookrow].labels[k], key ? key : "");
 					rows[lookrow].value = with;
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[lookrow], 1, NULL);
 					if (mw > w) w = mw;
 				}
 				rows[lookrow].value = keep;
@@ -7492,7 +7459,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < 2; k++) {
 				int mw;
 				rows[ffrow].value = T(k ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[ffrow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[ffrow].value = keep;
@@ -7500,7 +7467,7 @@ static int menu_rows_widest(app *a)
 		for (k = 0; drow >= 0 && k < DMODE_COUNT; k++) {
 			int mw;
 			rows[drow].value = dmode_label(k);
-			mw = menu_measure(rows, n, heading);
+			mw = menu_measure(&rows[drow], 1, NULL);
 			if (mw > w) w = mw;
 		}
 		if (drow >= 0) rows[drow].value = dmode_label(0);
@@ -7509,7 +7476,7 @@ static int menu_rows_widest(app *a)
 			int mw;
 			if (!shader_offered(k, a->sys.systems[i].tag)) continue;
 			rows[hrow].value = shader_label(k);
-			mw = menu_measure(rows, n, heading);
+			mw = menu_measure(&rows[hrow], 1, NULL);
 			if (mw > w) w = mw;
 		}
 		if (hrow >= 0) rows[hrow].value = shader_label(0);
@@ -7517,7 +7484,7 @@ static int menu_rows_widest(app *a)
 		if (hrow >= 0 && n < MENU_MAX_ROWS) {
 			int mw;
 			rows[n] = (menu_row){ T(S_GAMEMENU_STRENGTH), "100%", true };
-			mw = menu_measure(rows, n + 1, heading);
+			mw = menu_measure(&rows[n], 1, NULL);
 			if (mw > w) w = mw;
 		}
 		/* And each core a shelf can choose, for the same reason. */
@@ -7528,7 +7495,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; cfg_core_at(&a->sys.systems[i], k, alt, sizeof alt); k++) {
 				int mw;
 				rows[crow].value = core_label(alt, lb, sizeof lb);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[crow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[crow].value = keep;
@@ -7541,7 +7508,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < DSL_CHOICES; k++) {
 				int mw;
 				rows[lrow].value = dslang_label((dsl_choice)k, lb, sizeof lb);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[lrow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[lrow].value = keep;
@@ -7553,7 +7520,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < BORDER_KINDS; k++) {
 				int mw;
 				rows[brow].value = T(border_label_id((border_kind)k));
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[brow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[brow].value = keep;
@@ -7566,7 +7533,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; m && k < m->ncolors; k++) {
 				int mw;
 				rows[bcrow].value = border_color_label(m->color_name[k]);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[bcrow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[bcrow].value = keep;
@@ -7578,7 +7545,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < SGBM_CHOICES; k++) {
 				int mw;
 				rows[grow].value = T(sgbm_label_id((sgbm_choice)k));
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[grow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[grow].value = keep;
@@ -7590,39 +7557,37 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < PACING_CHOICES; k++) {
 				int mw;
 				rows[prow].value = T(pacing_label_id((pacing_choice)k));
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[prow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[prow].value = keep;
 		}
-		/* View's three values, the longest kept */
-		if (vrow >= 0 && vrow < n) {
-			const char *keep = rows[vrow].value;
-			int mw;
+		/* MP4 offers three views; games also offer Video. */
+		if (vrow >= 0) {
+			const menu_choice *views = &bufs.choice[vrow];
 
-			rows[vrow].value = T(S_SYSMENU_VIEW_COVERS);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = T(S_SYSMENU_VIEW_GRID);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = T(S_SYSMENU_VIEW_LIST);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = T(S_SYSMENU_VIEW_VIDEO);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = keep;
+			for (k = 0; k < views->n; k++) {
+				menu_row view = rows[vrow];
+				int mw;
+
+				view.value = views->labels[k];
+				mw = menu_measure(&view, 1, NULL);
+				if (mw > w) w = mw;
+			}
 		}
-		for (k = 0; k < (mp4 ? ML_ORDERS : SORT_COUNT); k++) {
+		for (k = 0; srow >= 0 && srow < n && k < (mp4 ? ML_ORDERS : SORT_COUNT); k++) {
 			int mw;
 			/* Every order a shelf of either kind offers: Collections' two
 			 * too (src/sort.h), so its menu is no wider than this */
 			rows[srow].value = mp4 ? ml_order_label((ml_order)k, false) : sort_label(k);
-			mw = menu_measure(rows, n, heading);
+			mw = menu_measure(&rows[srow], 1, NULL);
 			if (mw > w) w = mw;
 			if (mp4) {
 				int kind;
 
 				for (kind = ML_BOOKS; kind < ML_KINDS; kind++) {
 					rows[srow].value = ml_order_label_kind((ml_order)k, (ml_kind)kind);
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[srow], 1, NULL);
 					if (mw > w) w = mw;
 				}
 			}
@@ -7661,7 +7626,7 @@ static int menu_shelf_width(app *a)
 
 	if (a->menu_w) return a->menu_w;
 	w = menu_rows_widest(a);
-	if (on != LANG_EN) {
+	if (on != LANG_EN && w < menu_most_w()) {
 		int en;
 
 		i18n_set(LANG_EN);
