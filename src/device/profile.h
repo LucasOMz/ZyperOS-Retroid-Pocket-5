@@ -351,7 +351,8 @@ typedef struct device_profile {
 	const char *const *rec_systems;
 	/* What was measured on it and found to lose nothing: REC_GAMES for the
 	 * list above, REC_SCREEN for the whole screen's recording. A release
-	 * offers that alone, a test version the rest too (src/recsys.h) */
+	 * offers that alone, a test version the rest too. src/recsys.h says
+	 * what each of the two has to pass, the same on every handheld */
 	unsigned rec_measured;
 #define REC_GAMES  1u
 #define REC_SCREEN 2u

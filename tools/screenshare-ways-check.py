@@ -122,6 +122,9 @@ SIGN = [
     ("src/recsign.c", "tick_share", "G.up = put(&l, sw, scale);", "and puts its pill up"),
     ("src/recsign.c", "recsign_tick", "if (tick_share(now)) return;", "with no recording"),
     ("src/sysrec_screen.c", "sysrec_poll", "\n\trecsign_tick(&g_now);", "whether a recording is offered or not"),
+    ("src/sysrec_screen.c", "sysrec_poll_port", "\n\trecsign_tick(&g_now);", "and in the menu over a port"),
+    ("src/main.c", "port_menu_poll", "\n\tsysrec_poll_port();", "that menu's poll looks after it"),
+    ("src/main.c", "port_menu_main", "\n\tplat_each_poll(port_menu_poll);", "and is asked at every pass of that menu"),
     ("src/shareview_screen.c", "code_show", "if (tv_now() != TV_OFF) p.look |= SHAREPANEL_HIDE;", "the code's page is hidden while a TV has the picture"),
     ("src/sharepanel.c", "code_draw", "if (look & SHAREPANEL_HIDE) private_mark();", "in every frame of it, those of a page that closes too"),
     ("src/putdown_home.c", "putdown_home", "in.hold = screenshare_watched() ||", "the home stays lit while somebody watches"),
@@ -171,6 +174,9 @@ SIGN = [
     ("src/device/brick.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
     ("tools/portkeys.c", "layer_put", "sc.layer[PK_LAYER_REC].px && P.share);", "the pill over a port on the A133's layer says that it is a share's"),
 ]
+# Where the launcher's pill is looked after at every pass, by file and function: nothing returns before the line, which SIGN has too.
+# A handheld that offers no recording (src/recsys.h, a release where none was measured) shares its screen all the same
+EVERY = [("src/sysrec_screen.c", "sysrec_poll", "\n\trecsign_tick(&g_now);"), ("src/sysrec_screen.c", "sysrec_poll_port", "\n\trecsign_tick(&g_now);")]
 # Where src/main.c asks whether Immich's backup waits: the function, the look it
 # comes after, and why there. A line of the function's own, in no `if`
 LOOK = "\tlate_work_look();"
@@ -260,6 +266,9 @@ def prove(real):
             ("src/device/pixel2.c", "bool plat_sign_room(", "bool plat_sign_other(", "a launcher's layer that never says there is room"),
             ("src/shareview_screen.c", "recording_first()", "false", "a share that does not ask after a recording"),
             ("src/shareview_screen.c", "\t\trecord_stop();", "\t\trecord_drop();", "a recording that makes way for a share and is thrown away"),
+            ("src/sysrec_screen.c", "\tif (sysrec_can() && (!g_due", "\tif (!sysrec_can()) return;\n\tif (sysrec_can() && (!g_due", "no sign over a port's menu where no recording is offered"),
+            ("src/main.c", "\tsysrec_poll_port();\n", "", "a port's menu whose poll leaves the sign out"),
+            ("src/main.c", "\tplat_each_poll(port_menu_poll);\n", "", "a port's menu with no poll of its own"),
             ("src/sysrec_screen.c", "if (sysrec_runs()) sysrec_stop();", "if (sysrec_runs()) { sysrec_stop(); unlink(g_now.path); }", "and one that is deleted as it stops")]:
         swap(f, a, b, text)
     for f, a, b, text in plants:
@@ -509,6 +518,11 @@ def signs():
         text = next(("\n".join(lines[a:b + 1]) for f, a, b in functions(lines) if f == fn), "")
         if line not in text:
             bad.append("%s, %s: no %s (%s)" % (path, fn, line.strip(), what))
+    for path, fn, line in EVERY:
+        lines = source(path).split("\n")
+        text = next(("\n".join(lines[a:b + 1]) for f, a, b in functions(lines) if f == fn), "")
+        if re.search(r"\breturn\b", text.split(line)[0]):
+            bad.append("%s, %s: it can return before %s" % (path, fn, line.strip()))
     return bad
 
 

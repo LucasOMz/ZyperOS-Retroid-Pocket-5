@@ -993,6 +993,13 @@ def port_rumble(h):
 
 # The systems whose games it records, a field that comes with the recorder
 REC = [f for f in profile_fields() if f in ("rec_systems", "rec_measured")]
+# What `rec_measured` can say, REC_GAMES and REC_SCREEN, each its bit
+REC_BITS = {m.group(1): int(m.group(2)) for m in
+            re.finditer(r"^#define (REC_\w+)\s+(\d+)u$", (ROOT / "src/device/profile.h").read_text(), re.M)}
+
+
+def rec_measured(h, what):
+    return "rec_measured" not in REC or bool(h.v("rec_measured") & REC_BITS[what])
 
 
 def everywhere(h):
@@ -1004,7 +1011,12 @@ def by_wifi(h):
 
 
 def whole_screen(h):
-    return yes() if h.helper("DEV_HELPER_ZYCAP") else unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
+    if not h.helper("DEV_HELPER_ZYCAP"):
+        return unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
+    if not rec_measured(h, "REC_SCREEN"):
+        return no("it is in its image, and on in test versions alone: its profile's `rec_measured` has no `REC_SCREEN`, so "
+                  "nobody measured what it costs a game on it")
+    return yes()
 
 
 def recording(h):
@@ -1014,9 +1026,9 @@ def recording(h):
         return no("no recorder in this tree: the profile has no `rec_systems`")
     if not h.v("rec_systems"):
         return no("its profile has no `rec_systems`")
-    if "rec_measured" in REC and not h.v("rec_measured"):
-        return no("its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so "
-                  "nobody measured a recording on it")
+    if not rec_measured(h, "REC_GAMES"):
+        return no("its list of systems is the test one, on in test versions alone: its profile's `rec_measured` has no "
+                  "`REC_GAMES`, so nobody measured a game's recording on it")
     return yes()
 
 
@@ -1877,9 +1889,11 @@ ROWS = [
         everywhere, [],
         add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
     row("Display", "Recording the whole screen",
-        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
+        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and "
+        "`rec_measured` says that a game was measured on that handheld to keep its speed under it",
         whole_screen, ["DEV_HELPER_ZYCAP"],
-        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
+        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer, and `REC_SCREEN` in "
+            "`rec_measured` once it passed what `src/recsys.h` asks", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
     row("Display", "Clock screensaver",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],

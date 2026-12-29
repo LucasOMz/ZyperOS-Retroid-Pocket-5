@@ -775,8 +775,8 @@ pop-up shows it small, and the home's **Album** has it (see
 [Album](#album)). **Next Shader** and **Next Display** turn on the
 system's next shader or display mode and say which.
 
-**To record a game**, hold the same two buttons, MENU+L1, until a red dot and a time come up at the top right. Press them
-once to stop, a short press: the pop-up says **Recording saved**. The recording is the game's own
+**To record a game**, on the GKD Pixel 2, hold the same two buttons, MENU+L1, until a red dot and a time come up at the top
+right. Press them once to stop, a short press: the pop-up says **Recording saved**. The recording is the game's own
 picture and sound, with no shader, border or pop-up in it, an MP4 in
 `Screenshots/<system>/` beside the game's screenshots, and Album plays it. It
 can be as long as you like. It stops by itself when the card has less than
@@ -788,10 +788,14 @@ the menu to end it there. While it records, and until the pop-up comes, the
 buttons take no screenshot; with no recording, a short press takes one. Only the systems that leave the handheld
 enough room are recorded this way, the 2D ones for now. In another, holding
 records the whole screen where the handheld can (next), and else takes a
-screenshot, and the pop-up says **ZyperOS does not record this system**.
+screenshot, and the pop-up says **ZyperOS does not record this system**. On a
+handheld that records neither, the hold takes a screenshot, as a press does.
+A release candidate records games on more handhelds, for players who want to try it.
 
-**To record the whole screen**, on the GKD Pixel 2, the R36S and the handhelds on
-its card, and the BatleXP G350, hold
+**To record the whole screen**, a handheld has to pass a test first: its games keep
+their speed while it records. [Every feature on every handheld](feature-matrix.md)
+says which ones passed, in the row Recording the whole screen. On the others only
+the release candidates have it, for players who want to try it. Hold
 the same buttons on the home, in a menu, over a port or in PICO-8. It goes on as
 you open a game or a port and come back, until you press them again. The red dot
 and the time stay in sight on every screen and are not in the video. A screen
@@ -991,7 +995,7 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
-- **Record Screen:** **A** closes Quick Settings and starts a video of the screen, as MENU+L1 held does, over a game or a port too. Its line says Off, or how long the video has run. **A** again stops it.
+- **Record Screen**, over a game that your handheld records, and everywhere where it [records the whole screen](#controls-and-menus): **A** closes Quick Settings and starts a video of the screen, as MENU+L1 held does, over a game or a port too. Its line says Off, or how long the video has run. **A** again stops it.
 - **Private Network**, once you are signed in: **A** turns it on or off, and you stay signed in. **X** opens [its page](#private-network).
 - **Player 2**, over a paused game that can have one: **A** opens [its page](#player-2).
 - **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
@@ -2691,7 +2695,7 @@ Apps are programs and games made for ZyperOS itself, each one file, each in a bo
 
 ## Files and Books
 
-Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps, and none does yet (see that section). Neither asks for the internet.
+Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps (see that section). Neither asks for the internet.
 
 ### Files
 
