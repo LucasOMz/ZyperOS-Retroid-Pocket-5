@@ -56,6 +56,7 @@ struct mpage {
 	 * power, redraws, the top bar and the foot stay with this runner. */
 	void (*body)(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait);
 	bool (*navigate)(app *a, mpage *p);
+	bool (*down_open)(app *a, mpage *p, mp4_exit *how);
 	bool (*y_open)(app *a, mpage *p, mp4_exit *how);
 	/* Where the list stands on this canvas, and what stands beside it */
 	void (*layout)(mpage *p, const shelf_frame *sf, const gl_boxes *b);
@@ -102,6 +103,9 @@ struct mpage {
 
 
 mp4_exit mpage_run(app *a, mpage *p);
+
+/* Audio and video queues use the same rows and keep their own playback order. */
+void mpage_queue_body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait, int (*track_of)(void *, int));
 
 /* Whether something plays or is paused */
 bool mpage_loaded(void);

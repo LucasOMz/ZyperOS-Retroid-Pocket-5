@@ -12,8 +12,7 @@ the home's cursor is comes from desk's `state`:
   the SNES, where Fetch is; Add your games is the last card, and Right from it
   goes round to the first console;
 - on its page, MENU and SELECT open the home's menu and MP4, and B on them
-  comes back to the page: MP4's Videos, drawn over the page, on a card with a
-  film alone, and MP4's Library on one with a song;
+  comes back to the page: MP4 Home on cards with a film or a song;
 - the tutorial cut off by POWER, or with no word of where it was: the SNES
   again, as the home was not seen yet;
 - a power cut as the tutorial ends, or on the home right after it, before the
@@ -178,7 +177,7 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
         else:
             page(sock, 'menu', 'the menu', lambda s: s not in ('add', 'mp4', 'systems'))
             page(sock, 'select', 'Quick Settings', lambda s: s == 'Quick Settings')
-            page(sock, 'select a', "MP4's Videos", lambda s: s == 'MP4 / Videos')
+            page(sock, 'select a', "MP4 Home", lambda s: s == 'MP4 / Library')
         tap(sock, 'b')
         settle(sock)
         tap(sock, 'right')

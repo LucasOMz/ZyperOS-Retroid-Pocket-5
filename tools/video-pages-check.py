@@ -4,8 +4,10 @@
 11.93): desk mode in SDL's dummy window, as check-music-pages runs it, on a
 card of videos against check-pico8-mp4's stand-in daemon.
 
-On a card of videos alone MP4 opens on the Videos page. A show of two seasons
-and Specials is one row of Shows, and A on it opens its page on Season 1. R1 turns to Season 2 and to Specials, L1 back. A on Season 1's last
+On a card with one show, Videos opens its poster. Up and Down open the
+video library. Choosing Shows returns to the same browser, and B returns to
+MP4 Home. Two seasons and Specials share one poster. A opens Season 1.
+R1 turns to Season 2 and to Specials, L1 back. A on Season 1's last
 episode plays it and opens the player, which says which episode it is by the
 library's name, not the file's title tag; R1 there plays Season 2's first. B
 is the show's page again, on Season 2, where the player got to. An episode
@@ -167,33 +169,50 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        view = walk.Walk(dsock, p, logp)
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
-                ok = walk.to_mp4(dsock) \
-                    and waited(lambda: drawn('MP4 / Videos') and drawn('Nothing started'), 'A: the Videos page')
-            check(ok, 'SELECT, then A, from the home opens the Videos page on a card of videos alone, with nothing started')
+                ok = (walk.to_mp4_category(dsock, 'Videos') and
+                      waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'A on Videos: Shows'))
+            if ok:
+                key('down')
+                ok = waited(lambda: view.at('MP4 / Videos', 'Continue Watching') and drawn('Nothing started'),
+                            'Down: the video library with nothing started')
+            check(ok, 'Quick Settings, MP4, then Videos: a video-only card with nothing started')
             keep('front')
             if ok:
                 key('down')
                 key('a')
-                ok = waited(lambda: drawn('MP4 / Videos / Shows') and drawn('6 episodes'), 'A on Shows: the one show')
-            check(ok, 'Shows has the show once, its seasons one row')
+                ok = waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry') and drawn('6 episodes'),
+                            'A on Shows: the one show')
+            check(ok, 'Shows has the show once, its seasons on one poster')
+            if ok:
+                key('b')
+                ok = waited(lambda: view.at('MP4 / Library', 'Videos'), 'B after choosing Shows: MP4 Home')
             if ok:
                 key('a')
-                ok = waited(lambda: drawn('Season 1') and drawn('Season 2') and drawn('Specials') and
-                            drawn('Harbor Watch'), 'A on the show: its page, a tab for each season')
+                ok = waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'A on Videos: the poster again')
+            if ok:
+                key('a')
+                ok = waited(lambda: view.at('MP4 / Videos / Night Ferry', 'Low Tide') and
+                            drawn('Season 1') and drawn('Harbor Watch'), 'A on the show: Season 1')
             check(ok and not plays(), 'A on a show opens its page with its seasons, and plays nothing yet')
             check(drawn('Episode 2'), 'an episode with no title is Episode 2')
+            if ok:
+                ok = waited(lambda: drawn('日本語'), 'the episode shows its subtitle language before playback')
+                check(ok and not plays(), 'subtitle information starts no playback')
             keep('show')
             if ok:
                 key('r1')
-                ok = waited(lambda: drawn('Back Ashore'), 'R1: Season 2')
+                ok = waited(lambda: view.at('MP4 / Videos / Night Ferry', 'Back Ashore') and
+                            drawn('Season 2') and drawn('Back Ashore'), 'R1: Season 2')
             if ok:
                 key('r1')
-                ok = waited(lambda: drawn('The Making of the Boat'), 'R1: Specials')
+                ok = waited(lambda: view.at('MP4 / Videos / Night Ferry', 'The Making of the Boat') and
+                            drawn('Specials') and drawn('The Making of the Boat'), 'R1: Specials')
             check(ok, 'R1 turns to the next season, and to Specials last')
             if ok:
                 key('l1')
@@ -242,14 +261,17 @@ def run(desk, tmp, card):
             check(ok, 'the foot has the word for what Y will do')
             if ok:
                 key('b')
-                key('b')
-                key('up')          # from Shows, where the cursor was left, to Continue Watching
-                ok = waited(lambda: walk.ask(dsock, 'state').get('focus') == 'Continue Watching'
-                            and drawn('S2 E2') and drawn('A New Bell') and drawn('1:40'),
-                            'B, B, Up: Continue Watching shows the episode, title and saved position')
+                ok = waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'B: the show poster')
+            if ok:
+                view.afresh()
+                key('up')
+                ok = waited(lambda: view.at('MP4 / Videos', 'Continue Watching') and
+                            {'S2 E2', 'A New Bell', '1:40'} <= set(view.drawn_afresh()),
+                            'Up: Continue Watching shows the episode, title and saved position')
             if ok:
                 key('x')
-                ok = waited(lambda: drawn('MP4 / Videos / Continue Watching'), 'X on Continue Watching opens the full list')
+                ok = waited(lambda: view.at('MP4 / Videos / Continue Watching', 'Night Ferry'),
+                            'X on Continue Watching opens the full list')
             check(ok, 'Continue Watching has the show, with the episode that is started')
             keep('continue')
             if ok:
@@ -421,10 +443,14 @@ def run(desk, tmp, card):
             if ok:
                 key('b')
                 key('b')
-                key('b')
+                ok = waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'B twice: the show poster')
+            if ok:
+                key('down')
+                key('down')
                 # Left from Shows wraps to Search on the same row.
                 key('left')
-                ok = waited(lambda: drawn('Shows, films, episodes, clips and artists'), 'the Videos page\'s last row: Search')
+                ok = waited(lambda: view.at('MP4 / Videos', 'Search') and
+                            drawn('Shows, films, episodes, clips and artists'), 'the video library ends with Search')
                 # MENU here is the Videos pages': Repeat is its first row
                 page = quit_check.rows(shot('front-last'), *FOOT)
                 key('menu')

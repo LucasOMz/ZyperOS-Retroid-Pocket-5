@@ -1545,6 +1545,14 @@ void mp4c_shot_videos(const char *const *paths, int n, int index, const mu_now *
 	g_videos = true;
 }
 
+bool mp4c_same_songs(const char *const *paths, int n)
+{
+	if (g_videos || g_book || n != g_qn) return false;
+	for (int i = 0; i < n; ++i)
+		if (strcmp(paths[i], g_q[i])) return false;
+	return true;
+}
+
 const char *mp4c_track(int i)
 {
 	return i >= 0 && i < g_qn ? g_q[g_order.order[i]] : NULL;
@@ -1619,6 +1627,14 @@ bool mp4c_queue_jump(int i)
 {
 	if (g_book || g_videos || i == g_order.pos || muq_jump(&g_order, i) < 0) return false;
 	play_current();
+	return true;
+}
+
+bool mp4c_clip_jump(int i)
+{
+	const int was = muq_current(&g_order);
+	if (!g_videos || g_order.each || i == g_order.pos || muq_jump(&g_order, i) < 0) return false;
+	play_on(was);
 	return true;
 }
 

@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See mp4video.h. */
 #include "mp4video.h"
+#ifdef ZYPEROS_DESK
+#include <SDL_image.h>
+#endif
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -211,6 +214,22 @@ static void mp4v_release(void)
 
 void mp4v_test_picture(SDL_Renderer *r, int w, int h)
 {
+#ifdef ZYPEROS_DESK
+	/* Documentation can supply a still. Decoder and display checks keep
+	 * the YUV pattern, including their requested dimensions. */
+	const char *still = SDL_getenv("ZYPEROS_SHOT_VIDEO");
+	if (still && *still) {
+		mp4v_release();
+		g_tex = IMG_LoadTexture(r, still);
+		if (g_tex && SDL_QueryTexture(g_tex, NULL, NULL, &g_tw, &g_th) == 0) {
+			g_xw = g_tw;
+			g_xh = g_th;
+			g_test = true;
+			return;
+		}
+		fprintf(stderr, "mp4: cannot load shot picture %s: %s\n", still, SDL_GetError());
+	}
+#endif
 	/* The bars in YUV (BT.601 studio range): white, yellow, cyan, green,
 	 * magenta, red, blue, and black. */
 	static const uint8_t BARS[8][3] = {

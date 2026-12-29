@@ -126,6 +126,7 @@ READS = {
     "src/store_screen.c:front_run": {"X": "details", "Y": "nothing"},         # the same, on the list
     "src/store_screen.c:store_closed_run": {"X": "nothing", "Y": "nothing"},  # deny
     "src/shareview_screen.c:pass_begin": {"X": "quit", "Y": "nothing"},
+    "src/shareview_screen.c:screenshare_screen": {"Y": "second"},             # Hotspot and viewer codes
     "src/stickcal_screen.c:measure": {"Y": "second"},                         # Skip Stick
     "src/stickcal_screen.c:try_it": {"Y": "second"},                          # the gains before
     "src/storage_screen.c:storage_screen": {"X": "details", "Y": "second"},      # the list's order
@@ -238,6 +239,7 @@ HINT_X = {
 MP4_X_PAGES = {
     "src/mp4home_screen.c": {"S_MP4_EPISODES", "S_MP4_CHAPTERS", "S_MP4_UP_NEXT", "S_MP4_VID_CONTINUE"},
     "src/video_screen.c": {"S_MP4_FOLDER_TYPE"},
+    "src/mp4browse.c": {"S_MP4_HINT_PLAY", "S_MP4_UP_NEXT"},
 }
 # ...and what no hint but A's does: these are rows
 ROWS_ONLY = re.compile(r"S_\w*(FAVORITE|FORGET|UNPAIR|DELETE|REMOVE|SIGN_OUT)\w*")
@@ -421,6 +423,8 @@ def self_test(files, design, guide):
     said = dict(files, **{"src/zz_screen.c": 'static void f(void)\n{\n\th[0] = (key_hint){ "Y", T(S_CONTROLS_FAVORITE) };\n}\n'})
     return [
         ("a new screen that reads X", any("zz_keys reads X" in b for b in hold(new))),
+        ("a new screen that reads Y", any("zz_keys reads Y" in b for b in hold(dict(new, **{
+            "src/zz_screen.c": new["src/zz_screen.c"].replace("IN_X", "IN_Y")})))),
         ("a second screen where X quits", any('zz_keys: X is "quit"' in b for b in hold(new, second))),
         ("an MP4 shortcut on an unrelated page", any("X says S_MP4_EPISODES" in b for b in hold(dict(files, **{
             "src/zz_screen.c": 'static void f(void)\n{\n h[0] = (key_hint){ "X", T(S_MP4_EPISODES) };\n}\n'})))),
@@ -452,8 +456,7 @@ def self_test(files, design, guide):
         ("a screen of MP4's SELECT does nothing on", all(
             any("%s: SELECT does nothing" % at in b for b in hold_select(dict(files, **{
                 path: files[path].replace("mp4_quick(a, ", "mp4_nothing(a, ")})))
-            for path, at in (("src/mp4_screen.c", "mp4_tracks"), ("src/mp4_screen.c", "mp4_shelf_run"),
-                             ("src/mpage.c", "mpage_run"), ("src/music_screen.c", "music_lyrics"),
+            for path, at in (("src/mpage.c", "mpage_run"), ("src/music_screen.c", "music_lyrics"),
                              ("src/nowplaying_screen.c", "mp4_now_screen_run")))),
         ("a question SELECT leaves", any("xs_ask asks page_select" in b for b in hold_select(dict(files, **{
             "src/xfer_screen.c": re.sub(r"(\bxs_ask\([^;{}]*\)\s*\n\{\n)", r"\1\tpage_select(a, NULL);\n",

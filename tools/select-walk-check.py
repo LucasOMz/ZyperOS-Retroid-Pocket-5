@@ -283,22 +283,28 @@ class Checks:
             dw.until(lambda: w.state().get('screen') not in (LIBRARY, None))
             sheet("MP4's MENU", w.state().get('screen'))
             check(w.step('b', LIBRARY), 'B: the Library')
-            if check(w.to('down', 'Albums', LIBRARY) and w.step('a', 'mp4'), 'its Albums'):
-                sheet('Albums', 'mp4')
-                w.step('b', LIBRARY)
+            if not check(dw.mp4_category(w.sock, 'Music'), 'Music from MP4 Home'):
+                return
+            music = 'MP4 / Music'
+            albums = music + ' / Albums'
+            if check(w.to('down', 'Albums', music) and w.step('a', albums), 'its Albums'):
+                sheet('Albums', albums)
+                check(w.step('down', music), 'Down opens the music library again')
             # A song's Details, the menu under a page of MP4's (bottom_menu_run)
-            if check(w.to('up', 'Songs', LIBRARY) or w.to('down', 'Songs', LIBRARY), 'its Songs'):
+            if check(w.to('up', 'Songs', music) or w.to('down', 'Songs', music), 'its Songs'):
                 w.press('a')
-                dw.until(lambda: w.state().get('screen') not in (LIBRARY, None))
+                dw.until(lambda: w.state().get('screen') not in (music, None))
                 songs = w.state().get('screen')
                 w.press('x')
                 dw.until(lambda: w.state().get('screen') not in (songs, None))
                 more = w.state().get('screen')
-                if check(more not in (songs, LIBRARY), f'X on a song: its Details ("{more}")'):
+                if check(more not in (songs, music), f'X on a song: its Details ("{more}")'):
                     sheet("a song's Details", more)
                     # With a song playing it is Now Playing: check-music-pages, which has a player
                     check(w.mp4(songs), 'SELECT over them, A on the tile with nothing playing: they close, the page as it was')
-                w.step('b', LIBRARY)
+                w.step('b', music)
+            check(w.step('b', music + ' / Albums'), 'B returns to the album browser')
+            check(w.step('b', LIBRARY, 'Music'), 'B returns to the Music tile')
             check(w.step('b', 'systems'), 'B: the home, with no second MP4 under it')
 
     def tiles(self):

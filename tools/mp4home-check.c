@@ -12,6 +12,28 @@ int main(void)
 	const mh_item sparse[] = { MH_CONTINUE, MH_SHOWS, MH_FOLDERS };
 	muq q = { 0 };
 	int i, j;
+	int widths[6];
+	const int short_labels[] = { 142, 91, 83, 96, 117, 100 };
+	const int long_labels[] = { 155, 78, 74, 96, 180, 103 };
+	mh_widths(widths, short_labels, 6, 856);
+	for (i = 0; i < 6; i++) assert(widths[i] == 142 || widths[i] == 143);
+	mh_widths(widths, long_labels, 6, 856);
+	int sum = 0;
+	for (i = 0; i < 6; i++) { assert(widths[i] >= long_labels[i]); sum += widths[i]; }
+	assert(sum == 856 && widths[0] == 155 && widths[4] == 180);
+	tween slide = { 0 };
+
+	/* A move can reverse before it lands. A wrap never crosses the
+	 * middle tiles. An idle page finishes without another redraw. */
+	mh_slide(&slide, 1, 2, 120, 10);
+	assert(tween_at(&slide, 10) == 1 && tween_moving(&slide, 11));
+	const float middle = tween_at(&slide, 40);
+	assert(middle > 1 && middle < 2);
+	mh_slide(&slide, 2, 1, 120, 40);
+	assert(tween_at(&slide, 40) == middle && tween_at(&slide, 160) == 1);
+	assert(!tween_moving(&slide, 160));
+	mh_slide(&slide, 1, 6, 120, 170);
+	assert(tween_at(&slide, 170) == 6 && !tween_moving(&slide, 170));
 
 	assert(mh_step(all, 5, 0, 0, 1, false, MH_VIDEO) == 2);
 	assert(mh_step(all, 5, 2, 0, -1, false, MH_VIDEO) == 0);
