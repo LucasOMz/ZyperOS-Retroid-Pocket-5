@@ -118,7 +118,7 @@
  * sound reaches you, its shape. Its value is the preset of the output in use
  * (the speaker's or the headphones'), Off on a new card; A opens its page
  * (src/eq.h, DESIGN.md 11.60). My picks in the Sound lab, 2026-11-19. */
-/* PM_SPEAKER is Improved Speaker, under Equalizer: On or Off, On for a new
+/* PM_SPEAKER is Improved Speaker, under Equalizer: On or Off, Off for a new
  * card. The handheld's speaker tuned by a profile made for it
  * (src/spktune.h, docs/speaker-tuning.md), after the Equalizer and for the
  * speaker only; where no profile was made for the handheld

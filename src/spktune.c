@@ -10,14 +10,15 @@
 #include "eqtune_follow.h"
 #include "eqtune_profile.h"
 
-/* Off is the only word kept: on is a new card's, no key (as the Equalizer's
- * Off is, src/eq.c) */
+/* On is the only word kept: a card with no key is Off, a new one and one from
+ * a ZyperOS before this alike (as the Equalizer's Off is, src/eq.c). It
+ * changes how loud the speaker is, so nobody has it who did not ask */
 #define SPKTUNE_KEY "speaker.tune"
 
 static tune_params          g_profile;
 static char                 g_name[TUNE_PROFILE_NAME];
 static bool                 g_here;
-static bool                 g_on = true;
+static bool                 g_on;
 static volatile tune_share *g_share;
 /* The profile into the shared file, `on` as the row is */
 static void said(void)
@@ -60,7 +61,7 @@ void spktune_init(const char *root, const char *id)
 		return;
 	}
 	g_here = true;
-	g_on = !(db_dev() && db_get_str(db_dev(), SPKTUNE_KEY, v, sizeof v, NULL) && !strcmp(v, "off"));
+	g_on = db_dev() && db_get_str(db_dev(), SPKTUNE_KEY, v, sizeof v, NULL) && !strcmp(v, "on");
 	g_share = tune_share_map(1, NULL);
 	if (!g_share) fprintf(stderr, "speaker: %s: %s\n", tune_share_path(), strerror(errno));
 	said();
@@ -71,15 +72,19 @@ bool spktune_here(void) { return g_here; }
 const char *spktune_name(void) { return g_name; }
 bool spktune_on(void) { return g_here && g_on; }
 
-void spktune_set(bool on)
+bool spktune_set(bool on)
 {
-	if (!g_here || on == g_on) return;
-	g_on = on;
-	if (db_dev()) {
-		if (on) db_del(db_dev(), SPKTUNE_KEY);
-		else    db_set_str(db_dev(), SPKTUNE_KEY, "off");
+	if (!g_here) return false;
+	if (on == g_on) return true;
+	/* Kept first: a card that did not take it would have the other answer at
+	 * the next start, so the row and the sound stay with what the card says */
+	if (db_dev() && !(on ? db_set_str(db_dev(), SPKTUNE_KEY, "on") : db_del(db_dev(), SPKTUNE_KEY))) {
+		fprintf(stderr, "speaker: the card did not keep %s, so it stays %s\n", on ? "On" : "Off", g_on ? "on" : "off");
+		return false;
 	}
+	g_on = on;
 	said();
+	return true;
 }
 
 void spktune_join(void)

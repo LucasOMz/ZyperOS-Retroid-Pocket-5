@@ -1753,10 +1753,10 @@ for _job in ("mute", "ffwd", "night", "lightsoff", "wifioff", "nothing"):
     SHOT_SETTINGS["menu-fnswitch-list-" + _job] = {"fnswitch": _job}
     SOME_HANDHELDS.add("menu-fnswitch-list-" + _job)
 # MENU > Sound > Improved Speaker (src/spktune.h), on a handheld with a tuning
-# for its speaker alone (res/speaker): its row, On as a new card has it, and Off
+# for its speaker alone (res/speaker): its row On, and Off as a new card has it
 EXTRA.setdefault("menu-speaker", ("demo", "PS1", ["--menu", "Improved Speaker"]))
 EXTRA.setdefault("menu-speaker-off", ("demo", "PS1", ["--menu", "Improved Speaker"]))
-SHOT_SETTINGS["menu-speaker-off"] = {"speaker.tune": "off"}
+SHOT_SETTINGS["menu-speaker"] = {"speaker.tune": "on"}
 SOME_HANDHELDS.update(("menu-speaker", "menu-speaker-off"))
 # MENU > System > Slow Down At (src/throttle.h), on the handhelds whose kernel
 # has a slow-down trip it moves alone: its row at 90°C, and its list opened

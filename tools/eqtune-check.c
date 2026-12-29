@@ -239,6 +239,18 @@ static void follow_checks(void)
 		follow_block(&f);
 		report(fabs(follow_gain() + 6.0) < 0.05, "and with none the tuning is back", follow_gain());
 
+		/* The keys over a port ask at every write of the level: one lock
+		 * while the jack has no answer, and none after */
+		fd = -1;
+		speakerhold_while(&fd, false);
+		report(fd == -1 && !speakerhold_held(f.fd), "a jack that is read holds nothing", fd);
+		speakerhold_while(&fd, true);
+		two = fd;
+		speakerhold_while(&fd, true);
+		report(fd >= 0 && fd == two && speakerhold_held(f.fd), "a jack with no answer holds the tuning off, once", fd);
+		speakerhold_while(&fd, false);
+		report(fd == -1 && !speakerhold_held(f.fd), "and read again, it is back", fd);
+
 		/* A capture that is killed says nothing */
 		if (pipe(said) != 0 || (pid = fork()) < 0) return;
 		if (!pid) {

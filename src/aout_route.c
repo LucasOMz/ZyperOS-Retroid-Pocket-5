@@ -180,8 +180,16 @@ static void eq_tell(const aout_state *s, const char *diatom_dev, const char *mp4
 	eq_bands_for(aout_resolve(s), db);
 	bgm_eq(db);
 	eq_share_write(db);
-	/* And the speaker's tuning (src/spktune.h), for the speaker alone */
-	spktune_route(aout_resolve(s) == AOUT_SPK);
+}
+
+/* The speaker's tuning (src/spktune.h), for the speaker alone, and said before
+ * the output is asked for, which can fail. Beside a port the keys' own program
+ * reads the jack, and holds the tuning off itself while it cannot. */
+static void tune_tell(const aout_state *s)
+{
+	const bool unread = !(g_port_levels & EQ_PORT_VALID) && plat_headphones_unread();
+
+	spktune_route(aout_resolve(s) == AOUT_SPK && !unread);
 }
 
 /* The connected sink, published by usb-bt or bt_reconnect in launch.sh.
@@ -592,6 +600,7 @@ static void aout_apply_now(bool force)
 	bool        fresh = out[0] && g_bt_link[0] && strcmp(g_bt_link, link_seen);
 
 	sound_clocks_follow();
+	tune_tell(&s);
 
 	if (mix_enabled()) {
 		bool headset = aout_resolve(&s) == AOUT_BT;

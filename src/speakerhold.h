@@ -14,7 +14,10 @@
  * The capture says so with a lock on the tuning's own file: the kernel lets
  * go of it when the capture ends, however it ends, so one that crashed never
  * leaves the speaker without its tuning. Asking whether the lock is there
- * takes none. A handheld with no tuning has no file, and both do nothing. */
+ * takes none. A handheld with no tuning has no file, and both do nothing.
+ *
+ * What drives the keys over a port (tools/portkeys.c) says the same with the
+ * same lock while the headphone jack has no answer: headphones may be in it. */
 
 #include <fcntl.h>
 #include <stdbool.h>
@@ -47,6 +50,17 @@ static inline int speakerhold_take(void)
 	close(fd);
 #endif
 	return -1;
+}
+
+/* The same for one that asks again and again: held while `on`, `*fd` its file,
+ * -1 before the first */
+static inline void speakerhold_while(int *fd, bool on)
+{
+	if (on && *fd < 0) *fd = speakerhold_take();
+	if (!on && *fd >= 0) {
+		close(*fd);
+		*fd = -1;
+	}
 }
 
 /* The output's: whether a capture has the lock, `fd` a file of its own on

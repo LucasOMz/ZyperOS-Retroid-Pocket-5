@@ -191,6 +191,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "device/evown.h"
 #include "pkdev.h"
 #include "pkdrew.h"
+#include "speakerhold.h"
 #include "pkdrm.h"
 #include "pkfb.h"
 #include "pklayer.h"
@@ -372,6 +373,7 @@ static int jack_state(void)
 static int jack_in(void) { return jack_state() == 1; }
 
 static bool tv_quiet_look(void);
+static void tune_jack(void);
 
 /* The Bluetooth headset the port plays on, by its PCM's name (launch.sh's
  * ZYPEROS_PORT_HEADSET), NULL for the codec. Its volume is its own, over
@@ -389,6 +391,7 @@ static void headset_volume(void)
 
 static void apply_volume(void)
 {
+	tune_jack();
 	if (shared_pcm) eq_port_put(BO.share, L.vol, pkdev_muted(), jack_in());
 	if (L.vol < 0) return;
 	pkdev_volume(mixer, L.vol, jack_in() != 0, tv_quiet_look());
@@ -411,6 +414,15 @@ static void plug_changed(void)
 		fprintf(stderr, "portkeys: the output changed, so the volume boost is closed\n");
 	jack_was = in;
 	apply_volume();
+}
+
+/* The speaker's tuning held off while the jack has no answer (src/speakerhold.h),
+ * unless it never has one on this handheld */
+static void tune_jack(void)
+{
+	static int hold = -1;
+
+	speakerhold_while(&hold, shared_pcm && ZYPEROS_PROFILE.speaker_quiet != SPEAKER_QUIET_ALL && jack_state() < 0);
 }
 
 /* The speaker silent while a TV plays the sound (src/speakerquiet.h). The
@@ -6605,7 +6617,10 @@ static bool event_clock_fallback(int clk_err)
 static void drop_device(int i)
 {
 	fprintf(stderr, "portkeys: an input device went away\n");
-	if (fds[i].fd == jack) jack = -1;
+	if (fds[i].fd == jack) {
+		jack = -1;
+		tune_jack();
+	}
 	/* Discard its pending events with this pass; it cannot release its keys. */
 	lost_menu |= has_menu[i];
 	lost_vol |= has_vol[i];

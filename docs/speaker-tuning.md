@@ -16,14 +16,15 @@ RG35XX SP. "What is left" below says what is not done.
 
 ## Improved Speaker
 
-MENU > Sound > **Improved Speaker**, under Equalizer, is On or Off, and On
-on a new card. The row is there only on a handheld that has a profile,
+MENU > Sound > **Improved Speaker**, under Equalizer, is On or Off, and Off
+until you turn it on, on a new card and after an update: it changes how loud
+the speaker is. The row is there only on a handheld that has a profile,
 `res/speaker/<handheld id>.tune`; a handheld without one has no row and
 runs nothing.
 
 | part | what it does |
 | --- | --- |
-| `src/spktune.c` (the launcher) | reads the handheld's profile at start, keeps the row's setting (`speaker.tune` in the card's settings, kept only when Off), and writes one shared file, `/run/zyperos/eqtune`: the profile's settings with `on` as the row is, and a hold while the sound is not on the speaker |
+| `src/spktune.c` (the launcher) | reads the handheld's profile at start, keeps the row's setting (`speaker.tune` in the card's settings, kept only when On), and writes one shared file, `/run/zyperos/eqtune`: the profile's settings with `on` as the row is, and a hold while the sound is not on the speaker |
 | `src/mixbus.c` (the shared output) | adds up the game or port, the song and the menu music, and runs the chain once on the sum |
 | `src/eqtune_follow.h` | the output's side of the file: maps it as the device opens, takes the settings when they change, and runs the chain |
 | `src/speakerhold.h` | a recording's and Share Screen's word that they are listening |
@@ -86,9 +87,11 @@ are one ALSA device, so the chain cannot tell by the device it plays into.
 The launcher already knows where the sound goes (`src/audioout.h`: the jack's
 switch, a USB-C adapter, a Bluetooth headset). Every pass it says whether
 that is the speaker (`spktune_route`, from `src/aout_route.c`), and the shared
-file carries a hold while it is not. Held, the sound passes as it came; when
+file carries a hold while it is not. A jack that cannot be read is not the
+speaker: headphones may be in it. Held, the sound passes as it came; when
 the hold clears, the tuning is back. Both ways are a 20 ms crossfade. While a
-port plays, the follower beside it says the same.
+port plays, the follower beside it says the same, and `tools/portkeys.c`, which
+reads the jack then, holds it while it has no answer.
 
 A recording and Share Screen read the sound at the codec, after the tuning,
 and it is played on something else than this speaker. So while either listens
