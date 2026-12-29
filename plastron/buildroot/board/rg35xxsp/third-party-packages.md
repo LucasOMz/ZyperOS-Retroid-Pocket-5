@@ -45,6 +45,7 @@ the boot loader and the closed parts.
 | hostapd | 2.11 | BSD-3-Clause | http://w1.fi/releases |
 | hwdog | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | icu | 78.2 | ICU License | https://github.com/unicode-org/icu/releases/download/release-78.2 |
+| jackswitch | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | jimtcl | 0.83 | BSD-2-Clause | https://github.com/msteveb/jimtcl/archive/0.83 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
 | jpeg-turbo (32-bit) | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |

@@ -89,7 +89,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Fast Forward Sound | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Game Volume | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
-| Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Not built yet | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
+| Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Yes | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
 | Volume boost | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells | 4 of 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells |
 | Equalizer over ports | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
@@ -963,7 +963,6 @@ Mono where the profile's `speaker_mono` is true, else stereo; a mono case can ha
 ### Headphones noticed when they go in
 
 - **R36S, R36H Pro Max** (No (hardware)): its jack gives no signal, so headphones play and no mark shows.
-- **Anbernic RG35XX SP** (Not built yet): ZyperOS reads no headphone jack on it, and whether it has one is to be looked at first.
 - **TrimUI Smart Pro S** (Not tried yet): nobody has plugged headphones into a Smart Pro S yet.
 - **R36S Plus, R36H, Powkiddy RGB20S** (Not built yet): the R36S's card reads no jack, and nobody has looked whether this one gives a signal.
 - **R36 Ultra X** (Not built yet): its jack gives a signal, and the R36S's card does not read it yet. ([Board #272](https://zyperos.com/board/272))
@@ -973,7 +972,6 @@ Mono where the profile's `speaker_mono` is true, else stereo; a mono case can ha
 Yes where its device file reads the jack (`RK_JACK`, `plat_headphones_present`): the headphones' mark and their own volume.
 
 - R36S, R36H Pro Max: gpio2 PC6 reads high with a plug in and with none; `src/device/r36s.c` says `RK_JACK 0`
-- Anbernic RG35XX SP: its tree says it has none, its maker's drawing shows one; its device file has no `plat_headphones_present`
 - TrimUI Smart Pro S: `smartpros.c` reads the jack (`RK_JACK 1`)
 - R36S Plus, R36H, Powkiddy RGB20S, R36 Ultra X: `src/device/r36s.c` says `RK_JACK 0`
 

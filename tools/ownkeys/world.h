@@ -3,7 +3,9 @@
  * Bluetooth pad plugged in, for tools/ownkeys-check.py: open, ioctl, read
  * and /dev/input's listing over them. The keyboard sends POWER and the
  * volume keys, and both pads send POWER, MENU's code and rumble too, so a
- * search that asks for the code alone takes one of them. */
+ * search that asks for the code alone takes one of them. A case may plug in
+ * two more headphone jacks as well: a PS5 pad's, and one of a second sound
+ * card. */
 #ifndef OWNKEYS_WORLD_H
 #define OWNKEYS_WORLD_H
 
@@ -21,7 +23,7 @@
 #include <unistd.h>
 #include <linux/input.h>
 
-enum { W_KBD, W_XBOX, W_BT, W_POWER, W_PAD, W_KEYS, W_JACK, W_COUNT };
+enum { W_KBD, W_XBOX, W_BT, W_POWER, W_PAD, W_KEYS, W_JACK, W_PSJACK, W_CARDJACK, W_COUNT };
 
 typedef struct {
 	const char *name;
@@ -41,12 +43,26 @@ static const w_dev w_devs[W_COUNT] = {
 	[W_KEYS]  = { "gpio-keys", 0x19, 1, { KEY_VOLUMEDOWN, KEY_VOLUMEUP }, false, false, false },
 	/* ALSA's, with no bus */
 	[W_JACK]  = { "Headphones", 0, 0, { 0 }, true, false, false },
+	/* The kernel's names, drivers/hid/hid-playstation.c and sound/core/jack.c */
+	[W_PSJACK]   = { "DualSense Wireless Controller Headset Jack", 3, 0x054c, { 0 }, true, false, false },
+	[W_CARDJACK] = { "A sound card's Headphone Jack", 0, 0, { 0 }, true, false, false },
 };
+
+/* Where sysfs has each, as /sys/class/input/eventN points to it; NULL is a
+ * device under none of the kernel's sound cards */
+static const char *const w_places[W_COUNT] = {
+	[W_JACK]     = "../../devices/platform/soc/5096000.codec/sound/card0",
+	[W_PSJACK]   = "../../devices/platform/soc/5200000.usb/usb1/1-1/1-1:1.3/0003:054C:0CE6.0001",
+	[W_CARDJACK] = "../../devices/platform/soc/5200000.usb/usb1/1-1/1-1:1.0/sound/card1",
+};
+/* A plug in each jack, and a read of the switches that fails */
+static bool w_plug[W_COUNT], w_sw_fails;
 
 /* eventN is w_devs[w_at[N]], the folder listed in the same order */
 static int  w_at[W_COUNT];
 static bool w_there[W_COUNT], w_open[W_COUNT], w_grab[W_COUNT];
 static bool w_refuse;               /* another program holds what is asked for (EVIOCGRAB) */
+static bool w_link_fails;           /* no node's place in sysfs can be read */
 /* Pulled out and put back since it was opened: that file is dead, the node is there */
 static bool w_stale[W_COUNT];
 static int  w_opens;
@@ -68,17 +84,34 @@ static int w_node(int dev)
 
 static void w_set(int first)
 {
-	static const int out_first[] = { W_KBD, W_XBOX, W_BT, W_POWER, W_PAD, W_KEYS, W_JACK };
-	static const int out_last[]  = { W_POWER, W_PAD, W_KEYS, W_JACK, W_BT, W_XBOX, W_KBD };
+	static const int out_first[] = { W_PSJACK, W_CARDJACK, W_KBD, W_XBOX, W_BT, W_POWER, W_PAD, W_KEYS, W_JACK };
+	static const int out_last[]  = { W_POWER, W_PAD, W_KEYS, W_JACK, W_BT, W_XBOX, W_KBD, W_CARDJACK, W_PSJACK };
 	int i;
 
 	for (i = 0; i < W_COUNT; i++) {
 		w_at[i] = (first ? out_first : out_last)[i];
-		w_there[i] = true;
-		w_open[i] = w_grab[i] = w_stale[i] = false;
+		w_there[i] = i != W_PSJACK && i != W_CARDJACK;
+		w_open[i] = w_grab[i] = w_stale[i] = w_plug[i] = false;
 		w_qn[i] = 0;
 	}
 	w_opens = 0;
+	w_sw_fails = w_link_fails = false;
+}
+
+static ssize_t w_readlink(const char *path, char *to, size_t len)
+{
+	char at[256];
+	int n;
+
+	if (w_link_fails || sscanf(path, "/sys/class/input/event%d", &n) != 1 || n < 0 || n >= W_COUNT || !w_there[w_at[n]]) {
+		errno = ENOENT;
+		return -1;
+	}
+	snprintf(at, sizeof at, "%s/input%d/event%d",
+	         w_places[w_at[n]] ? w_places[w_at[n]] : "../../devices/platform/other", n + 7, n);
+	if (len > strlen(at)) len = strlen(at);
+	memcpy(to, at, len);
+	return (ssize_t)len;
 }
 
 static int w_openf(const char *path, int flags, ...)
@@ -134,6 +167,9 @@ static int w_ioctl(int fd, unsigned long req, ...)
 		*(struct input_id *)p = (struct input_id){ (uint16_t)d->bus, (uint16_t)d->vendor, 1, 1 };
 	} else if (what == 0x101) {
 		snprintf(p, len, "%s", d->name);
+	} else if (what == 0x105) {
+		if (w_sw_fails) { errno = ENODEV; return -1; }
+		if (d->jack && w_plug[fd - W_FD]) w_bit(p, len, SW_HEADPHONE_INSERT);
 	} else if (what == 0x200 + EV_KEY) {
 		for (i = 0; d->keys[i]; i++) w_bit(p, len, d->keys[i]);
 	} else if (what == 0x200 + EV_SW) {
@@ -207,6 +243,7 @@ static int fails;
 #define close(fd)     w_closef(fd)
 #define ioctl(...)    w_ioctl(__VA_ARGS__)
 #define read(f, t, n) w_read(f, t, n)
+#define readlink(p, t, n) w_readlink(p, t, n)
 #define opendir(p)    w_opendir(p)
 #define readdir(d)    w_readdir(d)
 #define rewinddir(d)  w_rewinddir(d)
