@@ -41,7 +41,7 @@
 # The source is PPSSPP's git tree at the release's commit with its
 # submodules, at the commits the tree records: git checks every object by its
 # hash, so the commit names all of it. The build itself reads nothing from
-# the network. Twenty-one patches of ours, and mk/core-stamp.sh holds the core
+# the network. Twenty-two patches of ours, and mk/core-stamp.sh holds the core
 # to them (each patch says why):
 #   mk/patches/ppsspp-serialize-size.patch  the emulation thread runs again
 #                                           after the core measures a state,
@@ -126,6 +126,8 @@
 # And for the games a handheld cannot keep at 60:
 #   mk/patches/ppsspp-frame-rate.patch      the Frame Rate option: up to 60,
 #                                           an even 30, or Diatom judges
+#   mk/patches/ppsspp-hook-wait.patch       a system call keeps its result
+#                                           after a God of War's frame limit
 # And for saves:
 #   mk/patches/ppsspp-save-on-card.patch    a save is on the card before the
 #                                           game hears that it is done
@@ -206,6 +208,7 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-shared-swapchain.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-memory-null.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-vulkan-start-fails.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frame-rate.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-hook-wait.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-on-card.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-whole.patch"
 
