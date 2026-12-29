@@ -258,31 +258,6 @@ unsigned long long snaps_shelf_bytes(const char *folder, bool del)
 	return n;
 }
 
-/* MENU > Scraper's value: what is still missing, counted on the systems with
- * covers on (g_scraper_val). As the page closes, and as a run ends. */
-static void scp_menu_value(const systems_cfg *sys, const char *only)
-{
-	int i, miss = 0;
-
-	if (only && only[0]) return;
-	for (i = 0; i < sys->count; i++) {
-		const system_cfg *sc = &sys->systems[i];
-		const char *f;
-
-		if (!snaps_covers(sc->folder)) continue;
-		for (int k = 0; (f = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
-			char dir[LIB_PATH * 2];
-			dl_apart apart;
-
-			if (!dl_apart_of(&apart, sc, NULL, k)) continue;
-			snprintf(dir, sizeof dir, "%s/%s", P_ROMS, f);
-			miss += art_missing_apart(dir, sc->exts, &apart, NULL, NULL);
-		}
-	}
-	if (miss) snprintf(g_scraper_val, sizeof g_scraper_val, TN(S_SCRAPER_MISSING_N, miss), miss);
-	else snprintf(g_scraper_val, sizeof g_scraper_val, "%s", T(S_SCRAPER_COMPLETE));
-}
-
 static void art_lane_done(dlq_end how)
 {
 	art_status(&g_art_last);
@@ -292,7 +267,6 @@ static void art_lane_done(dlq_end how)
 	art_names_rule(NULL);
 	g_snap_run_off = false;
 	g_snap_sys = NULL;
-	scp_menu_value(&g_art_sys, g_art_only);
 	/* The shelf takes it on its next pass, whichever page showed the end */
 	g_art_after = true;
 }
@@ -1720,20 +1694,6 @@ static void scp_page(app *a, const char *only)
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
-	}
-	/* MENU's Scraper row says what is still missing, counted as the page
-	 * closes on the systems with covers on (and again as a run that goes on
-	 * behind the screens ends) */
-	if (!v->only[0]) {
-		systems_cfg *on = calloc(1, sizeof *on);
-		int i, k;
-
-		for (i = 0; on && i < v->n; i++) {
-			for (k = 0; k < a->sys.count && strcmp(a->sys.systems[k].folder, v->s[i].folder); k++) {}
-			if (k < a->sys.count && on->count < CFG_MAX_SYSTEMS) on->systems[on->count++] = a->sys.systems[k];
-		}
-		if (on) scp_menu_value(on, NULL);
-		free(on);
 	}
 	dlq_page(DLQ_ART, false);
 	mt_forget();

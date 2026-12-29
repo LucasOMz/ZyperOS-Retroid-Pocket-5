@@ -876,7 +876,6 @@ extern unsigned g_usb_wait;
 extern bool shot_usb_menu;
 extern const char *const BATT_IDS[BATT_MODES];
 extern int g_batt_mode;
-extern char g_scraper_val[32];
 /* The screens' shader, MENU's row from the home (main.c, src/screenfx.h):
  * its SHADERS index and strength, and a list's cursor's in their place */
 extern int g_screen_shader, g_screen_strength, g_screen_shown, g_screen_shown_strength;

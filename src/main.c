@@ -5835,10 +5835,6 @@ void ss_run_videos_default(void)
 	ss_run_videos(snap_wanted);
 }
 
-/* MENU > Scraper's value, from the last count of missing covers: taken as
- * its page closes (scraper_page), never per frame */
-char g_scraper_val[32];
-
 /* The two menus behind MENU, their row indices and their buffers: src/sys_menu.h */
 
 /* Build whichever menu the current screen calls for. Returns the row count, so
