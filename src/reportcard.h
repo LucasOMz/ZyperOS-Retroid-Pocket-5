@@ -42,6 +42,12 @@ bool reportcard_keep(const char *card, const char *user, const char *from, const
  * its size; any of the three may be NULL. */
 bool reportcard_info(const char *card, const char *user, char *link, size_t ln, long *bytes, long long *when);
 
+/* `from` as `name` in the folder `dir` on the card, whole or not at all, and
+ * true only once it is written out, its name too: a power cut right after
+ * finds it there. The folder is made where it is not, that one alone. Developer
+ * Tools' log pack goes on the card this way too (src/devtools_logs.c). */
+bool reportcard_put(const char *from, const char *dir, const char *name);
+
 /* The pack and its link gone; whether there was a pack */
 bool reportcard_remove(const char *card, const char *user);
 
