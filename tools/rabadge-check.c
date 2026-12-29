@@ -18,7 +18,8 @@
  * - with -K and a config - it answers each url/output pair as the server it
  * plays does, which STANDIN in its environment chooses: `fast` writes a 64
  * pixel PNG for every name but "gone", which gets a 404 page; `held` is `fast`
- * once the check lets it go (the file GO), so the fetch is in flight for as
+ * once the check lets it go (the file GO); `cut` ends by a signal with its
+ * second file cut in the middle. So a held fetch is in flight for as
  * long as the check says, and a call that waited for it is one that came back
  * only after it was done. Each run writes "call" and its pid as it starts and
  * "done" as it ends.
@@ -147,6 +148,7 @@ static int standin(int argc, char **argv)
 		} else {
 			write_png(out);
 		}
+		if (pairs == 2 && mode && !strcmp(mode, "cut") && fflush(log) == 0 && truncate(out, 40) == 0) raise(SIGKILL);
 	}
 	fclose(cfg);
 	fputs("done\n", log);
@@ -298,6 +300,16 @@ static void turned_off(void)
 	sh("touch '%s'", GO);
 	for (until = now_ms() + WAIT_MS; pid > 0 && kill((pid_t)pid, 0) == 0 && now_ms() < until; ) usleep(10 * 1000);
 	usleep(300 * 1000);     /* its thread's own end */
+
+	/* The launcher can still be there as its fetch is ended: the file curl
+	 * was writing begins as a PNG and is not whole, and is no badge */
+	sh("rm -f '%s'", LOG);
+	setenv("STANDIN", "cut", 1);
+	rb_fetch_loaded();
+	for (until = now_ms() + WAIT_MS; log_count("url ") < 2 && now_ms() < until; ) usleep(10 * 1000);
+	usleep(500 * 1000);
+	CHECK(log_count("url ") == 2, "the fetch that is cut: %d files asked for", log_count("url "));
+	CHECK(!rb_have(g_set, "10002"), "a badge cut in the middle as its fetch was ended is kept as a whole one");
 	rb_landed();
 	remove(GO);
 	sh("rm -rf '%s/Roms/GBA/.cheevos/badges'", ROOT);

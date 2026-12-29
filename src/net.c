@@ -439,6 +439,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	char cfg[sizeof NET_TMP + 64], part[600];
 	FILE *f;
 	int fd, i, got = 0, devnull;
+	bool ran;
 
 	if (n <= 0) return 0;
 	for (i = 0; i < n; i++)
@@ -463,13 +464,16 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	fclose(f);
 
 	devnull = open("/dev/null", O_WRONLY);
-	run_curl(cfg, devnull >= 0 ? devnull : 1);
+	/* Ended by a signal (the handheld turning off), curl leaves the file it
+	 * was writing cut, and that one begins as a PNG too: none of them is
+	 * kept, and the next fetch asks for all again */
+	ran = run_curl(cfg, devnull >= 0 ? devnull : 1) >= 0;
 	if (devnull >= 0) close(devnull);
 	unlink(cfg);
 
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
-		if (is_png(part) && safe_rename(part, paths[i]) == 0) got++;
+		if (ran && is_png(part) && safe_rename(part, paths[i]) == 0) got++;
 		else unlink(part);
 	}
 	return got;
