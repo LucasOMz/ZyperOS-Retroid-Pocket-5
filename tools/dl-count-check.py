@@ -142,7 +142,7 @@ def walk(binary, tmp):
     state = tmp / "cardslot-state"
     write_whole(state, mounted(SERIAL))
     (tmp / "system").write_text("has cardslot\n")
-    env = dict(R.env_for(card), ZYPEROS_DOWNLOADS_TEST="counted,card2,count,sums,card2=out,count,sums,"
+    env = dict(R.env_for(card), ZYPEROS_DOWNLOADS_TEST="counted,card2,slice=Game Boy,count,sums,card2=out,count,sums,"
                                                        "card2=in,count,sums",
                ZYPEROS_CARDSLOT_STATE=str(state), ZYPEROS_CARD2=str(c2),
                ZYPEROS_SYSTEM_FILE=str(tmp / "system"), ZYPEROS_CARDSLOT_CTL=str(tmp / "cardslot-ctl"))
@@ -210,6 +210,7 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(log)
     need(code == 0, "the launcher ended with %d" % code)
+    need("downloads-test: inside shelf=1" in log, "one step consumed the whole Game Boy shelf")
     joined = [int(m.group(1)) for m in JOINED.finditer(log)]
     ins = [int(m.group(1)) for m in CARD2_IN.finditer(log)]
     if need(joined and joined[-1] >= CARD2_GB,

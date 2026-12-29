@@ -542,7 +542,7 @@ static void download_value(const dl_counts *c, char *out, size_t n)
 	char sz[24], tm[48];
 
 	if (dl_live()) { snprintf(out, n, T(S_DOWNLOADS_RUNNING), run_pct()); return; }
-	if (!c) { snprintf(out, n, "%s", T(S_DOWNLOADS_COUNTING)); return; }
+	if (!c) { snprintf(out, n, "%s", T(dl_count_no_memory() ? S_HARE_NO_MEMORY : S_DOWNLOADS_COUNTING)); return; }
 	if (!online()) { snprintf(out, n, "%s", T(S_MENU_NEEDS_WIFI)); return; }
 	dl_plan_of(c, -1, &pl);
 	{
@@ -577,7 +577,7 @@ static void kind_value(const dl_counts *c, dl_kind k, char *out, size_t n)
 	dl_sum s;
 	const char *b;
 
-	if (!c) { snprintf(out, n, "%s", T(S_DOWNLOADS_COUNTING)); return; }
+	if (!c) { snprintf(out, n, "%s", T(dl_count_no_memory() ? S_HARE_NO_MEMORY : S_DOWNLOADS_COUNTING)); return; }
 	if (!dl_kind_in(k)) { snprintf(out, n, "%s", T(S_SCRAPER_OFF)); return; }
 	if ((b = dl_kind_blocked(c, k))) { snprintf(out, n, "%s", b); return; }
 	dl_sum_of(c, k, &s);
@@ -891,7 +891,7 @@ static void sub_of(dl_view *v, int only, char *out, size_t n, ui_glyph *mark)
 		int d, of;
 
 		dl_count_progress(&d, &of);
-		snprintf(out, n, "%s", T(S_DOWNLOADS_COUNTING));
+		snprintf(out, n, "%s", T(dl_count_no_memory() ? S_HARE_NO_MEMORY : S_DOWNLOADS_COUNTING));
 		return;
 	}
 	if (no_games(v) && card2_shelf_coming() != CARD2_COMING_NONE) {
@@ -2792,7 +2792,7 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 		room += sm.bytes;
 	}
 	if (c) bytes_text((double)room, s->room, sizeof s->room);
-	else snprintf(s->room, sizeof s->room, "%s", T(S_DOWNLOADS_COUNTING));
+	else snprintf(s->room, sizeof s->room, "%s", T(dl_count_no_memory() ? S_HARE_NO_MEMORY : S_DOWNLOADS_COUNTING));
 	rows[SET_SG] = (menu_row){ "SteamGridDB", s->sg, true };
 	rows[SET_SNAPS] = (menu_row){ T(S_SNAPS_HEADING), NULL, true };
 	rows[SET_FOR] = (menu_row){ T(S_SCRAPER_VIDEOS_FOR), T(VIDEOS_FOR[snaps_for()]), true };
@@ -3213,8 +3213,9 @@ static void download(dl_view *v, int only)
 		open_run(v);
 		return;
 	}
-	if (!v->c) {
-		/* still counting: it starts as the count ends */
+	if (!v->c || dl_count_no_memory()) {
+		/* A new press after a failed count requests a fresh count. */
+		if (dl_count_no_memory()) dl_count_again(v->a, v->only);
 		uisound_play(DS_SOUND_ACCEPT);
 		v->pending = only;
 		return;
@@ -3499,6 +3500,7 @@ static void sysgames_keys(dl_view *v, dl_frame *f, unsigned now)
  * (card2_shelf_step), and then a count again with them (check-dl-count).
  * card2=in|out: until the page has seen the second card come in or go out
  * (cardslot's state file, which the check writes) and counted again.
+ * slice=FOLDER: test a single step within that shelf, then count again.
  * sums: each kind's numbers as the count has them, whatever an account or
  * the network says (a host build has no ScreenScraper account), and what
  * Download would get with every kind in (dl_plan_of).
@@ -3572,6 +3574,7 @@ static void test_sums(dl_view *v)
 	dl_plan pl;
 	int k;
 
+	fprintf(stderr, "downloads-test: generation=%u\n", dl_count_gen());
 	if (!v->c) {
 		fprintf(stderr, "downloads-test: sums none\n");
 		return;
@@ -3756,6 +3759,21 @@ static void dl_test(dl_view *v, app *a)
 		if (!strcmp(tok, BTN[i].name)) a->in.pressed[BTN[i].b] = true;
 	if (!strncmp(tok, "wait=", 5)) g_dl_until = now + (unsigned)atoi(tok + 5);
 	if (!strcmp(tok, "count")) g_dl_count_wait = true;
+	if (!strncmp(tok, "slice=", 6)) {
+		int done = 0, of;
+
+		/* A zero budget takes just one unit. A populated shelf must
+		 * give the page a turn before it finishes. */
+		dl_count_again(a, tok + 6);
+		for (int i = 0; i < a->sys.count; i++) {
+			dl_count_step(a, 0);
+			if (!strcmp(a->sys.systems[i].folder, tok + 6)) break;
+		}
+		dl_count_progress(&done, &of);
+		fprintf(stderr, "downloads-test: inside shelf=%d\n",
+		        dl_counting() && done < a->sys.count && !strcmp(a->sys.systems[done].folder, tok + 6));
+		dl_count_again(a, v->only);
+	}
 	if (!strcmp(tok, "counted")) {
 		g_dl_counted_wait = true;
 		g_dl_wait_end = now + DL_TEST_WAIT_MS;
@@ -3932,9 +3950,12 @@ static void dl_page(app *a, const char *only)
 			if (f->v == V_GAMES) sysgames_reload(v, f);
 			dirty = true;
 		}
-		/* The count goes on a system at a time, a frame's share */
-		if (dl_counting()) {
-			dl_count_step(a, DL_COUNT_MS);
+		/* A slice changes nothing on screen until a whole count is ready
+		 * (dl_count_gen below). Take input between slices, without drawing
+		 * the same Counting page for each one. */
+		if (dl_counting() && !dl_count_step(a, DL_COUNT_MS) && dl_count_no_memory()) {
+			/* No result. A pending press must not carry into a later count. */
+			v->pending = -2;
 			dirty = true;
 		}
 		/* ...and the music's, a few songs a frame: what the Music row and
@@ -4031,7 +4052,8 @@ static void dl_page(app *a, const char *only)
 		       (f->v == V_RUN && v->rp.state != RADL_WORKING);
 		if (now - beat >= 1000) { beat = now; dirty = true; }
 		if (!dirty && !anim) {
-			plat_input_wait(f->v == V_RUN || dl_counting() ? 16 : 80);
+			if (!dl_counting() || dl_count_waiting())
+				plat_input_wait(f->v == V_RUN || dl_counting() ? 16 : 80);
 			continue;
 		}
 		dirty = false;
@@ -4046,6 +4068,7 @@ static void dl_page(app *a, const char *only)
 		plat_present();
 		ui_frame_rest(8);
 	}
+	dl_count_cancel();
 	close_run_view();
 	nc_stop();
 	mt_stop();

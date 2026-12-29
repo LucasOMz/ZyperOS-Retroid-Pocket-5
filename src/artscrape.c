@@ -802,7 +802,6 @@ static bool ext_allowed(const char *name, const char *exts)
  * here. Few on any card, so a table rather than a path a game. */
 #define RDIRS_MAX 256
 static char           g_rdirs[RDIRS_MAX][LIB_PATH];
-static int            g_nrdirs;
 static unsigned short g_rdir[ENTRIES_MAX];
 
 /* The launch path of ROM `i` in its system's folder: its folder of games,
@@ -813,6 +812,17 @@ static void rom_file(int i, char *out, size_t n)
 	else snprintf(out, n, "%s%s", g_roms[i], g_rext[i]);
 }
 
+/* Synchronous callers consume one stem at a time. Only a run or a
+ * resumable count needs a whole table after the directory walk. */
+typedef struct {
+	char **have;
+	int nhave, missing;
+	void (*fn)(const char *, void *);
+	void *ctx;
+} missing_walk;
+
+static void missing_visit(missing_walk *walk, const char *dir, const char *stem, const char *ext);
+
 /* The ROM stems of one system's folder, and of the folders of games in it, as
  * the shelf lists them (lib_scan_listing): a game is a file the extension
  * list in systems.cfg takes, so `.media/`, dotfiles and a stray text file
@@ -820,20 +830,23 @@ static void rom_file(int i, char *out, size_t n)
  * to have any. A disc set is a folder of its own and stays out, as it always
  * did here. A game that is another folder's on the shelf (`apart`, NULL for
  * none) is no game of this folder's (src/dlcard2.h). */
-static void read_roms(const char *dir, const char *exts, const dl_apart *apart)
+static int list_roms(const char *dir, const char *exts, const dl_apart *apart,
+                     char stems[][NAME_MAX_], char extensions[][12], char dirs[][LIB_PATH], unsigned short *where,
+                     missing_walk *walk)
 {
 	char root[ARTPATH_MAX];
 	const char *slash = strrchr(dir, '/');
 	game_list l = { 0 };
+	const game_entry *seen[RDIRS_MAX];
+	int n = 0, ndirs = 0;
 
-	g_nroms = 0;
-	g_nrdirs = 0;
 	snprintf(root, sizeof root, "%.*s", slash ? (int)(slash - dir) : 1, slash ? dir : ".");
-	if (!lib_scan_listing(root, slash ? slash + 1 : dir, exts, &l)) { lib_free(&l); return; }
+	if (!lib_scan_listing(root, slash ? slash + 1 : dir, exts, &l)) { lib_free(&l); return 0; }
 	dl_apart_drop(&l, apart, root, exts);
-	for (int k = 0; k < l.count && g_nroms < ENTRIES_MAX; k++) {
+	for (int k = 0; k < l.count && n < ENTRIES_MAX; k++) {
 		const game_entry *e = &l.items[k];
-		const char *own = e->file + (e->dir ? e->dir + 1 : 0), *dot;
+		const char *own = e->file + (e->dir ? e->dir + 1 : 0), *dot, *ext;
+		char local[NAME_MAX_], *stem = walk ? local : stems[n];
 		int d = 0;
 
 		/* A disc set's own folder */
@@ -845,24 +858,33 @@ static void read_roms(const char *dir, const char *exts, const dl_apart *apart)
 		/* A name cut short does not crash, it names a DIFFERENT file - so
 		 * truncation is skipped rather than survived */
 		dot = strrchr(own, '.');
-		if (snprintf(g_roms[g_nroms], NAME_MAX_, "%.*s",
+		if (snprintf(stem, NAME_MAX_, "%.*s",
 		             dot && dot != own ? (int)(dot - own) : (int)strlen(own), own) >= NAME_MAX_ ||
-		    (dot && strlen(dot) >= sizeof g_rext[0]))
+		    (dot && strlen(dot) >= sizeof extensions[0]))
 			continue;
-		snprintf(g_rext[g_nroms], sizeof g_rext[0], "%s", dot && dot != own ? dot : "");
+		ext = dot && dot != own ? dot : "";
 		if (e->dir) {
-			for (d = 0; d < g_nrdirs; d++)
-				if (!strncmp(g_rdirs[d], e->file, e->dir) && !g_rdirs[d][e->dir]) break;
-			if (d == g_nrdirs) {
-				if (g_nrdirs == RDIRS_MAX) continue;
-				snprintf(g_rdirs[g_nrdirs++], LIB_PATH, "%.*s", (int)e->dir, e->file);
+			for (d = 0; d < ndirs; d++)
+				if (seen[d]->dir == e->dir && !memcmp(seen[d]->file, e->file, e->dir)) break;
+			if (d == ndirs) {
+				if (ndirs == RDIRS_MAX) continue;
+				seen[ndirs++] = e;
+				if (dirs) snprintf(dirs[d], LIB_PATH, "%.*s", (int)e->dir, e->file);
 			}
 			d++;
 		}
-		g_rdir[g_nroms] = (unsigned short)d;
-		g_nroms++;
+		if (walk) missing_visit(walk, dir, stem, ext);
+		else snprintf(extensions[n], sizeof extensions[0], "%s", ext);
+		if (where) where[n] = (unsigned short)d;
+		n++;
 	}
 	lib_free(&l);
+	return n;
+}
+
+static void read_roms(const char *dir, const char *exts, const dl_apart *apart)
+{
+	g_nroms = list_roms(dir, exts, apart, g_roms, g_rext, g_rdirs, g_rdir, NULL);
 }
 
 /* art_rom_crc for ROM `i`, in the folder of games it is kept in */
@@ -1491,22 +1513,71 @@ int art_missing(const char *dir, const char *exts,
 int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *apart,
                       void (*fn)(const char *stem, void *ctx), void *ctx)
 {
-	int i, n = 0, nhave;
+	missing_walk walk = { .fn = fn, .ctx = ctx };
+
+	walk.have = cover_stems(dir, &walk.nhave);
+	list_roms(dir, exts, apart, NULL, NULL, NULL, NULL, &walk);
+	for (int i = 0; i < walk.nhave; i++) free(walk.have[i]);
+	free(walk.have);
+	return walk.missing;
+}
+
+static void missing_visit(missing_walk *walk, const char *dir, const char *stem, const char *ext)
+{
+	if (walk->nhave && bsearch(&stem, walk->have, (size_t)walk->nhave, sizeof *walk->have, cmp_name)) return;
+	if (es_cover_at(dir, stem, ext)) return;
+	if (walk->fn) walk->fn(stem, walk->ctx);
+	walk->missing++;
+}
+
+/* A page can count while a run uses g_roms, and stop between two games.
+ * Its listing, including the rule for which files make the cut, is the
+ * run's own but the storage belongs to the count alone. */
+struct art_missing_list {
+	char stems[ENTRIES_MAX][NAME_MAX_], extensions[ENTRIES_MAX][12];
+	char dirs[RDIRS_MAX][LIB_PATH];
 	char **have;
+	int at, n, nhave;
+};
 
-	read_roms(dir, exts, apart);
-	have = cover_stems(dir, &nhave);
-	for (i = 0; i < g_nroms; i++) {
-		const char *stem = g_roms[i];
+art_missing_list *art_missing_open(const char *dir, const char *exts, const dl_apart *apart)
+{
+#ifdef ZYPEROS_DESK
+	/* dl-empty-check: deny just the chosen listing, then let the next
+	 * opening recover. Only the scripted desktop launcher uses this. */
+	static int lists;
+	const char *deny = getenv("ZYPEROS_TEST_DL_NO_LIST");
 
-		if (nhave && bsearch(&stem, have, (size_t)nhave, sizeof *have, cmp_name)) continue;
-		if (es_cover_at(dir, g_roms[i], g_rext[i])) continue;
-		if (fn) fn(g_roms[i], ctx);
-		n++;
-	}
-	for (i = 0; i < nhave; i++) free(have[i]);
-	free(have);
-	return n;
+	if (deny && getenv("ZYPEROS_DOWNLOADS_TEST") &&
+	    __atomic_add_fetch(&lists, 1, __ATOMIC_RELAXED) == atoi(deny)) return NULL;
+#endif
+	art_missing_list *l = malloc(sizeof *l);
+
+	if (!l) return NULL;
+	l->at = 0;
+	l->n = list_roms(dir, exts, apart, l->stems, l->extensions, l->dirs, NULL, NULL);
+	l->have = cover_stems(dir, &l->nhave);
+	return l;
+}
+
+bool art_missing_next(art_missing_list *l, const char *dir, void (*fn)(const char *, void *), void *ctx, int *n)
+{
+	int i;
+
+	if (!l || l->at >= l->n) return false;
+	i = l->at++;
+	missing_walk walk = { .fn = fn, .ctx = ctx, .have = l->have, .nhave = l->nhave };
+	missing_visit(&walk, dir, l->stems[i], l->extensions[i]);
+	*n += walk.missing;
+	return true;
+}
+
+void art_missing_close(art_missing_list *l)
+{
+	if (!l) return;
+	for (int i = 0; i < l->nhave; i++) free(l->have[i]);
+	free(l->have);
+	free(l);
 }
 
 /* ---- the checksum ------------------------------------------------------- */

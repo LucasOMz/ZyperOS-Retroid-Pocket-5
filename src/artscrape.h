@@ -232,8 +232,7 @@ bool art_rom_crc(const char *dir, const char *stem, const char *exts,
 const char *art_collection(const char *folder, int n);
 
 /* Every game in `dir` (games are the files `exts` allows) with no cover yet,
- * by stem, handed to `fn` in folder order. Returns how many. Not while a Box
- * Art run is going: it reads the folder into the same list a run uses. */
+ * by stem, handed to `fn` in folder order. Returns how many. */
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx);
 /* The same for one of a system's folders on either card, less the games that
@@ -241,6 +240,13 @@ int art_missing(const char *dir, const char *exts,
 struct dl_apart;
 int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *apart,
                       void (*fn)(const char *stem, void *ctx), void *ctx);
+
+/* The same count one game at a time. Open reads the folder into a private
+ * list. Next returns false at the end; close also drops a partial count. */
+typedef struct art_missing_list art_missing_list;
+art_missing_list *art_missing_open(const char *dir, const char *exts, const struct dl_apart *apart);
+bool art_missing_next(art_missing_list *l, const char *dir, void (*fn)(const char *, void *), void *ctx, int *n);
+void art_missing_close(art_missing_list *l);
 
 /* Whether a run looks for a shelf's missing covers at all: libretro has a
  * collection for it, or SteamGridDB a key to ask (src/sgdb.h). A run passes
