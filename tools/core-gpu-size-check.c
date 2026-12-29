@@ -10,8 +10,11 @@
  * 480x272: a quarter of the picture over the whole screen, until the game was
  * started again (a Smart Pro S's log, "GPU frame 480x272 of 480x272").
  *
- * Diatom's own two files, with a core made here and a port that only notes
- * what it is asked. Plain C, no device. The picture itself, on a real OpenGL
+ * And a recording that starts after the change holds two of the larger frames,
+ * its smallest room (diatom/src/rec.c), not two of the size at the start.
+ *
+ * Diatom's own files, with a core made here, a port that only notes what it
+ * is asked and no encoder. Plain C, no device. The picture itself, on a real OpenGL
  * ES: make check-gpu-upright. */
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +22,7 @@
 #include "diatom.h"
 #include "autorate.h"
 #include "fdsdisk.h"
+#include "../diatom/src/rec.c"   /* its ring, and what it dropped */
 
 static int failures;
 #define CHECK(c, ...) do { printf(c ? "  ok   " : "  FAIL "); printf(__VA_ARGS__); printf("\n"); \
@@ -90,6 +94,7 @@ uint32_t diatom_port_input_state(void) { return 0; }
 bool diatom_port_input_sticks_pushed(void) { return false; }
 void diatom_port_log(diatom_log_level lvl, const char *msg) { (void)lvl; (void)msg; }
 uint64_t diatom_port_now_us(void) { return 0; }
+char **pc_environ(void) { return calloc(1, sizeof(char *)); }
 bool diatom_port_rumble(uint16_t strong, uint16_t weak, float scale) { (void)strong; (void)weak; (void)scale; return false; }
 bool diatom_port_usb(diatom_usb *u) { (void)u; return false; }
 void diatom_proto_send(const char *fmt, ...) { (void)fmt; }
@@ -174,6 +179,25 @@ static void stop(void)
 	diatom_hw_end();
 }
 
+/* No encoder takes them, so the ring keeps what it has room for */
+static void recorded(void)
+{
+	const rec_spec s = { .bin = "build-native/no-encoder", .base = "build-native/no-recording", .rate = 44100, .fps = 60,
+	                     .aspect = 16.0 / 9, .w = 1920, .h = 1088, .max_w = 480, .max_h = 272,
+	                     .fmt = DIATOM_PIX_XRGB8888 };
+	uint32_t *px = calloc((size_t)s.w * (size_t)s.h, sizeof *px);
+
+	if (px && rec_start(&s)) {
+		rec_turn(px, s.w, s.h, (size_t)s.w * 4, s.fmt, 735);
+		rec_turn(px, s.w, s.h, (size_t)s.w * 4, s.fmt, 735);
+		pthread_mutex_lock(&R.mx);
+		CHECK(!R.res.dropped, "  two frames of 1920x1088 wait for the encoder, %ld dropped", (long)R.res.dropped);
+		pthread_mutex_unlock(&R.mx);
+		rec_stop(REC_BY_HAND);
+	} else CHECK(false, "  no recording started");
+	free(px);
+}
+
 int main(void)
 {
 	printf("a core on OpenGL ES\n");
@@ -216,6 +240,9 @@ int main(void)
 	start(RETRO_HW_CONTEXT_NONE);
 	frame(2, RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO);
 	CHECK(answer && !sized && !begun, "  has no area to size");
+
+	printf("a recording of a game that went from 1x to 4x\n");
+	recorded();
 
 	if (failures) {
 		printf("core-gpu-size: %d failed\n", failures);
