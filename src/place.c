@@ -58,6 +58,7 @@ static void playing_path(char *out, size_t n)
 /* The record's file is written and removed under one lock, with the removal
  * that a start asks for after its first frame (src/playrec.h) */
 static bool g_starting;   /* inside the start's look at the record (playing_restore) */
+static bool g_no_word;    /* the record's game ended without a word (playing_ended) */
 
 const char *playing_record(void)
 {
@@ -74,6 +75,7 @@ bool playing_set(app *a)
 	int o = shelf_owner(a, a->sys_cursor, v->cursor);
 
 	if (v->list.count == 0) return false;
+	playing_ended(true);              /* nothing is known against a new game */
 	playing_path(p, sizeof p);
 	/* The GAME's system, not the shelf's - launching from Favorites otherwise
 	 * records a system that does not own the ROM, exactly as the launch path
@@ -145,7 +147,21 @@ void playing_mark_asked(void)
 	fprintf(stderr, "playing: %s %s marked as turned off, in %u ms\n", tag, file, plat_now_ms() - t0);
 }
 
-void playing_mark_clean(void) { playing_add("off\n"); }
+void playing_ended(bool told) { g_no_word = !told; }
+
+/* The way out is done, and with it the game's state is on the card - but for a
+ * game that ended without a word, which stood still until the launcher ended
+ * its emulator, or died with it: nobody knows that it wrote one. Its record
+ * stays at "asked", and the next start looks at the state's own time
+ * (restore_record). Marked as done, such a game was gone back into at each
+ * start, on the state it stood still on: six starts one after another stood
+ * at the start's animation or at the game's start picture (a TrimUI Brick, a
+ * DS game, Board #543, 2026-12-29). */
+void playing_mark_clean(void)
+{
+	if (g_no_word) playing_mark_asked();
+	else playing_add("off\n");
+}
 
 void playing_clear(void)
 {

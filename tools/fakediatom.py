@@ -21,8 +21,10 @@ the root it is installed in:
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
   a kill), "quit" (played until STOP comes, then as "crash"), "vulkan" (as
   "crash", in the core's first Vulkan frame: only a game that was not sent
-  novulkan=1), or "held" (played until STOP comes, then EXIT reason=user, with
-  PAUSED to a PAUSE and RUNNING to a RESUME: a game whose menu a check opens);
+  novulkan=1), "held" (played until STOP comes, then EXIT reason=user, with
+  PAUSED to a PAUSE and RUNNING to a RESUME: a game whose menu a check opens),
+  or "stuck" (it stands still: no word to STOP and no end at a TERM, until the
+  launcher kills it);
 - diatom-plays: a shell command, run as each game is played, before it ends: a
   play that takes its time, or something done to the card meanwhile;
 - diatom-idle: nobody plays the game: IDLE, as MENU > Auto Off says it, and
@@ -43,6 +45,7 @@ import socket
 import subprocess
 import struct
 import sys
+import time
 from pathlib import Path
 
 
@@ -176,6 +179,10 @@ def main():
                     how = how.read_text() if how.exists() else ''
                     if how in ('quit', 'held') and verb == 'SETIDLE':
                         continue
+                    if how == 'stuck':
+                        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                        time.sleep(60)          # far past the launcher's kill
+                        os._exit(1)
                     if how == 'vulkan' and vulkan:
                         c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\tdraw=vulkan\n')
                         os._exit(139)
