@@ -244,6 +244,17 @@ the launch script selects and which directories it puts first. Include any
 libraries that the game mounts from a runtime. Test the binary with the
 matching ARM loader and check the first frame on the device.
 
+**A port's own library that cannot load.** A port may bring a library made on
+another Linux, whose own needs no image here has: OpenAL built with sndio,
+SDL2 or curl from a desktop. Its script puts that folder first, so the
+system's own library of the same name is never tried. Before a port starts,
+the launcher reads what each library in the port's folder asks for
+(`src/portown.h`), and where one asks for a name that neither the port nor
+the system has, launch.sh binds the system's library of that name over it, in
+the port's own mounts. The card is not changed, and a library that can load is
+left alone. It needs nothing from a new handheld but its `lib`, `usr/lib` and
+`usr/lib32`; `make check-portown` holds the rule.
+
 `HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
 A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
 to its top clock sooner and keeps it there longer (`port_clocks_hold`), and

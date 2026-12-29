@@ -61,6 +61,7 @@
 #include "portgfx.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "portown.h"
 #include "portzip_run.h"
 #include "port_saves.h"
 #include "private.h"
@@ -568,6 +569,20 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		bool vulkan = !run && !strcmp(port_graphics_lib(s, roms, folder, file, lib, sizeof lib), PORTGFX_VULKAN);
 
 		if (!vulkan) lib[0] = '\0';
+		/* The port's own libraries that cannot load here, for which
+		 * launch.sh lets the system's stand in (src/portown.h). None for a
+		 * port with save states: no state of one with a library covered was
+		 * ever saved and loaded */
+		if (run || listed) {
+			unlink(plat_flag(PORTOWN_LIST));
+		} else {
+			char dir[LIB_PATH * 2];
+			int own;
+
+			snprintf(dir, sizeof dir, "%s/%s", roms, folder);
+			own = portown_write(plat_flag(PORTOWN_LIST), dir, file);
+			if (own < 0) fprintf(stderr, "port: couldn't write %s\n", PORTOWN_LIST);
+		}
 		if (!run) {
 			FILE *note;
 
