@@ -34,6 +34,7 @@
 
 #include "ladspa.h"
 #include "eqtune.h"
+#include "speakerhold.h"
 
 /* ZyperOS's own number, one past its equalizer's; the config loads the
  * plugin by its folder and label, never by this */
@@ -88,7 +89,7 @@ static int settings(ztn *z, unsigned long frames, tune_params *p)
 		z->seen = 1;
 		z->held = 2;
 	}
-	return tune_share_take(z->share, &z->seen, &z->held, TUNE_HOLD_ALL, p);
+	return tune_share_take(z->share, &z->seen, &z->held, 0, p);
 }
 
 static LADSPA_Handle instantiate(const LADSPA_Descriptor *d, unsigned long rate)

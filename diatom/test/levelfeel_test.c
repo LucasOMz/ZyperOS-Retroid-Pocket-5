@@ -188,14 +188,6 @@ int main(void)
 	game_at(0);
 	snprintf(wav, sizeof wav, "/tmp/levelfeel-%d.wav", (int)getpid());
 	snprintf(bad, sizeof bad, "/tmp/levelfeel-%d.txt", (int)getpid());
-	/* The game's sound as it came: no speaker's tuning (eqtune_follow.h),
-	 * whatever a launcher here left in /run/zyperos */
-	{
-		char none[64];
-
-		snprintf(none, sizeof none, "/tmp/levelfeel-%d.no-eqtune", (int)getpid());
-		setenv("ZYPEROS_EQTUNE_FILE", none, 1);
-	}
 	write_wav(wav, 1440);
 	{
 		FILE *f = fopen(bad, "w");

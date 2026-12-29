@@ -12,10 +12,12 @@
  * adapter and a Bluetooth headset are never tuned, whatever the row says.
  * The player's own Equalizer runs first and is left as it is.
  *
- * The launcher only says what is wanted. The chain runs in the programs
- * that play - Diatom, MP4, the menu music - which follow one shared file
- * (src/eqtune_follow.h): the profile's settings with `on` as the row is, and
- * a bit a program for whose sound is not on the speaker now. */
+ * The launcher only says what is wanted. The chain runs once, in the shared
+ * output (src/mixbus.c), on the sum of the game, the song and the menu music
+ * after the volume's boost. It follows one shared file (src/eqtune_follow.h):
+ * the profile's settings with `on` as the row is, and a hold while the sound
+ * is not on the speaker. A recording and Share Screen hold it off too, by
+ * themselves (src/speakerhold.h). */
 
 #include <stdbool.h>
 
@@ -32,9 +34,13 @@ const char *spktune_name(void);
 bool spktune_on(void);
 void spktune_set(bool on);
 
-/* Whose sound is on the speaker now: games' (Diatom's), MP4's, and the menu
- * music's. Said every pass by the one that routes the sound (aout_route.c);
- * written only on a change. */
-void spktune_route(bool games, bool mp4, bool music);
+/* For the programs that route the sound while the launcher is away, beside a
+ * port and in its menu: the launcher's file as it is, for spktune_route to
+ * write. No profile is read and no setting written. */
+void spktune_join(void);
+
+/* Whether the sound is on the speaker now. Said every pass by the one that
+ * routes the sound (aout_route.c); written only on a change. */
+void spktune_route(bool speaker);
 
 #endif

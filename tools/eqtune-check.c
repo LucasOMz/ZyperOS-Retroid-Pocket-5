@@ -16,11 +16,12 @@
  * And what it costs: a second of 48 kHz stereo through eight bands, the
  * compressor and the limiter, against the second it lasts.
  *
- * Then a program that plays (src/eqtune_follow.h), on a file of the check's
- * own: with no file nothing is followed, a file just made is bypassed, the
- * settings put are heard, a hold of another program's leaves them, its own
- * hold gives the sound back as it came to the sample, and letting go brings
- * the tuning back. Not on Windows, which has no mmap.
+ * Then the shared output's follower (src/eqtune_follow.h), on a file of the
+ * check's own: with no file nothing is followed, a file just made is bypassed,
+ * the settings put are heard, a hold gives the sound back as it came to the
+ * sample, so does a capture's lock (src/speakerhold.h) and one that ended
+ * without a word, and letting go brings the tuning back. Not on Windows,
+ * which has no mmap.
  *
  * And each profile named on the command line (make check-eqtune names
  * res/speaker's) is one the launcher would take.
@@ -36,6 +37,8 @@
 #include "../src/eqtune.h"
 #include "../src/eqtune_profile.h"
 #ifndef _WIN32
+#include <signal.h>
+#include <sys/wait.h>
 #include "../src/eqtune_follow.h"
 #endif
 
@@ -150,32 +153,29 @@ static double comp_out(int rms, double level)
 }
 
 #ifndef _WIN32
-/* A program that plays: 100 ms chunks of a 440 Hz tone, 16 bits */
+/* The shared output: 100 ms blocks of a 440 Hz tone, a sum on 16 bits' scale */
 #define FOLLOW_N 4800
-static int16_t f_was[FOLLOW_N * 2], f_pcm[FOLLOW_N * 2];
+static int32_t f_was[FOLLOW_N * 2], f_pcm[FOLLOW_N * 2];
 
-static double peak16(const int16_t *s, int from, int to)
+static double peak_sum(const int32_t *s, int from, int to)
 {
 	int i, m = 0;
 
-	for (i = from * 2; i < to * 2; i++) {
-		const int v = s[i] < 0 ? -s[i] : s[i];
-
-		if (v > m) m = v;
-	}
+	for (i = from * 2; i < to * 2; i++)
+		if (abs(s[i]) > m) m = abs(s[i]);
 	return (double)m;
 }
 
-/* A chunk of the tone through the follow, as a program's loop does it */
-static void follow_chunk(tune_follow *f)
+/* A block of the tone through the follow, as the output does it */
+static void follow_block(tune_follow *f)
 {
 	memcpy(f_pcm, f_was, sizeof f_pcm);
-	if (tune_follow_ready(f)) tune_follow_s16(f, f_pcm, FOLLOW_N);
+	if (tune_follow_ready(f)) tune_follow_sum(f, f_pcm, FOLLOW_N);
 }
 
 static double follow_gain(void)
 {
-	return db(peak16(f_pcm, FOLLOW_N / 2, FOLLOW_N) / peak16(f_was, FOLLOW_N / 2, FOLLOW_N));
+	return db(peak_sum(f_pcm, FOLLOW_N / 2, FOLLOW_N) / peak_sum(f_was, FOLLOW_N / 2, FOLLOW_N));
 }
 
 static void follow_checks(void)
@@ -191,14 +191,14 @@ static void follow_checks(void)
 	remove(path);
 	setenv("ZYPEROS_EQTUNE_FILE", path, 1);
 	for (i = 0; i < FOLLOW_N; i++)
-		f_was[i * 2] = f_was[i * 2 + 1] = (int16_t)lrint(8000.0 * sin(2.0 * 3.14159265358979323846 * 440.0 * i / RATE));
+		f_was[i * 2] = f_was[i * 2 + 1] = (int32_t)lrint(8000.0 * sin(2.0 * 3.14159265358979323846 * 440.0 * i / RATE));
 
-	tune_follow_open(&f, RATE, TUNE_HOLD_GAMES);
+	tune_follow_open(&f, RATE, true);
 	report(!tune_follow_ready(&f), "no file: nothing is followed", 0);
 	s = tune_share_map(1, &rw);
 	report(s != NULL && rw, "the one that writes the settings makes the file", 0);
 	if (!s) return;
-	tune_follow_open(&f, RATE, TUNE_HOLD_GAMES);
+	tune_follow_open(&f, RATE, true);
 	report(!tune_follow_ready(&f), "a file just made is bypassed", 0);
 
 	plain(&p);
@@ -206,29 +206,64 @@ static void follow_checks(void)
 	p.comp_on = 0;
 	p.pre_db = -6.0f;
 	tune_share_put(s, &p);
-	report(tune_follow_ready(&f), "settings put are taken at the next chunk", 0);
-	follow_chunk(&f);
-	report(fabs(follow_gain() + 6.0) < 0.05, "and heard: a -6 dB trim is 6 dB down, 16 bits in and out", follow_gain());
+	report(tune_follow_ready(&f), "settings put are taken at the next block", 0);
+	follow_block(&f);
+	report(fabs(follow_gain() + 6.0) < 0.05, "and heard: a -6 dB trim is 6 dB down", follow_gain());
 	report(s->out_db < -10.0f && s->out_db > -14.0f, "and the meters are left in the file", s->out_db);
 
-	TUNE_STORE(&s->hold, TUNE_HOLD_MP4);
-	follow_chunk(&f);
-	report(fabs(follow_gain() + 6.0) < 0.05, "another program's hold leaves it", follow_gain());
+	TUNE_STORE(&s->hold, TUNE_HOLD);
+	follow_block(&f);    /* the 20 ms out */
+	follow_block(&f);
+	report(!memcmp(f_pcm, f_was, sizeof f_pcm), "off the speaker, the sound is as it came, to the sample", 0);
+	TUNE_STORE(&s->hold, 0u);
+	follow_block(&f);    /* the 20 ms in */
+	follow_block(&f);
+	report(fabs(follow_gain() + 6.0) < 0.05, "and back on it the tuning is back", follow_gain());
 
-	TUNE_STORE(&s->hold, TUNE_HOLD_GAMES | TUNE_HOLD_MP4);
-	follow_chunk(&f);    /* the 20 ms out */
-	follow_chunk(&f);
-	report(!memcmp(f_pcm, f_was, sizeof f_pcm), "its own hold gives the sound back as it came, to the sample", 0);
+#ifdef F_OFD_SETLK
+	{
+		int fd = speakerhold_take(), two = speakerhold_take(), st = 0, said[2];
+		char c = 0;
+		pid_t pid;
 
-	TUNE_STORE(&s->hold, TUNE_HOLD_MP4);
-	follow_chunk(&f);    /* the 20 ms in */
-	follow_chunk(&f);
-	report(fabs(follow_gain() + 6.0) < 0.05, "and letting go brings the tuning back", follow_gain());
+		report(fd >= 0 && two >= 0, "a recording and a share can both hold it off", fd);
+		follow_block(&f);
+		follow_block(&f);
+		report(!memcmp(f_pcm, f_was, sizeof f_pcm), "while they listen the sound is as it came, to the sample", 0);
+		close(fd);
+		follow_block(&f);
+		follow_block(&f);
+		report(!memcmp(f_pcm, f_was, sizeof f_pcm), "with one of them left, still", 0);
+		close(two);
+		follow_block(&f);
+		follow_block(&f);
+		report(fabs(follow_gain() + 6.0) < 0.05, "and with none the tuning is back", follow_gain());
 
+		/* A capture that is killed says nothing */
+		if (pipe(said) != 0 || (pid = fork()) < 0) return;
+		if (!pid) {
+			c = speakerhold_take() >= 0;
+			if (write(said[1], &c, 1) != 1) _exit(1);
+			pause();
+			_exit(0);
+		}
+		report(read(said[0], &c, 1) == 1 && c && speakerhold_held(f.fd), "another program's hold is seen", c);
+		kill(pid, SIGKILL);
+		waitpid(pid, &st, 0);
+		report(!speakerhold_held(f.fd), "and is gone with it when it is killed", 0);
+		close(said[0]);
+		close(said[1]);
+	}
+#endif
+
+	tune_follow_open(&f, RATE, false);
+	follow_block(&f);
+	report(!memcmp(f_pcm, f_was, sizeof f_pcm), "a headset or a DAC is never tuned", 0);
+	tune_follow_open(&f, RATE, true);
 	p.on = 0;
 	tune_share_put(s, &p);
-	follow_chunk(&f);
-	follow_chunk(&f);
+	follow_block(&f);
+	follow_block(&f);
 	report(!memcmp(f_pcm, f_was, sizeof f_pcm), "turned off, the sound is as it came, to the sample", 0);
 
 	tune_follow_close(&f);
@@ -391,6 +426,28 @@ int main(int argc, char **argv)
 	report(!memcmp(in + (RATE - 4800) * 2, out + (RATE - 4800) * 2, 4800 * 2 * sizeof *in),
 	       "after which nothing is touched", 0);
 
+	/* Turned on and off again 800 frames into the 960 of the crossfade: it is
+	 * out after 800 more, inside one run of 1024. From that sample on the
+	 * sound is as it came, in the same run as in the next one. */
+	{
+		int k, first = -1, last = -1;
+
+		tune_init(&t, RATE, 1.0f);
+		tune_set(&t, &q);
+		q.on = 1;
+		tune_set(&t, &q);
+		memcpy(out, in, sizeof out);
+		tune_run_f(&t, out, 800);
+		q.on = 0;
+		tune_set(&t, &q);
+		tune_run_f(&t, out + 800 * 2, 1024);
+		for (k = 800 + 808; k < 800 + 1024; k++)
+			if (memcmp(out + k * 2, in + k * 2, 2 * sizeof *in)) { if (first < 0) first = k - 800; last = k - 800; }
+		report(memcmp(out, in, 800 * 2 * sizeof *in) != 0, "a crossfade that turns back was heard on its way in", 0);
+		report(first < 0, "and leaves the sound as it came from the sample where it ended", first);
+		if (first >= 0) printf("    still the chain's from frame %d to %d of the run\n", first, last);
+	}
+
 	/* The file */
 	{
 		static tune_share s;
@@ -478,21 +535,17 @@ int main(int argc, char **argv)
 		p.pre_db = -6.0f;
 		tune_share_put(&sh, &p);
 		sh.magic = TUNE_SHARE_MAGIC;
-		report(tune_share_take(&sh, &seen, &held, TUNE_HOLD_GAMES, &q) == 1 && q.on == 1 && held == 0,
+		report(tune_share_take(&sh, &seen, &held, 0, &q) == 1 && q.on == 1 && held == 0,
 		       "the settings are taken as they are with no hold", q.on);
-		report(tune_share_take(&sh, &seen, &held, TUNE_HOLD_GAMES, &q) == 0, "and not taken twice", 0);
-		sh.hold = TUNE_HOLD_GAMES;
-		report(tune_share_take(&sh, &seen, &held, TUNE_HOLD_GAMES, &q) == 1 && q.on == 0 && q.pre_db == -6.0f && held == 1,
+		report(tune_share_take(&sh, &seen, &held, 0, &q) == 0, "and not taken twice", 0);
+		sh.hold = TUNE_HOLD;
+		report(tune_share_take(&sh, &seen, &held, 0, &q) == 1 && q.on == 0 && q.pre_db == -6.0f && held == 1,
 		       "a hold turns the chain off and leaves the settings", q.on);
+		report(tune_share_take(&sh, &seen, &held, 1, &q) == 0, "a reason of the reader's own beside it changes nothing", 0);
 		sh.hold = 0;
-		report(tune_share_take(&sh, &seen, &held, TUNE_HOLD_GAMES, &q) == 1 && q.on == 1,
+		report(tune_share_take(&sh, &seen, &held, 1, &q) == 0, "and holds alone", 0);
+		report(tune_share_take(&sh, &seen, &held, 0, &q) == 1 && q.on == 1,
 		       "letting go brings the tuning back", q.on);
-		sh.hold = TUNE_HOLD_MP4;
-		report(tune_share_take(&sh, &seen, &held, TUNE_HOLD_GAMES, &q) == 0,
-		       "another program's hold is not this one's", 0);
-		sh.hold = TUNE_HOLD_ALL;
-		report(tune_share_take(&sh, &seen, &held, TUNE_HOLD_GAMES, &q) == 1 && q.on == 0,
-		       "everyone's hold is", q.on);
 	}
 
 	/* What it costs: eight bands, the compressor and the limiter */

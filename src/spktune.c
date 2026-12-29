@@ -19,10 +19,6 @@ static char                 g_name[TUNE_PROFILE_NAME];
 static bool                 g_here;
 static bool                 g_on = true;
 static volatile tune_share *g_share;
-/* The hold last written. Never one this file writes at first, so the first
- * route is always said. */
-static uint32_t             g_hold_said = TUNE_HOLD_ALL;
-
 /* The profile into the shared file, `on` as the row is */
 static void said(void)
 {
@@ -86,12 +82,17 @@ void spktune_set(bool on)
 	said();
 }
 
-void spktune_route(bool games, bool mp4, bool music)
+void spktune_join(void)
 {
-	const uint32_t h = (games ? 0u : TUNE_HOLD_GAMES) | (mp4 ? 0u : TUNE_HOLD_MP4) |
-	                   (music ? 0u : TUNE_HOLD_MUSIC);
+	/* Never made here: a handheld with no profile has none */
+	if (!g_share && access(tune_share_path(), W_OK) == 0) g_share = tune_share_map(1, NULL);
+}
 
-	if (!g_share || h == g_hold_said) return;
-	TUNE_STORE(&g_share->hold, h);
-	g_hold_said = h;
+void spktune_route(bool speaker)
+{
+	const uint32_t hold = speaker ? 0u : TUNE_HOLD;
+
+	/* Against the file and not a memory of it: the in-game menu's word is
+	 * written by another program than the port's */
+	if (g_share && TUNE_LOAD(&g_share->hold) != hold) TUNE_STORE(&g_share->hold, hold);
 }

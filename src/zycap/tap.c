@@ -11,6 +11,7 @@
  * A Bluetooth headset is on no mix of the system's: its sound is headset.h's. */
 #include "headset.h"
 #include "source.h"
+#include "../speakerhold.h"
 #include "tap.h"
 #include "tapmix.h"
 
@@ -42,6 +43,7 @@ static struct {
 	tap_level   level;
 	int         turns;
 } T;
+static int g_hold = -1;               /* the speaker's tuning off while the codec is read */
 
 static bool usb_in(void) { return access(USB_IS, F_OK) == 0; }
 
@@ -136,6 +138,8 @@ void source_mute(void)
 	if (T.pcm) snd_pcm_close(T.pcm);
 	if (T.ctl) snd_ctl_close(T.ctl);
 	memset(&T, 0, sizeof T);
+	if (g_hold >= 0) close(g_hold);
+	g_hold = -1;
 }
 
 bool source_sound(ear_codec *c, unsigned *rate)
@@ -155,6 +159,8 @@ bool source_sound(ear_codec *c, unsigned *rate)
 		no += usb;
 		return false;
 	}
+	/* What the DAC plays has no tuning in it */
+	if (!usb) g_hold = speakerhold_take();
 	snd_pcm_hw_params_alloca(&hw);
 	snd_pcm_hw_params_any(T.pcm, hw);
 	if ((r = snd_pcm_hw_params_set_access(T.pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED)) < 0 ||

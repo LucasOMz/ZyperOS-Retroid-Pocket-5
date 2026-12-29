@@ -650,6 +650,14 @@ static inline void tune_run_f(tune_state *t, float *f, int frames)
 	while (at < frames) {
 		int n = frames - at < TUNE_SEG ? frames - at : TUNE_SEG;
 
+		/* A crossfade out that ended in here: the rest is the sound as it
+		 * came. One that turned back on its way in ends before the run's
+		 * own end, and a run that went on would be the chain's again. */
+		if (!tune_active(t)) {
+			tune_rest(t);
+			tune_run_f(t, f + at * 2, frames - at);
+			return;
+		}
 		if (t->steps > 0) {
 			if (t->until <= 0) {
 				tune_step(t);
@@ -688,17 +696,11 @@ static inline void tune_run_f(tune_state *t, float *f, int frames)
  *
  * `hold` is not a setting: it is a fact about where the sound is going. A
  * speaker's tuning is for the speaker, and the codec's one device is the
- * speaker and the headphone jack both, so whoever knows where each program's
- * sound goes says here whose is not on the speaker, a bit a program
- * (TUNE_HOLD_*), and a chain whose bit is set passes the sound as it came,
- * whatever `p.on` says. The launcher keeps the bits (src/spktune.c); the
- * rig's zytune watch, which only knows the jack, sets them all. One word,
- * stored whole. */
-#define TUNE_HOLD_GAMES 1u           /* Diatom's sound */
-#define TUNE_HOLD_MP4   2u           /* MP4's */
-#define TUNE_HOLD_MUSIC 4u           /* the launcher's menu music */
-#define TUNE_HOLD_ALL   0xffffffffu  /* everyone's: headphones are in the jack */
-#define TUNE_SHARE_PATH  "/run/zyperos/eqtune"
+ * speaker and the headphone jack both, so whoever knows where the sound goes
+ * says here that it is not on the speaker, and the chain passes it as it
+ * came, whatever `p.on` says. The launcher keeps it (src/spktune.c), or the
+ * rig's zytune watch, which only knows the jack. One word, stored whole. */
+#define TUNE_HOLD 1u
 #define TUNE_SHARE_MAGIC 0x324e545aU    /* "ZTN2" */
 
 typedef struct {
@@ -709,7 +711,7 @@ typedef struct {
 	uint32_t    rate;
 	float       in_db, out_db;       /* peaks, dB of full scale */
 	float       gr_db, lim_db;       /* the compressor's and the limiter's reduction, dB */
-	uint32_t    hold;                /* TUNE_HOLD_ bits: whose sound is not the speaker's */
+	uint32_t    hold;                /* TUNE_HOLD: the sound is not on the speaker */
 } tune_share;
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -757,17 +759,17 @@ static inline int tune_share_read(const volatile tune_share *s, uint32_t *seen, 
 }
 
 /* tune_share_read with the hold applied: the settings when they or the hold
- * are new, `on` cleared while a bit of `mask` (the reader's TUNE_HOLD_) is
- * held. A reader starts with `*seen` odd and `*held` neither 0 nor 1 (2). A
+ * are new, `on` cleared while the file has a hold or the reader has a reason
+ * of its own to pass the sound as it came (`own`). A reader starts with `*seen` odd and `*held` neither 0 nor 1 (2). A
  * hold that changes has the settings read again, so letting go brings the
  * tuning back without anything being written. */
 static inline int tune_share_take(const volatile tune_share *s, uint32_t *seen, uint32_t *held,
-                                  uint32_t mask, tune_params *p)
+                                  int own, tune_params *p)
 {
 	uint32_t h;
 
 	if (!s || s->magic != TUNE_SHARE_MAGIC) return 0;
-	h = (TUNE_LOAD(&s->hold) & mask) != 0;
+	h = own || TUNE_LOAD(&s->hold) != 0;
 	if (h != *held) *seen = 1;
 	if (!tune_share_read(s, seen, p)) return 0;
 	*held = h;

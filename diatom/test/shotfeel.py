@@ -95,8 +95,6 @@ def run(tag, rumble):
     shots = f"{TMP}/{tag}/Screenshots/Stub/Game"
     p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                          env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
-                                  # no speaker's tuning, whatever a launcher here left in /run/zyperos
-                                  ZYPEROS_EQTUNE_FILE=f"{TMP}/no-eqtune",
                                   SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0",
                                   DIATOM_INPUT_SCRIPT=SCRIPT,
                                   STUBCORE_INPUT_LOG=ilog, STUBCORE_IMAGE=IMAGE,

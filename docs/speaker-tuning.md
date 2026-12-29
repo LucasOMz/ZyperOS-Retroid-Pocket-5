@@ -12,9 +12,7 @@ Sound > Improved Speaker), and how to make a tuning for a handheld that has
 none.
 
 Two handhelds have a tuning so far, the TrimUI Smart Pro and the Anbernic
-RG35XX SP. The SP's is right only once its headphone jack is read: until
-then headphones get the speaker's tuning too. "What is left" below
-says what is not done.
+RG35XX SP. "What is left" below says what is not done.
 
 ## Improved Speaker
 
@@ -25,25 +23,27 @@ runs nothing.
 
 | part | what it does |
 | --- | --- |
-| `src/spktune.c` (the launcher) | reads the handheld's profile at start, keeps the row's setting (`speaker.tune` in the card's settings, kept only when Off), and writes one shared file, `/run/zyperos/eqtune`: the profile's settings with `on` as the row is, and a bit a program for whose sound is not on the speaker now |
-| `src/eqtune_follow.h` | what a program that plays includes: it maps the file when a stream starts, takes the settings when they change, and runs the chain on 16-bit sound in place |
-| Diatom, MP4 (`mp4d`), the menu music | each runs the chain right after the player's equalizer |
+| `src/spktune.c` (the launcher) | reads the handheld's profile at start, keeps the row's setting (`speaker.tune` in the card's settings, kept only when Off), and writes one shared file, `/run/zyperos/eqtune`: the profile's settings with `on` as the row is, and a hold while the sound is not on the speaker |
+| `src/mixbus.c` (the shared output) | adds up the game or port, the song and the menu music, and runs the chain once on the sum |
+| `src/eqtune_follow.h` | the output's side of the file: maps it as the device opens, takes the settings when they change, and runs the chain |
+| `src/speakerhold.h` | a recording's and Share Screen's word that they are listening |
 
-Nothing is sent over a socket for it: a program that starts late, or again,
-finds in the file what the others have. Turning the row Off or On is heard
-at once, as a 20 ms crossfade.
+Nothing is sent over a socket for it: an output that starts late, or again,
+finds the settings in the file. Turning the row Off or On is heard at once,
+as a 20 ms crossfade.
 
-Not tuned: the interface's own sounds and the shelf's video snaps (neither
-goes through the player's equalizer either), and ports and standalone
-emulators.
+Not tuned: the interface's own sounds and the shelf's video snaps, which are
+added after the chain (neither goes through the player's equalizer either).
 
 ## The chain
 
 ```
-a program's sound
-  -> the player's equalizer and volume boost   (src/eqdsp.h, MENU > Sound > Equalizer)
+the game or port, the song, the menu music
+  -> each: the player's equalizer              (src/eqdsp.h, MENU > Sound > Equalizer)
+  -> the mix of them, then the volume boost once (src/mixbus.c)
   -> trim -> 8 bands -> compressor -> limiter  (src/eqtune.h, the speaker's tuning)
-  -> the mix -> the codec -> the speaker
+  -> the interface's own sounds added          (src/mixbus.c)
+  -> the codec -> the speaker
 ```
 
 | stage | what it does | settings |
@@ -60,13 +60,14 @@ The player's own equalizer (five bands, Bass / Voice / Treble / Custom) is a
 taste, and it is kept for the speaker and for headphones separately. The
 speaker's tuning is a correction, the same for everyone with that handheld,
 and it comes after the player's equalizer so the limiter is the last thing
-before the mix.
+before the interface's sounds and the codec. The menu music has no boost.
 
 Every setting moves over 20 ms when it changes, and the whole chain turns
 on and off as a 20 ms crossfade, so nothing clicks. Turned off, the samples
-pass untouched, to the bit. Its cost is small: the check measures under a
-millisecond of a desktop computer's time for a second of stereo sound. It
-has not been measured on a handheld.
+pass untouched, to the bit. Its cost is small: the check measures a
+few milliseconds of a desktop computer's time for a second of stereo sound.
+From the compiler's code for the Smart Pro's processor it is about 2 % of one
+core. It has not been measured on a handheld.
 
 `src/eqtune.h` is the chain, header-only C with no dependencies.
 `tools/eqtune-check.c` holds it to its numbers on test tones, and
@@ -82,17 +83,22 @@ A speaker's tuning played into headphones is wrong: it would cut their bass
 and boost their top. On these handhelds the speaker and the headphone jack
 are one ALSA device, so the chain cannot tell by the device it plays into.
 
-The launcher already knows where each program's sound goes
-(`src/audioout.h`: the jack's switch, a USB-C adapter, a Bluetooth headset,
-and which program holds the headset). Every pass it says whose sound is on
-the speaker (`spktune_route`, from `src/aout_route.c`), and the shared file
-carries a hold bit for games, for MP4 and for the menu music. A program
-whose bit is set passes the sound as it came; when the bit clears, the
-tuning is back. Both ways are a 20 ms crossfade.
+The launcher already knows where the sound goes (`src/audioout.h`: the jack's
+switch, a USB-C adapter, a Bluetooth headset). Every pass it says whether
+that is the speaker (`spktune_route`, from `src/aout_route.c`), and the shared
+file carries a hold while it is not. Held, the sound passes as it came; when
+the hold clears, the tuning is back. Both ways are a 20 ms crossfade. While a
+port plays, the follower beside it says the same.
+
+A recording and Share Screen read the sound at the codec, after the tuning,
+and it is played on something else than this speaker. So while either listens
+there, the tuning is off and the speaker plays the sound as it came
+(`src/speakerhold.h`). It is a lock on the shared file, which the kernel lets
+go when the capture ends, however it ends.
 
 The rig (below) has no launcher to ask, so its `zytune watch` sleeps on the
 codec's input device for the jack's switch (`SW_HEADPHONE_INSERT`) and
-holds every program at once.
+holds the same way.
 
 ## A profile
 
@@ -159,9 +165,9 @@ Wi-Fi) while a game plays. Each change is heard within 20 ms.
 It writes the same shared file the launcher does, so there are two ways to
 hear it:
 
-- **On a ZyperOS with Improved Speaker**: the programs already
-  follow the file. `zytune init` makes it on a handheld with no profile yet,
-  and a game started after that follows the page. Nothing is mounted.
+- **On a ZyperOS with Improved Speaker**: the shared output already
+  follows the file. `zytune init` makes it on a handheld with no profile yet,
+  and the output follows the page from the next time it opens the speaker. Nothing is mounted.
 - **On a ZyperOS without it**: `tune.sh on` puts the chain in as an ALSA
   plugin, with nothing of ZyperOS built again, and `bridge.py install` has
   it start with the handheld from a profile on the card:
@@ -234,20 +240,12 @@ That one file is the whole change: the row appears on that handheld.
 
 ## What is left
 
-- **Ports and standalone emulators** are not tuned. A port's sound goes
-  through the ports' equalizer plugin (plastron's `zyperos-eq`), which would
-  run the chain the same way, and `portkeys` would keep the hold while the
-  launcher is away.
 - **The interface's own sounds** and **the shelf's video snaps** are not
   tuned; they do not go through the player's equalizer either.
 - **MP4's own MENU** has an Equalizer row and no Improved Speaker row.
-- **MP4 over your PICO-8** keeps the hold the launcher left as PICO-8
-  started: headphones plugged in or out meanwhile do not move it, as they do
-  not move the equalizer to the other output's preset, until the launcher is
-  back.
-- **Share Screen** reads the sound where every program is mixed, after the
-  tuning, so what it sends has the speaker's tuning in it while the speaker
-  plays, as it has the equalizer.
+- **Recording and Share Screen** turn the tuning off while they listen, so the
+  speaker sounds different for that long. A capture taken before the tuning
+  would let it stay on.
 
 ## Limits known
 

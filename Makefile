@@ -3565,8 +3565,8 @@ build-native/eqdsp-check: tools/eqdsp-check.c src/eqdsp.h src/boost.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -o $@ tools/eqdsp-check.c -lm
 
 # The speaker's tuning (src/eqtune.h, Improved Speaker's chain) on test
-# tones, its file and profiles' text, a program that follows it
-# (src/eqtune_follow.h), and every profile in res/speaker: one the launcher
+# tones, its file and profiles' text, the shared output that follows it
+# (src/eqtune_follow.h) and a capture that holds it off, and every profile in res/speaker: one the launcher
 # takes, named for a handheld of config/handhelds
 check-eqtune: build-native/eqtune-check
 	@./build-native/eqtune-check res/speaker/*.tune
@@ -3574,9 +3574,9 @@ check-eqtune: build-native/eqtune-check
 		grep -q -E "^$$id( |$$)" config/handhelds || \
 		{ echo "FAIL: $$f is named for no handheld of config/handhelds"; exit 1; }; done
 
-build-native/eqtune-check: tools/eqtune-check.c src/eqtune.h src/eqtune_profile.h src/eqtune_follow.h FORCE
+build-native/eqtune-check: tools/eqtune-check.c src/eqtune.h src/eqtune_profile.h src/eqtune_follow.h src/speakerhold.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O2 -o $@ tools/eqtune-check.c -lm
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -o $@ tools/eqtune-check.c -lm
 
 # The ports' equalizer plugin (plastron's zyperos-eq), built for this computer
 # and loaded the way alsa-lib's ladspa PCM loads it: flat untouched, Voice
