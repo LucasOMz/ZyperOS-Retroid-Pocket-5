@@ -1215,7 +1215,7 @@ const hasMarks = (s) => typeof s === "string" && MARKS.test(s);
 // A chip clicked: the control it names glows, brought into view first where it's out of it (the user, 2026-12-21).
 // The control: the chip's data-ref, else the button on the page with the chip's words. The glow eases in on the
 // shared spring, pulses twice, and eases out
-const REF_SPRING = (() => { const z = 0.6, wn = 8.5, wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[60] = "1"; return "linear(" + pts.join(", ") + ")"; })();
+const REF_SPRING = (() => { const z = 0.6, wn = 8.5, wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[60] = "1"; return sampledEase(pts.join(", ")); })();
 // Something a click opened (a Why?, a section, a list) that ends out of its scroller's view: scrolled the least that
 // shows it, never so far that the line clicked leaves the top (the user, 2026-12-21: as most apps do). Followed a
 // frame at a time while it grows, so the scroll rides the opening's own spring (an opening can start a frame or two
