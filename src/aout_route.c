@@ -741,8 +741,10 @@ void aout_before_launch(void)
  * second is judged. */
 void aout_retry_in_game(void)
 {
-	if (mix_enabled()) return;
-	bool fell = aout_fell_back();
+	/* On the shared output no player falls back: its worker says that it
+	 * did not open, or stopped */
+	const bool shared = mix_enabled();
+	bool fell = shared ? mix_failed() : aout_fell_back();
 
 	/* Never in the moment a fallback is noticed. A sink that has just died is
 	 * certainly still dead: a headset disconnected mid-game on 2026-09-24 had
@@ -757,9 +759,14 @@ void aout_retry_in_game(void)
 
 	if (!fell || g_aout_retries >= 2) return;
 	if ((int)(plat_now_ms() - g_aout_retry_at) < 0) return;
-	if (!aout_send(g_aout_sent)) return;
+	if (shared) {
+		mix_event();
+		aout_apply(false);
+	} else if (!aout_send(g_aout_sent)) {
+		return;
+	}
 	g_aout_retries++;
 	g_aout_retry_at = plat_now_ms() + 25000;
-	fprintf(stderr, "audio: %s fell back; trying again (%d of 2)\n",
-	        g_aout_sent, g_aout_retries);
+	if (shared) fprintf(stderr, "audio: the output failed; trying again (%d of 2)\n", g_aout_retries);
+	else        fprintf(stderr, "audio: %s fell back; trying again (%d of 2)\n", g_aout_sent, g_aout_retries);
 }

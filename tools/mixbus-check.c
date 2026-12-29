@@ -5,6 +5,7 @@
 #define MIX_LINGER_MS 300        /* ten seconds on a handheld */
 #include "../src/mixbus.c"
 #include "../src/boost.h"
+#include "../diatom/port/mixgame.h"
 #include <assert.h>
 #include <limits.h>
 #include <sys/wait.h>
@@ -116,7 +117,7 @@ static void simultaneous(void)
 	program prog = { 0 };
 	const mix_request far = on("bt_test", MIX_LEVELS, false), near = on("default", MIX_LEVELS, false);
 	const mix_request only = on("bt_test", 0, false), half = on("bt_test", MIX_LEVELS / 2, false);
-	const mix_request quiet = on("default", MIX_LEVELS, true);
+	const mix_request quiet = on("bt_test", MIX_LEVELS, true);
 	int gain = PCMMIX_UNITY;
 
 	assert(pcm_out_open(&out, "default"));
@@ -172,12 +173,14 @@ static void simultaneous(void)
 			for (int k = 0; k < count; k++) assert(samples[2*k] == want);
 	}
 	/* A late music period must not briefly unmute a running game. */
+	mix_playing(&client[MIX_PLAYER], true);
 	block(buf, MIX_PERIOD, 500);
 	for (int i = 0; i < 2; ++i) {
 		assert(mix_write(&client[MIX_GAME], buf, MIX_PERIOD) == MIX_PERIOD);
 		assert(render(fds, sources, &out, &prog, &gain, &only));
 		assert(samples[2*MIX_PERIOD-2] == 0);
 	}
+	mix_playing(&client[MIX_PLAYER], false);
 	mix_discard(&client[MIX_PLAYER]);
 	assert(mix_write(&client[MIX_GAME], buf, MIX_PERIOD) == MIX_PERIOD);
 	assert(render(fds, sources, &out, &prog, &gain, &only));
@@ -382,6 +385,154 @@ static void case_priority(void)
 	else puts("mixbus: the priority not checked, no right to it here");
 }
 
+/* One block of a game with a song's connection beside it, at Game Volume Off:
+ * the largest sample that is heard */
+static int over(input *in, mix_client *c, bool song, const mix_request *route)
+{
+	static program prog;
+	static int gain = PCMMIX_UNITY;
+	struct pollfd fds[INPUTS] = { 0 };
+	int16_t buf[2 * MIX_PERIOD];
+	pcm_out o = { 0 };
+	int peak = 0;
+
+	o.pcm = &o;
+	opens = closes + 1;
+	block(buf, MIX_PERIOD, 1000);
+	assert(mix_write(&c[MIX_GAME], buf, MIX_PERIOD) == MIX_PERIOD);
+	memset(buf, 0, sizeof buf);
+	if (song) {
+		assert(mix_write(&c[MIX_PLAYER], buf, MIX_PERIOD) == MIX_PERIOD);
+		mix_playing(&c[MIX_PLAYER], true);
+	}
+	assert(render(fds, in, &o, &prog, &gain, route));
+	for (int i = 0; i < 2 * count; i++) if (abs(samples[i]) > peak) peak = abs(samples[i]);
+	return peak;
+}
+
+static void case_between(void)
+{
+	static mix_ring rings[MIX_COUNT];
+	input in[INPUTS] = { 0 };
+	mix_client c[MIX_COUNT] = { 0 };
+	const mix_request only = on("default", 0, false);
+	int k, most = 0;
+
+	F = NULL;
+	for (k = MIX_GAME; k <= MIX_PLAYER; k++) {
+		c[k].q = in[k].q = &rings[k];
+		c[k].fd = -1;
+		in[k].source = (unsigned)k;
+		in[k].local_gain = 1;
+	}
+	CK(over(in, c, false, &only) == 1000, "a game with no song is not whole");
+	for (k = 0; k < 4; k++) most = over(in, c, true, &only);
+	CK(!most, "a game is heard under a song with Game Volume Off");
+	/* The song ran out, and its tail was taken; the next is being opened */
+	for (k = most = 0; k < 10; k++) { int p = over(in, c, false, &only); if (p > most) most = p; }
+	CK(!most, "a game is heard at %d between two songs", most);
+	/* The next one's PLAY, or a seek, throws the queue away */
+	mix_discard(&c[MIX_PLAYER]);
+	for (k = most = 0; k < 10; k++) { int p = over(in, c, false, &only); if (p > most) most = p; }
+	CK(!most, "a game is heard at %d in a seek", most);
+	for (k = most = 0; k < 4; k++) { int p = over(in, c, true, &only); if (p > most) most = p; }
+	CK(!most, "a game is heard at %d as the next song begins", most);
+	/* The music is over */
+	mix_playing(&c[MIX_PLAYER], false);
+	for (k = 0; k < 4; k++) most = over(in, c, false, &only);
+	CK(most == 1000, "a game stays at %d after the music", most);
+}
+
+/* The mute: what a recording and a TV take from the ring goes on */
+static void case_mute(void)
+{
+	static mix_ring rings[MIX_COUNT];
+	static const char *const mixed_at[] = { "default", AOUT_USB_DEVICE };
+	input in[INPUTS] = { 0 };
+	mix_client c[MIX_COUNT] = { 0 };
+	const mix_request bt = on("bt_test", MIX_LEVELS, true);
+	int k, p = 0;
+
+	F = NULL;
+	c[MIX_GAME].q = in[MIX_GAME].q = &rings[MIX_GAME];
+	c[MIX_GAME].fd = -1;
+	in[MIX_GAME].source = MIX_GAME;
+	in[MIX_GAME].local_gain = 1;
+	for (size_t d = 0; d < 2; d++) {
+		const mix_request m = on(mixed_at[d], MIX_LEVELS, true);
+
+		for (k = 0; k < 4; k++) p = over(in, c, false, &m);
+		CK(p == 1000, "muted on %s, the ring has %d of 1000", mixed_at[d], p);
+	}
+	for (k = 0; k < 4; k++) p = over(in, c, false, &bt);
+	CK(!p, "muted on a headset, it is heard at %d", p);
+}
+
+/* A device that refuses for a moment: the launcher is told, and its next try
+ * brings the sound back with nothing of the game's in between */
+static void case_told(void)
+{
+	mix_client game = { 0 };
+	int k, was;
+
+	snprintf(F->device, sizeof F->device, "bt_away");
+	F->refuse = ALWAYS;
+	tick();
+	CK(!mix_failed(), "a failure said before there was one");
+	assert(mix_join(&game, MIX_GAME));
+	for (k = 0; k < 10; k++) frame(&game, tick());
+	CK(mix_failed(), "the launcher is not told that the output did not open");
+	mix_event();
+	for (k = 0; k < 10; k++) frame(&game, tick());
+	CK(F->tries == 2 && mix_failed(), "a second refusal: %d tries, %s", F->tries, mix_failed() ? "told" : "not told");
+	F->refuse = 0;
+	was = F->blocks;
+	mix_event();
+	for (k = 0; k < 10; k++) frame(&game, tick());
+	CK(F->blocks > was && !mix_failed(), "the output is back, and the launcher %s", mix_failed() ? "not told" : "told");
+	/* and with a word still standing, a port gets its answer */
+	F->fail = F->refuse = ALWAYS;
+	for (k = 0; k < 10; k++) { frame(&game, false); }
+	alarm(3);
+	CK(mix_release() && F->closes >= 1, "a release after a failure has no answer");
+}
+
+/* A core's own thread pushes its sound while the main one connects to
+ * another worker */
+static mix_game shared = MIX_GAME_NONE;
+static volatile bool pushing = true;
+
+static void *pushes(void *arg)
+{
+	int16_t buf[2 * 512];
+
+	(void)arg;
+	block(buf, 512, 1000);
+	while (pushing) {
+		mixgame_write(&shared, buf, 512);
+		mixgame_queued(&shared);
+	}
+	return NULL;
+}
+
+static void case_thread(void)
+{
+	pthread_t t;
+
+	tick();
+	assert(mixgame_join(&shared, 1));
+	assert(!pthread_create(&t, NULL, pushes, NULL));
+	for (int k = 0; k < 40; k++) {
+		mixgame_leave(&shared);
+		/* The worker takes the connections one after another */
+		while (!mixgame_join(&shared, 1)) usleep(1000);
+		usleep(5000);
+	}
+	pushing = false;
+	pthread_join(t, NULL);
+	CK(mixgame_there(&shared), "no connection at the end");
+}
+
 /* ---- the boost ------------------------------------------------------------ */
 
 #define SIN_N (48000 / 2)
@@ -518,7 +669,8 @@ static int cases(const char *which)
 	static const struct { const char *name; void (*run)(void); } C[] = {
 		{ "game", case_game }, { "song", case_song }, { "port", case_port }, { "young", case_young },
 		{ "open", case_open }, { "wake", case_wake }, { "quiet", case_quiet }, { "priority", case_priority },
-		{ "boost", case_boost },
+		{ "boost", case_boost }, { "between", case_between }, { "mute", case_mute },
+		{ "told", case_told }, { "thread", case_thread },
 	};
 	char name[64], path[64];
 	int bad = 0;

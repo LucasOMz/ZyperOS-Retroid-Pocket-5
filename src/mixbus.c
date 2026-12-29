@@ -3,6 +3,7 @@
  * destination and its connection generation. No game or song owns it. */
 #include "mixbus.h"
 #ifdef __linux__
+#include "audioout.h"
 #include "pcm_out.h"
 #include "pcmmix.h"
 
@@ -34,6 +35,7 @@ static struct {
 	bool        tried;     /* a worker was started before: the next one is another */
 	bool        again;     /* it was, and the sources were not told yet */
 	bool        stopped;   /* released: the launcher is on its way out */
+	bool        failed;    /* the worker said that its output does */
 	unsigned    event;
 	uint64_t    born;
 } L = { .fd = -1 };
@@ -46,6 +48,22 @@ bool mix_restarted(void)
 
 	L.again = false;
 	return again;
+}
+
+/* What the worker said of its output since the last look, the newest standing.
+ * The end of the connection is hung_up's to see. */
+static void hear(void)
+{
+	char byte;
+
+	while (L.fd >= 0 && recv(L.fd, &byte, 1, MSG_DONTWAIT) == 1)
+		if (byte == 'e' || byte == 'o') L.failed = byte == 'e';
+}
+
+bool mix_failed(void)
+{
+	hear();
+	return L.failed;
 }
 
 /* Bind before spawning. The kernel queues registrations while the worker
@@ -87,8 +105,13 @@ bool mix_release(void)
 	int r;
 
 	if (L.fd >= 0 && !mix_send(L.fd, &end, -1)) {
-		do r = poll(&p, 1, MIX_RELEASE_MS); while (r < 0 && errno == EINTR);
-		/* An answer or the end of the connection: both are a free output */
+		char byte = 0;
+
+		/* The answer or the end of the connection: both are a free output.
+		 * A word on the output itself may still stand before it. */
+		do r = poll(&p, 1, MIX_RELEASE_MS);
+		while ((r < 0 && errno == EINTR) ||
+		       (r > 0 && recv(L.fd, &byte, 1, MSG_DONTWAIT) == 1 && byte != 'd'));
 		stuck = r <= 0;
 	}
 	if (stuck && L.pid > 0) {
@@ -117,6 +140,7 @@ bool mix_route(const char *device, const char *link, bool mute, unsigned game)
 	if (L.fd >= 0 && hung_up(L.fd)) {
 		close(L.fd);
 		L.fd = -1;
+		L.failed = false;
 		fprintf(stderr, "mix: the worker ended\n");
 		/* One that ends as soon as it starts would be started for ever.
 		 * After the second in a row the next waits for another request. */
@@ -157,6 +181,8 @@ typedef struct {
 	float local_gain;
 	int gain;
 	bool started;
+	bool control;   /* a launcher, */
+	bool told;      /* and what it was last told: the output fails */
 } input;
 
 static bool receive(int fd, input *in, mix_request *route)
@@ -178,6 +204,7 @@ static bool receive(int fd, input *in, mix_request *route)
 		    !memchr(msg.device, 0, sizeof msg.device) || !memchr(msg.link, 0, sizeof msg.link))
 			return false;
 		*route = msg;
+		in->control = true;
 		return true;
 	}
 	if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS ||
@@ -292,6 +319,10 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
                    const mix_request *route)
 {
 	const bool local = !strcmp(route->device, "default");
+	/* A device the system mixes is muted behind its ring, by the codec's own
+	 * switch: a recording and a TV are given what is in the ring, and they
+	 * go on. Only a headset has no switch of its own, and is muted here. */
+	const bool mute = route->mute && !aout_device_mixed(route->device);
 	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 };
 	int16_t pcm[2 * MIX_PERIOD];
 	unsigned ends[INPUTS] = { 0 }, used[INPUTS] = { 0 };
@@ -309,10 +340,9 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
 		if (n > MIX_CAP) return false;
 		used[i] = n < MIX_PERIOD ? n : MIX_PERIOD;
 		if (used[i] > frames) frames = used[i];
-		/* Keep the song in front through a short decoder underrun. A
-		 * pause, stop, seek or end clears started through the discard
-		 * cursor. */
-		if (in->source == MIX_PLAYER && (n || in->started)) music = true;
+		/* The song stays in front as long as its play goes on (mix_playing):
+		 * through a late block, a seek, and from one track to the next. */
+		if (in->source == MIX_PLAYER && (n || MIX_LOAD(&in->q->playing))) music = true;
 		if ((in->source == MIX_PLAYER || in->source == MIX_GAME) && used[i]) {
 			int b = MIX_LOAD(&in->q->boost);
 			if (b > db) db = b;
@@ -350,7 +380,7 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
 		if (abs(acc[i]) > peak) peak = abs(acc[i]);
 	int ceiling = peak > 32767 ? (int)(32767LL * PCMMIX_UNITY / peak) : PCMMIX_UNITY;
 	if (*gain > ceiling) *gain = ceiling;
-	pcmmix_out(acc, pcm, (int)frames, gain, route->mute ? 0 : ceiling, RAMP_STEP);
+	pcmmix_out(acc, pcm, (int)frames, gain, mute ? 0 : ceiling, RAMP_STEP);
 	if (frames && !pcm_out_write(out, pcm, (int)frames)) return false;
 	long delay = pcm_out_delay(out);
 	uint64_t now = mix_clock();
@@ -435,6 +465,14 @@ int mix_worker(int listener)
 		if (out.pcm && !busy) {
 			uint64_t quiet = (mix_clock() - last) / (MIX_RATE / 1000);
 			wait = quiet < MIX_LINGER_MS ? (int)(MIX_LINGER_MS - quiet) : 0;
+		}
+		/* The launcher learns of a failure as the sources do. It is told of
+		 * the end of one too, which is an output that opened, or nothing
+		 * that plays: a try that is refused again leaves its word standing. */
+		for (int i = 1; i < INPUTS; i++) {
+			if (!inputs[i].control || inputs[i].told == failed) continue;
+			if (send(fds[i].fd, failed ? "e" : "o", 1, MSG_NOSIGNAL) == 1) inputs[i].told = failed;
+			else if (errno != EPIPE && errno != ECONNRESET) perror("mix: telling the launcher");
 		}
 		int count = poll(fds, INPUTS, busy ? 0 : wait);
 		if (count < 0 && errno == EINTR) continue;

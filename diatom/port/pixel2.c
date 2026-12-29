@@ -155,7 +155,7 @@
 #include "xrunburst.h"
 
 #define AUDIO_RATE 48000
-static mix_game g_mix;
+static mix_game g_mix = MIX_GAME_NONE;
 /* Capacity in FRAMES, the Brick's figure: 4096 at 48 kHz is about 85 ms, with
  * rate control holding it near half. Measured here 2026-10-01 through the
  * desktop port and the system's dmix: 1,200 frames of Contra, nothing dropped,
@@ -1501,7 +1501,7 @@ static void audio_get(char *out, size_t cap)
 
 static size_t audio_queued(void)
 {
-	if (g_mix.game.q) return mix_queued(&g_mix.game);
+	if (mix_enabled()) return mixgame_queued(&g_mix);
 	if (!g_audio) return 0;
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }
@@ -1572,20 +1572,20 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 		g_audio_dev[0] = '\0';
 		audio_open(NULL);
 	}
-	if ((!g_audio && !g_mix.game.q) || !frames || !n) { pthread_mutex_unlock(&g_audio_dev_mx); return 0; }
+	if ((!g_audio && !mix_enabled()) || !frames || !n) { pthread_mutex_unlock(&g_audio_dev_mx); return 0; }
 	queued = audio_queued();
 	room   = queued >= (size_t)AUDIO_BUFFER_FRAMES
 	       ? 0 : (size_t)AUDIO_BUFFER_FRAMES - queued;
 	if (n > room) n = room;
 	if (n) {
-		if (!g_mix.game.q && !g_audio_dev[0]) {
+		if (!mix_enabled() && !g_audio_dev[0]) {
 			static int16_t down[AUDIO_BUFFER_FRAMES * 2];
 			size_t i;
 
 			for (i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * RK817_HEADROOM);
 			frames = down;
 		}
-		if (g_mix.game.q) n = mix_write(&g_mix.game, frames, n);
+		if (mix_enabled()) n = mixgame_write(&g_mix, frames, n);
 		else SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
 	}
 	pthread_mutex_unlock(&g_audio_dev_mx);
@@ -1595,7 +1595,7 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 void diatom_port_audio_discard(void)
 {
 	pthread_mutex_lock(&g_audio_dev_mx);
-	if (g_mix.game.q) mix_discard(&g_mix.game);
+	if (mix_enabled()) mixgame_discard(&g_mix);
 	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
 	pthread_mutex_unlock(&g_audio_dev_mx);
 }
@@ -1604,7 +1604,7 @@ bool diatom_port_audio_boost(int db)
 {
 	if (!mix_enabled()) return false;
 	pthread_mutex_lock(&g_audio_dev_mx);
-	mix_boost(&g_mix.game, db);
+	mixgame_boost(&g_mix, db);
 	pthread_mutex_unlock(&g_audio_dev_mx);
 	return true;
 }

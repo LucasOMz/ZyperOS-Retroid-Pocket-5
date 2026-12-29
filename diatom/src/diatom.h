@@ -934,7 +934,6 @@ uint64_t diatom_audio_dropped(void);
 void     diatom_audio_turn(bool fast, bool mute, bool hold);
 void     diatom_audio_ingest(const int16_t *f, size_t n, bool warmup);
 void     diatom_audio_fast_end(uint64_t begin, uint64_t now, double nominal_us, int step);
-void     diatom_audio_rebase(void);
 void     diatom_audio_fast_report(void);
 bool     diatom_audio_fast(void);
 uint64_t diatom_audio_held_us(void);

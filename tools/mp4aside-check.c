@@ -212,6 +212,24 @@ int main(int argc, char **argv)
 	ends();
 	ck(!strcmp(g_file, "/card/Music/A/03.mp3") && mp4c_playing(), "and its own end goes on");
 
+	/* The daemon keeps a game over the music at its level from one song to
+	 * the next, so it has to hear that there is none */
+	mp4c_play(SONGS, 3, 1, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	g_said[0] = '\0';
+	ends();
+	ck(!strstr(g_said, "STOP") && asked("PLAY\tpath=/card/Music/A/03.mp3"), "between two songs nothing says that the music is over");
+	ends();
+	ck(asked("STOP") && mp4c_now()->state == MU_STOPPED && mp4c_take_ran_out(), "after the last one the daemon is told that it is");
+	mp4c_play(SONGS, 3, 0, 0, false, 1.0, "An Artist", "An Album");
+	mp4c_stop_at_end(true);
+	turn();
+	g_said[0] = '\0';
+	ends();
+	ck(asked("STOP") && mp4c_now()->state == MU_STOPPED, "and at the end that the sleep timer waits for");
+	mp4c_play(SONGS, 3, 2, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+
 	/* A song that was paused */
 	mp4c_toggle();
 	turn();

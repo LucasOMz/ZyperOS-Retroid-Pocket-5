@@ -39,6 +39,11 @@ bool pcm_write(const int16_t *frames, int n);
  * old position after the new one had been asked for. */
 void pcm_drop(void);
 
+/* The play is over, or held: with one output for the game and the music a
+ * game over it is whole again. Not at a seek or between two songs, where the
+ * play goes on and pcm_drop alone is meant. */
+void pcm_rest(void);
+
 /* Frames queued but not yet heard, decoded ahead and in the output, so the
  * caller can say where the listener actually is rather than where the
  * decoder got to. */

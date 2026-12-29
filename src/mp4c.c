@@ -399,6 +399,15 @@ static void play_on(int was)
 	play_current();
 }
 
+/* Nothing comes after what ended. The daemon is told: to it the end of a song
+ * is not the end of the music, and a game over it stays at its level until
+ * the next one sounds. A video's last picture stays, and its daemon knows. */
+static void music_over(void)
+{
+	g_now.state = MU_STOPPED;
+	if (!g_videos) sendf("STOP");
+}
+
 /* The next track the queue's mode names, or the end. `failed` is a track that
  * would not play rather than one that finished - see muq_failed. */
 static void advance(bool failed)
@@ -407,14 +416,14 @@ static void advance(bool failed)
 
 	if (!failed && g_stop_at_end) {
 		g_stop_at_end = false;
-		g_now.state = MU_STOPPED;
+		music_over();
 		g_ran_out = true;
 		g_over = g_videos;
 	} else if ((failed ? muq_failed(&g_order) : muq_ended(&g_order)) >= 0) {
 		play_on(was);
 		g_advanced = true;
 	} else {
-		g_now.state = MU_STOPPED;
+		music_over();
 		if (!failed) { g_ran_out = true; g_over = g_videos; }
 	}
 }
@@ -762,14 +771,14 @@ static void event(const char *line)
 			g_now.state = MU_STOPPED;
 			g_over = g_failed = true;
 		}
-		else if (g_held_sent) { g_held_sent = false; g_now.state = MU_STOPPED; }
+		else if (g_held_sent) { g_held_sent = false; music_over(); }
 		/* A book's file that failed after it gave sound (the card would
 		 * not read on): the book stops there with its place, where the next
 		 * file would be played from its start and the place written over
 		 * with that */
-		else if (g_book && g_gave) g_now.state = MU_STOPPED;
+		else if (g_book && g_gave) music_over();
 		else if (++g_skips < 8) advance(true);
-		else g_now.state = MU_STOPPED;
+		else music_over();
 	}
 }
 

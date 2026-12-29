@@ -851,18 +851,6 @@ static void fast_reset(void)
 	fast.step = -1;
 }
 
-void diatom_audio_rebase(void)
-{
-	pthread_mutex_lock(&g_audio_mx);
-	fast_reset();
-	memset(g_buf, 0, TAPS * sizeof *g_buf);
-	g_have = TAPS;
-	g_pos = HALF;
-	g_integral = 0;
-	g_ratio = g_base_ratio;
-	pthread_mutex_unlock(&g_audio_mx);
-}
-
 void diatom_audio_turn(bool on, bool mute, bool hold)
 {
 	if (on == diatom_audio_fast() && g_hold == hold && g_fast_mute == (on && mute)) return;

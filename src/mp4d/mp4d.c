@@ -129,6 +129,7 @@ static struct {
 	double ch_at[256];
 	char   ch_title[256][96];
 	bool   at_place;    /* a PLAY that started part way, nothing given yet */
+	bool   client;               /* a launcher listens */
 	bool   opening;              /* a PLAY of a file far away, not open yet (reopen) */
 	int    ev_meta, ev_end, ev_state, ev_sink;   /* for the main thread to announce */
 	char   ev_err[160];
@@ -308,6 +309,13 @@ static void drop(void)
 	bands_drop();
 }
 
+/* ...and the music with it: a pause, a stop */
+static void rest(void)
+{
+	drop();
+	pcm_rest();
+}
+
 static void fail(const char *why)
 {
 	snprintf(S.ev_err, sizeof S.ev_err, "%s", why);
@@ -450,6 +458,7 @@ static void handle(const qcmd *q)
 			 * video's first picture there goes out paused as after a
 			 * seek (vid.c) - MP4 back after a power-off (11.67) */
 			S.state = q->paused ? ST_PAUSED : ST_PLAYING;
+			if (q->paused) pcm_rest();
 			S.ev_meta = S.ev_state = 1;
 			wake();
 		}
@@ -459,7 +468,7 @@ static void handle(const qcmd *q)
 		/* What has been HEARD, not what the decoder reached: the queue is
 		 * thrown away, so resuming from the decoder's position would skip
 		 * the 200 ms that never played - a word, in an audiobook. */
-		drop();
+		rest();
 		S.state = ST_PAUSED;
 		S.ev_state = 1;
 		wake();
@@ -552,7 +561,7 @@ static void handle(const qcmd *q)
 		break;
 	}
 	case C_STOP:
-		drop();
+		rest();
 		dec_close(g_dec);
 		g_dec = NULL;
 		vid_close();
@@ -628,7 +637,8 @@ static void *player(void *arg)
 		if (lost && mix_enabled() && g_dec) {
 			const bool gone = pcm_lost();
 
-			drop();
+			if (gone) drop();
+			else      rest();
 			pcm_close();
 			if (gone) {
 				say("the shared output ended; waiting for the next");
@@ -701,9 +711,10 @@ static void *player(void *arg)
 			 * just asked for, and an episode was skipped and marked watched.
 			 * After a command that lets this one play on the end comes again */
 			if (q_len > 0 && !g_quit) continue;
-			/* The worker has taken the final block. The game is whole again
-			 * even if the daemon stays connected between albums. */
-			if (mix_enabled() && !pcm_ahead()) pcm_drop();
+			/* A song's end is not the music's: the launcher has a next one,
+			 * or says STOP. A video has none that a game waits for, and with
+			 * nobody to hear this END there is no next either. */
+			if (S.vw || !S.client) pcm_rest();
 			S.state = ST_STOPPED;
 			S.ev_end = S.ev_state = 1;
 			dec_close(g_dec);
@@ -1254,6 +1265,16 @@ int main(void)
 	say("listening on %s", SOCK_PATH);
 
 	while (!g_quit) {
+		/* Whoever would have asked for the next song has gone: it is over */
+		if (S.client != (cfd >= 0)) {
+			pthread_mutex_lock(&S.mu);
+			S.client = cfd >= 0;
+			if (!S.client && S.state == ST_STOPPED) {
+				q_push(&(qcmd){ .c = C_STOP });
+				pthread_cond_signal(&S.cv);
+			}
+			pthread_mutex_unlock(&S.mu);
+		}
 		struct pollfd p[3] = {
 			{ lfd, POLLIN, 0 }, { g_wake[0], POLLIN, 0 }, { cfd, POLLIN, 0 },
 		};

@@ -3247,12 +3247,8 @@ static void bg_report(bool wait, bool apply)
 		say_saved(path, ok);
 		break;
 	case DIATOM_BG_LOAD:
-		if (apply && ok) {
-			diatom_port_audio_discard();
-			diatom_audio_rebase();
-			diatom_rumble_forget();
-			autorate_moved();
-		}
+		if (apply && ok) diatom_rumble_forget();
+		if (apply && ok) autorate_moved();
 		/* A state may carry the core's codes away: handed again */
 		if (apply && ok) diatom_cheats_apply(g_core);
 		if (apply)
@@ -3303,8 +3299,6 @@ static bool game_msg(const diatom_msg *m)
 			return true;
 		}
 		if (diatom_state_load(g_core, m->path)) {
-			diatom_port_audio_discard();
-			diatom_audio_rebase();
 			diatom_rumble_forget();
 			autorate_moved();
 			diatom_cheats_apply(g_core);
@@ -3318,8 +3312,6 @@ static bool game_msg(const diatom_msg *m)
 		 * From the menu the game stays paused - the launcher still owns the
 		 * display and sends RESUME when it is done. */
 		g_core->reset();
-		diatom_port_audio_discard();
-		diatom_audio_rebase();
 		/* Same reason as a state load, one step further: the game is back at
 		 * the title screen and nothing in progress survived. */
 		diatom_cheevos_runtime_reset();

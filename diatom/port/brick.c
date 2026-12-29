@@ -76,7 +76,7 @@
 #include "usbpad.h"
 
 #define AUDIO_RATE 48000
-static mix_game g_mix;
+static mix_game g_mix = MIX_GAME_NONE;
 /* Capacity in FRAMES (one frame = two int16 samples). 4096 at 48kHz is ~85ms,
  * with rate control aiming to hold it near half that. Same figure as desktop:
  * nothing about the device argues for a different one yet. */
@@ -2966,7 +2966,7 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 {
 	size_t queued, room;
 
-	if (g_mix.game.q) return frames && n ? mix_write(&g_mix.game, frames, n) : 0;
+	if (mix_enabled()) return mixgame_write(&g_mix, frames, n);
 	/* Never blocks; drops on overflow. A blocking write would pace the whole
 	 * program off the audio clock, which rules out dynamic rate control.
 	 *
@@ -3010,14 +3010,14 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 
 void diatom_port_audio_discard(void)
 {
-	if (g_mix.game.q) mix_discard(&g_mix.game);
+	if (mix_enabled()) mixgame_discard(&g_mix);
 	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
 }
 
 bool diatom_port_audio_boost(int db)
 {
 	if (!mix_enabled()) return false;
-	mix_boost(&g_mix.game, db);
+	mixgame_boost(&g_mix, db);
 	return true;
 }
 
@@ -3028,7 +3028,7 @@ bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float ri
 
 size_t diatom_port_audio_queued(void)
 {
-	if (g_mix.game.q) return mix_queued(&g_mix.game);
+	if (mix_enabled()) return mixgame_queued(&g_mix);
 	if (!g_audio) return 0;
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }

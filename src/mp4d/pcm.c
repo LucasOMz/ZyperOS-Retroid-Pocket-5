@@ -334,7 +334,7 @@ bool pcm_write(const int16_t *frames, int n)
 		snprintf(g_err, sizeof g_err, "%s", g_werr[0] ? g_werr : "write: the output stopped");
 		return false;
 	}
-	if (bus.q) submitted += (unsigned)n;
+	if (bus.q) { submitted += (unsigned)n; mix_playing(&bus, true); }
 	return true;
 }
 
@@ -370,6 +370,8 @@ void pcm_drop(void)
 	g_delay = 0;
 	ahead_release();
 }
+
+void pcm_rest(void) { mix_playing(&bus, false); }
 
 long pcm_queued(void)
 {
