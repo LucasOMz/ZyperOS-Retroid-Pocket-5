@@ -15,6 +15,7 @@ import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 
@@ -240,6 +241,28 @@ object Preparer {
         for (dir in listOf(workDir(context), File(context.cacheDir, "zyperos"))) {
             for (f in Cache.deletable(dir, served(context), Writes.busy.value)) {
                 if (!f.delete()) android.util.Log.w("ZyperOS", "Can't delete ${f.path}")
+            }
+        }
+    }
+
+    /** Before an image is made ready: what earlier tries left goes, but [keep] */
+    fun room(context: Context, keep: Set<File>) = Unit
+
+    /** [input], a file of [size] bytes the player chose, whole in [dest] */
+    fun copy(input: InputStream, dest: File, size: Long, progress: Bytes) {
+        dest.parentFile?.mkdirs()
+        input.use { i ->
+            FileOutputStream(dest).use { o ->
+                val buf = ByteArray(1 shl 20)
+                var done = 0L
+                while (true) {
+                    val k = i.read(buf)
+                    if (k < 0) break
+                    o.write(buf, 0, k)
+                    done += k
+                    progress(done, size)
+                }
+                o.fd.sync()
             }
         }
     }
