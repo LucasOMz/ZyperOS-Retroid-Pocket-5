@@ -245,6 +245,7 @@
     <string name="zy_err_other">Qualcosa è andato storto: %1$s. Non è stato scritto nulla.</string>
     <string name="zy_err_update_refused">Non è stato scritto nulla. %1$s</string>
     <string name="zy_err_flash_drive">Questo è il Flash Drive di una console: solo la parte ZYPEROS della sua scheda. Per installare o aggiornare, metti la scheda in un lettore di schede. Non è stato scritto nulla.</string>
+    <string name="zy_err_check">La scheda non viene riletta come è stata scritta. Riprova con un altro lettore di schede o un\'altra scheda.</string>
     <string name="zy_err_busy">È in corso la scrittura di una scheda. Aspetta che finisca, poi riprova.</string>
 
     <!-- About: the app's legal notices -->

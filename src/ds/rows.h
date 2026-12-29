@@ -61,6 +61,9 @@ typedef struct {
 	 * ink all the same. */
 	int  (*tone_of)(void *ctx, int i);
 	bool (*done_of)(void *ctx, int i);
+	/* Optional two-line content. The row engine still owns the window and focus. */
+	void (*draw_row)(void *ctx, SDL_Renderer *r, int i, SDL_Rect rect, bool focus, unsigned phase, uint32_t *wait);
+	bool accent;             /* The media page uses a filled selection with contrasting text. */
 } ds_rows;
 
 /* **text-dim**; **accent-ink**, something under way; **warning** */

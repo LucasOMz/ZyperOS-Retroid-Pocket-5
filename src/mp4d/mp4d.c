@@ -43,9 +43,10 @@
  *        INDEX   card=  run=                 read every song's tags (index.h);
  *                                            run is the asker's number for it
  *        INDEX   stop=1                      stop that run
- *   out  READY   proto=9                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
+ *   out  READY   proto=10                    3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
  *                                            7 PLAY paused=1, 8 INDEX's run,
- *                                            9 SOUND and SUBS
+ *                                            9 SOUND and SUBS, 10 PLAY's optional
+ *                                            play= echoed in STATE, ERROR and END
  *        INDEX   done= n= songs= end= changed= run= videos=
  *                                            where the run stands; the last one
  *                                            again to each new connection
@@ -65,7 +66,7 @@
  *        SINK    device=                       the one in use, after each SINK
  *                                              and on STATUS; "default" when a
  *                                              device would not open
- *        ERROR   why=                          it would not open, or could not be
+ *        ERROR   why= path=                    it would not open, or could not be
  *                                              read to its end (a card pulled out)
  *        COVER   base=  file=                  what was written; "" if nothing
  *        ARTIST  dir=  name=                   from the tags; "" if no clear
@@ -115,6 +116,7 @@ static struct {
 	pthread_cond_t  cv;
 
 	st     state;
+	unsigned play;                    /* the launcher's identifier for this PLAY */
 	char   path[PATH_MAX_];
 	double heard, len, speed;
 	int    sound;                     /* the stream asked for, -1 the file's first */
@@ -146,7 +148,7 @@ static struct {
  * So repeats of the SAME verb still merge, where the newest is the only one
  * that means anything - SEEK, SPEED, SINK, SOUND, SUBS - and everything else waits its turn. */
 #define QCAP 16
-typedef struct { cmd c; char path[PATH_MAX_]; char dev[128]; double at, speed; bool paused; int sound, subs; } qcmd;
+typedef struct { cmd c; char path[PATH_MAX_]; char dev[128]; double at, speed; bool paused; int sound, subs; unsigned play; } qcmd;
 static qcmd Q[QCAP];
 static int  q_head, q_len;               /* under S.mu */
 
@@ -343,8 +345,6 @@ static int reopen(double at)
 	g_cut = false;
 	snprintf(path, sizeof path, "%s", S.path);
 	S.opening = away && g_first;
-	/* The last file's end is not this one's */
-	if (S.opening) { S.ev_end = 0; S.ev_err[0] = '\0'; }
 	if (away) pthread_mutex_unlock(&S.mu);
 	g_dec = dec_open(path, at, S.speed, S.sound, err, sizeof err);
 	if (away) pthread_mutex_lock(&S.mu);
@@ -400,6 +400,11 @@ static void handle(const qcmd *q)
 	case C_NONE:
 		break;
 	case C_PLAY:
+		/* Retire the previous file's unsent answers before any operation
+		 * that can fail, for local files as well as remote ones. */
+		S.ev_end = S.ev_state = S.ev_meta = 0;
+		S.ev_err[0] = '\0';
+		S.play = q->play;
 		snprintf(S.path, sizeof S.path, "%s", q->path);
 		/* A PLAY with no speed means normal speed. It used to mean "whatever
 		 * the last one was", and speed is a property of a book, not of the
@@ -778,13 +783,14 @@ static void announce(int fd, int all)
 			          clean(S.ch_title[i], a, sizeof a));
 	}
 	if (S.ev_err[0]) {
-		send_line(fd, "ERROR\twhy=%s", clean(S.ev_err, a, sizeof a));
+		send_line(fd, "ERROR\twhy=%s\tpath=%s\tplay=%u", clean(S.ev_err, b, sizeof b),
+		          clean(S.path, a, sizeof a), S.play);
 		say("error: %s", S.ev_err);
 	}
-	if (S.ev_end) send_line(fd, "END\tpath=%s", clean(S.path, a, sizeof a));
+	if (S.ev_end) send_line(fd, "END\tpath=%s\tplay=%u", clean(S.path, a, sizeof a), S.play);
 	if (S.ev_state || all)
-		send_line(fd, "STATE\tstate=%s\tpath=%s", st_name(S.state),
-		          clean(S.path, a, sizeof a));
+		send_line(fd, "STATE\tstate=%s\tpath=%s\tplay=%u", st_name(S.state),
+		          clean(S.path, a, sizeof a), S.play);
 	if (all || S.state == ST_PLAYING)
 		send_line(fd, "POS\tat=%.1f\tlen=%.1f", S.heard, S.len);
 	if (S.ev_sink || all) send_line(fd, "SINK\tdevice=%s", clean(S.sink, a, sizeof a));
@@ -966,6 +972,7 @@ static void command(int fd, const char *line)
 		return;
 	}
 	if (!strncmp(line, "PLAY", 4)) {
+		arg(line, "play", v, sizeof v); q.play = (unsigned)strtoul(v, NULL, 10);
 		arg(line, "path", q.path, sizeof q.path);
 		arg(line, "at", v, sizeof v);    q.at = atof(v);
 		arg(line, "speed", v, sizeof v); q.speed = atof(v);
@@ -1212,7 +1219,7 @@ int main(void)
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
 				g_client_stuck = 0;       /* the one before it, if it was */
-				send_line(cfd, "READY\tproto=9");
+				send_line(cfd, "READY\tproto=10");
 				announce(cfd, 1);
 				index_say(cfd, 1);
 			}
