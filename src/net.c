@@ -24,6 +24,7 @@
 #include "monoclock.h"
 #include "net.h"
 #include "safemove.h"
+#include "spawn.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -282,6 +283,7 @@ static pid_t spawn_curl_err(const char *bin, const char *cfg, int out_fd, int er
 		if (devnull >= 0) { dup2(devnull, 0); close(devnull); }
 		dup2(out_fd, 1);
 		if (err_fd >= 0) dup2(err_fd, 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
@@ -963,6 +965,7 @@ static pid_t spawn_bound(const char *bin, const char *cfg, int out_fd, int tell[
 		if (out_fd >= 0) dup2(out_fd, 1);
 		else if (devnull >= 0) dup2(devnull, 1);
 		dup2(tell[1], 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}

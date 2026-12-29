@@ -206,6 +206,31 @@ int main(int argc, char **argv_)
 		if (pid > 0) kill((pid_t)pid, SIGKILL);
 	}
 
+	/* Started from a thread that has the signals of SDL's threads blocked
+	 * (SDL_systhread.c): the power-off's SIGTERM ends it all the same */
+	{
+		static const int sdl[] = { SIGHUP, SIGINT, SIGQUIT, SIGPIPE, SIGALRM, SIGTERM, SIGCHLD, SIGWINCH, SIGVTALRM, SIGPROF };
+		char *argv[] = { (char *)"/bin/sleep", (char *)"30", NULL }, *tell[] = { (char *)"/bin/sh", (char *)"-c", (char *)"kill -TERM $$; echo alive", NULL };
+		long (*const start[])(char *const[], char *const[], const char *) = { spawn_detached, spawn_own };
+		char out[32];
+		sigset_t s, was;
+
+		sigemptyset(&s);
+		for (size_t i = 0; i < sizeof sdl / sizeof *sdl; i++) sigaddset(&s, sdl[i]);
+		sigprocmask(SIG_BLOCK, &s, &was);
+		for (int i = 0; i < 2; i++) {
+			long until = mono_ms() + 5000;
+
+			pid = start[i](argv, NULL, NULL);
+			if (pid > 0) kill((pid_t)pid, SIGTERM);
+			while (pid > 0 && kill((pid_t)pid, 0) == 0 && !(i && spawn_ended(pid, NULL)) && mono_ms() < until) nap_ms(10);
+			CHECK(pid > 0 && kill((pid_t)pid, 0) != 0, i ? "  ...and one's own" : "started from one of SDL's threads: SIGTERM ends it");
+			if (pid > 0 && kill((pid_t)pid, 0) == 0) { kill((pid_t)pid, SIGKILL); nap_ms(100); if (i) spawn_ended(pid, NULL); }
+		}
+		CHECK(spawn_capture(tell, out, sizeof out, 5) == -1 && !out[0], "  ...and one whose output is read");
+		sigprocmask(SIG_SETMASK, &was, NULL);
+	}
+
 	/* A program that is not there */
 	{
 		char *argv[] = { (char *)"/nonexistent/diatom", NULL };

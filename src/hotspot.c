@@ -104,6 +104,7 @@ static pid_t spawn(char *const argv[], const char *log)
 		if (out >= 0) { dup2(out, 1); dup2(out, 2); }
 		for (fd = 3; fd < 1024; fd++) close(fd);
 		setsid();
+		spawn_unblock();
 		execv(argv[0], argv);
 		_exit(127);
 	}
