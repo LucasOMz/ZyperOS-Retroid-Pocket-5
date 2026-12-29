@@ -129,6 +129,8 @@
 # And for saves:
 #   mk/patches/ppsspp-save-on-card.patch    a save is on the card before the
 #                                           game hears that it is done
+#   mk/patches/ppsspp-save-whole.patch      all files of a save are written
+#                                           as one (src/wholesave.h)
 #
 # In mk/cmake-cores.Dockerfile, Debian bullseye's g++ 10 and CMake.
 # SOURCE_DATE_EPOCH is the release's date: the libpng PPSSPP bundles writes

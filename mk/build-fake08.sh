@@ -67,6 +67,7 @@ fi
 cd "$SRC"
 git fetch -q origin "$PIN" 2>/dev/null || git fetch -q origin
 git checkout -q -f "$PIN"
+git clean -q -fd         # a file that a patch of ours adds, from an earlier run
 git submodule update -q --init --recursive
 git apply "$ROOT/mk/patches/fake08-load.patch"
 git apply "$ROOT/mk/patches/fake08-states.patch"
