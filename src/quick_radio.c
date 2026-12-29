@@ -20,6 +20,7 @@
 #include "db.h"
 #include "devmode.h"
 #include "devmode_screen.h"
+#include "hotspotuse.h"
 #include "mesh_screen.h"
 #include "meshd.h"
 #include "panel.h"
@@ -119,6 +120,11 @@ static void wifi_tile_state(app *a, quick_where where, quick_state *out)
 
 	(void)a; (void)where;
 	out->mark_step = 3;
+	if (hotspot_in_use()) {
+		out->phase = QUICK_ON;
+		out->line = T(S_SYSMENU_HOTSPOT);
+		return;
+	}
 	if (ssh_first()) {
 		out->phase = QUICK_OFF;
 		out->line = T(S_SYSMENU_WIFI_SSH_USB_FIRST);
@@ -167,7 +173,7 @@ static cq_id wifi_used(void)
 {
 	if (g_xs.on && !g_xs.cable && !g_xs.phone) return CQ_WIFI_OFF_XFER;
 	if (sshlink_running() == SSHLINK_NET && sshlink_sessions() > 0) return CQ_WIFI_OFF_SSH;
-	if (screenshare_watched()) return CQ_WIFI_OFF_SHARE;
+	if (screenshare_wifi_watched()) return CQ_WIFI_OFF_SHARE;
 	return CQ_COUNT;
 }
 
@@ -192,12 +198,11 @@ static void wifi_details(app *a, quick_where where)
 static quick_result wifi_press(app *a, quick_where where)
 {
 	(void)where;
+	if (hotspot_in_use()) return QUICK_DENIED;
 	if (ssh_first() || !plat_tile_switches_wifi()) {
 		wifi_details(a, where);
 		return QUICK_PAGE;
 	}
-	/* File Transfer's hotspot has the radio */
-	if (g_xs.on && g_xs.hot) return QUICK_DENIED;
 	switch (wifi_turn_now(NULL)) {
 	case WIFI_TURN_UP:
 	case WIFI_TURN_DOWN: return QUICK_DENIED;
@@ -228,7 +233,7 @@ static quick_result wifi_confirmed(app *a, quick_where where)
 
 const quick_tile quick_tile_wifi = {
 	.id = QUICK_WIFI, .kind = QUICK_KIND_SWITCH, .name = S_MENU_WIFI, .mark = "wifi",
-	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_QUICKRADIO_NOT_CONNECTED, S_SYSMENU_WIFI_CONNECTING,
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_SYSMENU_HOTSPOT, S_QUICKRADIO_NOT_CONNECTED, S_SYSMENU_WIFI_CONNECTING,
 	                          S_QUICKRADIO_TURNING_ON, S_QUICKRADIO_TURNING_OFF, S_QUICKRADIO_COULD_NOT_START,
 	                          S_COUNT },
 	.slides_w = wifi_slides,
@@ -393,6 +398,7 @@ static void cable_state(app *a, quick_where where, quick_state *out)
 	out->phase = g_cable.here && g_cable.now != USBCABLE_CHARGE ? QUICK_ON : QUICK_OFF;
 	/* Developer (SSH), the list's row, is too long for a tile */
 	out->line = !g_cable.here ? T(S_XFER_STEP_UNPLUGGED)
+	          : g_cable.now == USBCABLE_SHARE ? T(S_MENU_ON_TITLE)
 	          : g_cable.now == USBCABLE_DEV ? T(S_QUICKRADIO_SSH) : usb_cable_name(g_cable.now);
 }
 
@@ -406,7 +412,7 @@ static quick_result cable_press(app *a, quick_where where)
 
 const quick_tile quick_tile_cable = {
 	.id = QUICK_CABLE, .kind = QUICK_KIND_ACTION, .name = S_QUICKRADIO_USB_CABLE, .mark = "cable",
-	.says = (const str_id[]){ S_XFER_MODE_CHARGE, S_XFER_MODE_PORTAL, S_QUICKRADIO_SSH, S_XFER_STEP_UNPLUGGED,
+	.says = (const str_id[]){ S_XFER_MODE_CHARGE, S_XFER_MODE_PORTAL, S_QUICKRADIO_SSH, S_XFER_STEP_UNPLUGGED, S_MENU_ON_TITLE,
 	                          S_MENU_OFF_TITLE, S_COUNT },
 	.has = cable_has, .state = cable_state, .press = cable_press,
 };
@@ -698,7 +704,7 @@ static void share_state(app *a, quick_where where, quick_state *out)
 	/* A TV's name is no word of the tile's: it slides in its room, and is never in a
 	 * recording's or a share's picture */
 	if (tv) quick_line_who(out, tv);
-	else out->line = screenshare_row_value();
+	else out->line = screenshare_row_live() ? screenshare_row_value() : T(S_QUICKRADIO_NOT_CONNECTED);
 }
 
 #define SHARE_MOST 4   /* the most that watch at once (S_SCREENSHARE_VALUE_WATCHING) */
@@ -727,7 +733,7 @@ static quick_result share_press(app *a, quick_where where)
 
 const quick_tile quick_tile_share_screen = {
 	.id = QUICK_SHARE_SCREEN, .kind = QUICK_KIND_ACTION, .name = S_SCREENSHARE_ROW, .mark = "share-screen",
-	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_NEEDS_WIFI, S_SCREENSHARE_VALUE_ON, S_COUNT },
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_QUICKRADIO_NOT_CONNECTED, S_SCREENSHARE_VALUE_ON, S_COUNT },
 	.says_w = share_says,
 	.has = share_has, .state = share_state, .press = share_press,
 };

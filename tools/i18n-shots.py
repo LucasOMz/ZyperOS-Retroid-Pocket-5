@@ -2255,7 +2255,7 @@ EXTRA.setdefault("rec-bar-hidden", ("demo", "PS1", ["--recording", "1200", "--po
 # two TVs, the search, none found, and two of one name. A TV's page: asked, on,
 # with its sound on both, too slow, the sound on a headset, none at all, the
 # TV alone where headphones go silent too, and each way it ends
-for _kind in ("code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
+for _kind in ("connections", "connections-off", "connections-wait", "hotspot", "hotspot-address", "code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
               "no-start", "no-picture", "stopped",
               "where", "where-looking", "where-none", "where-twins",
               "tv-asking", "tv", "tv-both", "tv-slow", "tv-headset", "tv-nosound", "tv-all",

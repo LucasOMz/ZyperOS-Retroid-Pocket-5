@@ -5145,8 +5145,9 @@ build-native/zycast-check: tools/zycast-check.c $(ZYCAST_CORE) $(wildcard src/zy
 # The launcher's side of Share Screen (src/screenshare.c) on a pretend handheld,
 # of a share to a TV (src/sharetv.c), which TVs are listed (src/tvfind.c), and
 # when a share left alone ends (src/shareidle.h)
-check-screenshare: build-native/screenshare-check build-native/sharefront-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
+check-screenshare: build-native/sharehot-check build-native/screenshare-check build-native/sharefront-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
 	@./build-native/screenshare-check
+	@./build-native/sharehot-check
 	@./build-native/sharefront-check
 	@./build-native/sharetv-check
 	@./build-native/tvfind-check
@@ -5188,7 +5189,11 @@ build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/sharetv-check.c src/sharetv.c
 
-build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/latework.h FORCE
+build-native/sharehot-check: tools/sharehot-check.c src/hotspotuse.c src/hotspotuse.h src/hotspot.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/sharehot-check.c src/hotspotuse.c
+
+build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/shareusb.h src/latework.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/screenshare-check.c src/screenshare.c

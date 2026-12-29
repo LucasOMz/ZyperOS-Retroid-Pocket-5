@@ -656,9 +656,14 @@ bool share_busy(void)
  * is four digits, which keeps a stranger's games out only as far as the yes
  * on the offer does - a transfer still needs Take Them, and the server
  * takes only what was taken - so nothing else of the handheld is on it. */
+bool share_private_network(void)
+{
+	return G.hot || G.joined;
+}
+
 bool share_holds_radio(void)
 {
-	return G.hot || G.joined || G.looked;
+	return share_private_network() || G.looked;
 }
 
 bool share_polls(void)

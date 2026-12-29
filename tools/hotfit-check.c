@@ -272,6 +272,10 @@ static int pages(const face *f)
 	int smaller = 0;
 
 	for (size_t i = 0; i < sizeof TYPED / sizeof TYPED[0]; i++) {
+		snprintf(line, sizeof line, T(S_PLAYER2_CABLE), TYPED[i]);
+		smaller += column(f, "Share Screen over USB", (codepage_part[]){
+			{ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), TYPED[i], NULL }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
+			{ CODEPAGE_WORDS, NULL, line, NULL } }, 3);
 		for (size_t k = 0; k < sizeof NOTE / sizeof NOTE[0]; k++) {
 			const codepage_part note = { CODEPAGE_WORDS, NULL, T(NOTE[k]), NULL }, at = { CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), TYPED[i], NULL };
 

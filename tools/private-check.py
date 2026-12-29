@@ -208,7 +208,7 @@ KNOWN = {
     "cheats_screen.c:search": "see cheats_screen.c:heading_now",
     "cheats_screen.c:cheats_page": "no: it wipes it",
     "cheats_screen.c:cheats_page_shot": "see cheats_screen.c:heading_now",
-    "music_screen.c:lib_search": ("private_name(query)", 2),
+    "music_screen.c:music_search": ("private_name(query)", 2),
     "video_screen.c:front_search": "private_name(query)",
     "video_screen.c:list_page": "p.title = private_name(query);",
     # typed, and then the player's own titles, shown as a game's name is
@@ -277,6 +277,7 @@ KNOWN = {
     # the cable's own address, which only the computer on it reaches
     "usbdrive_screen.c:usb_computer_say": "no: SSH's address on the cable",
     "usbcable_screen.c:usb_cable_ask": "no: SSH's address on the cable",
+    "usbcable_screen.c:usb_cable_face_now": "no: tests whether a host exists, never draws its name",
     "usbcable_screen.c:ssh_may_end": "no: whether SSH runs on the cable",
     "shelf_draw.c:eh_poll": "no: File Transfer's address on the cable",
     "player2_screen.c:p2_setup": "no: the cable's, and its page is private with its code",
@@ -334,6 +335,9 @@ KNOWN = {
     "shareview_screen.c:screenshare_row_value": "private_name(g_shot_screenshare ? SHOT_TV : sharetv_name())",
     "shareview_screen.c:tv_page": "private_name(sharetv_name())",
     "shareview_screen.c:where_show": ("private_name(l->tv[i].name)", "private_name(l->tv[i].model)"),
+    "shareview_screen.c:network_show": "see codepage.c:codepage_draw",
+    "shareview_screen.c:op_browser_addr": "no: compares the selected interface with the handheld address",
+    "shareusb.h:shareusb_address": "no: checks usb0 before the browser sender binds",
     "shareview_screen.c:op_net_addr": "no: the share's own address, which only the code's page shows",
     "shareview_screen.c:op_notice": "no: that a PIN is off, with no PIN in it",
     "zystream/main.c:offer": "no: the page's own answer, in the browser",
@@ -417,6 +421,7 @@ FETCHES = {
     "mesh_screen.c:mesh_shot": 4,
     "meshd.c:meshd_address": 2,
     "player2_screen.c:p2op_cable_ready": 2,
+    "shareview_screen.c:op_browser_addr": 2,
     "shareview_screen.c:op_notice": 0,
     "shareview_screen.c:where_show": 3,         # a TV's name, and its model, looked at and shown
     "zystream/main.c:offer": 0,

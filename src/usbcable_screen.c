@@ -7,6 +7,7 @@
 #include "devmode_screen.h"
 #include "platform.h"
 #include "quickart_tex.h"
+#include "shareview_screen.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
 #include "usblink.h"
@@ -23,6 +24,7 @@
 
 /* The marks, a color drawing a choice (src/quickart.h) */
 static const char *const MARKS[USBCABLE_CHOICES] = {
+	[USBCABLE_SHARE] = "share-screen",
 	[USBCABLE_CHARGE] = "charge", [USBCABLE_PORTAL] = "globe",
 	[USBCABLE_DRIVE] = "stick",   [USBCABLE_DEV] = "ssh",
 };
@@ -39,6 +41,7 @@ static void facts_now(usbcable_facts *f)
 	f->handheld = plat_usb_power(&p) && p.known && p.fed == USBPOWER_FED_HANDHELD;
 	f->xfer_on = xs_row_value() != NULL;
 	f->xfer_cable = xs_row_cable();
+	f->sharing = screenshare_uses_usb();
 	/* On a port that is a host by default the card goes only to an image
 	 * whose usbdrive holds the port after the launcher (usb_xfer_ask) */
 	f->drive = plat_usb_port()->host_default ? plat_system_has("usbdrive-hold") : usb_drive_offered();
@@ -85,6 +88,7 @@ usbcable_choice usb_cable_face_now(void)
 const char *usb_cable_name(usbcable_choice c)
 {
 	switch (c) {
+	case USBCABLE_SHARE:  return T(S_SCREENSHARE_ROW);
 	case USBCABLE_PORTAL: return T(S_XFER_MODE_PORTAL);
 	case USBCABLE_DRIVE:  return T(S_XFER_TILE_USB_DRIVE);
 	case USBCABLE_DEV:    return T(S_XFER_DEV_HEADING);
@@ -97,6 +101,7 @@ const char *usb_cable_name(usbcable_choice c)
 static const char *line_of(usbcable_choice c)
 {
 	switch (c) {
+	case USBCABLE_SHARE:  return T(S_SCREENSHARE_VALUE_ON);
 	case USBCABLE_PORTAL: return T(S_XFER_MODE_PORTAL_LINE);
 	case USBCABLE_DRIVE:  return T(S_XFER_MODE_DRIVE_LINE);
 	case USBCABLE_DEV:    return T(S_XFER_MODE_DEV_LINE);
@@ -140,11 +145,17 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 
 /* What was chosen, done. True when a screen of its own ran. The tile and the
  * list say which is on, so none of them needs a message of its own. */
-static bool done(app *a, usbcable_choice c)
+static bool done(app *a, usbcable_choice c, const menu_style *over)
 {
 	const usbcable_choice now = usb_cable_now();
 
 	/* The page over the cable, or the one that is open or behind the shelf */
+	if (c == USBCABLE_SHARE) {
+		if (!screenshare_uses_usb()) return false;
+		if (over) screenshare_open_sheet(a, over);
+		else screenshare_row_open(a);
+		return true;
+	}
 	if (c == USBCABLE_PORTAL) {
 		xfer_screen_way(a, XFER_WAY_PORTAL);
 		return true;
@@ -250,7 +261,7 @@ bool usb_cable_ask(app *a, const menu_style *over)
 	memset(&a->in, 0, sizeof a->in);
 	fprintf(stderr, "usb: the cable's list: %s\n", !chosen ? "closed, nothing chosen"
 	        : at == USBCABLE_PORTAL ? "Web Portal" : at == USBCABLE_DRIVE ? "Flash Drive"
-	        : at == USBCABLE_DEV ? "Developer" : "Charge Only");
+	        : at == USBCABLE_SHARE ? "Share Screen" : at == USBCABLE_DEV ? "Developer" : "Charge Only");
 	if (!a->running) return true;
-	return chosen && done(a, at);
+	return chosen && done(a, at, over);
 }

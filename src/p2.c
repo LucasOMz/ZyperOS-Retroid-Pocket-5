@@ -338,8 +338,7 @@ static bool spawn_p2d(const char *addr, bool dns)
 
 /* What stops at once, from the tick or a start that failed: the guests are
  * gone, p2d is told to go (not waited for), and Diatom stops sharing the
- * game. The hotspot and the cable stay for p2_stop, whose wait for the Wi-Fi
- * to come back is no tick's to take. From the tick, during the game, one
+ * game. Hand DNS back once the child is gone. From the tick, during the game, one
  * notice says Player 2 stopped (its guests with it); a start that failed is
  * said by the page it was started from. */
 static void fail_now(const char *why, bool tell)
@@ -358,6 +357,10 @@ static void fail_now(const char *why, bool tell)
 	}
 	g.starting = g.joining = false;
 	g.st = P2_FAILED;
+	if (g.hot && g.pid <= 0) {
+		g_ops->hotspot_stop();
+		g.hot = false;
+	}
 }
 
 /* The network's address is there: zyperos.local on it, probed for first
@@ -569,6 +572,13 @@ void p2_tick(unsigned now_ms)
 
 	if (!g_ops) return;
 	usb_tick(now_ms);
+	/* A failed hotspot can still have a child on port 53. Do not wait in
+	 * a frame, and do not let its claim outlive the process. */
+	if (g.st == P2_FAILED && g.hot && g.pid > 0 && g_ops->ended(g.pid, &status)) {
+		g.pid = -1;
+		g_ops->hotspot_stop();
+		g.hot = false;
+	}
 	if (g.over || (g.st != P2_WAITING && g.st != P2_CONNECTED)) return;
 	if (g.link == P2_HOTSPOT) {
 		int hs = g_ops->hotspot_poll();

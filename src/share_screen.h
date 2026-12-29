@@ -40,6 +40,8 @@ const char *share_busy_text(void);
  * scan for one): Developer Mode's SSH over Wi-Fi and the handheld's name
  * end meanwhile, as on the Link Cable's network (link_holds_radio) */
 bool share_holds_radio(void);
+/* Hosting or joining, not a scan alongside the current Wi-Fi network. */
+bool share_private_network(void);
 /* Its server has an offer or games on their way: the main loop comes round
  * for them as it does for File Transfer's files, never resting long */
 bool share_polls(void);
