@@ -3898,6 +3898,10 @@ static void dl_page(app *a, const char *only)
 	v->gen = dl_count_gen();
 	v->c2_in = card2_shelf_dl_in();
 	v->c2_joins = card2_shelf_joins();
+	/* Said as it opens: a page that stands still before its count ends says
+	 * nothing more, and a log then does not tell which page it was (#519) */
+	fprintf(stderr, "downloads: opened%s%s, %d systems, second card %s, %s\n", v->only[0] ? " for " : "", v->only,
+	        a->sys.count, v->c2_in ? "in" : "not in", online() ? "online" : "not online");
 	dl_count_again(a, v->only);
 	musicdl_count_again();
 	push(v, V_HUB);
