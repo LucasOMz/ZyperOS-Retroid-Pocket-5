@@ -11,6 +11,10 @@
  * or the new one, all files of one of them; the new one alone once the
  * writer said that it is done. The next start is cut the same way.
  *
+ * The card has a table of its places in use too, as FAT32 and exFAT: Linux
+ * writes it at any fsync, but after the entry of the file that is synced. An
+ * entry out before the table that has the file's new places is a save lost.
+ *
  * Every fsync there is needed: with any one of them a lie, a save is lost
  * in some cut, or the run says so (the last rows).
  *
@@ -75,6 +79,7 @@ static int nbase;
 static step steps[STEPS]; static int nsteps, clock_;
 static int fd_path[FDS];
 static bool watched; static char card[300];
+static bool grown[PATHS]; static int ahead;     /* new places that the table on the card has not; entries that went out before it */
 static int fail_write, fail_with, lie, syncs; static bool no_room; static time_t later;
 static unsigned rnd = 1;
 static unsigned roll(unsigned n) { rnd = rnd * 1103515245u + 12345u; return (rnd >> 8) % n; }
@@ -112,7 +117,12 @@ static int s_dup(int fd) { int n = dup(fd); if (n >= 0) fd_path[n] = fd_path[fd]
 static ssize_t s_pwrite(int fd, const void *b, size_t n, off_t at)
 {
 	if (fail_write && !--fail_write) { errno = fail_with; return -1; }
-	if (watched) put_step(WRITE, fd_path[fd], at, b, n);
+	if (watched) {
+		struct stat st;
+
+		if (!fstat(fd, &st) && at + (off_t)n > st.st_size) grown[fd_path[fd]] = true;
+		put_step(WRITE, fd_path[fd], at, b, n);
+	}
 	return pwrite(fd, b, n, at);
 }
 static int s_ftruncate(int fd, off_t n) { if (watched) put_step(LENGTH, fd_path[fd], n, NULL, 0); return ftruncate(fd, n); }
@@ -130,6 +140,8 @@ static int s_fsync(int fd)
 	if (!watched) return 0;
 	if (++syncs == lie) { clock_++; return 0; }
 	if (fstat(fd, &st)) return -1;
+	ahead += S_ISREG(st.st_mode) && grown[fd_path[fd]];
+	memset(grown, 0, sizeof grown);
 	for (i = 0; i < nsteps; i++) {
 		step *s = &steps[i];
 
@@ -198,6 +210,7 @@ static const sort SORTS[] = {
 	{ "the picture as it was", { 4912, 40000, 9000 }, { 4912, 40000, 9000 }, true, true },
 	{ "longer", { 4912, 20000, 700 }, { 4912, 60000, 9000 }, false, false },
 	{ "shorter", { 4912, 60000, 9000 }, { 4000, 300, 700 }, false, true },
+	/* the fifth: see the fsyncs that are not needed, below */
 	{ "a file more", { 4912, 20000, 0 }, { 4912, 20000, 9000 }, false, true },
 	{ "the first one of all", { 0, 0, 0 }, { 4912, 20000, 9000 }, false, false },
 	{ "the first one of a game", { 0, 0, 0 }, { 4912, 20000, 9000 }, false, true },
@@ -249,7 +262,7 @@ static void watch(const char *root, const sort *s)
 
 	for (int i = 0; i < nsteps; i++) free(steps[i].b);
 	for (int i = 0; i < nbase; i++) free(base[i].b);
-	nsteps = nbase = clock_ = syncs = 0; watched = true;
+	nsteps = nbase = clock_ = syncs = 0; watched = true; memset(grown, 0, sizeof grown);
 	for (int i = -1; i < N; i++) {
 		struct stat st; int k;
 
@@ -291,11 +304,14 @@ static void cut(const char *root, const char *to, int at, int way)
 			if (s->kind == LENGTH) { if ((size_t)s->at > n) memset(b + n, 0, (size_t)s->at - n); n = (size_t)s->at; continue; }
 			if ((size_t)s->at > n) memset(b + n, way > 1 && roll(2) ? 0xA5 : 0, (size_t)s->at - n);
 			if (!i && !out && way > 1 && (size_t)s->at > n && n < stale_n && roll(2)) memcpy(b + n, stale + n, stale_n - n < (size_t)s->at - n ? stale_n - n : (size_t)s->at - n);
+			size_t had = n;                     /* below it the file has its places, with what it had there */
 			if ((size_t)s->at + s->n > n) n = (size_t)s->at + s->n;
 			if (part == 1) memset(b + s->at, 0, s->n);                        /* its length alone */
 			else if (part == 2) {                                             /* and what was on its places */
 				memset(b + s->at, 0xA5, s->n);
-				if (!i && (size_t)s->at < stale_n) memcpy(b + s->at, stale + s->at, stale_n - (size_t)s->at < s->n ? stale_n - (size_t)s->at : s->n);
+				size_t from = had > (size_t)s->at ? had : (size_t)s->at, to = n < stale_n ? n : stale_n;
+
+				if (!i && from < to) memcpy(b + from, stale + from, to - from);
 			}
 			else if (part == 3 && s->n > 512) memcpy(b + s->at, s->b, (1 + roll((unsigned)(s->n / 512))) * 512 > s->n ? s->n : 512);
 			else memcpy(b + s->at, s->b, s->n);
@@ -314,7 +330,7 @@ static int all_cuts(const sort *s, bool deep, bool *done_ok)
 	char root[400], c1[400], c2[400]; wholesave w; int lost = 0, from[2] = { 0, 0 };
 
 	snprintf(root, sizeof root, "%s/play", card); snprintf(c1, sizeof c1, "%s/cut", card); snprintf(c2, sizeof c2, "%s/again", card);
-	watched = false; blank(root, false);
+	watched = false; blank(root, false); ahead = 0;
 	if (!stale) {   /* the same save, with neither its old bytes nor its new ones */
 		sort x = SORTS[0]; char p[600];
 
@@ -355,6 +371,7 @@ static int all_cuts(const sort *s, bool deep, bool *done_ok)
 		if (r < 0 || (at == clock_ && r != 1)) { lost++; if (at == clock_ && done_ok) *done_ok = false; }
 		else from[r]++;
 	}
+	lost += ahead;
 	if (!lost && (!from[0] || !from[1])) return -2;   /* a run that saw one of the two alone looked at nothing */
 	return lost;
 }
@@ -387,10 +404,12 @@ int main(int argc, char **argv)
 			if (l > 0) red++; else { idle++; snprintf(which_ + strlen(which_), sizeof which_ - strlen(which_), " %d", k); }
 		}
 		total += red;
-		/* The last one has a row of its own below; a new file beside has the empty
-		 * heads first (no old save to lose here) and the folder over the root, which this card has */
-		{ bool ok = idle <= (SORTS[i].before ? 1 : 3); bad += !ok;
-		printf("  %s   %s: %d fsyncs, red without each of %d%s%s\n", ok ? "ok" : "FAIL", SORTS[i].what, all, red, idle ? "; no cut here needs number" : "", which_); }
+		/* The last one has a row of its own below. And where another fsync does the same here: a new file beside has its
+		 * empty heads out first (no old save to lose), and the folder over the root, which this card has; a file that
+		 * has not grown and is synced before one that has brings the table with it */
+		bool ok = idle <= 1 + (SORTS[i].before ? 0 : 3) + (i == 4);
+		bad += !ok;
+		printf("  %s   %s: %d fsyncs, red without each of %d%s%s\n", ok ? "ok" : "FAIL", SORTS[i].what, all, red, idle ? "; no cut here needs number" : "", which_);
 	}
 	/* A full card: at each write, and by what the free room says */
 	for (int i = 0; i < SORTS_N; i++) {

@@ -12,6 +12,10 @@ them again as the next cart closed.
 
 The file is the same as before.
 
+And a cart whose own __gc function fails ended the whole program as a state
+was loaded, with what it had not saved: the collection after a restore
+(fake08-states.patch) is in a protected call now.
+
 diff --git a/platform/libretro/Makefile b/platform/libretro/Makefile
 index 1033395..cd27f5e 100644
 --- a/platform/libretro/Makefile
@@ -164,7 +168,7 @@ index 96b255f..b0076a9 100644
  
  size_t Host::getFileContents(std::string fileName, char* buffer) {
 diff --git a/source/vm.cpp b/source/vm.cpp
-index 35629ce..1bfbf83 100644
+index 35629ce..61426d9 100644
 --- a/source/vm.cpp
 +++ b/source/vm.cpp
 @@ -760,8 +760,11 @@ void Vm::CloseCart() {
@@ -225,6 +229,34 @@ index 35629ce..1bfbf83 100644
  }
  
  fix32 Vm::vm_dget(uint8_t n) {
+@@ -1521,6 +1549,11 @@ size_t Vm::serializeLuaState(char* dest, size_t cap) {
+     return len;
+ }
+ 
++static int collectAll(lua_State* L) {
++    lua_gc(L, LUA_GCCOLLECT, 0);
++    return 0;
++}
++
+ void Vm::deserializeLuaState(const char* src, size_t len) {
+     // eris links half-built protos into objects the incremental GC may have
+     // already marked, with no write barrier, so a GC step mid-restore frees
+@@ -1536,8 +1569,13 @@ void Vm::deserializeLuaState(const char* src, size_t len) {
+ 	// a whole Lua heap - would never be paid for. Rewind restores every
+ 	// frame: the old heaps pile up as garbage the GC thinks it does not owe
+ 	// (Celeste: +170 MB per second of rewind, then multi-second collections).
+-	// Collect it now while it is all fresh garbage.
+-	lua_gc(_luaState, LUA_GCCOLLECT, 0);
++	// Collect it now while it is all fresh garbage. In a protected call: an
++	// error in a cart's own __gc function has nobody else to go to here, and
++	// ended the whole program. It is dropped, and the restore's own stays.
++	lua_pushcfunction(_luaState, collectAll);
++	if (lua_pcall(_luaState, 0, 0, 0) != 0) {
++		lua_pop(_luaState, 1);
++	}
+ 	if (status != 0) {
+ 		std::string e = lua_tostring(_luaState, -1);
+ 		lua_pop(_luaState, 1);
 diff --git a/source/vm.h b/source/vm.h
 index 4501538..f85ed04 100644
 --- a/source/vm.h
@@ -250,10 +282,10 @@ index 4501538..f85ed04 100644
      void QueueCartChange(const unsigned char* cartData, size_t size);
 diff --git a/source/wholesave.h b/source/wholesave.h
 new file mode 100644
-index 0000000..b073185
+index 0000000..7a34a1c
 --- /dev/null
 +++ b/source/wholesave.h
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,512 @@
 +/* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
 +#ifndef ZYPEROS_WHOLESAVE_H
 +#define ZYPEROS_WHOLESAVE_H
@@ -334,6 +366,7 @@ index 0000000..b073185
 +typedef struct {
 +	int fd;                             /* the file beside; -1 nothing to do */
 +	bool made;                          /* it was not there before */
++	bool grew;                          /* a file here has, since the last fsync */
 +	int slot;                           /* where its head goes */
 +	int out[WHOLESAVE_FILES];           /* the save's files, open since "put" */
 +	bool named[WHOLESAVE_FILES];        /* its name is new */
@@ -422,6 +455,17 @@ index 0000000..b073185
 +	return !r;
 +}
 +
++/* Before the fsync of a file that has grown. Linux writes a FAT32's or exFAT's
++ * table of the places in use after the entry of the file that is synced: cut
++ * in between, the file is on places that count as free, and the next save can
++ * get the same ones, or finds the card shut. A folder's fsync writes that
++ * table and no file's entry, so it goes first. No answer to it is no fault */
++static inline void wholesave_places(wholesave *w)
++{
++	if (w->grew && !wholesave_folder(w->root)) { }
++	w->grew = false;
++}
++
 +static inline void wholesave_close(wholesave *w)
 +{
 +	int i, err = errno;
@@ -435,13 +479,14 @@ index 0000000..b073185
 +	errno = err;
 +}
 +
-+/* Both heads emptied and that out on the card: no save waits */
-+static inline bool wholesave_empty(int fd)
++/* Both heads emptied: no save waits */
++static inline bool wholesave_blank(int fd)
 +{
 +	static const char none[WHOLESAVE_DATA] = { 0 };
 +
-+	return wholesave_write(fd, none, sizeof none, 0) && !fsync(fd);
++	return wholesave_write(fd, none, sizeof none, 0);
 +}
++static inline bool wholesave_empty(int fd) { return wholesave_blank(fd) && !fsync(fd); }
 +
 +/* The head in `slot`, true when it and all the data it names are whole */
 +static inline bool wholesave_head_ok(int fd, int slot, wholesave_head *h)
@@ -476,11 +521,13 @@ index 0000000..b073185
 +	char up[WHOLESAVE_ROOT + 4];
 +
 +	if (w->fd < 0) return true;
++	wholesave_places(w);
 +	w->head.sum = wholesave_sum(WHOLESAVE_SUM0, &w->head, offsetof(wholesave_head, sum));
 +	if (!wholesave_write(w->fd, &w->head, sizeof w->head, (off_t)w->slot * WHOLESAVE_HEAD) || fsync(w->fd)) return false;
 +	if (!w->made) return true;
++	/* Its name is out since wholesave_places, and the root's own with this */
 +	snprintf(up, sizeof up, "%s/..", w->root);
-+	return wholesave_folder(w->root) && wholesave_folder(up);
++	return wholesave_folder(up);
 +}
 +
 +/* The folders of `rel`, those that are not there made; *up as in wholesave */
@@ -524,6 +571,8 @@ index 0000000..b073185
 +		}
 +		if (fd < 0) return false;
 +		w->out[i] = fd;
++		if (fstat(fd, &st)) return false;
++		if (left > (uint64_t)st.st_size) w->grew = true;
 +		while (left) {
 +			size_t k = left < sizeof b ? (size_t)left : sizeof b;
 +
@@ -550,6 +599,7 @@ index 0000000..b073185
 +	uint32_t i;
 +
 +	if (w->fd < 0) return true;
++	wholesave_places(w);
 +	for (i = 0; ok && i < w->head.n; i++) ok = !fsync(w->out[i]);
 +	for (i = 0; ok && i < w->head.n; i++) {
 +		if (!w->named[i]) continue;
@@ -666,7 +716,10 @@ index 0000000..b073185
 +	if (w->fd < 0) return false;
 +	/* Its places can have been another such file's, whose head is then there
 +	 * until they are written: no byte of a save before the empty heads are out */
-+	if (w->made && !wholesave_empty(w->fd)) goto no;
++	if (w->made && !wholesave_blank(w->fd)) goto no;
++	w->grew = w->made;
++	wholesave_places(w);
++	if (w->made && fsync(w->fd)) goto no;
 +	/* One save at a time. And one that a cut or a full card stopped goes first */
 +	while (flock(w->fd, LOCK_EX))
 +		if (errno != EINTR) goto no;
@@ -708,6 +761,7 @@ index 0000000..b073185
 +		wholesave_close(w);
 +		return true;
 +	}
++	w->grew = at > was;
 +	/* What the save's files grow by has to fit too, before one is touched. Not
 +	 * asked for nothing: the first answer after a mount can read a FAT32 card's whole table */
 +	if (more && fstatvfs(w->fd, &fs)) goto no;

@@ -78,6 +78,7 @@ typedef struct {
 typedef struct {
 	int fd;                             /* the file beside; -1 nothing to do */
 	bool made;                          /* it was not there before */
+	bool grew;                          /* a file here has, since the last fsync */
 	int slot;                           /* where its head goes */
 	int out[WHOLESAVE_FILES];           /* the save's files, open since "put" */
 	bool named[WHOLESAVE_FILES];        /* its name is new */
@@ -166,6 +167,17 @@ static inline bool wholesave_folder(const char *dir)
 	return !r;
 }
 
+/* Before the fsync of a file that has grown. Linux writes a FAT32's or exFAT's
+ * table of the places in use after the entry of the file that is synced: cut
+ * in between, the file is on places that count as free, and the next save can
+ * get the same ones, or finds the card shut. A folder's fsync writes that
+ * table and no file's entry, so it goes first. No answer to it is no fault */
+static inline void wholesave_places(wholesave *w)
+{
+	if (w->grew && !wholesave_folder(w->root)) { }
+	w->grew = false;
+}
+
 static inline void wholesave_close(wholesave *w)
 {
 	int i, err = errno;
@@ -179,13 +191,14 @@ static inline void wholesave_close(wholesave *w)
 	errno = err;
 }
 
-/* Both heads emptied and that out on the card: no save waits */
-static inline bool wholesave_empty(int fd)
+/* Both heads emptied: no save waits */
+static inline bool wholesave_blank(int fd)
 {
 	static const char none[WHOLESAVE_DATA] = { 0 };
 
-	return wholesave_write(fd, none, sizeof none, 0) && !fsync(fd);
+	return wholesave_write(fd, none, sizeof none, 0);
 }
+static inline bool wholesave_empty(int fd) { return wholesave_blank(fd) && !fsync(fd); }
 
 /* The head in `slot`, true when it and all the data it names are whole */
 static inline bool wholesave_head_ok(int fd, int slot, wholesave_head *h)
@@ -220,11 +233,13 @@ static inline bool wholesave_count(wholesave *w)
 	char up[WHOLESAVE_ROOT + 4];
 
 	if (w->fd < 0) return true;
+	wholesave_places(w);
 	w->head.sum = wholesave_sum(WHOLESAVE_SUM0, &w->head, offsetof(wholesave_head, sum));
 	if (!wholesave_write(w->fd, &w->head, sizeof w->head, (off_t)w->slot * WHOLESAVE_HEAD) || fsync(w->fd)) return false;
 	if (!w->made) return true;
+	/* Its name is out since wholesave_places, and the root's own with this */
 	snprintf(up, sizeof up, "%s/..", w->root);
-	return wholesave_folder(w->root) && wholesave_folder(up);
+	return wholesave_folder(up);
 }
 
 /* The folders of `rel`, those that are not there made; *up as in wholesave */
@@ -268,6 +283,8 @@ static inline bool wholesave_put(wholesave *w)
 		}
 		if (fd < 0) return false;
 		w->out[i] = fd;
+		if (fstat(fd, &st)) return false;
+		if (left > (uint64_t)st.st_size) w->grew = true;
 		while (left) {
 			size_t k = left < sizeof b ? (size_t)left : sizeof b;
 
@@ -294,6 +311,7 @@ static inline bool wholesave_done(wholesave *w)
 	uint32_t i;
 
 	if (w->fd < 0) return true;
+	wholesave_places(w);
 	for (i = 0; ok && i < w->head.n; i++) ok = !fsync(w->out[i]);
 	for (i = 0; ok && i < w->head.n; i++) {
 		if (!w->named[i]) continue;
@@ -410,7 +428,10 @@ static inline bool wholesave_copy(wholesave *w, const char *root, const wholesav
 	if (w->fd < 0) return false;
 	/* Its places can have been another such file's, whose head is then there
 	 * until they are written: no byte of a save before the empty heads are out */
-	if (w->made && !wholesave_empty(w->fd)) goto no;
+	if (w->made && !wholesave_blank(w->fd)) goto no;
+	w->grew = w->made;
+	wholesave_places(w);
+	if (w->made && fsync(w->fd)) goto no;
 	/* One save at a time. And one that a cut or a full card stopped goes first */
 	while (flock(w->fd, LOCK_EX))
 		if (errno != EINTR) goto no;
@@ -452,6 +473,7 @@ static inline bool wholesave_copy(wholesave *w, const char *root, const wholesav
 		wholesave_close(w);
 		return true;
 	}
+	w->grew = at > was;
 	/* What the save's files grow by has to fit too, before one is touched. Not
 	 * asked for nothing: the first answer after a mount can read a FAT32 card's whole table */
 	if (more && fstatvfs(w->fd, &fs)) goto no;
