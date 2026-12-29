@@ -9,18 +9,49 @@ bool mp4lock_passes(in_button b)
 
 void mp4lock_engage(mp4lock *l, unsigned now, bool pair_down)
 {
-	l->locked = true;
+	*l = (mp4lock){ .locked = true, .hold_ms = l->hold_ms, .music = l->music };
 	l->armed = !pair_down;
 	l->held_from = 0;
 	/* Lit at once, so locking is seen to happen and the way out is read. */
 	l->lit_until = now + MP4_SHOW_MS;
-	l->vol_until = now;
+	l->vol_until = l->power_until = now;
 	l->now = now;
 }
 
 void mp4lock_wake(mp4lock *l, unsigned now)
 {
 	l->lit_until = now + MP4_SHOW_MS;
+}
+
+void mp4lock_power(mp4lock *l, unsigned now)
+{
+	if (l->music) l->power_until = l->vol_until = now + MP4_VOLUME_LIT_MS;
+}
+
+bool mp4lock_power_hint(const mp4lock *l)
+{
+	return l->locked && l->music && (int)(l->power_until - l->now) > 0;
+}
+
+float mp4lock_key(const mp4lock *l, int i)
+{
+	const float k = ds_out((float)(l->now - l->key[i].at) / DS_MS_PRESS);
+
+	return l->key[i].from + ((float)l->key[i].down - l->key[i].from) * k;
+}
+
+float mp4lock_ring(const mp4lock *l)
+{
+	const float actual = mp4lock_progress(l);
+	const float rest = 1 - ds_turn((float)(l->now - l->ring_at) / DS_MS_TURN);
+
+	return actual + (1 - actual) * l->ring_from * rest;
+}
+
+bool mp4lock_moving(const mp4lock *l)
+{
+	return l->held_from || (l->ring_from > 0 && l->now - l->ring_at <= DS_MS_TURN) ||
+	       l->now - l->key[0].at <= DS_MS_PRESS || l->now - l->key[1].at <= DS_MS_PRESS;
 }
 
 bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
@@ -43,9 +74,20 @@ bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
 	/* POWER with music: down, or its hold done, lights the lock screen and
 	 * how to turn off for as long as the pill shows, as a volume key does
 	 * for its bar (a press with music is no press until its hold is done) */
-	if (l->music && (down[IN_POWER] || pressed[IN_POWER]))
-		l->vol_until = now + MP4_VOLUME_LIT_MS;
+	if (down[IN_POWER] || pressed[IN_POWER]) mp4lock_power(l, now);
 	if (!a && !b) l->armed = true;
+	for (int i = 0; i < 2; i++) {
+		bool on = l->armed && (i ? b : a);
+
+		if (on == l->key[i].down) continue;
+		l->key[i].from = mp4lock_key(l, i);
+		l->key[i].at = now;
+		l->key[i].down = on;
+	}
+	if ((l->armed && a && b) != (l->held_from != 0)) {
+		l->ring_from = mp4lock_ring(l);
+		l->ring_at = now;
+	}
 	if (!l->armed || !a || !b) {
 		l->held_from = 0;
 		return false;
@@ -101,6 +143,7 @@ unsigned mp4lock_next(const mp4lock *l)
 	if ((int)(l->lit_until - l->now) > 0) next = l->lit_until - l->now;
 	if ((int)(l->vol_until - l->now) > 0 && l->vol_until - l->now < next)
 		next = l->vol_until - l->now;
+	if (mp4lock_power_hint(l) && l->power_until - l->now < next) next = l->power_until - l->now;
 	return next;
 }
 

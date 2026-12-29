@@ -16,18 +16,32 @@ ko = 잠김
 ru = Заблокировано
 
 [mp4.hold_unlock]
-note = The lock screen's panel, under mp4.locked: %s is the pair SELECT + START, drawn as two button glyphs with a + between
-en = Hold %s to unlock
-zh-Hans = 按住 %s 解锁
-es = Mantén %s para desbloquear
-pt-BR = Segure %s para desbloquear
-fr = Maintenez %s pour déverrouiller
-de = Halte %s zum Entsperren
-ja = %s 長押しでロック解除
-it = Tieni premuto %s per sbloccare
-vi = Giữ %s để mở khóa
-ko = %s 길게 눌러 잠금 해제
-ru = Удерживайте %s для разблокировки
+note = First %s is the pair of button glyphs. The second is the configured hold in seconds, with the local decimal mark.
+en = Hold %s for %s s to unlock
+zh-Hans = 按住 %s %s 秒解锁
+es = Mantén %s durante %s s para desbloquear
+pt-BR = Segure %s por %s s para desbloquear
+fr = Maintenez %s pendant %s s pour déverrouiller
+de = Zum Entsperren %s für %s s halten
+ja = %s を %s 秒押してロック解除
+it = Tieni premuto %s per %s s per sbloccare
+vi = Giữ %s trong %s giây để mở khóa
+ko = %s 버튼을 %s초 누르면 잠금 해제
+ru = Удерживайте %s %s с для разблокировки
+
+[mp4.clock_unlock]
+note = Two lines on the lock clock. The first %s ends line 1 with the two key symbols. The second %s gives the configured seconds on line 2.
+en = Hold %s %s s to unlock
+zh-Hans = 按住 %s %s 秒解锁
+es = Mantén %s %s s para desbloquear
+pt-BR = Segure %s %s s para desbloquear
+fr = Maintenez %s %s s pour déverrouiller
+de = Zum Entsperren %s %s s halten
+ja = %s を %s 秒押してロック解除
+it = Tieni premuto %s %s s per sbloccare
+vi = Giữ %s %s giây để mở khóa
+ko = %s 버튼을 %s초 누르면 잠금 해제
+ru = Удерживайте %s %s с для разблокировки
 
 [mp4.hold_off]
 note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music or a video plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.

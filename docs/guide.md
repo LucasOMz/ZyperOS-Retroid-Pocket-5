@@ -550,7 +550,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
-| **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
+| **MENU+L2** | locks the handheld. A game or port pauses. The clock shows Zyper and the unlock keys. A playing video stays visible and dim. Press a button to see the unlock keys again. Hold **SELECT+START** to unlock. The ring around the padlock shows your progress on the clock. A video uses the hold bar. Change the lock shortcut or the hold time in **MENU > System > Hotkeys**. |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music, a book or a video on the card, **A** right after it opens MP4, their player |
 | **MENU+SELECT** (in game) | pauses the game under Quick Settings; the game goes on as you close it |
@@ -1247,8 +1247,8 @@ picture of each, and the tutorial asks for it too. Rest on one for two
 seconds and it plays, large, before you pick it: A takes it, B goes back to
 the list.
 
-- **Clock**, to start with: the time and the day over a pixel-art place that
-  keeps the same hour. The sun and the moon cross its sky, windows light up at
+- **Clock** shows the date above the time, as on the lock screen.
+  The landscape follows the time of day. The sun and the moon cross its sky, windows light up at
   dusk, and Zyper sleeps at night. South of the equator the place is Maringá,
   in Brazil, where Zyper is from; elsewhere it is a mountain valley. At night
   its cathedral changes color, as the real one does. Watch it
@@ -3717,27 +3717,22 @@ The Pixel 2 has no hardware video decoder that its Linux can use, so its four co
 
 **Repeat**, in **MENU** on the Videos pages and on a playing video, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, the whole show round again (a film plays again). It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
 
-**Lock Screen**, for a pocket: press **SELECT + START** together on
-any MP4 screen while something plays, pick Lock Screen in MP4's menu or in **X**'s Details on a book, on a video and on the cover shelves, or press
-**MENU+L2** there as on any screen: the same lock, over the same picture. With
-music, a book or a video playing, a press of **POWER** locks it too, anywhere, whatever
-**MENU > System > Power Button > Turn Off** says; the video does not pause. With
-music or a book the screen goes dark, which on a book playing measured about 6
-hours of listening becoming 10; a video playing stays in sight, and a paused
-one goes dark as music does. Every button is
-ignored, except the volume keys and a Bluetooth headset's
-play, pause and skip, and each press of an ignored one shows the lock screen
-for four seconds, with how to unlock it. POWER is ignored too, but while music,
-a book or a video plays: then the lock screen also says **Hold POWER to turn off**, and
-POWER held for a second, the bar at the top filling, powers off from the lock. The volume keys
-change the volume in the usual steps and show the volume bar: with music the
-screen lights for as long as the bar shows, about a second and a half after
-the last press, and then goes dark again; over a video the bar shows on the
-picture. Hold **SELECT + START** together for two seconds to unlock: a bar
-with a padlock fills at the top while you hold them, and the padlock opens
-as it unlocks. If the
-music stays paused past Auto Off, the device turns itself off with a book's
-place saved.
+**Lock Screen** prevents accidental button presses. Press **SELECT + START** together on an MP4 screen to lock it.
+You can also use **MENU+L2** or choose **Lock Screen** in the menu or Details.
+A short press of **POWER** locks the handheld while a song, book or video plays.
+
+The date stays above the time on the lock screen and the screensaver.
+During playback, the song title and artist share a line below the clock.
+The two lines beside the padlock show the keys and how long to hold them.
+The screen goes dark after four seconds. Press a button to see the lock again.
+A playing video stays visible and dim. A press shows the unlock keys near the top of the video.
+A paused video goes dark like music.
+
+The volume buttons and Bluetooth headset controls still work.
+During playback, press **POWER** on the lock screen to see how to turn off the handheld.
+Hold **POWER** for one second to turn it off.
+Hold **SELECT + START** to unlock. The default hold time is two seconds.
+The ring around the padlock shows your progress on the clock. A video uses the hold bar. Auto Off saves your place in a paused book.
 
 With something playing or paused, SELECT, then A goes straight to **Now Playing**: the
 cover, the track, where in it you are, and what comes next.

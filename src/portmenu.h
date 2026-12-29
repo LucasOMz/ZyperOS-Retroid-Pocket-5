@@ -277,9 +277,8 @@ static inline bool port_seen(const char *tag)
  * portkeys stops the program and lets go of its display as for the menu,
  * and the launcher locks over it (mk_lock_port), the panel and how to open
  * it as it locks and at each press, the screen dark between, until SELECT
- * and START are held for Hold to Unlock. Over the frame the program stopped
- * on (PORT_MENU_STILL, kept for the lock as for the menu), under
- * scrim.game, as the menu over it is. No menu. PORT_MENU_CONTINUE once
+ * and START are held for Hold to Unlock. The launcher shows the clock
+ * landscape and no menu. PORT_MENU_CONTINUE once
  * it is opened, and the program goes on where it was; PORT_MENU_POWER when
  * Auto Off or the battery came while it was locked, which ends the program
  * and turns the handheld off as POWER over its menu does. Over a program

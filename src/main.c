@@ -9457,9 +9457,12 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--np-tape-said")) npl_tape_said();
 		/* --np-bench N: N frames of the look timed before the shot */
 		else if (!strcmp(argv[i], "--np-bench") && i + 1 < argc) shot_np_bench = atoi(argv[++i]);
-		else if (!strcmp(argv[i], "--locked")) shot_locked = 1;
-		/* ...with music playing: how to turn off under the bar */
-		else if (!strcmp(argv[i], "--locked-music")) shot_locked = 2;
+		else if (!strcmp(argv[i], "--locked")) shot_locked = SHOT_LOCK_HOLD;
+		/* With music, or the video between presses and on a key or POWER. */
+		else if (!strcmp(argv[i], "--locked-music")) shot_locked = SHOT_LOCK_MUSIC;
+		else if (!strcmp(argv[i], "--locked-idle")) shot_locked = SHOT_LOCK_IDLE;
+		else if (!strcmp(argv[i], "--locked-power")) shot_locked = SHOT_LOCK_POWER;
+		else if (!strcmp(argv[i], "--locked-press")) shot_locked = SHOT_LOCK_PRESS;
 		else if (!strcmp(argv[i], "--video")) {
 			/* "controls": with the controls up; "hidden" ("full" before
 			 * the one view) or nothing: the picture alone, as it is 3 s
