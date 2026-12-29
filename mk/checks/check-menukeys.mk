@@ -4,7 +4,7 @@ CHECKS += check-menukeys
 #| MENU's chords on every screen (src/menukeys.h) in desk mode over its control socket: MENU+L1
 #| saves the screen to Screenshots/ZyperOS at the drawing's size and MENU let go after it opens no
 #| menu; the shot is in Album, where X deletes it; MENU alone opens it as it is let go, MENU+L2 locks and SELECT+START held past Hold to
-#| Unlock (and not before) opens it, the unlock ring filling (desk's `osd`), gone let go early and
+#| Unlock (and not before) opens it, L1 said before MENU in one poll is the screenshot too, the unlock ring filling (desk's `osd`), gone let go early and
 #| full and done as it opens (`osd_done`, the tap said once); MENU Button on Hold SELECT: SELECT held
 #| fills the MENU pill, full and done at the second, the tap once, gone as MENU opens, and none under
 #| the lock; MENU > System > Hotkeys' footer says what the row under the

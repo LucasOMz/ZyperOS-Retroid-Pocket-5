@@ -2300,6 +2300,28 @@ static void the_menu_chords(void)
 	pass(&r, &e, 1, 113000);
 	acts = pkkeys_menu_acts(&r.k);
 	ck(acts == 1u << MK_LOCK && !pkkeys_menu_tapped(&r.k), "MENU+L2: the lock, and MENU opens nothing (%x)", acts);
+	/* The two in one report, L1 said first, as the Brick's pad has them */
+	{
+		pk_key both[2] = { ev(200000, l1, 1), ev(200000, PK_BTN_MENU, 1) };
+
+		r.now = 200;
+		pass(&r, both, 2, 200001);
+		acts = pkkeys_menu_acts(&r.k);
+		ck(acts == 1u << MK_SHOT && pkkeys_shot_hold(&r.k, 800) == 600,
+		   "L1 and MENU in one report, L1 first: the screenshot, held from there (%x)", acts);
+		both[0] = ev(210000, l1, 0);
+		both[1] = ev(210000, PK_BTN_MENU, 0);
+		pass(&r, both, 2, 210001);
+		ck(!pkkeys_menu_tapped(&r.k) && pkkeys_shot_hold(&r.k, 900) == -1, "and MENU opens nothing");
+		e = ev(220000, l1, 1);
+		pass(&r, &e, 1, 220001);
+		e = ev(230000, PK_BTN_MENU, 1);
+		pass(&r, &e, 1, 230001);
+		both[0] = ev(240000, l1, 0);
+		both[1] = ev(240000, PK_BTN_MENU, 0);
+		pass(&r, both, 2, 240001);
+		ck(!pkkeys_menu_acts(&r.k) && pkkeys_menu_tapped(&r.k), "L1 a report before MENU is the port's, and MENU the menu");
+	}
 	r.now = 300;
 	tap(&r, l1, 80);
 	ck(!pkkeys_menu_acts(&r.k) && !pkkeys_menu_tapped(&r.k), "L1 alone: nothing of MENU's");

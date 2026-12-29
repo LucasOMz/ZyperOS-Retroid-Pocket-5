@@ -72,6 +72,7 @@ static void s_set(void *c, in_button b, bool d)
 }
 static void s_hold(void *c, in_button b, bool d) { ((sim *)c)->down[b] = d; }
 static void s_press(void *c, in_button b) { ((sim *)c)->pressed[b] = true; }
+static void s_unpress(void *c, in_button b) { ((sim *)c)->pressed[b] = false; }
 static void s_hand(void *c, in_button b, bool d) { ((sim *)c)->held[b] = d; }
 
 /* MENU's chords as src/menukeys_screen.c takes and runs them */
@@ -132,7 +133,7 @@ static void rig_init(rig *r, const device_profile *p)
 	r->e.take = take;
 	r->e.battery = battery;
 	ie_init(&r->e, p);
-	r->sk = (ie_sink){ &r->st, s_set, s_hold, s_press, s_hand };
+	r->sk = (ie_sink){ &r->st, s_set, s_hold, s_press, s_unpress, s_hand };
 	/* Its first MENU Button, as the launcher starts with it */
 	ie_menu_as(&r->e, &r->sk, mb_stand_in(mb_default(p)));
 	r->now = 100000u;
@@ -165,6 +166,7 @@ static void poll_begin(rig *r)
 {
 	memset(r->st.pressed, 0, sizeof r->st.pressed);
 	ie_poll_begin(&r->e, &r->sk);
+	ie_tick(&r->e, &r->sk, r->now);
 }
 
 static void saw(rig *r, tour_key k, in_button b)
@@ -562,6 +564,53 @@ static void chords(const device_profile *p)
 			ck(r.presses[b] == 1 && r.presses[IN_MENU] == 1 && !g_shots && !g_locks,
 			   "%s: MENU+%s, no chord, is %s, then MENU", p->id, hk_key_name(k), hk_key_name(k));
 		}
+	}
+	/* Two fingers land in either order, and a pad read in turns says the two
+	 * of one turn in its table's order: the Brick's, L1 before MENU */
+	for (k = 0; k < HK_KEYS; k++) {
+		const in_button b = hk_button(k);
+		const int act = mk_act_on(&g_mk, k);
+		int held;
+
+		if (act < 0) continue;
+		rig_init(&r, p);
+		poll_begin(&r);
+		ie_key(&r.e, &r.sk, code_of(p, b), 1);
+		ie_key(&r.e, &r.sk, menu_code(p), 1);
+		poll_end(&r);
+		held = ie_chord_held(&r.e, b);
+		idle(&r);
+		ck(held && !r.st.down[b] && r.st.down[IN_MENU], "%s: %s and MENU in one poll are held as the chord", p->id,
+		   hk_key_name(k));
+		poll_begin(&r);
+		ie_key(&r.e, &r.sk, code_of(p, b), 0);
+		ie_key(&r.e, &r.sk, menu_code(p), 0);
+		poll_end(&r);
+		idle(&r);
+		ck(!r.presses[b] && !r.presses[IN_MENU] && (act == MK_SHOT ? g_shots : g_locks) == 1 && g_shots + g_locks == 1,
+		   "%s: %s and MENU in one poll, %s said first, are the chord alone", p->id, hk_key_name(k), hk_key_name(k));
+		/* Some moments before MENU: its press did what it does, once, and
+		 * nothing repeats under the chord */
+		rig_init(&r, p);
+		key(&r, code_of(p, b), 1);
+		r.now += 60;
+		key(&r, menu_code(p), 1);
+		held = ie_chord_held(&r.e, b) && !r.st.down[b];
+		key(&r, menu_code(p), 0);
+		key(&r, code_of(p, b), 0);
+		idle(&r);
+		ck(held && r.presses[b] <= 1 && !r.presses[IN_MENU] && (act == MK_SHOT ? g_shots : g_locks) == 1,
+		   "%s: %s just before MENU is the chord, held no more as itself", p->id, hk_key_name(k));
+		/* Held for what it does (its repeats have begun): MENU is MENU */
+		rig_init(&r, p);
+		key(&r, code_of(p, b), 1);
+		r.now += IE_TOGETHER_MS;
+		key(&r, menu_code(p), 1);
+		key(&r, menu_code(p), 0);
+		key(&r, code_of(p, b), 0);
+		idle(&r);
+		ck(r.presses[b] == 1 && r.presses[IN_MENU] == 1 && !g_shots && !g_locks,
+		   "%s: %s held long before MENU is itself, and MENU opens", p->id, hk_key_name(k));
 	}
 	/* The lock on another key (MENU > System > Hotkeys) */
 	rig_init(&r, p);

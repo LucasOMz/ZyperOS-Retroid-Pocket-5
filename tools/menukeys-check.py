@@ -872,6 +872,22 @@ def main():
         opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, CEILING)
         ask(sock, 'release select+start')
         check(opened > n0, 'and SELECT+START held still opens it')
+
+        # The two fingers land together and L1 is said first, as a pad read
+        # in turns has it (the Brick's): the screenshot all the same, L1 no
+        # jump along the row and MENU no menu
+        on(sock, ('systems', 'games'))
+        was, had = ask(sock, 'state'), set(shots.glob('ZyperOS *.png'))
+        ask(sock, 'press l1+menu')
+        reads(sock, ['l1', 'menu'])
+        ask(sock, 'release l1+menu')
+        reads(sock, [])
+        new = until(lambda: set(shots.glob('ZyperOS *.png')) - had, bool, 5.0)
+        check(len(new) == 1, f'L1 and MENU at once, L1 first: one screenshot ({len(new)})')
+        st = ask(sock, 'state')
+        check((st.get('screen'), st.get('cursor')) == (was.get('screen'), was.get('cursor')),
+              f'and L1 moved nothing, MENU opened nothing ({was.get("screen")} {was.get("cursor")}, '
+              f'then {st.get("screen")} {st.get("cursor")})')
     finally:
         try:
             ask(sock, 'quit')
