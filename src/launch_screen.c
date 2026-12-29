@@ -1625,10 +1625,15 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	char map[320];
 	bool stick_on = rms_stick_get(s, romfile);
 
+	/* Its battery save's folder (saves=), where it is not Saves/ itself: the
+	 * first of them, as a line that is full leaves out what comes last */
+	if (strcmp(saves_dir, save)) snprintf(keys, sizeof keys, "saves=%s\t", saves_dir);
 	/* The motor at the player's Rumble level (the game's own, its
 	 * system's or MENU's) times the system's share (src/rumble.h) */
 	cfg_run_keys_at(s, g_game_dual, pacing_id(pacing_load(s)),
-	                rumble_run_pct(s->rumble, rumble_scope(s->tag, romfile)), keys, (int)sizeof keys);
+	                rumble_run_pct(s->rumble, rumble_scope(s->tag, romfile)),
+	                keys + strlen(keys), (int)(sizeof keys - strlen(keys)));
+	if (keys[0] && keys[strlen(keys) - 1] == '\t') keys[strlen(keys) - 1] = '\0';
 	/* The whole table, whatever the card holds for the game or its
 	 * system (rms_sent): Diatom is sent no turbo of its own */
 	rms_sent(s, romfile, stick_on, &sent);
@@ -1739,10 +1744,6 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	if (paused && strlen(keys) + 10 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%spaused=1",
 		         keys[0] ? "\t" : "");
-	/* Its battery save's folder (saves=), where it is not Saves/ itself */
-	if (strcmp(saves_dir, save) && strlen(keys) + strlen(saves_dir) + 8 <= sizeof keys)
-		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
-		         keys[0] ? "\t" : "", saves_dir);
 	/* Its Vulkan start crashed on this version: OpenGL ES (vkstart.h) */
 	if (vkstart_failed(s->tag, romfile, ZYPEROS_VERSION) && strlen(keys) + 12 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%snovulkan=1",
