@@ -38,7 +38,7 @@ def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
     if not ok: fails.append(name)
 
-def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2"):
+def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2", then=()):
     """A game under `script` until `rewinds` of them are over and the stub has
     run past `frames`. Its frames as (number, pad), and Diatom's log."""
     sock, out, log = f"{TMP}/{tag}.sock", f"{TMP}/{tag}.out", f"{TMP}/{tag}.log"
@@ -62,6 +62,9 @@ def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2"):
     while time.time() < end and p.poll() is None:
         try: said += s.recv(65536)
         except BlockingIOError: pass
+        for t in [t for t in then if len(ran()) >= t[0]]:
+            then = [u for u in then if u is not t]
+            s.setblocking(True); s.sendall(t[1]); s.setblocking(False)
         if text().count("rewind held") >= rewinds and len(ran()) > frames: break
         time.sleep(0.02)
     s.setblocking(True)
@@ -133,6 +136,24 @@ check("with no alone= both are the game's", not speeds and any(b & L2 for _, b i
 
 ran, text = run("no-tape", TAP_L % at(200, 60) + TAP_L % at(300) + TAP_L % at(400), 0, 500, "slow=0.25\tvhs=1\thotkeys=rewind:l2")
 check("with no tape, slow motion while held, and by taps", speeds == ["0.25", "1", "0.25", "1"], speeds)
+
+# The tape's remote control: L2 held and another button
+A, B, X, UP, DOWN, LEFT, RIGHT = 1 << 8, 1 << 0, 1 << 9, 1 << 4, 1 << 5, 1 << 6, 1 << 7
+H = "select+l2"
+ran, text = run("step", f"300:select;303:{H};340:{H}+left;343:{H};350:{H}+left;353:{H};360:{H}+right;363:{H};400:;", 1, 500, ALL)
+back = ran and jumps(ran)
+check("left and right step one picture, and it stands there", len(back) >= 1 and "FAILED" not in text and "landed" in text, (back, text[-400:]))
+check("and the core never saw them", not any(b & (LEFT | RIGHT) for _, b in ran))
+ran, text = run("mark", f"300:select;303:{H};340:{H}+a;343:{H};380:;500:select;503:{H};510:{H}+b;513:;700:select;703:{H};710:{H}+b;713:;", 3, 800, ALL)
+j = [b for a, b in jumps(ran)]
+check("A marks, B goes back to it, each time to the same frame", "back at the mark" in text and text.count("back at the mark") == 2 and "FAILED" not in text and len(j) >= 3 and j[-1] == j[-2], (jumps(ran), text[-500:]))
+check("and the core never saw A or B", not any(b & (A | B) for _, b in ran))
+ran, text = run("nomark", f"300:select;303:{H};310:{H}+b;313:{H};360:;", 1, 450, ALL)
+check("B with no mark is nothing", "landed" in text and "at the mark" not in text, text[-300:])
+ran, text = run("reset", f"300:select;303:{H};370:;500:select;503:{H};520:{H}+up;523:{H};540:;", 2, 600, ALL, [(250, b"RESET\n")])
+check("a rewind stops just before a reset, and undoes it", "landed before a cut" in text and "FAILED" not in text, text[-600:])
+ran, text = run("menuless", f"300:select;303:{H};310:{H}+up;313:{H};340:;", 1, 450, ALL)
+check("up with no place to go to stays where it is", "landed" in text and "FAILED" not in text, text[-300:])
 
 print(f"rewind: {len(fails)} failed" if fails else "rewind: ok")
 sys.exit(bool(fails))

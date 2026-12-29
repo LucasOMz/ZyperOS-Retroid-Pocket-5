@@ -32,6 +32,11 @@ typedef struct {
 	bool     slow;
 	uint64_t slow_ms;
 	double   gone, foot_gone;
+	/* A picture that stands still (with `slow`): the noise a step to it makes
+	 * runs down from `still_y` of the height and is gone after `still` ms,
+	 * and the picture is clean. 0: slow motion's. */
+	unsigned still;
+	double   still_y;
 } tape_look;
 
 /* A rewind begins: the hold it had on its picture is forgotten */

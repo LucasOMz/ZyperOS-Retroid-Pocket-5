@@ -262,6 +262,93 @@ int main(void)
 	}
 	ck(land(rw_first()), "the oldest there is, exact");
 
+	/* A load and a reset: the tape goes through them, and the last moment
+	 * before each is a place with its name */
+	fresh(30, 64u << 20);
+	play(100);
+	ck(rw_cut_for(RW_LOAD) && rw_last() == 101, "a load takes a moment");
+	ck(!rw_cut_for(RW_RESET) && rw_last() == 101, "two with no frame between are one");
+	M.sum ^= 0x77;
+	M.mem[9] ^= 3;
+	sums[101] = whole();
+	play(100);
+	rw_index(rw_last(), RW_SAVE);
+	play(50);
+	rw_hold();
+	ck(rw_cut_between(251, 50) == 100 && rw_cut_between(251, 150) == -1 && rw_cut_between(100, 0) == -1,
+	   "going back meets it once");
+	ck(rw_cut_after(60) == RW_RESET && rw_cut_after(100) == RW_RESET && !rw_cut_after(101), "what comes after");
+	ck(rw_index_from(251, -1) == 201 && rw_index_from(201, -1) == 100 && rw_index_from(100, -1) == -1 &&
+	   rw_index_from(0, 1) == 100 && rw_index_from(100, 1) == 201 && rw_index_from(201, 1) == -1, "the places, both ways");
+	ck(rw_index_at(201) == RW_SAVE && rw_index_at(100) == RW_RESET && !rw_index_at(150), "and what each is");
+	ck(land(101), "the machine after it, exact");
+	play(10);
+	ck(rw_undo() && whole() == sums[251], "undone, the places with it");
+	rw_hold();
+	ck(rw_index_at(201) == RW_SAVE && land(100), "and the one before it: the load is undone");
+	play(5);
+	rw_hold();
+	ck(rw_index_from(rw_last(), -1) == -1 && !rw_cut_after(0), "with nothing of it left");
+	land(rw_last());
+	/* A name in a cell's last moment, which is the next one's first */
+	fresh(30, 64u << 20);
+	for (i = 0; i < 40; i++) { play(1); if (i % 7 == 0) rw_index(rw_last(), RW_SAVE); }
+	rw_hold();
+	for (bad = 0, i = 0; i < 40; i++) bad += (rw_index_at(i + 1) == RW_SAVE) != (i % 7 == 0);
+	ck(!bad, "a name wherever its cell ends");
+
+	/* A look at a moment leaves the tape, and what is landed on after it */
+	fresh(30, 64u << 20);
+	play(300);
+	rw_hold();
+	for (bad = 0, i = 0; i < 40; i++) {
+		const long at = rand() % 301;
+		int behind, k;
+
+		bad += !rw_peek(at, &behind);
+		for (k = 0; k < behind; k++) { rw_replay(k); run(); }
+		rw_replay_end();
+		bad += whole() != sums[at] || rw_last() != 300;
+	}
+	ck(!bad && land(222), "any moment looked at, and another landed on");
+
+	/* The practice mark: on the tape, off its end, and gone from it */
+	for (i = 0; i < 3; i++) {
+		uint32_t mark, end;
+		long at = 0;
+		int behind, k;
+
+		fresh(5, 64u << 20);
+		play(400);
+		rw_hold();
+		ck(!rw_marked(NULL) && rw_mark(333) && rw_marked(&at) && at == 333, "a mark is set");
+		mark = sums[333];
+		ck(land(i == 1 ? 200 : 333), "and the game goes on");
+		rw_forget_undo();
+		ck(!rw_can_undo(), "a clean spot");
+		play(i == 2 ? 900 : 90);
+		end = whole();
+		live = (uint32_t)rw_last();
+		rw_hold();
+		ck((rw_index_at(333) == RW_MARK) == (i == 0), "it is on the tape, or not");
+		ck(rw_land_mark(&behind), "back to it");
+		for (k = 0; k < behind; k++) { rw_replay(k); run(); }
+		rw_replay_end();
+		ck(whole() == mark && rw_last() == 333, "exact");
+		play(40);
+		ck(rw_undo() && whole() == end && rw_last() == (long)live, "and that undone");
+		play(30);
+		rw_hold();
+		ck(rw_land_mark(&behind), "and again");
+		for (k = 0; k < behind; k++) { rw_replay(k); run(); }
+		rw_replay_end();
+		ck(whole() == mark, "as often as one likes");
+		sums[333] = mark;
+		play(200);
+		rw_hold();
+		ck(land(400), "and the tape after it is right");
+	}
+
 	/* A core that stops giving states: no rewind, and nothing else */
 	refuse = true;
 	play(30);

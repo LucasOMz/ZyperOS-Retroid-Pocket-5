@@ -265,9 +265,11 @@ static void lines(int w, int h, const tape_look *l, double sec)
 static void slowed(int w, int h, const tape_look *l, uint64_t ms)
 {
 	static const int shakes[8] = { 0, 1, 0, -1, 0, 1, 1, 0 };
-	const double k = l->k * (1.0 - clamp(l->gone, 0.0, 1.0));
+	const double t = (double)l->slow_ms, past = l->still ? clamp((t - l->still) / 400.0, 0.0, 1.0) : 0.0;
+	const double k = l->k * (1.0 - clamp(l->still ? past : l->gone, 0.0, 1.0));
 	const int tick = (int)(ms % 3600000u / 33), vy = k < .05 ? 0 : shakes[(tick >> 1) & 7];
-	const double by = h * .45 + pow(fmin(1.0, (double)l->slow_ms / 1700.0), 1.6) * h * .75;
+	const double by = l->still ? h * l->still_y + pow(fmin(1.0, t / l->still), 1.6) * h * (1.15 - l->still_y)
+	                           : h * .45 + pow(fmin(1.0, t / 1700.0), 1.6) * h * .75;
 	int x, y;
 
 	for (y = 0; y < h; y++) {

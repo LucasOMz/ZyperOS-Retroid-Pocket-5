@@ -66,6 +66,18 @@ void rw_frame_end(const void *px, int w, int h, size_t pitch, int bpp);
  * changed): the next frame begins a cell */
 void rw_cut(void);
 
+/* Places on the tape that have a name. A load or a reset is a cut the player
+ * can undo: the tape goes through it, and the last moment before it has the
+ * name. A cut takes a moment of its own, with no frame in it, so that the
+ * machine before it and the one after it are two places. */
+typedef enum { RW_NONE, RW_LOAD, RW_RESET, RW_SAVE, RW_MARK } rw_what;
+/* As rw_cut, for RW_LOAD or RW_RESET. True when it took a moment: what counts
+ * the frames beside the tape counts one too. */
+bool rw_cut_for(rw_what what);
+/* The moment `at` is `what`: the newest while the game runs, any while it is
+ * held. Nothing right after a cut, whose machine is not on the tape yet. */
+void rw_index(long at, rw_what what);
+
 /* ---- going back ---- */
 
 /* The game stands still: the moment it is at is kept too. False with nothing
@@ -89,12 +101,35 @@ int16_t rw_replay_input(void);
 void rw_replay_end(void);
 
 /* Whether there is a rewind to undo: one landed no more than RW_UNDO_SECONDS
- * of play ago, and not played past where it began. Two of them that close
- * are one. */
+ * of play ago, and not played past where it began (a return to the mark is
+ * for all of them). Two of them that close are one. */
 #define RW_UNDO_SECONDS 10
 bool rw_can_undo(void);
 /* Back to where that rewind began, the tape as it was */
 bool rw_undo(void);
+
+/* What `at` is, and the next place with a name before it (`dir` -1) or after
+ * it (1): -1 with none that way */
+rw_what rw_index_at(long at);
+long rw_index_from(long at, int dir);
+/* Going back from `from` to `to`: the last moment before a load or a reset
+ * that lies on the way, or -1; and which of them comes first after `at` */
+long rw_cut_between(long from, long to);
+rw_what rw_cut_after(long at);
+
+/* The practice mark: the machine at a moment, kept until another is set or
+ * the game ends, on the tape still or not. Held, both. */
+bool rw_mark(long at);
+bool rw_marked(long *at);                  /* one there is, and its moment */
+/* As rw_land, to the mark: the tape goes on from it, and rw_undo is back to
+ * where this hold began, whatever was rewound before. */
+bool rw_land_mark(int *behind);
+/* The rewinds until now are not to be undone */
+void rw_forget_undo(void);
+
+/* The machine at `at` for a look at it, the game held still: as rw_land's
+ * `behind` and replay, and the tape stays as it is */
+bool rw_peek(long at, int *behind);
 
 /* For the log: what is kept and what it cost the game's thread */
 typedef struct {
