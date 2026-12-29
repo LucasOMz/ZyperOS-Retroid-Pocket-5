@@ -156,13 +156,18 @@ int main(void)
 	}
 	ck(!bad, "any of the last 40 frames is landed on exactly");
 
-	/* The packing far behind at the moment of the hold: no more is kept */
+	/* The packing far behind at the moment of the hold: no more is kept, but
+	 * for the oldest cell's own length. That is 60 frames at the most while
+	 * the thread keeps up, so it is slow only once 10 seconds are there. */
 	fresh(10, 64u << 20);
+	steady = true;
+	play(600);
+	steady = false;
 	slow = 1000000;
-	play(900);
+	play(300);
 	ck(rw_hold(), "it holds with the packing behind");
 	slow = 0;
-	ck(rw_last() - rw_first() >= 600 && rw_last() - rw_first() < 700, "10 seconds are kept with the packing behind");
+	kept(600, 600 + 60);
 
 	/* Long play, many rewinds, sizes that change, undone or not */
 	for (vary = 0; ; vary = 1) {
