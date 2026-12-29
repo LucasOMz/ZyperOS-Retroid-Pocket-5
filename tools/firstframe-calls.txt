@@ -341,6 +341,7 @@ song_watch
 sort_all
 sort_load
 sounds_start after the first picture, or as ever
+spktune_init the speaker's tuning, before MP4's daemon starts (mp4_setup) and looks for its file: one small file read, one mapped in /run; no more where the handheld has none
 ss_creds_load
 ss_run_videos
 ss_signed_in

@@ -486,6 +486,15 @@
    "how": [{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"text": "Four of the boost's 3 dB cells: 12 dB over its top is test.7's first cell, as far as I want it (r36s_levels.h) (`src/device/r36s_profile.c`, `.boost_vol_cells`)"}]
   },
   {
+   "id": "improved-speaker",
+   "group": "Sound",
+   "name": "Improved Speaker",
+   "rule": "Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "unbuilt","why": "nobody has made a tuning for its speaker yet"},{"on": ["smartpro"],"state": "works"}],
+   "how": [{"on": ["pixel2"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/pixel2.tune`"},{"on": ["brick"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/brick.tune`"},{"on": ["r36s"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/r36s.tune`"},{"on": ["rg35xxsp"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/rg35xxsp.tune`"},{"on": ["g350"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/g350.tune`"},{"on": ["smartpros"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/smartpros.tune`"},{"on": ["r36splus"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/r36splus.tune`"},{"on": ["r36h"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/r36h.tune`"},{"on": ["rgb20s"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/rgb20s.tune`"},{"on": ["brickpro"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/brickpro.tune`"},{"on": ["r36hpromax"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/r36hpromax.tune`"},{"on": ["r36ultrax"],"text": "docs/speaker-tuning.md says how one is made; no `res/speaker/r36ultrax.tune`"}]
+  },
+  {
    "id": "equalizer-over-ports",
    "group": "Sound",
    "name": "Equalizer over ports",

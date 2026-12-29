@@ -181,6 +181,7 @@
 #include "search.h"
 #include "status.h"
 #include "sys_menu.h"
+#include "spktune.h"      /* Improved Speaker: the profile read and the shared file made */
 #include "sysupdate.h"
 #include "storage.h"
 #include "storage_page.h"
@@ -11000,6 +11001,10 @@ int main(int argc, char *argv[])
 		if (!early) { if (!on_charger()) remove(CHG_FULL_ONCE); charge_limit_apply(); }
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
+		/* The speaker's tuning, where the handheld has one (src/spktune.h):
+		 * its file made before MP4's daemon (mp4_setup, below) and the menu
+		 * music's thread start, which look for it then */
+		spktune_init(P_ROOT, plat_profile()->id);
 
 		snprintf(cp, sizeof cp, "%s/cacert.pem", P_ROOT);
 		net_set_ca_path(cp);

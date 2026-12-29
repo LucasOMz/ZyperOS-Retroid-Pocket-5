@@ -1092,6 +1092,13 @@ def boost(h):
     return yes(f"{full} cells")
 
 
+def speaker_tune(h):
+    f = HERE / "res" / "speaker" / f"{h.id}.tune"
+    if f.exists():
+        return yes()
+    return no(f"no `{rel(f)}`")
+
+
 def equalizer(h):
     if h.img.on("BR2_PACKAGE_ZYPEROS_EQ"):
         return yes()
@@ -1923,6 +1930,11 @@ ROWS = [
         boost, ["boost_vol_cells"],
         add="`boost_vol_cells` where its speaker takes fewer cells than the rest",
         check="`make check-boost`", guide="past-the-top-the-boost"),
+    row("Sound", "Improved Speaker",
+        "Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`)",
+        speaker_tune,
+        add="its tuning, made by ear or by measure on a unit ([speaker tuning](speaker-tuning.md))",
+        check="`make check-eqtune`", guide="improved-speaker", since="1.1.3"),
     row("Sound", "Equalizer over ports",
         "Yes where its image carries zyperos-eq",
         equalizer, ["pkg:ZYPEROS_EQ"],
@@ -2885,6 +2897,7 @@ SITE = {
     "Speakers": ("Speakers", True),
     "Headphones noticed when they go in": ("Headphones noticed when they go in", False),
     "Volume boost": ("Volume boost", False),
+    "Improved Speaker": None,
     "Equalizer over ports": ("Equalizer over ports", False),
     "Charge Limit": ("Charge Limit", False),
     "A full battery turns it off": ("Turns off when the battery is full", False),

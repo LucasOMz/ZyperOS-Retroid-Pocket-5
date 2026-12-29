@@ -169,7 +169,7 @@ FORCE:
 # src/subs.c reads a text track's words for both.
 MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/subs.c src/atomic.c
 $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock.h src/eqdsp.h \
-               src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h
+               src/eqtune.h src/eqtune_follow.h src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \
