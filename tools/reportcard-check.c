@@ -55,7 +55,8 @@ int check_fsync(int fd)
 	else path[got] = '\0';
 #endif
 	name = strrchr(path, '/');
-	snprintf(g_out + n, sizeof g_out - n, "%s%s", n ? " " : "", name ? name + 1 : path);
+	/* A list that does not fit would be compared cut */
+	if (snprintf(g_out + n, sizeof g_out - n, "%s%s", n ? " " : "", name ? name + 1 : path) >= (int)(sizeof g_out - n)) failures++;
 	if (++g_nth == g_fail) {
 		errno = g_fail_as;
 		return -1;
