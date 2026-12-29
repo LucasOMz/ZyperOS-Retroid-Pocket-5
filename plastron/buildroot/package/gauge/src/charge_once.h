@@ -57,7 +57,8 @@ static int charge_restore(const char *flag, const char *lock, const char *status
 	int guard, limit, fd, result = 0;
 	FILE *f;
 
-	if (!slash || (!unplug && access(flag, F_OK) != 0)) return 0;
+	/* Only the open under the shared lock decides whether a record exists. */
+	if (!slash) return 0;
 	guard = open(lock, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (guard < 0) return -1;
 	if (flock(guard, LOCK_EX) < 0) { close(guard); return -1; }
