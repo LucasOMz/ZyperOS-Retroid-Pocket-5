@@ -11317,7 +11317,7 @@ before. An action has one chord and a chord does one action.
 |---|---|---|
 | Quick Save, Quick Load | SELECT+R1, SELECT+L1 | the quick slot, as they always did |
 | Rewind | SELECT+L2 | held, the game goes back; tapped, slow motion on or off (below) |
-| Fast Forward | SELECT+R2 | held, the game runs at its speed; tapped, it stays so until the next (below) |
+| Fast Forward | SELECT+R2 | held, the game runs at its speed; tapped, each press is the next speed (below) |
 | Faster, Slower | None | the speed's steps: 1x, 1.5x, 2x, 3x, Max |
 | Next Shader, Next Display | None | the system's next shader or display mode, kept as the menu's rows keep them; a pop-up names it ("Shader / CRT Curved") |
 | Reset Game | None | asks first (below) |
@@ -11334,7 +11334,9 @@ shoulders that were Faster's and Slower's. Each of the two hotkeys is a
 **hold** and a **tap** (under 250 ms): **Rewind** held takes the game back
 until it is let go, and the game goes on from there; tapped, slow motion on or
 off, or back to 1x from any speed. **Fast Forward** held is Fast Forward Speed
-until let go; tapped, it stays on. While Rewind is held, R2 goes forward again
+until let go, a step faster each 1.2 seconds; tapped, it stays on, and each
+press after is the next speed, then Max, then 1x *(2026-12-29, the test on the
+R36S: "select + R2 should cycle FF modes")*. While Rewind is held, R2 goes forward again
 as far as the game had come and Y puts it back where it was. A table kept from
 before (`1;`) that left the speed's three hotkeys as they came takes the new
 keys; one that changed any keeps the player's, and Rewind is None.

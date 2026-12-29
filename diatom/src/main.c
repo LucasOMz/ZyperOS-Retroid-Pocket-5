@@ -4236,12 +4236,19 @@ static void clip_begin(double fps)
 #define LAST_SPEED    2
 #define LAST_BLACK_MS 700
 
+/* A message that is of the game itself, which a tape cannot be in the middle of */
+static bool tape_ends(const diatom_msg *m)
+{
+	return m->kind == DIATOM_MSG_SAVE || m->kind == DIATOM_MSG_LOAD || m->kind == DIATOM_MSG_RESET ||
+	       m->kind == DIATOM_MSG_SETOPT;
+}
+
 static bool last_time(const diatom_session *sn, double fps)
 {
 	const double frame_us = 1000000.0 / fps;
 	uint32_t *dark = g_frame_w > 0 && g_frame_h > 0 ? calloc((size_t)g_frame_w * (size_t)g_frame_h, 4) : NULL;
 	const uint64_t t0 = diatom_port_now_us();
-	uint32_t was = diatom_env_input_state();
+	uint32_t was;
 	double next = (double)t0, lead = 0;
 	char name[64] = "";
 	long at, end;
@@ -4253,6 +4260,9 @@ static bool last_time(const diatom_session *sn, double fps)
 		free(dark);
 		return true;
 	}
+	/* A still held from the shelf is no press */
+	diatom_env_input_poll();
+	was = diatom_env_input_state();
 	diatom_rumble_hold(true);
 	diatom_audio_tape_cue(0, g_ff_mute);
 	tape_begin();
@@ -4279,7 +4289,16 @@ static bool last_time(const diatom_session *sn, double fps)
 			case DIATOM_MSG_QUIT: g_quit_requested = true; stop = true; break;
 			case DIATOM_MSG_STOP: stop = true; break;
 			case DIATOM_MSG_PAUSE: g_pause_requested = true; m.kind = DIATOM_MSG_NONE; owed = true; break;
-			default: owed = true; break;     /* of the game as it goes on */
+			case DIATOM_MSG_FLUSH:
+				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+				break;
+			default:
+				/* A setting is one at once, and the tape plays on: the
+				 * launcher sends the map, the levels and the rest with
+				 * every game. What is of the game waits for it. */
+				if (tape_ends(&m)) owed = true;
+				else game_msg(&m);
+				break;
 			}
 		}
 		for (k = 0; k < LAST_SPEED && !black && !any && at < end; k++) {
@@ -4328,6 +4347,7 @@ static bool last_time(const diatom_session *sn, double fps)
 		else next = (double)diatom_port_now_us();
 	}
 	free(dark);
+	printf("diatom: last time on: %s\n", at >= end ? "played" : "skipped");
 	diatom_port_say(NULL);
 	/* The very machine the game was left with; the sound not played is
 	 * silence on the tape, which stays in step */
@@ -4613,8 +4633,13 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
 				break;
 			/* A state saved or loaded is of the moment the player sees: the
-			 * rewind ends there first, and it is done after */
-			default: owed = true; break;
+			 * rewind ends there first, and it is done after; so are the
+			 * keys it is held by, and cheats. Any other setting is one at
+			 * once, and it goes on. */
+			default:
+				if (tape_ends(&m) || m.kind == DIATOM_MSG_SETHOTKEYS || m.kind == DIATOM_MSG_SETCHEATS) owed = true;
+				else game_msg(&m);
+				break;
 			}
 		}
 		diatom_levels_frame();
@@ -5932,10 +5957,11 @@ static int run_session_inner(const diatom_session *sn)
 			    ffwd_set >= 0 || normal || slow_said || climbs) {
 				int to = g_speed_ix + step + climbs;
 
-				/* One press each way, as RetroArch's toggle: from 1x to
-				 * the speed it is given, from any fast step (one SELECT+R2
-				 * reached too) back to 1x. Over a step in the same turn. */
-				if (acts & (1u << CHORD_FFWD)) to = g_speed_ix > 0 ? 0 : g_ff_ix;
+				/* A press is the next speed: from 1x the one it is given,
+				 * then each step past it to Max, and 1x after that. Over
+				 * a step in the same turn. */
+				if (acts & (1u << CHORD_FFWD))
+					to = g_speed_ix == 0 ? g_ff_ix : g_speed_ix < SPEED_MAX_IX ? g_speed_ix + 1 : 0;
 				if (normal) to = 0;
 				/* The launcher's FN switch, over both: Fast Forward's speed
 				 * while it is on, 1x as it goes off (SETFFWD) */

@@ -243,7 +243,7 @@ static str_id speed_foot_id(const hk_page *p, int id)
 	case HKR_GUIDE:    return S_SPEED_GUIDE_NOTE;
 	case HKR_G_REWIND: return S_SPEED_G_REWIND_NOTE;
 	case HKR_G_SLOW:
-	case HKR_G_FF_ON:  return S_SPEED_G_TAP_NOTE;
+	case HKR_G_FF_ON:  return S_SPEED_G_FF_ON_NOTE;
 	case HKR_G_FF:     return S_SPEED_G_FF_NOTE;
 	case HKR_G_FORWARD: return S_SPEED_G_FORWARD_NOTE;
 	case HKR_G_PICTURE: return S_SPEED_G_PICTURE_NOTE;

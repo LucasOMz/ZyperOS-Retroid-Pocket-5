@@ -539,7 +539,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
 | **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, in a game that does not use it. See **Rewind, fast forward and slow motion** below |
-| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, and again to end it. **R2** held alone is fast forward too, in a game that does not use it |
+| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, in a game that does not use it |
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
@@ -1804,8 +1804,9 @@ which have no L and R, they do nothing.
 - **Rewind:** hold SELECT+L2 and the game goes back; let go and you play on
   from there. While you hold it, R2 goes forward again as far as you came,
   and Y puts you back where you started.
-- **Fast forward:** hold SELECT+R2. Tap it and the game stays fast until you
-  tap it again.
+- **Fast forward:** hold SELECT+R2, and it gets faster while you hold it. Tap
+  it and the game stays fast; each tap goes to the next speed, `2x`, `3x`,
+  `Max` and then back to normal. It starts at **Fast Forward Speed**.
 - **Slow motion:** tap SELECT+L2, and again to end it. While the game is fast
   or slow, a tap of SELECT+L2 is always back to normal speed.
 - **L2 and R2 alone:** hold L2 or R2 without SELECT for the same rewind and

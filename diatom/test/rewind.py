@@ -116,9 +116,12 @@ check("and rewinds nothing", not jumps(ran) and not any(b & (SELECT | L2) for _,
 check("no sound is lost over it", "audio dropped 0 frame" in text, [l for l in text.splitlines() if "dropped" in l])
 check("the words are on the picture, it says", drawn == {True}, drawn)
 
-ran, text = run("ffwd", TAP_R % at(200) + TAP_R % at(500) + TAP_R % at(800, 90), 0, 1100, ALL)
-check("Fast Forward tapped stays on, held it lasts as long", speeds == ["2", "1", "2", "1"], speeds)
+ran, text = run("ffwd", "".join(TAP_R % at(n) for n in (200, 400, 600, 800)) + TAP_R % at(1000, 90), 0, 1300, ALL)
+check("each tap of Fast Forward is the next speed, and after Max normal speed; held it lasts as long",
+      speeds == ["2", "3", "max", "1", "2", "1"], speeds)
 check("the core never saw its keys", not any(b & (SELECT | R2) for _, b in ran))
+ran, text = run("ffwd-from", "".join(TAP_R % at(n) for n in (200, 400, 600)), 0, 800, ALL + "\tffspeed=3")
+check("from the speed it is given", speeds == ["3", "max", "1"], speeds)
 
 ran, text = run("both", TAP_R % at(200) + TAP_L % at(400) + TAP_L % at(600) + TAP_R % at(700, 90) + TAP_R % at(900), 2, 1000, ALL)
 check("tapped in fast forward, normal speed; fast forward held in slow motion gives it back, tapped it is normal speed",
@@ -142,6 +145,18 @@ check("with no alone= both are the game's", not speeds and any(b & L2 for _, b i
 
 ran, text = run("no-tape", TAP_L % at(200, 60) + TAP_L % at(300) + TAP_L % at(400), 0, 500, "slow=0.25\tvhs=1\thotkeys=rewind:l2")
 check("with no tape, slow motion while held, and by taps", speeds == ["0.25", "1", "0.25", "1"], speeds)
+
+# Last Time On...: the settings the launcher sends right after RUN do not end it
+KEEP = ALL + f"\trewsave=1\tlasttime=always\texit_state={TMP}/last.auto.state"
+SETS = b"SETMAP\tmap=l2:none\nSETDISPLAY\tmode=stretch\n"
+run("last-a", "", 0, 900, KEEP)
+check("a saved rewind is beside the state", os.path.exists(f"{TMP}/last.auto.rew"), os.listdir(TMP))
+ran, text = run("last-b", "1200:a;1206:;", 0, 700, KEEP + f"\tresume={TMP}/last.auto.state", ((0, SETS),))
+check("Last Time On... plays through, whatever is set meanwhile", "last time on: played" in text and "map: l2:none" in text, text[-900:])
+ran, text = run("last-c", "20:a;26:;", 0, 700, KEEP + f"\tresume={TMP}/last.auto.state", ((0, SETS),))
+check("and a button skips it", "last time on: skipped" in text, text[-900:])
+ran, text = run("set", "300:select;303:select+l2;423:", 1, 500, ALL, ((320, SETS),))
+check("a setting does not end a rewind", len(jumps(ran)) == 1 and 100 < jumps(ran)[0][0] - jumps(ran)[0][1] < 290, jumps(ran))
 
 # The tape's remote control: L2 held and another button
 A, B, X, UP, DOWN, LEFT, RIGHT = 1 << 8, 1 << 0, 1 << 9, 1 << 4, 1 << 5, 1 << 6, 1 << 7

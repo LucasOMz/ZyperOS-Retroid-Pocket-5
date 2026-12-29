@@ -203,17 +203,17 @@ ru = Нажать коротко: медленно.
 
 [hotkeys.ffwd_note]
 note = The footer of the Hotkeys list while the cursor is on Fast Forward, and of Rewind and Speed's list on Fast Forward Speed: what a hold and what a tap of its keys do. One line, as hotkeys.game_note.
-en = Hold: fast. Tap: stays fast.
-zh-Hans = 按住快进，轻按保持快进。
-es = Mantén: rápido. Toca: se queda.
-pt-BR = Segure: rápido. Toque: continua.
-fr = Maintenir : vite. Appui : reste.
-de = Halten: schnell. Tippen: bleibt.
-ja = 長押し：早送り　短く：続ける
-it = Tieni: veloce. Tocca: resta.
-vi = Giữ: tua nhanh. Nhấn: giữ luôn.
-ko = 길게: 빨리 감기, 짧게: 유지
-ru = Нажать коротко: оставить.
+en = Hold: fast. Tap: next speed.
+zh-Hans = 按住快进，轻按换下一速度。
+es = Mantén: rápido. Toca: otra vel.
+pt-BR = Segure: rápido. Toque: próxima.
+fr = Maintenir : vite. Appui : suivante.
+de = Halten: schnell. Tippen: nächstes.
+ja = 長押し：早送り　短く：次の速さ
+it = Tieni: veloce. Tocca: prossima.
+vi = Giữ: tua nhanh. Nhấn: mức kế.
+ko = 길게: 빨리 감기, 짧게: 다음 속도
+ru = Коротко: следующая скорость.
 
 [hotkeys.mic_note]
 note = The Hotkeys list's footer, as hotkeys.game_note, while the cursor is on hotkeys.mic: while its buttons are held, a DS game hears a blow into its microphone; in other games it does nothing. "Held" is the hotkey's keys held down. One line at the menu's size in the widest panel, about 750 units: about as long as English's.

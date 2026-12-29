@@ -566,7 +566,7 @@ ko = 누르고 있다가 놓으세요.
 ru = Держите, затем отпустите.
 
 [speed.g_tap_note]
-note = The line under speed.g_slow and speed.g_ff_on.
+note = The line under speed.g_slow.
 en = Tap. Tap again to stop.
 zh-Hans = 轻按开启，再按停止。
 es = Toca. Otra vez para parar.
@@ -578,6 +578,20 @@ it = Tocca. Di nuovo per fermare.
 vi = Chạm. Chạm lại để dừng.
 ko = 짧게 누르고 다시 눌러 멈춤
 ru = Нажмите. Еще раз - стоп.
+
+[speed.g_ff_on_note]
+note = The line under speed.g_ff_on: each press of its keys is the next speed, and after the last the normal one.
+en = Each tap is faster, then off.
+zh-Hans = 每按一次更快，最后关闭。
+es = Cada toque, más rápido; luego no.
+pt-BR = Cada toque acelera; depois para.
+fr = Chaque appui accélère, puis arrête.
+de = Jedes Tippen schneller, dann aus.
+ja = 押すたびに速く、最後は通常。
+it = Ogni tocco accelera, poi stop.
+vi = Mỗi lần nhấn nhanh hơn, rồi tắt.
+ko = 누를 때마다 빨라지고 끝에 꺼짐
+ru = Каждый раз быстрее, потом стоп.
 
 [speed.g_ff_note]
 note = The line under speed.g_ff.
