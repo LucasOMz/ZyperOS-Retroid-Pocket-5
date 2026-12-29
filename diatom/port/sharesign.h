@@ -29,20 +29,9 @@
 
 /* The check has its own */
 #ifndef SHARESIGN_STREAM
-#define SHARESIGN_DEFAULT "/tmp/zyperos-share.state"
-#ifdef DIATOM_SHARE_STATE_ENV
-/* Desktop Diatom alone can point at a test's sender. */
-#include <stdlib.h>
-static inline const char *sharesign_stream_path(void)
-{
-	const char *path = getenv("DIATOM_SHARE_STATE");
-
-	return path && *path ? path : SHARESIGN_DEFAULT;
-}
-#define SHARESIGN_STREAM sharesign_stream_path()
-#else
-#define SHARESIGN_STREAM SHARESIGN_DEFAULT
+#define SHARESIGN_STREAM "/tmp/zyperos-share.state"
 #endif
+#ifndef SHARESIGN_TV
 #define SHARESIGN_TV     "/tmp/zyperos-sharetv.state"
 #endif
 

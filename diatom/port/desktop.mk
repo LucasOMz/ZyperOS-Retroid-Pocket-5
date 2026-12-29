@@ -13,7 +13,9 @@ LDFLAGS += $(SDL_LIBS)
 # test (test/player2.py) never meets a real one. Here only: a device build
 # writes /tmp/zyperos-p2, where p2d looks, whatever its environment says.
 CFLAGS  += -DDIATOM_P2_SHARE_ENV
-# The recording test supplies its own browser sender's state (test/rec.py).
+# The same for the file of who shares the screen, at the path in
+# DIATOM_SHARE_STATE (test/rec.py): a device build looks where zystream
+# writes it, whatever its environment says.
 CFLAGS  += -DDIATOM_SHARE_STATE_ENV
 # dlopen lives in libc on macOS and on modern glibc; -ldl is harmless where
 # it exists and absent where it does not. libm is separate on Linux, and
