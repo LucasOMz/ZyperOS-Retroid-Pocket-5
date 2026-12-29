@@ -1109,7 +1109,7 @@
 	addEventListener("resize", () => endClose());
 	// (the folders added are all the migration's: what they are on, the card or, once it's made, its backup)
 	const addedFrom = () => M.picked && M.from && filled && state.games.paths.every((p) => filled.games.includes(p)) ? M.from.backedUp || M.from.folder ? "the backup" : "the card" : "";
-	window.zMig = { addedFrom, twoIn, manage: () => toManage(), get M() { return M; }, migrate, spaceHow: () => spaceHow(), need: () => need(), free: () => free(), over: () => over(), eraseFits: () => eraseFits(), fit: () => fitNow(), least: () => !!slOf().slide && slReady() && slJust() == null, canComp: () => canComp(),
+	window.zMig = { filledGames: () => (M.picked && filled ? filled.games : []), addedFrom, twoIn, manage: () => toManage(), get M() { return M; }, migrate, spaceHow: () => spaceHow(), need: () => need(), free: () => free(), over: () => over(), eraseFits: () => eraseFits(), fit: () => fitNow(), least: () => !!slOf().slide && slReady() && slJust() == null, canComp: () => canComp(),
 		// (the card the files go to, chosen again)
 		toCard: () => { if (!wfSwap()) go("card"); wfUp = wfSwap() || M.readers === 2 ? "to" : "size"; render(); },
 		waiting: () => !!M.slide && !slReady(), list: (tab) => { if (state.step !== "games") openFiles(); duo.tab = tab; render(); }, swapBad: () => wfSwap() && !problem("imp-swap", selected()) && over(),

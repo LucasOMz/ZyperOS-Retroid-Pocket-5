@@ -297,9 +297,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (let d = dirOf(f); d.length > r.length; d = dirOf(d)) if (gamed.has(d)) return true;
 			return dirOf(f) === r && gamed.has(r);
 		};
+		// (in a migration, the card's own Music, Videos and Books are its plan's already: migration.js, fillFromOld)
+		const old = (window.zMig && window.zMig.filledGames && window.zMig.filledGames()) || [];
+		const under = (f, p) => f.startsWith(p) && sep.test(f.charAt(p.length));
+		const planned = (f) => old.some((p) => under(f, p) && /[\\/](music|videos|books)[\\/]/i.test(f.slice(p.length)));
 		for (const a of scan.av) {
 			if (routed.has(a.path)) continue;
 			routed.add(a.path);
+			if (planned(a.path)) continue;
 			// (in Advanced, a games folder brings no songs: Audio and Video has its own Add)
 			if (!zApp.state.basic && !a.video) continue;
 			if (!a.video && nearGame(a.path)) continue;
@@ -310,7 +315,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const k = a.video ? "videos" : menu ? "menu" : book ? "books" : "music";
 			add[k].add(a.whole ? a.path.replace(/[\\/][^\\/]*$/, "") : a.path);
 		}
-		for (const [k, ps] of Object.entries(add)) if (ps.size) zApp.avAdd(k, [...ps]);
+		// (a folder in one that is added is in it already: Music with songs of its own, and its albums)
+		for (const [k, ps] of Object.entries(add)) {
+			const l = [...ps], have = [...l, ...zApp.state.av.paths[k]], fresh = l.filter((p) => !have.some((o) => under(p, o)));
+			if (fresh.length) zApp.avAdd(k, fresh);
+		}
 	};
 	setInterval(avRoute, 500);
 
