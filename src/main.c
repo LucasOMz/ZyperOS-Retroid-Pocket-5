@@ -249,6 +249,7 @@
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
+#include "raplaying.h"
 #include "raqueue.h"
 #include "shelfbuild.h"
 #include "shelfdir.h"
@@ -4144,6 +4145,7 @@ static void on_game_tick(void)
 
 	if (!chv_load(g_pending_set)) { g_pending_set[0] = '\0'; return; }
 	sync_begin(chv_game(), g_pending_set);   /* read on a later tick - sync_poll */
+	ra_playing_start(chv_game(), chv_game_hash(), chv_game_title());
 
 	if (chv_write_active(g_pending_active)) {
 		plat_resident_line("SETCHEEVOS	path=%s	console=%d",
@@ -10935,6 +10937,7 @@ int main(int argc, char *argv[])
 	}
 	if (!early) power_button_load();
 	progress_popups_load();
+	show_playing_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
 	 * the first start (launch.sh copied it), never in a shot */
 	if (!shot_path) homesys_setup();
@@ -12091,6 +12094,7 @@ done:
 	art_shrink_stop();
 	/* Told, not waited for - see ra_flush_stop. */
 	ra_flush_stop();
+	ra_playing_quit();
 	for (int i = 0; i < sys_kept(&a); i++) {
 		free(a.view[i].tex); free(a.view[i].tw); free(a.view[i].th);
 		lib_free(&a.view[i].list);

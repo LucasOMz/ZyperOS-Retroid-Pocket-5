@@ -17,6 +17,7 @@ menu_result ss_account_row(app *a);
 menu_result ra_screen(app *a);
 void ra_shot_draw(app *a, int row);
 void progress_popups_load(void);
+void show_playing_load(void);
 bool ss_sign_in_again(void);
 bool ra_sign_in_again(void);
 void ra_account_refused(void);

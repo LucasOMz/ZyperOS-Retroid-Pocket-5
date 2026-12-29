@@ -328,6 +328,7 @@ shot_motion
 shot_portload_take
 shot_quick_word a word of --quick, a shot's alone
 shot_status_parse
+show_playing_load
 side_lights_dark_start lights the player made dark must not be lit until the work that waits; one look for a file, and a word to the gauge only when they are dark
 signal
 snap_new_picture

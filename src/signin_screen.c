@@ -12,6 +12,7 @@
 #include "panel.h"
 #include "private.h"
 #include "rafetch.h"
+#include "raplaying.h"
 #include "sgdb.h"
 #include "ss.h"
 #include "levels.h"
@@ -189,7 +190,8 @@ static menu_result ra_account_row(app *a)
 	return MENU_CHANGED;
 }
 
-/* MENU > Connections > RetroAchievements: the account, and Progress Pop-ups */
+/* MENU > Connections > RetroAchievements: the account, Progress Pop-ups
+ * and Show Game on Profile */
 static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	static char account[96];
@@ -199,7 +201,7 @@ static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 	(void)max;
 	*heading = "RetroAchievements";
 	sys_menu_ra_value(ra_signed_in() ? private_name(ra_user()) : NULL, g_ra_again, account, sizeof account);
-	return sys_menu_ra_rows(account, chv_progress_popups(), rows, ids);
+	return sys_menu_ra_rows(account, chv_progress_popups(), ra_playing_shown(), rows, ids);
 }
 
 static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
@@ -209,10 +211,15 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 	rap_row ids[RAP_ROWS];
 
 	if (key != IN_LEFT && key != IN_RIGHT && key != IN_ACCEPT) return MENU_STAY;
-	if (sel < 0 || sel >= sys_menu_ra_rows(NULL, false, rows, ids)) return MENU_STAY;
+	if (sel < 0 || sel >= sys_menu_ra_rows(NULL, false, false, rows, ids)) return MENU_STAY;
 	if (ids[sel] == RAP_PROGRESS) {
 		chv_progress_popups_set(!chv_progress_popups());
 		db_set_str(db_dev(), CHV_POPUPS_KEY, chv_progress_popups() ? "on" : "off");
+		return MENU_STAY;
+	}
+	if (ids[sel] == RAP_PLAYING) {
+		ra_playing_show(!ra_playing_shown());
+		db_set_str(db_dev(), RA_PLAYING_KEY, ra_playing_shown() ? "on" : "off");
 		return MENU_STAY;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
@@ -224,7 +231,8 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 /* Says how the account went, for Zyper in the top menu, as sgdb_screen does */
 menu_result ra_screen(app *a)
 {
-	static const unsigned char sound[RAP_ROWS] = { [RAP_PROGRESS] = MENU_SND_RING };
+	static const unsigned char sound[RAP_ROWS] = { [RAP_PROGRESS] = MENU_SND_RING,
+	                                                 [RAP_PLAYING] = MENU_SND_RING };
 	menu_result said = MENU_STAY;
 
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),
@@ -250,6 +258,15 @@ void progress_popups_load(void)
 
 	db_get_str(db_dev(), CHV_POPUPS_KEY, v, sizeof v, "on");
 	chv_progress_popups_set(strcmp(v, "off") != 0);
+}
+
+/* Show Game on Profile as saved. Once, as the launcher starts. */
+void show_playing_load(void)
+{
+	char v[8];
+
+	db_get_str(db_dev(), RA_PLAYING_KEY, v, sizeof v, "on");
+	ra_playing_show(strcmp(v, "off") != 0);
 }
 
 /* MENU > SteamGridDB: the key for Box Art's last source (src/sgdb.h).
