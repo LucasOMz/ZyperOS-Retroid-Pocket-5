@@ -23,6 +23,7 @@
  * the picture falling behind the sound, which MP4 says (vidtry.h). */
 #include "vid.h"
 #include "far.h"
+#include "turn.h"
 #include "vidtry.h"
 #include "../mp4frame.h"
 
@@ -40,7 +41,6 @@
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
-#include <libavutil/display.h>
 #include <libswscale/swscale.h>
 
 /* A picture goes out this long before its time: what the launcher takes to
@@ -183,19 +183,6 @@ static int video_stream(AVFormatContext *fmt)
 			return (int)i;
 	}
 	return -1;
-}
-
-/* The turn the file asks for (mpf_head.turn): FFmpeg gives it the other way
- * round, counter-clockwise from -180 to 180. One between two quarters, which
- * no camera makes, is the nearer. */
-static uint32_t turn_of(const AVCodecParameters *p)
-{
-	const AVPacketSideData *m = av_packet_side_data_get(p->coded_side_data, p->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
-	double deg;
-
-	if (!m || m->size < 9 * sizeof(int32_t)) return 0;
-	deg = av_display_rotation_get((const int32_t *)m->data);
-	return isnan(deg) ? 0 : (uint32_t)((lround(-deg / 90) + 4) % 4);
 }
 
 static void vdec_close(vdec *d)
