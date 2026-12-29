@@ -1,6 +1,7 @@
 package eu.depau.etchdroid.service
 
 import com.zyperos.installer.XzFileSource
+import eu.depau.etchdroid.utils.TimeoutExpiredException
 import eu.depau.etchdroid.utils.exception.UsbCommunicationException
 import eu.depau.etchdroid.utils.exception.VerificationFailedException
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +18,9 @@ import org.tukaani.xz.XZOutputStream
 import java.io.ByteArrayInputStream
 import java.io.EOFException
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.Random
+import java.util.concurrent.CountDownLatch
 
 /** The write and its read-back, on libaums' own driver and a card reader with its faults */
 class WriteAndCheckTest {
@@ -133,12 +136,49 @@ class WriteAndCheckTest {
         r.card[0] = (r.card[0] + 1).toByte()
         val card = r.driver()
         val dropping = object : BlockDeviceDriver by card {
-            override fun read(deviceOffset: Long, buffer: java.nio.ByteBuffer) =
+            override fun read(deviceOffset: Long, buffer: ByteBuffer) =
                 if (deviceOffset > 2048) throw java.io.IOException("The reader is gone") else card.read(deviceOffset, buffer)
         }
         val e = assertThrows(VerificationFailedException::class.java) { check(dropping) }
         assertEquals(0L, e.at)
         assertEquals(1, e.differ)
+    }
+
+    /** [card], whose reads [stuck] says never answer, until [free] */
+    private class Stuck(private val card: BlockDeviceDriver, private val stuck: (Long, Int) -> Boolean) : BlockDeviceDriver by card {
+        val free = CountDownLatch(1)
+        override fun read(deviceOffset: Long, buffer: ByteBuffer) {
+            if (stuck(deviceOffset, buffer.remaining())) free.await()
+            card.read(deviceOffset, buffer)
+        }
+    }
+
+    /** A reader that never answers the second read doesn't hold the error back */
+    @Test(timeout = 60_000)
+    fun aSecondReadWithNoAnswerIsGivenUp() {
+        val r = reader()
+        write(r.driver())
+        r.card[0] = (r.card[0] + 1).toByte()
+        val card = Stuck(r.driver()) { _, bytes -> bytes == 512 }
+        try {
+            val e = assertThrows(VerificationFailedException::class.java) { check(card) }
+            assertEquals(null, e.again)
+        } finally {
+            card.free.countDown()
+        }
+    }
+
+    /** Nor does it hold a write that goes on, in the part read first */
+    @Test(timeout = 60_000)
+    fun aWriteThatGoesOnGivesUpAReaderWithNoAnswer() {
+        val r = reader()
+        write(r.driver())
+        val card = Stuck(r.driver()) { at, _ -> at == 2048L }
+        try {
+            assertTrue(write(card, from = 8L * MB).second is TimeoutExpiredException)
+        } finally {
+            card.free.countDown()
+        }
     }
 
     /** An image that ends early is neither written nor compared whole */
