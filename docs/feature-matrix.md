@@ -1597,7 +1597,7 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 
 Yes where the profile's `rec_systems` lists its systems and `rec_measured` says that a recording was measured on that handheld to cost a game nothing; a list alone is the test one, which no release has.
 
-- TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max: its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so nobody measured a recording on it
+- TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max: its list of systems is the test one, on in test versions alone: its profile's `rec_measured` has no `REC_GAMES`, so nobody measured a game's recording on it
 - R36 Ultra X: its profile has no `rec_systems`
 
 </details>

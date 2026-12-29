@@ -993,6 +993,13 @@ def port_rumble(h):
 
 # The systems whose games it records, a field that comes with the recorder
 REC = [f for f in profile_fields() if f in ("rec_systems", "rec_measured")]
+# What `rec_measured` can say, REC_GAMES and REC_SCREEN, each its bit
+REC_BITS = {m.group(1): int(m.group(2)) for m in
+            re.finditer(r"^#define (REC_\w+)\s+(\d+)u$", (ROOT / "src/device/profile.h").read_text(), re.M)}
+
+
+def rec_measured(h, what):
+    return "rec_measured" not in REC or bool(h.v("rec_measured") & REC_BITS[what])
 
 
 def everywhere(h):
@@ -1014,9 +1021,9 @@ def recording(h):
         return no("no recorder in this tree: the profile has no `rec_systems`")
     if not h.v("rec_systems"):
         return no("its profile has no `rec_systems`")
-    if "rec_measured" in REC and not h.v("rec_measured"):
-        return no("its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so "
-                  "nobody measured a recording on it")
+    if not rec_measured(h, "REC_GAMES"):
+        return no("its list of systems is the test one, on in test versions alone: its profile's `rec_measured` has no "
+                  "`REC_GAMES`, so nobody measured a game's recording on it")
     return yes()
 
 
