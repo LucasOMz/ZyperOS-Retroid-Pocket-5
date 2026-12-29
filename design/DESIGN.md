@@ -11492,14 +11492,22 @@ It is a list and not a read-only page (11.28) because each row needs its line.
 picture at a time, A sets a mark and B goes back to it and times the try, Up
 and Down jump to a save or a mark, X keeps the tape so far as a video and Y
 puts the game back where it was. A Load or a Reset is on the tape too, so a
-rewind right after one undoes it.
+rewind right after one undoes it. A mark is a place on the tape and goes with
+it, so B only goes where a rewind shows. It writes Undo Load's state first, as
+each load does, and stays where it is when the game's battery save changed
+since the mark.
+
+**With a Link Cable in** there is no tape and no slow motion, however the link
+was made: the core's `gambatte_gb_link_mode` says so, which the launcher sets
+for each of them. The keys say NOT WITH A LINK CABLE.
 
 **Rewind Saves** puts the last 10 seconds beside a save state, as
 `<state less .state>.rew` (diatom/src/rewsave.h): the changes and the pad, no
 pictures. It is bound to its state's own bytes and left alone beside another;
 the state is the same file with it and without it. It goes with its state in a
 rename, a delete and Sync. **Last Time On...** plays those seconds as a game
-goes on from its save, and any button ends it.
+goes on from its save, and any button ends it. Auto Off counts there as in the
+game, and 30 seconds after the end with nobody there the game's menu opens.
 
 **How it goes back** is Diatom's (diatom/src/rewind.h): a state of the game a
 few times a second, each kept as what changed, with the pictures and the sound
@@ -11619,7 +11627,9 @@ whole table copied at its first change; a game plays with its own, else its
 system's, else Every Game's, else ZyperOS's own. Stored as `2;` and what
 differs from ZyperOS's own (`quit:y,rwsecs:60`); no key equals
 what its scope falls back to. Rename and Delete Game take a game's key with
-them.
+them. The whole table is under `hotkeys2`, and `hotkeys` beside it holds the
+part that the releases before Rewind read (`1;`), so a handheld that goes back
+to one keeps its keys; a table changed there since is the one that counts.
 
 **The capture screen** (A on an action's row), in the widest panel: the
 action's name as heading, then where the keys go, "Waiting for the keys",

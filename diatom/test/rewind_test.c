@@ -120,6 +120,16 @@ static void fresh(double seconds, size_t room)
 	ck(rw_start(&CORE, seconds, 60.0, room), "it starts");
 }
 
+/* What the tape has, held, is `least` to `most` frames */
+static void kept(long least, long most)
+{
+	const long has = rw_last() - rw_first();
+	char what[96];
+
+	snprintf(what, sizeof what, "%ld frames are kept, %ld to %ld asked for", has, least, most);
+	ck(has >= least && has <= most, what);
+}
+
 int main(void)
 {
 	int i, bad = 0;
@@ -147,7 +157,7 @@ int main(void)
 			live = whole();
 			bad += !rw_hold();
 			if (whole() != live) bad++;
-			ck(rw_last() - rw_first() >= (i ? 1 : 600) && rw_last() - rw_first() < 700, "10 seconds are kept");
+			kept(i ? 1 : 600, LONGEST);
 			at = rw_first() + rand() % (rw_last() - rw_first() + 1);
 			bad += !land(at);
 			play(rand() % 500);
@@ -158,6 +168,16 @@ int main(void)
 	vary = false;
 
 	steady = true;
+	/* 10 seconds, and past them only what is let go of a cell at a time: the
+	 * oldest and the newest, of 60 frames at the most. Not above, where a
+	 * thread that is behind makes a cell as long as it is behind. */
+	fresh(10, 64u << 20);
+	for (i = 0; i < 20; i++) {
+		play(i ? 97 : 900);
+		rw_hold();
+		kept(600, 600 + 2 * 60);
+		land(rw_last());
+	}
 	/* The picture: the one of the moment asked, or the one just before it */
 	fresh(30, 64u << 20);
 	play(300);
@@ -350,25 +370,39 @@ int main(void)
 	rw_follow(700);
 	ck(land(700), "and the way back from it is right");
 
-	/* The practice mark: on the tape, off its end, and gone from it */
+	/* The practice mark: on the tape, before a rewind went past it, and off
+	 * the tape's end */
 	for (i = 0; i < 3; i++) {
 		uint32_t mark, end;
 		long at = 0;
-		int behind, k;
+		int behind = 0, k;
 
 		fresh(5, 64u << 20);
 		play(400);
 		rw_hold();
-		ck(!rw_marked(NULL) && rw_mark(333) && rw_marked(&at) && at == 333, "a mark is set");
+		ck(!rw_marked(NULL) && rw_mark(100) && rw_mark(333) && rw_marked(&at) && at == 333, "a mark is set, one at a time");
+		ck(rw_index_at(100) == RW_NONE, "and the one before it is none");
 		mark = sums[333];
 		ck(land(i == 1 ? 200 : 333), "and the game goes on");
+		if (i == 1) {
+			ck(!rw_marked(NULL), "a rewind to before it takes it along");
+			ck(rw_undo() && rw_marked(&at) && at == 333, "and undone, it is there again");
+			rw_hold();
+			ck(land(200), "and once more");
+		}
 		rw_forget_undo();
 		ck(!rw_can_undo(), "a clean spot");
 		play(i == 2 ? 900 : 90);
 		end = whole();
 		live = (uint32_t)rw_last();
 		rw_hold();
-		ck((rw_index_at(333) == RW_MARK) == (i == 0), "it is on the tape, or not");
+		ck(rw_marked(NULL) == (i == 0) && (rw_index_at(333) == RW_MARK) == (i == 0), "it is on the tape, or none");
+		ck(rw_began() && whole() == end, "the machine the hold began with, for a state of it");
+		if (i) {
+			ck(!rw_land_mark(&behind), "and none is not gone back to");
+			ck(land(rw_last()) && whole() == end && rw_last() == (long)live, "the game is where it was");
+			continue;
+		}
 		ck(rw_land_mark(&behind), "back to it");
 		for (k = 0; k < behind; k++) { rw_replay(k); run(); }
 		rw_replay_end();

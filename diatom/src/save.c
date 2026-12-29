@@ -1436,6 +1436,11 @@ void diatom_save_put_back(void)
 	if (g_away.rtc_n && rtc_bytes(&rtc) == g_away.rtc_n) memcpy(rtc, g_away.rtc, g_away.rtc_n);
 }
 
+bool diatom_save_same(void)
+{
+	return !g_away.on || !g_sram_size || !memcmp(g_sram, g_away.ram, g_sram_size);
+}
+
 void diatom_save_home(void)
 {
 	free(g_away.ram);

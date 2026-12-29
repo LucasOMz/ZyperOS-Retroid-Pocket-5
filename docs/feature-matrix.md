@@ -87,7 +87,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Music player | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | Shows and films in MP4 | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Fast Forward Sound | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Rewind and Slow Motion | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Rewind and Slow Motion | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Game Volume | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
 | Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Not built yet | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
@@ -941,7 +941,18 @@ Diatom plays the samples a core supplies at the speed the game reaches.
 
 ### Rewind and Slow Motion
 
-Every handheld has it.
+- **GKD Pixel 2** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on a Pixel 2 yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **TrimUI Brick** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on a Brick yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **TrimUI Smart Pro** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **R36S** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on an R36S yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **Anbernic RG35XX SP** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on an RG35XX SP yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **BatleXP G350** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on a G350 yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **TrimUI Smart Pro S** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on a Smart Pro S yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **R36H** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on an R36H yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **Powkiddy RGB20S** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on an RGB20S yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **TrimUI Brick Pro** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on a Brick Pro yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **R36H Pro Max** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on an R36H Pro Max yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
+- **R36 Ultra X** (Not tried yet): it is the same on every handheld, and nobody has tried a game with it on an R36 Ultra X yet. ([pull request #1665](https://github.com/tarikbc/ZyperOS/pull/1665))
 
 <details><summary>How the table knows</summary>
 

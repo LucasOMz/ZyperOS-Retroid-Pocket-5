@@ -877,6 +877,8 @@ bool diatom_save_flush_force(void);
  * the game goes on from, for a core whose states leave them out. */
 bool diatom_save_away(void);
 void diatom_save_put_back(void);
+/* The core's battery RAM now is the kept one: no save lies between the two */
+bool diatom_save_same(void);
 void diatom_save_home(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 /* Whether that one came to nothing for the card's sake, full or at fault: the

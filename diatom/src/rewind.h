@@ -110,6 +110,8 @@ void rw_replay_end(void);
 /* A landing that came to nothing: the machine the hold began with goes to the
  * core again. False when that is refused too. */
 bool rw_return(void);
+/* The same while the tape is held, for a state of it: the tape stays */
+bool rw_began(void);
 
 /* Whether there is a rewind to undo: one landed no more than RW_UNDO_SECONDS
  * of play ago, and not played past where it began (a return to the mark is
@@ -128,8 +130,10 @@ long rw_index_from(long at, int dir);
 long rw_cut_between(long from, long to);
 rw_what rw_cut_after(long at);
 
-/* The practice mark: the machine at a moment, kept until another is set or
- * the game ends, on the tape still or not. Held, both. */
+/* The practice mark: a place on the tape like the others, one at a time, set
+ * while it is held. It goes with the tape: past its start, with a rewind to
+ * before it (an undo brings it back), and as the game ends, as a saved tape
+ * has no marks. So it is always one that a rewind shows. */
 bool rw_mark(long at);
 bool rw_marked(long *at);                  /* one there is, and its moment */
 /* As rw_land, to the mark: the tape goes on from it, and rw_undo is back to

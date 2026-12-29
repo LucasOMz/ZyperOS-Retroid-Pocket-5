@@ -156,6 +156,12 @@ void hk_store(const hk_table *t, char *out, size_t n);
  * they were takes today's; one that changed any keeps all three as the
  * player had them, and Rewind is None. */
 bool hk_load(const char *stored, hk_table *out);
+
+/* The same table for the releases before Rewind ("1;"), which read no other
+ * and would have the player's keys gone after a way back to one: their
+ * actions and Fast Forward's speed, all that they know. Where the speed's keys
+ * are today's own, theirs are what they were. */
+void hk_store_before(const hk_table *t, char *out, size_t n);
 /* That "shot" pair's key in a stored string, HK_NONE for none (or "none") */
 int hk_stored_shot(const char *stored);
 
