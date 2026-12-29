@@ -629,7 +629,8 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
   **Download logs**, `/etc/default/battlog`) holds it beside the voltage and
   the current: at the start, every ten minutes with the cable in, when the
   charger's status changes, at each step of 3 points and at the power-off.
-  Wanted: a charge to Full, the cable out, and half an hour of play after it.
+  Not while the lid is shut: the unit sleeps then. Wanted: a charge to Full
+  with the lid open, the cable out, and half an hour of play after it.
 - Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
 - That TF2 works as the second card: with a card of games in it, the launcher

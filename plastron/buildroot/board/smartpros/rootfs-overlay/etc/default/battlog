@@ -21,5 +21,7 @@ CABLE=/sys/class/power_supply/axp2202-usb/online
 #   ma     the current into the battery, mA, as measured
 #   vbus   the charger's voltage, mV           limit  its current limit, mA
 EXTRA="temp=/sys/class/power_supply/axp2202-battery/temp chip=/sys/class/power_supply/axp2202-usb/temp cpub=zone:cpub_thermal_zone cpul=zone:cpul_thermal_zone gpu=zone:gpu_thermal_zone fan=cooler:pwm-fan ma=/sys/class/power_supply/axp2202-battery/constant_charge_current vbus=/sys/class/power_supply/axp2202-usb/voltage_now limit=/sys/class/power_supply/axp2202-usb/input_current_limit"
-# And a line every ten minutes while the cable is in
+# And a line every ten minutes while the cable is in, 144 a day, so the log is
+# kept longer than the script's 600 lines: ten days on a charger
 CHARGE_EVERY=600
+KEEP_LINES=1500

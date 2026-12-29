@@ -9,7 +9,7 @@ CHECKS += check-battlog
 #| ends, with its system's tag and the time it ran, never its name, and none for the record a
 #| power-off leaves or for a power-off asked over a game; a board's own words (temperatures found by
 #| their zone's type, the fan's step, the charge current) in every line but the power-off's, and a
-#| line now and then while the cable is in, never with it out; nothing on a board with no settings
+#| line now and then while the cable is in, never with it out, on a log kept to more lines for it; nothing on a board with no settings
 #| file and no line or folder while the card is not mounted; only two hex digits from the board's
 #| lists ever reach the register file's reader (from 0x100 on, the AXP2202's `axp_reg` writes the
 #| chip), every other word refused and given to nothing; the power-off never waits for the lock: held

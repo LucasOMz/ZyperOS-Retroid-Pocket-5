@@ -20,5 +20,7 @@ CABLE=/sys/class/power_supply/axp20x-usb/online
 #   end  the voltage a charge ends at, microvolts
 #   cpu  the processor, thousandths of a degree
 EXTRA="ua=/sys/class/power_supply/battery/current_now end=/sys/class/power_supply/battery/voltage_max cpu=zone:cpu-thermal"
-# And a line every ten minutes while the cable is in
+# And a line every ten minutes while the cable is in, 144 a day, so the log is
+# kept longer than the script's 600 lines: ten days on a charger
 CHARGE_EVERY=600
+KEEP_LINES=1500

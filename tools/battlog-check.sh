@@ -296,6 +296,8 @@ for board in smartpros rg35xxsp; do
 		esac
 	done
 	grep -q '^CHARGE_EVERY=[1-9][0-9]*$' "$c" 2> /dev/null || good="no CHARGE_EVERY"
+	# 144 lines a day on a charger: at the script's own 600 the power-offs before it are soon gone
+	[ "$(sed -n 's/^KEEP_LINES=\([0-9]*\)$/\1/p' "$c" 2> /dev/null)" -ge 1500 ] 2> /dev/null || good="KEEP_LINES under 1500"
 	grep -q '^\(PMIC_REG\|REGS_[A-Z]*\)=' "$c" 2> /dev/null && good="registers"
 	[ "$good" = yes ] && ok "$board's own settings: $(echo "$w" | wc -w | tr -d ' ') words, a line while the cable is in, no registers" \
 		|| bad "$board's own settings: $good"
