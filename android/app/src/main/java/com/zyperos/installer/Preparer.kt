@@ -235,35 +235,56 @@ object Preparer {
 
     /**
      * What earlier writes left, in the cache too, where the app kept it before: never while a write
-     * is going on (Writes), and never the image handed to the writer, which a retry reads again (core.Cache)
+     * is going on (Writes), and never the image handed to the writer, which a write whose reader
+     * dropped reads again (core.Cache). Once the app has started again no write can go on, as the
+     * card it was for isn't known any more (Writes.handed, ChosenCard): that image goes too
      */
+    @Synchronized
     fun clean(context: Context) {
+        if (!Writes.busy.value && Writes.handed == null) ImageProvider.clear(context)
+        delete(context, served(context))
+    }
+
+    /**
+     * Before an image is made ready: the last try is over, so all it left goes, the image handed to
+     * the writer too, but [keep], the images this try reads. Never while a write is going on
+     */
+    @Synchronized
+    fun room(context: Context, keep: Set<File>) {
+        if (Writes.busy.value) return
+        ImageProvider.clear(context)
+        delete(context, keep.mapTo(mutableSetOf()) { it.absoluteFile })
+    }
+
+    private fun delete(context: Context, keep: Set<File>) {
         for (dir in listOf(workDir(context), File(context.cacheDir, "zyperos"))) {
-            for (f in Cache.deletable(dir, served(context), Writes.busy.value)) {
+            for (f in Cache.deletable(dir, keep, Writes.busy.value)) {
                 if (!f.delete()) android.util.Log.w("ZyperOS", "Can't delete ${f.path}")
             }
         }
     }
 
-    /** Before an image is made ready: what earlier tries left goes, but [keep] */
-    fun room(context: Context, keep: Set<File>) = Unit
-
-    /** [input], a file of [size] bytes the player chose, whole in [dest] */
+    /** [input], a file of [size] bytes the player chose, whole in [dest]: a copy that fails or is stopped leaves nothing */
     fun copy(input: InputStream, dest: File, size: Long, progress: Bytes) {
         dest.parentFile?.mkdirs()
-        input.use { i ->
-            FileOutputStream(dest).use { o ->
-                val buf = ByteArray(1 shl 20)
-                var done = 0L
-                while (true) {
-                    val k = i.read(buf)
-                    if (k < 0) break
-                    o.write(buf, 0, k)
-                    done += k
-                    progress(done, size)
+        try {
+            input.use { i ->
+                FileOutputStream(dest).use { o ->
+                    val buf = ByteArray(1 shl 20)
+                    var done = 0L
+                    while (true) {
+                        val k = i.read(buf)
+                        if (k < 0) break
+                        o.write(buf, 0, k)
+                        done += k
+                        progress(done, size)
+                    }
+                    o.fd.sync()
                 }
-                o.fd.sync()
             }
+        } catch (e: Exception) {
+            dest.delete()
+            throw e
         }
     }
 

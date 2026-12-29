@@ -42,6 +42,7 @@ import eu.depau.etchdroid.plugins.telemetry.Telemetry
 import eu.depau.etchdroid.service.WorkerServiceFlowImpl.verifyImage
 import eu.depau.etchdroid.service.WorkerServiceFlowImpl.writeImage
 import eu.depau.etchdroid.ui.ProgressActivity
+import eu.depau.etchdroid.utils.TimeoutBump
 import eu.depau.etchdroid.utils.TimeoutExpiredException
 import eu.depau.etchdroid.utils.broadcastReceiver
 import eu.depau.etchdroid.utils.exception.InitException
@@ -70,6 +71,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -765,6 +767,21 @@ object WorkerServiceFlowImpl {
         }
     }
 
+    /** How many of the first [n] bytes of [a] and [b] differ */
+    private fun differing(a: ByteArray, b: ByteArray, n: Int): Int {
+        var differ = 0
+        for (i in 0 until n) if (a[i] != b[i]) differ++
+        return differ
+    }
+
+    /**
+     * [transfer], one read or write of the card, on this scope and not the caller's: one that never
+     * answers doesn't hold the caller, which its watchdog can then end. Its failure is the
+     * caller's too, and leaves the scope as it is for the streams on it
+     */
+    private suspend fun CoroutineScope.onCard(transfer: () -> Unit) =
+        async(Dispatchers.IO) { runCatching(transfer) }.await().getOrThrow()
+
     /** [n] bytes of [input] into [into], or an error when the image ends before */
     private fun readFully(input: InputStream, into: ByteArray, n: Int) {
         var got = 0
@@ -822,14 +839,13 @@ object WorkerServiceFlowImpl {
                     readFully(src, buffer, n)
                     watchdog.bump()
                     try {
-                        withContext(Dispatchers.IO) {
-                            blockDev.read(currentOffset / blockSize, ByteBuffer.wrap(onCard, 0, n))
-                            watchdog.bump()
-                            if ((0 until n).any { buffer[it] != onCard[it] }) {
-                                blockDev.write(currentOffset / blockSize, ByteBuffer.wrap(buffer, 0, n))
-                            }
-                        }
+                        val block = currentOffset / blockSize
+                        coroScope.onCard { blockDev.read(block, ByteBuffer.wrap(onCard, 0, n)) }
                         watchdog.bump()
+                        if (differing(buffer, onCard, n) > 0) {
+                            coroScope.onCard { blockDev.write(block, ByteBuffer.wrap(buffer, 0, n)) }
+                            watchdog.bump()
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -963,7 +979,7 @@ object WorkerServiceFlowImpl {
                     }
                     mismatch?.let { m ->
                         m.compared += read
-                        if (!same) m.differ += (0 until read).count { fileBuffer[it] != deviceBuffer[it] }
+                        if (!same) m.differ += differing(fileBuffer, deviceBuffer, read)
                     }
                     currentOffset += read
                     notifyCurrentOffset(currentOffset)
@@ -986,7 +1002,7 @@ object WorkerServiceFlowImpl {
                 if (mismatch == null) throw UsbCommunicationException(e)
             }
         }
-        mismatch?.let { throw it.toException(blockDev, imageSize) }
+        mismatch?.let { throw it.toException(blockDev, lifecycleScope, imageSize) }
     }
 
     /** How much is compared from the first difference on, to say how much of it differs */
@@ -997,11 +1013,13 @@ object WorkerServiceFlowImpl {
         var differ = 0
         var compared = 0
 
-        suspend fun toException(blockDev: BlockDeviceDriver, imageSize: Long): VerificationFailedException {
+        suspend fun toException(blockDev: BlockDeviceDriver, scope: CoroutineScope, imageSize: Long): VerificationFailedException {
             val first = image.indices.first { image[it] != card[it] }
             fun hex(b: ByteArray) = b.copyOfRange(first, minOf(first + 4, b.size)).joinToString("") { "%02x".format(it) }
             val again = try {
-                withContext(Dispatchers.IO) { readAlone(blockDev) }.contentEquals(image)
+                timeoutWatchdog(IO_TIMEOUT) { watchdog -> readAlone(blockDev, scope, watchdog) }.contentEquals(image)
+            } catch (e: TimeoutExpiredException) {
+                null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1012,14 +1030,15 @@ object WorkerServiceFlowImpl {
         }
 
         /** The same piece of the card, a block at a time */
-        private fun readAlone(blockDev: BlockDeviceDriver): ByteArray {
+        private suspend fun readAlone(blockDev: BlockDeviceDriver, scope: CoroutineScope, watchdog: TimeoutBump): ByteArray {
             val size = blockDev.blockSize
             val from = offset / size
             val through = (offset + image.size - 1) / size
             val blocks = ByteArray(((through - from + 1) * size).toInt())
             for (i in from..through) {
                 val block = ByteArray(size)
-                blockDev.read(i, ByteBuffer.wrap(block))
+                scope.onCard { blockDev.read(i, ByteBuffer.wrap(block)) }
+                watchdog.bump()
                 block.copyInto(blocks, ((i - from) * size).toInt())
             }
             val skip = (offset - from * size).toInt()
