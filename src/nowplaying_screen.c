@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "nowplaying_screen.h"
 #include "music_screen.h"
+#include "clock_saver.h"
+#include "osdbar_marks.h"
+#include "osdbar.h"
+#include "ds/gauge.h"
+#include "pixelbox.h"
+#include "menukeys.h"
 #include "hometoast.h"
 #include "mp4_screen.h"
 #include "seekstep.h"
@@ -479,35 +485,19 @@ bool mp4_keys_chord(app *a)
 	return false;
 }
 
-/* The padlock, drawn: a ring for the shackle and a rounded body over its
- * lower half. On a panel of `ground`, which the ring is cut out with. */
-#define LOCK_MARK 84
-static void lock_mark(SDL_Renderer *r, int cx, int top, SDL_Color ink, SDL_Color ground)
-{
-	int s = LOCK_MARK, sw = s * DS_LOCK_SHACKLE / 100, t = s / 9;
-	SDL_Rect shackle = { cx - sw / 2, top, sw, s * DS_LOCK_BODY_H / 100 };
-	SDL_Rect hole = { shackle.x + t, shackle.y + t, sw - 2 * t, shackle.h };
-	SDL_Rect body = { cx - s * DS_LOCK_BODY / 200, top + s * (100 - DS_LOCK_BODY_H) / 100, s * DS_LOCK_BODY / 100,
-	                  s * DS_LOCK_BODY_H / 100 };
-
-	ui_round_rect(r, &shackle, sw / 2, ink);
-	ui_round_rect(r, &hole, hole.w / 2, ground);
-	ui_round_rect(r, &body, DS_RADIUS_ROW * s / 96, ink);
-}
-
 /* "Hold (SELECT) + (START) to unlock" is three pieces - the words before the
  * keys, the keys drawn as buttons (DESIGN.md 11.9), the words after - and a
  * row of the lock panel is some of them in that order, centered. "Hold
  * (POWER) to turn off" is the same three, with one key. */
 enum { LOCK_HOLD = 1, LOCK_PAIR = 2, LOCK_TAIL = 4 };
-#define LOCK_GLYPH 52            /* the buttons' height, and a row's */
 #define LOCK_GAP   14            /* between the words and the keys */
 
 typedef struct {
 	char        hold[64];        /* the words before the keys, their space off */
 	const char *tail;            /* ...and after */
 	const char *keys[2];         /* the keys, one or two ("+" between) */
-	int         nkeys;
+	int         nkeys, size;
+	float       press[2];
 	int         rows[2], nrows;  /* how it is laid out: one row, or two */
 	int         widest;
 } lock_line;
@@ -517,7 +507,7 @@ static int lock_keys_width(TTF_Font *f, const lock_line *ln)
 	int w = 0, i;
 
 	for (i = 0; i < ln->nkeys; i++)
-		w += (i ? 12 + ui_text_width(f, "+") + 12 : 0) + ui_button_width(ln->keys[i], LOCK_GLYPH);
+		w += (i ? 12 + ui_text_width(f, "+") + 12 : 0) + ui_button_width(ln->keys[i], ln->size);
 	return w;
 }
 
@@ -537,8 +527,8 @@ static int lock_row_width(TTF_Font *f, const lock_line *ln, int parts)
 static void lock_row(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, int parts, int cx, int y,
                      SDL_Color dim)
 {
-	int x = cx - lock_row_width(f, ln, parts) / 2, gs = LOCK_GLYPH, i;
-	int ty = ui_line_y(UI_F_META, y + (gs - ui_font_line(UI_F_META)) / 2), mid = y + gs / 2;
+	int x = cx - lock_row_width(f, ln, parts) / 2, gs = ln->size, i;
+	int mid = y + gs / 2, ty = ui_cap_y(f, mid);
 	bool any = false;
 
 	if ((parts & LOCK_HOLD) && ln->hold[0]) { x += ui_text(r, f, ln->hold, x, ty, -1, dim); any = true; }
@@ -549,7 +539,8 @@ static void lock_row(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, int part
 				x += 12;
 				x += ui_text(r, f, "+", x, ty, -1, dim) + 12;
 			}
-			ui_button(r, ln->keys[i], x + ui_button_width(ln->keys[i], gs) / 2, mid, gs, UI_BUTTON_PLAIN);
+			ui_button_pressed(r, ln->keys[i], x + ui_button_width(ln->keys[i], gs) / 2, mid, gs,
+			                  UI_BUTTON_PLAIN, ln->press[i], 1, dim.a / 255.f);
 			x += ui_button_width(ln->keys[i], gs);
 		}
 		any = true;
@@ -561,11 +552,13 @@ static void lock_row(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, int part
  * drawn, their spaces off; on one row where it fits `room`, and else on
  * two, broken where the two rows come out the most even */
 static void lock_line_lay(TTF_Font *f, lock_line *ln, const char *fmt, const char *k1, const char *k2,
-                          int room)
+                          int room, int size)
 {
 	const char *at = strstr(fmt, "%s");
 	int hn = at ? (int)(at - fmt) : (int)strlen(fmt);
 
+	ln->size = size;
+	ln->press[0] = ln->press[1] = 0;
 	while (hn > 0 && fmt[hn - 1] == ' ') hn--;
 	snprintf(ln->hold, sizeof ln->hold, "%.*s", hn, fmt);
 	ln->tail = at ? at + 2 : "";
@@ -599,90 +592,295 @@ static void lock_line_lay(TTF_Font *f, lock_line *ln, const char *fmt, const cha
 	}
 }
 
-static int lock_line_h(const lock_line *ln) { return ln->nrows * LOCK_GLYPH + (ln->nrows - 1) * 8; }
+static int lock_line_h(const lock_line *ln) { return ln->nrows * ln->size + (ln->nrows - 1) * 8; }
 
 static void lock_line_draw(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, int cx, int y, SDL_Color dim)
 {
 	int i;
 
 	for (i = 0; i < ln->nrows; i++)
-		lock_row(r, f, ln, ln->rows[i], cx, y + i * (LOCK_GLYPH + 8), dim);
+		lock_row(r, f, ln, ln->rows[i], cx, y + i * (ln->size + 8), dim);
 }
 
-/* The panel over the dimmed screen: the mark, "Locked" and how to open it.
- * In the theme's colors, over a video or not. The hold that opens it fills
- * the settings pill at the top (src/osdbar.h's OSDBAR_UNLOCK, the lock's
- * loop), as every hold in the system does: the panel had a bar of its own
- * for it until 2026-12-12.
- *
- * How to open it is one row where it fits the panel, and two where it does
- * not - mine, 2026-11-09: in Portuguese "Segure SELECT + START para
- * desbloquear" ran out of the panel on both sides, and so did Spanish,
- * French and Italian. Broken where the two rows come out the most even:
- * "Segure SELECT + START" over "para desbloquear". The panel is 720 wide
- * and as tall as its rows, and wider only for a row no break makes fit
- * (none of the eight languages has one). check-i18n-shots holds it to its
- * box in every language (mp4-locked).
- *
- * With music playing, under it, how to turn the handheld off, in the
- * same words and keys: "Hold (POWER) to turn off" (src/mp4lock.h), broken
- * the same way where it does not fit (mp4-locked-music). */
-#define LOCK_PANEL_W   720
-#define LOCK_PANEL_PAD 48        /* the words' air at each side */
+/* The live landscape owns the clock. Only the two captions and the ring
+ * move at input speed. A song change never restarts the scene or the hold. */
+static pixelbox lock_box;
+static struct {
+	bool ready, shown;
+	unsigned at;
+	float from, opacity;
+} reminder;
+typedef struct { char title[128], artist[128]; } lock_track;
+static struct {
+	lock_track shown, next;
+	bool ready, changing, moving;
+	unsigned changed, since;
+	float height, from, opacity, exit_from;
+	int offset, exit_offset;
+} caption;
 
-void lock_panel(app *a, const mp4lock *l)
+void lock_panel_end(void)
+{
+	pixelbox_free(&lock_box);
+	clock_lock_end();
+	memset(&caption, 0, sizeof caption);
+	memset(&reminder, 0, sizeof reminder);
+}
+
+bool lock_panel_moving(void)
+{
+	return caption.moving;
+}
+
+static void lock_box_draw(SDL_Renderer *r, const SDL_Rect *box, Uint8 alpha)
+{
+	int w = pixelbox_cells(box->w), h = pixelbox_cells(box->h);
+	float u = pixelbox_cell();
+
+	pixelbox_draw(r, &lock_box, box->x + (box->w - w * u) / 2, box->y + (box->h - h * u) / 2, w, h, 0, 0, alpha);
+}
+
+static void lock_mark(SDL_Renderer *r, int cx, int cy, SDL_Color ink)
+{
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, ink.a);
+	for (int y = 0; y < PIXEL_MARKS_LOCK_H; y++) {
+		const char *row = PIXEL_MARKS_LOCK[y];
+		for (int x = 0; x < PIXEL_MARKS_LOCK_W; ) {
+			int start = x;
+			while (row[x] == 'X' || row[x] == 'x') x++;
+			if (x == start) x++;
+			else SDL_RenderFillRect(r, &(SDL_Rect){ cx - 32 + start * 4, cy - 30 + y * 4, (x - start) * 4, 4 });
+		}
+	}
+}
+
+static void lock_dial(SDL_Renderer *r, int cx, int cy, const mp4lock *l, SDL_Color ink)
+{
+	const float progress = mp4lock_ring(l);
+	const SDL_Color accent = ink.b > 127 ? (SDL_Color){190, 242, 60, 255} : (SDL_Color){48, 78, 0, 255};
+
+	ds_ring_dashes(r, cx, cy, 46, 6, OSDBAR_HOLD_STEPS, ui_fade(ink, .4f));
+	if (progress > 0) ds_ring_fill(r, cx, cy, 46, 6, progress, accent);
+	lock_mark(r, cx, cy, l->holding ? accent : ink);
+}
+
+/* Never measure sound while the display is off. A paused song, a stale
+ * sample or a player with no analyser gets the resting mark. */
+static void lock_levels(SDL_Renderer *r, int x, int cy, bool playing, SDL_Color ink)
+{
+	uint8_t bands[MP4C_BANDS];
+	unsigned age;
+	bool live = false;
+
+	if (playing && !shot_path) {
+		mp4c_bands_keep();
+		live = mp4c_bands(bands, &age) && age < MP4C_BANDS_LEASE;
+	}
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, ink.a);
+	for (int i = 0; i < 5; i++) {
+		static const int rest[5] = { 12, 24, 36, 20, 28 };
+		int peak = 0;
+
+		if (live)
+			for (int j = i * MP4C_BANDS / 5; j < (i + 1) * MP4C_BANDS / 5; j++)
+				if (bands[j] > peak) peak = bands[j];
+		int h = live ? 6 + peak * 38 / 255 : rest[i];
+		SDL_RenderFillRect(r, &(SDL_Rect){ x + i * 11, cy - h / 2, 6, h });
+	}
+}
+
+static void lock_song(SDL_Renderer *r, const lock_track *track, bool playing, unsigned phase, int cy, SDL_Color ink)
+{
+	TTF_Font *title = ui_face_at(44, true), *meta = ui_font(UI_F_META);
+	const int room = ZYPEROS_SCREEN_W - 2 * DS_INSET - 70;
+	const int tw = ui_text_width(title, track->title);
+	const int aw = *track->artist ? ui_text_width(meta, track->artist) + 44 : 0;
+	const int x = (ZYPEROS_SCREEN_W - 70 - (tw + aw > room ? room : tw + aw)) / 2;
+	const SDL_Color shade = ui_fade((SDL_Color){8, 10, 22, 150}, ink.a / 255.f);
+
+	lock_levels(r, x, cy, playing, ink);
+	if (tw + aw > room) {
+		char full[288];
+		snprintf(full, sizeof full, "%s%s%s", track->title, aw ? " · " : "", track->artist);
+		ui_text_marquee(r, title, full, x + 70, ui_cap_y(title, cy), room, phase, ink);
+		return;
+	}
+	if (ink.b > 127) ui_text(r, title, track->title, x + 70, ui_cap_y(title, cy) + 3, -1, shade);
+	ui_text(r, title, track->title, x + 70, ui_cap_y(title, cy), -1, ink);
+	if (aw) {
+		int dot = x + 70 + tw + 22;
+
+		SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+		SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, ink.a);
+		for (int dy = -6; dy <= 6; dy++) {
+			int w = 6 - abs(dy);
+			SDL_RenderDrawLine(r, dot - w, cy + dy, dot + w, cy + dy);
+		}
+		if (ink.b > 127) ui_text(r, meta, track->artist, dot + 22, ui_cap_y(meta, cy) + 3, -1, shade);
+		ui_text(r, meta, track->artist, dot + 22, ui_cap_y(meta, cy), -1, ink);
+	}
+}
+
+static int lock_caption(SDL_Renderer *r, const mp4lock *l, const mu_now *mn, int cy, SDL_Color ink)
+{
+	const bool song = l->music && mn && mn->title[0] && !mn->vw;
+	const char *title = song ? mn->title : "", *artist = song ? mn->artist : "";
+	const float target = song ? 1 : 0;
+	const unsigned now = l->now;
+	float alpha = 1;
+	int rise = 0;
+
+	if (!caption.ready || strcmp(caption.next.title, title) || strcmp(caption.next.artist, artist)) {
+		snprintf(caption.next.title, sizeof caption.next.title, "%s", title);
+		snprintf(caption.next.artist, sizeof caption.next.artist, "%s", artist);
+		caption.changed = now;
+		caption.from = caption.height;
+		caption.exit_from = caption.opacity;
+		caption.exit_offset = caption.offset;
+		caption.changing = caption.ready;
+		if (!caption.ready) {
+			caption.shown = caption.next;
+			caption.height = target;
+			caption.since = now;
+			caption.ready = true;
+		}
+	}
+	if (caption.changing) {
+		const unsigned elapsed = now - caption.changed;
+		const float k = ds_turn((float)elapsed / DS_MS_TURN);
+
+		caption.height = caption.from + (target - caption.from) * k;
+		if (elapsed < DS_MS_EXIT) {
+			const float exit = ds_in((float)elapsed / DS_MS_EXIT);
+			alpha = caption.exit_from * (1 - exit);
+			rise = caption.exit_offset - (int)lroundf(exit * (18 + caption.exit_offset));
+		} else {
+			caption.shown = caption.next;
+			caption.since = caption.changed + DS_MS_EXIT;
+			alpha = ds_out((float)(elapsed - DS_MS_EXIT) / DS_MS_MOVE);
+			rise = (int)lroundf((1 - alpha) * 18);
+		}
+		caption.changing = elapsed < DS_MS_TURN;
+		caption.moving |= caption.changing;
+	}
+	caption.opacity = alpha;
+	caption.offset = rise;
+	if (caption.shown.title[0])
+		lock_song(r, &caption.shown, mn && mn->state == MU_PLAYING, now - caption.since, cy + rise, ui_fade(ink, alpha));
+	return (int)lroundf(60 * caption.height);
+}
+
+/* Two left-aligned lines beside one ring, centred as a unit. The second
+ * line owns the duration, so a different setting never moves the clock. */
+static void lock_clock(app *a, const mp4lock *l, const mu_now *mn, const char *seconds, const lock_line *off)
 {
 	SDL_Renderer *r = a->r;
-	TTF_Font *ft = ui_font(UI_F_TITLE), *fm = ui_font(UI_F_META);
-	SDL_Color ink = ui_col(theme()->accent_ink, 255), text = UI_TEXT, dim = UI_TEXT_DIM;
-	SDL_Color panel = ui_col(theme()->surface, 255);
-	const int room = LOCK_PANEL_W - 2 * LOCK_PANEL_PAD;
-	lock_line opening, off;
-	int widest, pw, ph, px, py, y, cx = ZYPEROS_SCREEN_W / 2;
+	TTF_Font *f = ui_font(UI_F_META);
+	const int cx = ZYPEROS_SCREEN_W / 2, room = ZYPEROS_SCREEN_W - 2 * DS_INSET - 118;
+	int kind, level, top, y, w1, w2, left;
+	char instruction[256];
+	SDL_Color ink;
+	lock_line keys;
 
-	lock_line_lay(fm, &opening, T(S_MP4_HOLD_UNLOCK), "SELECT", "START", room);
-	widest = opening.widest;
-	if (l->music) {
-		lock_line_lay(fm, &off, T(S_MP4_HOLD_OFF), "POWER", NULL, room);
-		if (off.widest > widest) widest = off.widest;
+	plat_osd_now(&kind, &level);
+	top = clock_lock_draw(a, l->now, !off && (!kind || kind == OSDBAR_UNLOCK), &ink);
+	/* A shorter grid must still leave the date and clock clear on every
+	 * panel. A held POWER bar owns the date slot, so its hint uses the
+	 * song slot until the bar leaves. */
+	if (top < 324) top = 324;
+	if (off && kind && kind != OSDBAR_UNLOCK) {
+		lock_line_draw(r, f, off, cx, top, ink);
+		y = top + lock_line_h(off);
+	} else {
+		y = top + lock_caption(r, l, mn, top + 25, ink);
+		if (off) lock_line_draw(r, f, off, cx, 14, ink);
 	}
-	pw = widest + 2 * LOCK_PANEL_PAD > LOCK_PANEL_W ? widest + 2 * LOCK_PANEL_PAD : LOCK_PANEL_W;
-	if (pw > ZYPEROS_SCREEN_W - 2 * DS_INSET) pw = ZYPEROS_SCREEN_W - 2 * DS_INSET;
-	/* 40 above the mark, 20 under it and under the title, the rows 8 apart
-	 * and 40 under them; with music, 28 to the line of how to turn off */
-	ph = 40 + LOCK_MARK + 20 + ui_font_line(UI_F_TITLE) + 20 + lock_line_h(&opening) + 40;
-	if (l->music) ph += 28 + lock_line_h(&off);
-	px = (ZYPEROS_SCREEN_W - pw) / 2;
-	py = (ZYPEROS_SCREEN_H - ph) / 2;
-	y = py + 40;
-
-	ui_panel(r, &(SDL_Rect){ px, py, pw, ph }, DS_RADIUS_PANEL);
-	lock_mark(r, cx, y, ink, panel);
-	y += LOCK_MARK + 20;
-	ui_text(r, ft, T(S_MP4_LOCKED), cx, ui_line_y(UI_F_TITLE, y), 0, text);
-	y += ui_font_line(UI_F_TITLE) + 20;
-	lock_line_draw(r, fm, &opening, cx, y, dim);
-	y += lock_line_h(&opening) + 28;
-	if (l->music) lock_line_draw(r, fm, &off, cx, y, dim);
+	snprintf(instruction, sizeof instruction, T(S_MP4_CLOCK_UNLOCK), "%s", seconds);
+	lock_line_lay(f, &keys, instruction, "SELECT", "START", room, 66);
+	keys.press[0] = mp4lock_key(l, 0);
+	keys.press[1] = mp4lock_key(l, 1);
+	w1 = lock_row_width(f, &keys, LOCK_HOLD | LOCK_PAIR);
+	w2 = lock_row_width(f, &keys, LOCK_TAIL);
+	left = cx + 59 - (w1 > w2 ? w1 : w2) / 2;
+	lock_dial(r, left - 68, y + 55, l, ink);
+	lock_row(r, f, &keys, LOCK_HOLD | LOCK_PAIR, left + w1 / 2, y, ink);
+	lock_row(r, f, &keys, LOCK_TAIL, left + w2 / 2, y + 59, ink);
 }
 
-static void np_next_name(char *next, size_t n);
+/* Reverse a disappearing hint at its current opacity. The scrim is
+ * independent of this envelope, including frames with no hint at all. */
+static float reminder_opacity(unsigned now, bool show)
+{
+	if (!reminder.ready || shot_path) {
+		reminder.ready = true;
+		reminder.shown = show;
+		reminder.opacity = reminder.from = show ? 1 : 0;
+	} else if (show != reminder.shown) {
+		reminder.from = reminder.opacity;
+		reminder.shown = show;
+		reminder.at = now;
+	}
+	const float target = show ? 1 : 0;
+	if (reminder.opacity != target) {
+		float k = show ? ds_out((float)(now - reminder.at) / DS_MS_QUICK) :
+		                 ds_turn((float)(now - reminder.at) / DS_MS_FADE_OUT);
+		reminder.opacity = k >= 1 ? target : reminder.from + (target - reminder.from) * k;
+		caption.moving |= k < 1;
+	}
+	return reminder.opacity;
+}
 
-/* MP4 under the lock (src/menukeys_screen.h's mk_live): the one lock's loop
- * draws Now Playing, or the video playing with its picture moving, under its
- * scrim and panel. Locked by MP4's own keys (mp4_locked), or by MENU+L2 on
- * any screen of MP4's with something loaded (mp4_live): the same picture
- * either way, as the chord's lock had none and showed a blank page over a
- * video that went on playing (1.1.1-rc.11). */
-static int g_live_sec = -1;              /* the second of the time last drawn */
+/* Tint every frame, even after the reminder has cleared. Never pause or
+ * replace a playing picture and keep the bottom free for subtitles. */
+void lock_panel(app *a, const mp4lock *l, const mu_now *mn, bool video, bool show)
+{
+	SDL_Renderer *r = a->r;
+	TTF_Font *f = ui_font(UI_F_META);
+	const int cx = ZYPEROS_SCREEN_W / 2, room = ZYPEROS_SCREEN_W - 2 * DS_INSET - 48;
+	const bool power = mp4lock_power_hint(l);
+	char seconds[16], instruction[256];
+	lock_line opening, off;
 
+	caption.moving = mp4lock_moving(l);
+	mk_secs(mp4lock_hold(l), i18n_decimal_comma(), seconds, sizeof seconds);
+	if (power) lock_line_lay(f, &off, T(S_MP4_HOLD_OFF), "POWER", NULL, room, 60);
+	if (!video) {
+		reminder.ready = false;
+		lock_clock(a, l, mn, seconds, power ? &off : NULL);
+		return;
+	}
+	ui_scrim_k(r, 0, .68f);
+	const float op = reminder_opacity(l->now, show);
+	if (op <= 0) return;
+	snprintf(instruction, sizeof instruction, T(S_MP4_HOLD_UNLOCK), "%s", seconds);
+	lock_line_lay(f, &opening, instruction, "SELECT", "START", room, 64);
+	opening.press[0] = mp4lock_key(l, 0);
+	opening.press[1] = mp4lock_key(l, 1);
+	const int lines = lock_line_h(&opening) + (power ? 12 + lock_line_h(&off) : 0);
+	const int badge = ui_text_width(f, T(S_MP4_LOCKED)) + 72;
+	const int width = power && off.widest > opening.widest ? off.widest : opening.widest;
+	const bool beside = width + badge + 40 <= room;
+	const int pw = (beside ? width + badge + 40 : (width > badge ? width : badge)) + 48;
+	const SDL_Rect box = { cx - pw / 2, 100 - (int)lroundf(16 * (1 - op)), pw, lines + 32 + (beside ? 0 : 68) };
+	const int x = beside ? box.x + 24 : cx - badge / 2;
+	const int mid = beside ? cx + (badge + 40) / 2 : cx, y = box.y + 16 + (beside ? 0 : 68);
+	const int badge_y = beside ? box.y + box.h / 2 : box.y + 46;
+
+	lock_box_draw(r, &box, (Uint8)lroundf(255 * op));
+	lock_mark(r, x + 32, badge_y, ui_col(theme()->accent_ink, (Uint8)lroundf(255 * op)));
+	ui_text(r, f, T(S_MP4_LOCKED), x + 72, ui_cap_y(f, badge_y), -1, ui_fade(UI_TEXT, op));
+	lock_line_draw(r, f, &opening, mid, y, ui_fade(UI_TEXT, op));
+	if (power) lock_line_draw(r, f, &off, mid, y + lock_line_h(&opening) + 12, ui_fade(UI_TEXT_SOFT, op));
+}
+
+/* The lock polls MP4 for the next song and for video frames. */
 static void live_hold(bool locked)
 {
-	/* Under the lock nothing moves: a look's bars rest, and with no frame
-	 * of bars the daemon stops measuring (mp4c_bands_keep) */
+	/* The player look rests. Only the lock's own lit song line leases bands. */
 	npl_still(locked);
 	vplay_still();
-	g_live_sec = -1;
 	if (locked) return;
 	mp4c_video_show(false);
 	mp4_input_reset();
@@ -700,25 +898,15 @@ static bool live_poll(void)
  * screen is dark */
 static bool live_changed(app *a, bool shown)
 {
-	bool video = mp4c_video(), fresh = false;
+	bool video = mp4c_video() && shown;
 
-	mp4c_video_show(video && shown);
-	if (video && shown) fresh = mp4v_update(a->r);
-	return fresh || (int)mp4c_now()->at != g_live_sec;
+	mp4c_video_show(video);
+	return video && mp4v_update(a->r);
 }
 
 static void live_draw(app *a)
 {
-	const mu_now *mn = mp4c_now();
-	char next[128] = "";
-
-	if (mp4c_video()) {
-		np_draw_video(a, mn, 0, 1);
-	} else {
-		np_next_name(next, sizeof next);
-		np_draw_now(a, mn, next);
-	}
-	g_live_sec = (int)mn->at;
+	np_draw_video(a, mp4c_now(), 0, 1);
 }
 
 static const mk_live MP4_LIVE = { live_hold, live_poll, live_changed, live_draw, mp4_power };

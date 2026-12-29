@@ -56,7 +56,9 @@ mp4_quicked mp4_quick(app *a, mp4_exit *how);
 bool mp4_keys(app *a);
 /* The lock screen: its panel, and MP4's own keys' lock until it is let go
  * (src/menukeys_screen.h's one lock, over MP4's live picture) */
-void lock_panel(app *a, const mp4lock *l);
+void lock_panel(app *a, const mp4lock *l, const mu_now *mn, bool video, bool show);
+bool lock_panel_moving(void);
+void lock_panel_end(void);
 void mp4_locked(app *a);
 bool mp4_keys_chord(app *a);
 /* Whether MP4's screens are up (src/mp4_screen.c's mp4_shelf_screen and

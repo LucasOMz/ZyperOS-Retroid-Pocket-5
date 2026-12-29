@@ -2753,23 +2753,15 @@ MENU's own pill gives way as START goes down and MENU opens nothing after.
 zyhome has no screen, so the one that owns it draws the pill and judges the
 hold on its own clock: the launcher on its screens, Diatom over a game,
 portkeys over a port. Not under the lock, where SELECT and START are the
-unlock's and its pill stays; and none for the Brick Pro's HOME key, which
+unlock's and its progress stays visible; and none for the Brick Pro's HOME key, which
 goes as it is pressed. Host shot: `--osd home LEVEL`.
 
-**Hold to Unlock** (11.61's one lock, SELECT and START held) is the same
-pill *(2026-12-12, my pick: the lock's pop-up had a bar of its own)*: the
-lock screen's padlock on the left (a body 0.72 of the mark across under a
-shackle 0.46 across) in the marks' line, shut, both legs in the body, in
-**accent-ink**, and 20 segments in **accent-ink** lit over Hold to Unlock's time,
-while the pair is held. Let go early, it goes in **fade.out** at once. Done,
-the lock opens: the padlock opens in **quick** (out), its shackle lifting 4
-and its right leg coming up out of the body, still in **accent-ink**, with
-the motor's **arm-tap** as MENU's hold has it *(2026-12-12, my pick: shut
-while it fills, open as it opens)*; the pill is full and holds and fades over the screen that comes
-back, as after a level step. The pop-up
-under it has no bar now. Host shots: `--menu-lock K` and `--locked` put it
-over the lock, K of the hold (`--osd unlock LEVEL` alone; at 20 it is done,
-open, as `--osd menu 20` has its check).
+**Hold to Unlock** (11.61) uses the same timer for the clock and video.
+The clock draws a ring around the pixel padlock. A playing video uses the
+settings pill. Both show the same 20 steps. The ring sweeps continuously.
+At completion the padlock opens in **quick** with the motor's **arm-tap**.
+The full pill holds and fades over the returning screen. Use `--menu-lock K`
+for the clock ring and `--osd unlock LEVEL` for the pill alone.
 
 ### 11.7 Notice (over a game)
 **The toast.** One component says every short message that comes by itself
@@ -4025,41 +4017,12 @@ keyed by the file, not the tag, and keep their names.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
   unlocks), or MENU > Lock Screen; and MENU+L2 (11.61) on any MP4 screen
-  while something is playing or paused, the same lock over the same picture
-  drawn live. It is the system's one lock (11.61), MP4's picture under it.
-  SELECT alone is Quick Settings, as it is
-  let go rather than pressed, since it may be the first of the pair. With
-  music, a book or a video playing, a click of POWER locks too, on any screen, over a
-  game and over your PICO-8 (11.47).
-  Every button is blocked, POWER too, but the volume keys; **SELECT** and
-  **START** held together for **hold-unlock** unlock. While music plays POWER
-  is not blocked (11.47): as it goes down the lock screen lights, under the
-  unlock line a second line in its words and style, "Hold (POWER) to
-  turn off" (**meta** **text-dim**, the POWER glyph of 11.9, broken over two
-  rows as the unlock line is where it does not fit; the panel grows by 28
-  and the line), it stays lit while POWER is held and for the
-  pill's life after, as for a volume key, and the hold done turns the
-  handheld off through the lock, as Auto Off does. The line shows only while
-  music or a video plays, when a hold is what turns off: it answers the player on
-  Press whose click, out of habit, locked rather than turned off (principle
-  2: a press nobody can act on says why, and how). Host shot:
-  `mp4-locked-music`. The lock screen - Now Playing
-  under the menu scrim, and a panel 720 wide, wider only for a line no break
-  fits: the padlock in **accent-ink**, "Locked" in **title**, "Hold (SELECT)
-  + (START) to unlock" in **meta** **text-dim** with the glyphs of 11.9, on
-  one line where it fits the panel less 48 each side and else on two, broken
-  where they come out most even ("Segure (SELECT) + (START)" over "para
-  desbloquear") - shows for **hold-lock-lit** as it locks, again for as long
-  at every press of a blocked button (2026-11-09), and while the pair is
-  held, the settings pill filling over the hold at the top (11.6's Hold to
-  Unlock; until 2026-12-12 a bar under the line in the panel). Music turns the
-  backlight off between. The volume keys step
-  the volume and show the bar of 11.6 as anywhere; with music they light the
-  lock screen with the bar over it for the bar's life (**hold-bar** after
-  the last press, then **fade-out**), a key held keeping it lit, and then it
-  is dark again. A video playing stays in sight, and the bar comes over the
-  picture with no panel; a video paused is a still picture, and the screen
-  goes dark between as with music.
+  while something plays or pauses. SELECT alone opens Quick Settings on release.
+  A short POWER press during playback also locks the handheld (11.47).
+  The lock uses the clock landscape, or a dim video with a short reminder (11.61).
+  During playback, only a POWER press under the lock shows **Hold POWER to turn off**.
+  The line stays for the life of the power bar. A completed hold still turns off the handheld.
+  Host shots include `mp4-locked-music`, `mp4-locked-power` and `mp4-locked-video-power`.
 - **Shuffle All.** The Library's last row: every song on the card, the mode
   set to shuffle and kept.
 - **Player Look.** MP4's MENU, wherever songs are: how Now
@@ -7483,7 +7446,7 @@ pixels, so it is as sharp as the panel and fills any width.
 - The digits are `design/pixel/glyphs/clock-*`, drawn at twice their size
   with their corners rounded at the grid's own cells. They follow **MENU >
   Clock**, 12-hour or 24-hour, and the colon beats once a second.
-- The day in words is under them in Lexend (**meta**'s size), in the
+- The date sits above the digits in Lexend (**meta** size, semibold), in the
   language's own order, AM or PM before it in 12 hours; dark on a day's sky
   and light on a night's, 3 to 1 or better at every hour
   (`check-clockscene`).
@@ -9813,8 +9776,8 @@ not paused, not the menu's own music (11.44). A video was left out at first
 (it keeps the screen lit, and is watched); *my pick, 2026-12-11:* a click of
 POWER during a video locks as it does over a song, and the video does not
 pause. The lock (11.61) keeps a video in sight, so the picture stays lit and
-the sound and the position go on; the panel shows as it locks and while the
-pair is held, as over any video. A video paused is as a song paused: a click
+the sound and position advance. Each press shows the unlock keys over the dim video.
+A video paused is as a song paused: a click
 turns off on Press. With none playing, the row is as above. Whether music plays is
 read as POWER goes down, and that press keeps its meaning if the music ends
 or starts while it is held (src/powerhold.h). On every screen of the
@@ -11512,20 +11475,10 @@ program stops where it is as for the in-game menu, its sound with it, and
 portkeys starts the launcher for the lock alone (`--port-menu TAG GAME
 --lock`). The panel and how to open it as it locks, for **hold-lock-lit**,
 and again at each press, the screen dark between, the volume keys through,
-POWER blocked, and SELECT and START held for Hold to Unlock with the pill
-filling (11.6; 11.61's one lock, the same code), over the frame the program
-stopped on, blurred as every still under the lock is (11.61): under
-**scrim.game**, the corner's clock and marks over it, as the
-in-game menu over it has it (`paused_backdrop`) and as the lock over a game
-has it (below), not on the theme's ground *(2026-12-04, my R36S on
-1.1.1-rc.10: over a port and over PICO-8 the lock was a blank page, where
-the in-game menu over them shows the game)*.
-portkeys keeps that frame as it stops the program, for the lock as for the
-menu (`PORT_MENU_STILL`), so nothing more is spent while it plays and the
-launcher reads it once as the lock opens; with none kept (a frame not in
-plain 32-bit rows), the ground. Then the program goes on where it
-was, nothing pressed for the lock reaching it. Over a program still
-starting too, over its loading screen as the menu is. Auto Off while it
+POWER blocked, and SELECT and START held for Hold to Unlock with the ring
+filling (11.6). The clock landscape replaces the port picture (11.61).
+After unlock, the program continues where it stopped. It receives none of the lock presses.
+Auto Off while it
 is locked (MENU > Auto Off's time; while it
 plays only your PICO-8 has it) and the battery run flat end the program and turn
 the handheld off as POWER over its menu does: a locked handheld left alone
@@ -11892,16 +11845,7 @@ game's own frame with the shutter, the buzz and the notice, as SELECT's
 Screenshot hotkey takes it (below); it needs no SELECT hotkey set. MENU+L2
 pauses the game as MENU does (`PAUSED for=lock`) and the launcher locks the
 handheld over it, as on any screen, then the game goes on where it was.
-The lock is over the paused frame, the preview Diatom writes before PAUSED
-as for its menu, blurred as every still under the lock is (below): under
-**scrim.game**, the corner's clock and marks over
-it, as the in-game menu has it (`paused_backdrop`), the panel over that
-and the screen dark between, not on the theme's ground *(2026-12-04, my
-R36S on 1.1.1-rc.10: the lock over a game, a port and PICO-8 was to show
-the game behind it, as the in-game menu does)*. Diatom writes that preview
-at every pause already, so nothing more is spent while the game plays; the
-launcher reads it once as the lock opens, and hands the same frame back as
-the game goes on. With no preview, the ground.
+The lock shows the clock landscape. Diatom keeps the paused frame for resume.
 Auto Off while it is locked stops the game as POWER over its menu does.
 MENU+SELECT pauses it the same way for Quick Settings (`menuquick=1`,
 `PAUSED for=quick`), which comes down over the paused frame, and the game goes
@@ -11933,37 +11877,27 @@ yet: their keys are portkeys'.
   src/menukeys_screen.c): MENU+L2 on every screen, MP4's own keys (11.14),
   over a game and over a program of its own (above); and, while music
   plays, a click of POWER on every screen, over a game and over your PICO-8
-  (11.47). The same
-  panel, the same keys and the same light everywhere, MP4's rules
-  (src/mp4lock.h): the screen dark, every button blocked but the volume keys
-  (and POWER while music plays, its hold turning the handheld off, 11.14), a
-  press showing the panel and how to open it for **hold-lock-lit**, SELECT
-  and START held to unlock with the settings pill filling at the top (11.6's
-  Hold to Unlock; the panel's own bar until 2026-12-12). Only what is under the panel changes, picked
-  as it locks:
-  - **Live**, where the screen goes on drawing itself: on any MP4 screen
-    with something playing or paused, Now Playing or the video, drawn as it
-    moves under the menu's scrim, whichever key locked it. Over a video
-    playing the screen stays lit, the panel over it only as it locks and
-    while the pair is held.
-  - **The screen as it was, blurred**, everywhere else: on a screen of the
-    launcher's, the next frame it presents, read back as the screenshot
-    reads it (`plat_grab_next`, on every handheld alike), so the lock comes
-    as soon as that frame is out; over a game or a program of its own, the
-    frame it stopped on. Blurred once, as it locks, as the port's loading
-    backdrop blurs its cover (`back_read`: a 16-unit grid, src/blur.c's
-    three box passes, the texture's linear filtering), under the menu's
-    scrim, or under **scrim.game** with the corner's clock and marks over a
-    game's frame.
-  - **The theme's ground** only with no picture to show: a game with no
-    preview, a program with no frame kept.
-  Auto Off while it is locked turns the handheld off (over MP4's picture by
-  MP4's rule, over a game or a program by stopping it first), and so does
-  POWER held while music plays, the same way. *(2026-12-05,
-  1.1.1-rc.11: MENU+L2 in MP4 locked over a blank page while the video went
-  on, not MP4's own lock, and on the home over the theme's plain color. One
-  lock code for the whole OS: the picture under it, live, where the screen
-  can draw it, else the screen as it was, blurred.)*
+  (11.47). SELECT and START together fill the unlock indicator (11.6).
+  The instruction uses the device glyphs and the configured hold time.
+  The default is two seconds. Releasing either key early cancels the hold.
+  - **Clock.** The lock and screensaver share the full landscape, the date
+    above the clock and the large pixel digits of 11.37. Six extra rows
+    extend below the display to keep the skyline clear. There is no footer.
+    The clock keeps its own cadence while the controls move. A game or port stays paused.
+    During music playback, five level marks, the title and the artist share a
+    centered line below the time. Long names scroll. The old track leaves in
+    **exit** and the next enters in **move**. The instruction moves in **turn**.
+    Beside the padlock, the first line shows Hold and the two device glyphs.
+    The second line gives the hold time and action. Each key moves in **press**.
+    Early release resets the timer immediately. The ring returns in **turn**.
+    A second hold starts at the current ring position and requires the full time.
+  - **Video.** A playing video stays visible at full size, with the controls hidden.
+    A constant tint uses 68% of the menu scrim. The reminder uses a pixel box near the top.
+    It appears on lock and on button presses, clear of the subtitles.
+    A press brings it back in **quick**. It disappears in **fade-out**.
+  - **Light and power.** The regular reminder lasts **hold-lock-lit** and stays during the unlock hold.
+    Volume still works and shows the reminder during its bar. POWER during playback adds the shutdown instruction during its bar.
+    The screen goes dark between reminders unless a video plays. Auto Off and the POWER hold keep their usual behavior.
 - **MENU > System > Hotkeys** ends with them, under a rule, first **MENU
   Button** (below), the footer saying
   "On every screen, in a game too." while the cursor is on the chords: Screenshot

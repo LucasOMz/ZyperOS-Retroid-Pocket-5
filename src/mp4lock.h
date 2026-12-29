@@ -27,8 +27,8 @@
  * last press and the bar's fade-out after that (MP4_VOLUME_LIT_MS) - and a
  * key held keeps it lit; then it goes dark again. What it lights is the lock
  * screen, with the bar over it: nothing else gets through. Over a video the
- * picture is on anyway, so a volume press brings no lock panel over it,
- * only the bar (mp4lock_lit says the panel, mp4lock_awake the light).
+ * picture stays dim. A volume press shows the reminder for the life of
+ * its bar (mp4lock_awake), without changing the ordinary wake timer.
  *
  * Two keys held together for two whole seconds, which a pocket or a bag
  * almost never does - it presses one key at a time. I picked the pair
@@ -43,9 +43,8 @@
  * of any button while the screen is locked, not only once. A press
  * that does nothing says why and how to open it, rather than nothing; a key
  * held lights it once, as it goes down, so a pocket leaning on one does not
- * keep the screen on. Then it shows while the pair is held, the settings
- * pill filling over it with an open padlock (the panel's own bar until
- * 2026-12-12: every hold fills the one pill now), and while the volume bar
+ * keep the screen on. Then it shows while the pair is held, the ring
+ * filling around the padlock on the clock or the pill over a video, and while the volume bar
  * shows. Pure: no clock and no input of
  * its own, so tools/mp4lock-check.c can walk it.
  *
@@ -84,10 +83,17 @@ typedef struct {
 	 * Hold to Unlock (src/menukeys.h); 0 for MP4_UNLOCK_MS */
 	unsigned hold_ms;
 	bool     armed;        /* the pair has been let go since locking */
-	unsigned held_from;    /* both down together since then; 0 not */
+	bool     holding;      /* the armed pair is down together */
+	unsigned held_from;    /* start tick while holding; zero is a valid tick */
 	unsigned lit_until;    /* the lock screen is lit until then */
 	unsigned vol_until;    /* the screen is on for the volume bar until then */
+	unsigned power_until;  /* POWER hint only after a press under the lock */
 	unsigned now;
+	/* Animation is separate from the actual hold. Neither a key in motion
+	 * nor the retreating ring can carry time into a new attempt. */
+	struct { float from; unsigned at; bool down; } key[2];
+	float    ring_from;
+	unsigned ring_at;
 	/* Music plays: POWER lights the lock screen with how to turn off, and
 	 * its hold turns the handheld off (above). The caller's, each pass */
 	bool     music;
@@ -110,8 +116,15 @@ void mp4lock_wake(mp4lock *l, unsigned now);
 bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
                   const bool pressed[IN_COUNT]);
 
+/* A POWER tap may go down and up in the same input poll. */
+void mp4lock_power(mp4lock *l, unsigned now);
+bool mp4lock_power_hint(const mp4lock *l);
+
 /* How far the unlock hold has got, 0 to 1; 0 with no hold. */
 float mp4lock_progress(const mp4lock *l);
+float mp4lock_ring(const mp4lock *l);
+float mp4lock_key(const mp4lock *l, int i);
+bool mp4lock_moving(const mp4lock *l);
 
 /* The unlock hold for the settings pill (src/osdbar.h's OSDBAR_UNLOCK): the
  * ms the pair has been held, 0 up to the hold's whole time (mp4lock_hold),
@@ -120,8 +133,8 @@ float mp4lock_progress(const mp4lock *l);
 int mp4lock_held_ms(const mp4lock *l);
 unsigned mp4lock_hold(const mp4lock *l);
 
-/* Whether the lock panel should show now: as it locks, and while the pair is
- * held. */
+/* The regular reminder, including the unlock hold. The video also shows
+ * the reminder during the volume and power bars (mp4lock_awake). */
 bool mp4lock_lit(const mp4lock *l);
 
 /* Whether the screen should be on now, with no video to keep it on: the lock

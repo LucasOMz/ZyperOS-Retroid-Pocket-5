@@ -240,14 +240,17 @@ KNOWN = {
     "main.c:notice_pump": "if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);",
     "notice.c:notice_render": "if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {",
     # a screenshot of a private frame: its picture is in the notice
-    "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "g_lock_secret = private_marked();",
+    "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "frame_grab_share(frame, shot, false, sheet)",
                                   "g_sheet_secret = private_marked();"),
     "menukeys_screen.c:note_saved": "g_saved_path, MK_NOTICE_MS, true, g_shot_secret);",
     # a toast's words are drawn once and shown for seconds: marked each frame
     "hometoast.c:px_make": "g_first.secret = it->secret || names(it->head) || names(it->body);",
     "hometoast.c:put": "if (m->secret) private_mark();",
-    # the lock over a private page, which it shows blurred
-    "menukeys_screen.c:lock_draw": "if (over == LOCK_SCREEN && g_lock_secret) private_mark();",
+    # The lock never captures the previous page. Clear it even on a failed texture upload.
+    "nowplaying_screen.c:lock_panel": "lock_clock(a, l, mn, seconds, power ? &off : NULL);",
+    "nowplaying_screen.c:lock_clock": "clock_lock_draw(a, l->now, !off && (!kind || kind == OSDBAR_UNLOCK), &ink);",
+    "clock_saver.c:clock_lock_draw": "clock_draw(a, now, true, date);",
+    "clock_saver.c:clock_draw": ("SDL_SetRenderDrawColor(r, 8, 10, 22, 255);", "SDL_RenderClear(r);"),
     # Quick Settings: its tiles that name a network or an address, each page
     # and tile it keeps as a picture, and the screen under it. SELECT opens it
     # on every screen, so none of these may go

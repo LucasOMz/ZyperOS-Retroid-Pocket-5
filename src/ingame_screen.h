@@ -119,7 +119,7 @@ void game_menu(app *a);
  * not and back to the game (PAUSED for=reset) */
 void game_reset_ask(app *a);
 /* MENU's lock chord over a game Diatom paused for it (PAUSED for=lock):
- * locked as on every screen, over the paused frame as the in-game menu is,
+ * the lock landscape while the game is paused,
  * then the game again (src/menukeys.h) */
 void game_lock(app *a);
 /* MENU+SELECT's (PAUSED for=quick, src/sheetdoor.h): Quick Settings over it,
@@ -160,8 +160,7 @@ int port_end_save(app *a, int how);
 /* That question alone (PORT_MENU_ENDS_ARG), `word` the helper's code */
 int port_ends_unsaved(app *a, const char *word, int how);
 /* --lock (PORT_MENU_LOCK_ARG): MENU's lock chord over a program of its own,
- * with no menu: locked as on every screen (mk_lock_port), over the frame
- * the program stopped on as the menu is, then PORT_MENU_CONTINUE once
+ * with no menu: locked as on every screen (mk_lock_port), then PORT_MENU_CONTINUE once
  * opened, PORT_MENU_POWER for Auto Off or the battery run flat while it was
  * locked */
 int port_lock(app *a);
