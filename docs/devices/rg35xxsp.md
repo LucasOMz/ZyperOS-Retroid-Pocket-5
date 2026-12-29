@@ -35,8 +35,7 @@ and reset line, and the button pads and codes were read from its tree.
 What the unit did not show, and this page marks as unmeasured throughout: the
 first ZyperOS frame and the boot budget's inner edges, every button press under
 ZyperOS (the driver is built; no key has been pressed under ZyperOS), the lid and
-suspend, the Wi-Fi, brightness and volume levels, and the battery and charger
-readings.
+suspend, the Wi-Fi, the brightness levels, and the battery and charger readings.
 
 ### The boot budget
 
@@ -141,9 +140,9 @@ time (it runs only where the card has already failed to boot).
 | Its boot loader (TF-A and U-Boot) | built and committed; the unit's boot chain was timed under ROCKNIX only | `board/rg35xxsp/bootloader/`, `make -C plastron rg35xxsp-bootloader` |
 | The launcher's device file and Diatom's port | built and checked on the host; not run on a unit | `src/device/rg35xxsp.c`, `diatom/port/rg35xxsp.c` (the Pixel 2's, with the SP's keys, GPU node and codec) |
 | The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
-| Sound | the H616 codec's route is set at the start; the volume window is unmeasured | `src/device/rg35xxsp_levels.h` |
-| Improved Speaker | a tuning made by ear on a unit on 1.1.2, with the line out at 0 dB. With the jack not read (below), headphones get it too | `res/speaker/rg35xxsp.tune`, [speaker tuning](../speaker-tuning.md) |
-| The headphone jack | not read: the tree has no detect line, so the image has no jackswitch | below, "The hardware" |
+| Sound | the H616 codec's route is set at the start, its line out at 0 dB; the volume window is walked by ear on one unit (2026-12-24): positions 1 and 20, speaker and headphones | `src/device/rg35xxsp_levels.h` |
+| Improved Speaker | a tuning made by ear on a unit on 1.1.2, with the line out at 0 dB. | `res/speaker/rg35xxsp.tune`, [speaker tuning](../speaker-tuning.md) |
+| The headphone jack | works on one unit (2026-12-24, this change on 1.1.2): the speaker goes quiet as headphones go in, they play, and it returns as they come out, through restarts. Their volume window is the speaker's, walked by ear at both ends with the line out at 0 dB | below, "The hardware" and "The headphone jack" |
 | Wi-Fi, the hotspot | on one unit (2026-12-24) it joined a home network, and the hotspot came up in 1.4 s. On another (2026-12-26, [Board 449](https://zyperos.com/board/449)) a phone joined that hotspot and used Wi-Fi File Transfer on it | `board/rg35xxsp/rg35xxsp.config` |
 | Player 2 (NES and Super Nintendo), the Link Cable over Wi-Fi | built: p2d in the payload, the kernel's `INET_DIAG_DESTROY` for the link's cut; not tried | the profile's `player2` and `link_wifi`; below, "Player 2 and the Link Cable" |
 | The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
@@ -187,8 +186,8 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
 | USB-C | follows its ID pin in the kernel (phy-sun4i-usb, `usb0_id_det-gpios` PI4; no USB role switch, no otg manager). usbrole owns the gadget's link and tells a computer from a charger | the 7.2 kernel's PHY and MUSB source; the built tree; `rg35xxsp_usb.h` | usbrole's probe waits 3 s; unmeasured on a computer |
-| Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
-| Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
+| Headphone jack | a 3.5 mm jack on the bottom edge, its detect line on PI3, active high (the codec's `hp-det-gpios`). The kernel makes it the input switch "H616 Audio Codec Headphone Jack" (`SW_HEADPHONE_INSERT`) | the product sheet; the stock firmware's tree (`hp-det-gpio` on PI3); mainline's b2163b513e97 and 86a8f1aef970 | yes, on one unit (2026-12-24): PI3 reads 0 with nothing in the jack and 1 with headphones in |
+| Sound | the SoC's H616 codec: "DAC Playback Volume" is the level, "Line Out Playback Volume" is held, and "Speaker Switch" is jackswitch's alone. The line out is held at 31 (0 dB), as Anbernic's tree (`lineout-vol = <0x1f>`), muOS and Knulli have it; the volume keys move the DAC from raw 26 (position 1) to 63 (position 20, 0 dB) | `src/device/rg35xxsp_levels.h` | the line out at 18 (-19.5 dB) before, read on a unit (register 0x310 = 0x0015e812); the window walked by ear on one unit (2026-12-24): positions 1 and 20, speaker and headphones. No loudness measured |
 | Suspend | s2idle only, not tried on a unit ("The lid and sleep") | the boot firmware offers no deeper one | unmeasured |
 
 ### The HDMI port
@@ -458,6 +457,40 @@ differs in the panel's first compatible string
 compatible loads a different panel firmware blob and gives a garbled screen
 (`dts/README`).
 
+### The headphone jack
+
+The H616 codec has one output, its line out, and the board gives it to the
+speaker's amplifier and to the 3.5 mm jack alike: with nothing done, sound
+comes from both at once (mainline's 86a8f1aef970 says so of this series, the
+SP among them). Three parts deal with it:
+
+- **The switch.** The tree gives the codec its detect line, `hp-det-gpios` on
+  PI3, active high, as the stock firmware, mainline (b2163b513e97), Knulli and
+  ROCKNIX have it.
+- **The speaker.** The kernel's driver moves only the card's "Headphone" pin
+  by the switch, never the speaker. plastron's jackswitch does that, as
+  alsa-ucm-conf does on this codec (`ucm2/Allwinner/sun4i-h616/HiFi.conf`):
+  "Speaker Switch" off while headphones are in, on otherwise. It picks this
+  rule by the card's controls, a "Speaker Switch" and no "Playback Mux", and
+  turns the speaker off only because the tree says the jack is proven
+  (`zyperos,jack-proven`). With the speaker off, the driver drops the
+  amplifier's enable (PI5) and its supply (cldo1, patch 0163); headphones play
+  all the same. The launcher and Diatom do not write that switch.
+- **The level.** The launcher, Diatom and a port's volume keys read the same
+  switch for the volume's window, the headphones mark and Audio Output. The
+  headphones' window is the speaker's numbers
+  (`src/device/rg35xxsp_levels.h`), so a plug moves no level.
+- **Whose jack.** A PS5 pad has a headset jack that reports the same switch, so
+  jackswitch, the launcher and Diatom take the one of sound card 0 alone
+  (`src/device/evown.h`). A reading that fails is not "no headphones": the
+  launcher and Diatom keep the last one, and jackswitch ends, as it does when
+  the card refuses a change, for init to start it on the card and the jack as
+  they are then.
+
+Each change is logged: `jackswitch: headphones in, Speaker Switch off` in
+`dmesg`, and `audio: headphone jack in (the kernel's switch)` in
+`zyperos.log`.
+
 ### Where the pieces are
 
 | Part | Where |
@@ -478,8 +511,8 @@ compatible loads a different panel firmware blob and gives a garbled screen
 2. **The lid and its sleep.** Written and on: "The lid and sleep" has the
    fourteen steps a unit goes through.
 3. **The unmeasured hardware.** The GPU steps (whether Panfrost renders and
-   what it costs), the volume window and the twelve brightness rungs (their
-   top, their floor, the default of 0), and the AXP717's `usb_type` are all
+   what it costs), the twelve brightness rungs (their top, their floor, the
+   default of 0), and the AXP717's `usb_type` are all
    chosen or inherited, not read on the unit. The cable probe's 3 s wait is
    equally unmeasured on a real computer.
 4. **The other H700 handhelds.** The SP has an image of its own
@@ -604,8 +637,7 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
   build host.
 - Whether Panfrost renders, and what the GPU steps cost.
 - The brightness rungs (0..2499: the default 0, the top, and whether the panel
-  is visible at the low end) and the volume window (where it is loud and where
-  it distorts).
+  is visible at the low end).
 - When the AXP717 cuts the power itself, POWER held. The log of each start says
   it (`rg35xxsp: power chip 0x22 0x.. 0x26 0x14`). The last digit of 0x26
   counts: 4 to 7 is 6 s, as the datasheet has it at reset; 0 to 3 is 4 s; 8 and
