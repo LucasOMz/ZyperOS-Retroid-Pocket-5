@@ -7,7 +7,8 @@ kernel, U-Boot and BusyBox are under their GPL, as the code they change is.
 Patches to SDL2 (`buildroot/board/zyperos/patches/sdl2`,
 `buildroot/board/brick/patches/sdl2` and `buildroot/package/sdl2-states`) are under SDL2's zlib license for the
 same reason, so SDL2 stays under its own terms for every program that loads
-it, PortMaster's closed-source ports among them.
+it, PortMaster's closed-source ports among them. The patch to bluez-alsa
+(`buildroot/board/zyperos/patches/bluez-alsa`) is under its MIT license.
 
 The images plastron builds carry a great deal that isn't plastron's: the
 Linux kernel, boot loaders, Buildroot's system and the libraries ZyperOS runs

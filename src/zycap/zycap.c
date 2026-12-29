@@ -9,7 +9,8 @@
  * with no reader it reads and wakes nothing.
  * The picture is the panel's own (panel.c), made by the GPU (gpu.c), so
  * nothing another program draws on a plane of its own is in it: the volume
- * bar, the recording's pill. The sound is the codec's ring (ear.h).
+ * bar, the recording's pill. The sound is the codec's ring (ear.h), and what a
+ * Bluetooth headset is sent on top of it (headset.h).
  *
  * --card is what a hidden screen is in the picture (card.h).
  * --show gives the picture whatever the screens say (serve_hidden), for a
@@ -19,6 +20,7 @@
  * The picture has this thread and the sound its own, since a full GPU is
  * waited for longer than the codec's ring lasts. */
 #include "card.h"
+#include "headset.h"
 #include "pace.h"
 #include "serve.h"
 #include "share.h"
@@ -30,6 +32,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
@@ -80,6 +83,7 @@ static void *hear(void *unused)
 {
 	static ear e;
 	static int16_t got[2 * EAR_KEEP];
+	headset ears = { 0 };
 	ear_clock clock = { 0 };
 	ear_codec codec;
 	bool open = false, placed = false;
@@ -129,19 +133,24 @@ static void *hear(void *unused)
 			if (!placed) base = ear_clock_at(&clock, now, RATE) - at;
 			placed = true;
 			ear_clock_said(&clock, now, base + at, RATE);
+			headset_add(&ears, source_headset(), got, (unsigned)n, ear_clock_ns(&clock, base + from + n, RATE), now);
 			share_sound(&Z.mem, base + from, atomic_load(&Z.hidden) ? NULL : got, n);
 			missed = e.missed;
 		} else {
-			/* No codec: the clock goes on by itself */
+			/* No codec: the clock goes on by itself, and a headset with it */
 			const int64_t to = ear_clock_at(&clock, now, RATE);
 			const int64_t end = ((const cap_head *)(const void *)Z.mem.base)->sound_end;
+			const unsigned last = to - end > (int64_t)EAR_KEEP ? EAR_KEEP : to > end ? (unsigned)(to - end) : 0;
 
-			if (to > end) share_sound(&Z.mem, end, NULL, to - end);
+			memset(got, 0, (size_t)last * 4);
+			headset_add(&ears, source_headset(), got, last, now, now);
+			share_sound(&Z.mem, to - last, atomic_load(&Z.hidden) ? NULL : got, last);
 		}
 		share_tick(&Z.mem, ear_clock_at(&clock, now, RATE), now);
 		nap(SOURCE_TURN_MS * MS);
 	}
 	if (open) source_mute();
+	headset_close(&ears);
 	if (missed) fprintf(stderr, "zycap: %lld frame(s) of sound played before they were read\n", (long long)missed);
 	return NULL;
 }

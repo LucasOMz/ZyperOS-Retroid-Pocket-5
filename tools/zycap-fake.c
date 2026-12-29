@@ -16,6 +16,9 @@
  *                                            second on, and nothing new after that
  *     ZYCAP_FAKE_MOVE=S                      after S seconds the sound is another card's,
  *                                            which counts from its own start
+ *     ZYCAP_FAKE_HEADSET=FILE                what a Bluetooth headset was sent (src/zycap/headset.h);
+ *                                            with it the codec has silence, as every program is on
+ *                                            the headset then
  *     ZYCAP_FAKE_NOISE=1                     no blue: 8 by 8 blocks of chance, new
  *                                            each time, for a file of a game's size
  *     ZYCAP_FAKE_SIGN=FILE                   a plane over the picture for as long as FILE is there:
@@ -162,7 +165,7 @@ static int64_t at(void *me)
 	(void)me;
 	if (p - g_was > RING) g_was = p - RING;
 	for (; g_was < p; g_was++) g_ring[2 * (g_was % RING)] = g_ring[2 * (g_was % RING) + 1] = 0;
-	for (; g_mixed < p + AHEAD; g_mixed++) g_ring[2 * (g_mixed % RING)] = g_ring[2 * (g_mixed % RING) + 1] = fake_tone(g_mixed);
+	for (; g_mixed < p + AHEAD; g_mixed++) g_ring[2 * (g_mixed % RING)] = g_ring[2 * (g_mixed % RING) + 1] = getenv("ZYCAP_FAKE_HEADSET") ? 0 : fake_tone(g_mixed);
 	return p - g_base;
 }
 
@@ -182,6 +185,7 @@ bool source_sound(ear_codec *c, unsigned *rate)
 }
 
 void source_feed(void) { }
+const char *source_headset(void) { return set("ZYCAP_FAKE_HEADSET", "/nowhere/heard"); }
 bool source_moved(void)
 {
 	const double s = atof(set("ZYCAP_FAKE_MOVE", "0"));

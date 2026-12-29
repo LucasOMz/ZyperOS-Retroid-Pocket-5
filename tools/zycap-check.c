@@ -7,9 +7,11 @@
 #include "../src/capsay.h"
 #include "../src/zycap/card.h"
 #include "../src/zycap/ear.h"
+#include "../src/zycap/headset.h"
 #include "../src/zycap/pace.h"
 #include "../src/zycap/share.h"
 #include "../src/zycap/tapmix.h"
+#include "heard.h"
 #include "zycap-door.h"
 
 #include <errno.h>
@@ -729,6 +731,224 @@ static void moves(void)
 	waitpid(pid, &st, 0);
 }
 
+/* ---- a Bluetooth headset --------------------------------------------------- */
+
+/* The daemon's file with time made here: pieces of `PIECE` frames at `rate`,
+ * each taken as the one before has played, or up to `late` ms after that */
+#define PIECE 640
+typedef struct {
+	struct heard *h;
+	double  ppm;                      /* its clock against ours */
+	int     late;
+	double  hz;                       /* a tone; 0 for each frame's own number */
+	int64_t t0, next;
+	uint64_t n;                       /* pieces since t0 */
+} sender;
+
+static struct heard *heard_new(const char *path)
+{
+	const int fd = (unlink(path), open(path, O_RDWR | O_CREAT | O_EXCL, 0600));
+	void *m = fd >= 0 && ftruncate(fd, HEARD_BYTES) == 0 ? mmap(NULL, HEARD_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
+
+	if (fd >= 0) close(fd);
+	return m == MAP_FAILED ? NULL : m;
+}
+
+static int16_t sent(const sender *s, uint64_t i)
+{
+	return s->hz > 0 ? (int16_t)(12000 * sin(2 * 3.14159265358979 * s->hz * (double)i / s->h->rate)) : (int16_t)(i % 30000 + 1);
+}
+
+static void sends(sender *s, int64_t now)
+{
+	while (s->next <= now) {
+		int16_t *ring = (int16_t *)(void *)((uint8_t *)s->h + HEARD_HEAD);
+
+		for (uint64_t i = s->h->written; i < s->h->written + PIECE; i++)
+			ring[2 * (i % HEARD_FRAMES)] = ring[2 * (i % HEARD_FRAMES) + 1] = sent(s, i);
+		s->h->seq += 2;
+		s->h->piece = s->h->written;
+		s->h->piece_ns = s->next;
+		s->h->written += PIECE;
+		s->h->magic = HEARD_MAGIC;
+		s->n++;
+		s->next = s->t0 + (int64_t)((double)s->n * PIECE * 1e9 / s->h->rate / (1 + s->ppm / 1e6)) + rand() % (s->late * MS + 1);
+	}
+}
+
+static void headsets(const char *dir)
+{
+	static int16_t got[2 * 4096];
+	char path[200];
+	headset e = { 0 };
+	int64_t t = 7000 * MS, end;
+	long wrong = 0, quiet = 0, heard = 0;
+	int16_t was = 0;
+	sender s = { .late = 8 };
+
+	printf("a Bluetooth headset's sound\n");
+	snprintf(path, sizeof path, "%s/heard", dir);
+	ck(HEADSET_MAGIC == HEARD_MAGIC && HEADSET_FRAMES == HEARD_FRAMES && HEADSET_HEAD == HEARD_HEAD && !strcmp(HEADSET_PATH, HEARD_PATH) &&
+	   sizeof(struct heard) <= HEARD_HEAD, "the daemon and the capture mean the same file", "not");
+	memset(got, 0, sizeof got);
+	unlink(path);
+	headset_add(&e, path, got, 480, t, t);
+	ck(!got[0], "none was ever connected: nothing", "%d", got[0]);
+	if (!(s.h = heard_new(path))) return ck(false, "a file for it", "%s", strerror(errno));
+	s.h->rate = 48000;
+	t = s.t0 = s.next = t + 2000 * MS;
+	/* A minute, looked at every 3 to 25 ms */
+	for (const int64_t until = t + 60000 * MS; t < until;) {
+		const unsigned n = 48 * (unsigned)(3 + rand() % 23);
+
+		t += (int64_t)n * 1000000000 / 48000;
+		sends(&s, t);
+		memset(got, 0, sizeof got);
+		headset_add(&e, path, got, n, t, t);
+		for (unsigned i = 0; i < n; i++) {
+			if (!got[2 * i]) { quiet++; continue; }
+			wrong += got[2 * i] != was % 30000 + 1 || got[2 * i + 1] != got[2 * i];
+			was = got[2 * i];
+			heard++;
+		}
+	}
+	ck(!wrong && quiet < 1920 && heard > 59 * 48000, "every frame, once and as it was, from its first on", "%ld wrong, %ld silent, %ld heard", wrong, quiet, heard);
+	/* It stops: to its last frame, and not one of them again */
+	quiet = 0;
+	for (int k = 0; k < 100; k++) {
+		t += 10 * MS;
+		memset(got, 0, sizeof got);
+		headset_add(&e, path, got, 480, t, t);
+		for (int i = 0; i < 480; i++) {
+			if (!got[2 * i]) { quiet++; continue; }
+			wrong += got[2 * i] != was % 30000 + 1;
+			was = got[2 * i];
+		}
+	}
+	ck(!wrong && was == sent(&s, s.h->written - 1) && quiet > 40000, "it stops with its last frame, then silence", "%ld wrong, %d", wrong, was);
+	s.t0 = s.next = t;
+	s.n = 0;
+	for (int k = 0; k < 100; k++) {
+		t += 10 * MS;
+		sends(&s, t);
+		memset(got, 0, sizeof got);
+		headset_add(&e, path, got, 480, t, t);
+		for (int i = 0; i < 480; i++) {
+			if (!got[2 * i]) continue;
+			wrong += got[2 * i] != was % 30000 + 1;
+			was = got[2 * i];
+		}
+	}
+	ck(!wrong, "and goes on with the next one", "%ld wrong", wrong);
+	/* On top of the menu's own sound on the codec, and never round the top */
+	for (int i = 0; i < 960; i++) got[i] = 32000;
+	t += 10 * MS;
+	sends(&s, t);
+	headset_add(&e, path, got, 480, t, t);
+	ck(got[0] == INT16_MAX || got[0] > 32000, "on top of what the codec plays", "%d", got[0]);
+	munmap(s.h, HEARD_BYTES);
+
+	/* Bluetooth off and on: another daemon, another file. Its clock is 300
+	 * parts in a million fast or slow, a hundred times a computer's */
+	for (int k = 0; k < 4; k++) {
+		const double most = 12000 * 2 * 3.14159265358979 * 440 / 48000 * 1.02 + 2;
+		double off = 0;
+		long clicks = 0, zero = 0;
+		int64_t cross = 0, frames = 0;
+
+		s = (sender){ .h = heard_new(path), .late = 8, .hz = 440, .ppm = k & 1 ? 300 : -300 };
+		if (!s.h) return ck(false, "another file", "%s", strerror(errno));
+		s.h->rate = k & 2 ? 44100 : 48000;
+		s.t0 = s.next = t += 3000 * MS;
+		was = 0;
+		for (int i = 0; i < 12000; i++) {
+			t += 10 * MS;
+			sends(&s, t);
+			memset(got, 0, sizeof got);
+			headset_add(&e, path, got, 480, t, t);
+			if (i < 10) { was = got[958]; continue; }
+			for (int j = 0; j < 480; j++, frames++) {
+				clicks += fabs((double)got[2 * j] - was) > most;
+				zero = got[2 * j] ? 0 : zero + 1;
+				if (zero == 4) clicks++;
+				cross += was < 0 && got[2 * j] >= 0;
+				was = got[2 * j];
+			}
+		}
+		end = frames;
+		off = (double)cross / ((double)end / 48000) - 440;
+		ck(!clicks && fabs(off) < 1, k & 2 ? "one at 44100 Hz: the same"
+		   : "two minutes on a clock of its own: no click, its own pitch", "%ld clicks, %.2f Hz off", clicks, off);
+		munmap(s.h, HEARD_BYTES);
+	}
+	headset_close(&e);
+	unlink(path);
+}
+
+/* The daemon's own code, at its own pace, until it is stopped */
+static atomic_bool g_plays;
+static char g_heard[200];
+
+static void *daemon_plays(void *unused)
+{
+	static int16_t pcm[2 * PIECE];
+	int64_t next = now_ns(), i = 0;
+
+	while (atomic_load(&g_plays)) {
+		for (int k = 0; k < PIECE; k++, i++) pcm[2 * k] = pcm[2 * k + 1] = (int16_t)(9000 * sin(2 * 3.14159265358979 * 440 * (double)i / 48000));
+		heard_put(g_heard, &g_plays, pcm, PIECE, 2, 48000);
+		next += PIECE * 1000000000ll / 48000;
+		if (next > now_ns()) nanosleep(&(struct timespec){ 0, (long)(next - now_ns()) % 1000000000 }, NULL);
+	}
+	return NULL;
+}
+
+/* A game on a headset, and everything on it: the codec plays silence */
+static void plays(const char *dir)
+{
+	const void *b;
+	cap_welcome w;
+	pthread_t by;
+	int r, s, st;
+	pid_t pid;
+	seen is;
+
+	printf("a game on a headset\n");
+	snprintf(g_heard, sizeof g_heard, "%s/heard-game", dir);
+	setenv("ZYCAP_FAKE_HEADSET", g_heard, 1);
+	pid = start("nv12", "0", false);
+	unsetenv("ZYCAP_FAKE_HEADSET");
+	r = come(CAP_READER, 30, CAP_WHOLE);
+	b = welcomed(r, &w);
+	s = come(CAP_SCREEN, 0, 0);
+	if (!b || !says(s, CAP_CLEAR)) {
+		ck(false, "a reader is let in", "not");
+		kill(pid, SIGKILL);
+		waitpid(pid, NULL, 0);
+		return;
+	}
+	is = look(b, 400);
+	ck(!is.loud, "nothing plays yet: silence", "%d", is.loud);
+	/* It is connected in the middle of the recording */
+	atomic_store(&g_plays, true);
+	pthread_create(&by, NULL, daemon_plays, NULL);
+	nap(1200);
+	is = look(b, 1000);
+	ck(is.loud > 48000 * 8 / 10, "the recording has its sound", "%d frames of 48000", is.loud);
+	ck(says(s, CAP_HIDE) && (nap(100), look(b, 400)).loud == 0, "none while the screen is hidden", "some");
+	ck(says(s, CAP_CLEAR) && (nap(100), look(b, 1000)).loud > 48000 * 8 / 10, "and after that again", "not");
+	atomic_store(&g_plays, false);
+	pthread_join(by, NULL);
+	nap(100);
+	is = look(b, 400);
+	ck(!is.loud, "it is switched off: silence", "%d", is.loud);
+	close(r);
+	close(s);
+	kill(pid, SIGTERM);
+	waitpid(pid, &st, 0);
+	unlink(g_heard);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc != 3) return 2;
@@ -745,6 +965,8 @@ int main(int argc, char **argv)
 	hangs(argv[2], false);
 	hangs(argv[2], true);
 	program();
+	headsets(argv[2]);
+	plays(argv[2]);
 	moves();
 	printf(fails ? "%d FAILED\n" : "all ok\n", fails);
 	return fails != 0;

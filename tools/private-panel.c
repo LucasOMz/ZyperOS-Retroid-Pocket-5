@@ -71,4 +71,5 @@ const char *source_name(void) { return "the launcher's frames"; }
 bool source_sound(ear_codec *c, unsigned *rate) { (void)c; (void)rate; return false; }
 void source_feed(void) { }
 bool source_moved(void) { return false; }
+const char *source_headset(void) { return "/nowhere/heard"; }
 void source_mute(void) { }
