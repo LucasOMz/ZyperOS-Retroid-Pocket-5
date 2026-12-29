@@ -96,7 +96,7 @@ static const sprite SPRITES[] = {
 };
 #define SPRITE_N ((int)(sizeof SPRITES / sizeof SPRITES[0]))
 
-enum { PILL_BRIGHT, PILL_VOLUME, PILLS };
+enum { PILL_BRIGHT, PILL_VOLUME, PILL_GAME, PILLS };
 
 static struct {
 	SDL_Renderer *r;
@@ -798,7 +798,7 @@ static bool lit_make(SDL_Renderer *r, const quick_view *v, int i)
 
 static int pill_of(quick_id id)
 {
-	return id == QUICK_BRIGHTNESS ? PILL_BRIGHT : PILL_VOLUME;
+	return id == QUICK_BRIGHTNESS ? PILL_BRIGHT : id == QUICK_GAMEVOL ? PILL_GAME : PILL_VOLUME;
 }
 
 static unsigned h_share(unsigned h, float v)
@@ -871,7 +871,9 @@ static bool pill_make(SDL_Renderer *r, const quick_view *v, int i, bool lit)
 	look.max = st->max;
 	osdbar_render_tile(px, w, h, w, D.k, theme_index(), &look, lit ? &theme()->on_accent : NULL, true, false);
 	for (k = 0; k < look.ncells; k++) boost |= look.fill[k] > 0.002f;
-	level_art(px, w, h, quickart_level(which == PILL_BRIGHT ? "sun" : "speaker", st->level, st->max,
+	/* no step to show: the frame puts the state's word there (pill_say) */
+	for (k = 0; st->line && k < w * h; k++) px[k] = 0;
+	level_art(px, w, h, quickart_level(v->tile[i]->mark, st->level, st->max,
 	                                 which == PILL_VOLUME && plat_muted(), boost), lit);
 	if (*t && (SDL_QueryTexture(*t, NULL, NULL, &tw, &th) != 0 || tw != w || th != h)) {
 		SDL_DestroyTexture(*t);
@@ -1206,6 +1208,18 @@ static void pill_copy(SDL_Renderer *r, SDL_Texture *t, float x, float y)
 	SDL_RenderCopyF(r, t, &src, &q);
 }
 
+/* A level's word where its steps would be: Off, for a level that has one */
+static void pill_say(SDL_Renderer *r, const quick_view *v, int i, float x, float y, SDL_Color c)
+{
+	const quick_place *p = &v->plan.at[i];
+	const char *s = v->st[i].line;
+	TTF_Font *f = ui_font(UI_F_META);
+
+	if (!s) return;
+	text_in(r, f, s, (int)lroundf(x) + PILL_MARK_X + (int)lroundf(16 * D.cell / D.k) + MARK_GAP,
+	        (int)lroundf(y) + p->h / 2, p->w - QUICK_PILL_SAY, -1, c);
+}
+
 /* A busy tile's mark at its step, over the tile's picture at (x, y) */
 static void busy_paint(SDL_Renderer *r, const quick_view *v, int i, float x, float y, bool lit)
 {
@@ -1255,9 +1269,10 @@ void quick_draw_frame(quick_view *v, unsigned now)
 			const quick_place *pl = &v->plan.at[i];
 
 			if (pl->page != p) continue;
-			if (pl->form == QUICK_FORM_PILL)
+			if (pl->form == QUICK_FORM_PILL) {
 				pill_copy(r, D.pill[pill_of(pl->id)][0], px + (float)(pl->x + PILL_MARK_X), sy + (float)pl->y);
-			else if (pl->form == QUICK_FORM_SONG)
+				pill_say(r, v, i, px + (float)pl->x, sy + (float)pl->y, tones_of(false).name);
+			} else if (pl->form == QUICK_FORM_SONG)
 				rail_paint(r, v, i, px + (float)pl->x, sy + (float)pl->y, false);
 			else
 				busy_paint(r, v, i, px + (float)pl->x, sy + (float)pl->y, false);
@@ -1291,6 +1306,7 @@ void quick_draw_frame(quick_view *v, unsigned now)
 			if (pl->form == QUICK_FORM_PILL) {
 				pill_box(r, snap(tx), snap(ty), snap((float)pl->w), snap((float)pl->h), ui_col(th->accent, 255));
 				pill_copy(r, D.pill[pill_of(pl->id)][1], tx + (float)PILL_MARK_X, ty);
+				pill_say(r, v, at, tx, ty, tones_of(true).name);
 			} else if ((t = D.lit[at])) {
 				Uint8 light = 255;
 

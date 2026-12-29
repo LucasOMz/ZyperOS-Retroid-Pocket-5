@@ -29,6 +29,10 @@
  *   network, a song) and a line of two things have no such place: they
  *   slide while the cursor is on their tile (src/quick_draw.c). Nothing a
  *   player reads is under QUICK_TEXT.
+ * - A level can stand beside the level before it: the two have one row and
+ *   a half of it each, so the row is as high and the pages are as many as
+ *   with the first alone (Game Volume, beside Volume while a song plays over
+ *   a game).
  * - Nothing appears for a part the handheld lacks: the caller gives only
  *   the tiles that exist now, and the others close up. */
 
@@ -42,6 +46,7 @@ typedef enum {
 	QUICK_SONG,          /* MP4's song: A opens MP4, Y is Play and Pause */
 	QUICK_BRIGHTNESS,    /* a level */
 	QUICK_VOLUME,        /* a level */
+	QUICK_GAMEVOL,       /* Game Volume, beside it: how loud a game is while MP4 plays over it */
 	QUICK_CABLE,         /* USB Cable, while a computer is on it: File Transfer's is away then */
 	QUICK_WIFI,
 	QUICK_BLUETOOTH,
@@ -85,6 +90,7 @@ quick_id quick_id_parse(const char *word);
 #define QUICK_SMALL_PAD  (2 * DS_QUICK_SMALL_PAD)                   /* a small tile's two sides around its name */
 #define QUICK_WIDE_PAD   (DS_QUICK_WIDE_TEXT + DS_QUICK_WIDE_PAD)   /* a wide tile's mark and its sides, beside the name */
 #define QUICK_GAUGE_W    (DS_QUICK_SWITCH_W + DS_QUICK_SMALL_PAD)   /* a switch or a meter beside a wide tile's name */
+#define QUICK_PILL_SAY   (DS_QUICK_PILL_MARK + 64 + DS_QUICK_MARK_GAP + DS_QUICK_PILL_END)   /* a level's mark and its ends, beside a word in its steps' place */
 #define QUICK_SMALL_SAY  (3 * DS_QUICK_SMALL_PAD + DS_QUICK_ART_MID + DS_QUICK_ART / 2)   /* a small tile's drawing and sides, beside its value's word */
 #define QUICK_PAGES_MAX    4
 
@@ -99,6 +105,7 @@ typedef enum {
 typedef struct {
 	quick_id id;
 	bool level;        /* a pill */
+	bool beside;       /* ...in the row of the level before it, each a half */
 	bool song;         /* the song */
 	bool gauge;        /* a switch or a meter stands at its top right, where a small tile has its value's word */
 	int name_w;        /* its name on one line at QUICK_TEXT, in units */
@@ -134,7 +141,9 @@ int quick_wide_say(int canvas_w);
 
 /* The cursor's next tile from `from` (an index of plan->at) on a d-pad step
  * (dx, dy of -1, 0, 1), within its page; -1 at an edge (left and right at
- * the page's side turn the page: the caller's). */
+ * the page's side turn the page: the caller's). Two levels in one row take
+ * Left and Right themselves, so up and down go through both: down to the
+ * left one, then the right one, then the next row, and up the same way back. */
 int quick_step(const quick_plan *plan, int from, int dx, int dy);
 
 /* What breaks a rule in `plan`, as a line for the check's row; NULL if

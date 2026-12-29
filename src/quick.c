@@ -34,6 +34,7 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_SONG]       = &quick_tile_song,
 	[QUICK_BRIGHTNESS] = &quick_tile_brightness,
 	[QUICK_VOLUME]     = &quick_tile_volume,
+	[QUICK_GAMEVOL]    = &quick_tile_gamevol,
 	[QUICK_CABLE]      = &quick_tile_cable,
 	[QUICK_WIFI]       = &quick_tile_wifi,
 	[QUICK_BLUETOOTH]  = &quick_tile_bluetooth,
@@ -86,6 +87,7 @@ static void made_state(const quick_tile *t, quick_state *st)
 {
 	const char *name = NULL;
 
+	if (t->id == QUICK_GAMEVOL && g_made->split) quick_gamevol_at(g_made->game_volume, st);
 	if (g_made->turning && (t->id == QUICK_WIFI || t->id == QUICK_BLUETOOTH)) {
 		st->phase = QUICK_BUSY;
 		st->line = T(g_made->turning > 0 ? S_QUICKRADIO_TURNING_ON : S_QUICKRADIO_TURNING_OFF);
@@ -119,6 +121,7 @@ static void state_of(app *a, quick_where where, const quick_tile *t, quick_state
 static bool here(app *a, quick_where where, const quick_tile *t)
 {
 	if (g_made && g_made->no_wifi && t->id == QUICK_WIFI) return false;
+	if (g_made && g_made->split && t->id == QUICK_GAMEVOL) return where == QUICK_OVER_GAME;
 	return t->has(a, where);
 }
 
@@ -179,9 +182,11 @@ static void say_of(app *a, const quick_tile *t, const quick_state *st, quick_ite
 /* A tile as the layout takes it, measured in the language that is on */
 static void item_of(app *a, const quick_tile *t, const quick_state *st, quick_item *it)
 {
-	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .song = t->kind == QUICK_KIND_SONG };
+	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .beside = t->beside,
+	                      .song = t->kind == QUICK_KIND_SONG };
 	quick_measure(name_of(a, t), &it->name_w, &it->two_w);
-	if (!it->song && !it->level) say_of(a, t, st, it);
+	if (it->level) it->say_w = listed_w(a, t);
+	else if (!it->song) say_of(a, t, st, it);
 }
 
 /* The tiles that are there now, in a new card's order, measured */
@@ -222,13 +227,33 @@ static void fill_snap(void)
 	V.was = -1;
 }
 
+/* The place of a tile; -1 for none */
+static int place_with(quick_id id)
+{
+	int i;
+
+	for (i = 0; i < V.plan.n; i++)
+		if (V.plan.at[i].id == id) return i;
+	return -1;
+}
+
+/* A song began or ended over the game: Volume's row is split with it, and
+ * whole again, there and then. Asks what the launcher holds, so each pass can */
+static bool split_changed(app *a, quick_where where)
+{
+	const quick_tile *t = quick_tiles[QUICK_GAMEVOL];
+
+	return t && here(a, where, t) != (place_with(QUICK_GAMEVOL) >= 0);
+}
+
 /* The places, made again when the tiles there are or their widths changed
  * (a part put in, a longer word): the cursor stays on its tile if that is
- * still there. False with no tile at all. */
+ * still there, and goes from Game Volume to Volume, whose row is whole
+ * again. False with no tile at all. */
 static bool plan_now(app *a, quick_where where)
 {
 	quick_item items[QUICK_TILES];
-	const quick_id on = g_planned && V.cur >= 0 && V.cur < V.plan.n ? V.plan.at[V.cur].id : QUICK_TILES;
+	quick_id on = g_planned && V.cur >= 0 && V.cur < V.plan.n ? V.plan.at[V.cur].id : QUICK_TILES;
 	unsigned key;
 	const int n = items_now(a, where, items, &key);
 	int i;
@@ -240,6 +265,7 @@ static bool plan_now(app *a, quick_where where)
 	V.a = a;
 	V.where = where;
 	V.cur = 0;
+	if (on == QUICK_GAMEVOL && place_with(on) < 0) on = QUICK_VOLUME;
 	for (i = 0; i < V.plan.n; i++) {
 		V.tile[i] = quick_tiles[V.plan.at[i].id];
 		V.name[i] = name_of(a, V.tile[i]);
@@ -896,7 +922,7 @@ bool quick_open(app *a, quick_where where)
 			g_fresh = true;
 		}
 		/* a part put in or taken out, once a second: its tile comes or goes */
-		if (!up_at && now - has_at >= HAS_EVERY_MS) {
+		if (!up_at && (now - has_at >= HAS_EVERY_MS || split_changed(a, where))) {
 			has_at = now;
 			if (!plan_now(a, where)) { gone = true; break; }
 		}

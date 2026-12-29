@@ -979,6 +979,15 @@ EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplayi
 EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "--screen-share", "watching"]))
 EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "--screen-share", "tv"]))
 EXTRA.setdefault("quick-game", ("demo", "PS1", ["--quick", "0", "game"]))
+# A song over a game: Volume's row in two halves, Game Volume at Off, in the
+# middle and at the top, the cursor on each half; Volume at its boost in the
+# half
+for _v, _words in (("off", ["split=0"]), ("off-on", ["split=0", "on=game-volume"]),
+                   ("some", ["split=7", "on=volume"]), ("some-on", ["split=7", "on=game-volume"]),
+                   ("top", ["split=20", "on=game-volume"]),
+                   ("boost", ["split=10", "level=volume:3", "on=game-volume"]),
+                   ("boost-on", ["split=10", "level=volume:3"])):
+    EXTRA.setdefault("quick-split-" + _v, ("demo", "SFC", ["--quick", "0", "game", *_words, "--nowplaying", "0", "0", "83"]))
 # The save slots: the slot in view saved in each other month (August is the
 # slots shot's), in 12 hours in January (AM) and February (PM); an empty
 # slot; and the strip as Save asks where to

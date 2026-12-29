@@ -14,6 +14,7 @@
 
 static const char *const WORDS[QUICK_TILES] = {
 	[QUICK_SONG] = "song", [QUICK_BRIGHTNESS] = "brightness", [QUICK_VOLUME] = "volume",
+	[QUICK_GAMEVOL] = "game-volume",
 	[QUICK_CABLE] = "cable", [QUICK_WIFI] = "wifi", [QUICK_BLUETOOTH] = "bluetooth", [QUICK_NIGHT] = "night",
 	[QUICK_RUMBLE] = "rumble", [QUICK_LIGHTS] = "lights", [QUICK_RECORD] = "record",
 	[QUICK_NETWORK] = "network", [QUICK_TRANSFER] = "transfer", [QUICK_LOCK] = "lock",
@@ -95,9 +96,15 @@ static bool fits_small(const grid *g, const quick_item *it)
 	return whole_small(g->small_w, it);
 }
 
+/* items[i] is in the row of the level before it, on a page from `from` */
+static bool beside(const quick_item *items, int from, int i)
+{
+	return i > from && items[i].level && items[i].beside && items[i - 1].level;
+}
+
 /* One page of the tiles items[from..to): how its tiles divide */
 typedef struct {
-	int levels;
+	int levels;                 /* the levels' rows */
 	int n;                      /* its tiles that are not levels */
 	int wide;                   /* the first of them, in wide places */
 	int tail;                   /* the others */
@@ -111,7 +118,7 @@ static page page_split(const grid *g, const quick_item *items, int from, int to,
 {
 	page p = { 0 };
 	for (int i = from; i < to; i++) {
-		if (items[i].level) { p.levels++; continue; }
+		if (items[i].level) { p.levels += !beside(items, from, i); continue; }
 		if (p.n++ < wide) continue;
 		if (fits_small(g, &items[i])) p.rest++; else p.lng++;
 	}
@@ -246,8 +253,12 @@ static void page_put(const grid *g, const quick_item *items, int from, int to, i
 	}
 	rows_put(g, wide, nw, g->n_wide, hw, pg, &row, &y, out);
 	for (int i = from; i < to; i++)
-		if (items[i].level) {
-			put(out, &items[i], QUICK_FORM_PILL, pg, row++, QUICK_MARGIN, y, g->bw, QUICK_PILL_H);
+		if (items[i].level && !beside(items, from, i)) {
+			const int n = i + 1 < to && beside(items, from, i + 1) ? 2 : 1;
+
+			for (int c = 0; c < n; c++)
+				put(out, &items[i + c], QUICK_FORM_PILL, pg, row, col_x(g, c, n), y, col_w(g, c, n), QUICK_PILL_H);
+			row++;
 			y += QUICK_PILL_H + QUICK_GAP;
 		}
 	/* The tail: one row of wide places, or the small grid and then the
@@ -305,6 +316,12 @@ int quick_step(const quick_plan *plan, int from, int dx, int dy)
 	const quick_place *a = &plan->at[from];
 	int best = -1, best_over = 0;
 	long best_d = 0;
+	/* Up and down within a row of two levels */
+	for (int i = 0; dy && a->form == QUICK_FORM_PILL && i < plan->n; i++) {
+		const quick_place *b = &plan->at[i];
+		if (b->form == QUICK_FORM_PILL && b->page == a->page && b->row == a->row && (dy > 0 ? b->x > a->x : b->x < a->x))
+			return i;
+	}
 	for (int i = 0; i < plan->n; i++) {
 		const quick_place *b = &plan->at[i];
 		if (i == from || b->page != a->page) continue;
@@ -333,6 +350,12 @@ int quick_step(const quick_plan *plan, int from, int dx, int dy)
 		}
 		if (best < 0 || d < best_d) { best = i; best_d = d; best_over = over; }
 	}
+	/* ...and into one: from above its first, from under it its last */
+	for (int i = 0; dy && best >= 0 && plan->at[best].form == QUICK_FORM_PILL && i < plan->n; i++) {
+		const quick_place *b = &plan->at[i], *at = &plan->at[best];
+		if (b->form == QUICK_FORM_PILL && b->page == at->page && b->row == at->row && (dy > 0 ? b->x < at->x : b->x > at->x))
+			best = i;
+	}
 	return best;
 }
 
@@ -359,6 +382,7 @@ const char *quick_plan_fault(int canvas_w, int canvas_h, const quick_item *items
 		if (a->form == QUICK_FORM_SMALL && !whole_small(a->w, it)) return "a value's word is cut beside its mark";
 		if (a->form == QUICK_FORM_WIDE && it->two_w > a->w - QUICK_WIDE_PAD - (it->gauge ? QUICK_GAUGE_W : 0))
 			return "a name is cut beside its mark";
+		if (a->form == QUICK_FORM_PILL && it->say_w > a->w - QUICK_PILL_SAY) return "a level's word is cut beside its mark";
 		if (a->form == QUICK_FORM_WIDE && !whole_wide(a->w, it)) return "a state's word is cut under its name";
 		long cover = 0;
 		for (int k = 0; k < plan->n; k++) {
