@@ -244,6 +244,12 @@ the launch script selects and which directories it puts first. Include any
 libraries that the game mounts from a runtime. Test the binary with the
 matching ARM loader and check the first frame on the device.
 
+`HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
+A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
+to its top clock sooner and keeps it there longer (`port_clocks_hold`), and
+`cpu_back` writes both values back after it. Measure a port with it and without it before
+you turn it on: frames, heat and the battery's drain.
+
 **A port's own library that cannot load.** A port may bring a library made on
 another Linux, whose own needs no image here has: OpenAL built with sndio,
 SDL2 or curl from a desktop. Its script puts that folder first, so the
@@ -254,12 +260,6 @@ the system has, launch.sh binds the system's library of that name over it, in
 the port's own mounts. The card is not changed, and a library that can load is
 left alone. It needs nothing from a new handheld but its `lib`, `usr/lib` and
 `usr/lib32`; `make check-portown` holds the rule.
-
-`HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
-A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
-to its top clock sooner and keeps it there longer (`port_clocks_hold`), and
-`cpu_back` writes both values back after it. Measure a port with it and without it before
-you turn it on: frames, heat and the battery's drain.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
