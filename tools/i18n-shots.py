@@ -1549,6 +1549,13 @@ EXTRA.setdefault("menu-shader-list", ("demo", "PS1", ["--menu", "Shader", "--pre
 SHOT_SETTINGS["menu-shader-list"] = {"launcher_shader": "scanlines"}
 SHOT_SETTINGS["system-menu-favfirst"] = {"favfirst.PS1": "on"}
 
+# Game Boy DMG is the last choice on the original Game Boy only.
+EXTRA.setdefault("system-menu-shader-list-dmg", ("demo", "GB", ["--screen", "games", "--menu", "Shader",
+                                                                "--press", "a"]))
+SHOT_SETTINGS["system-menu-shader-list-dmg"] = {"shader.GB": "gb-dmg"}
+EXTRA.setdefault("gamemenu-shader-list-dmg",
+                 ("demo", "GB", ["--gamemenu", "2", "--gm-tab", "1", "--gm-choose", "--pick-at", "7"]))
+
 # LCD No Backlight (src/app.h SHADERS' only), the Game Boy's three's alone:
 # in the in-game menu of a Game Boy Advance game, its row and its list under
 # the cursor; the GBA shelf's own Shader list with it; and where it is not
