@@ -52,6 +52,12 @@ struct mpage {
 	int  (*mark_of)(void *ctx, int i);
 	int  (*tone_of)(void *ctx, int i);      /* ds_rows' */
 	bool (*done_of)(void *ctx, int i);
+	/* A front page can draw and navigate its own tiles. MENU, Quick Settings,
+	 * power, redraws, the top bar and the foot stay with this runner. */
+	void (*body)(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait);
+	bool (*navigate)(app *a, mpage *p);
+	bool (*down_open)(app *a, mpage *p, mp4_exit *how);
+	bool (*y_open)(app *a, mpage *p, mp4_exit *how);
 	/* Where the list stands on this canvas, and what stands beside it */
 	void (*layout)(mpage *p, const shelf_frame *sf, const gl_boxes *b);
 	void (*side)(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b, uint32_t *wait);
@@ -74,9 +80,8 @@ struct mpage {
 	/* What a list with no rows says in their place; NULL nothing */
 	const char *empty;
 	const char *empty_why;   /* a second line under it, or NULL */
-	/* A page of Now Playing's (Up Next): Up on its first row goes back to
-	 * the tape it came down from, and SELECT goes back with it */
-	bool in_now;
+	bool up_back;            /* Up on the first row goes back */
+	bool in_now;             /* Now Playing is the page directly below */
 	/* One of the Videos pages: MP4's menu over it has Repeat, and not the
 	 * songs' rows (sys_menu_mp4_rows) */
 	bool videos;
@@ -99,6 +104,9 @@ struct mpage {
 
 mp4_exit mpage_run(app *a, mpage *p);
 
+/* Audio and video queues use the same rows and keep their own playback order. */
+void mpage_queue_body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait, int (*track_of)(void *, int));
+
 /* Whether something plays or is paused */
 bool mpage_loaded(void);
 /* After a screen over the page: whether the page is done too, `how` said */
@@ -111,8 +119,6 @@ void mpage_say(const char *text);
 
 /* How long something plays, as words: "36 min", "6 h 12 min"; "" for 0 */
 void mpage_length(long long ms, char *out, size_t n);
-/* A cover in `box`, or the box's own ground while the cover is not in */
-void mpage_cover(app *a, int al, int px, SDL_Rect box);
 /* A row's picture: a cover DS_ROWS_THUMB square, in the row's middle; and a
  * mark in the same place, on a tile of **raised** */
 SDL_Rect mpage_thumb_box(SDL_Rect box);

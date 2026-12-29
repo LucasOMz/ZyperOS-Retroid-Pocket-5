@@ -11,6 +11,7 @@
 #include "shareview_screen.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "clock_saver.h"
 #include "mesh_screen.h"
 #include "share_screen.h"
 #include "sync_screen.h"
@@ -2072,11 +2073,16 @@ static void np_shot(app *a)
 		mp4lock l = { 0 };
 
 		mp4lock_engage(&l, 1000, false);
-		l.held_from = 1000;
-		l.now = 1000 + DS_MS_HOLD_UNLOCK * 3 / 5;
-		l.music = shot_locked == 2;
-		ui_scrim(a->r, 0);
-		lock_panel(a, &l);
+		if (shot_locked == SHOT_LOCK_HOLD || shot_locked == SHOT_LOCK_MUSIC) {
+			l.holding = true;
+			l.held_from = 1000;
+			l.key[0].down = l.key[1].down = true;
+			l.now = 1000 + DS_MS_HOLD_UNLOCK * 3 / 5;
+		}
+		l.music = shot_locked != SHOT_LOCK_HOLD || shot_video >= 0;
+		if (shot_locked == SHOT_LOCK_POWER) mp4lock_power(&l, l.now);
+		lock_panel(a, &l, &mn, shot_video >= 0, shot_locked != SHOT_LOCK_IDLE);
+		lock_panel_end();
 	}
 }
 
@@ -3578,12 +3584,10 @@ static void shot_compose_once(app *a)
 	{
 		int kind = shot_osd_kind, val = shot_osd_val;
 
-		/* A lock with its unlock held part way (--locked, --menu-lock K):
-		 * the hold's pill over it, as the lock shows it (src/menukeys_screen.c's
-		 * unlock_pill), unless another bar was asked for */
-		if (!kind && (shot_menu_lock > 0 || shot_locked)) {
+		/* Only video uses the hold pill. The clock draws its own ring. */
+		if (!kind && shot_video >= 0 && (shot_locked == SHOT_LOCK_HOLD || shot_locked == SHOT_LOCK_MUSIC)) {
 			kind = OSDBAR_UNLOCK;
-			val = osdbar_hold_lit(shot_menu_lock > 0 ? (uint32_t)(shot_menu_lock * 1000) : 600, 1000);
+			val = osdbar_hold_lit(600, 1000);
 		}
 		if (kind) {
 			levels_shot(kind, val, shot_osd_boost);

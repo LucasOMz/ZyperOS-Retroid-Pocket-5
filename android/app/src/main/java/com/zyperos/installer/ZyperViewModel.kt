@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -50,6 +49,8 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     private var imageJob: Job? = null
 
     init {
+        // What earlier writes left on the phone: a new home has chosen no image yet
+        viewModelScope.launch(Dispatchers.IO) { Preparer.clean(app) }
         findRelease()
         viewModelScope.launch(Dispatchers.IO) { SelfUpdate.look(app, data) }
     }
@@ -271,7 +272,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The player's image file, checked as the desktop's check_image does: ZyperOS's, and for
-     * which handheld. An .img.xz is copied into the app's cache first and read from there as a
+     * which handheld. An .img.xz is copied into the app's own folder first and read from there as a
      * download is; a plain .img is read where it is
      */
     fun useImage(uri: Uri) {
@@ -280,6 +281,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
         imageJob = viewModelScope.launch(Dispatchers.IO) {
             var name: String? = null
             var size = -1L
+            var copied: File? = null
             try {
                 app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                     if (c.moveToFirst()) {
@@ -291,8 +293,13 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                 set { it.copy(source = Source.FILE, image = null, imageError = null, imageChecking = n, imageDone = 0, imageTotal = size) }
                 val (ref, shown) = when {
                     n.endsWith(".img.xz", ignoreCase = true) -> {
-                        val file = File(Preparer.imagesDir(app), "picked.img.xz")
-                        copy(uri, file, size) { d, t ->
+                        // The one picked before goes first. Each has a name of its own: a pick that
+                        // is still stopping never touches the next one's copy
+                        Preparer.clean(app)
+                        val file = File(Preparer.imagesDir(app), "picked-${System.currentTimeMillis()}.img.xz")
+                        copied = file
+                        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("The image file can't be opened")
+                        Preparer.copy(input, file, size) { d, t ->
                             ensureActive()
                             set { it.copy(imageDone = d, imageTotal = t) }
                         }
@@ -310,8 +317,11 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: CancellationException) {
+                copied?.delete()
                 throw e
             } catch (e: Exception) {
+                copied?.delete()
+                ensureActive()
                 val why: Words = when (e) {
                     is NotAnImage -> Res(R.string.zy_err_not_an_image, e.message ?: "")
                     is NotZyperos -> Res(R.string.zy_image_not_zyperos, e.message ?: "")
@@ -319,26 +329,6 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                     else -> Res(R.string.zy_err_other, e.message ?: e.javaClass.simpleName)
                 }
                 set { it.copy(image = null, imageChecking = null, imageError = why, source = Source.FILE) }
-            }
-        }
-    }
-
-    private fun copy(uri: Uri, dest: File, size: Long, progress: Bytes) {
-        val app = getApplication<Application>()
-        dest.parentFile?.mkdirs()
-        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("The image file can't be opened")
-        input.use { i ->
-            FileOutputStream(dest).use { o ->
-                val buf = ByteArray(1 shl 20)
-                var done = 0L
-                while (true) {
-                    val k = i.read(buf)
-                    if (k < 0) break
-                    o.write(buf, 0, k)
-                    done += k
-                    progress(done, size)
-                }
-                o.fd.sync()
             }
         }
     }
@@ -389,9 +379,12 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                 ensureActive()
                 _state.update { it.copy(work = it.work?.copy(stage = stage, done = done, total = total)) }
             }
+            // The file picked stays while the home offers it, for this try or a later one
+            val picked = setOfNotNull((s.image?.ref as? SourceRef.Xz)?.let { File(it.path) })
             try {
                 val prepared = if (s.source == Source.FILE) {
                     val img = s.image ?: throw IOException("No image file")
+                    Preparer.room(app, picked)
                     Preparer.prepare(app, data, h, img.ref, img.name, plan.writes, plan.panel, plan.keepLines, plan.ownLines, home, progress)
                 } else {
                     val release = s.release?.release ?: throw IOException("No release")
@@ -399,6 +392,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                     val asset = release.imageFor(data.imageOf(h)) ?: throw NoImage(h.name)
                     val sum = Releases.sumFor(data, release, asset)
                     val file = File(Preparer.imagesDir(app), asset.name)
+                    Preparer.room(app, picked + file)
                     // One already here from an earlier try is used when it is still this image
                     val kept = file.isFile && file.length() == asset.size &&
                         Preparer.sha256(file) { d, t -> progress(Stage.CHECK, d, t) } == sum
@@ -484,11 +478,5 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
         else Res(R.string.zy_err_no_image, e.message ?: "")
         // GitHub's answer not what a release is; the file picked no longer readable
         else -> Res(R.string.zy_err_other, e.message ?: e.javaClass.simpleName)
-    }
-
-    /** What earlier writes left in the cache (Preparer.clean: nothing while a write goes on) */
-    fun clean() {
-        val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) { Preparer.clean(app) }
     }
 }

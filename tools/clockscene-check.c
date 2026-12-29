@@ -309,6 +309,10 @@ int main(void)
 		free(c);
 	}
 
+	for (int h = 100; h <= 150; h++)
+		ok(clockscene_words_row(h) >= 0 && clockscene_words_row(h) + 7 < h * 11 / 100,
+		   "date above the clock", h, clockscene_words_row(h));
+
 	/* 3 to 1 is what words this large need (WCAG 1.4.3), with the shade
 	 * under them the sky they are over counts for */
 	for (int m = 0; m < 2 * 24 * 60; m += 10) {
@@ -962,6 +966,20 @@ int main(void)
 			b = told(on(y, 5, 24, 0, 0, 0), 0);
 			ok(a.wx == WX_CLEAR && b.much < .1f, "the weather is there at a stroke as his friend's day ends", y, b.wx);
 		}
+	/* An unset clock shows just the landscape on the lock. Exercise
+	 * the fallback on short, full-height and wide screens. */
+	for (int place = 0; place < 2; place++)
+		for (int hour = 0; hour < 24; hour++)
+			for (int h = 60; h <= 140; h += 10) {
+				const int w = place ? 160 : 214;
+				clockscene_now n = { .tm = on(2026, 12, 22, hour, 40, 0), .h24 = true, .south = place, .ms = 17000 };
+				uint32_t *px = calloc((size_t)w * h, sizeof *px);
+
+				if (!px) exit(2);
+				clockscene_lock(px, w, h, &n);
+				ok(px[0] && px[w * h - 1] && px[0] != px[w * h - 1], "lock sky and land", hour, h);
+				free(px);
+			}
 	g_south = false;
 	if (failed) {
 		fprintf(stderr, "check-clockscene: %d wrong, %d right\n", failed, passed);

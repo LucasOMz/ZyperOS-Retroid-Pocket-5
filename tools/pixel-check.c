@@ -32,17 +32,25 @@ static void fail(const char *what)
 	failures++;
 }
 
-static const char *const NAME[DS_PIXEL_COUNT] = {
+static const char *const NAME[] = {
 	"rumble", "lights", "internet", "card", "folder",
 	"world", "offline", "update", "torn", "shut", "empty", "stopped", "open",
 	"shutter", "lock", "seat", "key", "key-down",
+	"tv", "cassette", "mp4-search", "mp4-films", "mp4-shuffle", "mp4-artist",
+	"mp4-songs", "mp4-queue", "mp4-lyrics", "mp4-chapters", "mp4-now",
 };
-static const char *const *const ROWS[DS_PIXEL_COUNT] = {
+static const char *const *const ROWS[] = {
 	PIXEL_ASKS_RUMBLE, PIXEL_ASKS_LIGHTS, PIXEL_ASKS_INTERNET, PIXEL_ASKS_CARD, PIXEL_ASKS_FOLDER,
 	PIXEL_STORE_WORLD, PIXEL_STORE_OFFLINE, PIXEL_STORE_UPDATE, PIXEL_STORE_TORN, PIXEL_STORE_SHUT,
 	PIXEL_STORE_EMPTY, PIXEL_STORE_STOPPED, PIXEL_STORE_OPEN,
 	PIXEL_PARTS_SHUTTER, PIXEL_PARTS_LOCK, PIXEL_PARTS_SEAT, PIXEL_PARTS_KEY, PIXEL_PARTS_KEY_DOWN,
+	PIXEL_COLOR_TV, PIXEL_COLOR_CASSETTE, PIXEL_PARTS_MP4_SEARCH, PIXEL_PARTS_MP4_FILMS,
+	PIXEL_PARTS_MP4_SHUFFLE, PIXEL_PARTS_MP4_ARTIST, PIXEL_PARTS_MP4_SONGS, PIXEL_PARTS_MP4_QUEUE,
+	PIXEL_PARTS_MP4_LYRICS, PIXEL_PARTS_MP4_CHAPTERS, PIXEL_PARTS_MP4_NOW,
 };
+
+_Static_assert(SDL_arraysize(NAME) == DS_PIXEL_COUNT, "list every sprite name");
+_Static_assert(SDL_arraysize(ROWS) == DS_PIXEL_COUNT, "check every sprite's pixels");
 
 /* Each panel's pixels a unit (DESIGN.md 2), and the cell a sprite has there
  * in the rows' box: of what an app asks for (14 cells), and of the store's

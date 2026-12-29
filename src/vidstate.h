@@ -6,6 +6,7 @@
 #include <stddef.h>
 
 #include "vidwatch.h"
+#include "mp4lib.h"
 
 /* Each video's place and mark (src/vidwatch.h's rules), as the handheld's
  * database keeps them, by the video's number in the library.
@@ -26,6 +27,13 @@ unsigned vidstate_gen(void);
 
 /* A place written: the second, or "" for none (vidplace_put's shape) */
 void vidstate_place(const char *track, const char *value);
+/* The resolved type, or ML_FOLDER_AUTO if the library has no such video.
+ * Still works without the state cache. */
+ml_folder_type vidstate_type(const char *track);
+/* A clip starts at zero. Its former position is left alone if the folder type changes back. */
+bool vidstate_clip(const char *track);
+/* Index for a clip queue row, including the uncached fallback. */
+int vidstate_track(const char *track);
 double vidstate_place_of(const char *track);
 /* `track` watched to its end, or marked by hand; false takes its mark and
  * its place away. `n` videos from the library's `first` on at once. */
