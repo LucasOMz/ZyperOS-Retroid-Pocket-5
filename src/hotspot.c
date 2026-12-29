@@ -8,6 +8,7 @@
 #include "device/profile.h"   /* plat_system_has */
 #include "fileio.h"
 #include "hotspot.h"
+#include "hotspotuse.h"
 #include "monoclock.h"
 #include "wipe.h"
 
@@ -69,6 +70,15 @@ static bool     g_named;             /* the caller's name and password (hotspot_
 static long     g_wifi_off;          /* the supplicant's stop, while it runs */
 static int      g_step;              /* HOTSPOT_STEP_*, while it starts */
 static unsigned g_t0, g_next_ask, g_step_t0;
+
+/* A switch press during an access point changes what comes back at its
+ * end. Before wifi_step takes the radio it still follows wifi_turn. */
+bool hotspot_restore_wifi(bool on)
+{
+	if (!hotspot_in_use() || !g_asked) return false;
+	g_was_on = on;
+	return true;
+}
 
 /* A radio (the Pixel 2's adapter in, the Brick's chip, on or off) and the
  * system's hostapd */
@@ -214,18 +224,21 @@ static void fail(const char *what)
 	g_state = HOTSPOT_FAILED;
 }
 
-/* The access point is up: the handheld's address on it, the DNS socket on
- * that address, and the DHCP server that tells each phone about both. */
-static void bring_up(void)
+void hotspot_dns(bool own)
 {
 	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(53) };
-	char *dhcp[] = { (char *)UDHCPD, (char *)"-f", (char *)UDHCPD_CONF, NULL };
 	int one = 1;
 
-	hotend_addr(WLAN, CAPTIVE_ADDR, true);
+	g_own_dns = own;
+	if (!own) {
+		if (g_dns >= 0) close(g_dns);
+		g_dns = -1;
+		return;
+	}
+	if (g_state != HOTSPOT_UP || g_dns >= 0) return;
 	inet_pton(AF_INET, CAPTIVE_ADDR, &a.sin_addr);
 	/* Without its own DNS (a game's hotspot) port 53 is p2d's: no socket. */
-	g_dns = g_own_dns ? socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0) : -1;
+	g_dns = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
 	if (g_dns >= 0) {
 		setsockopt(g_dns, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 		if (bind(g_dns, (struct sockaddr *)&a, sizeof a) < 0) {
@@ -233,10 +246,23 @@ static void bring_up(void)
 			close(g_dns);
 			g_dns = -1;
 		}
-	}
-	g_udhcpd = spawn(dhcp, DIR "/udhcpd.log");
-	if (g_udhcpd > 0) write_pid(DIR "/udhcpd.pid", g_udhcpd);
+	} else fprintf(stderr, "hotspot: DNS socket: %s\n", strerror(errno));
+}
+
+/* The access point is up: its address, DNS and DHCP for the phones. */
+static void bring_up(void)
+{
+	char *dhcp[] = { (char *)UDHCPD, (char *)"-f", (char *)UDHCPD_CONF, NULL };
+
+	hotend_addr(WLAN, CAPTIVE_ADDR, true);
 	g_state = HOTSPOT_UP;
+	hotspot_dns(g_own_dns);
+	g_udhcpd = spawn(dhcp, DIR "/udhcpd.log");
+	if (g_udhcpd <= 0) {
+		fail("could not start udhcpd");
+		return;
+	}
+	write_pid(DIR "/udhcpd.pid", g_udhcpd);
 	fprintf(stderr, "hotspot: up as %s at %s after %u ms, hostapd %u of them (%ld)\n", g_ssid,
 	        CAPTIVE_ADDR, now_ms32() - g_t0, now_ms32() - g_step_t0, (long)time(NULL));
 }
@@ -375,6 +401,7 @@ static bool start(bool own_dns, const char *ssid, const char *pass)
 {
 	unsigned now = now_ms32();
 
+	if (hotspot_in_use()) return false;
 	if (g_state != HOTSPOT_OFF) hotspot_stop();
 	if (!hotspot_available()) return false;
 	g_own_dns = own_dns;
@@ -461,7 +488,7 @@ static void ap_begin(unsigned now)
 	/* The handheld as each phone's router as well as its DNS: a network
 	 * with no router is one a phone may not bother checking, and checking
 	 * is what opens the sign-in sheet. Nothing is routed anywhere. */
-	write_file(UDHCPD_CONF,
+	if (!write_file(UDHCPD_CONF,
 	           "interface " WLAN "\n"
 	           "start " CAPTIVE_POOL_LO "\n"
 	           "end " CAPTIVE_POOL_HI "\n"
@@ -470,7 +497,10 @@ static void ap_begin(unsigned now)
 	           "option router " CAPTIVE_ADDR "\n"
 	           "option dns " CAPTIVE_ADDR "\n"
 	           "option lease 3600\n"
-	           "lease_file " DIR "/udhcpd.leases\n");
+	           "lease_file " DIR "/udhcpd.leases\n")) {
+		give_up("could not write " UDHCPD_CONF);
+		return;
+	}
 
 	g_hostapd = spawn(ap, DIR "/hostapd.log");
 	if (g_hostapd <= 0) {
@@ -512,19 +542,14 @@ hotspot_state hotspot_poll(void)
 		if (now - g_step_t0 > START_MS) fail("not up in time");
 		break;
 	case HOTSPOT_UP:
+		/* A successful fork is not proof that the DHCP server ran.
+		 * A failed exec or an early exit leaves clients without an address. */
+		if (!alive(g_udhcpd)) { g_udhcpd = 0; fail("udhcpd stopped"); break; }
 		dns_answer();
 		if (!alive(g_hostapd)) { g_hostapd = 0; fail("hostapd stopped"); break; }
 		if ((int)(now - g_next_ask) >= 0) {
 			g_next_ask = now + 1000;
 			ask_status();
-			/* udhcpd gone is phones that cannot get an address: start it
-			 * again rather than leave a network nobody can use. */
-			if (g_udhcpd > 0 && !alive(g_udhcpd)) {
-				char *dhcp[] = { (char *)UDHCPD, (char *)"-f", (char *)UDHCPD_CONF, NULL };
-
-				fprintf(stderr, "hotspot: udhcpd stopped, starting it again\n");
-				g_udhcpd = spawn(dhcp, DIR "/udhcpd.log");
-			}
 		}
 		break;
 	default:
@@ -542,6 +567,8 @@ void hotspot_stop(void)
 	hotend h = { .script = wifi_script(), .iface = "" };
 	size_t i, k = 0;
 
+	/* A failed named start must not stop another service. */
+	if (hotspot_in_use()) return;
 	if (g_dns >= 0) close(g_dns);
 	g_dns = -1;
 	ctrl_close();
@@ -590,6 +617,8 @@ void hotspot_stop(void)
 
 #else  /* the host build: no radio, no hotspot */
 
+void          hotspot_dns(bool own) { (void)own; }
+bool          hotspot_restore_wifi(bool on) { (void)on; return false; }
 bool          hotspot_available(void) { return false; }
 bool          hotspot_start(void)     { return false; }
 bool          hotspot_start_dns(bool own_dns) { (void)own_dns; return false; }

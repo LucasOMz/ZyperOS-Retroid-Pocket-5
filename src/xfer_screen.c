@@ -37,6 +37,7 @@
 #include "mp4c.h"
 #include "pace.h"
 #include "panel.h"
+#include "hotspotuse.h"
 #include "place.h"
 #include "posename.h"
 #include "rafetch.h"
@@ -1015,7 +1016,7 @@ static bool xfer_wants_hotspot(app *a)
 {
 	wifi_held w;
 
-	if (!hotspot_available()) return false;
+	if (!hotspot_available() || screenshare_uses_network()) return false;
 	w = wifi_fresh(a);
 	return w.state != WIFI_CONNECTED || !w.ip[0];
 }
@@ -1117,7 +1118,7 @@ static void xfer_stop(bool cable)
 	hare_stop();
 	album_share_card(NULL, false);
 	border_page_card(NULL, false);
-	hotspot_stop();     /* nothing when the screen was not the hotspot */
+	if (g_xs.hot) hotspot_release(HOT_FILES);
 	if (cable) usblink_after_transfer(db_dev());
 }
 
@@ -2054,10 +2055,8 @@ static bool xs_open(app *a, int way)
 	 * on the controller for long (hwput.h). That fresh link is for the
 	 * cable as the screen finds it; a computer that comes after the open
 	 * has its own look, in xs_tick (usblink_transfer_watch). */
-	if (cable) {
-		usblink_for_transfer();
-		plat_cable_reconnect();
-	}
+	/* A second opener must not reconnect a live stream or Player 2. */
+	if (cable && usblink_for_transfer()) plat_cable_reconnect();
 	t_link = plat_now_ms();
 	hare_set_logs(xfer_logs_pack);
 	hare_set_report(xs_report_info, reportsend_card_remove);
@@ -2115,11 +2114,11 @@ static bool xs_open(app *a, int way)
 	 * up. Here it waited, on a still panel, for all of that, up to
 	 * hotspot_poll's fifteen seconds for hostapd (2026-12-03). */
 	if (hot) {
-		if (!hotspot_start()) {
+		if (!hotspot_acquire(HOT_FILES)) {
 			menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
 
 			hare_set_folders(NULL, 0);
-			hotspot_stop();
+			hotspot_release(HOT_FILES);
 			timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 			return false;
 		}
@@ -2129,7 +2128,8 @@ static bool xs_open(app *a, int way)
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
 
 		hare_set_folders(NULL, 0);
-		if (hot) hotspot_stop();
+		if (cable) usblink_after_transfer(db_dev());
+		if (hot) hotspot_release(HOT_FILES);
 		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
 		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 		return false;

@@ -15,7 +15,9 @@
 #include "p2panel.h"
 #include "p2share.h"
 #include "panel.h"
+#include "hotspotuse.h"
 #include "sharefront.h"
+#include "shareview_screen.h"
 #include "spawn.h"
 #include "sshlink.h"
 #include "uisound.h"
@@ -233,7 +235,7 @@ static p2_link p2_look(void)
 	char ip[48];
 	bool addr = p2op_net_addr(ip, sizeof ip);
 
-	g_p2_adapter = hotspot_available();
+	g_p2_adapter = hotspot_available() && !screenshare_uses_network();
 	if (p2_link_on() == P2_NO_LINK) {
 		/* A new address is a network joined, or another one */
 		if (addr && strcmp(ip, g_p2_net_addr)) {
@@ -258,7 +260,7 @@ static p2_link p2_other(p2_link can)
 {
 	switch (p2_link_on()) {
 	case P2_NETWORK: return g_p2_adapter ? P2_HOTSPOT : P2_NO_LINK;
-	case P2_HOTSPOT: return g_p2_net[0] ? P2_NETWORK : P2_NO_LINK;
+	case P2_HOTSPOT: return g_p2_net[0] && !hotspot_held(HOT_WATCH) ? P2_NETWORK : P2_NO_LINK;
 	case P2_NO_LINK: break;
 	default:         return P2_NO_LINK;
 	}
@@ -597,9 +599,12 @@ static bool p2op_theme(void)
 	return webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 }
 
-static bool p2op_hotspot_start(void) { return hotspot_start_dns(false); }
+static bool p2op_hotspot_start(void)
+{
+	return !screenshare_uses_network() && hotspot_acquire(HOT_PLAYER);
+}
 static int  p2op_hotspot_poll(void)  { return (int)hotspot_poll(); }
-static void p2op_hotspot_stop(void)  { hotspot_stop(); }
+static void p2op_hotspot_stop(void)  { hotspot_release(HOT_PLAYER); }
 static void p2op_cable_up(void)      { usblink_for_transfer(); }
 static void p2op_cable_down(void)    { usblink_after_transfer(db_dev()); }
 

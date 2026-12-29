@@ -126,13 +126,24 @@ SIGN = [
     ("src/shareview_screen.c", "code_show", "if (tv_now() != TV_OFF) p.look |= SHAREPANEL_HIDE;", "the code's page is hidden while a TV has the picture"),
     ("src/sharepanel.c", "code_draw", "if (look & SHAREPANEL_HIDE) private_mark();", "in every frame of it, those of a page that closes too"),
     ("src/putdown_home.c", "putdown_home", "in.hold = screenshare_watched() ||", "the home stays lit while somebody watches"),
-    ("src/quick_radio.c", "wifi_used", "if (screenshare_watched()) return CQ_WIFI_OFF_SHARE;", "Quick Settings' Wi-Fi off asks while somebody watches"),
+    ("src/quick_radio.c", "wifi_used", "if (screenshare_wifi_watched()) return CQ_WIFI_OFF_SHARE;", "Quick Settings' Wi-Fi off asks while somebody watches over Wi-Fi"),
     ("src/main.c", "port_menu_main", "\n\tscreenshare_beside();", "the menu over a port ends no share that portkeys holds"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "if (screenshare_hand()) left_keep(\"into\");", "a share goes into a port only in portkeys's hands"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "else screenshare_stop_now();", "or ends"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "sharefront_end();", "its name and its door on port 80 go as the launcher leaves"),
     ("src/shareview_screen.c", "screenshare_setup", "hare_before_start(sharefront_let_go);", "port 80 is File Transfer's as soon as it asks for it"),
     ("src/player2_screen.c", "p2op_spawn", "sharefront_let_go();", "and Player 2's"),
+    ("src/ownnet.c", "scan_begin", "if (hotspot_in_use()) return false;", "a scan for a game cannot take over a browser hotspot"),
+    ("src/share_screen.c", "share_private_network", "return G.hot || G.joined;", "a Share Games scan leaves the joined network available"),
+    ("src/shareview_screen.c", "op_net_addr", "if (link_private_network() || share_private_network()) return false;", "private game networks cannot serve a Wi-Fi share"),
+    ("src/hotspot.c", "ap_begin", "if (!write_file(UDHCPD_CONF,", "a missing DHCP configuration stops startup"),
+    ("src/menu_runner.c", "wifi_key", "if (hotspot_in_use()) return MENU_DONE;", "a Wi-Fi page left under Quick Settings closes before changing the hotspot"),
+    ("src/hotspot.c", "hotspot_poll", 'if (!alive(g_udhcpd)) { g_udhcpd = 0; fail("udhcpd stopped"); break; }', "a failed DHCP child ends the hotspot"),
+    ("src/menu_runner.c", "wifi_screen", "if (hotspot_in_use())", "MENU and Wi-Fi Details leave the hotspot alone"),
+    ("src/menu_runner.c", "wifi_join_saved", "if (hotspot_in_use()) return false;", "a saved connection cannot take over the hotspot"),
+    ("src/player2_screen.c", "p2_look", "hotspot_available() && !screenshare_uses_network()", "Player 2 cannot offer to replace a Wi-Fi share"),
+    ("src/player2_screen.c", "p2op_hotspot_start", "!screenshare_uses_network() && hotspot_acquire(HOT_PLAYER)", "Player 2 checks again at startup"),
+    ("src/shareview_screen.c", "where_page", "if (reopened && !screenshare_on()) break;", "an ended share cannot start again from the TV list"),
     ("src/shareview_screen.c", "poll_at", "address_look(now);", "and the address follows at every look"),
     ("tools/portkeys.c", "pill_touch", "recplane_mark_put(P.map, P.size, n * 4, P.share != 0, P.at.bw, P.at.bh);", "the pill over a port says that it is a share's"),
     ("tools/portkeys.c", "end_port", "\n\tsharesign_stop();", "a port that ends for good takes the share with it"),
@@ -444,7 +455,7 @@ check(starts == [("shareview_screen.c", "browsers_start"), ("shareview_screen.c"
 where = body("shareview_screen.c", "where_page")
 check(-1 < at(where, "recording_first()") < at(where, "tv_start(a,"), "a place in the list asks after a recording before it starts a share")
 row = body("shareview_screen.c", "row_open")
-check(-1 < at(row, "recording_first()") < at(row, "return screenshare_screen(a"), "and so does the row")
+check(-1 < at(row, "recording_first()") < at(row, "return screenshare_screen(a, &o, way)"), "and so does the row")
 for fn in ("screenshare_row_open_over", "screenshare_open_sheet"):
     check(at(body("shareview_screen.c", fn), "return row_open(a, ") > -1, "which %s opens by the same way" % fn)
 page = body("shareview_screen.c", "screenshare_screen")

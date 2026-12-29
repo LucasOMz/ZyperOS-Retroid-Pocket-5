@@ -20,6 +20,7 @@ static int      g_peer = -2;       /* what the port had at the last look */
 static bool     g_said;           /* this plug's computer was told of, or needs no word */
 static bool     g_want;            /* the last look: a computer on the cable, not told of yet */
 static bool     g_held;            /* the link is on for this plug */
+static unsigned g_users;           /* open cable services, sharing one port hold */
 static bool     g_dev_answer;      /* ... because of Developer (SSH) */
 static bool     g_fed_said;        /* this plug's wait for its configuration said in the log */
 static unsigned g_at;
@@ -105,7 +106,7 @@ void usblink_set_developer(db *dev, const char *userdata, bool on)
 		plat_usb_link(1);
 		g_said = true;                   /* nothing left to say of this plug */
 		g_want = false;
-	} else if (!g_held) {
+	} else if (!g_held && !g_users) {
 		plat_usb_link(0);
 	}
 	fprintf(stderr, "usb: Developer Mode %s\n", on ? "on" : "off");
@@ -121,7 +122,7 @@ void usblink_release_dev(bool on)
 		plat_usb_link(1);
 		g_said = true;                   /* nothing left to say of this plug */
 		g_want = false;
-	} else if (!g_held && !g_xw_on) {         /* File Transfer's while it runs, let go after it */
+	} else if (!g_held && !g_users && !g_xw_on) { /* an open cable service still needs it */
 		plat_usb_link(0);
 	}
 }
@@ -303,7 +304,7 @@ bool usblink_charge(db *dev, unsigned now_ms)
 	 * link is its own, and no plug that comes meanwhile may let it go. Its
 	 * watch follows the cable (usblink_transfer_watch). Developer Mode's
 	 * look knows of it, and says nothing either */
-	if (g_xw_on && !usblink_developer(dev)) return false;
+	if ((g_users || g_xw_on) && !usblink_developer(dev)) return false;
 	if (!look(dev, now_ms, true)) return false;
 	usblink_hold(false);
 	return true;
@@ -322,7 +323,7 @@ void usblink_hold(bool on)
 	g_dev_answer = on;
 	/* Charge Only with Developer Mode on a release image: its link (and the
 	 * SSH on it) stays */
-	if (!on && g_release_dev && !usblink_dev_image()) return;
+	if (!on && (g_users || (g_release_dev && !usblink_dev_image()))) return;
 	/* A port that rests as a host has none to bind or let go */
 	if (usbport_rests()) return;
 	plat_usb_link(on ? 1 : 0);
@@ -333,8 +334,9 @@ bool usblink_dev_answer(void)
 	return g_dev_answer;
 }
 
-void usblink_for_transfer(void)
+bool usblink_for_transfer(void)
 {
+	if (g_users++) return false;
 	g_said = true;
 	g_want = false;
 	usbport_tell();
@@ -342,8 +344,8 @@ void usblink_for_transfer(void)
 	 * makes it a device, its 5 V off first, and the link is asked for once
 	 * the role says so (usbport.h); nothing on any other port */
 	usbport_hold(true);
-	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
-	plat_usb_link(1);
+	if (plat_usb_peer() != USB_PEER_UNKNOWN) plat_usb_link(1);
+	return true;
 }
 
 /* The open's own fresh link (plat_cable_reconnect) is for the cable as the
@@ -404,6 +406,7 @@ void usblink_transfer_watch(unsigned now_ms)
 
 void usblink_after_transfer(db *dev)
 {
+	if (!g_users || --g_users) return;
 	/* The watch ends with the screen, and its plug's look with it */
 	if (g_xw_on) {
 		g_xw_on = false;

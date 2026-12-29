@@ -3,7 +3,7 @@
 #define ZYPEROS_USBCABLE_H
 
 /* What the USB cable does with a computer on it (DESIGN.md 11.99): the rules
- * alone, for tools/usbcable-check.c. One thing at a time: it only charges,
+ * alone, for tools/usbcable-check.c. A USB share can run beside Web Portal. Otherwise the cable only charges,
  * the File Transfer page is in the computer's browser (Web Portal), the card
  * is the computer's drive (Flash Drive), or a developer's SSH has it. The
  * list that asks and the tile that says it are src/usbcable_screen.c and
@@ -13,7 +13,7 @@
 
 /* The list's order */
 typedef enum {
-	USBCABLE_CHARGE, USBCABLE_PORTAL, USBCABLE_DRIVE, USBCABLE_DEV,
+	USBCABLE_CHARGE, USBCABLE_SHARE, USBCABLE_PORTAL, USBCABLE_DRIVE, USBCABLE_DEV,
 	USBCABLE_CHOICES
 } usbcable_choice;
 
@@ -26,6 +26,7 @@ typedef struct {
 	bool dev_image;      /* a development image */
 	bool dev_mode;       /* ...with its Developer Mode on, which keeps the link whatever is chosen */
 	bool dev_answer;     /* Developer (SSH) was chosen for this plug */
+	bool sharing;        /* a browser share still needs the cable */
 } usbcable_facts;
 
 /* Whether the cable is there to choose about. Not while File Transfer runs
@@ -35,7 +36,7 @@ bool usbcable_here(const usbcable_facts *f);
 usbcable_choice usbcable_now(const usbcable_facts *f);
 /* The list, as many as it returns: no Flash Drive on an image without it,
  * Developer (SSH) on a development image alone, and there no Charge Only
- * while Developer Mode is on, as the link would come back at once. */
+ * while Developer Mode or Share Screen holds the link. */
 int usbcable_list(const usbcable_facts *f, usbcable_choice out[USBCABLE_CHOICES]);
 /* The row that row `c` looks like: itself, but for the first one on a port
  * that does not charge (`charges` false) while SSH runs on the cable (`ssh`)

@@ -9,6 +9,7 @@
 #include "../src/latework.h"
 #include "../src/screenshare.h"
 #include "../src/sharetie.h"
+#include "../src/shareusb.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -16,6 +17,8 @@ static int fails;
 /* ---- the pretend handheld ------------------------------------------------- */
 static struct { char path[64], text[256]; bool there; } F[4];
 static char g_log[2048], g_argv[1024], g_net[48];
+static bool computer, cable;
+static char usb_addr[48];
 static long g_child, g_next_pid = 100;   /* never 1: that is init, and no zystream */
 static bool g_child_alive, g_stubborn, g_no_random;
 static int g_busy_ports;            /* this many ports are taken: zystream ends at once on them */
@@ -100,7 +103,26 @@ static void f_signal(long pid, int sig)
 }
 static bool f_alive(long pid) { return pid == g_child && g_child_alive; }
 static void f_sleep(unsigned ms) { (void)ms; }
-static bool f_net(char *addr, unsigned n) { if (!g_net[0]) return false; snprintf(addr, n, "%s", g_net); return true; }
+static usb_port policy;
+static bool occupied, handheld, charger;
+const usb_port *plat_usb_port(void) { return &policy; }
+usb_peer plat_usb_peer(void) { return charger ? USB_PEER_CHARGER : computer ? USB_PEER_COMPUTER : USB_PEER_NONE; }
+bool plat_usb_power(usb_power *p) { p->known = true; p->fed = handheld ? USBPOWER_FED_HANDHELD : USBPOWER_FED_COMPUTER; return true; }
+bool usbport_held(void) { return false; }
+bool usbport_free(void) { return !occupied; }
+bool sshlink_if_addr(const char *ifname, char *addr, size_t n)
+{
+	CHECK(!strcmp(ifname, "usb0"));
+	snprintf(addr, n, "%s", usb_addr);
+	return usb_addr[0] != 0;
+}
+static bool f_net(char *addr, unsigned n)
+{
+	if (cable) return shareusb_address("10.42.190.213", addr, n);
+	if (!g_net[0]) return false;
+	snprintf(addr, n, "%s", g_net);
+	return true;
+}
 static bool f_random(unsigned char *out, unsigned n)
 {
 	if (g_no_random) return false;
@@ -257,6 +279,42 @@ int main(void)
 	/* Never set up: a stop has nothing to go by, and touches nothing (screenshare_leave ends what is there); nor has a look */
 	screenshare_stop_now(); screenshare_stop(); screenshare_settle(); tick_at(1); tick_at(5000);
 	CHECK(!screenshare_on() && !g_log[0]);
+
+	/* A cable alone, with port 80 held by Player 2 and 81 already taken.
+	 * The gadget has to finish its bind before the address can be used. */
+	fresh(); g_net[0] = 0;
+	CHECK(!shareusb_available());
+	policy.host_default = true;
+	CHECK(shareusb_available());  /* the player can select USB even with Wi-Fi */
+	computer = handheld = true; CHECK(!shareusb_available()); computer = handheld = false;
+	occupied = true; CHECK(!shareusb_available()); occupied = false;
+	charger = true; CHECK(!shareusb_available()); charger = false;
+	policy.host_default = false;
+	computer = handheld = true; CHECK(!shareusb_available());
+	handheld = false; CHECK(shareusb_available());
+	cable = shareusb_available();
+	CHECK(screenshare_start(false) == SCREENSHARE_NO_NET && !g_captured);
+	strcpy(usb_addr, "10.42.190.214"); /* the computer's, not the handheld's */
+	CHECK(screenshare_start(false) == SCREENSHARE_NO_NET && !g_captured);
+	strcpy(usb_addr, "10.42.190.213"); g_busy_ports = 1;
+	CHECK(screenshare_start(false) == SCREENSHARE_OK);
+	CHECK(strstr(g_argv, "--addr 10.42.190.213 --port 82 "));
+	CHECK(!strcmp(screenshare_address(), "10.42.190.213:82"));
+	CHECK(!strncmp(screenshare_code(), "http://10.42.190.213:82/#", strlen("http://10.42.190.213:82/#")));
+	CHECK(strlen(screenshare_pin()) == 4);
+	strcpy(g_net, "192.168.1.45"); tick_at(2000);
+	CHECK(screenshare_on() && !strcmp(screenshare_host(), usb_addr));
+	computer = false; tick_at(3100);
+	CHECK(!screenshare_on() && !g_child_alive && !screenshare_code()[0]);
+	cable = false;
+
+	/* Plugging in a computer never moves an existing Wi-Fi share. */
+	fresh(); cable = shareusb_available(); CHECK(screenshare_start(false) == SCREENSHARE_OK);
+	computer = true; tick_at(2000);
+	CHECK(screenshare_on() && !strcmp(screenshare_host(), g_net));
+	g_net[0] = 0; tick_at(3100);
+	CHECK(!screenshare_on() && !g_child_alive);
+	computer = false;
 
 	/* No address: no start, nothing written or started */
 	fresh(); g_net[0] = 0;

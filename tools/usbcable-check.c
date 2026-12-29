@@ -21,7 +21,7 @@ static void ck(bool ok, const char *what, unsigned bits)
 
 static usbcable_facts of(unsigned b)
 {
-	return (usbcable_facts){ b & 1, b & 2, b & 4, b & 8, b & 16, b & 32, b & 64, b & 128 };
+	return (usbcable_facts){ b & 1, b & 2, b & 4, b & 8, b & 16, b & 32, b & 64, b & 128, b & 256 };
 }
 
 static int row(const usbcable_choice *l, int n, usbcable_choice c)
@@ -37,7 +37,7 @@ int main(void)
 {
 	unsigned b;
 
-	for (b = 0; b < 256; b++) {
+	for (b = 0; b < 512; b++) {
 		const usbcable_facts f = of(b);
 		usbcable_choice l[USBCABLE_CHOICES];
 		const int n = usbcable_list(&f, l);
@@ -56,6 +56,11 @@ int main(void)
 		ck((row(l, n, USBCABLE_DRIVE) >= 0) == f.drive, "Flash Drive where the image has it, and only there", b);
 		ck((row(l, n, USBCABLE_DEV) >= 0) == f.dev_image, "Developer on a development image, and only there", b);
 		ck(now != USBCABLE_DRIVE, "Flash Drive said while the launcher runs", b);
+		ck((row(l, n, USBCABLE_SHARE) >= 0) == f.sharing, "Share Screen row must match the active cable share", b);
+		if (f.sharing) {
+			ck(row(l, n, USBCABLE_CHARGE) == -1, "Charge Only offered during a USB share", b);
+			ck(now == (f.xfer_on && f.xfer_cable ? USBCABLE_PORTAL : USBCABLE_SHARE), "wrong active USB service", b);
+		}
 		/* A shipped image never says Developer, and Developer Mode of a
 		 * development image that is off says nothing by itself */
 		ck(now != USBCABLE_DEV || f.dev_image, "Developer said on a release image", b);

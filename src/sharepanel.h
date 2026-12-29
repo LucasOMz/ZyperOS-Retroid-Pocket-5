@@ -44,7 +44,7 @@ typedef struct {
 	 * address, and the PIN's word (or why there is none) and the PIN */
 	menu_row rows[SHAREPANEL_ROWS];
 	int n, sel;
-	key_hint keys[2];
+	key_hint keys[3];
 	int nkeys;
 	unsigned every;              /* the held repeat the cursor moves on (in_held_every) */
 } sharepanel;
