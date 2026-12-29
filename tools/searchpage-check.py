@@ -161,6 +161,13 @@ def details(w, base, ck):
     ck(w.to('down', 'Zebra Racer', 'search'), 'Down to Zebra Racer')
     ck(w.step('x', 'Zebra Racer'), f'X opens its details ({brief(w)})')
     ck(given(base) is None, 'and starts nothing')
+
+    def marked():
+        with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as db:
+            return db.execute("SELECT count(*) FROM settings WHERE key LIKE 'fav.%Zebra Racer.sfc'").fetchone()[0]
+    ck(w.step('y', 'Zebra Racer', 'Favorite') and marked() == 1, f'Y there marks it a favorite ({brief(w)})')
+    w.press('y')
+    ck(dw.until(lambda: marked() == 0) and w.at('Zebra Racer', 'Favorite'), 'and Y again takes the mark off')
     ck(w.step('b', 'search', 'Zebra Racer'), 'B comes back to the same game')
     # Rename: a q at the name's end
     w.step('x', 'Zebra Racer')
@@ -224,7 +231,7 @@ def mp4_closes(w, base, ck):
     """MP4's Search, a row of its Library: what it finds, and B with nothing
     left to delete back on the Library, the words not in it the next time"""
     ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 on its Library ({brief(w)})")
-    ck(w.to('down', 'Search', 'MP4 / Library'), f'Down to Search ({brief(w)})')
+    ck(w.step('down', 'MP4 / Library') and w.to('right', 'Search', 'MP4 / Library'), f'Down, then Right to Search ({brief(w)})')
     was = foot(w, base)
 
     def gone():

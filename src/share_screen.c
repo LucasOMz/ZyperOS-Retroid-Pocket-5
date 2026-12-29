@@ -656,9 +656,14 @@ bool share_busy(void)
  * is four digits, which keeps a stranger's games out only as far as the yes
  * on the offer does - a transfer still needs Take Them, and the server
  * takes only what was taken - so nothing else of the handheld is on it. */
+bool share_private_network(void)
+{
+	return G.hot || G.joined;
+}
+
 bool share_holds_radio(void)
 {
-	return G.hot || G.joined || G.looked;
+	return share_private_network() || G.looked;
 }
 
 bool share_polls(void)
@@ -943,7 +948,7 @@ const char *share_row_value(void)
 		const char *k = G.shot + 6;
 
 		if (!strcmp(k, "waiting")) return T(S_SHARE_VALUE_WAITING);
-		if (!strcmp(k, "needs-wifi")) return NULL;
+		if (!strcmp(k, "needs-wifi") || !strcmp(k, "none")) return NULL;
 		snprintf(g_value, sizeof g_value, T(!strcmp(k, "sending") ? S_SHARE_VALUE_SENDING : S_SHARE_VALUE_RECEIVING), 41);
 		return g_value;
 	}
@@ -952,6 +957,17 @@ const char *share_row_value(void)
 	if (held) return T(S_SHARE_VALUE_WAITING);
 	snprintf(g_value, sizeof g_value, T(sender ? S_SHARE_VALUE_SENDING : S_SHARE_VALUE_RECEIVING), pct);
 	return g_value;
+}
+
+const char *share_tile_value(void)
+{
+	bool sender = false, held = false;
+
+	if (G.shot && !strcmp(G.shot, "value-sending")) return T(S_XFER_ROW_SENDING);
+	if (G.shot && !strcmp(G.shot, "value-receiving")) return T(S_XFER_ROW_RECEIVING);
+	if (G.shot) return share_row_value();
+	if (moving_pct(&sender, &held) < 0) return NULL;
+	return T(held ? S_SHARE_VALUE_WAITING : sender ? S_XFER_ROW_SENDING : S_XFER_ROW_RECEIVING);
 }
 
 void share_mark(status_marks *m)

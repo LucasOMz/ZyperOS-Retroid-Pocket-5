@@ -27,6 +27,7 @@
 typedef struct { const char *key, *value; } kept_row;
 struct db {
 	sqlite3 *h;
+	bool immutable;               /* WAY_READ cannot see changes in the WAL */
 	sqlite3_stmt *get, *has;
 	kept_row *kept;
 	size_t kept_n, kept_bytes;
@@ -42,6 +43,7 @@ static int g_first_lacks;
 
 static bool kept_is(const db *d) { return d && __atomic_load_n(&d->kept_on, __ATOMIC_ACQUIRE); }
 static void kept_end(db *d) { if (d) __atomic_store_n(&d->kept_on, 0, __ATOMIC_RELEASE); }
+bool db_sees_wal(const db *d) { return d && d->h && !d->immutable; }
 bool db_in_memory(const db *d) { return kept_is(d); }
 
 /* The first row whose key is not before `key` */
@@ -551,6 +553,7 @@ static db *open_once(const char *path, db_scope scope, open_way way, int *code)
 		free(d);
 		return NULL;
 	}
+	d->immutable = way == WAY_READ;
 	if (way != WAY_SHARED) {
 		/* Before the first read, which is what opens the index */
 		if ((way == WAY_ALONE && !run(d, "PRAGMA locking_mode=EXCLUSIVE;")) || !has_settings(d)) {
@@ -1250,6 +1253,13 @@ bool db_commit(db *d)
 	return rc == SQLITE_OK;
 }
 
+bool db_rollback(db *d)
+{
+	if (!d || (!sqlite3_get_autocommit(d->h) && !run(d, "ROLLBACK;"))) return false;
+	__atomic_store_n(&d->open_set, 0, __ATOMIC_RELEASE);
+	return true;
+}
+
 bool db_begin_kept(db *d)
 {
 	/* Not to be changed within a transaction: with one of another thread's
@@ -1463,42 +1473,50 @@ bool db_aside_back(db *d, const char *why, const char *key, const char *to)
 	return moved;
 }
 
-void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx)
+static bool read_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx, bool live)
 {
 	sqlite3_stmt *st = NULL;
 	const unsigned char *k, *v;
 	char hi[256];
 	size_t n;
+	int rc;
 
-	if (!d || !prefix || !fn) return;
+	if (!d || !prefix || !fn) return false;
 	/* A range rather than LIKE: no escaping question for keys that contain
 	 * the wildcards, and it uses the primary key index. The upper bound is
 	 * the prefix with its last byte incremented, which is the next key that
 	 * cannot share it. */
 	n = strlen(prefix);
-	if (!n || n + 1 >= sizeof hi) return;
+	if (!n || n + 1 >= sizeof hi) return false;
 	memcpy(hi, prefix, n + 1);
 	hi[n - 1]++;
 
-	if (kept_is(d)) {
+	if (!live && kept_is(d)) {
 		size_t i;
 
 		for (i = kept_from(d, prefix); i < d->kept_n && strcmp(d->kept[i].key, hi) < 0; i++)
-			if (!fn(d->kept[i].key, d->kept[i].value, ctx)) break;
-		return;
+			if (!fn(d->kept[i].key, d->kept[i].value, ctx)) return false;
+		return true;
 	}
-	if (sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings "
+	if (!d->h || sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings "
 	                     "WHERE key >= ? AND key < ? ORDER BY key;",
 	               -1, &st, NULL) != SQLITE_OK)
-		return;
-	sqlite3_bind_text(st, 1, prefix, -1, SQLITE_TRANSIENT);
-	sqlite3_bind_text(st, 2, hi, -1, SQLITE_TRANSIENT);
-	while (sqlite3_step(st) == SQLITE_ROW) {
-		k = sqlite3_column_text(st, 0);
-		v = sqlite3_column_text(st, 1);
-		if (!fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx)) break;
+		return false;
+	rc = sqlite3_bind_text(st, 1, prefix, -1, SQLITE_TRANSIENT);
+	if (rc == SQLITE_OK) rc = sqlite3_bind_text(st, 2, hi, -1, SQLITE_TRANSIENT);
+	if (rc == SQLITE_OK) {
+		while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+			k = sqlite3_column_text(st, 0);
+			v = sqlite3_column_text(st, 1);
+			if (!k || !v || !fn((const char *)k, (const char *)v, ctx)) break;
+		}
 	}
-	sqlite3_finalize(st);
+	return sqlite3_finalize(st) == SQLITE_OK && rc == SQLITE_DONE;
+}
+
+void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx)
+{
+	read_prefix(d, prefix, fn, ctx, false);
 }
 
 void db_each_key_down(db *d, const char *prefix, bool (*fn)(const char *key, void *ctx), void *ctx)
@@ -1695,6 +1713,33 @@ void db_dump(db *d, FILE *out)
 /* --- the two open handles ------------------------------------------------ */
 static db *g_dev, *g_lib;
 static char g_boot_env[1024];
+static char g_library_path[1024];
+
+/* A folder change in the port menu can live only in the WAL. Never
+ * infer "no overrides" from an immutable snapshot, a failed open or a
+ * partial query. A fresh reader must not create a missing database. */
+bool db_library_prefix_current(const char *prefix, db_each_fn fn, void *ctx)
+{
+	db reader = { 0 };
+	bool ok;
+
+	if (g_lib && !g_lib->immutable) return read_prefix(g_lib, prefix, fn, ctx, true);
+	if (!g_library_path[0]) return false;
+	/* WAL mode may need to create its shared-memory index after the
+	 * previous connection closed. Omit CREATE for the database itself. */
+	ok = sqlite3_open_v2(g_library_path, &reader.h, SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, NULL) == SQLITE_OK
+	     && read_prefix(&reader, prefix, fn, ctx, true);
+	if (!ok && reader.h && sqlite3_errcode(reader.h) != SQLITE_OK)
+		fprintf(stderr, "settings: current library query failed (%d): %s\n",
+		        sqlite3_extended_errcode(reader.h), sqlite3_errmsg(reader.h));
+	if (reader.h) sqlite3_close(reader.h);
+	return ok;
+}
+
+static void remember_library(const char *path)
+{
+	if (path && strlen(path) < sizeof g_library_path) strcpy(g_library_path, path);
+}
 
 struct lib_open { const char *path; };
 static int lib_open_run(void *u)
@@ -1710,6 +1755,7 @@ bool db_init_beside(const char *device_path, const char *library_path, const cha
 	void *t;
 
 	db_shutdown();
+	remember_library(library_path);
 	g_keep = true;
 	t = begin(lib_open_run, &lib);
 	g_dev = db_open(device_path, DB_DEVICE);
@@ -1778,10 +1824,22 @@ void db_kept_end(void)
 	kept_end(g_lib);
 }
 
+/* The port menu owns the library. Holding its handle here can prevent
+ * menu writes, or keep pointing at an old file after a card change.
+ * Open it only for a complete read of the current folder rules. */
+bool db_init_follower(const char *device_path, const char *library_path)
+{
+	db_shutdown();
+	remember_library(library_path);
+	g_dev = db_open(device_path, DB_DEVICE);
+	return g_dev != NULL;
+}
+
 bool db_init(const char *device_path, const char *library_path,
              const char *boot_env_path)
 {
 	db_shutdown();
+	remember_library(library_path);
 	g_dev = db_open(device_path, DB_DEVICE);
 	g_lib = db_open(library_path, DB_LIBRARY);
 	snprintf(g_boot_env, sizeof g_boot_env, "%s", boot_env_path ? boot_env_path : "");
@@ -1792,6 +1850,7 @@ void db_shutdown(void)
 {
 	db_close(g_dev); g_dev = NULL;
 	db_close(g_lib); g_lib = NULL;
+	g_library_path[0] = '\0';
 	g_boot_env[0] = '\0';
 }
 

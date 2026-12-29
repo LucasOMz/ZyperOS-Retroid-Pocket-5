@@ -585,7 +585,7 @@ EXTRA = {
     # ...and Get Lyrics under it (opened, it asks LRCLIB)
     "mp4-menu-lyrics": ("media", "MP4", ["--screen", "games", "--menu", "Get Lyrics"]),
     "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--np-look", "cover", "--locked"]),
-    # ...with music playing: how to turn off, POWER held, under how to unlock
+    # Music and video: only a POWER press reveals the shutdown instruction.
     "mp4-locked-music": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-music"]),
     # MENU+L2's lock on any screen (src/menukeys_screen.h), its unlock held
     # half way (the pill over it); as a press shows it, no hold; and MENU+L1's
@@ -593,6 +593,8 @@ EXTRA = {
     "menu-locked": ("demo", "PS1", ["--menu-lock", ".5"]),
     "menu-locked-press": ("demo", "PS1", ["--menu-lock", "0"]),
     "menu-shot-notice": ("demo", "PS1", ["--screen", "games", "--menu-shot-notice"]),
+    "mp4-locked-power": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-power"]),
+    "mp4-locked-video-power": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden", "--locked-power"]),
     "mp4-locked-video": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden", "--locked"]),
     "tour-lang": ("demo", "PS1", ["--tour", "lang", "3500"]),
     "tour-lang-ja": ("demo", "PS1", ["--tour", "lang", "3000", "--tour-pick", "6"]),
@@ -918,6 +920,58 @@ for _v in ("on", "off"):
     EXTRA.setdefault("quick-turning-" + _v, ("demo", "PS1", [
         "--quick", "0", "turning=" + _v, "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 EXTRA.setdefault("quick-page-2", ("demo", "PS1", ["--quick", "1"]))
+# Every page of it with Wi-Fi and with none, Share Games' tile there in both
+# (the desktop has no radio of its own to say so), and that tile's three words
+for _k in range(3):
+    EXTRA.setdefault("quick-wifi-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "net=Home", "--share", "value-none", "--screen-share", "where",
+        "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    EXTRA.setdefault("quick-no-wifi-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "no-wifi", "--share", "value-none", "--screen-share", "where",
+        "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# and the tile's words with SSH over USB in a Wi-Fi adapter's way, as MENU's row
+EXTRA.setdefault("quick-wifi-ssh-usb", ("demo", "PS1", [
+    "--quick", "0", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# A computer on the cable: what the port does with it, and SSH over USB on
+EXTRA.setdefault("quick-cable", ("demo", "PS1", [
+    "--quick", "0", "cable", "on=cable", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+EXTRA.setdefault("quick-cable-ssh", ("demo", "PS1", [
+    "--quick", "0", "cable", "on=cable", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# The same with Private Network signed in and a recording that can be made; over
+# a paused Super Nintendo game, whose menu has Player 2; and while one runs
+for _k in range(4):
+    EXTRA.setdefault("quick-more-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "net=Home", "--share", "value-none", "--screen-share", "where", "--recording", "off",
+        "--mesh", "ts-value-on", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    if _k < 3:   # no handheld has four pages over a game
+        EXTRA.setdefault("quick-over-game-%d" % (_k + 1), ("demo", "SFC", [
+            "--quick", str(_k), "game", "--screen-share", "where", "--recording", "off",
+            "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    EXTRA.setdefault("quick-recording-%d" % (_k + 1), ("demo", "PS1", [
+        "--quick", str(_k), "net=Home", "--share", "value-none", "--screen-share", "where", "--recording", "83000",
+        "--mesh", "ts-value-on", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+for _v in ("off", "needs-wifi", "clash", "battery", "hot", "connecting", "again", "failed"):
+    for _k in range(2):
+        EXTRA.setdefault("quick-mesh-%s-%d" % (_v, _k + 1), ("demo", "PS1", [
+            "--quick", str(_k), "--recording", "3723000", "--mesh", "value-" + _v]))
+for _v in ("connected", "cable", "same", "usb"):
+    for _k in range(3):
+        EXTRA.setdefault("quick-player2-%s-%d" % (_v, _k + 1), ("demo", "NES", [
+            "--quick", str(_k), "game", "--player2", _v]))
+# A line too long for its tile: a network's name at rest and on its way, and cut
+# with the cursor elsewhere; and Player 2's, the cursor on its tile
+for _v, _on, _ms in (("rest", "wifi", "0"), ("moved", "wifi", "2600"), ("cut", "night", "2600")):
+    EXTRA.setdefault("quick-slide-" + _v, ("demo", "PS1", [
+        "--quick", "0", "net=Grandma's House 5 GHz Extender", "on=" + _on, "--phase", _ms,
+        "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+for _v, _ms in (("rest", "0"), ("moved", "2100")):
+    EXTRA.setdefault("quick-slide-player2-" + _v, ("demo", "SFC", [
+        "--quick", "0", "game", "on=player-2", "--player2", "connected", "--phase", _ms,
+        "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+for _v in ("sending", "receiving", "waiting"):
+    for _k in range(2):
+        EXTRA.setdefault("quick-games-%s-%d" % (_v, _k + 1), ("demo", "PS1", [
+            "--quick", str(_k), "--share", "value-" + _v]))
 # A picture's own states (src/quick.h's quick_made): the radios on as the top
 # bar's marks say, with a made-up name each; a song on the first tile, playing
 # and held; and the sheet over a paused game
@@ -935,6 +989,15 @@ EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplayi
 EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "--screen-share", "watching"]))
 EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "--screen-share", "tv"]))
 EXTRA.setdefault("quick-game", ("demo", "PS1", ["--quick", "0", "game"]))
+# A song over a game: Volume's row in two halves, Game Volume at Off, in the
+# middle and at the top, the cursor on each half; Volume at its boost in the
+# half
+for _v, _words in (("off", ["split=0"]), ("off-on", ["split=0", "on=game-volume"]),
+                   ("some", ["split=7", "on=volume"]), ("some-on", ["split=7", "on=game-volume"]),
+                   ("top", ["split=20", "on=game-volume"]),
+                   ("boost", ["split=10", "level=volume:3", "on=game-volume"]),
+                   ("boost-on", ["split=10", "level=volume:3"])):
+    EXTRA.setdefault("quick-split-" + _v, ("demo", "SFC", ["--quick", "0", "game", *_words, "--nowplaying", "0", "0", "83"]))
 # The save slots: the slot in view saved in each other month (August is the
 # slots shot's), in 12 hours in January (AM) and February (PM); an empty
 # slot; and the strip as Save asks where to
@@ -958,7 +1021,7 @@ for _move in ("idle", "in", "out", "both", "closing", "finish", "gone", "paused"
 for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "noanswer", "nodriver", "address",
                                "noaddress", "browser", "nobrowser", "waits", "replug", "pin")),
                       ("wifi", ("nonetwork", "browser", "nobrowser", "pin")),
-                      ("phone", ("browser", "pin"))):
+                      ("phone", ("unplugged", "browser", "pin"))):
     for _state in _states:
         EXTRA.setdefault("steps-%s-%s" % (_way, _state), ("demo", "PS1", ["--hare-steps", _way, _state]))
     # and the browser's hint with no name on the network (mDNS did not start)
@@ -1020,7 +1083,7 @@ for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to
 for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
-           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+           "old-port", "bad-library", "bad-runtime", "program", "crash", "error"):
     EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Install App with its rows at their most, which stand in a window (DESIGN.md
 # 11.105): as it opens, the cursor on Cancel and the right answer reading
@@ -1240,13 +1303,15 @@ _WORDS = ("Music/Demo Library/First Light/01 First Light.lrc",
           "[00:08.00]Kettle on, the street is still\n[01:20.00]Blue behind the window sill\n"
           "[01:26.00]Nobody up but the birds and me\n[01:32.00]First light over the factory\n")
 for _name, _args, _files in (
+        ("music-records", ["--music", "browse", "0", "1"], None),
+        ("music-performers", ["--music", "browse", "1"], None),
         ("music-library", ["--music", "library", "0", "0"], None),
         ("music-library-now", ["--music", "library", "0", "0"] + _NOW, None),
         ("music-library-artists", ["--music", "library", "0", "1"], None),
         ("music-library-albums", ["--music", "library", "0", "2"], None),
         ("music-library-songs", ["--music", "library", "0", "3"], None),
-        ("music-library-search", ["--music", "library", "0", "6"], None),
-        ("music-library-shuffle", ["--music", "library", "0", "7"], None),
+        ("music-library-search", ["--music", "library", "0", "4"], None),
+        ("music-library-shuffle", ["--music", "library", "0", "5"], None),
         ("music-artists", ["--music", "artists"], None),
         ("music-artist", ["--music", "artist", "0", "0"], None),
         ("music-album", ["--music", "album", "0", "0"], None),
@@ -1316,6 +1381,21 @@ _ALL = _ALL + [_video_index(_ALL)]
 _ALL = _ALL + [f.rsplit(".", 1)[0] + "." + x + ".srt" for f in _NIGHT for x in ("en", "pt-BR")]
 _SUBBED = dict(_SEEN, videosubs="jpn/", videosound="jpn/")
 for _name, _args, _files, _set in (
+        ("mp4-home", ["--music", "home"], _ALL, _SEEN),
+        ("mp4-home-new", ["--music", "home"], _ALL, {}),
+        ("mp4-home-song", ["--music", "home"] + _NOW, _ALL, _SEEN),
+        ("mp4-home-book", ["--music", "home"], _ALL, {"book.Audiobooks/Treasure Island": "105.0\t01 The Old Sea-dog at the Admiral Benbow.mp3"}),
+        ("mp4-home-clips", ["--music", "home"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-shortcuts", ["--music", "video-library", "1"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        # With both shortcuts present the extra Clips tile also narrows the category labels.
+        ("video-with-clips-shows", ["--music", "video-library", "3"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-with-clips-films", ["--music", "video-library", "4"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-with-clips-search", ["--music", "video-library", "7"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-all", ["--music", "browse", "3"], _ALL, _SEEN),
+        ("video-film-detail", ["--music", "film-detail"], _ALL, _SEEN),
+        ("video-clips", ["--music", "video-list", "5"], ["Videos/Music Videos/Dana/01 Sun Road.mp4"], {}),
+        ("video-folders", ["--music", "video-folders"], _ALL, {}),
+        ("video-folder-type", ["--music", "video-folder-type"], _ALL, {}),
         ("video-shelf", ["--screen", "games"], ["Videos/A Night Ferry/" + _f.split("/", 2)[2] for _f in _NIGHT], {}),
         ("video-show", ["--music", "video-show", "0", "2"], _ALL, _SEEN),
         ("video-show-watched", ["--music", "video-show", "0", "1"], _ALL, _SEEN),
@@ -1326,7 +1406,7 @@ for _name, _args, _files, _set in (
         ("video-front", ["--music", "video-library", "0"], _ALL, _SEEN),
         ("video-front-shows", ["--music", "video-library", "1"], _ALL, _SEEN),
         ("video-front-films", ["--music", "video-library", "2"], _ALL, _SEEN),
-        ("video-front-added", ["--music", "video-library", "3"], _ALL, _SEEN),
+        ("video-front-added", ["--music", "video-library", "4"], _ALL, _SEEN),
         ("video-front-none", ["--music", "video-library", "0"], _ALL, {}),
         ("video-continue", ["--music", "video-list", "0", "0"], _ALL, _SEEN),
         ("video-continue-none", ["--music", "video-list", "0", "0"], _ALL, {}),
@@ -1362,7 +1442,7 @@ for _name, _args, _files, _set in (
         ("video-episodes", ["--music", "video-player", "16", "4"], _ALL, _SEEN),
         ("video-fill", ["--music", "video-player", "17", "4"], _ALL, _SUBBED),
         ("video-fill-alone", ["--music", "video-player", "18", "4"], _ALL, _SUBBED),
-        ("video-front-search", ["--music", "video-library", "4"], _ALL, _SEEN),
+        ("video-front-search", ["--music", "video-library", "5"], _ALL, _SEEN),
         ("video-found", ["--music", "video-found", "0", "1"], _ALL, _SEEN),
         ("music-search-both", ["--music", "search", "1"], _ALL, _SEEN),
         ("music-search-videos", ["--music", "search", "2"], _ALL, _SEEN)):
@@ -1478,6 +1558,13 @@ SHOT_SETTINGS["gamemenu-strength-list"] = {"shader.PS1": "crt", "shader_strength
 EXTRA.setdefault("menu-shader-list", ("demo", "PS1", ["--menu", "Shader", "--press", "a"]))
 SHOT_SETTINGS["menu-shader-list"] = {"launcher_shader": "scanlines"}
 SHOT_SETTINGS["system-menu-favfirst"] = {"favfirst.PS1": "on"}
+
+# Game Boy DMG is the last choice on the original Game Boy only.
+EXTRA.setdefault("system-menu-shader-list-dmg", ("demo", "GB", ["--screen", "games", "--menu", "Shader",
+                                                                "--press", "a"]))
+SHOT_SETTINGS["system-menu-shader-list-dmg"] = {"shader.GB": "gb-dmg"}
+EXTRA.setdefault("gamemenu-shader-list-dmg",
+                 ("demo", "GB", ["--gamemenu", "2", "--gm-tab", "1", "--gm-choose", "--pick-at", "7"]))
 
 # LCD No Backlight (src/app.h SHADERS' only), the Game Boy's three's alone:
 # in the in-game menu of a Game Boy Advance game, its row and its list under
@@ -2080,7 +2167,7 @@ for _name, _args in (("info-cover", ["--info-cover"]), ("cover-own", ["--media",
 # backup, and MENU's row; then Album with it: the backup's words and marks on
 # the Library, the third tab, All Photos, an album, with no network, and a
 # photo in the viewer and its menu.
-for _k in ("intro", "need", "looking", "found", "none-here", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
+for _k in ("intro", "need", "looking", "found", "none-here", "none-here-one", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
            "fail-old", "fail-lock", "fail-not-immich", "fail-refused", "settings"):
     EXTRA.setdefault("immich-" + _k, ("demo", "PS1", ["--immich", _k]))
 for _k in ("seen", "unseen", "gone", "one-gone", "one-wifi", "one-away", "away", "one-mesh-away", "mesh-away", "mesh-other", "one-server", "one-battery", "one-not-taken", "busy", "no-wifi", "sign-in", "other-card", "new-card", "not-taken", "no-server", "battery", "screen", "one-screen", "card", "backup-off", "none"):
@@ -2182,7 +2269,7 @@ EXTRA.setdefault("rec-bar-hidden", ("demo", "PS1", ["--recording", "1200", "--po
 # two TVs, the search, none found, and two of one name. A TV's page: asked, on,
 # with its sound on both, too slow, the sound on a headset, none at all, the
 # TV alone where headphones go silent too, and each way it ends
-for _kind in ("code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
+for _kind in ("connections", "connections-off", "connections-wait", "hotspot", "hotspot-address", "code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
               "no-start", "no-picture", "stopped",
               "where", "where-looking", "where-none", "where-twins",
               "tv-asking", "tv", "tv-both", "tv-slow", "tv-headset", "tv-nosound", "tv-all",
@@ -2691,6 +2778,7 @@ EXTRA.setdefault("hotkeys-menu-keys-hold", ("demo", "PS1", ["--hotkeys", "109", 
 # 2x; set, SELECT+Y and Max, both in the accent-ink, in MENU > System's and a
 # game's; and its capture screen
 EXTRA.setdefault("hotkeys-ffwd", ("demo", "PS1", ["--hotkeys", "8"]))
+EXTRA.setdefault("hotkeys-ff-sound", ("demo", "PS1", ["--hotkeys", "121"]))
 EXTRA.setdefault("hotkeys-ff-speed", ("demo", "PS1", ["--hotkeys", "120"]))
 EXTRA.setdefault("hotkeys-ff-set", ("demo", "PS1", ["--hotkeys", "120"]))
 SHOT_LIB["hotkeys-ff-set"] = {"hotkeys": "1;ffwd:y,ffspeed:max"}
@@ -2719,7 +2807,7 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # and an SNES game's row, which has Same Buttons alone
 for _kind in ("hotspot", "connected", "cable", "off", "off-cable", "none", "failed", "starting",
               "closing", "closing-cable", "network", "network-off", "joining", "network-own",
-              "network-long", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
+              "network-long", "network-players4", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
               "off-stops", "nophone", "nophone-same",
               "pick-usb", "usb", "no-usb", "usb-out", "usb-phone", "off-usb"):
     EXTRA.setdefault("player2-" + _kind, ("demo", "NES", ["--screen", "games", "--player2", _kind]))
@@ -3331,13 +3419,20 @@ for _name in ("openbor-menu-display", "openbor-colors-page", "ports-menu-display
 for _name in ("ports-menu-display", "ports-menu-controls"):
     PORT_FOCUS[_name] = "Star Farm.sh"
 
-# A port's details page with its Graphics row (src/portgfx.h): Star Farm as
-# an FNA game (a libFNA3D.so.0 in its libs folder, put on the card below) on
-# a system that has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a folder made for the
-# shot); without that folder no other shot of the card has the row
-EXTRA["info-port-graphics"] = ("portdocs", "PRT", ["--screen", "games", "--info"])
-PORT_FOCUS["info-port-graphics"] = "Star Farm.sh"
-FNA3D_SHOTS = {"info-port-graphics"}
+# A port's Graphics (src/portgfx.h): Star Farm with matching FNA3D
+# libraries, and the same game with no system library and a stale pick.
+# Plain has no renderer choice even where the system has FNA3D.
+for _name, _file in (("info-port-graphics", "Star Farm.sh"), ("info-port-no-library", "Star Farm.sh"),
+                     ("card2-info-port-default", "Plain.sh")):
+    EXTRA[_name] = ("portdocs", "PRT", ["--screen", "games", "--info"])
+    PORT_FOCUS[_name] = _file
+FNA3D_SHOTS = {"info-port-graphics", "card2-info-port-default"}
+SHOT_SETTINGS["info-port-no-library"] = {"graphics.PRT.Star Farm.sh": "vulkan"}
+# With a Card row and no synopsis to open, the cursor starts on Favorite.
+EXTRA["card2-info-port-default"][2].extend(["--card2", "system"])
+SHOT_TEXT["card2-info-port-default"] = {"Roms/Ports/gamelist.xml":
+    "<gameList><game><path>./Plain.sh</path><releasedate>20040101T000000</releasedate>"
+    "<genre>Puzzle</genre></game></gameList>"}
 
 
 def fna3d_elf(names=("FNA3D_CreateDevice", "FNA3D_SwapBuffers")):
@@ -3892,6 +3987,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                         notes.append("%s/%s: cut: %s" % (code, name, text))
                     else:
                         data.setdefault(name, []).append(line[6:])
+                elif line.startswith("i18n: slides under the cursor: "):
+                    # A Quick Settings tile's line that is as long as it is (a
+                    # name, "Phone · Connected"): cut on the page and read whole
+                    # with the cursor on its tile (tools/quick-slide-check.py)
+                    continue
                 elif line.startswith("fit: drawn: "):
                     drawn.add(unescape(line[12:]))
                 elif line.startswith("fit: value: "):

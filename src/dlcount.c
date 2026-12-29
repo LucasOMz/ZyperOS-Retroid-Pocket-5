@@ -13,7 +13,10 @@
 #include "ss.h"
 #include "i18n.h"
 
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/statvfs.h>
 #include <time.h>
@@ -24,7 +27,7 @@
 
 static dl_counts g_lib, g_one, g_work, g_scope;
 static const dl_counts *g_fx;
-static bool g_lib_ok, g_one_ok, g_working, g_stale;
+static bool g_lib_ok, g_one_ok, g_working, g_stale, g_no_memory;
 static int g_next;
 static unsigned g_gen;
 static long long g_now;
@@ -36,10 +39,79 @@ static unsigned g_t0;
  * be given them */
 static dl_card2 g_c2;
 
+/* One directory read at a time. A read can itself take longer than a
+ * frame. Give it copies of the paths and configuration, never a shelf,
+ * a database handle or the page. On cancellation the reader frees its
+ * own result; a new count can start without waiting on the card. */
+enum { IDLE, READING, READY, DROPPED };
+static atomic_int g_state;
+static struct {
+	system_cfg sc;
+	dl_card2 c2;
+	int card, folder, sib;
+	bool media, cheats;
+	char name[LIB_NAME];
+	scraper_part part;
+	char **checked;
+	int nn;
+	radl_sys sets[2];
+} g_read;
+
+/* The page owns the cursor. No pointers into a shelf survive a frame. */
+static struct {
+	int at, card, folder, cheat_at;
+	bool has[2], started, card2;
+	scraper_sys_count art;
+	cheats_count cheats;
+	radl_sys sets[2];
+} g_sys;
+
+static void release_list(void)
+{
+	scraper_part_free(&g_read.part);
+	for (int i = 0; i < g_read.nn; i++) free(g_read.checked[i]);
+	free(g_read.checked);
+	atomic_store(&g_state, IDLE);
+}
+
+static void *read_list(void *unused)
+{
+	const system_cfg *sc = &g_read.sc;
+	dl_apart apart;
+	int state = READING;
+
+	(void)unused;
+	if (!g_read.card && !g_read.folder) {
+		radl_plan_one(sc, P_ROMS, &g_read.sets[0]);
+		if (atomic_load(&g_state) == READING) radl_plan_card2(sc, &g_read.c2, &g_read.sets[1]);
+	}
+	if (g_read.cheats && atomic_load(&g_state) == READING)
+		g_read.checked = cheats_checked_names(g_read.name, &g_read.nn);
+	if (g_read.media && atomic_load(&g_state) == READING &&
+	    dl_apart_of(&apart, sc, g_read.card ? &g_read.c2 : NULL, g_read.folder))
+		scraper_part_list(&g_read.part, g_read.card ? g_read.c2.root : P_ROMS, g_read.name, sc->exts, &apart);
+	else g_read.media = false;
+	/* The release of READY publishes all the lists. A concurrent
+	 * cancellation instead gives this thread the cleanup. */
+	if (!atomic_compare_exchange_strong(&g_state, &state, READY)) release_list();
+	return NULL;
+}
+
+void dl_count_cancel(void)
+{
+	int state = READING;
+
+	if (!atomic_compare_exchange_strong(&g_state, &state, DROPPED) && state == READY) release_list();
+	memset(&g_sys, 0, sizeof g_sys);
+	g_no_memory = false;
+	g_working = false;
+}
+
 void dl_count_again(app *a, const char *only)
 {
 	struct statvfs vfs;
 
+	dl_count_cancel();
 	memset(&g_work, 0, sizeof g_work);
 	snprintf(g_work.only, sizeof g_work.only, "%s", only ? only : "");
 	g_work.ss_in = ss_signed_in();
@@ -59,19 +131,13 @@ void dl_count_again(app *a, const char *only)
 	if (!a || a->sys.count <= 0) dl_count_step(a, 0);
 }
 
-/* One of a's systems into the count: the Scraper's count and the
- * achievements download's, side by side */
-static void count_one(app *a, int i)
+static void finish_system(const system_cfg *sc)
 {
-	const system_cfg *sc = &a->sys.systems[i];
-	scraper_sys_count c;
-	radl_sys r;
+	scraper_sys_count c = g_sys.art;
 	dl_sys *s;
 	int w;
 
-	if (g_work.only[0] && strcmp(sc->folder, g_work.only)) return;
-	if (g_work.n >= CFG_MAX_SYSTEMS) return;
-	if (!scraper_count_sys(a, i, false, g_work.ss_in, g_now, &c)) return;
+	if (!c.games) return;
 	s = &g_work.s[g_work.n++];
 	memset(s, 0, sizeof *s);
 	snprintf(s->folder, sizeof s->folder, "%s", sc->folder);
@@ -94,30 +160,106 @@ static void count_one(app *a, int i)
 	g_cov_n += c.ncovers;
 	g_vid_bytes += c.vroom;
 	g_vid_n += c.nvideos;
-	{
-		cheats_count cc;
+	s->cht_sys = g_sys.cheats.mapped;
+	s->cht_have = g_sys.cheats.have;
+	s->cht_none = g_sys.cheats.none;
+	s->cht_todo = g_sys.cheats.todo;
+	for (int card = 0; card < 2; card++) {
+		const radl_sys *r = &g_sys.sets[card];
 
-		cheats_count_sys(sc, sys_games(&a->view[i]), dl_card2_folder(&g_c2, sc->tag, 0) != NULL, &cc);
-		s->cht_sys = cc.mapped;
-		s->cht_have = cc.have;
-		s->cht_none = cc.none;
-		s->cht_todo = cc.todo;
+		s->ach_games += r->games;
+		s->ach_ready += r->ready;
+		s->ach_todo += r->todo;
+		s->ach_none += r->none;
 	}
-	if (radl_plan_one(sc, P_ROMS, &r)) {
-		s->ach_sys = true;
-		s->ach_games = r.games;
-		s->ach_ready = r.ready;
-		s->ach_todo = r.todo;
-		s->ach_none = r.none;
+	s->ach_sys = s->ach_games > 0;
+}
+
+/* True to take another unit in this frame; false to return to input. */
+static bool count_next(app *a, int i)
+{
+	const system_cfg *sc = &a->sys.systems[i];
+	const game_list *gl;
+	int state;
+
+	if ((g_work.only[0] && strcmp(sc->folder, g_work.only)) || g_work.n >= CFG_MAX_SYSTEMS ||
+	    !sc->folder[0] || a->view[i].owner || is_mp4(sc)) goto done;
+	gl = sys_games(&a->view[i]);
+	if (!g_sys.started) {
+		if (!g_sys.at) g_sys.card2 = dl_card2_folder(&g_c2, sc->tag, 0) != NULL;
+		if (g_sys.at < gl->count && (!g_sys.has[0] || (g_sys.card2 && !g_sys.has[1]))) {
+			const game_entry *g = &gl->items[g_sys.at++];
+
+			if (scraper_takes(a, i, g, 0)) g_sys.has[0] = true;
+			if (g_sys.card2 && scraper_takes(a, i, g, 1)) g_sys.has[1] = true;
+			return true;
+		}
+		if (!g_sys.has[0] && !g_sys.has[1]) goto done;
+		g_sys.started = true;
+		g_sys.cheats.mapped = cheats_mapped(sc->folder);
 	}
-	/* and its games on the second card, where their sets are */
-	if (radl_plan_card2(sc, &g_c2, &r)) {
-		s->ach_sys = true;
-		s->ach_games += r.games;
-		s->ach_ready += r.ready;
-		s->ach_todo += r.todo;
-		s->ach_none += r.none;
+	state = atomic_load(&g_state);
+	if (state == READING || state == DROPPED) return false;
+	if (state == IDLE) {
+		pthread_t thread;
+		int err;
+		int sib = 0;
+		const char *f = g_sys.card ? dl_card2_folder(&g_c2, sc->tag, g_sys.folder) :
+		                             lib_shelf_folder(sc->home, sc->folder, g_sys.folder, &sib);
+
+		if (!f) {
+			if (!g_sys.card && g_sys.has[1]) {
+				g_sys.card = 1;
+				g_sys.folder = 0;
+				return true;
+			}
+			finish_system(sc);
+			goto done;
+		}
+		memset(&g_read, 0, sizeof g_read);
+		g_read.sc = *sc;
+		g_read.c2 = g_c2;
+		g_read.card = g_sys.card;
+		g_read.folder = g_sys.folder;
+		g_read.sib = sib;
+		g_read.media = g_sys.has[g_sys.card];
+		g_read.cheats = !g_sys.card && g_sys.cheats.mapped;
+		snprintf(g_read.name, sizeof g_read.name, "%s", f);
+		atomic_store(&g_state, READING);
+		err = pthread_create(&thread, NULL, read_list, NULL);
+		if (!err) pthread_detach(thread);
+		else {
+			fprintf(stderr, "downloads: cannot start listing: %s\n", strerror(err));
+			read_list(NULL);
+		}
+		return false;
 	}
+	/* A missing list means allocation failed. An empty folder still has
+	 * a list. Discard the entire count, keeping the last complete one
+	 * and its generation. Never borrow an active run's ROM storage. */
+	if (g_read.media && !g_read.part.covers) {
+		fprintf(stderr, "downloads: no memory for cover list, count discarded\n");
+		dl_count_cancel();
+		g_no_memory = true;
+		g_stale = true;
+		return false;
+	}
+	if (g_read.cheats && g_sys.cheat_at < gl->count) {
+		cheats_count_game(g_read.name, g_read.sib, g_read.checked, g_read.nn,
+		                  &gl->items[g_sys.cheat_at++], g_sys.card2, &g_sys.cheats);
+		return true;
+	}
+	if (g_read.media && scraper_part_next(&g_read.part, a, i, g_sys.card, g_read.name,
+	                                     g_work.ss_in, g_now, &g_sys.art)) return true;
+	if (!g_sys.card && !g_sys.folder) memcpy(g_sys.sets, g_read.sets, sizeof g_sys.sets);
+	release_list();
+	g_sys.cheat_at = 0;
+	g_sys.folder++;
+	return true;
+done:
+	memset(&g_sys, 0, sizeof g_sys);
+	g_next++;
+	return true;
 }
 
 static void count_end(void)
@@ -144,7 +286,7 @@ bool dl_count_step(app *a, unsigned budget_ms)
 
 	if (!g_working) return false;
 	while (a && g_next < a->sys.count) {
-		count_one(a, g_next++);
+		if (!count_next(a, g_next)) break;
 		if (plat_now_ms() - t0 >= budget_ms) break;
 	}
 	if (!a || g_next >= a->sys.count) count_end();
@@ -152,6 +294,14 @@ bool dl_count_step(app *a, unsigned budget_ms)
 }
 
 bool dl_counting(void) { return g_working; }
+bool dl_count_no_memory(void) { return g_no_memory; }
+
+bool dl_count_waiting(void)
+{
+	int state = atomic_load(&g_state);
+
+	return state == READING || state == DROPPED;
+}
 
 void dl_count_progress(int *done, int *of)
 {
@@ -180,7 +330,12 @@ const dl_counts *dl_count_shown(const char *only)
 }
 
 unsigned dl_count_gen(void) { return g_gen; }
-void dl_count_stale(void) { g_stale = true; g_one_ok = false; }
+void dl_count_stale(void)
+{
+	dl_count_cancel();
+	g_stale = true;
+	g_one_ok = false;
+}
 bool dl_count_is_stale(void) { return g_stale || !g_lib_ok; }
 
 /* ---- the switches ---------------------------------------------------------------- */

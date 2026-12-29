@@ -2,9 +2,8 @@
 /* MP4's video pages (DESIGN.md 11.93): the Videos page, its lists and a
  * show's page.
  *
- * The Videos page is to Videos/ what the Library is to the music: Continue
- * Watching, Shows, Films and Recently Added, each with what it holds shown
- * beside it, and each a list with a picture a row.
+ * The Videos page shares the home layout (mp4home_screen.c). Its lists
+ * and folder choices use the same page runner as the music library.
  *
  * A show was one card for each of its seasons, and a season a list of files.
  * Now it is one card, and its page has every season: a tab each, turned with
@@ -26,6 +25,10 @@
 #include "i18n.h"
 #include "levels.h"
 #include "mp4_screen.h"
+#include "mp4home_screen.h"
+#include "mp4browse.h"
+#include "shelfbuild.h"
+#include "ds/pixel.h"
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "mp4thumb.h"
@@ -46,13 +49,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A pane's picture, pixels across */
-#define PANE_PX 512
 /* A row's, on any panel */
 #define THUMB_PX 160
-
-/* A panel as tall as it takes at 16:9 */
-static int wide_h(int w) { return w * 9 / 16; }
 
 /* What an episode is called on its show's page: its title, or Episode 3 */
 static void episode_name(const ml_track *t, char *out, size_t n)
@@ -95,6 +93,12 @@ bool video_title(const char *track, char *out, size_t n)
 
 	if (al < 0 || g_mp4.albums[al].kind != ML_VIDEOS || (i = place_of(al, track)) < 0) return false;
 	t = &g_mp4.tracks[g_mp4.albums[al].first + i];
+	if (g_mp4.albums[al].clip) {
+		char artist[128];
+		ml_clip_artist(t, artist, sizeof artist);
+		snprintf(out, n, "%s%s%s", artist, artist[0] ? " · " : "", t->name);
+		return true;
+	}
 	if (g_mp4.albums[al].show && t->episode >= 0) {
 		/* As every player writes it, in every language */
 		if (t->season > 0) k = (size_t)snprintf(out, n, "S%d E%d", t->season, t->episode);
@@ -148,10 +152,52 @@ static void queue_from(int al, int i)
 	free(paths);
 }
 
-/* ...and then the player. The one that plays already is only opened. */
-static mp4_exit play_from(app *a, int al, int i)
+/* A clip queue is a video queue. Give it the order already shuffled, so
+ * neither the user's music mode nor the video repeat preference changes. */
+static bool clips_queue(int picked)
 {
-	if (!mpage_loaded() || strcmp(mp4c_path(), g_mp4.tracks[g_mp4.albums[al].first + i].path)) queue_from(al, i);
+	const char **paths = calloc((size_t)g_mp4.nalbums + 1, sizeof *paths);
+	int n = 0, start = -1;
+
+	if (!paths) return false;
+	for (int i = 0; i < g_mp4.nalbums; ++i) {
+		const ml_album *b = &g_mp4.albums[i];
+		if (!b->clip || !b->n) continue;
+		if (b->first == picked) start = n;
+		paths[n++] = g_mp4.tracks[b->first].path;
+	}
+	if (picked < 0 && n) {
+		muq order = { 0 };
+		unsigned seed = plat_now_ms() * 2654435761u + 1;
+		const char **mix = calloc((size_t)n, sizeof *mix);
+		if (mix && muq_init(&order, n, (int)((seed >> 7) % (unsigned)n), MUQ_SHUFFLE, seed)) {
+			for (int i = 0; i < n; i++) mix[i] = paths[order.order[i]];
+			free(paths);
+			paths = mix;
+			start = 0;
+		} else free(mix);
+		muq_free(&order);
+	}
+	if (start >= 0) mp4_play_videos(paths, n, start, NULL, NULL);
+	free(paths);
+	return start >= 0;
+}
+
+mp4_exit video_clips(app *a, int picked)
+{
+	if (!clips_queue(picked)) { uisound_play(DS_SOUND_DENY); return MP4_BACK; }
+	return mp4_now_screen(a);
+}
+
+/* Play or resume the selection without replacing a matching live stream. */
+mp4_exit video_item_open(app *a, int al, int i)
+{
+	if (!mpage_loaded() || strcmp(mp4c_path(), g_mp4.tracks[g_mp4.albums[al].first + i].path)) {
+		if (g_mp4.albums[al].clip) return video_clips(a, g_mp4.albums[al].first);
+		queue_from(al, i);
+	} else if (!mp4c_playing()) {
+		mp4c_toggle();
+	}
 	return mp4_now_screen(a);
 }
 
@@ -159,7 +205,8 @@ void video_play(int track)
 {
 	const int al = track >= 0 && track < g_mp4.ntracks ? ml_album_of(&g_mp4, g_mp4.tracks[track].path) : -1;
 
-	if (al >= 0) queue_from(al, track - g_mp4.albums[al].first);
+	if (al >= 0 && g_mp4.albums[al].clip) clips_queue(track);
+	else if (al >= 0) queue_from(al, track - g_mp4.albums[al].first);
 }
 
 /* ---- what is said of a video ------------------------------------------------ */
@@ -244,7 +291,7 @@ static void say(bool done, const char *text)
 }
 
 /* Y: watched, or not any more */
-static void flip_watched(int track)
+void video_mark_toggle(int track)
 {
 	const bool now = !watched(track);
 
@@ -382,7 +429,7 @@ static bool season_of(int al, int ep, int *season, int *first, int *n)
 }
 
 /* The video from its start: the one that plays goes back to it */
-static mp4_exit play_from_start(app *a, int al, int ep)
+static mp4_exit play_from_start(app *a, int al, int ep, const int *films, int nfilms)
 {
 	const char *track = g_mp4.tracks[track_of(al, ep)].path;
 
@@ -390,8 +437,12 @@ static mp4_exit play_from_start(app *a, int al, int ep)
 	if (mpage_loaded() && !strcmp(mp4c_path(), track)) {
 		mp4c_seek_by(-mp4c_now()->at);
 		if (!mp4c_playing()) mp4c_toggle();
+		return mp4_now_screen(a);
+	} else if (films) {
+		video_films(films, nfilms, al);
+		return mp4_now_screen(a);
 	}
-	return play_from(a, al, ep);
+	return video_item_open(a, al, ep);
 }
 
 /* The rows Details have for the video, and what they are of */
@@ -418,7 +469,7 @@ static void more_fill(more_ctx *c, bottom_run *b, int al, int ep)
 }
 
 /* X on a video of a page: true to leave the page, `how` said */
-static bool more_run(app *a, mpage *p, int al, int ep, mp4_exit *how)
+bool video_item_more(app *a, mpage *p, int al, int ep, const int *films, int nfilms, mp4_exit *how)
 {
 	more_ctx c;
 	bottom_run b = { .under = mpage_under, .under_ctx = p };
@@ -433,8 +484,11 @@ static bool more_run(app *a, mpage *p, int al, int ep, mp4_exit *how)
 	if (gen != g_mp4_gen) { *how = MP4_REBUILT; return true; }
 	if (picked < 0) return false;
 	switch (c.row[picked]) {
-	case MORE_START: return mpage_after(a, play_from_start(a, al, ep), how);
-	case MORE_MARK:  flip_watched(track); break;
+	case MORE_START:
+		*how = play_from_start(a, al, ep, films, nfilms);
+		/* From film details B returns to the poster row, as for A. */
+		return films || *how != MP4_BACK;
+	case MORE_MARK:  video_mark_toggle(track); break;
 	case MORE_SEASON:
 		if (!season_of(al, ep, &season, &first, &n)) break;
 		vidstate_mark(track_of(al, first), n, true);
@@ -447,24 +501,6 @@ static bool more_run(app *a, mpage *p, int al, int ep, mp4_exit *how)
 	return false;
 }
 
-/* ---- a panel's picture and its lines ------------------------------------------ */
-
-/* A line under the pane's picture, sliding where it is longer than the pane */
-static void pane_line(SDL_Renderer *r, TTF_Font *f, const char *s, const SDL_Rect *pic, int cy, SDL_Color ink,
-                      int key, uint32_t *wait)
-{
-	int over = ui_text_width(f, s) - pic->w;
-
-	if (over > 0) {
-		unsigned phase = mq_phase(MQ_HEAD, key, (int)strlen(s)), next = ui_pingpong_wait(over, phase);
-
-		ui_text_marquee(r, f, s, pic->x, ui_cap_y(f, cy), pic->w, phase, ink);
-		if (next < *wait) *wait = next;
-	} else {
-		ui_text(r, f, s, pic->x, ui_cap_y(f, cy), -1, ink);
-	}
-}
-
 /* A picture in `pic`, or the mark `g` on the box's ground while there is none */
 static void picture(app *a, SDL_Texture *t, SDL_Rect pic, ui_glyph g)
 {
@@ -472,33 +508,6 @@ static void picture(app *a, SDL_Texture *t, SDL_Rect pic, ui_glyph g)
 	ui_round_rect(a->r, &pic, DS_RELATED, ui_col(theme()->raised, 255));
 	ui_glyph_draw(a->r, g, pic.x + pic.w / 2, pic.y + pic.h / 2, pic.h > 2 * DS_ROWS_THUMB ? DS_ROWS_THUMB : DS_HINT_GLYPH,
 	              UI_TEXT_DIM);
-}
-
-/* The pane's lines, and A's word on the last row's line */
-static void pane_words(app *a, const SDL_Rect *pic, const gl_boxes *b, const char *name, const char *line,
-                       int mark, const char *dim, const char *word, int key, uint32_t *wait)
-{
-	TTF_Font *meta = page_font(PAGE_META), *chrome = page_font(PAGE_CHROME);
-	int y = pic->y + pic->h + DS_RELATED;
-
-	pane_line(a->r, meta, name, pic, y + DS_LINE_META / 2, UI_TEXT, key, wait);
-	y += DS_LINE_META;
-	if (line && line[0]) {
-		pane_line(a->r, chrome, line, pic, y + DS_LINE_CHROME / 2, UI_TEXT_SOFT, key, wait);
-		y += DS_LINE_CHROME;
-	}
-	if (dim && dim[0]) {
-		SDL_Rect at = *pic;
-
-		if (mark >= 0) {
-			ui_glyph_draw(a->r, (ui_glyph)mark, at.x + DS_LINE_CHROME / 2, y + DS_LINE_CHROME / 2, DS_LINE_CHROME, UI_TEXT_DIM);
-			at.x += DS_LINE_CHROME + DS_GRID;
-			at.w -= DS_LINE_CHROME + DS_GRID;
-		}
-		pane_line(a->r, chrome, dim, &at, y + DS_LINE_CHROME / 2, UI_TEXT_DIM, key, wait);
-	}
-	if (word)
-		page_hint_fade(a->r, "A", word, pic->x, b->media.y + b->media.h - DS_LINE_LABEL / 2, true, false, 255);
 }
 
 /* ---- a show ----------------------------------------------------------------- */
@@ -542,7 +551,7 @@ static int tab_of(int al, int at)
 
 /* The episode to watch: the one that plays or is paused, else the show's next
  * (vw_next), the first of one that is finished */
-static int show_next(int al)
+int video_show_next(int al)
 {
 	const vw_state *w = vidstate_of(al);
 	int at = mpage_loaded() ? place_of(al, mp4c_path()) : -1;
@@ -581,54 +590,28 @@ static void show_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focu
 	ui_text_tabular(r, f, c->no, box.x + DS_LOOK_LIST_NUM, ui_cap_y(f, box.y + box.h / 2), 1, ink);
 }
 
-static void show_layout(mpage *p, const shelf_frame *sf, const gl_boxes *b)
-{
-	/* Under tabs the list stands lower by its own up mark, which would
-	 * touch the focused tab's line */
-	p->col = (SDL_Rect){ sf->sys.x, b->list.y + (p->tabs ? DS_MORE_H : 0),
-	                     sf->sys.w - DS_VIDEO_PANE - DS_SECTION - DS_ROWS_PLATE_OUT, 0 };
-	p->rows = (b->media.h - (p->tabs ? DS_MORE_H : 0)) / p->row_h;
-}
-
-/* The focused episode: its picture, its title, which one it is and what is
- * left of it, and A's word */
-static void show_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b, uint32_t *wait)
+static void show_body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 {
 	show_ctx *c = p->ctx;
-	const ml_track *t = episode_at(c, p->cursor);
-	const int track = track_of(c->al, c->first + p->cursor);
-	SDL_Rect pic = { sf->sys.x + sf->sys.w - DS_VIDEO_PANE, p->col.y, DS_VIDEO_PANE, wide_h(DS_VIDEO_PANE) };
-	char name[160], say[160] = "", end[64], subs[160];
-
-	if (p->n <= 0) return;
-	ui_lift(a->r, &pic, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
-	picture(a, mp4thumb_video(a, track, PANE_PX), pic, UI_GLYPH_FILM);
-	episode_name(t, name, sizeof name);
-	status(track, end, sizeof end);
-	if (watched(track)) snprintf(end, sizeof end, "%s", T(S_MP4_WATCHED));
-	/* Its number, where the line over it is its title */
-	if (t->episode >= 0 && t->titled) snprintf(say, sizeof say, T(S_MP4_EPISODE_N), t->episode);
-	if (say[0] && end[0]) snprintf(say + strlen(say), sizeof say - strlen(say), " \xc2\xb7 ");
-	snprintf(say + strlen(say), sizeof say - strlen(say), "%s", end);
-	vidsubs_of(g_mp4.tracks[track].path, subs, sizeof subs);
-	pane_words(a, &pic, b, name, say, UI_GLYPH_CAPTIONS, subs, play_word(track), c->first + p->cursor, wait);
+	if (p->n) mp4_episode_body(a, p, sf, wait, c->al, track_of(c->al, c->first + p->cursor));
 }
 
 static int show_hints(mpage *p, key_hint *h)
 {
 	const show_ctx *c = p->ctx;
 
-	h[0] = (key_hint){ "B", T(S_CONTROLS_BACK) };
+	h[0] = (key_hint){ "A", play_word(track_of(c->al, c->first + p->cursor)) };
 	h[1] = (key_hint){ "X", T(S_GAMES_DETAILS) };
 	h[2] = (key_hint){ "Y", mark_word(track_of(c->al, c->first + p->cursor)) };
-	return 3;
+	h[3] = (key_hint){ "B", T(S_CONTROLS_BACK) };
+	return 4;
 }
 
 static bool show_x(app *a, mpage *p, mp4_exit *how)
 {
 	show_ctx *c = p->ctx;
 
-	return p->n > 0 && more_run(a, p, c->al, c->first + p->cursor, how);
+	return p->n > 0 && video_item_more(a, p, c->al, c->first + p->cursor, NULL, 0, how);
 }
 
 static void show_y(app *a, mpage *p)
@@ -636,7 +619,7 @@ static void show_y(app *a, mpage *p)
 	show_ctx *c = p->ctx;
 
 	(void)a;
-	if (p->n > 0) flip_watched(track_of(c->al, c->first + p->cursor));
+	if (p->n > 0) video_mark_toggle(track_of(c->al, c->first + p->cursor));
 }
 
 static const char *show_end_of(void *ctx, int i)
@@ -667,7 +650,7 @@ static bool show_turn(mpage *p, int dir)
 	show_ctx *c = p->ctx;
 
 	if (!ds_tabs_turn(&c->tabs, dir, plat_now_ms())) return false;
-	show_tab(p, c->tabs.at, show_next(c->al));
+	show_tab(p, c->tabs.at, video_show_next(c->al));
 	return true;
 }
 
@@ -675,7 +658,7 @@ static bool show_turn(mpage *p, int dir)
 static void show_follow(mpage *p)
 {
 	show_ctx *c = p->ctx;
-	int at = show_next(c->al);
+	int at = video_show_next(c->al);
 
 	c->tabs.t0 = 0;
 	show_tab(p, tab_of(c->al, at), at);
@@ -688,7 +671,7 @@ static bool show_accept(app *a, mpage *p, mp4_exit *how)
 	const unsigned gen = g_mp4_gen;
 	const vw_state *w;
 
-	if (mpage_after(a, play_from(a, c->al, c->first + p->cursor), how)) return true;
+	if (mpage_after(a, video_item_open(a, c->al, c->first + p->cursor), how)) return true;
 	/* Read again under the player: this show may be another's number now */
 	if (gen != g_mp4_gen) return false;
 	/* A show played to its end stays on its last episode */
@@ -705,7 +688,7 @@ mp4_exit video_show_page(app *a, int al, bool now)
 	mpage p = {
 		.ctx = &c, .videos = true, .count = show_count, .name_of = show_name_of, .end_of = show_end_of, .mark_of = show_mark_of,
 		.tone_of = show_tone_of, .done_of = show_done_of, .lead = show_lead, .x_key = show_x, .y_key = show_y,
-		.layout = show_layout, .side = show_side, .hints = show_hints, .accept = show_accept,
+		.body = show_body, .hints = show_hints, .accept = show_accept,
 		.row_h = DS_LIST_ROW, .lead_w = DS_LOOK_LIST_NUM + DS_ROWS_LEAD_GAP,
 	};
 	mp4_exit how;
@@ -722,10 +705,9 @@ mp4_exit video_show_page(app *a, int al, bool now)
 	if (k > 1) {
 		p.tabs = &c.tabs;
 		p.turn = show_turn;
-		p.title = g_mp4.albums[al].name;
 	}
 	snprintf(p.heading, sizeof p.heading, "MP4 / %s / %s", T(S_SYSMENU_MP4_VIDEOS), g_mp4.albums[al].name);
-	at = show_next(al);
+	at = video_show_next(al);
 	/* A shot's row counts through every season */
 	if (g_mpage_shot >= 0) at = g_mpage_shot < g_mp4.albums[al].n ? g_mpage_shot : 0;
 	show_tab(&p, tab_of(al, at), at);
@@ -738,10 +720,10 @@ mp4_exit video_show_page(app *a, int al, bool now)
 
 /* ---- the lists: Continue Watching, Shows, Films, Recently Added ----------------- */
 
-typedef enum { VL_CONTINUE, VL_SHOWS, VL_FILMS, VL_ADDED, VL_SEARCH, VL_KINDS } list_kind;
+typedef enum { VL_CONTINUE, VL_SHOWS, VL_FILMS, VL_ADDED, VL_SEARCH, VL_CLIPS, VL_KINDS } list_kind;
 
 static const str_id LIST_NAME[VL_KINDS] = { S_MP4_VID_CONTINUE, S_MP4_VID_SHOWS, S_MP4_VID_FILMS, S_MP4_VID_ADDED,
-                                          S_MP4_SEARCH };
+                                          S_MP4_SEARCH, S_MP4_CLIPS };
 
 /* Recently Added's rows at most, as the music's */
 #define ADDED_ROWS 50
@@ -808,7 +790,7 @@ static int fill_continue(list_item *out)
 
 	if (!r) return 0;
 	for (i = 0; vidstate_all() && i < g_mp4.nalbums; i++)
-		if (g_mp4.albums[i].kind == ML_VIDEOS &&
+		if (g_mp4.albums[i].kind == ML_VIDEOS && !g_mp4.albums[i].clip &&
 		    vw_continue(vidstate_of(i), g_mp4.albums[i].n, g_mp4.albums[i].show, i, &r[n]))
 			n++;
 	vw_sort(r, n);
@@ -831,7 +813,12 @@ static int fill_found(const char *query, list_item *out)
 		const ml_album *al = &g_mp4.albums[i];
 
 		if (al->kind != ML_VIDEOS) continue;
-		item[n] = (sr_item){ al->name, al->name, i, al->show ? -1 : 0 };
+		if (al->clip) {
+			char artist[128];
+			ml_clip_artist(&g_mp4.tracks[al->first], artist, sizeof artist);
+			snprintf(words[n], sizeof words[n], "%s %s", artist, al->name);
+		}
+		item[n] = (sr_item){ al->name, al->clip ? words[n] : al->name, i, al->show ? -1 : 0 };
 		n++;
 		for (k = 0; al->show && k < al->n; k++, n++) {
 			char tag[48];
@@ -870,7 +857,10 @@ static void list_fill(list_ctx *c)
 	else if (c->kind == VL_SEARCH) c->n = fill_found(c->query, c->item);
 	else
 		for (i = 0; i < g_mp4.nalbums; i++)
-			if (g_mp4.albums[i].kind == ML_VIDEOS && g_mp4.albums[i].show == (c->kind == VL_SHOWS))
+			if (g_mp4.albums[i].kind == ML_VIDEOS &&
+			    ((c->kind == VL_SHOWS && g_mp4.albums[i].show) ||
+			     (c->kind == VL_FILMS && g_mp4.albums[i].solo) ||
+			     (c->kind == VL_CLIPS && g_mp4.albums[i].clip)))
 				c->item[c->n++] = (list_item){ i, c->kind == VL_SHOWS ? -1 : 0 };
 }
 
@@ -902,6 +892,10 @@ static const char *list_end_of(void *ctx, int i)
 	const ml_album *al = &g_mp4.albums[it.al];
 	char tag[48] = "", st[64];
 
+	if (al->clip) {
+		ml_clip_artist(&g_mp4.tracks[al->first], c->end, sizeof c->end);
+		return c->end;
+	}
 	if (it.ep < 0) {
 		const vw_state *w = vidstate_of(it.al);
 		const int seen = w ? vw_watched(w, al->n) : 0;
@@ -928,7 +922,7 @@ static int list_tone_of(void *ctx, int i)
 	char st[64];
 
 	/* Which show it is of, at an episode found's end */
-	if (c->kind == VL_SEARCH && g_mp4.albums[c->item[i].al].show) return DS_ROWS_DIM;
+	if (g_mp4.albums[c->item[i].al].clip || (c->kind == VL_SEARCH && g_mp4.albums[c->item[i].al].show)) return DS_ROWS_DIM;
 	return c->item[i].ep < 0 ? DS_ROWS_DIM : status(track_of(c->item[i].al, c->item[i].ep), st, sizeof st);
 }
 
@@ -936,14 +930,14 @@ static int list_mark_of(void *ctx, int i)
 {
 	list_ctx *c = ctx;
 
-	return c->item[i].ep < 0 ? -1 : row_mark(track_of(c->item[i].al, c->item[i].ep));
+	return c->item[i].ep < 0 || g_mp4.albums[c->item[i].al].clip ? -1 : row_mark(track_of(c->item[i].al, c->item[i].ep));
 }
 
 static bool list_done_of(void *ctx, int i)
 {
 	list_ctx *c = ctx;
 
-	return c->item[i].ep >= 0 && watched(track_of(c->item[i].al, c->item[i].ep));
+	return c->item[i].ep >= 0 && !g_mp4.albums[c->item[i].al].clip && watched(track_of(c->item[i].al, c->item[i].ep));
 }
 
 /* A show is seen by its own picture, or its next episode's; a video by its own */
@@ -951,9 +945,9 @@ static SDL_Texture *item_picture(app *a, list_item it, int px)
 {
 	SDL_Texture *t;
 
-	if (it.ep >= 0 && g_mp4.albums[it.al].show) return mp4thumb_video(a, track_of(it.al, it.ep), px);
+	if (it.ep >= 0 && (g_mp4.albums[it.al].show || g_mp4.albums[it.al].clip)) return mp4thumb_video(a, track_of(it.al, it.ep), px);
 	t = mp4thumb_wide(a, it.al, px);
-	return t ? t : mp4thumb_video(a, track_of(it.al, it.ep < 0 ? show_next(it.al) : it.ep), px);
+	return t ? t : mp4thumb_video(a, track_of(it.al, it.ep < 0 ? video_show_next(it.al) : it.ep), px);
 }
 
 static void list_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
@@ -973,10 +967,10 @@ static int vl_hints(mpage *p, key_hint *h)
 	if (p->n > 0) {
 		const list_item it = c->item[p->cursor];
 
-		h[n++] = (key_hint){ "A", it.ep < 0 ? T(S_GAMES_OPEN) : play_word(track_of(it.al, it.ep)) };
+		h[n++] = (key_hint){ "A", it.ep < 0 ? T(S_GAMES_OPEN) : g_mp4.albums[it.al].clip ? T(S_MP4_HINT_PLAY) : play_word(track_of(it.al, it.ep)) };
 	}
 	h[n++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
-	if (p->n > 0 && c->item[p->cursor].ep >= 0) {
+	if (p->n > 0 && c->item[p->cursor].ep >= 0 && !g_mp4.albums[c->item[p->cursor].al].clip) {
 		h[n++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
 		h[n++] = (key_hint){ "Y", mark_word(track_of(c->item[p->cursor].al, c->item[p->cursor].ep)) };
 	}
@@ -987,7 +981,7 @@ static bool list_accept(app *a, mpage *p, mp4_exit *how)
 {
 	list_ctx *c = p->ctx;
 	const list_item it = c->item[p->cursor];
-	const mp4_exit got = it.ep < 0 ? video_show_page(a, it.al, false) : play_from(a, it.al, it.ep);
+	const mp4_exit got = it.ep < 0 ? video_show_page(a, it.al, false) : video_item_open(a, it.al, it.ep);
 
 	/* What played is the newest, at the list's top; in the others the cursor
 	 * is on the film the player reached */
@@ -1007,14 +1001,14 @@ static bool list_keys_on(const mpage *p)
 {
 	const list_ctx *c = p->ctx;
 
-	return c->item[p->cursor].ep >= 0;
+	return c->item[p->cursor].ep >= 0 && !g_mp4.albums[c->item[p->cursor].al].clip;
 }
 
 static bool list_x(app *a, mpage *p, mp4_exit *how)
 {
 	list_ctx *c = p->ctx;
 
-	return p->n > 0 && c->item[p->cursor].ep >= 0 && more_run(a, p, c->item[p->cursor].al, c->item[p->cursor].ep, how);
+	return p->n > 0 && c->item[p->cursor].ep >= 0 && video_item_more(a, p, c->item[p->cursor].al, c->item[p->cursor].ep, NULL, 0, how);
 }
 
 static void list_y(app *a, mpage *p)
@@ -1022,7 +1016,7 @@ static void list_y(app *a, mpage *p)
 	list_ctx *c = p->ctx;
 
 	(void)a;
-	if (p->n > 0 && c->item[p->cursor].ep >= 0) flip_watched(track_of(c->item[p->cursor].al, c->item[p->cursor].ep));
+	if (p->n > 0 && c->item[p->cursor].ep >= 0) video_mark_toggle(track_of(c->item[p->cursor].al, c->item[p->cursor].ep));
 }
 
 /* A list under the tabs of a page it is one of: lower, as a show's */
@@ -1046,7 +1040,7 @@ static mp4_exit list_page(app *a, list_kind kind, const char *query, const video
 	mp4_exit how;
 
 	/* By name where they are in its order */
-	if (kind == VL_SHOWS || kind == VL_FILMS) p.letter_of = list_name_of;
+	if (kind == VL_SHOWS || kind == VL_FILMS || kind == VL_CLIPS) p.letter_of = list_name_of;
 	if (kind == VL_CONTINUE) {
 		p.empty = T(S_MP4_VID_NONE);
 		p.empty_why = T(S_MP4_VID_NONE_WHY);
@@ -1112,178 +1106,191 @@ static mp4_exit front_search(app *a)
 	return got;
 }
 
-/* ---- the Videos page ---------------------------------------------------------------- */
+/* Group the paths the scanner already knows, a level at a time. Even a
+ * long chain of folders uses only this one array. */
+typedef struct {
+	const char *start;
+	int len, al, ep;
+	bool dir;
+} folder_row;
 
 typedef struct {
-	list_kind row[VL_KINDS];
-	int       n;
-	list_ctx  list[VL_KINDS];         /* what each row holds */
-	char      end[24];
-} front_ctx;
+	folder_row *row;
+	int n;
+	char name[LIB_PATH], next[LIB_PATH], *changed;
+} folder_list;
 
-static int front_count(mpage *p)
+static int folder_cmp(const void *a, const void *b)
 {
-	front_ctx *c = p->ctx;
-	const list_kind at = c->n > 0 && p->cursor < c->n ? c->row[p->cursor] : VL_CONTINUE;
-	int k;
-
-	c->n = 0;
-	for (k = 0; k < VL_KINDS; k++) {
-		c->list[k].kind = (list_kind)k;
-		list_fill(&c->list[k]);
-		/* A kind the card has none of has no row; Continue Watching says
-		 * what will be there */
-		if (c->list[k].n > 0 || k == VL_CONTINUE || k == VL_SEARCH) c->row[c->n++] = (list_kind)k;
-	}
-	for (k = 0; k < c->n; k++)
-		if (c->row[k] == at) p->cursor = k;
-	return c->n;
+	const folder_row *x = a, *y = b;
+	if (x->dir != y->dir) return x->dir ? -1 : 1;
+	const int len = SDL_min(x->len, y->len);
+	const int c = strncasecmp(x->start, y->start, len);
+	if (c) return c;
+	return x->len != y->len ? x->len - y->len : strncmp(x->start, y->start, len);
 }
 
-static const char *front_name_of(void *ctx, int i) { return T(LIST_NAME[((front_ctx *)ctx)->row[i]]); }
-
-static const char *front_end_of(void *ctx, int i)
+static bool folder_read(folder_list *c, const char *dir)
 {
-	front_ctx *c = ctx;
-	const list_kind k = c->row[i];
-
-	c->end[0] = '\0';
-	if (k != VL_ADDED && c->list[k].n > 0) snprintf(c->end, sizeof c->end, "%d", c->list[k].n);
-	return c->end;
-}
-
-static void front_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
-{
-	static const ui_glyph MARK[VL_KINDS] = { UI_GLYPH_PLAY, UI_GLYPH_SHELF, UI_GLYPH_FILM, UI_GLYPH_PLUS, UI_GLYPH_SEARCH };
-
-	(void)focus;
-	ui_glyph_draw(r, MARK[((front_ctx *)ctx)->row[i]], box.x + DS_HINT_GLYPH / 2, box.y + box.h / 2, DS_HINT_GLYPH, ink);
-}
-
-static void front_layout(mpage *p, const shelf_frame *sf, const gl_boxes *b)
-{
-	p->col = (SDL_Rect){ sf->sys.x, b->list.y, sf->sys.w - DS_VIDEO_FRONT - DS_SECTION - DS_ROWS_PLATE_OUT, 0 };
-	p->rows = b->media.h / p->row_h;
-}
-
-/* Up to four of a list's pictures, spread over it, or its first whole */
-static void front_pictures(app *a, const list_ctx *l, SDL_Rect pic)
-{
-	int i;
-
-	if (l->n < 4) { picture(a, item_picture(a, l->item[0], PANE_PX), pic, UI_GLYPH_FILM); return; }
-	for (i = 0; i < 4; i++)
-		picture(a, item_picture(a, l->item[i * l->n / 4], MPAGE_QUAD_PX),
-		        (SDL_Rect){ pic.x + (i % 2) * (pic.w / 2), pic.y + (i / 2) * (pic.h / 2), pic.w / 2, pic.h / 2 },
-		        UI_GLYPH_FILM);
-}
-
-/* What the focused row holds: the first of Continue Watching and of Recently
- * Added, and how many shows and films there are */
-static void front_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b, uint32_t *wait)
-{
-	front_ctx *c = p->ctx;
-	const SDL_Rect pic = { sf->sys.x + sf->sys.w - DS_VIDEO_FRONT, b->list.y, DS_VIDEO_FRONT, wide_h(DS_VIDEO_FRONT) };
-	char name[200] = "", line[256] = "", dim[160] = "";
-	const list_kind k = c->row[p->cursor];
-	const list_ctx *l = &c->list[k];
-	int i;
-
-	ui_lift(a->r, &pic, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
-	if (k == VL_SEARCH) {
-		picture(a, NULL, pic, UI_GLYPH_SEARCH);
-		pane_words(a, &pic, b, T(S_MP4_SEARCH), T(S_MP4_VID_SEARCH), -1, NULL, T(S_GAMES_OPEN), (int)k, wait);
-		return;
-	}
-	if (l->n == 0) {
-		picture(a, NULL, pic, UI_GLYPH_PLAY);
-		pane_words(a, &pic, b, T(S_MP4_VID_NONE), T(S_MP4_VID_NONE_WHY), -1, NULL, NULL, 0, wait);
-		return;
-	}
-	if (k == VL_SHOWS || k == VL_FILMS) {
-		long long ms = 0;
-		int eps = 0;
-
-		for (i = 0; i < l->n; i++) {
-			eps += g_mp4.albums[l->item[i].al].n;
-			if (k == VL_FILMS) ms += length_of(track_of(l->item[i].al, 0));
-		}
-		front_pictures(a, l, pic);
-		if (k == VL_SHOWS) {
-			snprintf(name, sizeof name, TN(S_MP4_N_SHOWS, l->n), l->n);
-			snprintf(line, sizeof line, TN(S_MP4_N_EPISODES, eps), eps);
-		} else {
-			snprintf(name, sizeof name, TN(S_MP4_N_FILMS, l->n), l->n);
-			mpage_length(ms, line, sizeof line);
-		}
-	} else {
-		const list_item it = l->item[0];
-		const ml_album *al = &g_mp4.albums[it.al];
-
-		picture(a, item_picture(a, it, PANE_PX), pic, UI_GLYPH_FILM);
-		snprintf(name, sizeof name, "%s", al->name);
-		if (al->show) video_title(g_mp4.tracks[track_of(it.al, it.ep)].path, line, sizeof line);
-		else if (al->year) snprintf(line, sizeof line, "%d", al->year);
-		if (k == VL_CONTINUE) {
-			status(track_of(it.al, it.ep), dim, sizeof dim);
-			if (l->n > 1) {
-				if (dim[0]) snprintf(dim + strlen(dim), sizeof dim - strlen(dim), " \xc2\xb7 ");
-				snprintf(dim + strlen(dim), sizeof dim - strlen(dim), TN(S_MP4_AND_MORE, l->n - 1), l->n - 1);
-			}
+	const size_t n = strlen(dir);
+	c->row = calloc((size_t)g_mp4.ntracks + 1, sizeof *c->row);
+	if (!c->row) return false;
+	for (int i = 0; i < g_mp4.nalbums; i++) {
+		const ml_album *b = &g_mp4.albums[i];
+		if (b->kind != ML_VIDEOS) continue;
+		for (int k = 0; k < b->n; k++) {
+			const char *path = g_mp4.tracks[b->first + k].path;
+			if (strncmp(path, dir, n) || path[n] != '/') continue;
+			const char *part = path + n + 1, *end = strchr(part, '/');
+			c->row[c->n++] = (folder_row){ part, end ? (int)(end-part) : (int)strlen(part), i, k, end != NULL };
 		}
 	}
-	pane_words(a, &pic, b, name, line, -1, dim, T(S_GAMES_OPEN), (int)k, wait);
+	qsort(c->row, c->n, sizeof *c->row, folder_cmp);
+	int kept = 0;
+	for (int i = 0; i < c->n; ++i)
+		if (!kept || !c->row[i].dir || folder_cmp(&c->row[i], &c->row[kept-1]))
+			c->row[kept++] = c->row[i];
+	c->n = kept;
+	return true;
 }
 
-static int front_hints(mpage *p, key_hint *h)
+static int folder_count(mpage *p) { return ((folder_list *)p->ctx)->n; }
+
+static const char *folder_name(void *ctx, int i)
 {
-	(void)p;
-	h[0] = (key_hint){ "B", T(S_CONTROLS_BACK) };
-	h[1] = (key_hint){ "MENU", T(S_HOME_SETTINGS) };
-	return 2;
+	folder_list *c = ctx;
+	const folder_row *row = &c->row[i];
+	snprintf(c->name, sizeof c->name, "%.*s", row->len, row->start);
+	return c->name;
 }
 
-static bool front_accept(app *a, mpage *p, mp4_exit *how)
+static void folder_path(const folder_row *row, char *out)
 {
-	front_ctx *c = p->ctx;
-
-	const list_kind k = c->row[p->cursor];
-
-	if (k != VL_SEARCH && c->list[k].n == 0) { uisound_play(DS_SOUND_DENY); return false; }
-	/* A library read again under a page of this one: the rows are built
-	 * again each pass */
-	if ((k == VL_SEARCH ? front_search(a) : list_page(a, k, NULL, NULL)) == MP4_CLOSE) { *how = MP4_CLOSE; return true; }
-	return false;
+	const char *path = g_mp4.tracks[track_of(row->al, row->ep)].path;
+	snprintf(out, LIB_PATH, "%.*s", (int)(row->start-path)+row->len, path);
 }
 
-mp4_exit video_library(app *a, bool now)
+static void folder_icon(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
 {
-	front_ctx c = { .n = 0 };
-	mpage p = {
-		.ctx = &c, .videos = true, .count = front_count, .name_of = front_name_of, .end_of = front_end_of, .lead = front_lead,
-		.layout = front_layout, .side = front_side, .hints = front_hints, .accept = front_accept,
-		.row_h = DS_LIST_ROW, .lead_w = DS_HINT_GLYPH + DS_SECTION,
+	const folder_row *row = &((folder_list *)ctx)->row[i];
+	const ds_pixel mark = row->dir ? DS_PIXEL_FOLDER :
+	                     g_mp4.albums[row->al].clip ? DS_PIXEL_MP4_SONGS : DS_PIXEL_MP4_FILMS;
+	(void)focus; (void)ink;
+	ds_pixel_draw(r, mark, box.x, box.y+box.h/2, DS_ROWS_THUMB, 255);
+}
+
+static bool folder_keys(const mpage *p)
+{
+	const folder_list *c = p->ctx;
+	return p->n && c->row[p->cursor].dir;
+}
+
+static int folder_hints(mpage *p, key_hint *out)
+{
+	const bool dir = folder_keys(p);
+	out[0] = (key_hint){ "A", T(dir ? S_GAMES_OPEN : S_MP4_HINT_PLAY) };
+	out[1] = (key_hint){ "B", T(S_CONTROLS_BACK) };
+	if (dir) out[2] = (key_hint){ "X", T(S_MP4_FOLDER_TYPE) };
+	return dir ? 3 : 2;
+}
+
+static bool folder_accept(app *a, mpage *p, mp4_exit *how)
+{
+	folder_list *c = p->ctx;
+	const folder_row *row = &c->row[p->cursor];
+	if (row->dir) {
+		folder_path(row, c->next);
+		*how = MP4_BACK;
+		return true;
+	}
+	return mpage_after(a, video_item_open(a, row->al, row->ep), how);
+}
+
+static bool folder_type(app *a, mpage *p, mp4_exit *how)
+{
+	folder_list *c = p->ctx;
+	char dir[LIB_PATH];
+	const ds_bottom_row rows[] = {
+		[ML_FOLDER_AUTO] = { .word = T(S_MP4_FOLDER_AUTO) },
+		[ML_FOLDER_CLIPS] = { .word = T(S_MP4_CLIPS) },
+		[ML_FOLDER_SHOW] = { .word = T(S_MP4_VID_SHOWS) },
+		[ML_FOLDER_FILMS] = { .word = T(S_MP4_VID_FILMS) },
 	};
-	const bool paged = g_mp4_paged;
-	mp4_exit how = MP4_BACK;
+	folder_path(&c->row[p->cursor], dir);
+	const ml_folder_type was = mp4_folder_type(dir);
+	bottom_run b = { .under = mpage_under, .under_ctx = p,
+		.m = { .row = rows, .nrows = (int)SDL_arraysize(rows), .sel = was, .title = T(S_MP4_FOLDER_TYPE),
+		       .line = { dir }, .nlines = 1 } };
 	int k;
-
-	g_mpage_app = a;
-	mp4idx_open();
-	snprintf(p.heading, sizeof p.heading, "MP4 / %s", T(S_SYSMENU_MP4_VIDEOS));
-	/* Opened on something playing, straight to it, as the Library
-	 * (music_library) */
-	if (now && mpage_loaded()) how = mp4_now_screen(a);
-	if (how != MP4_CLOSE) {
-		g_mp4_paged = g_mpage_shot < 0;
-		do { how = mpage_run(a, &p); } while (how == MP4_REBUILT && a->running && !want_quit);
-		g_mp4_paged = paged;
+	if (g_mpage_shot >= 0) {
+		mpage_behind(a, p);
+		ds_bottom_menu_draw(a->r, &b.m, anim_now());
+		return false;
 	}
-	for (k = 0; k < VL_KINDS; k++) free(c.list[k].item);
-	return how;
+	k = bottom_menu_run(a, &b, true);
+	if (k == BOTTOM_GONE || !a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
+	if (g_mp4_gen != p->gen) { *how = MP4_REBUILT; return true; }
+	if (k < 0 || k == (int)was) return false;
+	if (!mp4_folder_set(dir, (ml_folder_type)k)) {
+		uisound_play(DS_SOUND_DENY);
+		mpage_say(T(S_MP4_FOLDER_ERROR));
+		return false;
+	}
+	snprintf(c->changed, LIB_PATH, "%s", dir);
+	*how = MP4_REBUILT;
+	return true;
 }
 
-/* ---- shots (--music video-PAGE [N [ROW]], tools/i18n-shots.py) ------------------------ */
+/* The path is the only thing carried across a folder type change. */
+mp4_exit video_folders(app *a, char changed[LIB_PATH], bool shot_type)
+{
+	char dir[LIB_PATH] = "Videos", focus[LIB_PATH] = "";
+	if (*changed) {
+		snprintf(focus, sizeof focus, "%s", changed);
+		snprintf(dir, sizeof dir, "%s", changed);
+		*strrchr(dir, '/') = '\0';
+		*changed = '\0';
+	}
+	while (a->running && !want_quit) {
+		folder_list c = { .changed = changed };
+		mpage p = { .ctx = &c, .count = folder_count, .name_of = folder_name,
+		            .videos = true, .lead = folder_icon, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
+		            .layout = mpage_wide, .row_h = DS_LIST_ROW, .accept = folder_accept,
+		            .hints = folder_hints, .keys_on = folder_keys, .x_key = folder_type };
+		if (!folder_read(&c, dir)) return MP4_BACK;
+		if (!c.n) { free(c.row); return MP4_BACK; }
+		for (int i = 0; i < c.n && *focus; i++) {
+			char path[LIB_PATH];
+			folder_path(&c.row[i], path);
+			if (!strcmp(path, focus)) { p.cursor = i; break; }
+		}
+		snprintf(p.heading, sizeof p.heading, "MP4 / %s / %s", T(S_MP4_FOLDERS), dir);
+		mp4_exit how = mpage_run(a, &p);
+		if (shot_type && g_mpage_shot >= 0 && folder_keys(&p)) folder_type(a, &p, &how);
+		free(c.row);
+		if (how != MP4_BACK || g_mpage_shot >= 0) return how;
+		if (c.next[0]) {
+			snprintf(dir, sizeof dir, "%s", c.next);
+			focus[0] = '\0';
+		} else {
+			char *sep = strrchr(dir, '/');
+			if (!sep) break;
+			snprintf(focus, sizeof focus, "%s", dir);
+			*sep = '\0';
+		}
+	}
+	return MP4_BACK;
+}
+
+mp4_exit video_destination(app *a, mh_item item)
+{
+	switch (item) {
+	case MH_CONTINUE: return list_page(a, VL_CONTINUE, NULL, NULL);
+	case MH_ADDED: return list_page(a, VL_ADDED, NULL, NULL);
+	case MH_SEARCH: return front_search(a);
+	default: return MP4_BACK;
+	}
+}
 
 void video_shot(app *a, const char *page, int arg, int row)
 {
@@ -1293,8 +1300,14 @@ void video_shot(app *a, const char *page, int arg, int row)
 		if (g_mp4.albums[i].show) show = i;
 	g_mpage_app = a;
 	g_mpage_shot = row;
-	if (!strcmp(page, "library")) { g_mpage_shot = arg; video_library(a, false); }
-	else if (!strcmp(page, "list")) list_page(a, (list_kind)arg, NULL, NULL);
+	if (!strcmp(page, "library")) { g_mpage_shot = arg; mp4_video_library(a, NULL); }
+	else if (!strcmp(page, "folders") || !strcmp(page, "folder-type")) {
+		char changed[LIB_PATH] = "";
+		video_folders(a, changed, !strcmp(page, "folder-type"));
+	}
+	else if (!strcmp(page, "list") && (arg == VL_SHOWS || arg == VL_FILMS || arg == VL_CLIPS))
+		mp4_browser(a, arg == VL_SHOWS ? MBR_SHOWS : arg == VL_FILMS ? MBR_FILMS : MBR_CLIPS);
+	else if (!strcmp(page, "list") && arg >= 0 && arg < VL_KINDS) list_page(a, (list_kind)arg, NULL, NULL);
 	else if (!strcmp(page, "found")) list_page(a, VL_SEARCH, arg ? "night" : "the", NULL);
 	/* A show by its number among the shows, whatever else is on the card */
 	else if (!strcmp(page, "show")) {

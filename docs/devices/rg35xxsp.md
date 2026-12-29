@@ -59,8 +59,10 @@ ticks, is the boundary between the kernel's share and userspace's; the
 launcher's log line `boot: first frame` marks the other end, in the same clock,
 as `docs/device-test-ab.md` uses it. The kernel's first edge - the instant the
 kernel takes over from U-Boot - is in neither: stamping it needs a program as
-the initramfs's `/rdinit`, and that tool is not in this tree yet. Until it
-lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
+the initramfs's `/rdinit`, and that tool is not in this tree yet. The log pack
+has the time without a stopwatch: `about.txt`'s `before the kernel`, from the
+processor's counter, which runs from reset (`src/device/startmarks.h`). Until
+the tool lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
 edges, and the table says so.
 
 ### What the kernel leaves out
@@ -141,7 +143,7 @@ time (it runs only where the card has already failed to boot).
 | The launcher's device file and Diatom's port | built and checked on the host; not run on a unit | `src/device/rg35xxsp.c`, `diatom/port/rg35xxsp.c` (the Pixel 2's, with the SP's keys, GPU node and codec) |
 | The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
 | Sound | the H616 codec's route is set at the start, its line out at 0 dB; the volume window is walked by ear on one unit (2026-12-24): positions 1 and 20, speaker and headphones | `src/device/rg35xxsp_levels.h` |
-| Improved Speaker | a tuning made by ear on a unit on 1.1.2, with the line out at 0 dB. | `res/speaker/rg35xxsp.tune`, [speaker tuning](../speaker-tuning.md) |
+| Improved Speaker | a tuning made by ear on a unit on 1.1.2, with the line out at 0 dB | `res/speaker/rg35xxsp.tune`, [speaker tuning](../speaker-tuning.md) |
 | The headphone jack | works on one unit (2026-12-24, this change on 1.1.2): the speaker goes quiet as headphones go in, they play, and it returns as they come out, through restarts. Their volume window is the speaker's, walked by ear at both ends with the line out at 0 dB | below, "The hardware" and "The headphone jack" |
 | Wi-Fi, the hotspot | on one unit (2026-12-24) it joined a home network, and the hotspot came up in 1.4 s. On another (2026-12-26, [Board 449](https://zyperos.com/board/449)) a phone joined that hotspot and used Wi-Fi File Transfer on it | `board/rg35xxsp/rg35xxsp.config` |
 | Player 2 (NES and Super Nintendo), the Link Cable over Wi-Fi | built: p2d in the payload, the kernel's `INET_DIAG_DESTROY` for the link's cut; not tried | the profile's `player2` and `link_wifi`; below, "Player 2 and the Link Cable" |

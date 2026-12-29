@@ -281,7 +281,11 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
                                     break
                             else:
                                 deskwalk.tap(sock, key)
-                            if not waited(lambda: seen(log(), text), f'{key}: {text!r} drawn'):
+                            # MP4 Home draws an icon and MP4. Its full page name is in desk state.
+                            if text == 'MP4 / Library':
+                                if not waited(lambda: ask(sock, 'state').get('screen') == text, 'MP4 Home'):
+                                    break
+                            elif not waited(lambda: seen(log(), text), f'{key}: {text!r} drawn'):
                                 break
                         else:
                             if settle:
@@ -353,7 +357,7 @@ def main():
         log = start(desk, tmp, card, 'song', NOW, steps=(('b', SHELF), ('b', HOME)),
                     settle=says(f'paused\talbum\t83.4\t{SONG}'))
         check(f'mp4: resumed {SONG} at 83.4, paused' in log, 'the start resumes it, paused')
-        check(seen(log, SHELF) and seen(log, NOW) and seen(log, HOME),
+        check(seen(log, 'Music') and seen(log, NOW) and seen(log, HOME),
               'Now Playing opens by itself on it, Paused; B goes back to the Library and B again leaves')
         check(row(card) == f'paused\talbum\t83.4\t{SONG}',
               f'the row says paused now, at the same second ({row(card)!r})')

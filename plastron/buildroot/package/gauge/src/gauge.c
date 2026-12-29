@@ -77,6 +77,7 @@
 #include <unistd.h>
 
 #include "lights.h"
+#include "charge_once.h"
 
 #define BOARD   "/etc/default/gauge"
 #define TEST    "/tmp/gauge-test"
@@ -174,6 +175,16 @@ static int limit_set(void)
 		return 0;
 	snprintf(path, sizeof path, "%.*s/charge_control_end_threshold", (int)(slash - STATUS), STATUS);
 	return read_int(path, 100) < 100;
+}
+
+/* The launcher cannot see a cable change while an app or port runs.
+ * Keep the saved limit in force from the unplug, not from its next start. */
+static void charge_disconnected(unsigned long long seq)
+{
+	if (CHARGER_TOO[0]) return;  /* no charge limit with a separate DC input */
+	if (charge_restore(at("/tmp/zyperos_charge_full"), at("/tmp/zyperos_charge_lock"),
+	                   STATUS, CHARGER, seq) < 0)
+		log_to_kernel("gauge: could not restore the charge limit after unplug\n");
 }
 
 /* The battery: its level, the cable (in when either input says so, where the
@@ -455,11 +466,10 @@ int main(void)
 		led_fd[i] = open(path, O_WRONLY | O_CLOEXEC);
 	}
 	if (!board || (frame_fd < 0 && one_fd < 0 && led_fd[0] < 0 && led_fd[4] < 0)) {
-		/* No lights to drive: wait here rather than let init respawn us
-		 * over and over */
+		/* The charger's events still matter without working LEDs. Do
+		 * not use a frame whose map the board reader rejected. */
 		log_to_kernel("gauge: no battery lights in this device tree\n");
-		for (;;)
-			pause();
+		if (frame_fd >= 0) { close(frame_fd); frame_fd = -1; }
 	}
 
 	sigemptyset(&sigs);
@@ -475,6 +485,8 @@ int main(void)
 		close(pf[1].fd);
 		pf[1].fd = -1;
 	}
+	if (pf[1].fd < 0)
+		log_to_kernel("gauge: no charger events, only the sampled cable state\n");
 	pf[1].events = POLLIN;
 	pf[2].fd = open_fifo();
 	pf[2].events = POLLIN;
@@ -497,6 +509,7 @@ int main(void)
 			int pct, plugged, held;
 
 			read_battery(&pct, &plugged, &held);
+			charge_disconnected(0);  /* a reconnect can finish a pending restore */
 			lights_battery(&st, pct, plugged, held, now);
 			read_at = now;
 		}
@@ -532,11 +545,24 @@ int main(void)
 			}
 		}
 		if (pf[1].revents & POLLIN) {
-			char buf[2048];
+			char buf[4096];
 
-			/* Any uevent is a reason to look again; reading them is cheaper
-			 * than sorting them */
-			while (recv(pf[1].fd, buf, sizeof buf, 0) > 0) { }
+			/* Consume every edge in order, including an unplug and replug
+			 * before the next look at sysfs. Only trust kernel messages. */
+			for (;;) {
+				struct sockaddr_nl from = { 0 };
+				socklen_t len = sizeof from;
+				ssize_t n = recvfrom(pf[1].fd, buf, sizeof buf, 0, (struct sockaddr *)&from, &len);
+
+				if (n <= 0) {
+					if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)
+						log_to_kernel("gauge: lost kernel events, checking the cable\n");
+					break;
+				}
+				if (len != sizeof from || from.nl_family != AF_NETLINK || from.nl_pid != 0) continue;
+				unsigned long long seq = charge_unplug(buf, (size_t)n, CHARGER);
+				if (seq) charge_disconnected(seq);
+			}
 			read_at = -READ_MS;
 		}
 		if (pf[2].revents & POLLIN)

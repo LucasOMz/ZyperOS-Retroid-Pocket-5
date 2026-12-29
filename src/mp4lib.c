@@ -485,12 +485,44 @@ static bool scan_into(ml_lib *out, caps *c, const char *root, const char *prefix
  * any depth are not here. `rel` is its path from the card. */
 typedef struct vnode vnode;
 struct vnode {
+	ml_folder_type type;
+	bool inherited_show; /* part of the parent show when named as a season */
 	char *name, *rel;
 	names files;
 	names samples;           /* a release's samples of them, their paths from here */
 	vnode **dirs;
 	int ndirs;
 };
+
+static bool clip_folder(const char *name)
+{
+	return !strcasecmp(name, "Music Videos") || !strcasecmp(name, "Music Clips") ||
+	       !strcasecmp(name, "MusicVideos") || !strcasecmp(name, "Videoclipes");
+}
+
+/* Apply overrides to the same folder tree on a cached or fresh scan.
+ * A film or clip collection stays flat even in numbered subfolders. */
+static void folder_types(vnode *n, const ml_folder_rule *rules, ml_folder_type inherited)
+{
+	n->type = inherited;
+	n->inherited_show = inherited == ML_FOLDER_SHOW;
+	if (n->type == ML_FOLDER_AUTO && clip_folder(n->name)) n->type = ML_FOLDER_CLIPS;
+	for (const ml_folder_rule *r = rules; r; r = r->next)
+		if (!strcmp(n->rel, r->rel)) {
+			n->type = r->type;
+			n->inherited_show = false;
+			break;
+		}
+	for (int i = 0; i < n->ndirs; i++)
+		folder_types(n->dirs[i], rules, n->type);
+}
+
+/* A season of a forced show still belongs to that show. A closer choice
+ * starts a separate collection, even if that choice is also Shows. */
+static bool joins_show(const vnode *n)
+{
+	return n->type == ML_FOLDER_AUTO || n->inherited_show;
+}
 
 static void vnode_free(vnode *n)
 {
@@ -532,6 +564,10 @@ static bool sample_folder(const char *name) { return !strcasecmp(name, "sample")
  * out of the library for its name, so each is a film (samples_done). */
 static void samples_apart(vnode *n)
 {
+	if (n->type == ML_FOLDER_CLIPS || n->type == ML_FOLDER_FILMS) {
+		for (int i = 0; i < n->ndirs; i++) samples_apart(n->dirs[i]);
+		return;
+	}
 	bool *is = calloc((size_t)n->files.n + 1, sizeof *is);
 	int i, k, d;
 
@@ -547,7 +583,7 @@ static void samples_apart(vnode *n)
 
 		samples_apart(c);
 		/* "Sample" beside a video: all in it are samples */
-		if (n->files.n > 0 && sample_folder(c->name) && c->ndirs == 0) {
+		if (joins_show(c) && n->files.n > 0 && sample_folder(c->name) && c->ndirs == 0) {
 			for (k = 0; k < c->files.n + c->samples.n; k++) {
 				char in[LIB_PATH];
 
@@ -619,7 +655,7 @@ static void show_file(vshow *s, const vnode *n, const char *file, int season, co
 	s->n++;
 }
 
-/* Everything under `n`, at any depth */
+/* A nested folder with its own type is collected with the other non-episodes. */
 static void show_tree(vshow *s, const vnode *n, int season)
 {
 	vn_episode here;
@@ -632,7 +668,8 @@ static void show_tree(vshow *s, const vnode *n, int season)
 		char who[VN_NAME];
 		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
 
-		show_tree(s, n->dirs[i], is == VN_SEASON || is == VN_EXTRAS ? k : season);
+		if (joins_show(n->dirs[i]))
+			show_tree(s, n->dirs[i], is == VN_SEASON || is == VN_EXTRAS ? k : season);
 	}
 }
 
@@ -741,6 +778,56 @@ static void film_done(vscan *v, const vnode *n, const char *file, bool own)
 	t->titled = true;
 }
 
+/* The common "01 Artist - Title" form. The original path remains the
+ * key for playback, pictures and history. */
+static void clip_names(const char *path, char *title, size_t tn, char *artist, size_t an)
+{
+	char name[LIB_PATH], *sep;
+	const char *file = strrchr(path, '/');
+
+	ml_track_name(file ? file + 1 : path, name, sizeof name);
+	sep = strstr(name, " - ");
+	if (sep && sep != name && sep[3]) {
+		*sep = 0;
+		if (artist) snprintf(artist, an, "%s", name);
+		if (title) snprintf(title, tn, "%s", sep + 3);
+	} else {
+		if (title) snprintf(title, tn, "%s", name);
+		if (artist) {
+			const char *start = file;
+			artist[0] = 0;
+			while (start && start > path && start[-1] != '/') start--;
+			if (start && start > path) {
+				snprintf(name, sizeof name, "%.*s", (int)(file - start), start);
+				if (!clip_folder(name)) snprintf(artist, an, "%s", name);
+			}
+		}
+	}
+}
+
+void ml_clip_artist(const ml_track *t, char *out, size_t n)
+{
+	if (n) clip_names(t->path, NULL, 0, out, n);
+}
+
+static void clip_done(vscan *v, const vnode *n, const char *file)
+{
+	char path[LIB_PATH], title[VN_NAME];
+	ml_album *al;
+	ml_track *t;
+
+	if (snprintf(path, sizeof path, "%s/%s", n->rel, file) >= (int)sizeof path) return;
+	clip_names(path, title, sizeof title, NULL, 0);
+	if (!(al = video_album(v, title, 0))) return;
+	al->clip = true;
+	al->dir = (int)strlen(n->rel);
+	if (!(t = video_track(v, al, path))) { v->l->nalbums--; return; }
+	snprintf(t->name, sizeof t->name, "%s", title);
+	t->titled = true;
+}
+
+static void visit(vscan *v, const vnode *n);
+
 /* The samples of `n`'s videos, and of what is under it with `deep`, each a
  * film by its own name; one that is only called "sample" by its folder's */
 static void samples_done(vscan *v, const vnode *n, bool deep)
@@ -765,7 +852,10 @@ static void samples_done(vscan *v, const vnode *n, bool deep)
 			snprintf(v->l->tracks[al->first].name, sizeof v->l->tracks[0].name, "%s", bare);
 		}
 	}
-	for (i = 0; deep && i < n->ndirs; i++) samples_done(v, n->dirs[i], true);
+	for (i = 0; deep && i < n->ndirs; i++) {
+		if (!joins_show(n->dirs[i])) visit(v, n->dirs[i]);
+		else samples_done(v, n->dirs[i], true);
+	}
 }
 
 /* The show called `name` among `s`, made when there is none yet. Of two shows
@@ -838,8 +928,6 @@ static void video_artist(vscan *v, int before, const char *name)
 	ar->kind = ML_VIDEOS;
 }
 
-static void visit(vscan *v, const vnode *n);
-
 /* The folder is one show's: with its season folders, or all by itself */
 static void visit_show(vscan *v, const vnode *n)
 {
@@ -856,7 +944,8 @@ static void visit_show(vscan *v, const vnode *n)
 	for (i = 0; i < n->ndirs; i++) {
 		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
 
-		if (is == VN_NO_SEASON || (is == VN_SEASON && who[0] && !akin(who, own))) visit(v, n->dirs[i]);
+		if (!joins_show(n->dirs[i]) || is == VN_NO_SEASON || (is == VN_SEASON && who[0] && !akin(who, own)))
+			visit(v, n->dirs[i]);
 		else { show_tree(&s, n->dirs[i], k); samples_done(v, n->dirs[i], true); }
 	}
 	show_done(v, &s);
@@ -880,6 +969,8 @@ static void visit_mixed(vscan *v, const vnode *n, bool artists)
 		vn_episode e;
 		vshow *to;
 		int had = ns;
+
+		if (d->type != ML_FOLDER_AUTO) continue;
 
 		if (vn_season(d->name, &k, who) != VN_SEASON || !who[0]) {
 			vn_read(d->name, &e);
@@ -1026,6 +1117,7 @@ static bool is_show(const vnode *n)
 	for (i = 0; i < n->ndirs; i++) {
 		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
 
+		if (n->dirs[i]->type != ML_FOLDER_AUTO) continue;
 		if (is == VN_SEASON && (!who[0] || akin(who, n->name))) {
 			char title[VN_NAME];
 			int y;
@@ -1105,7 +1197,13 @@ static void shows_apart(ml_lib *l)
 
 static void visit(vscan *v, const vnode *n)
 {
-	if (is_show(n)) visit_show(v, n);
+	if (n->type == ML_FOLDER_CLIPS || n->type == ML_FOLDER_FILMS) {
+		for (int i = 0; i < n->files.n; i++) {
+			if (n->type == ML_FOLDER_CLIPS) clip_done(v, n, n->files.v[i]);
+			else film_done(v, n, n->files.v[i], n->files.n == 1);
+		}
+		for (int i = 0; i < n->ndirs; i++) visit(v, n->dirs[i]);
+	} else if (n->type == ML_FOLDER_SHOW || is_show(n)) visit_show(v, n);
 	else visit_mixed(v, n, false);
 }
 
@@ -1265,12 +1363,12 @@ static vnode *videos_tree(const ml_videos *v)
 	return top;
 }
 
-static void scan_videos(ml_lib *out, caps *c, const ml_videos *list)
+static void scan_videos(ml_lib *out, caps *c, const ml_videos *list, const ml_folder_rule *rules)
 {
 	vscan v = { out, c };
 	vnode *top = videos_tree(list);
 
-	if (top) samples_apart(top);
+	if (top) { folder_types(top, rules, ML_FOLDER_AUTO); samples_apart(top); }
 	if (top) visit_mixed(&v, top, true);
 	shows_apart(out);
 	vnode_free(top);
@@ -1325,6 +1423,11 @@ bool ml_scan_card(const char *card, ml_lib *out)
 
 bool ml_scan_card_with(const char *card, const ml_videos *v, ml_lib *out)
 {
+	return ml_scan_card_typed(card, v, out, NULL);
+}
+
+bool ml_scan_card_typed(const char *card, const ml_videos *v, ml_lib *out, const ml_folder_rule *rules)
+{
 	char dir[LIB_PATH * 2];
 	caps c = { 0 };
 	bool music, books;
@@ -1334,7 +1437,7 @@ bool ml_scan_card_with(const char *card, const ml_videos *v, ml_lib *out)
 	music = scan_into(out, &c, dir, "Music", ML_MUSIC);
 	snprintf(dir, sizeof dir, "%s/Audiobooks", card);
 	books = scan_into(out, &c, dir, "Audiobooks", ML_BOOKS);
-	scan_videos(out, &c, v);
+	scan_videos(out, &c, v, rules);
 	return music || books || v->folder;
 }
 

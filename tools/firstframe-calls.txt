@@ -59,8 +59,8 @@ channels_load
 charge_boot a start on the charger draws its own screen first
 charge_boot_gate
 charge_dark_over
-charge_limit_apply
 charge_limit_load
+charge_limit_sync the charger needs the saved limit before the charging screen opens
 chv_earned_load
 cli_asks
 clock24_load
@@ -140,7 +140,6 @@ icons_kept_begin after the first picture: the next start's icons
 idle_due_home the empty battery's stop, asked each pass
 immich_start  copies the names of the systems, and asks nothing of a card or a network
 immichd_load  a few settings: Album is on the home for a server's photos alone, too
-is_add a new card's home stands on Add your games: a comparison of the shelf's own tag
 is_apps back from a port, whether it was one of Apps: a tag compared
 jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main
@@ -174,6 +173,8 @@ memset
 menu_closing a flag, no read
 mesh_shot_set a picture's argument (--mesh): not in a normal start
 mesh_start a cut sign-out ends before anything of it is shown or run; one look at the card with no sign-in, its program waits for late_work_start_over()
+mix_enabled reads the inherited audio mode to defer the shared output until the first draw
+mix_worker a separate --audio-mix process only, never called by the home or a game
 mk_init
 mk_wear_menu_button
 mkdir
@@ -183,6 +184,7 @@ mp4_follow_main
 mp4_hand_take
 mp4_poll
 mp4_resume_open
+mp4_resume_queue restore the paused queue before the game starts or Now Playing opens
 mp4_setup
 mp4keys_last_migrate
 mp4keys_migrate
@@ -285,15 +287,14 @@ ra_flush_watch
 ra_news_watch
 ra_sent_news
 ram_idle_set
+record_shot a flag of --shot: --recording, the time its pill says
 recsign_share_shot a flag of --shot
 recsign_shot a flag of --shot
 redraw_now
-remove
 render
 restart_said_keys a key of the home, no work
 restore_place
 result_message
-resume_start
 saver_load
 saver_pass
 scan_thread
@@ -350,6 +351,7 @@ sshlink_stop
 start_early the start before the scripts, its gate
 start_early_mark the log's times and the home's word
 start_early_on whether it is such a start
+start_early_pic whether a first picture is on the panel, for the home to be drawn over: a look at a file in memory
 start_early_thread the scan's thread, with an early start's priority
 start_early_threads_end their priority given back
 start_early_video the display's thread, joined

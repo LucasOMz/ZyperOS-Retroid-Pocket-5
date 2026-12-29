@@ -114,6 +114,10 @@ bool sshlink_on(void);
 /* SSH over Wi-Fi's last start found no key to take (sshlink_start_net) */
 bool sshlink_needs_key(void);
 
+/* Leave the failed Wi-Fi start behind when it no longer applies. This
+ * clears only its missing-key notice, never a listener or a lockout. */
+bool sshlink_clear_missing_key(void);
+
 /* The last start did not come up, or what it started ended by itself */
 bool sshlink_failed(void);
 

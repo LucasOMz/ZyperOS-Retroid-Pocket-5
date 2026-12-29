@@ -390,8 +390,8 @@ release:
 check-installer:
 	@sh tools/check-version.sh
 	@sh installer/tools/check-design.sh
-	@if command -v node > /dev/null 2>&1; then node installer/tools/check-card.mjs; \
-	else echo "check-card: skipped, it needs node"; fi
+	@if command -v node > /dev/null 2>&1; then node installer/tools/check-card.mjs && node installer/tools/check-setup.mjs; \
+	else echo "check-card and check-setup: skipped, they need node"; fi
 	@python3 installer/tools/check-ci-paths.py
 
 # The ScreenScraper developer pair, from .screenscraper.env in this directory
@@ -738,7 +738,7 @@ check-zyrec:
 
 # zycap, the whole system's picture and sound (src/zycap/), over a source made
 # here in place of a panel and a codec (tools/zycap-fake.c)
-ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c pace.c serve.c share.c sign.c)
+ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c headset.c pace.c serve.c share.c sign.c)
 check-zycap: build-native/zycap-check
 	@rm -rf build-native/zycap-files && mkdir -p build-native/zycap-files
 	@./build-native/zycap-check ./build-native/zycap-fake build-native/zycap-files 2> build-native/zycap.log
@@ -753,9 +753,16 @@ build-native/zycap-fake build-native/zycap-sign-fake: tools/zycap-fake.c tools/z
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-fake.c src/zycap/zycap.c $(ZYCAP_PLAIN) -lpthread -lm
 
-build-native/zycap-check: tools/zycap-check.c tools/zycap-door.h tools/zycap-fake.h src/capsay.c src/capsay.h build-native/zycap-fake FORCE
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-check.c \
-	      $(addprefix src/zycap/,card.c ear.c pace.c share.c) src/capsay.c -lpthread -lm
+# The headset's side is the Bluetooth sound daemon's: the patch's own file, as it is
+HEARD_PATCH := plastron/buildroot/board/zyperos/patches/bluez-alsa/0001-what-goes-to-the-headset-for-a-recording.patch
+build-native/heard/heard.c build-native/heard/heard.h: build-native/heard/%: $(HEARD_PATCH)
+	@mkdir -p build-native/heard
+	@awk '/^--- /{f=""} /^\+\+\+ /{f=$$2; next} f=="b/src/$*" && /^\+/{print substr($$0,2)}' $< > $@
+	@[ -s $@ ] || { echo "check-zycap: no src/$* in $<"; rm -f $@; exit 1; }
+
+build-native/zycap-check: tools/zycap-check.c tools/zycap-door.h tools/zycap-fake.h src/capsay.c src/capsay.h build-native/heard/heard.c build-native/heard/heard.h build-native/zycap-fake FORCE
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -Ibuild-native/heard -o $@ tools/zycap-check.c \
+	      $(addprefix src/zycap/,card.c ear.c headset.c pace.c share.c) build-native/heard/heard.c src/capsay.c -lpthread -lm
 
 build-native/zycap-sign-check: tools/zycap-sign-check.c tools/zycap-door.h tools/zycap-fake.h src/zycap/sign.c src/zycap/sign.h src/recplane.h src/capshare.h build-native/zycap-sign-fake FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-sign-check.c src/zycap/sign.c -lpthread -lm
@@ -1135,6 +1142,7 @@ build-native/battempty-check: tools/battempty-check.c src/battempty.c src/battem
 # time to full through CC and CV, and its rules. Plain C, no device.
 check-charging: build-native/charging-check
 	@./build-native/charging-check
+	@CC="$(CC)" python3 tools/charge-restore-check.py
 
 # The charging screen's z's are Zyper's pixel z's (tools/charging-zees-check.py):
 # the real launcher's shot as the Brick, its panel the screen's pixels, in
@@ -1488,10 +1496,10 @@ build-native/portzip-check: tools/portzip-check.c src/portzip.c src/portzip.h $(
 check-portwhy: build-native/portwhy-check
 	@./build-native/portwhy-check
 
-build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h \
+build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h tools/pkdrew.c tools/pkdrew.h \
                             src/portclosed.c src/portclosed.h src/confirmq.c src/confirmq.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c \
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c tools/pkdrew.c \
 	      src/portclosed.c src/confirmq.c $(I18N_SRC)
 
 # The PortMaster installer itself (res/portmaster/pm-install.py), on this
@@ -1645,6 +1653,14 @@ check-quick-glide:
 		$(MAKE) --no-print-directory native || exit 1; \
 	fi
 	@python3 tools/quick-glide-check.py
+
+# A line too long for its tile of Quick Settings slides under the cursor, in the
+# host launcher's pictures
+check-quick-slide:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/quick-slide-check.py
 
 # Night Mode (src/nightmode.h): its warmth in the table, the file's nights
 # and the clock against them, the nights in two zones across summer time's
@@ -2535,6 +2551,11 @@ check-pmcard: native
 check-port-nostates: native
 	@python3 tools/port-nostates-check.py
 
+# Back into a port after a power-off: one power-off, one way back
+# (tools/port-back-check.py)
+check-port-back: native
+	@python3 tools/port-back-check.py
+
 # MENU > System > Storage with a tab for each card, in the real launcher
 # (tools/storage-walk-check.py): desk mode's dummy window as the R36S,
 # cardslot a state file and a FIFO of the walk's own; the tabs, Use for Games
@@ -2642,6 +2663,10 @@ check-usbrole:
 		-o build-native/usbrole-link-check plastron/buildroot/package/usbrole/tests/link-check.c \
 		plastron/buildroot/package/usbrole/src/link.c plastron/buildroot/package/usbrole/src/linkio.c -lpthread && \
 		build-native/usbrole-link-check
+	@cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
+		-o build-native/usbrole-contact-check plastron/buildroot/package/usbrole/tests/contact-check.c \
+		plastron/buildroot/package/usbrole/src/contact.c plastron/buildroot/package/usbrole/src/rule.c && \
+		build-native/usbrole-contact-check
 
 # USB Device Connected, the launcher's half of usbrole (src/usbpower.h):
 # usbrole's state lines, a request written whole and never through a link,
@@ -2774,14 +2799,14 @@ build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
 
-# What stands beside Share Screen's code, whole in every language (src/hotfit.h)
+# What stands beside a code to scan, whole in every language (src/hotfit.h)
 check-hotfit: build-native/hotfit-check
 	@./build-native/hotfit-check
 
-build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h src/qr.c src/qr.h $(I18N_SRC) FORCE
+build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/hotfit-check.c src/linebreak.c src/qr.c $(I18N_SRC)
+	      -o $@ tools/hotfit-check.c src/linebreak.c $(I18N_SRC)
 
 # The modules of a QR code as text, for pictures drawn on the host
 build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
@@ -3266,7 +3291,7 @@ cjk-font:
 # (src/meshart.c); then the folders pixelart.py names itself (its LAUNCHER)
 PIXELART_C := things/album-favorites things/album-pictures things/album-deleted \
               things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
-              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv
+              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette
 
 # Quick Settings' color drawings (src/quickart.c)
 QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
@@ -3274,7 +3299,8 @@ QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rum
               record network share-screen share-games colors saver pad \
               switch-on switch-on-cursor switch-off switch-off-dark \
               sun-0 sun-1 sun-2 sun-3 sun-4 sun-5 sun-boost \
-              speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost)
+              speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost \
+              game-speaker-0 game-speaker-1 game-speaker-2 game-speaker-3 game-speaker-4)
 QUICKART_MAKE = python3 design/tools/pixelart.py c --guard ZYPEROS_QUICKART_ROWS_H $(QUICKART_C)
 
 design:
@@ -3318,6 +3344,9 @@ build-native/uisound-check: tools/uisound-check.c src/uisound.c src/uisound.h \
 # hand-over make, with no step larger than its own. Plain C, no SDL or ALSA.
 check-pcmmix: build-native/pcmmix-check
 	@./build-native/pcmmix-check
+ifeq ($(shell uname -s),Linux)
+	@./build-native/mixbus-check
+endif
 
 build-native/pcmmix-check: tools/pcmmix-check.c src/pcmmix.c src/pcmmix.h FORCE
 	@mkdir -p build-native
@@ -3671,7 +3700,7 @@ build-native/usblink-check: tools/usblink-check.c src/usblink.c src/usblink.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -DDEV_SCRIPT='"$(CURDIR)/build-native/usblink-check-S50dropbear"' \
 	      -DUSBLINK_CHECK_SCRIPT='"$(CURDIR)/build-native/usblink-check-S50dropbear"' \
-	      -o $@ tools/usblink-check.c src/usblink.c src/usbport.c src/udcpeer.c src/db.c src/atomic.c -lsqlite3
+	      -o $@ tools/usblink-check.c src/usblink.c src/usbport.c src/usbpower.c src/udcpeer.c src/db.c src/atomic.c -lsqlite3
 
 # A port that is a USB host by default, held for a computer by File Transfer
 # (src/usbport.h): the launcher's code and usbrole's rule together, usbrole's
@@ -3681,11 +3710,11 @@ build-native/usblink-check: tools/usblink-check.c src/usblink.c src/usblink.h sr
 check-usbhold: build-native/usbhold-check
 	@./build-native/usbhold-check
 
-build-native/usbhold-check: tools/usbhold-check.c src/usblink.c src/usblink.h src/usbpeer.h src/usbport.c src/usbport.h src/udcpeer.c src/udcpeer.h plastron/buildroot/package/usbrole/src/rule.c plastron/buildroot/package/usbrole/src/rule.h plastron/buildroot/package/usbdrive/src/hostport.c plastron/buildroot/package/usbdrive/src/hostport.h FORCE
+build-native/usbhold-check: tools/usbhold-check.c src/usblink.c src/usblink.h src/usbpeer.h src/usbport.c src/usbport.h src/udcpeer.c src/udcpeer.h plastron/buildroot/package/usbrole/src/rule.c plastron/buildroot/package/usbrole/src/rule.h plastron/buildroot/package/usbrole/src/contact.c plastron/buildroot/package/usbrole/src/contact.h plastron/buildroot/package/usbdrive/src/hostport.c plastron/buildroot/package/usbdrive/src/hostport.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -DDEV_SCRIPT='"$(CURDIR)/build-native/usbhold-check-no-dropbear"' \
-	      -o $@ tools/usbhold-check.c src/usblink.c src/usbport.c src/udcpeer.c \
+	      -o $@ tools/usbhold-check.c src/usblink.c src/usbport.c src/usbpower.c src/udcpeer.c src/atomic.c plastron/buildroot/package/usbrole/src/contact.c \
 	      plastron/buildroot/package/usbrole/src/rule.c plastron/buildroot/package/usbdrive/src/hostport.c
 
 # The device profiles (src/device/profile.h): each one whole, today's answers
@@ -3855,7 +3884,7 @@ check-device-compile:
 		echo "    for $$d (tools/pkdev_$$b.c)"; \
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
 			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
-			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
+			tools/portkeys.c tools/pkkeys.c tools/pkdrew.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
 			tools/pkshutter.c src/pcm_out.c tools/pkcopy.c tools/pkmotor.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
 			tools/pklayer.c tools/pklayer_sunxi.c src/profile.c; \
 	done; \
@@ -4651,6 +4680,10 @@ build-native/zyperhead-check: tools/zyperhead-check.c src/zyperhead.c src/zyper.
 # MP4's settings under its own name (src/mp4keys.h): a handheld's "muse."
 # settings from before 1.1.0 moved under "mp4." at its first start, each
 # value kept; the new one kept where both are; nothing for a second start
+build-native/mp4home-check: tools/mp4home-check.c src/mp4home.h src/mp4queue.c src/mp4queue.h src/tween.c src/tween.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/mp4home-check.c src/mp4queue.c src/tween.c -lm
+
 check-mp4keys: build-native/mp4keys-check
 	@./build-native/mp4keys-check
 
@@ -4888,7 +4921,7 @@ check-bt: build-native/bt-check
 
 BT_CHECK_SRC = tools/bt-check.c src/bt.c src/bt_menu.c src/private.c src/capsay.c src/menu.c src/btjob.c src/btlook.c src/spawnread.c \
                src/keyhints.c src/spawn.c src/atomic.c
-build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
+build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/btvol.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
                       src/spawnread.h src/spawn.h src/atomic.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
@@ -4950,10 +4983,8 @@ build-native/vidplace-check: tools/vidplace-check.c src/vidplace.c src/vidplace.
 check-mp4look: build-native/mp4look-check
 	@./build-native/mp4look-check
 
-# START on MP4's shelf turns its View (DESIGN.md 11.67), on the real launcher
-# in desk mode's dummy window, as check-desk runs it: Covers, Grid, List and
-# round (no Video), kept as view.MP4, and SELECT with START, the lock's
-# pair, in either order, turns nothing.
+# Music opens the album browser. Check tab focus, wrap, Back, and both
+# orders of the lock chord without changing the system view.
 check-mp4views: native
 	@python3 tools/mp4views-check.py
 
@@ -4978,6 +5009,17 @@ build-native/mp4look-check: tools/mp4look-check.c src/mp4look.c src/mp4look.h sr
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/mp4look-check.c src/mp4look.c $(DEVICE_PROFILES) -lm
+
+# MP4's Vinyl round a whole turn (src/pixvinyl.h): the cover inside its ring
+# at every angle on every panel size, the record's marks turning with it, and
+# the print of a label with no cover.
+check-pixvinyl: build-native/pixvinyl-check
+	@SDL_VIDEODRIVER=dummy ./build-native/pixvinyl-check
+
+build-native/pixvinyl-check: tools/pixvinyl-check.c src/pixvinyl.c src/pixvinyl.h src/vinyl.c src/vinyl.h src/mp4look.c src/mp4look.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) \
+	      -o $@ tools/pixvinyl-check.c src/pixvinyl.c src/vinyl.c src/mp4look.c $$(pkg-config --libs sdl2) -lm
 
 # An album cover's main color (src/covercolor.h), the cassette's stripe and
 # the vinyl's: one color, a title on white, the larger of two, grey.
@@ -5035,12 +5077,14 @@ build-native/p2ws-check: tools/p2ws-check.c src/p2d/ws.c src/p2d/ws.h src/sha1.c
 # itself over the loopback (tools/zystream-check.py): what a stranger gets,
 # the door, two viewers, a viewer gone silent. Each half skips without its
 # libraries (libcrypto; libx264 and Opus for the program).
-check-zystream: build-native/zystream-check build-native/zystream build-native/zystream-hard build-native/zystream-hostile
+check-zystream: build-native/zystream-check build-native/zystream build-native/zystream-pump-check build-native/zystream-hard build-native/zystream-hostile
 	@if [ -x build-native/zystream-check ]; then ./build-native/zystream-check; \
 	 else echo "check-zystream: skipped (no libcrypto)"; fi
 	@$(MAKE) --no-print-directory build-native/zysource-check
 	@if [ -x build-native/zysource-check ]; then ./build-native/zysource-check build-native/zysource-check.cap build-native/zycap-fake 2> build-native/zysource.log; \
 	 else echo "check-zystream: the source's half skipped (no libx264 or Opus)"; fi
+	@if [ -x build-native/zystream-pump-check ]; then ./build-native/zystream-pump-check; \
+	 else echo "check-zystream: the slow encoder check skipped (no sender libraries)"; fi
 	@python3 tools/zystream-check.py
 	@if [ -x build-native/zystream-hostile ]; then ./build-native/zystream-hostile build-native/zystream-hard tools/zystream-test; \
 	 else echo "check-zystream: the hostile half skipped (no OpenSSL)"; fi
@@ -5117,13 +5161,21 @@ build-native/zycast-check: tools/zycast-check.c $(ZYCAST_CORE) $(wildcard src/zy
 # The launcher's side of Share Screen (src/screenshare.c) on a pretend handheld,
 # of a share to a TV (src/sharetv.c), which TVs are listed (src/tvfind.c), and
 # when a share left alone ends (src/shareidle.h)
-check-screenshare: build-native/screenshare-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
+check-screenshare: build-native/sharehot-check build-native/screenshare-check build-native/sharefront-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
 	@./build-native/screenshare-check
+	@./build-native/sharehot-check
+	@./build-native/sharefront-check
 	@./build-native/sharetv-check
 	@./build-native/tvfind-check
 	@./build-native/shareidle-check
 	@./build-native/sharetie-check
 	@./build-native/sharebeside-check
+
+# Its address: the name, and port 80 leading to the page (src/sharefront.c)
+build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/mdns.h src/httpd.c src/httpd.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/sharefront-check.c src/httpd.c -lz
 
 # A share to a TV beside one to browsers: a TV that fails touches nothing of the other
 build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE
@@ -5146,14 +5198,18 @@ build-native/shareidle-check: tools/shareidle-check.c src/shareidle.h src/screen
 build-native/tvfind-check: tools/tvfind-check.c src/tvfind.c src/tvfind.h src/zycast/castfind.c src/zycast/castfind.h src/mdns.c src/mdns.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-	      -o $@ tools/tvfind-check.c src/tvfind.c src/zycast/castfind.c src/mdns.c
+	      -o $@ tools/tvfind-check.c src/tvfind.c src/zycast/castfind.c
 
 build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h src/screenshare.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/sharetv-check.c src/sharetv.c
 
-build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/latework.h FORCE
+build-native/sharehot-check: tools/sharehot-check.c src/hotspotuse.c src/hotspotuse.h src/hotspot.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/sharehot-check.c src/hotspotuse.c
+
+build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/shareusb.h src/latework.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/screenshare-check.c src/screenshare.c
@@ -5168,15 +5224,17 @@ build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h)
 		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
 	 else rm -f $@; fi
 
-# zystream under the address and the undefined-behavior sanitizers, and who
-# is hostile to it on the loopback (tools/zystream-hostile.c): a stranger
-# with no code, and a guest that was let in and sends what no browser sends
-build-native/zystream-hard: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+# Two builds under the sanitizers: the sender with a slow encoder for
+# one turn at a time, and the sender itself for tools/zystream-hostile.c.
+build-native/zystream-pump-check: tools/zystream-pump-check.c tools/zycap-write.h
+build-native/zystream-pump-check: ZS_MAIN = tools/zystream-pump-check.c
+build-native/zystream-hard: ZS_MAIN = src/zystream/main.c
+build-native/zystream-hard build-native/zystream-pump-check: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
 		      $$(pkg-config --cflags x264 opus openssl zlib) \
-		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+		      -o $@ $(ZS_MAIN) $(filter-out src/zystream/main.c,$(wildcard src/zystream/*.c)) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
 	 else rm -f $@; fi
 
 build-native/zystream-hostile: tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c $(wildcard src/zystream/*.h) src/sha1.c FORCE

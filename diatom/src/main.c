@@ -23,6 +23,7 @@
 #include <zlib.h>
 
 #include "autorate.h"
+#include "framerate.h"
 #include "cheats.h"
 #include "cheevos.h"
 #include "chord.h"
@@ -178,6 +179,7 @@ typedef struct diatom_session {
 	const char   *hotkeys;
 	/* RUN ffspeed=: the speed Fast Forward turns on, "" for 2x */
 	const char   *ffspeed;
+	bool          ffmute;
 	/* RUN shots=: a screenshot's folder and name, "" for none */
 	const char   *shots;
 	/* RUN rec=, recgpu=: a screen recording's encoder, "off", or "" for no
@@ -1272,9 +1274,7 @@ void diatom_on_video(const void *data, unsigned w, unsigned h, size_t pitch)
  * startup transient. Dropping this audio deliberately is more honest than
  * queueing it and then having the port refuse it. */
 static bool g_audio_warmup;
-/* Fast forward is muted. The core's sound is dropped here, and the frame
- * loop pushes silence for the time each fast turn stands for. */
-static bool g_audio_fast;
+static bool g_ff_mute;    /* separate from the launcher's game quiet */
 
 /* A core that makes its sound on a thread of its own pushes it from there:
  * flycast2021's threaded rendering does, from its emulation thread. audio.c
@@ -1289,7 +1289,7 @@ static bool g_audio_fast;
  * doing. (Held to sound the frame loop moved, it waited on a frame that was
  * waiting on it: 72% of real time.) Never past a bound, so a stopped device
  * only loses that thread some sound. Not in fast forward, which is meant to
- * outrun the speaker; the loop pushes silence then. */
+ * outrun the speaker. The host converts a complete fast turn at once. */
 #define FOREIGN_WAIT_US 100000
 #define FOREIGN_POLL_US 2000
 static pthread_t g_host_thread;
@@ -1315,8 +1315,8 @@ static void foreign_pace(void)
 {
 	unsigned waited = 0;
 
-	if (!g_foreign_high || g_audio_fast || !g_foreign_held) return;
-	while (g_foreign_held && diatom_port_audio_queued() > g_foreign_high &&
+	if (!g_foreign_high) return;
+	while (g_foreign_held && !diatom_audio_fast() && diatom_port_audio_queued() > g_foreign_high &&
 	       waited < FOREIGN_WAIT_US) {
 		usleep(FOREIGN_POLL_US);
 		waited += FOREIGN_POLL_US;
@@ -1344,14 +1344,13 @@ void diatom_on_audio_batch_store(const int16_t *data, size_t frames)
 			}
 		}
 	}
-	if (g_audio_fast) return;    /* the frame loop pushes silence instead */
-	diatom_audio_note_input(data, frames);
-	if (g_audio_warmup) return;
-	rec_sound(data, frames);     /* the core's own, before the levels and the equalizer */
-	/* Player 2's copy of the sound (player2.h), the core's own as well, and
-	 * never a wait on anybody who listens */
-	p2_sound(data, frames);
-	diatom_audio_push(data, frames);
+	bool warmup = __atomic_load_n(&g_audio_warmup, __ATOMIC_ACQUIRE);
+	if (!warmup && !diatom_audio_fast()) {
+		/* Recording and Player 2 take the core's original, normal-speed samples. */
+		rec_sound(data, frames);
+		p2_sound(data, frames);
+	}
+	diatom_audio_ingest(data, frames, warmup);
 }
 
 /* ZyperOS's language codes (src/i18n.h) → libretro's RETRO_LANGUAGE_*, so a
@@ -1606,7 +1605,7 @@ static bool idle_note_input(bool any, bool down)
  * frame for each half - 3 at 1.5x, 6 at 3x. 1x, 1.5x, 2x and 3x: 4x reached
  * about 2.5x on a heavy SNES or GBA game, as 3x did, so it was a step that
  * said more than it did. Nothing under 1x: slow motion would stretch the
- * sound or drop it, and fast forward's silence is only right going fast.
+ * sound or drop it.
  * MENU+R1 stepped 2x, 3x, 4x and off until 2026-11-07.
  *
  * And Max, past 3x (2026-11-23, asked for on the Discord: a Game Boy Pokemon
@@ -1615,8 +1614,8 @@ static bool idle_note_input(bool any, bool down)
  * of its step always has, and the loop never sleeps, so the game runs as fast
  * as the handheld can run it and draw it 30 times a second. SPEED_MAX_HALVES
  * is only a turn's ceiling, 32x, for a core that costs next to nothing (the
- * stub, a desktop): no handheld game comes near it. Muted as every fast step. */
-#define SPEED_MAX_HALVES 64
+ * stub, a desktop): no handheld game comes near it. */
+#define SPEED_MAX_HALVES DIATOM_FAST_MAX_FRAMES
 static const int SPEED_HALVES[] = { 2, 3, 4, 6, SPEED_MAX_HALVES };
 #define SPEED_STEPS ((int)(sizeof SPEED_HALVES / sizeof SPEED_HALVES[0]))
 #define SPEED_MAX_IX (SPEED_STEPS - 1)
@@ -1898,10 +1897,14 @@ static const void *rec_picture(void)
 static bool rec_begin(bool held)
 {
 	rec_spec s = { .bin = g_rec_bin, .base = g_shots, .rate = g_rec_rate, .fps = g_rec_fps,
-	               .aspect = g_base_aspect, .max_w = g_rec_max_w, .max_h = g_rec_max_h };
+	               .max_w = g_rec_max_w, .max_h = g_rec_max_h };
 	const void *px;
 
 	if (!g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu) || !(px = rec_picture())) return false;
+	/* Keep the whole frame, at the shape apply_display gave it after rotation
+	 * and before the port clips it. A DS recording keeps the core's stacked
+	 * pair, independent of where the layout puts each screen. */
+	s.aspect = !g_dual && g_dst.w > 0 && g_dst.h > 0 ? (double)g_dst.w / g_dst.h : g_base_aspect;
 	s.w = g_frame_w;
 	s.h = g_frame_h;
 	s.fmt = g_policy.pixfmt;
@@ -3109,7 +3112,11 @@ static bool state_plane_msg(const diatom_msg *m)
 		return true;
 	case DIATOM_MSG_SETLSTICK:  diatom_input_set_lstick(!strcmp(m->lstick, "dpad")); return true;
 	case DIATOM_MSG_SETMENU:    menu_button_live(m->menu, m->menumark); return true;
-	case DIATOM_MSG_SETHOTKEYS: ffspeed_set(m->ffspeed); hotkeys_set(m->hotkeys, true); return true;
+	case DIATOM_MSG_SETHOTKEYS:
+		ffspeed_set(m->ffspeed);
+		g_ff_mute = m->ffmute;
+		hotkeys_set(m->hotkeys, true);
+		return true;
 	case DIATOM_MSG_SETFFWD:    g_ffwd_set = m->on != 0; return true;
 	case DIATOM_MSG_SETSCREEN:  diatom_port_screen_again(); return true;
 	case DIATOM_MSG_PLAYER2:    player2_emit();      return true;
@@ -3743,10 +3750,10 @@ static bool start_paused(const diatom_session *sn)
 {
 	if (diatom_hw_active()) {
 		g_frame_fresh = false;
-		g_audio_warmup = true;
+		__atomic_store_n(&g_audio_warmup, true, __ATOMIC_RELEASE);
 		diatom_env_frame_begin();
 		g_core->run();
-		g_audio_warmup = false;
+		__atomic_store_n(&g_audio_warmup, false, __ATOMIC_RELEASE);
 	}
 	g_turn_sound = 0;
 	printf("diatom: the game starts paused; the launcher's lines first\n");
@@ -3802,7 +3809,6 @@ static int run_session_inner(const diatom_session *sn)
 	bool     state_lost = false;   /* the card did not take the state at the end */
 	long     fast_frames = 0, fast_unshown = 0;
 	double   fast_us = 0.0;        /* the wall clock's time in fast turns */
-	uint64_t fast_sound_t = 0;     /* when fast forward's silence was last pushed, 0 at 1x */
 	/* frameskip=late: frames run late and left undrawn, and how many in a
 	 * row the last of them was. */
 	long     late_unshown = 0;
@@ -3853,6 +3859,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * lock's phase. */
 	double   lock = 0;
 	uint64_t t_shown = 0;
+	uint64_t rec_fast_t = 0;    /* previous fast turn on the recording clock */
 	double   rec_lasts = 0;     /* this turn on a recording's clock (src/rec.h) */
 
 	/* Every game starts from identity and from an unknown level, so a launcher
@@ -3907,7 +3914,7 @@ static int run_session_inner(const diatom_session *sn)
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
 	diatom_env_core_quit_reset();
-	g_audio_fast = false;
+	g_ff_mute = sn->ffmute;
 	g_present_frames = 0;
 	g_present_us = 0;
 	g_border_made = 0;
@@ -4014,6 +4021,16 @@ static int run_session_inner(const diatom_session *sn)
 		diatom_options_list();
 		diatom_core_stop(g_core);
 		return 0;
+	}
+
+	/* After the context is up, including a clean fallback. An in-game
+	 * choice alone does not tell which backend produced a bad picture. */
+	{
+		const char *pick = diatom_options_get("ppsspp_backend");
+
+		if (pick)
+			printf("diatom: PSP backend %s, requested %s\n",
+			       !diatom_hw_active() ? "none" : diatom_vk_interface() ? "vulkan" : "opengl", pick);
 	}
 
 	/* THE PLAIN JOYPAD, WHICH IS NOT THE THREE-BUTTON PAD. This comment used
@@ -4273,7 +4290,7 @@ static int run_session_inner(const diatom_session *sn)
 	{
 		uint64_t w0 = diatom_port_now_us();
 		int w;
-		g_audio_warmup = true;
+		__atomic_store_n(&g_audio_warmup, true, __ATOMIC_RELEASE);
 		/* Three, and a Vulkan core's boot whole (warmup.h) */
 		for (w = 0; warmup_more(w, diatom_port_now_us() - w0, diatom_vk_booting()); w++) {
 			if (w >= WARMUP_FRAMES) diatom_port_sleep_us(WARMUP_BOOT_POLL_US);
@@ -4296,7 +4313,7 @@ static int run_session_inner(const diatom_session *sn)
 				                    g_policy.pixfmt, g_dst,
 				                    g_filter);
 		}
-		g_audio_warmup = false;
+		__atomic_store_n(&g_audio_warmup, false, __ATOMIC_RELEASE);
 		g_turn_sound = 0;      /* the warmup's sound was never played */
 		printf("diatom: warmup %d frames in %.1f ms%s\n", w,
 		       (diatom_port_now_us() - w0) / 1000.0,
@@ -4383,7 +4400,8 @@ static int run_session_inner(const diatom_session *sn)
 		 * worth - or until the next one would not fit in the two periods less
 		 * what presenting costs, whichever comes first. The present cost is the
 		 * running average, so a cheaper display mode buys speed by itself. */
-		const bool fast = g_speed_ix > 0;
+		const int turn_half = speed_half();
+		const bool fast = turn_half > 2;
 		const int periods = fast ? 2 : 1;
 		/* Fast, at the top clock; see diatom_port_fast_clock. Every ceiling
 		 * lifted first, since a minimum held at the top cannot pass the
@@ -4440,11 +4458,7 @@ static int run_session_inner(const diatom_session *sn)
 		double turn_busy = 0.0, turn_made = 0.0;   /* autorate_turn's */
 
 		g_frame_fresh = false;
-		g_audio_fast = fast;
-		/* A core paced by its sound has its pushes wait for room rather
-		 * than be refused (audio.c, HOLD), at 1x: fast forward's own
-		 * silence is the loop's, and never waits */
-		diatom_audio_hold(sound_paced && !fast);
+		diatom_audio_turn(fast, g_ff_mute, sound_paced && !fast);
 		/* Only the last frame of a turn is drawn on the panel, so fast, a core
 		 * with a frameskip runs the frames before it unshown and skips their
 		 * drawing (env.c, diatom_env_frame_shown). A frame runs unshown while
@@ -4607,29 +4621,25 @@ static int run_session_inner(const diatom_session *sn)
 		}
 
 		if (fast) {
-			/* Silence for the time since the last, on the wall clock, so the
-			 * queue holds its target and the rate control never sees fast
-			 * forward: a turn is two refreshes when the step is reached, less
-			 * when the core runs flat out under it (the pacing below). At the
-			 * rate the resampler is using, which is not always the announced
-			 * one. The first fast turn, and one after a long gap (the menu),
-			 * stand for the two refreshes. */
-			static const int16_t quiet[2 * 4096];
+			/* Record fast turns on the recording's wall clock (rec.h).
+			 * Only live playback uses the speed-adjusted samples. */
 			const uint64_t t = diatom_port_now_us();
-			double us = fast_sound_t ? (double)(t - fast_sound_t) : periods * frame_us;
+			double us = rec_fast_t ? (double)(t - rec_fast_t) : periods * frame_us;
 			size_t n;
 
 			if (us > periods * frame_us * 2.0) us = periods * frame_us;
 			n = (size_t)(us * audio_rate / 1000000.0);
 			if (n > 4096) n = 4096;
-			fast_sound_t = t;
-			diatom_audio_push(quiet, n);
+			rec_fast_t = t;
+			/* Max's ceiling is a safety bound, never a rate. */
+			diatom_audio_fast_end(batch_t0, t, ran * frame_us,
+			                      turn_half == SPEED_MAX_HALVES ? 0 : turn_half);
 			rec_sound(NULL, n);
 			g_rec_fast = true;
 			rec_lasts = (double)n;
 			fast_frames += ran;
 		} else {
-			fast_sound_t = 0;
+			rec_fast_t = 0;
 			/* A core paced by its sound turns for as long as that lasts */
 			rec_lasts = sound_paced ? (double)g_turn_sound : core_sound_rate / av.timing.fps;
 		}
@@ -5169,10 +5179,10 @@ static int run_session_inner(const diatom_session *sn)
 			 * 1.5x, the emulation thread idle a fifth of the time
 			 * (2026-11-16); flat out it is 1/12 ms, 1.39x. Never over the
 			 * step for long: one turn of debt at most (below). */
-			next_us += frame_us * 2.0 * ran / speed_half();
+			next_us += frame_us * 2.0 * ran / turn_half;
 			/* Max holds to no step: the next turn at once, no debt kept
 			 * and none given up, since there is no schedule to be behind */
-			if (g_speed_ix == SPEED_MAX_IX) next_us = (double)diatom_port_now_us();
+			if (turn_half == SPEED_MAX_HALVES) next_us = (double)diatom_port_now_us();
 		} else {
 			next_us += frame_us * periods;
 			/* Locked (src/pace.h): the measured refresh as the period, and
@@ -5226,6 +5236,11 @@ static int run_session_inner(const diatom_session *sn)
 
 			switch (pace_when_late((double)now - next_us, frame_us, depth_us, &keep_us)) {
 			case PACE_RESYNC:
+				/* A sleep or file stall is no picture's work (framerate.h).
+				 * Discard its sound debt with its deadline. Otherwise even
+				 * the first on-time pictures of a movie are skipped. Short
+				 * runs of slow frames still pay down their own debt. */
+				if (turn_busy > FR_STALL_US) sound_debt_us = 0.0;
 				next_us = (double)now;
 				resyncs++;
 				if (g_speed_ix == 0) power_trouble("a stall", now);
@@ -5262,7 +5277,8 @@ static int run_session_inner(const diatom_session *sn)
 	 * game this way and the device powers off after them (the core's stop
 	 * resets the hold). */
 	diatom_rumble_hold(true);
-	diatom_audio_hold(false);
+	diatom_audio_turn(false, false, false);
+	diatom_port_audio_discard();
 	autorate_end();
 	diatom_port_fast_clock(false, false);
 	diatom_port_power(DIATOM_POWER_FULL);
@@ -5386,6 +5402,7 @@ static int run_session_inner(const diatom_session *sn)
 		if (g_border_made)
 			printf("diatom: border blur made %ld time(s), %.2f ms each on average\n",
 			       g_border_made, (double)g_border_us / (double)g_border_made / 1000.0);
+		if (fast_frames) diatom_audio_fast_report();
 		printf("diatom: audio dropped %llu frame(s)\n",
 		       (unsigned long long)diatom_audio_dropped());
 		if (diatom_audio_held_pushes())
@@ -5816,6 +5833,7 @@ int main(int argc, char **argv)
 			border_off();
 			sn.hotkeys = m.hotkeys;
 			sn.ffspeed = m.ffspeed;
+			sn.ffmute = m.ffmute;
 			sn.shots   = m.shots;
 			sn.rec     = m.rec;
 			sn.rec_gpu = m.recgpu != 0;

@@ -491,6 +491,7 @@ static void update_screen_body(app *a)
 			break;
 		}
 
+		if (g_menu_closing) break;          /* the sheet wants the shelf, or MENU over the question */
 		tick_tint(a);
 		tick_theme(a);
 		update_page_draw(a, T(S_UPDATEPAGE_TITLE), &p, np, nnotes, NULL);

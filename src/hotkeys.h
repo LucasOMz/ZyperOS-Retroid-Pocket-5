@@ -61,6 +61,7 @@ enum { HK_A, HK_B, HK_X, HK_Y, HK_L1, HK_R1, HK_L2, HK_R2, HK_START, HK_KEYS };
 
 typedef struct {
 	signed char key[HK_ACTS];     /* HK_A ... HK_START, or HK_NONE */
+	bool        ff_mute;          /* mute the game at every fast step */
 	signed char ff;               /* Fast Forward's speed, HK_FF_* */
 } hk_table;
 
@@ -100,7 +101,7 @@ void hk_swap(hk_table *t, hk_act a, int key);
 
 /* What is kept for a scope: "1;" and the actions where t differs from
  * ZyperOS's own, "quit:y,save:none", and Fast Forward's speed where it does,
- * "ffspeed:max"; "" when t is ZyperOS's own */
+ * "ffspeed:max", and sound, "ffmute:1" for Mute. Empty at defaults. */
 void hk_store(const hk_table *t, char *out, size_t n);
 
 /* ZyperOS's own with a stored string over it. False, out = ZyperOS's own,

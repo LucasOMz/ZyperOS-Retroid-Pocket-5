@@ -115,6 +115,10 @@ import time
 from types import SimpleNamespace
 import urllib.request
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readme_shots', ROOT / 'tools/readme-shots.py')
 rs = importlib.util.module_from_spec(spec)
@@ -477,6 +481,106 @@ FOLDER_FILES = 240
 # A Brick's: the folder's list and pack, then the system's (app.js needed())
 BRICK_FILES = ['ZyperOS-brick-update.txt', 'ZyperOS-v0.4.1-brick-update.zpk',
                'ZyperOS-brick-system.txt', 'ZyperOS-v0.4.1-brick-system.zpk']
+
+
+def channel_checks(page, base):
+    """#517: keep the same browser, including the files picked while GitHub was down."""
+    page.js("""(() => {
+        const original = window.fetch;
+        window.answers = { channel: 'stable', installed: '0.4.1', system: '0.4.1' };
+        window.fetch = async (url, opts) => {
+            if (url === window.ZYPEROS_RELEASES && window.offline) throw new TypeError('offline');
+            if (url === window.ZYPEROS_RELEASE_LIST && window.listDown) return new Response('', {status: 429});
+            const r = await original(url, opts);
+            if (url !== '/api/update') return r;
+            return Response.json({ ...await r.json(), ...window.answers });
+        };
+        window.recheck = async (channel, broken, installed = '0.4.1') => {
+            Object.assign(answers, { channel, installed });
+            window.listDown = broken;
+            await drawUpdate();
+            return document.getElementById('updbody').innerText;
+        };
+    })()""")
+    check('0.4.1 is the newest' in page.js("recheck('stable', false)"),
+          'Test to Stable in one page: no candidate')
+    check('hourly limit' in page.js("recheck('test', true)"),
+          'Stable to Test: a failed list cannot say the handheld is up to date')
+    check('0.5.0-rc.10 is out' in page.js("recheck('test', false)"),
+          'Test again: when the list comes back so does the candidate')
+    check('0.4.1 is out' in page.js("recheck('test', true, '0.4.0')") and
+          '0.5.0-rc.10 is out' in page.js("recheck('test', false, '0.4.0')"),
+          'a newer Stable release during an outage does not hide a candidate on the next look')
+
+    # Pick through the real file input. Count the handoff instead of sending a release.
+    names = ['ZyperOS-pixel2-update.txt', 'ZyperOS-v0.5.0-rc.10-pixel2-update.zpk']
+    page.js("window.sends = []; window.realSend = upSend; upSend = names => sends.push(names)")
+    page.js("recheck('stable', false, '0.4.0')")
+    check('0.4.1 is out' in page.js("recheck('test', true, '0.4.0')"), 'Stable fallback before losing the connection')
+    page.js("window.offline = true; drawUpdate()")
+    picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('updpicker')")
+    for name in names:
+        (base / name).write_text('fixture')
+    page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'], files=[str(base / n) for n in names])
+    check(page.until("document.querySelectorAll('#updbody .dz .have').length === 2 && !sends.length", 5),
+          'the picker keeps both files during the outage without sending them')
+    page.js("window.offline = window.listDown = false; document.querySelector('#updbody .dz button:last-child').click()")
+    upload = "Array.from(document.querySelectorAll('#updbody .dz button')).find(b => b.textContent === 'Upload')"
+    check(page.until(f"!!({upload}) && !sends.length", 5), 'recovery offers the complete selection without sending it')
+    check(page.js("""(async () => {
+        const list = 'ZyperOS-pixel2-update.txt';
+        await upTake([new File(['wrong'], list), new File(['wrong'], 'ZyperOS-v0.5.0-rc.9-pixel2-update.zpk')]);
+        return !sends.length && await upFiles.get(list).text() === 'fixture';
+    })()"""), 'reject the whole replacement if its pack is for another version')
+    check(page.js(f"({upload})?.click(); sends") == [names], 'one Upload sends both names without a second selection')
+
+    # The first notice of a channel change can come from the poll after
+    # checking the files. No install may follow that change.
+    result = page.js("""(async () => {
+        upSend = window.realSend;
+        const requests = [];
+        upPut = async name => { requests.push(name); };
+        api = async (method, path) => {
+            requests.push(path);
+            Object.assign(answers, { channel: 'stable', state: 'available', time: upd.time + 1 });
+        };
+        await upSend(needed());
+        await drawUpdate();
+        return [requests, upd.channel, upFiles.size, [...document.querySelectorAll('#updbody .dl a')].map(a => a.download)];
+    })()""")
+    check(result == [names + ['/api/update/check'], 'stable', 0, ['ZyperOS-pixel2-update.txt', 'ZyperOS-v0.4.1-pixel2-update.zpk']],
+          'a channel change during the check shows only Stable and stops before Install')
+
+
+def system_channel_checks(page):
+    """The Brick already has the folder, but its system slot still needs all four files."""
+    got = page.js("""(async () => {
+        const original = window.fetch;
+        const links = () => [...document.querySelectorAll('#updbody .dl a')].map(a => a.download);
+        const before = links();
+        let broken = true, offline = false;
+        window.fetch = async (url, opts) => {
+            if (offline && url === window.ZYPEROS_RELEASES) throw new TypeError('offline');
+            if (url === RELEASE_LIST) return broken ? new Response('', { status: 429 }) : Response.json([]);
+            const r = await original(url, opts);
+            if (url !== '/api/update') return r;
+            return Response.json({ ...await r.json(), channel: 'test' });
+        };
+        try {
+            await drawUpdate();
+            const fallback = links();
+            await upTake(fallback.slice(0, 3).map(name => new File(['part'], name)));
+            offline = true;
+            await drawUpdate();
+            const selected = () => document.querySelectorAll('#updbody .dz .have').length;
+            const kept = selected();
+            offline = broken = false;
+            await drawUpdate();
+            return [before, fallback, links(), kept, selected()];
+        } finally { window.fetch = original; await drawUpdate(); }
+    })()""")
+    check(got[:3] == [BRICK_FILES] * 3, 'an older system: all four files on Stable, on Test with 429 and after recovery')
+    check(got[3:] == [3, 3], 'three files stay selected if the same four-file release returns after an outage')
 
 
 class Downloads:
@@ -1462,6 +1566,8 @@ def main():
                       ('Test: the newest release candidate, no test card, draft or kit' if chan == 'test'
                        else 'Stable: the latest release, the list not read') + ': ' +
                       str(page.js("document.getElementById('updbody').innerText.split('\\n')[0]")))
+                if chan == 'test':
+                    channel_checks(page, base)
                 server.stop()
 
             # A Brick on 0.4.1 whose system is still 0.4.0: four files, the
@@ -1503,6 +1609,7 @@ def main():
                                  ".test(document.getElementById('updbody').textContent)"),
                       'a system behind its folder: the heading names the system\'s version: ' +
                       str(page.js("document.getElementById('updbody').innerText.split('\\n')[0]")))
+                system_channel_checks(page)
                 step1 = "document.querySelectorAll('#updbody .steps > li:first-child .i-down')"
                 links = page.js(f"[...{step1}].map((a) => [a.textContent, a.href || ''])") or []
                 check(links == [[n, f'{github.origin}/download/{n}'] for n in BRICK_FILES],

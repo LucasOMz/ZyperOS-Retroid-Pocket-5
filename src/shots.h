@@ -78,6 +78,11 @@ extern int shot_collect_said;
  * shots and the picture of few, and packing one into a PNG was a fifth of a
  * shot's CPU */
 extern bool shot_unread;
+/* --shot-still N: after the shot, the same screen for N frames more, its clock
+ * going on, and "still: M texts made in N frames" (ui_text_work); a send's
+ * percent goes up one every 16 frames (tools/codepage-still-check.py) */
+extern int shot_still;
+extern unsigned shot_still_step;
 /* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
  * --zip-damaged, 2: for one that is damaged (src/startfail.h);
  * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
@@ -220,6 +225,7 @@ extern const char *shot_music;
 extern int shot_music_arg, shot_music_row;
 extern int shot_np;
 extern int shot_np_track;
+enum { SHOT_UNLOCKED, SHOT_LOCK_HOLD, SHOT_LOCK_MUSIC, SHOT_LOCK_IDLE, SHOT_LOCK_PRESS, SHOT_LOCK_POWER };
 extern int shot_locked;
 extern int shot_np_bench;
 extern int shot_video, shot_video_w, shot_video_h, shot_video_trouble;
@@ -253,9 +259,9 @@ extern bool shot_confirm_fit;
 /* --quick-fit (1) and --quick-fit-red (2): Quick Settings' tiles in every
  * language as the sheet places them here (src/quick.h's quick_fit_report) */
 extern int shot_quick_fit;
-/* --quick N [game] [net=NAME] [headset=NAME] [down=K]: Quick Settings on its
+/* --quick N [game] [no-wifi] [net=NAME] [headset=NAME] [down=K]: Quick Settings on its
  * page N (from 0); -1 none. Over the home, or with `game` over a paused game
- * (a made-up frame). Its radios are --status's: wifi=1..3 and bt light the
+ * (a made-up frame); `no-wifi` as with no Wi-Fi in the handheld. Its radios are --status's: wifi=1..3 and bt light the
  * marks in its top line and turn the two tiles on, with NAME as a connected
  * network or headset shows; with --nowplaying (and --paused) its first tile
  * has that song. down=K is a frame of its way down, K hundredths of it

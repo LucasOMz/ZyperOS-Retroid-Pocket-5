@@ -22,11 +22,16 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
 
 import fakediatom
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build-native/powerplace'
@@ -200,4 +205,4 @@ check('the game, opened: on the whole state that had no name yet',
       keys.get('--resume') == str(state) and state.read_bytes() == NEW and not tmp.exists(), keys)
 
 print(f'powerplace: {len(fails)} failed' if fails else 'ok: the place in a game after a power-off')
-raise SystemExit(bool(fails))
+sys.exit(bool(fails))

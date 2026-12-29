@@ -245,6 +245,7 @@
     <string name="zy_err_other">문제가 생겼어요: %1$s. 아무것도 쓰지 않았어요.</string>
     <string name="zy_err_update_refused">아무것도 쓰지 않았어요. %1$s</string>
     <string name="zy_err_flash_drive">기기의 USB 드라이브로 연결되어 있어서 카드의 ZYPEROS 부분만 보여요. 설치하거나 업데이트하려면 카드를 카드 리더에 넣으세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_check">카드를 다시 읽었더니 쓴 내용과 달랐어요. 다른 카드 리더나 다른 카드로 다시 시도하세요.</string>
     <string name="zy_err_busy">카드에 쓰는 중이에요. 끝날 때까지 기다린 다음 다시 시도하세요.</string>
 
     <!-- About: the app's legal notices -->

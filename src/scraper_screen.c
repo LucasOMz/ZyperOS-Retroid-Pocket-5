@@ -393,36 +393,37 @@ static void run_played_read(bool videos)
  * shelf, PortMaster's while it is offered (src/shelfbuild.h: never a
  * game): Splore's was a video to download on my R36S on 1.1.2-rc.2 that no
  * run ever asked for. */
-static bool run_takes(const app *a, int sys, const game_entry *g, int card)
+bool scraper_takes(const app *a, int sys, const game_entry *g, int card)
 {
 	return g->card == card && !splore_is_entry(a, sys, g) && !pm_is_offer(a, sys, g);
 }
 
-/* One folder's part of system i's count: its games on the shelf of that card
- * (`card`) in `folder` under `root`; one that is another folder's on the
- * shelf (`apart`) is not its */
-static void count_part(app *a, int i, int card, const char *root, const char *folder, const dl_apart *apart,
-                       bool ss_in, long long now, scraper_sys_count *s)
+static void part_snaps(scraper_part *p, const char *root, const char *folder)
 {
-	const system_cfg *sc = &a->sys.systems[i];
-	const game_list *gl = sys_games(&a->view[i]);
-	char dir[LIB_PATH * 2], **mp4, **png;
-	int k, nmp4, npng, miss, ncov = 0;
-	db_titles titles = { 0 }, misses = { 0 };
-	bool named, known;
+	p->vroom = snaps_bytes(root, folder);
+	p->mp4 = snaps_stems(root, folder, &p->nmp4);
+	p->png = snaps_cover_stems(root, folder, &p->npng);
+	p->cover_bytes = snaps_cover_bytes(root, folder, &p->ncov, 24);
+}
 
-	snprintf(dir, sizeof dir, "%s/%s", root, folder);
-	miss = art_missing_apart(dir, sc->exts, apart, NULL, NULL);
-	s->miss += miss;
-	/* The ones a run looks for: none on a shelf it passes over, with no
-	 * collection of libretro's and no SteamGridDB key (Ports) */
-	s->look += art_covers_source(folder) ? miss : 0;
-	s->vroom += snaps_bytes(root, folder);
-	mp4 = snaps_stems(root, folder, &nmp4);
-	png = snaps_cover_stems(root, folder, &npng);
-	s->nvideos += nmp4;
-	s->cover_bytes += snaps_cover_bytes(root, folder, &ncov, 24);
-	s->ncovers += ncov;
+void scraper_part_list(scraper_part *p, const char *root, const char *folder, const char *exts,
+                       const dl_apart *apart)
+{
+	snprintf(p->dir, sizeof p->dir, "%s/%s", root, folder);
+	p->covers = art_missing_open(p->dir, exts, apart);
+	if (p->covers) part_snaps(p, root, folder);
+}
+
+static void details_begin(scraper_part *p, const char *folder, bool ss_in, long long now, scraper_sys_count *s)
+{
+	p->details = true;
+	s->miss += p->miss;
+	/* A run passes over a shelf with neither a collection nor a key. */
+	s->look += art_covers_source(folder) ? p->miss : 0;
+	s->vroom += p->vroom;
+	s->nvideos += p->nmp4;
+	s->cover_bytes += p->cover_bytes;
+	s->ncovers += p->ncov;
 	/* The details part's games, as artscrape.c's details_count picks
 	 * them: a system ScreenScraper knows, then for a name a cover and none
 	 * yet, and no miss in its 30 days. Its video comes only with that
@@ -431,31 +432,44 @@ static void count_part(app *a, int i, int card, const char *root, const char *fo
 	 * lately it does not know, whether or not the account is linked now.
 	 * Each by the folder the game is in: its titles and misses are kept
 	 * under it */
-	known = ss_system_id(folder) != 0;
-	named = ss_in && known;
-	if (named) s->ss_named = true;
-	if (named) db_titles_load(db_lib(), folder, &titles);
-	if (known) db_ss_misses_load(db_lib(), folder, now - 30 * 86400LL, now + 86400, &misses);
-	for (k = 0; k < gl->count; k++) {
-		const game_entry *g = &gl->items[k];
+	p->known = ss_system_id(folder) != 0;
+	p->named = ss_in && p->known;
+	if (p->named) s->ss_named = true;
+	if (p->named) db_titles_load(db_lib(), folder, &p->titles);
+	if (p->known) db_ss_misses_load(db_lib(), folder, now - 30 * 86400LL, now + 86400, &p->misses);
+}
+
+bool scraper_part_next(scraper_part *p, app *a, int i, int card, const char *folder,
+                       bool ss_in, long long now, scraper_sys_count *s)
+{
+	const system_cfg *sc = &a->sys.systems[i];
+	const game_list *gl = sys_games(&a->view[i]);
+
+	if (!p->details) {
+		if (art_missing_next(p->covers, p->dir, NULL, NULL, &p->miss)) return true;
+		details_begin(p, folder, ss_in, now, s);
+		return true;
+	}
+	if (p->at < gl->count) {
+		const game_entry *g = &gl->items[p->at++];
 		const char *stem = g->name, *t;
 		long secs = 0, last = 0;
 		bool name = false, missed;
 		int w;
 
-		if (!run_takes(a, i, g, card) || strcmp(game_folder(sc, g), folder)) continue;
+		if (!scraper_takes(a, i, g, card) || strcmp(game_folder(sc, g), folder)) return true;
 		s->games++;
-		missed = known && db_titles_find(&misses, g->file);
-		if (named && ((npng && bsearch(&stem, png, (size_t)npng, sizeof *png, scp_bsearch_cmp)) ||
-		              es_art_cover(dir, g->file, g->name))) {
-			t = db_titles_find(&titles, g->file);
+		missed = p->known && db_titles_find(&p->misses, g->file);
+		if (p->named && ((p->npng && bsearch(&stem, p->png, (size_t)p->npng, sizeof *p->png, scp_bsearch_cmp)) ||
+		              es_art_cover(p->dir, g->file, g->name))) {
+			t = db_titles_find(&p->titles, g->file);
 			if (t && *t) s->named++;
 			else if (!missed) name = true;
 		}
 		if (name) s->names++;
-		if (!known || missed) continue;
-		if (nmp4 && bsearch(&stem, mp4, (size_t)nmp4, sizeof *mp4, scp_bsearch_cmp)) continue;
-		if (es_art_video(dir, g->file, g->name)) continue;
+		if (!p->known || missed) return true;
+		if (p->nmp4 && bsearch(&stem, p->mp4, (size_t)p->nmp4, sizeof *p->mp4, scp_bsearch_cmp)) return true;
+		if (es_art_video(p->dir, g->file, g->name)) return true;
 		for (w = 0; w < SNAPS_FOR_COUNT; w++) {
 			bool in = w == SNAPS_FOR_ALL ||
 			          (w == SNAPS_FOR_FAVORITES && fav_is(sc->tag, g->file)) ||
@@ -466,11 +480,31 @@ static void count_part(app *a, int i, int card, const char *root, const char *fo
 			s->vneed[w]++;
 			if (name) s->both[w]++;
 		}
+		return true;
 	}
-	if (named) db_titles_free(&titles);
-	if (known) db_titles_free(&misses);
-	snaps_stems_free(mp4, nmp4);
-	snaps_stems_free(png, npng);
+	return false;
+}
+
+void scraper_part_free(scraper_part *p)
+{
+	art_missing_close(p->covers);
+	db_titles_free(&p->titles);
+	db_titles_free(&p->misses);
+	snaps_stems_free(p->mp4, p->nmp4);
+	snaps_stems_free(p->png, p->npng);
+}
+
+static void count_part(app *a, int i, int card, const char *root, const char *folder, const dl_apart *apart,
+                       bool ss_in, long long now, scraper_sys_count *s)
+{
+	scraper_part p = { 0 };
+
+	snprintf(p.dir, sizeof p.dir, "%s/%s", root, folder);
+	p.miss = art_missing_apart(p.dir, a->sys.systems[i].exts, apart, NULL, NULL);
+	part_snaps(&p, root, folder);
+	details_begin(&p, folder, ss_in, now, s);
+	while (scraper_part_next(&p, a, i, card, folder, ss_in, now, s)) {}
+	scraper_part_free(&p);
 }
 
 /* One system's count (scraper_screen.h): a's i-th, false for one with no
@@ -494,8 +528,8 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 	card2_shelf_dl(&c2);
 	f = dl_card2_folder(&c2, sc->tag, 0);
 	for (k = 0; k < gl->count; k++) {
-		here += run_takes(a, i, &gl->items[k], 0);
-		there += f && run_takes(a, i, &gl->items[k], 1);
+		here += scraper_takes(a, i, &gl->items[k], 0);
+		there += f && scraper_takes(a, i, &gl->items[k], 1);
 	}
 	if (!here && !there) return false;
 	s->cov = box_art ? true : snaps_covers(sc->folder);

@@ -733,6 +733,8 @@ int main(int argc, char **argv)
 		{ DIATOM_FILTER_LCD, "LCD Grid", 100 },
 		{ DIATOM_FILTER_LCD, "LCD Grid at 30%", 30 },
 		{ DIATOM_FILTER_LCD_UNLIT, "LCD No Backlight", 100 },
+		{ DIATOM_FILTER_GB_DMG, "Game Boy DMG", 100 },
+		{ DIATOM_FILTER_GB_DMG, "Game Boy DMG at 50%", 50 },
 	};
 	const char *dir = argc > 1 ? argv[1] : "/tmp";
 	char path[512];

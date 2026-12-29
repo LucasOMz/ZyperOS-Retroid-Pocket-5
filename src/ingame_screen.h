@@ -37,6 +37,7 @@ typedef struct {
 	gm_bufs      bufs;
 	menu_style   st;
 	bool         resume;
+	unsigned     p2_joins; /* before this pass of the Game tab ticks Player 2 */
 	/* Over your PICO-8: a Display mode picked and agreed to, so the menu
 	 * ends with PORT_MENU_RESTART (port_restart_ask) */
 	bool         restart;
@@ -112,6 +113,12 @@ void gm_backdrop(app *a, void *ctx, float k);
 /* The paused frame the Display list's picture draws (NULL: the stand-in),
  * and a shot's --gm-source */
 void gm_preview_frame(SDL_Texture *bg);
+/* Quick Settings' tile of Player 2 (src/quick_tiles.c): whether the paused
+ * game's menu has the row, and its page over that game's frame, `over` and
+ * `ctx` what the sheet is over (sheet_over). True: the game is on its way out,
+ * by the page's X, which is Quit, or by POWER. */
+bool gm_player2_here(app *a);
+bool gm_player2_page(app *a, const menu_style *over, void *ctx);
 extern int    shot_gm_src_w, shot_gm_src_h;
 extern double shot_gm_aspect;
 void game_menu(app *a);
@@ -119,7 +126,7 @@ void game_menu(app *a);
  * not and back to the game (PAUSED for=reset) */
 void game_reset_ask(app *a);
 /* MENU's lock chord over a game Diatom paused for it (PAUSED for=lock):
- * locked as on every screen, over the paused frame as the in-game menu is,
+ * the lock landscape while the game is paused,
  * then the game again (src/menukeys.h) */
 void game_lock(app *a);
 /* MENU+SELECT's (PAUSED for=quick, src/sheetdoor.h): Quick Settings over it,
@@ -160,8 +167,7 @@ int port_end_save(app *a, int how);
 /* That question alone (PORT_MENU_ENDS_ARG), `word` the helper's code */
 int port_ends_unsaved(app *a, const char *word, int how);
 /* --lock (PORT_MENU_LOCK_ARG): MENU's lock chord over a program of its own,
- * with no menu: locked as on every screen (mk_lock_port), over the frame
- * the program stopped on as the menu is, then PORT_MENU_CONTINUE once
+ * with no menu: locked as on every screen (mk_lock_port), then PORT_MENU_CONTINUE once
  * opened, PORT_MENU_POWER for Auto Off or the battery run flat while it was
  * locked */
 int port_lock(app *a);

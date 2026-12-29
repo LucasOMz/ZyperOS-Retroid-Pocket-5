@@ -169,7 +169,7 @@ FORCE:
 # src/subs.c reads a text track's words for both.
 MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/subs.c src/atomic.c
 $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock.h src/eqdsp.h \
-               src/eqtune.h src/eqtune_follow.h src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h
+               src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h src/mixbus.h src/mixlevels.h src/btvol.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \
@@ -292,7 +292,7 @@ PORTKEYS_SRC := $(PORTKEYS_SRC_$(ZYDEV_BACKEND)) tools/portkeys.c tools/pksend.c
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
-                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
+                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkdrew.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
                 tools/pklayer_sunxi.c src/profile.c src/sysrec.c src/capsay.c src/spawn.c src/recpill.c src/outpad.c src/stickpad.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
@@ -304,12 +304,13 @@ PORTKEYS_SRC := $(PORTKEYS_SRC_$(ZYDEV_BACKEND)) tools/portkeys.c tools/pksend.c
 $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
                    src/clock.h src/design.h src/look.h src/audioout.h $(wildcard src/device/$(ZYDEV_BACKEND)_levels.h) src/device/rk817_levels.h src/device/usbdac_levels.h \
                    tools/pkdev_pixel2.c \
-                   tools/pkdev.h tools/pkdrm.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
+                   tools/pkdev.h tools/pkdrew.h src/portwhy.h src/portclosed.h tools/pkdrm.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
                    src/heat.h src/throttle.h src/portmenu.h src/powerhold.h tools/pkssh.h src/sshlink.h src/rmtree.h src/mdns.h \
                    src/panelgamma.h src/boost.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h tools/pkmotor.h diatom/port/brick_motor.h src/portpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkrumble.h src/zyrun.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
+                   src/mixbus.h src/mixlevels.h src/eq.h \
                    src/device/brick_motorpin.h src/speakerquiet.h src/shareidle.h src/screenshare.h src/fileio.h src/device/handhelds.h src/device/evown.h src/device/outread.c src/outpad.h src/stickpad.h tools/pkusb.h \
                    src/sysrec.h src/capshare.h src/capsay.h src/spawn.h \
                    src/recpill.h src/hudglyphs.h src/sharesign.h src/sharetie.h src/recplane.h

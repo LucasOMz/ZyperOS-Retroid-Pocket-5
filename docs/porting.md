@@ -211,11 +211,14 @@ runs the file for each handheld.
 
 **Ports' other needs.** `board/zyperos/ports-libs.txt` lists the libraries
 ports load from the system, and a board adds its GPU's in its own
-`ports-libs.txt` (the Pixel 2's and the Smart Pro S's). Every library any of
-PortMaster's ports asks for is in `board/zyperos/ports-asked.txt`, with what
-is done about it; the release holds each image to both. In `device.sh`,
+`ports-libs.txt` (the Pixel 2's and the Smart Pro S's).
+`board/zyperos/ports-asked.txt` records the decisions for dependencies of the
+64-bit PortMaster programs. The release checks each image against both lists.
+In `device.sh`,
 `HAS_PORT_STILL` holds the loading screen until a port draws (plastron's
-`splash --still`, which the Brick's framebuffer splash lacks), and
+`splash --still`, which the Brick's framebuffer splash lacks) and has
+launch.sh write the picture for each moment between two programs into the
+kernel's own frame buffer, which a DRM panel shows then (`src/kernelfb.h`), and
 `HAS_PORT_TURN` turns a port onto a panel mounted turned (SDL's kmsdrm
 rotation, `board/zyperos/patches/sdl2/`). A chip that runs 32-bit programs
 can carry the armhf libraries PortMaster's 32-bit ports need, as the
@@ -229,6 +232,17 @@ inside, and `scripts/ports-own-cxx.py` holds each built image to it. Where
 the GPU driver exists as 64-bit only, as on the TrimUI handhelds, the
 fragment is `zyperos/ports-lib32gl.config`: the same libraries, with `gl32/`
 in the place of Mesa.
+
+**Check both ARM library sets.** Run `python3 tools/portlibs-census.py ROOT`
+on the assembled system root. Run `python3 tools/portlibs-census.py --armhf ROOT`
+on the same root for 32-bit games. This second check reads `usr/lib32`.
+It uses a separate cache for hard-float ARM files. Only the 64-bit check
+can update `ports-asked.txt` with `--write`.
+
+A missing name identifies a candidate for investigation. Check which binary
+the launch script selects and which directories it puts first. Include any
+libraries that the game mounts from a runtime. Test the binary with the
+matching ARM loader and check the first frame on the device.
 
 `HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
 A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
@@ -1141,6 +1155,8 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Russian language.** Add nothing: it comes with the launcher. Check: `make check-strings`, `make check-i18n-shots`.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Shows and films in MP4.** Add nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured. Check: `make check-video-pages`, `make check-vidwatch`.
+- **Fast Forward Sound.** Add nothing. Diatom and the launcher's hotkeys provide it. Check: `make -C diatom check-fastforward`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
+- **Game Volume.** Add nothing to the profile. Build the launcher, Diatom and mp4d together so `mk/payload.sh` includes `mix-v1`. Check: `make check-pcmmix` on Linux, `make check-audioout`. Say it in [the guide](guide.md#mp4).
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
 - **Volume boost.** Add `boost_vol_cells` where its speaker takes fewer cells than the rest. Check: `make check-boost`. Say it in [the guide](guide.md#past-the-top-the-boost).

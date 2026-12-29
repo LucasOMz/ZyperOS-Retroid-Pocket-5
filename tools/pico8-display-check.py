@@ -55,6 +55,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 RESTART = 14
@@ -279,6 +281,9 @@ exit 0
         lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'note', 'crashes'), keys=':')
         check(gfx == ['graphics 1 Vulkan 1', 'graphics 2 none 0'] and 'again, with OpenGL' in log,
               f'one that crashed with no picture: a second start in the same press, with OpenGL ({gfx})')
+        _, ended, second = log.partition('port: ended, 139\n')
+        check(ended and f'port: {zy}/pico8/PICO-8.sh again, with OpenGL' in second.partition('port: ended, ')[0].splitlines(),
+              'the launcher sees a new run after the failed Vulkan attempt')
         check(failed.exists() and failed.read_text() == 'graphics.PRT.Celeste.sh\n' and not note.exists(),
               'and its key left for the launcher all the same')
         check(sum(l.startswith('launcher ') for l in lines) == 2 and lines.index('launcher 2') > lines.index('graphics 2 none 0')
@@ -675,7 +680,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pico8-display-'))
+    tmp = Path(scratch.folder('zyperos-pico8-display-'))
     try:
         launch_sh(tmp)
         if BINARY.is_file():

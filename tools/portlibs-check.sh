@@ -1060,6 +1060,10 @@ C32G=$P/configs/lib32gl_defconfig
 F32G=zyperos/ports-lib32gl.config
 [ -f "$L32" ] || fail "no $L32"
 [ -f "$C32" ] || fail "no $C32"
+for so in libSDL2_gfx-1.0.so.0 libSDL2_net-2.0.so.0; do
+	awk -v lib="$so" '$1 == lib { found=1 } END { exit !found }' "$L32" ||
+		fail "$L32 omits $so, required by the armhf ports independently of the 64-bit copy"
+done
 n32=0
 while read -r so pkg opt who; do
 	case $so in '' | '#'*) continue ;; esac
@@ -1094,7 +1098,7 @@ if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$
 else
 	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
 fi
-grep -q "lib32_flavor=lib32gl" plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
+grep -q 'lib32_flavor=$(flavor_lib32 "$OUTPUT/.config")' plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
 	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32" || fail "$F32 does not set BR2_PACKAGE_LIB32"
@@ -1276,6 +1280,15 @@ if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'
 else
 	fail "a root without the armhf loader: $out"
 fi
+
+# A 32-bit libzip cannot satisfy an aarch64 program. Keep the native
+# loader dependencies in the common list even for non-catalog ports.
+for so in libbsd.so.0 libmd.so.0 libzip.so.5; do
+	awk -v lib="$so" '$1 == lib { found=1 } END { exit !found }' "$LIST" ||
+		fail "$LIST omits the native port dependency $so"
+done
+python3 -I tools/portlibs-census-check.py || fail "portlibs: separate ARM ELF classes"
+python3 -I tools/lib32-vulkan-check.py || fail "lib32: PanVK loader, driver and ICD"
 
 echo "plastron's scripts/ports-own-cxx.py over made-up roots"
 python3 -I tools/portcxx-check.py "$D.cxx" || fail "scripts/ports-own-cxx.py: the lines above"

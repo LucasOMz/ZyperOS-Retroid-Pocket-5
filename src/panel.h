@@ -456,7 +456,7 @@ SDL_FRect panel_scaled(const SDL_Rect *q, float s);
  * clocks was never the two columns. It was the selected row against the rest,
  * and only one row is ever selected. */
 enum { MQ_SHELF, MQ_MENU, MQ_FIXED, MQ_NOTE0, MQ_NOTE1, MQ_VSCROLL,
-       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_SLOTS };
+       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_QUICK, MQ_SLOTS };
 unsigned mq_phase(int who, int key_a, int key_b);
 unsigned mq_row_phase(bool selected, const char *heading, int n, int sel);
 /* The last menu panel and its body (main.c) */
@@ -583,14 +583,12 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
- * and Suggest an Idea's */
-/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
- * (src/testbuild_screen.h) */
+/* PANEL_CODE: a page with a code to scan (src/codepage.h, codepage_show):
+ * Report a Bug's, Suggest an Idea's, Test This Build's, Pair From Away's */
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST, PANEL_SHARE };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */
@@ -682,6 +680,9 @@ void xs_tick_behind(app *a);
 void tick_behind(app *a);
 void xs_end(void);
 void xfer_screen_way(app *a, int way);
+/* A way of its: over the cable, Web Portal chosen already (the cable's list),
+ * so it is not asked for again once the computer has the link */
+#define XFER_WAY_PORTAL 3
 
 /* ---- what src/mp4_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
@@ -905,9 +906,7 @@ float grid_shape_load(const app *a, int sys);
 void grid_shape_save(const app *a, int sys, float shape);
 void sort_save(app *a);
 bool mp4_books_shown(void);
-/* MP4's menu where it is open: its rows (sys_menu_mp4_rows), and the facts
- * they go by (place an sm_mp4_place) */
-int mp4_menu_rows(sm_mp4_row *out);
+/* What MP4's menu shows here (place is an sm_mp4_place) */
 void mp4_menu_facts(int *place, bool *music, bool *videos);
 int mp4_kinds(void);
 void free_view_textures(sysview *v);
@@ -920,10 +919,10 @@ void auto_off_save(int seconds);
 void game_idle_say(const app *a);
 void saver_save(int seconds);
 void saver_load(void);                 /* both, from the settings */
-void charge_limit_apply(void);
+void charge_limit_reset(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);
-void up_channel_save(bool test);
+bool up_channel_save(bool test);
 bool shot_time(time_t *t);
 wifi_state menu_wifi(char *ssid, int cap);
 bool xfer_link_up(void);
@@ -1068,7 +1067,8 @@ typedef enum {
 	SELECT_BACK,               /* opened, and back on the page: it draws again */
 	SELECT_RESUME,             /* the page and every menu close, g_menu_closing said: the
 	                            * paused game is to go on, for a recording that begins with
-	                            * it, or MP4 under them opens Now Playing (sheet_mp4_asks) */
+	                            * it, MP4 under them opens Now Playing (sheet_mp4_asks), or
+	                            * the shelf itself is wanted (sheet_shelf) */
 	SELECT_GONE                /* `over`'s POWER ended what the page is over */
 } select_end;
 select_end page_select(app *a, const select_page *p);

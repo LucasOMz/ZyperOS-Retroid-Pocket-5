@@ -607,6 +607,77 @@ def media_card(card,art=None,manifest=None):
     book=card/'Audiobooks/Treasure Island';book.mkdir(parents=True)
     (book/'01 The Old Sea-dog at the Admiral Benbow.mp3').touch()
 
+# MP4 screenshots have a dedicated card. Keep the regression fixtures
+# above unchanged: several tests rely on specific track numbers and no art.
+MP4_ART = ROOT / 'design/illustrations/mp4'
+
+
+def mp4_demo_media(card):
+    """Original artwork for MP4 screenshots and the tour. No network reads."""
+    songs = []
+    for artist, title, cover, tracks in [
+        ('Mira Vale', 'Evening Mile', 'evening-mile', ['Violet Exit', 'Static Bloom', 'Still Awake', 'One More Mile']),
+        ('Solar Echo', 'Orbit', 'orbit', ['Orbit', 'Silver', 'Saturn', 'The Signal']),
+        ('Soft Relay', 'Quiet Hours', 'quiet-hours', ['Quiet Hours', 'Ripple', 'Linen', 'A Small Room']),
+        ('Nora Day', 'Second Sun', 'second-sun', ['Second Sun', 'Holiday', 'Westward', 'Last Light']),
+        ('Rio Norte', 'Coastline', 'coastline', ['Coastline', 'Orla', 'Sem Pressa', 'Até Amanhã']),
+        ('Thea Lane', 'Wildflower', 'wildflower', ['Wildflower', 'In the Field', 'Honey', 'April']),
+    ]:
+        album = card / 'Music' / artist / title
+        album.mkdir(parents=True)
+        shutil.copyfile(MP4_ART / 'albums' / (cover + '.jpg'), album / 'cover.jpg')
+        still = 'violet-exit' if cover == 'evening-mile' else cover
+        shutil.copyfile(MP4_ART / 'clips' / (still + '.jpg'), album / 'fanart.jpg')
+        shutil.copyfile(album / 'fanart.jpg', album.parent / 'artist.jpg')
+        for i, name in enumerate(tracks, 1):
+            file = album / f'{i:02d} {name}.mp3'
+            file.touch()
+            songs.append('\t'.join(['song', str(file.relative_to(card)), '0', '1766400000',
+                                    str((236 + (i - 1) * 8) * 1000), str(i), '1', '2025', '0',
+                                    name, artist, artist, title, 'Synth-pop' if cover == 'evening-mile' else '']))
+    (card / 'Music/.media').mkdir(exist_ok=True)
+    (card / 'Music/.media/index.tsv').write_text('ZyperOS music index 1\n' + '\n'.join(songs) + '\n')
+    show = card / 'Videos/Night Ferry'
+    (show / 'Season 1').mkdir(parents=True)
+    shutil.copyfile(MP4_ART / 'posters/night-ferry.jpg', show / 'poster.jpg')
+    for i, name in enumerate(['Low Tide', 'The Rope Locker', 'Harbor Watch'], 1):
+        (show / 'Season 1' / f'S01E{i:02d} - {name}.mp4').touch()
+    (show / 'description.txt').write_text('On the last ferry home, a detective sees her own face on a missing person poster.')
+    (show / 'Season 2').mkdir()
+    (show / 'Season 2/S02E01 - Back Ashore.mp4').touch()
+    for title, key, story in [
+        ('Cloud Post', 'cloud-post', 'Ira delivers the mail by plane. A blue parcel has an address in a town that vanished years ago.'),
+        ('Late Train', 'late-train', 'A conductor opens a suitcase left on the night train. Inside is a ticket for tomorrow.')]:
+        folder = card / 'Videos' / title
+        (folder / 'Season 1').mkdir(parents=True)
+        (folder / 'Season 1/S01E01 - First Light.mp4').touch()
+        shutil.copyfile(MP4_ART / 'posters' / (key + '.jpg'), folder / 'poster.jpg')
+        (folder / 'description.txt').write_text(story)
+    for artist, title, key in [('Mira Vale', 'Violet Exit', 'violet-exit'), ('Nora Day', 'Second Sun', 'second-sun'),
+                               ('Soft Relay', 'Quiet Hours', 'quiet-hours'), ('Thea Lane', 'Wildflower', 'wildflower')]:
+        clip = card / 'Videos/Music Videos' / artist / (title + '.mp4')
+        clip.parent.mkdir(parents=True)
+        clip.touch()
+        shutil.copyfile(MP4_ART / 'clips' / (key + '.jpg'), clip.with_suffix('.jpg'))
+    for title, key, story in [
+        ('Map of Winter (2025)', 'map-of-winter', 'A guide follows her father’s last map across the ice. His camp lies beyond the glacier.'),
+        ('Clay Harbor (2022)', 'clay-harbor', 'Two brothers have one summer to repair their boat before the harbor closes for good.'),
+        ('The Long Pier (2026)', 'the-long-pier', 'A ring appears over the ocean. A voice calls from the end of the pier.')]:
+        movie = card / 'Videos' / (title + '.mp4')
+        movie.touch()
+        shutil.copyfile(MP4_ART / 'posters' / (key + '.jpg'), movie.with_suffix('.jpg'))
+        movie.with_suffix('.txt').write_text(story)
+    rows = []
+    for f in sorted((card/'Videos').rglob('*.mp4')):
+        duration = 236 if 'Music Videos' in f.parts else 1450 if 'Season' in str(f) else 6240
+        rows.append('\t'.join(['video', str(f.relative_to(card)), '0', '1766400000', str(duration * 1000),
+                               '1280', '720', '24000', 'h264', '', '']))
+    (card / 'Videos/.media').mkdir(exist_ok=True)
+    (card / 'Videos/.media/index.tsv').write_text('ZyperOS video index 1\n' + '\n'.join(rows) + '\n')
+    set_settings(card, {'video.Videos/Night Ferry/Season 1/S01E03 - Harbor Watch.mp4': '560.0',
+                        'videoseen.Videos/Night Ferry/Season 1/S01E03 - Harbor Watch.mp4': '3'}, True)
+
+
 # A shot's settings in the handheld's own database (userdata/zyperos.db, as
 # the launcher's db_dev keeps them), there only while it is taken
 SHOT_OWN_LIB={'controls-tab'}   # shots that write the library, on one of their own
@@ -1131,11 +1202,33 @@ def main():
         ports_card(cards['ports'])
         portdocs_card(cards['portdocs'])
         card_dirs(cards['empty'])
+        cards['mp4-demo'] = Path(temporary) / 'mp4-demo'
+        card_dirs(cards['mp4-demo'])
+        mp4_demo_media(cards['mp4-demo'])
+        # Use the current MP4 home in the README. The shelf fixture above
+        # still serves the layout tests.
+        mp4_pages = {
+            'mp4-albums': ['--music', 'browse', '0'],
+            'mp4-artists': ['--music', 'browse', '1'],
+            'mp4-clips': ['--music', 'browse', '2', '2'],
+            'mp4-posters': ['--music', 'browse', '3', '2'],
+            'mp4-shows': ['--music', 'browse', '4', '2'],
+            'mp4-films': ['--music', 'browse', '5', '1'],
+            'mp4-episodes': ['--music', 'video-show', '2', '2'],
+            'mp4-film-details': ['--music', 'film-detail', '0', '1'],
+            'nowplaying-vinyl': ['--nowplaying', '0', '0', '83', '--np-look', 'vinyl'],
+        }
+        shots = dict(SHOTS)
+        shots.update({name: ('mp4-demo', 'MP4', flags) for name, flags in mp4_pages.items()})
         for theme in ['light','dark']:
             dest=out/theme;dest.mkdir(exist_ok=True)
-            for name,(card_name,tag,flags) in SHOTS.items():
-                if theme=='dark' and name not in DARK: continue
+            for name,(card_name,tag,flags) in shots.items():
+                if theme=='dark' and name not in DARK and name not in mp4_pages: continue
                 if args.only and name not in args.only: continue
+                if tag == 'MP4':
+                    card_name = 'mp4-demo'
+                    if name == 'mp4':
+                        flags = ['--music', 'home']
                 card=cards[card_name]
                 focus=SHOT_FOCUS.get(name) or {'PS1':FOCUS+'.chd','SCUMMVM':SCUMMVM_FOCUS,'OPENBOR':OPENBOR[0],'PRT':'PortMaster.sh'}.get(tag,'')
                 (card/'ZyperOS/.last').write_text(tag+'\n'+focus+'\n')
@@ -1150,6 +1243,8 @@ def main():
                 set_settings(card,SHOT_SETTINGS.get(name),True)
                 if name in SHOT_BORDER: border_png(card/SHOT_BORDER[name])
                 shot_env=pm_env(env_for(card),name,temporary)
+                if card_name == 'mp4-demo' and '--video' in flags:
+                    shot_env['ZYPEROS_SHOT_VIDEO'] = str(MP4_ART / 'clips/violet-exit.jpg')
                 if name in SHOT_OWN_LIB:
                     lib=Path(tempfile.mkdtemp(prefix='shot-lib-',dir=temporary));shot_env['ZYPEROS_SHARED']=str(lib)
                 result=subprocess.run(command,cwd=ROOT,env=shot_env,text=True,

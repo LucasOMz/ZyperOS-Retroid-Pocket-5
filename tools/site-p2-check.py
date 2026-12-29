@@ -54,6 +54,10 @@ import time
 import urllib.request
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readme_shots', ROOT / 'tools/readme-shots.py')
 rs = importlib.util.module_from_spec(spec)

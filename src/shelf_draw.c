@@ -2030,13 +2030,14 @@ static void draw_games(app *a)
  * the actual question being asked. */
 /* ---------- the empty home (src/emptyhome.h) ------------------------------ */
 
-/* No game on the card: nothing on the home but MP4, if that */
+/* Show File Transfer only when there is nothing to open. MP4 is added
+ * only for a card with music, audiobooks or videos (shelfbuild.c). */
 bool no_games(const app *a)
 {
 	/* The Ports shelf with PortMaster's entry alone, not installed yet, is
 	 * no game: the card still has none to play (src/pminstall.h) */
 	for (int i = 0; i < a->sys.count; i++)
-		if (!is_mp4(&a->sys.systems[i]) && !is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
+		if (!is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
 	return true;
 }
 
@@ -2255,6 +2256,7 @@ void add_page(app *a, bool after)
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	while (!want_quit && a->running) {
+		select_end opened;
 		int w;
 
 		plat_input_poll(&a->in);
@@ -2266,8 +2268,13 @@ void add_page(app *a, bool after)
 		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
 		/* SELECT and MENU as on the empty home, and over this page. Its
 		 * MENU is the home's, whatever is under the page */
-		if (a->in.pressed[IN_MENU] || page_select(a, NULL)) {
+		opened = a->in.pressed[IN_MENU] ? SELECT_BACK : page_select(a, NULL);
+		if (opened != SELECT_NOT) {
 			if (a->in.pressed[IN_MENU]) zyperos_menu_for(a, SCREEN_SYSTEMS);
+			/* The shelf is wanted (sheet_shelf), to pick games on: over the
+			 * page, or over its MENU, whose own closing leaves the page */
+			if (opened == SELECT_RESUME || share_picking()) break;
+			g_menu_closing = false;      /* no menu is open here: see menu_leaving */
 			if (!g_add_up || add_page_done(a)) break;
 			continue;
 		}
@@ -2282,6 +2289,8 @@ void add_page(app *a, bool after)
 			 * out, and games of the player's own are what this was for */
 			g_add_up = false;
 			eh_start(a, w);
+			if (share_picking()) break;  /* the shelf is wanted from its sheet, as above */
+			g_menu_closing = false;      /* MENU hid File Transfer: this page is under no menu */
 			if (!a->running || want_quit || add_page_done(a)) break;
 			g_add_up = true;
 		}

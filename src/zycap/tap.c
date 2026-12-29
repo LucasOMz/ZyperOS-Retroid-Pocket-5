@@ -6,7 +6,10 @@
  *
  * A dmix client holds the codec's own file, which is what is read; and as a
  * client that plays, it keeps the codec going while nobody else does, so the
- * clock never stops. It changes nothing in what is heard. */
+ * clock never stops. It changes nothing in what is heard.
+ *
+ * A Bluetooth headset is on no mix of the system's: its sound is headset.h's. */
+#include "headset.h"
 #include "source.h"
 #include "tap.h"
 #include "tapmix.h"
@@ -122,6 +125,8 @@ void source_feed(void)
 		tap_level_turn(&T.level, tap_gain(usb_step()), LEVEL_MS);
 	}
 }
+
+const char *source_headset(void) { return HEADSET_PATH; }
 
 bool source_moved(void) { return T.pcm && T.usb != usb_in(); }
 

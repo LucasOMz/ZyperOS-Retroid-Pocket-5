@@ -23,6 +23,10 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 QUARRY, QUAY, QUIET = (f'Videos/{n}.mp4' for n in ('Quarry Road', 'Quay Lights', 'Quiet Harbor'))
@@ -145,19 +149,32 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        view = walk.Walk(dsock, p, logp)
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
-                ok = walk.to_mp4(dsock) \
-                    and waited(lambda: drawn('MP4 / Videos'), 'A: the Videos page') and waited(on_screen('front'), 'it stands')
-
-            # Films, the third row, after Continue Watching and Shows
+                ok = (walk.to_mp4_category(dsock, 'Videos') and
+                      waited(lambda: view.at('MP4 / Videos / All'), 'A on Videos: shows and films together'))
             if ok:
-                key('down', 'down', 'a')
-                ok = waited(lambda: drawn('MP4 / Videos / Films'), 'A on Films') and waited(on_screen('films'), 'the list stands')
-            ok = ok and turns('a', QUARRY, 'A on the first film')
+                key('down')
+                ok = (waited(lambda: view.at('MP4 / Videos', 'Continue Watching'), 'Down: the video library') and
+                      waited(on_screen('front'), 'it stands'))
+
+            # Choose Films from the library. The existing browser changes tabs.
+            if ok:
+                key('down', 'right')
+                ok = waited(lambda: view.at('MP4 / Videos', 'Films'), 'Down to Shows, Right to Films')
+            if ok:
+                key('a')
+                ok = (waited(lambda: view.at('MP4 / Videos / Films', 'Quarry Road'), 'A on Films') and
+                      waited(on_screen('films'), 'the list stands'))
+            if ok:
+                key('a')
+                ok = waited(lambda: view.at('MP4 / Videos / Quarry Road'), 'A on the first poster: film details')
+                check(ok and not plays(), 'film details start nothing')
+            ok = ok and turns('a', QUARRY, 'A in Details: play the first film')
             if ok:
                 goes_to(100.0)
                 ok = waited(lambda: row(f'video.{QUARRY}').startswith('100'), 'a place of its own')
@@ -175,11 +192,12 @@ def run(desk, tmp, card):
             if ok:
                 goes_to(100.0)
                 key('b')
-                ok = waited(on_screen('reached'), 'B: the list again')
+                ok = (waited(lambda: view.at('MP4 / Videos / Films', 'Quiet Harbor'), 'B: the last poster') and
+                      waited(on_screen('reached'), 'the list again'))
             if ok:
                 # From the third row, which the player reached, to the first
-                key('up', 'up')
-                ok = turns('a', QUARRY, 'Up, Up, A: the first film') and turns('r1', QUAY, 'R1: the second')
+                key('left', 'left')
+                ok = turns('x', QUARRY, 'Left, Left, X: play the first film') and turns('r1', QUAY, 'R1: the second')
             check(ok, 'B is the list on the film the player reached')
             if ok:
                 n = len(plays())
@@ -189,14 +207,20 @@ def run(desk, tmp, card):
                 ok = waited(lambda: drawn('Finished'), 'its end: Finished') and waited(on_screen('ended'), 'the list again')
                 taken()
                 check(ok and len(plays()) == n, f'the end of a film starts no other ({plays()[n:]})')
-                ok = ok and turns('a', QUAY, 'A: the film that ended')
+                ok = ok and turns('x', QUAY, 'X: the film that ended')
                 check(ok, 'and the list is on the one that ended')
 
             # Continue Watching: Quarry Road, left last, and Quiet Harbor; Quay Lights, between them in Films,
             # was watched
             if ok:
-                key('b', 'b', 'up', 'up', 'a')
-                ok = (waited(lambda: drawn('MP4 / Videos / Continue Watching'), 'Continue Watching') and
+                key('b')
+                ok = waited(lambda: view.at('MP4 / Videos / Films', 'Quay Lights'), 'B: the film that ended')
+            if ok:
+                key('up')
+                ok = waited(lambda: view.at('MP4 / Videos', 'Continue Watching'), 'Up: the video library')
+            if ok:
+                key('x')
+                ok = (waited(lambda: view.at('MP4 / Videos / Continue Watching', 'Quarry Road'), 'Continue Watching') and
                       waited(on_screen('continue'), 'the list stands'))
             ok = ok and turns('a', QUARRY, 'A on the one left last') and turns('r1', QUIET, 'R1: the one before it')
             check(ok, 'opened from Continue Watching, R1 is that list\'s next film')
@@ -207,8 +231,8 @@ def run(desk, tmp, card):
 
             # Recently Added: Quiet Harbor, the two episodes, Quarry Road, Quay Lights
             if ok:
-                key('b', 'b', 'down', 'down', 'down', 'a')
-                ok = (waited(lambda: drawn('MP4 / Videos / Recently Added'), 'Recently Added') and
+                key('b', 'b', 'down', 'left', 'left', 'a')
+                ok = (waited(lambda: view.at('MP4 / Videos / Recently Added', 'Quiet Harbor'), 'Recently Added') and
                       waited(on_screen('added'), 'the list stands'))
             ok = (ok and turns('a', QUIET, 'A on the newest') and turns('r1', QUARRY, 'R1: the next film of it') and
                   turns('r1', QUAY, 'R1: the one after'))
@@ -216,11 +240,12 @@ def run(desk, tmp, card):
 
             # Search, on the keyboard's first letter
             if ok:
-                key('b', 'b', 'down', 'a')
+                key('b', 'b', 'right', 'a')
                 ok = waited(lambda: 'fit: drawn: q\n' in log() or 'fit: drawn: Q\n' in log(), 'Search: the keyboard')
             if ok:
                 key('a', 'start')
-                ok = waited(lambda: drawn('MP4 / Videos / Search'), 'Q: what it found') and waited(on_screen('found'), 'the list stands')
+                ok = (waited(lambda: view.at('MP4 / Videos / Search', 'Quarry Road'), 'Q: what it found') and
+                      waited(on_screen('found'), 'the list stands'))
             ok = ok and turns('a', QUARRY, 'A on the first found') and turns('r1', QUAY, 'R1: the next one found')
             check(ok, 'opened from Search, R1 is the next film found')
             walk.ask(dsock, 'quit')

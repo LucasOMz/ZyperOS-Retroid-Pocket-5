@@ -277,20 +277,34 @@ download it starts (`--channel stable|test`).
   candidate's system waiting in the other slot (bootstate: the running slot
   next, the other slot's version `-`). A change of channel either way drops
   the lists the last look kept, so a download looks again first.
-- That look waits while a download runs, and a restart can come before it.
-  So Stable also refuses a test build (a version with a suffix) where it
-  would go in, not only at the next look. The launcher keeps a copy of the
-  setting in the state folder, `update/update_channel` (`stable` or `test`),
-  written at once (synced, then renamed) when the setting changes, and at a
-  start when it is not the same; the boot switch cannot read the settings
-  database, and a running download cannot wait for the next look. On
-  `stable` the program refuses a test build when a download starts, before
-  it writes the staged folder's `.ready`, and before bootstate names the
-  other slot's new system; what it staged goes. And `update/apply.sh`
-  removes a ready test build in `ZyperOS.next/` at the next start instead of
-  switching to it, unless it is the image's own folder (a new system's first
-  start stages that one, and it goes with its system). No copy (a card
-  folder from before the channel) changes nothing.
+- The launcher keeps the channel in the device database and a copy in
+  `update/update_channel`. The boot switch cannot read the database.
+  The launcher serializes menu changes with the startup copy. It writes
+  `update/update_channel.pending` before replacing the copy. It commits
+  the database transaction only after the file and its directory sync.
+  A failed write keeps the previous choice and starts no new check.
+  If power fails between the two writes, the marker stays. At startup the
+  launcher restores the copy from the committed database before removing the marker.
+  A read-only database snapshot can miss recent changes. It never replaces
+  the file or clears the marker. If marker removal fails after both writes
+  commit, the menu shows the saved choice. Startup finishes the cleanup.
+- U-Boot reads the next slot before the launcher can check for updates.
+  Before it commits Stable, the launcher pauses a pending Test trial under
+  the boot lock. It keeps a Stable trial. If the updater cannot determine
+  the slot layout or secure the boot decision, the channel stays on Test.
+  The pending directory records the paused slot and version. After a
+  failed commit or interrupted save, the launcher uses the committed
+  setting to restore that same trial or finish removing it. A replacement
+  system never inherits the recorded trial. A one-time fallback boot
+  leaves that decision for the next normal start.
+- The updater requires Test on the command line and in the saved copy for
+  a candidate. This includes the USB cable. It checks again before the
+  staged folder becomes ready and before it selects the other system slot.
+  An unfinished change or malformed copy cannot authorize a candidate.
+  The boot switch waits for reconciliation if the marker remains. On
+  Stable it removes a staged candidate. A new system's own matching
+  folder still goes with its system. Older cards with no copy and no
+  pending change keep their previous behavior.
 - The status file says `channel test` on Test, and the program's log says
   which candidate it took and why it took none. About ZyperOS shows an
   Update Channel row while it is Test.
@@ -331,7 +345,10 @@ host. So:
    whether the card has two system slots, and what the update program is
    doing, and its Update Channel), and GitHub which release is newest: on
    Test, the newest release candidate from the release list when it is newer
-   (Channels, above).
+   (Channels, above). If the Test list fails, the page still offers a valid
+   Stable update. This includes an older system slot with a current folder.
+   The next visit to Settings checks for candidates again. If Stable has no
+   update, the page shows the lookup error.
 2. When it is newer, the page names the files this handheld needs - the list
    and the pack, and on a card with slots the system's list and pack when the
    release has them - with a link for each that downloads it to the computer
@@ -339,8 +356,12 @@ host. So:
    link's `download` on another site and opens it as a page in the tab, so
    links the page clicked itself all at once cancelled one another, and only
    the last file came.
-3. They are dropped on the page, or chosen. A browser's "name (1).zpk" for a
-   second copy is taken as the name; a file with another name is refused.
+3. Drop the files on the page or select **Choose files**. The page accepts a
+   browser's "name (1).zpk" for a second copy. It rejects unrelated names.
+   If GitHub does not answer, the page keeps the selected files in this tab.
+   Select **Try again** when the connection returns. If the files match the
+   complete offer, select **Upload**. A refresh alone cannot start an update.
+   Changing the device or channel clears the selection.
 4. The page checks the card's room and sends them (`PUT
    /api/update/file?name=...`, a `.part` renamed when whole). The launcher
    takes only this device's release names and keeps them in

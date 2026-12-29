@@ -6,6 +6,7 @@
  * with its albums; the card read at start and read again (Rescan, File
  * Transfer). Each is described in src/shelfbuild.c. */
 #include "starter.h"
+#include "mp4lib.h"
 #include "app.h"
 #include "esmedia.h"
 #include "savedlib.h"
@@ -24,6 +25,12 @@ void shelves_card2_rebuild(app *a);
 /* MP4's card alone, at the end of `a`'s systems: for a process with no other
  * shelf (src/mp4hand.h) */
 void mp4_shelf_alone(app *a);
+/* Read the card and its folder choices without building UI for the follower. */
+void mp4_follow_library(void);
+
+/* Card-relative path, as in Videos/Live. A change takes effect on the next shelf build. */
+ml_folder_type mp4_folder_type(const char *rel);
+bool mp4_folder_set(const char *rel, ml_folder_type type);
 
 /* EmulationStation's folders (config/systems.cfg, es lines): each system's
  * folder set to the one its shelf reads, after a load of

@@ -4527,6 +4527,9 @@ static void root_make(const xfer_root *rt)
 		        err == EEXIST ? "something else has its name" : strerror(err));
 }
 
+static void (*g_before_start)(void);
+void hare_before_start(void (*fn)(void)) { g_before_start = fn; }
+
 bool hare_start(const char *roms_dir, const char *card_dir,
                 const char *shared_dir, const char *web_dir)
 {
@@ -4588,6 +4591,7 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	if (g_mesh_only) parts_none();
 	else if (!parts_open(shared_dir)) return false;
 
+	if (g_before_start) g_before_start();
 	if (!httpd_start(ports, (int)(sizeof ports / sizeof ports[0]))) return false;
 	note("%s", T(S_HARE_WAITING));
 	return true;

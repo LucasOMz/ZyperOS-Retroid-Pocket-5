@@ -45,6 +45,7 @@
 #include "../src/card2lib.h"
 #include "../src/gamern_ask.h"
 #include "../src/hare.h"
+#include "../src/httpd.h"
 #include "../src/i18n.h"
 #include "../src/monoclock.h"
 #include "../src/xfer.h"
@@ -1141,6 +1142,10 @@ static void game_rename_rows(void)
 	snprintf(p, sizeof p, "%s/card/Roms/Game Boy/Other.gb", g_root);
 	CHECK(exists(p), "closing renamed the file");
 }
+
+/* hare_start's word before it takes its port */
+static int g_told;
+static void before_start(void) { g_told += httpd_running() ? 100 : 1; }
 
 int main(void)
 {
@@ -2726,7 +2731,11 @@ int main(void)
 		list_path(p, sizeof p);
 		CHECK(remove(p) == 0, "no list to take away: %s", strerror(errno));
 		serve_down();
+		/* Who has port 80 till then is told before it is taken */
+		hare_before_start(before_start);
 		CHECK(hare_start(g_roms, g_card, g_shared, g_web), "File Transfer did not open again");
+		hare_before_start(NULL);
+		CHECK(g_told == 1, "a start said %d times that it takes its port, wanted once, before it does", g_told);
 		hare_stop();
 		CHECK(exists(plain) && list_has(NULL, NULL) == -1, "a walk cut short left a list: %d lines",
 		      list_has(NULL, NULL));

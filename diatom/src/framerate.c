@@ -102,7 +102,7 @@ static bool judge_30(framerate *f, double speed, double gpu_us)
 	const double room = FR_ROOM * f->period_us, light = FR_LIGHT * f->period_us;
 	double work, gpu;
 
-	if (f->stay || f->climbs >= FR_CLIMBS || !f->n) return false;
+	if (!framerate_can_climb(f) || !f->n) return false;
 	/* A 30 that is the game's own there (a film between two scenes): the
 	 * limit left nothing out, and it says nothing of the 60's */
 	if (!f->own_wait && !f->limited) return false;

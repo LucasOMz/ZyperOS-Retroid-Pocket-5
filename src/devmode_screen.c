@@ -137,6 +137,8 @@ static struct {
 	unsigned at, started;
 } g_dimg;
 
+bool dev_ssh_has_name(void) { return g_dv.run || g_dimg.run; }
+
 static void dev_image_name(unsigned now)
 {
 	char ifn[16], wip[64];
@@ -221,6 +223,10 @@ void dev_ssh_tick(void)
 		g_dv.spent = false;
 		g_dv.retry = 0;
 		if (g_dv.run) dev_ssh_poll(now);
+		/* A failed Wi-Fi start has no listener to stop. Its notice must
+		 * still leave with the switch. Cable File Transfer owns its status. */
+		else if (!g_xs.cable && sshlink_needs_key() && !devmode_wifi(db_dev()))
+			sshlink_clear_missing_key();
 		return;
 	}
 	if (g_dv.run) {
@@ -280,6 +286,10 @@ void dev_ssh_tick(void)
 		}
 		return;
 	}
+	/* An empty key list prevented a Wi-Fi start, not a cable start.
+	 * Drop just that notice and its retry time when leaving Wi-Fi. */
+	if (!g_dv.run && want != SSHLINK_NET && sshlink_clear_missing_key())
+		g_dv.retry = 0;
 	if (g_dv.run || want == SSHLINK_OFF) return;
 	if (g_dv.retry && now - g_dv.retry < 15000u) return;
 	g_dv.nkeys = dev_keys_read();
@@ -441,7 +451,7 @@ bool dev_ssh_any(void)
 	return devmode_wifi(db_dev()) || dev_usb_on();
 }
 
-void dev_ssh_set_all(bool on)
+bool dev_ssh_set_all(bool on)
 {
 	devmode_set_wifi(db_dev(), on);
 	fprintf(stderr, "devmode: SSH over Wi-Fi %s\n", on ? "on" : "off");
@@ -449,9 +459,18 @@ void dev_ssh_set_all(bool on)
 		fprintf(stderr, "devmode: something is in the USB port: SSH over USB stays off\n");
 		g_dv.at = 0;
 		dev_ssh_tick();
-		return;
+		return false;
 	}
 	dev_usb_set(on);
+	return true;
+}
+
+bool dev_ssh_usb_waits(void)
+{
+	char ifn[16];
+
+	return plat_usb_port()->host_default && devmode_wifi(db_dev()) && !dev_usb_on() && usbport_free() &&
+	       !sshlink_radio(ifn, sizeof ifn, NULL, 0);
 }
 
 bool g_dev_port_kept_shot;

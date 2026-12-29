@@ -24,6 +24,10 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 SHOW = 'Videos/Night Ferry/'
@@ -156,20 +160,26 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        view = walk.Walk(dsock, p, logp)
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
-                ok = walk.to_mp4(dsock) \
-                    and waited(lambda: drawn('MP4 / Videos'), 'A: the Videos page') and waited(on_screen('front'), 'it stands')
+                ok = (walk.to_mp4_category(dsock, 'Videos') and
+                      waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'A on Videos: Shows'))
+            if ok:
+                key('down')
+                ok = (waited(lambda: view.at('MP4 / Videos', 'Continue Watching'), 'Down: the video library') and
+                      waited(on_screen('front'), 'it stands'))
             if ok:
                 key('down')
                 key('a')
-                ok = waited(lambda: drawn('MP4 / Videos / Shows'), 'A on Shows')
+                ok = waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'A on Shows: the poster again')
             if ok:
                 key('a')
-                ok = waited(lambda: drawn('Low Tide') and drawn('The Lamp Room'), 'A on the show: its episodes')
+                ok = waited(lambda: view.at('MP4 / Videos / Night Ferry', 'The Lamp Room') and
+                            drawn('Low Tide') and drawn('The Lamp Room'), 'A on the show: its episodes')
                 ok = ok and waited(on_screen('show'), 'its page stands')
 
             # The fourth, the last one started, is under the cursor
@@ -191,6 +201,9 @@ def run(desk, tmp, card):
                 key('a')
                 ok = waited(sent(2, ONE), 'A on the first')
             check(ok and last()[1] == '0.0', f'the first has no place, and plays from its start ({last()})')
+            shows = [l for l in list(daemon.got) if l.startswith(('VIDEO\t', 'PLAY\t'))]
+            shows = shows[:max(i for i, l in enumerate(shows) if l.startswith('PLAY\t'))]
+            check(shows[-1] == 'VIDEO\tshow=1', f'its picture is asked for before it plays: the sound waits for it ({shows[-3:]})')
             if ok:
                 goes_to(daemon.len - 12)
                 ok = waited(lambda: drawn('Next in 12 s'), 'the card with the second')

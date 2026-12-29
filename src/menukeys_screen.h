@@ -104,16 +104,7 @@ in_button mk_in_of(int key);
  * for it and over a program of its own. Locked until SELECT and START are
  * held for Hold to Unlock: MP4's lock's rules (src/mp4lock.h) and its panel,
  * every button blocked but the volume keys, a press showing how to open it,
- * the screen dark between. Only what is under the panel is chosen, as it
- * locks:
- *   - live, where the screen goes on drawing itself under it: MP4, with
- *     something loaded, Now Playing or its video, the picture moving and the
- *     screen kept lit while a video plays (mk_live)
- *   - else a still of what was on the screen, blurred: the frame the chord
- *     was pressed on, read back as it is presented (plat_grab_next, the
- *     screenshot's way, on every handheld), or the frame a game or a program
- *     stopped on
- *   - with no still, the theme's ground. */
+ * the screen dark between. Only a video playing stays visible, dimmed. */
 
 /* A screen that goes on drawing itself under the lock: MP4's
  * (src/nowplaying_screen.c, mp4_live). The lock's loop calls these. */
@@ -121,10 +112,9 @@ typedef struct {
 	/* As it locks (true) and as it opens (false) */
 	void (*hold)(bool locked);
 	/* Each pass: its own work (MP4's poll). True while its picture keeps
-	 * the screen lit, a video playing: no going dark, and the panel only as
-	 * it locks and while the pair is held, as over a video before */
+	 * the screen lit, a video playing: no going dark, and a reminder on every press */
 	bool (*poll)(void);
-	/* Whether it wants drawing again (a new picture, a new second);
+	/* Whether there is a new video frame;
 	 * `shown` false while the screen is dark, when nothing of it is drawn */
 	bool (*changed)(app *a, bool shown);
 	/* Its frame, under the lock's scrim and panel */
@@ -136,24 +126,11 @@ typedef struct {
 
 /* MP4's own keys' lock: over `live` */
 void mk_lock_live(app *a, const mk_live *live);
-/* Over a game Diatom paused for it (PAUSED for=lock), over `frame`, the
- * paused frame as the in-game menu has it (Diatom's preview), blurred, under
- * scrim.game as the screens over a paused game have it (paused_backdrop);
- * NULL for none, the theme's ground then. `frame` is the caller's still,
- * unchanged. True when Auto Off came while it was locked, for the caller to
- * stop the game and turn the handheld off as its menu does; false once it is
- * opened */
-bool mk_lock_game(app *a, SDL_Texture *frame);
-/* The same over a program of its own (OpenBOR, a port, your PICO-8), in
- * the launcher portkeys started for it alone with the program stopped
- * (--port-menu TAG GAME --lock, src/portmenu.h): Hold to Unlock read from
- * the database first, as mk_init reads it, the chords' hooks left alone
- * (MENU's chords there are portkeys's). Over `frame`, the program's last
- * frame as the in-game menu over it has it (src/portmenu.h's
- * PORT_MENU_STILL), blurred, as over a game; NULL for none, the theme's
- * ground then. True when Auto Off came while it was locked, for the caller
- * to say POWER; false once it is opened */
-bool mk_lock_port(app *a, SDL_Texture *frame);
+/* The caller keeps the frame for resume. True means Auto Off or POWER:
+ * stop the paused program before turning off. A port loads Hold to Unlock
+ * from the device database here, since portkeys owns its chords. */
+bool mk_lock_game(app *a);
+bool mk_lock_port(app *a);
 /* POWER clicked with music playing (src/powerhold.h) locks the same way: on
  * a screen of the launcher's through plat_power_on_music's hook (mk_init),
  * over a game as Diatom paused for it (PAUSED, "power"). The next lock is
@@ -162,9 +139,7 @@ void mk_lock_by_power(void);
 /* ...or Quick Settings' over a port's menu */
 void mk_lock_by_tile(void);
 /* A tile of Quick Settings' locks a screen of the launcher's as MENU+L2 does,
- * whatever keys the chord has. Asked once the sheet has gone: the lock is over
- * the next frame drawn, blurred, and comes at the first poll after it; over
- * MP4's picture, live, at the next poll. Over a paused
+ * whatever keys the chord has. The next poll opens it. Over a paused
  * game that goes on before a frame of the launcher's, it comes before the
  * game does (mk_lock_take): the game never runs under a lock that was asked
  * for. False with nothing done where it is locked, about to be, or in the
@@ -195,9 +170,7 @@ void mk_tour_record(bool on);
 unsigned mk_tour_locks(void);
 unsigned mk_tour_shots(void);
 
-/* For a host shot: the lock's panel over the screen drawn so far, blurred
- * as MENU+L2 has it (`k`, 0 to 1, the unlock's hold), and the notice as the
- * screenshot leaves it */
+/* For a host shot: the lock with its hold k of the way to open. */
 void mk_lock_shot(app *a, float k);
 void mk_notice_shot(app *a);
 

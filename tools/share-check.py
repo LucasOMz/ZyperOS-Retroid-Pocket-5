@@ -28,6 +28,10 @@ import urllib.request
 import zlib
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 SERVE = ROOT / 'build-native/share-serve'
 SEND = ROOT / 'build-native/share-send'
