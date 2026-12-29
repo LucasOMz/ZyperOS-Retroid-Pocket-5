@@ -3963,7 +3963,8 @@ keyed by the file, not the tag, and keep their names.
   two ends on one row, and the keys under it on every screen's foot, one row
   in every language (below). The controls come up on any
   key, which also does what it does (the first press too, as a remote's
-  would), stay for **hold-controls** after the last press and for as long
+  would), but not on the volume's and the brightness's keys, whose bar comes
+  alone over the picture, as on the lock screen. They stay for **hold-controls** after the last press and for as long
   as it is paused, in over **quick** and out over **fade-out**.
   **Repeat** is MENU's on a video, and MP4's MENU > Repeat on the Videos pages
   (Off, One, All and round), kept, its mark beside the time when it is not
