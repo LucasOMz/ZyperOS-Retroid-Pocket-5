@@ -135,15 +135,17 @@ static void program(u_int *w, int n, u_int at)
 			w[i] = op(pool);
 			continue;
 		}
-		u_int s = (1 + rnd(pool - 1)) << 21, t = rnd(pool) << 16, k = rnd(20);
+		u_int s = (rnd(8) ? 1 + rnd(pool - 1) : 0) << 21, t = rnd(pool) << 16, k = rnd(20);
 		int to = rnd(8) ? (int)rnd(n - 2) : (int)rnd(4 * n) - n; /* one in eight leaves the block */
 		u_int distance = (u_int)(to - i - 1) & 0xffff;
+		/* r0 gets an upper half when it is tested after a DADDIU into it, with a multiply in the delay slot */
+		if (!s && i) w[i - 1] = 0x19 << 26 | rnd(pool) << 21 | rnd(65536);
 		if (k < 12) w[i] = (u_int)branch[rnd(sizeof branch)] << 26 | s | t | distance;
 		else if (k < 15) w[i] = 1 << 26 | s | (rnd(4) | rnd(2) << 4) << 16 | distance;
 		else if (k < 18) w[i] = 0x45000000 | rnd(4) << 16 | distance;
 		else if (rnd(4)) w[i] = 3 << 26 /* a call: the block goes on after it */ | (((at + rnd(n) * 4) & 0xfffffff) >> 2);
 		else w[i] = rnd(2) ? 2 << 26 | (at & 0xffffff) >> 2 : 0xc; /* the block ends: a jump, a system call */
-		w[++i] = op(pool);
+		w[++i] = s || rnd(2) ? op(pool) : rnd(pool) << 21 | rnd(pool) << 16 | (0x18 + rnd(8));
 	}
 	w[n - 2] = 0x03e00008;
 	w[n - 1] = op(pool);
