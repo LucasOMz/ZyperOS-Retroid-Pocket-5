@@ -825,6 +825,8 @@ bool plat_resident_send(const plat_game_run *run)
 			}
 			/* This game's own, after the system's, so it is the one that
 			 * stands */
+			if (run->option_key && run->option_value)
+				dsend("SETOPT\tkey=%s\tvalue=%s", run->option_key, run->option_value);
 			if (d_opt[0]) dsend("SETOPT\tkey=%s", d_opt);
 			d_opt[0] = '\0';
 		}

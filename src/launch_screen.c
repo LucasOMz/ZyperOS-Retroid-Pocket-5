@@ -2372,6 +2372,8 @@ static void launch_on_run(app *a)
 		               want_menu || link_open, cheats_without);
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
+		        .option_key = N64_FRAMERATE,
+		        .option_value = n64_framerate(db_lib(), s->tag, s->core, romfile),
 		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh ? "" : st,
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
@@ -2824,7 +2826,7 @@ static void launch_on_run(app *a)
 		render(a);
 		/* Its system where it is now: Recents or Screenshots may have come */
 		o = sys_at_tag(a, tag);
-		if (o < 0 || !coreopts_start_failed(a, &a->sys.systems[o]))
+		if (o < 0 || !coreopts_start_failed(a, &a->sys.systems[o], romfile))
 			game_said(a, title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
 	} else if (by_itself || no_diatom) {
 		/* Back at the shelf with no press of the player's: said, so it does

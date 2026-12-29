@@ -2355,6 +2355,7 @@ int main(int argc, char **argv)
 	db_set_str(db_lib(), "stick.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "lstick.GB.Tetris (World).gb", "off");
 	db_set_str(db_lib(), "rate.GB.Tetris (World).gb", "30");
+	db_set_str(db_lib(), "n64timing.GB.Tetris (World).gb", "original");
 	db_set_str(db_lib(), "cheats.GB.Tetris (World).gb", "0badf00d");
 	db_set_str(db_lib(), "cheats-asked.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "map.GB.Tetris (World) (Rev 1).gb", "x:y");
@@ -2459,6 +2460,8 @@ int main(int argc, char **argv)
 	/* and the rate Frame Rate's Auto left it at (src/gamerate.h) */
 	CHECK(db_get_int(db_lib(), "rate.GB.Tetris DX Test.gb", 0) == 30);
 	CHECK(!db_has(db_lib(), "rate.GB.Tetris (World).gb"));
+	CHECK(db_has(db_lib(), "n64timing.GB.Tetris DX Test.gb"));
+	CHECK(!db_has(db_lib(), "n64timing.GB.Tetris (World).gb"));
 	/* Its cheats that are on, and its first cheat's question, follow it */
 	CHECK(db_get_str(db_lib(), "cheats.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "0badf00d"));
 	CHECK(db_has(db_lib(), "cheats-asked.GB.Tetris DX Test.gb"));

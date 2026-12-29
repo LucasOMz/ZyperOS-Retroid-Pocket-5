@@ -240,6 +240,8 @@ bool db_key_copy(db *d, const char *from, const char *to);
  * then each write commits on its own, as without it. */
 bool db_begin(db *d);
 bool db_commit(db *d);
+/* End our own failed transaction, including one SQLite rolled back itself. */
+bool db_rollback(db *d);
 /* The same, and on the card before db_commit_kept is back: for the few rows
  * that a file's place depends on; `ok` false, or a card that does not take
  * them, and none of them is. An fsync, so never for a setting. False

@@ -23,6 +23,7 @@
 #include <zlib.h>
 
 #include "autorate.h"
+#include "framerate.h"
 #include "cheats.h"
 #include "cheevos.h"
 #include "chord.h"
@@ -4022,6 +4023,16 @@ static int run_session_inner(const diatom_session *sn)
 		return 0;
 	}
 
+	/* After the context is up, including a clean fallback. An in-game
+	 * choice alone does not tell which backend produced a bad picture. */
+	{
+		const char *pick = diatom_options_get("ppsspp_backend");
+
+		if (pick)
+			printf("diatom: PSP backend %s, requested %s\n",
+			       !diatom_hw_active() ? "none" : diatom_vk_interface() ? "vulkan" : "opengl", pick);
+	}
+
 	/* THE PLAIN JOYPAD, WHICH IS NOT THE THREE-BUTTON PAD. This comment used
 	 * to say it was, and ZyperOS's backlog carried a whole item built on that
 	 * reading: Genesis six-button games were supposed to be playing with three
@@ -5225,6 +5236,11 @@ static int run_session_inner(const diatom_session *sn)
 
 			switch (pace_when_late((double)now - next_us, frame_us, depth_us, &keep_us)) {
 			case PACE_RESYNC:
+				/* A sleep or file stall is no picture's work (framerate.h).
+				 * Discard its sound debt with its deadline. Otherwise even
+				 * the first on-time pictures of a movie are skipped. Short
+				 * runs of slow frames still pay down their own debt. */
+				if (turn_busy > FR_STALL_US) sound_debt_us = 0.0;
 				next_us = (double)now;
 				resyncs++;
 				if (g_speed_ix == 0) power_trouble("a stall", now);
