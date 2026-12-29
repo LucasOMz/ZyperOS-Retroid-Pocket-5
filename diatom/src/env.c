@@ -527,16 +527,20 @@ static bool env_cb(unsigned cmd, void *data)
 		 * Zwei), then stays there. The load-time value is a boot artifact and
 		 * the caller cannot tell without seeing what replaced it. */
 		const struct retro_game_geometry *g = data;
+		bool made = true;
 
-		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data)
+		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data) {
 			g = &((const struct retro_system_av_info *)data)->geometry;
+			/* The one of the two that may move max_width and max_height */
+			made = diatom_hw_resize(g);
+		}
 		if (g && g->base_width && g->base_height) {
 			g_new_w      = (int)g->base_width;
 			g_new_h      = (int)g->base_height;
 			g_new_aspect = (double)g->aspect_ratio;
 		}
 		g_geometry_dirty = true;
-		return true;
+		return made;
 	}
 	case MASK(RETRO_ENVIRONMENT_GET_CAN_DUPE):
 		*(bool *)data = true;
