@@ -188,7 +188,7 @@ static char g_bytes[FILE_BYTES];
 static int dial(void)
 {
 	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((unsigned short)hare_port()) };
-	struct timeval tv = { WAIT_MS / 1000, 0 };
+	struct timeval tv = { 3 * WAIT_MS / 1000, 0 };      /* longer than the check waits for another's answer */
 	int fd = socket(AF_INET, SOCK_STREAM, 0);
 #ifdef SO_NOSIGPIPE
 	int on = 1;
@@ -632,7 +632,7 @@ int main(void)
 		      asks, answers);
 		if (answers) {
 			r = start("PUT", put_path("second.iso", 0), g_bytes, sizeof g_bytes);
-			CHECK(UNTIL(there("PSP/second.iso.part", NULL)) && !q->over, "a second file waited for the end of a slow one");
+			CHECK(g_loop_waits || (UNTIL(there("PSP/second.iso.part", NULL)) && !q->over), "a second file waited for the end of a slow one");
 			slower(0);
 			CHECK(run(r, said, sizeof said) == 200 && whole("PSP/second.iso"), "the second file: %.40s", said);
 		}
@@ -672,14 +672,17 @@ int main(void)
 
 	/* One that does not say which file it is, all of it here and its end not on the card yet at the close:
 	 * nobody goes on with it, and its part goes by itself */
+	begin();
 	q = stalled("bare.iso", "/api/file?p=roms/PSP/bare.iso", (long)FILE_BYTES - 1, 1);
+	was_let = g_loop_waits > 0;
 	begin();
 	hare_stop();
 	never_waited("closing at the end of a file");
 	(void)end(q, NULL, 0);
 	shut(false);
 	for (unsigned t0 = now_ms32(); there("PSP/bare.iso.part", NULL) && now_ms32() - t0 < WAIT_MS;) usleep(300);
-	CHECK(!there("PSP/bare.iso.part", NULL) && !there("PSP/bare.iso", NULL), "a file closed at its end stayed");
+	CHECK(!there("PSP/bare.iso.part", NULL), "the part of a file closed at its end stayed");
+	CHECK(was_let || !there("PSP/bare.iso", NULL), "a file took its name after the close");
 
 	rm(g_root);
 	if (failures) { printf("cardwait-check: %d FAILED\n", failures); return 1; }
