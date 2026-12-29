@@ -20,6 +20,11 @@ compat.ini turns the hook on for each God of War (GoWFramerateHack60), and
 ppsspp-frame-rate.patch waits two vblanks in it for an even 30, so every
 handheld had the fault, on each Frame Rate.
 
+At 30 the hook waits two vblanks from the last wake, not from the flip. The
+game now waits for its own graphics lists, so a picture with 17 to 33 ms of
+work would take three vblanks from flip to flip: 20 pictures a second where
+Up to 60 gives 30.
+
 Against 1.20.4: hleFinishSyscall has no MIPSState there, and Activision Hits
 has no hook. Save states open both ways: the result is in the wait's own
 value, which every state already has and which was always 0. An older core
@@ -143,24 +148,40 @@ diff --git a/Core/HLE/HLE.h b/Core/HLE/HLE.h
 diff --git a/Core/HLE/ReplaceTables.cpp b/Core/HLE/ReplaceTables.cpp
 --- a/Core/HLE/ReplaceTables.cpp
 +++ b/Core/HLE/ReplaceTables.cpp
-@@ -1535,12 +1535,14 @@
+@@ -35,6 +35,7 @@
+ #include "Core/HLE/ReplaceTables.h"
+ #include "Core/HLE/FunctionWrappers.h"
+ #include "Core/HLE/sceDisplay.h"
++#include "Core/HW/Display.h"
+ 
+ #include "GPU/Math3D.h"
+ #include "GPU/GPU.h"
+@@ -1535,27 +1536,35 @@
  
  std::atomic<bool> g_gowHalfRate(false);
  
 +// Hooks the game's flip function on entry: its only syscall is sceDisplaySetFrameBuf, so the wait comes
 +// right after the flip.
  static int Hook_gow_fps_hack() {
++	// The vblank the last wait ended at. Not saved: at worst one frame after a load is a vblank short.
++	static int lastWake = 0;
++
  	if (PSP_CoreParameter().compat.flags().GoWFramerateHack60 || PSP_CoreParameter().compat.flags().FramerateHack30) {
- 		if (PSP_CoreParameter().compat.flags().FramerateHack30 || g_gowHalfRate.load(std::memory_order_relaxed)) {
+-		if (PSP_CoreParameter().compat.flags().FramerateHack30 || g_gowHalfRate.load(std::memory_order_relaxed)) {
 -			__DisplayWaitForVblanks("vblank start waited", 2);
-+			hleWaitVblanksAfterNextSyscall(2);
- 		} else {
+-		} else {
 -			__DisplayWaitForVblanks("vblank start waited", 1);
-+			hleWaitVblanksAfterNextSyscall(1);
++		int vblanks = 1;
++		// 30 is two vblanks from wake to wake: one that went by in the game's own work counts, or a frame of
++		// 17 to 33 ms would take three.
++		if ((PSP_CoreParameter().compat.flags().FramerateHack30 || g_gowHalfRate.load(std::memory_order_relaxed)) && __DisplayGetVCount() == lastWake) {
++			vblanks = 2;
  		}
++		lastWake = __DisplayGetVCount() + vblanks;
++		hleWaitVblanksAfterNextSyscall(vblanks);
  	}
  	return 0;
-@@ -1548,14 +1550,14 @@
+ }
  
  static int Hook_blitz_fps_hack() {
  	if (PSP_CoreParameter().compat.flags().FramerateHack30) {
@@ -177,7 +198,7 @@ diff --git a/Core/HLE/ReplaceTables.cpp b/Core/HLE/ReplaceTables.cpp
  	}
  	return 0;
  }
-@@ -1696,7 +1698,7 @@
+@@ -1696,7 +1705,7 @@
  	{ "worms_copy_normalize_alpha", &Hook_worms_copy_normalize_alpha, 0, REPFLAG_HOOKENTER, 0x0CC },
  	{ "openseason_data_decode", &Hook_openseason_data_decode, 0, REPFLAG_HOOKENTER, 0x2F0 },
  	{ "soltrigger_render_ucschar", &Hook_soltrigger_render_ucschar, 0, REPFLAG_HOOKENTER, 0 },
