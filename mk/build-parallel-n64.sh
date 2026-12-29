@@ -23,7 +23,7 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Nine patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Ten patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
@@ -47,6 +47,10 @@
 # of a core off Diatom's main thread in F-Zero X on an RK3326. The patches
 # say more. mk/core-stamp.sh stamps the core with them, so a core built
 # without them is never put on a card.
+#
+# mk/patches/parallel-n64-defer-textures.patch: with joined draws, wait
+# until a draw uses a small texture before uploading its pixels. Keep
+# at most 4 MiB of pending image allocations and use GL directly on overflow.
 #
 # mk/patches/parallel-n64-dynarec-searches.patch: two searches of the
 # aarch64 dynarec's pass 4 are asked once an instruction, not once a register,
@@ -73,7 +77,7 @@ SRC=${1:-/tmp/zyperos-parallel-n64}
 PIN=334998e6129debe50f7ef9c5cd1e995460ae2da8   # libretro/parallel-n64, ROGUE OS's "2.0-rc2 334998e"
 TAR_SHA=8fa8b47f718c8f8d003108c22c67b906995c8315aa9dd385eb413bb70b68d7d7
 SOURCE_DATE_EPOCH=1794096000   # 2026-11-08T00:00:00Z; __DATE__ "Nov  8 2026"
-SHA=1b75d439918a9e7b6bcff0feb8b412ebac03b336f6ae587735ba216cd4d38258
+SHA=ce17938ae9eb323ba0b06d57bcc5ab112e0cf047a70f5528652f88b3b4cc5503
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -95,6 +99,7 @@ tar -xzf "$TAR" -C "$SRC"
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-tables.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-crc32-armv8.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide64-joined-draws.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-defer-textures.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-dynarec-searches.patch")
 # What a game's shader programs leave in the GL driver: the source
 # before the glide-programs patch fails here
