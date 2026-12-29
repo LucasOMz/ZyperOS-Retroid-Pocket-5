@@ -246,6 +246,26 @@ while time.time() - t0 < (0.4 if mode == 'ends' else 15):
 '''
 
 
+# The launcher's worker of the shared output. Its line in /proc is its own on
+# Linux; where there is no /proc it writes one into the check's folder.
+WORKER = r'''import os, shutil, sys, time
+d, calls, how = sys.argv[1:4]
+proc = f'{d}/proc/{os.getpid()}' if os.path.isdir(f'{d}/proc') else None
+if proc:
+    os.mkdir(proc)
+    open(proc + '/cmdline', 'w').write('exe\0--audio-mix\0')
+    open(proc + '/environ', 'w').write('A=1\0ZYPEROS_MIX_V1=' + os.environ['ZYPEROS_MIX_V1'] + '\0')
+open(f'{d}/worker.up', 'w').close()
+end = time.time() + 20
+while time.time() < end and (how == 'stays' or os.path.exists(f'{d}/up.mp4d')):
+    time.sleep(0.02)
+time.sleep(0.4)
+open(calls, 'a').write('worker gone\n')
+if proc:
+    shutil.rmtree(proc)
+'''
+
+
 def tools_for_apps():
     """The images that carry zyapp, by their own device.sh"""
     found = [p.parent.name for p in sorted((ROOT / 'sd').glob('*/device.sh'))
@@ -280,7 +300,8 @@ def sha(text):
 def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request='block-drop\taspect',
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
-        device='pixel2', asks=1, tried='124', ca=False, first=None, sums=True, books=None, files=None, gap=False):
+        device='pixel2', asks=1, tried='124', ca=False, first=None, sums=True, books=None, files=None, gap=False,
+        worker=None):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -314,6 +335,9 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     start left it, the launcher left its loading screen and its shelf
     (LOADING and SHELF), and splash's stand-in says what the frame buffer
     holds as it ends: what the panel shows until the next program draws.
+    `worker`: the launcher's worker of the shared output is still up as it
+    ends, held by MP4's connection ('ends': it goes 0.4 s after MP4 has;
+    'stays': it does not).
     The stand-ins' lines, the launcher's log, and the scratch folder"""
     # A handheld's image names it: one device.sh can be two handhelds'
     image = image.replace('device pixel2\n', f'device {device}\n')
@@ -413,6 +437,9 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     put(bin_ / 'pidof', f'#!/bin/sh\n[ -e "{d}/up.$1" ]\n')
     for n in left:
         (d / f'up.{n}').write_text('up\n')
+    if worker:
+        put(zy / 'mix-v1', '', False)
+        put(d / 'worker', WORKER, False)
     if not pipe:
         real = shutil.which('mkfifo')
         put(bin_ / 'mkfifo', f'#!/bin/sh\ncase $1 in */zyperos_app_out) echo "mkfifo: no pipes here" >&2; exit 1 ;; esac\n'
@@ -494,6 +521,7 @@ echo "system file ${{ZYPEROS_SYSTEM_FILE:-image}}" >> "{calls}"
 if [ $n = 1 ]; then
 	{said_line}
 	printf '%s\\n' '{request}' > "{d}/tmp/zyperos_app"
+	{f'python3 "{d}/worker" "{d}" "{calls}" {worker} --audio-mix & while [ ! -e "{d}/worker.up" ]; do sleep 0.02; done' if worker else ':'}
 else
 	: > "{d}/tmp/zyperos_poweroff"
 fi
@@ -892,6 +920,13 @@ def one_shell(tmp, shell, name):
           'MP4\'s player and a Sync the launcher left behind are ended and gone before anything is removed and '
           'before the app starts: no program of the system\'s is in the sound\'s mix, and none listens on the '
           'handheld\'s own address for the launcher alone')
+    lines, log, d = run(tmp, shell, None, mode='ends', left=('mp4d',), worker='ends')
+    check('worker gone' in lines and lines.index('killall -TERM mp4d') < lines.index('worker gone') < lines.index(before),
+          'the worker of the shared output, which MP4 still held, has let it go before anything is removed')
+    lines, log, d = run(tmp, shell, None, mode='ends', left=('mp4d',), worker='stays')
+    check('worker gone' not in lines and before in lines and go in lines and "the shared output's worker did not end; killed" in log,
+          'and one that never does is ended, and the app starts')
+
     lines, log, d = run(tmp, shell, None, mode='ends')
     check(not any(l.startswith('killall') and ('mp4d' in l or 'syncthing' in l) for l in lines),
           'with neither up, nothing is sent')

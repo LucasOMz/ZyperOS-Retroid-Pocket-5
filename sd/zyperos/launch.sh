@@ -1826,6 +1826,31 @@ gone() {
 	pidof "$1" > /dev/null 2>&1 && killall -KILL "$1" 2> /dev/null
 	return 0
 }
+# The launcher's worker of the shared output (src/mixbus.h) waited for. It ends
+# by itself: at the launcher's word as an app or a port starts, or, where the
+# launcher crashed, once Diatom and MP4 are gone too, whose connections keep
+# it. 3 s at the most, then killed, as above. Nothing where none runs.
+mix_workers() {
+	local p
+	for p in $(grep -l -a -e '-[-]audio-mix' /proc/[0-9]*/cmdline 2> /dev/null); do
+		p=${p%/cmdline}
+		# This session's, by the name launch.sh gave it
+		grep -q -a -F "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
+	done
+}
+mix_gone() {
+	local i=0 p
+	[ -n "${ZYPEROS_MIX_V1:-}" ] || return 0
+	while [ $i -lt 30 ] && [ -n "$(mix_workers)" ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	for p in $(mix_workers); do
+		echo "app: the shared output's worker did not end; killed" >> "$LOG"
+		kill -9 "$p" 2> /dev/null
+	done
+	return 0
+}
 # An app's own group of processes (the kernel's pids controller: src/zyrun.h,
 # "How many processes"), which zyapp makes at each start under this folder
 # where the kernel has the controller: the group of the app whose process
@@ -1906,6 +1931,7 @@ run_app() {
 	# for the launcher alone, by the time the app starts.
 	gone mp4d
 	gone syncthing
+	mix_gone
 	# No System V shared memory or semaphore from before the app: the
 	# sound's mix is made of them (alsa-lib's dmix), they are the whole
 	# system's, and an app that joined one a program of the system's made

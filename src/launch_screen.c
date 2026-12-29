@@ -426,6 +426,24 @@ static void handover_notices(void)
 	notice_render(&share, PORT_SHARE_DARK, DS_DARK);
 }
 
+/* The last of a hand-over: the output is free for the program that comes, or
+ * nothing starts and the launcher stays, with all of the hand-over taken back:
+ * the request, the save states, the time that would have counted as played,
+ * and what px2-open would say. */
+static bool output_released(app *a, const char *request, const char *name)
+{
+	if (aout_port_release()) return true;
+	fprintf(stderr, "launch: the shared output is not let go; %s does not start\n", name);
+	unlink(plat_flag(request));
+	port_saves_unhand();
+	unlink(plat_flag(STATS_PORT_NOTE));
+	unlink(plat_flag(PORT_RETURN));
+	ctl_port_clear(ctl_dir());
+	bgm_hold(BGM_HOLD_GAME, false);
+	result_message(a, name, T(S_LAUNCH_COULDNT_START));
+	return false;
+}
+
 /* `core` in place of the shelf's own: Splore runs on your PICO-8 whichever
  * core the shelf plays its carts on */
 static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,
@@ -655,13 +673,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * library its script loads before SDL (src/p8fx.h), Off and no border
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
-	if (!port_keeps_mp4(core) && !aout_port_release()) {
-		fprintf(stderr, "port: could not release the shared output\n");
-		unlink(plat_flag(PORT_REQUEST));
-		bgm_hold(BGM_HOLD_GAME, false);
-		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
-		return;
-	}
+	if (!port_keeps_mp4(core) && !output_released(a, PORT_REQUEST, s->name)) return;
 	/* The share into portkeys's hands, or a sender that has not ended yet
 	 * ended: none outlives the launcher with nobody to hold it */
 	screenshare_leave_finish();
@@ -821,6 +833,7 @@ bool launch_app(app *a, const char *id, const char *display)
 		notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
 	}
 	record_words_port(a->r);
+	if (!output_released(a, APP_REQUEST, id)) return false;
 	screenshare_leave_finish();
 	a->running = false;
 	return true;
