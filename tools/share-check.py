@@ -1382,6 +1382,28 @@ def rules_cases(base):
     serve.stop()
     send.stop()
 
+    print('Cancel Now on the receiving handheld just after a cut, its server gone once it refused a file:')
+    # The sender asks after the cut what the answer is ("take"), then what is
+    # kept of the file, then sends the rest: Cancel Now between two of these, and
+    # nothing there any more after the one it refuses
+    for n, what in ((1, 'what is kept of it'), (2, 'its bytes')):
+        a, b, serve, send = pair(base, f'gone{n}', ['big', 'moss'], slow=100)
+        asked(serve)
+        serve.say('take')
+        moving(serve, send)
+        serve.until(lambda l, b: l is None and any(x.startswith('row\tnew\tmoving\t') for x in b), 20)
+        serve.say(f'cutclose {n}')
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+        last = last_rows(send)
+        check(end and end[-1] == 'end\tstopped' and not any(' refused: ' in l for l in send.err),
+              f'refused {what}, the sender ends stopped, not failed: {end and end[-1]}, {send.err[-2:]}')
+        check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left', 'its rows are left')
+        check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None and
+              not [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba'],
+              'and the receiver listens again, nothing left there')
+        serve.stop()
+        send.stop()
+
     print('Stop After This on the receiving handheld:')
     a, b, serve, send = pair(base, 'theirstop', [], paths('Vault', 'notes.txt', 'Shelf'), fill=lambda a, b: stuff_a(a), slow=20)
     asked(serve)

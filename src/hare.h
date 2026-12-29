@@ -309,8 +309,10 @@ void hare_set_card2(const char *slot,
  *                   broken one kept to go on from)
  *
  * and nothing else: not the page, not a listing, a download, a rename, a
- * move, a delete or a folder made; 403. `placed` hears each file as it is in
- * place. While it is set, and only then, a path may be in Received
+ * move, a delete or a folder made; 403. With `over` true, the share stopped on
+ * this handheld, that 403 says so itself (the header HARE_SHARE_OVER): this
+ * server can be gone before the sender asks why. `placed` hears each file as it
+ * is in place. While it is set, and only then, a path may be in Received
  * (xfer.h's xfer_set_share): the card's folder for what a share sends that
  * has no place among the roots. */
 typedef struct {
@@ -318,7 +320,9 @@ typedef struct {
 	void (*route)(httpd_req *r, bool done);
 	bool (*allowed)(const char *page_path, long long size, bool put);
 	void (*placed)(const char *abs);
+	bool (*over)(void);             /* NULL: never said */
 } hare_share;
+#define HARE_SHARE_OVER "X-Share: over"
 void hare_set_share(const hare_share *share);
 /* How much of the file at `abs` an upload has put on the card: 0 for none,
  * its size once in place */
