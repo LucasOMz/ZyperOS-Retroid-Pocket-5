@@ -305,7 +305,7 @@ const state = {
 	// ("Not sure", the card's own panel 4) on an erase, and the card's own
 	// board on an update (boardKept)
 	boards: {},
-	board: null,
+	board: null, boardFromRead: false,
 	// A rumble motor the owner added (r36s.rs, MOTOR), and the board it was
 	// answered for (motorKey)
 	motor: false, motorAsked: null,
@@ -572,6 +572,13 @@ function boardFor(device, action) {
 	return boardNeeded(device, action) ? null : boards[0];
 }
 
+// A board inferred from a card is good for that read alone. Clicking the
+// same board by hand is a choice too.
+function setBoard(id, fromRead = false) {
+	state.board = id;
+	state.boardFromRead = fromRead;
+}
+
 // The boards of this device the stock card read fits, by their ids
 function stockBoards(device) {
 	return ((state.stock && state.stock.boards) || []).filter((id) => (state.boards[device] || []).some((b) => b.id === id));
@@ -582,10 +589,15 @@ function zyper(s) {
 	return s.found === "zyperos" || state.cards.some((c) => c.device && (s.key ? c.key === s.key : c.id === s.card));
 }
 
-// Whether the only board a card fits is the one it has: a stock card's tree is that board's, and a ZyperOS card has to name
-// it. One that names only its screen panel never picks a board by itself, even where one board has that panel
+// A card about to be erased may have been set up for another handheld.
+function installTarget(s) {
+	return state.action === "fresh" && s.found === "zyperos" && !!s.card
+		&& (s.key ? s.key === state.cardKey : s.card === state.cardId);
+}
+
+// A panel alone never picks a board, even where only one board has it.
 function stockNames() {
-	return !state.stock || state.stock.found !== "zyperos" || state.stock.named;
+	return !state.stock || state.stock.found !== "zyperos" || (state.stock.named && !installTarget(state.stock));
 }
 
 // Whether the board has to be picked: the stock card fits several, and Not
@@ -2946,7 +2958,7 @@ function renderStock() {
 	if (!stockWin) return;
 	const s = state.stock, rows = stockBoards(state.device).map((id) => state.boards[state.device].find((b) => b.id === id));
 	const picked = boardFor(state.device, state.action);
-	const key = state.stockReading ? "reading" : s ? JSON.stringify([s, rows.map((b) => b.id)]) : "";
+	const key = state.stockReading ? "reading" : s ? JSON.stringify([s, rows.map((b) => b.id), installTarget(s)]) : "";
 	const { what, read, pick, again, done } = stockWin;
 	if (what.dataset.key !== key) {
 		what.dataset.key = key;
@@ -2956,7 +2968,7 @@ function renderStock() {
 			: [h("b", { text: plural(rows.length, "board fits", "boards fit") + " this card" }), h("p", { text: stockText(s, rows) }),
 				h("div", { class: "board-chips", role: "radiogroup", "aria-label": "Boards that fit this card" }, ...rows.map((b) => {
 					const p = boardParts(b);
-					return h("button", { type: "button", class: "board-chip", "data-value": b.id, role: "radio", text: [p.name, p.panel].filter(Boolean).join(" · "), onclick: () => { sfx("tap"); state.board = b.id; stockWin.shut(); boardTab = boardTabOf(b.id); render(); } });
+					return h("button", { type: "button", class: "board-chip", "data-value": b.id, role: "radio", text: [p.name, p.panel].filter(Boolean).join(" · "), onclick: () => { sfx("tap"); setBoard(b.id); stockWin.shut(); boardTab = boardTabOf(b.id); render(); } });
 				}))]));
 	}
 	for (const b of what.querySelectorAll("[data-value]")) {
@@ -2998,6 +3010,7 @@ function stockText(s, rows) {
 	case "unread": return "This computer has not read that card yet. Take it out, insert it again, then click Read Again.";
 	}
 	const ours = s.found === "zyperos";
+	if (installTarget(s)) return "This is the card you are installing on. Insert the card your handheld came with, then click Read Again.";
 	if (ours && !s.boards.length) {
 		const c = selected(), same = c && (s.key ? s.key === c.key : s.card === c.id);
 		return (same ? "This is the card you are " + (state.action === "update" ? "updating" : "installing on") : "This is a ZyperOS card")
@@ -3021,14 +3034,20 @@ async function readStock(command) {
 			state.stock = s;
 			// (a ZyperOS card is no card to keep: it may be the one to write)
 			if (s.card && !zyper(s)) state.stocks.push({ id: s.card, key: s.key || "" });
-			// The only board it fits is picked. Of several none is, and one
-			// picked before that is not among them is picked again; an update
-			// keeps what it had
+			// A new read replaces any inference. Keep a compatible manual
+			// choice. An update with no choice keeps its own boot settings.
 			const fits = stockBoards(state.device);
-			if (fits.length === 1 && stockNames()) { state.board = fits[0]; boardTab = boardTabOf(state.board); }
-			else if (fits.length && state.action !== "update" && !fits.includes(state.board)) state.board = null;
+			if (fits.length === 1 && stockNames()) {
+				if (state.board !== fits[0]) setBoard(fits[0], true);
+				boardTab = boardTabOf(state.board);
+			} else if (state.boardFromRead || (fits.length && state.action !== "update" && !fits.includes(state.board))) {
+				setBoard(null);
+			}
 		}
-	} catch (e) { state.stock = { error: String(e) }; }
+	} catch (e) {
+		if (state.boardFromRead) setBoard(null);
+		state.stock = { error: String(e) };
+	}
 	state.stockReading = false;
 	render();
 }
@@ -9447,7 +9466,7 @@ $("boards").addEventListener("click", (e) => {
 	}
 	const b = e.target.closest("[data-value]");
 	if (!b) return;
-	state.board = b.dataset.value;
+	setBoard(b.dataset.value);
 	render();
 });
 document.querySelector("[data-group=source]").addEventListener("click", (e) => {
@@ -12895,7 +12914,7 @@ function sessionRestore(saved, carry) {
 	state.device = saved.device;
 	state.deviceOk = saved.device;
 	state.deviceByHand = true;
-	if (saved.board) state.board = saved.board;
+	if (saved.board) setBoard(saved.board);
 	onlyAdd();
 	Object.assign(g, {
 		compress: saved.compress, make: saved.make, preset: saved.preset, keep: false, keepDir: null,

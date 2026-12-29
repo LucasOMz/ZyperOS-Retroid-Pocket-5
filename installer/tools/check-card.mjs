@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
-	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard", "zyper", "stockNames"];
+	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard", "zyper", "stockNames",
+	"stockBoards", "boardNeeded", "boardKept", "boardFor", "boardParts", "panelName", "setBoard", "installTarget"];
 const source = names.map((n) => {
 	const m = page.match(new RegExp(`^(?:async )?function ${n}\\(.*?^}`, "ms"));
 	assert(m, `ui/app.js has no function ${n}`);
@@ -26,8 +27,9 @@ const rest = `
 	const updatable = () => false;
 	const offered = () => [];
 	const defaultAction = () => null;
-	const stockBoards = () => [];
-	const boardNeeded = () => false;
+	const BOARDS = { r36s: true }, PANELS = {}, DEVICE = { r36s: "R36S" }, DEFAULT_PANEL = "4";
+	let boardTab = null;
+	const boardTabOf = () => "Original Hardware";
 	const onlyAdds = (c) => state.action === "games" && !!c.key;
 	const cardLeftOut = () => false, applies = () => false, easyOver = () => false, prefetchSync = () => {}, sfx = () => {};
 	const zEnd = { cards() {} };
@@ -46,7 +48,7 @@ function start(more = {}) {
 	Object.assign(state, { cards: [], cardId: null, cardKey: "", cardSize: undefined, cardLeft: false, stocks: [],
 		stockOk: null, eraseFor: null, step: "card", reached: 1, drive: {}, deviceByHand: false, device: null,
 		action: null, screen: "main", finishedOk: false, finishedWrote: false, looking: false, stockReading: false,
-		board: null, cardWrite: null, dark: false, session: {}, games: { paths: [] }, boards: {} }, more);
+		board: null, boardFromRead: false, stock: null, cardWrite: null, dark: false, session: {}, games: { paths: [] }, boards: {} }, more);
 }
 // The page's look at the readers (refresh), with these cards listed now
 const look = async (...cards) => { f.list(cards); await f.refresh(); };
@@ -284,4 +286,66 @@ await look(); await look(card(""));
 assert.strictEqual(f.selected(), null, "adding files: a card with no ids");
 
 assert.notStrictEqual(f.eraseKey(card("mine")), f.eraseKey(card("other")), "the box ticked is for one card");
+
+// Read Again can see a different card in the same reader. A panel alone
+// must not inherit the board that the first card selected automatically.
+const models = ["v21", "v22", "v30"].map((id) => ({ id, name: "R36S-" + id.toUpperCase(), panel: "4v22" }));
+const pickBoard = (action, target) => {
+	start({ device: "r36s", action, boards: { r36s: [{ id: "not-sure" }, ...models] }, cards: [target] });
+	f.holdCard(target);
+	toBoard();
+};
+const readOurs = async (key, boards, named, id = "disk5") => {
+	f.answer({ found: "zyperos", key, card: id, boards, named });
+	await f.readStock("read_stock_card");
+	assert.strictEqual(state.stock.error, undefined);
+};
+const panel = models.map((b) => b.id);
+pickBoard("fresh", mine);
+await readOurs("named", ["v21"], true);
+assert.strictEqual(state.board, "v21");
+assert.strictEqual(f.problem("board"), null);
+f.answer(null);
+await f.readStock("pick_stock_tree");
+assert.strictEqual(state.board, "v21", "closing the file chooser keeps the previous read");
+await readOurs("panel", panel, false);
+assert.strictEqual(state.board, null, "a panel-only card cannot inherit V21 from the last read");
+assert.strictEqual(f.boardFor("r36s", "fresh"), null);
+assert(f.problem("board"), "Next waits for a choice even when the old board fits");
+await readOurs("single", ["v21"], false);
+assert(f.problem("board"), "a panel alone does not select even its only matching row");
+await readOurs("named", ["v21"], true);
+f.setBoard("v21");
+await readOurs("panel", panel, false);
+assert.strictEqual(state.board, "v21", "a manual choice of the same board still counts");
+assert.strictEqual(f.problem("board"), null);
+await readOurs("other-panel", ["v22", "v30"], false);
+assert(f.problem("board"), "an incompatible manual choice is cleared");
+await readOurs("named", ["v21"], true);
+await readOurs("blank", [], false);
+assert.strictEqual(state.board, null, "a card without board information clears the previous automatic choice");
+f.answer({ found: "read", card: "disk5", key: "stock", boards: ["v21"] });
+await f.readStock("read_stock_card");
+assert.strictEqual(state.board, "v21", "a single stock tree can still select its board");
+assert(f.isStock(card("stock", { id: "disk5" })), "reading a stock tree still protects the stock card");
+await readOurs("panel", panel, false);
+assert(f.problem("board"), "the previous stock tree cannot decide a panel-only read");
+
+const installed = card("target", { device: "r36s", board: "v22" });
+pickBoard("fresh", installed);
+await readOurs("target", ["v22"], true, installed.id);
+assert.match(f.stockText(state.stock, [models[1]]), /card you are installing on/i);
+assert.strictEqual(state.board, null, "the target's old board is not proof of the new handheld's board");
+assert(f.problem("board"), "a named target still needs a choice");
+assert.strictEqual(f.selected(), installed, "the target is still the card selected for the install");
+await readOurs("target", panel, false, installed.id);
+assert.match(f.stockText(state.stock, models), /card you are installing on/i);
+assert(f.problem("board"));
+await readOurs("another-key", ["v30"], true, installed.id);
+assert.strictEqual(state.board, "v30", "a different card in the same reader can identify the board");
+pickBoard("update", installed);
+await readOurs("named", ["v21"], true);
+await readOurs("panel", panel, false);
+assert(f.boardKept("r36s", "update"), "an ambiguous read leaves Update on the target's own settings");
+assert.strictEqual(f.boardFor("r36s", "update").id, "v22");
 console.log("check-card: the page writes only the card chosen");
