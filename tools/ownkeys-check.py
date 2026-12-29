@@ -243,6 +243,8 @@ static ssize_t w_plugs(void *to, size_t len)
     'portkeys, what is plugged in': ('''
 #include "outpad.h"
 #include "device/pixel2_input.h"
+#include "device/brick_input.h"
+#include "../../tools/zychord.h"
 #include "../../tools/pkkeys.h"
 #include "../../tools/pkusb.h"
 #include "../../tools/pkcopy.h"
@@ -261,6 +263,17 @@ static ssize_t w_plugs(void *to, size_t len)
 	return (ssize_t)(sizeof *e + 16);
 }
 #define PLUGS 1
+/* A helper can report the same bus, vendor and buttons as a real pad.
+ * The kernel puts its event node under devices/virtual instead. */
+static bool virtual_pad;
+static ssize_t w_link(const char *path, char *buf, size_t len)
+{
+	int n;
+	if (sscanf(path, "/sys/class/input/event%d", &n) != 1 || n < 0 || n >= W_COUNT) return -1;
+	return snprintf(buf, len, "../../devices/%s/input/input9/event%d",
+	                virtual_pad && w_at[n] == W_XBOX ? "virtual" : "platform/usb1/1-1", n);
+}
+#define readlink w_link
 #include "device/outread.c"
 #undef input_event_sec
 #undef input_event_usec
@@ -269,7 +282,7 @@ static ssize_t w_plugs(void *to, size_t len)
 /* The R36S's kind of handheld, with sticks, and the Pixel 2's, with none */
 static const struct { dev_input input; } STICKS = { { DEV_KEYS(PIXEL2_KEYS), {
 	{ true, ABS_X, ABS_Y, IN_LEFT, 0 }, { true, ABS_RX, ABS_RY, IN_RS_LEFT, 0 } } } },
-	NONE = { PIXEL2_INPUT };
+	NONE = { PIXEL2_INPUT }, PRO = { BRICKPRO_INPUT };
 static __typeof__(STICKS) *dev;
 #define DEV (*dev)
 static bool pc_held, vpad_held, idle_input, pc_sticks;
@@ -457,7 +470,59 @@ static bool own(int type, int code, int v)
 		pass();
 	}
 
-	/* A pad with sticks there before the port, on a handheld with none: the
+	/* AM2R on Brick Pro: gptokeyb mirrors the copy as a virtual USB Xbox
+	 * pad. It hears an up only if the copy first gets that up. */
+	dev = &PRO;
+	memset(&outdev, 0, sizeof outdev);
+	memset(&USB, 0, sizeof USB);
+	memset(w_grab, 0, sizeof w_grab);
+	memset(w_qn, 0, sizeof w_qn);
+	outdev_started = pc_held = pc_sticks = usb_joined = false;
+	outdev_held_alone = 0;
+	w_there[W_XBOX] = false;
+	usb_start(FD(W_PAD));
+	pc_held = true;
+	usb_go();
+	virtual_pad = w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	IS("");
+	CHECK(!w_grab[W_XBOX] && !w_open[W_XBOX], "the virtual Xbox pad belongs to the game");
+	{
+		static const int codes[] = {
+			BTN_SOUTH, EVC_BTN_DPAD_DOWN, EVC_BTN_DPAD_UP, BTN_START, BTN_SELECT, BTN_MODE, BTN_START
+		};
+		zychord z;
+
+		zychord_init(&z);
+		for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
+			const int code = codes[i];
+			const zychord_btn b = zychord_btn_of(&DEV.input, code);
+			const bool chord = b == ZC_START || b == ZC_MENU;
+			long now = 200 * i;
+
+			CHECK(own(EV_KEY, code, 1), "press %d", code);
+			if (chord) zychord_key(&z, b == ZC_MENU, true, now);
+			if (code == BTN_SELECT) CHECK(!z.start, "SELECT after a START tap is not SELECT+START");
+			if (code == EVC_BTN_DPAD_DOWN || code == EVC_BTN_DPAD_UP)
+				w_put(W_XBOX, EV_ABS, EVC_ABS_HAT0Y, code == EVC_BTN_DPAD_DOWN ? 1 : -1);
+			else w_put(W_XBOX, EV_KEY, code, 1);
+			w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+			IS("");
+			bool up = own(EV_KEY, code, 0);
+			CHECK(up, "release %d must reach the copy after its echo", code);
+			if (chord && up) zychord_key(&z, b == ZC_MENU, false, now + 50);
+			if (up) {
+				if (code == EVC_BTN_DPAD_DOWN || code == EVC_BTN_DPAD_UP)
+					w_put(W_XBOX, EV_ABS, EVC_ABS_HAT0Y, 0);
+				else w_put(W_XBOX, EV_KEY, code, 0);
+				w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+				IS("");
+			}
+		}
+		CHECK(!zychord_due(&z, 2400), "separate START and MENU taps cannot go home");
+	}
+	virtual_pad = false;
+	/* A real pad on the same event number, on a handheld with no sticks: the
 	 * port's pad has them, and their clicks, and the pad's nodes are hidden */
 	dev = &NONE;
 	memset(&outdev, 0, sizeof outdev);
