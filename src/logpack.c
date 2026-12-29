@@ -3,6 +3,7 @@
 #include "logpack.h"
 #include "boardtest.h"   /* BTEST_LOG_NAME */
 #include "pminstall.h"   /* PM_FOLDER, PM_LOG */
+#include "spawn.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -684,6 +685,7 @@ static bool run(char *const argv[])
 
 	if (pid < 0) return false;
 	if (pid == 0) {
+		spawn_unblock();
 		execvp(argv[0], argv);
 		_exit(127);
 	}
@@ -717,8 +719,9 @@ static void (*more_for(const char *name))(char *, size_t)
  * second card's (second-card-check.txt, plastron's cardslot: its check at
  * each mount and a Repair's, where a check that left errors is told), and the
  * battery's level and voltage at each start, jump and power-off (battery.log,
- * plastron's battlog on the Brick, the Brick Pro and the Smart Pro: whether a
- * battery runs down while the handheld is off is only there). The system log
+ * plastron's battlog on the Brick, the Brick Pro, the Smart Pro, the Smart
+ * Pro S and the RG35XX SP: whether a battery runs down while the handheld is
+ * off is only there, and on the last two what a charge does). The system log
  * is not one of them: logpack_build takes it as text, never from the card */
 static bool packed(const char *name)
 {

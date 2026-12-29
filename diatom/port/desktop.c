@@ -1370,6 +1370,7 @@ bool diatom_port_gpu_image_check(const diatom_gpu_images *imgs, int sync_fd, uin
 	return false;
 }
 void      diatom_port_gpu_end(void) {}
+bool      diatom_port_gpu_resize(int max_w, int max_h) { (void)max_w; (void)max_h; return false; }
 uintptr_t diatom_port_gpu_target(void) { return 0; }
 void     *diatom_port_gpu_proc(const char *name) { (void)name; return NULL; }
 void      diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter)

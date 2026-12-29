@@ -10392,6 +10392,9 @@ second line, Download and the kinds in **text-dim** with no value and no
 focus, over the keys the transfer mark and "Add games to the card first.",
 and the keys START Settings and B Close;
 A, Y, Up, Down, Left and Right play **deny**. MENU's row says `No games`.
+While a new count goes the page says `Counting…`, with its rows, and never
+`No games yet`: that count may find some, as when a second card's games join
+with the page open (`make check-card2-walk`).
 *(My R36S on 1.1.1-rc.1, an empty card: the page said `Counting…` for
 good. A card with no system was never counted, and the page took its turn
 after a count that had already ended; `make check-dl-empty` holds it, with

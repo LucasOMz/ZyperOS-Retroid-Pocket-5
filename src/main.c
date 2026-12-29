@@ -6140,7 +6140,14 @@ static bool up_channel_put(int dir, bool test)
 
 /* U-Boot decides before the launcher's next check. Have the updater
  * disarm a queued Test trial while the marker still excludes new ones.
- * No network, status change or waiting for a running download. */
+ * No network, status change or waiting for a running download.
+ * Not plat_run: that is for a program that has the screen, so it takes POWER
+ * from the launcher and ends the program with it. Here the screen is the
+ * launcher's, and on a start this is another thread than the one that reads
+ * the buttons: a press waits in the key's queue for that one. A press with
+ * Power Button on Press, that is: a hold (Hold, or music playing) is timed
+ * from when the key is read, so one begun and let go inside the wait on the
+ * main thread is no turn-off there. */
 static bool up_channel_slot(const char *cmd, bool test)
 {
 	char prog[512];
@@ -6149,7 +6156,7 @@ static bool up_channel_slot(const char *cmd, bool test)
 	                 (char *)(slash ? slash + 1 : P_USERDATA), "--channel", test ? "test" : "stable", NULL };
 
 	snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
-	return plat_run(argv, NULL, P_ROOT) == 0;
+	return spawn_wait(spawn_own(argv, NULL, P_ROOT)) == 0;
 }
 
 /* With the lock held. A menu change holds its database transaction open
@@ -6246,9 +6253,14 @@ bool up_channel_save(bool test)
 	bool ok;
 
 	if (test == g_up_test) return true;
+	/* The card's writes, the update program's among them, and before them
+	 * those of a start that still finishes an earlier change: a slow card
+	 * may take longer than the watchdog lets the loop be away */
+	wdog_hold("the update channel");
 	pthread_mutex_lock(&up_channel_lock);
 	ok = up_channel_store(test, true);
 	pthread_mutex_unlock(&up_channel_lock);
+	wdog_release();
 	if (!ok) {
 		fprintf(stderr, "update: could not save the channel, current choice %s\n", g_up_test ? "test" : "stable");
 		return false;
@@ -6259,6 +6271,24 @@ bool up_channel_save(bool test)
 	if (up_running()) g_up_channel_due = true;
 	else up_spawn("check");
 	return true;
+}
+
+/* Roll Back, after its question: the program writes down that the next start
+ * goes back, which system slot that is and what the folder does with it. It
+ * draws nothing, and the page stands until it has said how that went. */
+void up_go_back(void)
+{
+	char prog[512], dev[64];
+	const char *slash = strrchr(P_USERDATA, '/');
+	char *argv[] = { prog, "rollback", "--card", (char *)P_CARD, "--device", dev, NULL };
+
+	snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
+	snprintf(dev, sizeof dev, "%s", slash ? slash + 1 : P_USERDATA);
+	/* As up_channel_slot's wait: POWER's press stays for the page */
+	wdog_hold("Roll Back");
+	spawn_wait(spawn_own(argv, NULL, P_ROOT));
+	wdog_release();
+	g_up_read_at = 0;
 }
 
 /* Everything the screen shows, read again at most four times a second: the

@@ -900,11 +900,11 @@ static void menu_choices(app *a, int sys, bool games)
 		}
 		n = core_offered_count(sc);
 		for (i = 0, cur = 0; i < n && i < CH_MAX; i++) {
-			char core[CFG_STR];
+			char core[CFG_STR], name[CFG_STR];
 
 			if (!core_offered_at(sc, i, core, sizeof core)) core[0] = '\0';
 			if (!strcmp(core, sc->core)) cur = i;
-			core_label(core, P[PS_CORE].buf[i], sizeof P[PS_CORE].buf[i]);
+			snprintf(P[PS_CORE].buf[i], sizeof P[PS_CORE].buf[i], "%s", core_label(core, name, sizeof name));
 			P[PS_CORE].lab[i] = P[PS_CORE].buf[i];
 		}
 		if (n > 1) g_sm_choice[SM_CORE] = ch_make(&P[PS_CORE], n, cur, false);

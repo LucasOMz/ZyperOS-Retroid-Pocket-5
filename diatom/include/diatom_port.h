@@ -370,6 +370,13 @@ void diatom_port_vk_env(bool on);
 
 bool  diatom_port_gpu_begin(const diatom_gpu_spec *spec);
 void  diatom_port_gpu_end(void);
+/* The largest frame changed in the middle of a game, up or down, as the core
+ * said before it draws one (PPSSPP's Rendering Resolution): the area made that
+ * size, on the same context, under the same framebuffer name. Only on the
+ * thread the context is current on, from inside the core's frame or between
+ * two. Frames already presented stay whole. False, with the area as it was,
+ * when it cannot be made. */
+bool  diatom_port_gpu_resize(int max_w, int max_h);
 /* The framebuffer to draw into, as a GL name: always the same one, with the
  * frame's own texture put under it here. The host calls it before every
  * frame, on its thread, since a core may read the name once and keep it; a
