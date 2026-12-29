@@ -1183,6 +1183,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
 - **Volume boost.** Add `boost_vol_cells` where its speaker takes fewer cells than the rest. Check: `make check-boost`. Say it in [the guide](guide.md#past-the-top-the-boost).
+- **Improved Speaker.** Add its tuning, made by ear or by measure on a unit ([speaker tuning](speaker-tuning.md)). Check: `make check-eqtune`. Say it in [the guide](guide.md#improved-speaker).
 - **Equalizer over ports.** Add `zyperos-eq` in its image. Check: `make check-eqplugin`. Say it in [the guide](guide.md#equalizer).
 - **Charge Limit.** Add `charge_control_end_threshold` in its charger's kernel driver, or `no_charge_limit` where a charger of its own feeds the battery. Check: `make check-gauge`. Say it in [the guide](guide.md#battery-care).
 - **A full battery turns it off.** Add `RK_DC_ENDS_OFF` or `plat_charge_over` in its platform layer, where its charger does not end the charge by itself. Check: `make check-charging`.

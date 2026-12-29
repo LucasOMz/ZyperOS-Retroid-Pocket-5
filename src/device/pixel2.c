@@ -2323,6 +2323,7 @@ void plat_audio_jack_poll(void)
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
 bool plat_headphones_known(void) { return jack_state() >= 0; }
+bool plat_headphones_unread(void) { return RK_JACK && jack_state() < 0; }
 
 /* The RK817 is card 0, so a card 1 that has a USB id is a USB-C DAC: plastron's
  * usbrole makes the port a host when one is plugged in, and the kernel's USB

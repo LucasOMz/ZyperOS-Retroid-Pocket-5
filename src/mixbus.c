@@ -8,6 +8,7 @@
 #include "pcmmix.h"
 
 #include "eqdsp.h"
+#include "eqtune_follow.h"
 #include "spawn.h"
 #include "xrunburst.h"
 #include <sched.h>
@@ -336,6 +337,15 @@ static void program_run(program *p, int32_t *acc, unsigned n, int db, bool two, 
 	}
 }
 
+/* The speaker's tuning (src/spktune.h), on the sum of the game, the song and
+ * the menu music, once, after the boost: what the speaker gets, whatever made
+ * it. Off, held or not made for this handheld, the sum is not touched. The
+ * interface's sounds and a video's preview are added after it, as they came. */
+static void speaker_run(tune_follow *t, int32_t *acc, unsigned n)
+{
+	if (tune_follow_ready(t)) tune_follow_sum(t, acc, (int)n);
+}
+
 /* A negative delay means the device cannot tell, not that it drained. */
 static bool drained(const program *prog, long delay)
 {
@@ -345,12 +355,12 @@ static bool drained(const program *prog, long delay)
 enum rendered { WRITE_FAILED, NO_FRAMES, WROTE_FRAMES };
 
 static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, pcm_out *out,
-                                  program *prog, int *gain, const mix_request *route)
+                                  program *prog, tune_follow *tune, int *gain, const mix_request *route)
 {
 	const bool local = !strcmp(route->device, "default");
-	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 };
+	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 }, menu[2 * MIX_PERIOD] = { 0 };
 	int16_t pcm[2 * MIX_PERIOD];
-	unsigned frames = 0, sounding = 0;
+	unsigned frames = 0, sounding = 0, tuned = 0;   /* tuned: the menu music's frames too */
 	bool music = false;
 	unsigned games = 0;
 	int db = 0, head = PCMMIX_UNITY;
@@ -374,6 +384,7 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 			if (b > db) db = b;
 			if (in->used > sounding) sounding = in->used;
 		}
+		if (in->source == MIX_MENU && in->used > tuned) tuned = in->used;
 	}
 	for (int i = 1; i < count; i++) {
 		input *in = &inputs[i];
@@ -388,7 +399,7 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 			if (target || (in->started && in->gain)) games++;
 			add_source(in, &in->end, in->used, both, target);
 		} else {
-			add_source(in, &in->end, in->used, in->source == MIX_PLAYER ? both : acc, own);
+			add_source(in, &in->end, in->used, in->source == MIX_PLAYER ? both : in->source == MIX_MENU ? menu : acc, own);
 		}
 	}
 	if (sounding) {
@@ -398,10 +409,15 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 		if (prog->live && prog->gap && drained(prog, pcm_out_delay(out)))
 			prog->live = false;
 		program_run(prog, both, sounding, db, games + music > 1, head);
-		for (unsigned i = 0; i < 2 * sounding; i++) acc[i] += both[i];
 		prog->after = frames - sounding;
 	} else if (prog->live) prog->after += frames;
 	prog->gap = !sounding || frames > sounding;
+	if (sounding > tuned) tuned = sounding;
+	if (tuned) {
+		for (unsigned i = 0; i < 2 * tuned; i++) both[i] += menu[i];
+		speaker_run(tune, both, tuned);
+		for (unsigned i = 0; i < 2 * tuned; i++) acc[i] += both[i];
+	}
 	/* A short final write must not insert zeros between batches. Keep
 	 * unity for a quiet mix, including a game muted over a song. Limit
 	 * both channels together where an interface sound comes on top of a
@@ -484,6 +500,7 @@ int mix_worker(int listener)
 	mix_request route = { 0 }, playing = { 0 };
 	pcm_out out = { .who = "mix", .rate = 48000, .buffer_us = 40000, .start = 1 };
 	program prog = { 0 };
+	static tune_follow tune;
 	xrun_burst dry = { 0 };
 	unsigned long dry_seen = 0;
 	uint64_t last = 0;          /* when the last block was written */
@@ -621,6 +638,9 @@ int mix_worker(int listener)
 		if (!failed && !out.pcm) {
 			if (pcm_out_open(&out, route.device)) {
 				dry_seen = out.dry;
+				/* The file is looked for here, before the first block, and
+				 * not in the middle of a sound */
+				tune_follow_open(&tune, (int)MIX_RATE, !strcmp(route.device, "default"));
 				/* Recheck the control socket before taking any samples.
 				 * A replacement route may have arrived during open. */
 				continue;
@@ -629,7 +649,7 @@ int mix_worker(int listener)
 		}
 		if (!failed) {
 			const bool running = prog.live && !prog.gap;
-			enum rendered result = render_lines(fds, inputs, slots, &out, &prog, &gain, &route);
+			enum rendered result = render_lines(fds, inputs, slots, &out, &prog, &tune, &gain, &route);
 			if (result == WROTE_FRAMES) {
 				recovering = false;
 				last = mix_clock();

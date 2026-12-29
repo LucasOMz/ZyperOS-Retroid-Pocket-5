@@ -19,6 +19,10 @@ more updates this list.
 
 - Wi-Fi of its own, its own hotspot for File Transfer, and Bluetooth
   headphones for game sound.
+- A tuning for its two speakers, `res/speaker/smartpro.tune`, which MENU >
+  Sound > Improved Speaker turns off and on
+  ([speaker tuning](../speaker-tuning.md)). Made by ear on a unit on 1.1.2,
+  not measured with a microphone.
 - Its 1280x720 panel, mounted turned, filled in 16:9; both sticks reach games,
   and **Sticks** calibrates them (below).
   The kernel turns each page of fb0 onto the panel with the G2D, which probes

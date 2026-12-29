@@ -154,6 +154,8 @@ static void overlay_end(void) { overlay_ends++; }
  * steps (boost_clock): how often each was asked for */
 static int plugs, boost_clocks;
 static void plug_changed(void) { plugs++; }
+static int tune_unread;   /* the tuning told of the jack while it has no answer (tune_jack) */
+static void tune_jack(void) { tune_unread += jack < 0; }
 /* No TV plays the sound here (tools/speakerquiet-check.c has the rule) */
 static int tv_quiet_wait(void) { return -1; }
 static void tv_quiet_tick(void) {}
@@ -2100,6 +2102,12 @@ int main(void)
 	reset(); has_menu[0] = has_vol[1] = true; eof_device = 0;
 	run_loop();
 	ck(vpad_gone == 1, "the joypad gone, the pad PICO-8 reads is told");
+	/* The jack's own device gone: it has no answer any more, and the speaker's
+	 * tuning hears that at once, not at the next step of the volume */
+	reset(); has_menu[0] = has_vol[1] = true; eof_device = 1; tune_unread = 0; jack = fds[1].fd;
+	run_loop();
+	ck(jack == -1 && tune_unread == 1, "the jack's device gone, the speaker's tuning is told");
+	jack = -1;
 	reset(); has_menu[0] = has_vol[1] = true; ready = 1; vpad_home = true;
 	put(0, 1000000, EV_KEY, PK_BTN_MENU, 1); put(0, 1000050, EV_KEY, PK_BTN_MENU, 0);
 	run_loop();
