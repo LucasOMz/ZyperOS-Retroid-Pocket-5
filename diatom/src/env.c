@@ -49,6 +49,9 @@
  * holding. flycast2021 calls it at unload without checking it got one. */
 #define RA_GET_CLEAR_ALL_THREAD_WAITS_CB (3 | 0x800000)
 
+/* What a core that writes its saves by itself says when the card did not take one */
+#define SAVE_LOST "ZyperOS: the save failed"
+
 static bool clear_thread_waits(unsigned clear, void *data)
 {
 	(void)data;
@@ -792,17 +795,26 @@ static bool env_cb(unsigned cmd, void *data)
 
 	/* ---- a core's own words ---------------------------------------------- */
 	/* What a core says on the screen, in its English: RetroArch draws it
-	 * over the game. ZyperOS draws none of it, but for the one that answers
-	 * a press: FCEUmm's word on a Famicom Disk System disk, after L1 or R1
-	 * (src/fdsdisk.h), which goes to the launcher as DISK, and its pop-up
-	 * says it in the player's language ("Disk 1 · Side B"). Every other
+	 * over the game. ZyperOS draws none of it, but for two. The one that
+	 * answers a press: FCEUmm's word on a Famicom Disk System disk, after L1
+	 * or R1 (src/fdsdisk.h), which goes to the launcher as DISK, and its
+	 * pop-up says it in the player's language ("Disk 1 · Side B"). And a
+	 * core that writes the game's save by itself, and the card did not take
+	 * it: SAVE_LOST, our own words in PICO-8's core
+	 * (mk/patches/fake08-save-whole.patch), which goes as the line that
+	 * save_report (main.c) has for the saves that Diatom writes. Every other
 	 * message is the core talking to nobody, as it was when this was
 	 * declined. Called inside retro_run, on the frame loop's thread, as the
-	 * STICK line is sent. */
+	 * STICK line is sent; SAVE_LOST in retro_unload_game too, the poll hook
+	 * gone by then: the game has ended. */
 	case MASK(RETRO_ENVIRONMENT_SET_MESSAGE): {
 		const struct retro_message *msg = data;
 		fdsdisk_msg d;
 
+		if (msg && msg->msg && !strcmp(msg->msg, SAVE_LOST)) {
+			diatom_proto_send("ERROR\tcode=srm_failed\tended=%d\tmsg=the core's own save", g_poll_hook ? 0 : 1);
+			return true;
+		}
 		if (!msg || !diatom_fdsdisk_parse(msg->msg, &d)) return false;
 		if (d.what == FDSDISK_EJECT_FIRST)
 			diatom_proto_send("DISK\tstate=%s", diatom_fdsdisk_word(d.what));

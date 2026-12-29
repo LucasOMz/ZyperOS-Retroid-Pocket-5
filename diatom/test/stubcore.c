@@ -268,8 +268,10 @@ static bool display_update(void)
 	return true;
 }
 /* STUBCORE_MESSAGE "F:text": the core says `text` on frame F with
- * RETRO_ENVIRONMENT_SET_MESSAGE, as FCEUmm says what an FDS disk did */
+ * RETRO_ENVIRONMENT_SET_MESSAGE, as FCEUmm says what an FDS disk did. "end:text":
+ * as the game is unloaded, as PICO-8's core says that its last save failed */
 static long message_at = -1;
+static bool message_end;
 static char message_text[128];
 
 void retro_set_environment(retro_environment_t cb)
@@ -843,7 +845,8 @@ bool retro_load_game(const struct retro_game_info *game)
 	{
 		const char *e = getenv("STUBCORE_MESSAGE"), *colon = e ? strchr(e, ':') : NULL;
 
-		message_at = colon ? strtol(e, NULL, 10) : -1;
+		message_end = colon && !strncmp(e, "end:", 4);
+		message_at = colon && !message_end ? strtol(e, NULL, 10) : -1;
 		snprintf(message_text, sizeof message_text, "%s", colon ? colon + 1 : "");
 	}
 	{
@@ -952,6 +955,11 @@ static void heap_give(void)
 
 void retro_unload_game(void)
 {
+	if (message_end && env) {
+		struct retro_message m = { message_text, 120 };
+
+		env(RETRO_ENVIRONMENT_SET_MESSAGE, &m);
+	}
 	mic_unload();
 	heap_give();
 	if (shown_log) fclose(shown_log);

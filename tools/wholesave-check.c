@@ -39,31 +39,28 @@
 
 static int s_open(const char *p, int fl, ...);
 static int s_close(int fd);
-static int s_dup(int fd);
 static ssize_t s_pwrite(int fd, const void *b, size_t n, off_t at);
 static int s_ftruncate(int fd, off_t n);
 static int s_fsync(int fd);
 static int s_mkdir(const char *p, mode_t m);
-static int s_fstatvfs(int fd, struct statvfs *f);
+static int s_statvfs(const char *p, struct statvfs *f);
 static time_t s_time(time_t *t);
 #define open s_open
 #define close s_close
-#define dup s_dup
 #define pwrite s_pwrite
 #define ftruncate s_ftruncate
 #define fsync s_fsync
 #define mkdir s_mkdir
-#define fstatvfs s_fstatvfs
+#define statvfs(p, f) s_statvfs(p, f)
 #define time s_time
 #include "../src/wholesave.h"
 #undef open
 #undef close
-#undef dup
 #undef pwrite
 #undef ftruncate
 #undef fsync
 #undef mkdir
-#undef fstatvfs
+#undef statvfs
 #undef time
 
 #define PATHS 24
@@ -74,13 +71,27 @@ enum { WRITE, LENGTH, NAME };
 /* made, out: the moments it was made and was out on the card, as clock_ counts them */
 typedef struct { int kind, path; off_t at; size_t n; unsigned char *b; int made, out; } step;
 #define NOT_OUT (1 << 30)
-static struct { char p[600]; bool dir; unsigned char *b; size_t n; bool there; } base[PATHS];   /* what the card had before the list */
+static struct { char p[600]; bool dir; unsigned char *b; size_t n; bool there; time_t t; } base[PATHS];   /* what the card had before the list */
 static int nbase;
 static step steps[STEPS]; static int nsteps, clock_;
 static int fd_path[FDS];
 static bool watched; static char card[300];
 static bool grown[PATHS]; static int ahead;     /* new places that the table on the card has not; entries that went out before it */
-static int fail_write, fail_with, lie, syncs; static bool no_room; static time_t later;
+static int lie, syncs; static bool no_room; static time_t later;
+/* A card that fails: `dead` answers no flush; the file whose name ends so has a bad place, so that its flush, or a write to it, is an error;
+ * and full from the write number `full` on: nothing grows any more */
+static bool dead; static const char *bad_flush, *bad_write; static int full; static bool full_now;
+static bool ends(int fd, const char *with)
+{
+	char p[1100]; size_t l = strlen(with), n;
+
+#ifdef F_GETPATH
+	if (fcntl(fd, F_GETPATH, p)) return false;
+#else
+	char link[64]; ssize_t k; snprintf(link, sizeof link, "/proc/self/fd/%d", fd); k = readlink(link, p, sizeof p - 1); if (k < 0) return false; p[k] = 0;
+#endif
+	n = strlen(p); return n >= l && !strcmp(p + n - l, with);
+}
 static unsigned rnd = 1;
 static unsigned roll(unsigned n) { rnd = rnd * 1103515245u + 12345u; return (rnd >> 8) % n; }
 
@@ -113,10 +124,13 @@ static int s_open(const char *p, int fl, ...)
 	return fd;
 }
 static int s_close(int fd) { fd_path[fd] = -1; return close(fd); }
-static int s_dup(int fd) { int n = dup(fd); if (n >= 0) fd_path[n] = fd_path[fd]; return n; }
 static ssize_t s_pwrite(int fd, const void *b, size_t n, off_t at)
 {
-	if (fail_write && !--fail_write) { errno = fail_with; return -1; }
+	struct stat now;
+
+	if (full && !--full) full_now = no_room = true;
+	if (full_now && !fstat(fd, &now) && at + (off_t)n > now.st_size) { errno = ENOSPC; return -1; }
+	if (bad_write && ends(fd, bad_write)) { errno = EIO; return -1; }
 	if (watched) {
 		struct stat st;
 
@@ -137,6 +151,7 @@ static int s_fsync(int fd)
 {
 	char dir[600], real_[1200]; struct stat st; int i;
 
+	if (dead || (bad_flush && ends(fd, bad_flush))) { errno = EIO; return -1; }
 	if (!watched) return 0;
 	if (++syncs == lie) { clock_++; return 0; }
 	if (fstat(fd, &st)) return -1;
@@ -156,7 +171,7 @@ static int s_fsync(int fd)
 	clock_++;
 	return 0;
 }
-static int s_fstatvfs(int fd, struct statvfs *f) { int r = fstatvfs(fd, f); if (no_room) f->f_bavail = 0; return r; }
+static int s_statvfs(const char *p, struct statvfs *f) { int r = (statvfs)(p, f); if (no_room) f->f_bavail = 0; return r; }
 static time_t s_time(time_t *t) { (void)t; return time(NULL) + later; }
 
 /* ---- files ---- */
@@ -169,6 +184,7 @@ static void *slurp(const char *p, size_t *n)
 	if (read(fd, b, *n) != (ssize_t)*n) { printf("cannot read %s\n", p); exit(2); }
 	close(fd); return b;
 }
+static void aged(const char *p, time_t at) { struct timeval t[2] = { { at, 0 }, { at, 0 } }; if (utimes(p, t)) { printf("no time for %s\n", p); exit(2); } }
 static void spill(const char *p, const void *b, size_t n)
 {
 	int fd = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0666);
@@ -197,7 +213,7 @@ static void twin(const char *from, const char *to)
 	for (int i = ALL_N - 2; i >= 0; i--) {
 		snprintf(a, sizeof a, "%s/%s", from, ALL[i]); snprintf(b, sizeof b, "%s/%s", to, ALL[i]);
 		if (stat(a, &st)) continue;
-		if (S_ISDIR(st.st_mode)) mkdir(b, 0777); else { size_t n; void *d = slurp(a, &n); spill(b, d, n); free(d); }
+		if (S_ISDIR(st.st_mode)) mkdir(b, 0777); else { size_t n; void *d = slurp(a, &n); spill(b, d, n); aged(b, st.st_mtime); free(d); }
 	}
 }
 
@@ -234,8 +250,12 @@ static bool save_steps(const char *root, wholesave *w, const sort *s, bool stop)
 	for (int i = 0; i < N; i++) f[i] = (wholesave_file){ REL[i], data[1][i], s->is[i] };
 	if (!wholesave_copy(w, root, f, N)) return false;
 	if (stop) return true;
-	return wholesave_count(w) && wholesave_put(w) && wholesave_done(w);
+	if (!wholesave_count(w)) { }            /* as the cores do: a card that answers no flush is no reason to stop */
+	if (wholesave_put(w)) return wholesave_done(w);
+	wholesave_close(w);
+	return false;
 }
+static int mend(const char *root) { return wholesave_mend(root, false); }
 /* 0 the one before, 1 the new one, -1 neither */
 static int which(const char *root, const sort *s)
 {
@@ -267,7 +287,7 @@ static void watch(const char *root, const sort *s)
 		struct stat st; int k;
 
 		snprintf(p, sizeof p, "%s/%s", root, i < 0 ? WHOLESAVE_NAME : REL[i]); k = path_id(p);
-		if ((base[k].there = !stat(p, &st))) base[k].b = slurp(p, &base[k].n);
+		if ((base[k].there = !stat(p, &st))) { base[k].b = slurp(p, &base[k].n); base[k].t = st.st_mtime; }
 	}
 	snprintf(p, sizeof p, "%s/SAVEDATA/GAME00", root); { struct stat st; int k = path_id(p); base[k].dir = true; base[k].there = !stat(p, &st); }
 	(void)s;
@@ -296,10 +316,13 @@ static void cut(const char *root, const char *to, int at, int way)
 		/* A name in a folder that has none yet: nothing finds it */
 		{ char up[600]; struct stat st; snprintf(up, sizeof up, "%s", p); *strrchr(up, '/') = 0; if (stat(up, &st)) continue; }
 		b = calloc(1, room + 1); if (base[i].b) memcpy(b, base[i].b, base[i].n);
+		/* Its time: the one before, until an entry with the new one is out; that can be before any of its bytes */
+		time_t was = base[i].there ? base[i].t : s_time(NULL); bool touched = false;
 		for (int k = 0; k < nsteps && steps[k].made < at; k++) {
 			step *s = &steps[k]; bool out = s->out < at; int part = 0;
 
 			if (s->path != i || s->kind == NAME) continue;
+			touched |= out || way == 1 || (way > 1 && roll(2));
 			if (!out) { if (way == 0) continue; if (way > 1) { part = (int)roll(5); if (part == 0) continue; } }
 			if (s->kind == LENGTH) { if ((size_t)s->at > n) memset(b + n, 0, (size_t)s->at - n); n = (size_t)s->at; continue; }
 			if ((size_t)s->at > n) memset(b + n, way > 1 && roll(2) ? 0xA5 : 0, (size_t)s->at - n);
@@ -316,7 +339,8 @@ static void cut(const char *root, const char *to, int at, int way)
 			else if (part == 3 && s->n > 512) memcpy(b + s->at, s->b, (1 + roll((unsigned)(s->n / 512))) * 512 > s->n ? s->n : 512);
 			else memcpy(b + s->at, s->b, s->n);
 		}
-		spill(p, b, n); free(b);
+		spill(p, b, n); was = touched ? s_time(NULL) : was;
+		aged(p, was < WHOLESAVE_FIRST && roll(2) ? WHOLESAVE_FIRST : was); free(b);   /* as FAT32 and exFAT have it, or as ext4 */
 	}
 }
 
@@ -325,6 +349,16 @@ static bool row(bool good, const char *fmt, const char *a, long n) { printf(good
 
 /* The save `s` cut at every step, WAYS times each; with `deep` the next start cut too. The number of cuts that lost it */
 #define WAYS 12
+/* The handheld's clock: the old save's time against it, how far it is from this computer's, and what it jumps by before the next start */
+typedef struct { const char *what; long old, off, jump; } clock_sort;
+#define DAY 86400L
+#define YEAR (365 * DAY)
+static const clock_sort CLOCKS[] = { { "a right clock", -2 * 3600, 0, 0 }, { "the old save an hour ahead", 3600, 0, 0 }, { "the old save a day ahead", DAY, 0, 60 },
+	{ "a clock that starts eight years back", 8 * YEAR - DAY, -8 * YEAR, 0 }, { "that, and right again at the next start", 8 * YEAR - DAY, -8 * YEAR, 8 * YEAR },
+	{ "a clock that starts in 1970", 57 * YEAR - DAY, -57 * YEAR, 0 }, { "that twice, on a card with no time before 1980", 300, -57 * YEAR, -200 },
+	{ "eight years back at the next start", -DAY, 0, -8 * YEAR }, { "two starts of a clock with no battery", 300, -8 * YEAR, -200 } };
+#define CLOCKS_N (int)(sizeof CLOCKS / sizeof *CLOCKS)
+static const clock_sort *at_clock = &CLOCKS[0];
 static int all_cuts(const sort *s, bool deep, bool *done_ok)
 {
 	char root[400], c1[400], c2[400]; wholesave w; int lost = 0, from[2] = { 0, 0 };
@@ -338,40 +372,40 @@ static int all_cuts(const sort *s, bool deep, bool *done_ok)
 		if (!save_steps(root, &w, &x, true) || !wholesave_count(&w)) return -1;
 		wholesave_close(&w); snprintf(p, sizeof p, "%s/" WHOLESAVE_NAME, root); stale = slurp(p, &stale_n); blank(root, false);
 	}
-	make(s);
+	make(s); later = at_clock->off;
 	if (s->before) {   /* a longer save of another game went before: the file beside is there, and not empty */
 		static unsigned char other[90000]; wholesave_file f = { "SAVEDATA/OTHER01/DATA.BIN", other, sizeof other };
 
 		fill(other, sizeof other, 200);
 		if (!wholesave_copy(&w, root, &f, 1) || !wholesave_count(&w) || !wholesave_put(&w) || !wholesave_done(&w)) return -1;
 	}
-	for (int i = 0; i < N; i++) if (s->was[i]) { char p[600]; snprintf(p, sizeof p, "%s/SAVEDATA/GAME00", root); mkdir(p, 0777); snprintf(p, sizeof p, "%s/%s", root, REL[i]); spill(p, data[0][i], s->was[i]); }
+	for (int i = 0; i < N; i++) if (s->was[i]) { char p[600]; snprintf(p, sizeof p, "%s/SAVEDATA/GAME00", root); mkdir(p, 0777); snprintf(p, sizeof p, "%s/%s", root, REL[i]); spill(p, data[0][i], s->was[i]); aged(p, s_time(NULL) + at_clock->old); }
 	watch(root, s);
 	if (!save_steps(root, &w, s, false)) return -1;
 	watched = false;
 	for (int at = 0; at <= clock_; at++) for (int way = 0; way < WAYS; way++) {
 		static step kept[STEPS]; static __typeof__(base[0]) kept_base[PATHS]; int kn, kb, kc, r;
-		cut(root, c1, at, way); cuts++;
+		later = at_clock->off; cut(root, c1, at, way); cuts++;
 		if (deep && way % 4 == 3) {   /* the next start, cut too */
 			memcpy(kept, steps, sizeof kept); memcpy(kept_base, base, sizeof base); kn = nsteps; kb = nbase; kc = clock_;
 			memset(steps, 0, sizeof steps); memset(base, 0, sizeof base); nsteps = nbase = 0;
-			twin(c1, c2); watch(c2, s); wholesave_mend(c2); watched = false;
+			twin(c1, c2); watch(c2, s); later = at_clock->off + at_clock->jump; mend(c2); watched = false;
 			for (int a2 = 0; a2 <= clock_; a2++) {
 				char c3[400];
 
 				snprintf(c3, sizeof c3, "%s/third", card); cut(c2, c3, a2, a2 % 3 == 0 ? 0 : a2 % 3 == 1 ? 1 : 2); cuts++;
-				wholesave_mend(c3); r = which(c3, s); from[r > 0] += r >= 0;
+				mend(c3); r = which(c3, s); from[r > 0] += r >= 0;
 				if (r < 0) lost++;
 			}
 			for (int i = 0; i < nsteps; i++) free(steps[i].b);
 			for (int i = 0; i < nbase; i++) free(base[i].b);
 			memcpy(steps, kept, sizeof kept); memcpy(base, kept_base, sizeof base); nsteps = kn; nbase = kb; clock_ = kc;
 		}
-		wholesave_mend(c1); r = which(c1, s);
+		later = at_clock->off + at_clock->jump; mend(c1); r = which(c1, s);
 		if (r < 0 || (at == clock_ && r != 1)) { lost++; if (at == clock_ && done_ok) *done_ok = false; }
 		else from[r]++;
 	}
-	lost += ahead;
+	lost += ahead; later = 0;
 	if (!lost && (!from[0] || !from[1])) return -2;   /* a run that saw one of the two alone looked at nothing */
 	return lost;
 }
@@ -380,7 +414,7 @@ int main(int argc, char **argv)
 {
 	char root[400], p[600]; wholesave w; int total = 0;
 
-	if (argc == 3 && !strcmp(argv[1], "--mend")) { memset(fd_path, -1, sizeof fd_path); return wholesave_mend(argv[2]) < 0; }
+	if (argc == 3 && !strcmp(argv[1], "--mend")) { memset(fd_path, -1, sizeof fd_path); return mend(argv[2]) < 0; }
 	if (argc > 1) rnd = (unsigned)atoi(argv[1]) + 1;
 	snprintf(card, sizeof card, "%s/wholesave.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
 	if (!mkdtemp(card)) return 2;
@@ -392,6 +426,12 @@ int main(int argc, char **argv)
 		row(!lost, "%s: a cut at every step, and one at the next start: the one before or the new one, whole (%ld cuts)", SORTS[i].what, cuts - was);
 		if (lost) printf("         lost in %d\n", lost);
 		row(end, "%s: said to be done, it is the new one", SORTS[i].what, 0);
+	}
+	/* The handheld's clock wrong, and the save before with a time from another one */
+	for (int c = 1; c < CLOCKS_N; c++) for (int i = 0; i < SORTS_N; i += 3) {
+		int was = cuts, lost; at_clock = &CLOCKS[c]; lost = all_cuts(&SORTS[i], true, NULL); at_clock = &CLOCKS[0];
+		row(!lost, "%s: a cut at every step, the one before or the new one, whole (%ld cuts)", CLOCKS[c].what, cuts - was);
+		if (lost) printf("         %s: lost in %d\n", SORTS[i].what, lost);
 	}
 	/* Each fsync a lie in turn: some cut has to lose the save, else that one is not needed */
 	for (int i = 0; i < SORTS_N; i++) {
@@ -411,28 +451,27 @@ int main(int argc, char **argv)
 		bad += !ok;
 		printf("  %s   %s: %d fsyncs, red without each of %d%s%s\n", ok ? "ok" : "FAIL", SORTS[i].what, all, red, idle ? "; no cut here needs number" : "", which_);
 	}
-	/* A full card: at each write, and by what the free room says */
+	/* A full card, from each write on: no file grows any more, and what is there can be written over */
 	for (int i = 0; i < SORTS_N; i++) {
-		const sort *s = &SORTS[i]; int k, kept = 0, half = 0, lost = 0;
+		const sort *s = &SORTS[i]; int k, kept = 0, went = 0, lost = 0;
 
-		for (k = 1; k < 40; k++) {
-			bool ok; int r;
+		for (k = 1; k < 60; k++) {
+			bool ok, met; int r;
 
 			make(s); blank(root, s->was[0]);
 			for (int j = 0; j < N; j++) if (s->was[j]) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); }
-			fail_write = k; fail_with = ENOSPC; ok = save_steps(root, &w, s, false); if (!ok) wholesave_close(&w);
-			if (fail_write) { fail_write = 0; if (!ok) lost++; break; }
+			full = k; ok = save_steps(root, &w, s, false); met = !full;
 			r = which(root, s);
-			if (ok) lost++;
+			if (ok) { if (r != 1) lost++; else went++; }
 			else if (r == 0) kept++;
-			else {   /* stopped in the save's own files: the next save, or the next start, makes it whole first */
-				half++;
-				if (wholesave_mend(root) < 0 || which(root, s) != 1) lost++;
-			}
+			else if (mend(root) >= 0) lost++;   /* stopped in the save's own files: it waits */
+			full = 0; full_now = no_room = false;
+			/* Room again. Where it was refused with nothing touched, the start has nothing to add */
+			if (!ok) { int m = mend(root), now = which(root, s); if (now < 0 || (r < 0 && (m != 1 || now != 1))) lost++; }
 			if (!save_steps(root, &w, s, false) || which(root, s) != 1) lost++;
+			if (!met) break;
 		}
-		row(!lost && kept && k > 3, "%s: a full card at each of its writes: the one before stays, and later the new one goes (%ld)", s->what, k - 1);
-		(void)half;
+		row(!lost && k > 3 && k < 60 && (went > 1 || kept), "%s: a card that is full from each of its writes on: the one before or the new one (%ld)", s->what, k - 1);
 	}
 	{
 		const sort *s = &SORTS[2]; struct stat st;
@@ -450,9 +489,88 @@ int main(int argc, char **argv)
 		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); }
 		row(save_steps(root, &w, s, true) && wholesave_count(&w), "%s", "a save copied, and the power gone", 0); wholesave_close(&w);
 		gettimeofday(&t[0], NULL); t[0].tv_sec += k ? 3600 : 2; t[1] = t[0]; snprintf(p, sizeof p, "%s/%s", root, REL[1]); utimes(p, t);
-		r = wholesave_mend(root);
-		if (k) row(r == 0 && which(root, s) == 0 && wholesave_mend(root) == 0 && which(root, s) == 0, "%s", "an hour later a file of it is written: that one stays, and the copy is dropped", 0);
-		else row(r == 1 && which(root, s) == 1 && wholesave_mend(root) == 0, "%s", "two seconds: it is the cut's own, and the save is made whole, once", 0);
+		r = mend(root);
+		if (k) row(r == 0 && which(root, s) == 0 && mend(root) == 0 && which(root, s) == 0, "%s", "an hour later a file of it is written: that one stays, and the copy is dropped", 0);
+		else row(r == 1 && which(root, s) == 1 && mend(root) == 0, "%s", "two seconds: it is the cut's own, and the save is made whole, once", 0);
+	}
+	for (int k = 0; k < 2; k++) {   /* and so by another clock: a day before the copy, on a handheld that is a day behind; or years on */
+		const sort *s = &SORTS[0]; int r;
+
+		make(s); blank(root, true);
+		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); aged(p, time(NULL) + 9 * DAY); }
+		if (!save_steps(root, &w, s, true) || !wholesave_count(&w)) bad++;
+		wholesave_close(&w); aged(p, time(NULL) + (k ? YEAR : -DAY));
+		r = mend(root); row(r == 0 && which(root, s) == 0, "%s", k ? "a file of it with a time of years on: that one stays" : "a file of it written since by a clock behind this one: that one stays", 0);
+	}
+	{   /* A card that answers no flush: each save goes, as before there was a copy, and one that the game deletes does not come back */
+		int lost = 0; const sort *s = &SORTS[0]; struct stat st;
+
+		make(s); blank(root, true); dead = true;
+		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); }
+		for (int k = 0; k < 6; k++) {
+			for (int j = 0; j < N; j++) fill(data[1][j], s->is[j], 100u + (unsigned)(k * 5 + j));
+			if (!save_steps(root, &w, s, false) || which(root, s) != 1) { lost++; wholesave_close(&w); }
+			if (k % 2 && mend(root) < 0) lost++;
+		}
+		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); unlink(p); }
+		for (int k = 0; k < 2; k++) if (mend(root)) lost++;
+		row(!lost && stat(p, &st), "%s", "a card that answers no flush: six saves and three starts, each save goes, and a deleted one stays away", 0); dead = false;
+	}
+	/* One save that cannot be finished: its game hears it, and no other game is stopped, also after a start */
+	for (int k = 0; k < 4; k++) {
+		static const char *const WHAT[] = { "a file that the card does not flush", "a file that the card does not write", "a folder with the name of a file", "a copy that waits, and a folder in its way at the next start" };
+		static unsigned char other[30000]; wholesave_file f = { "SAVEDATA/OTHER01/DATA.BIN", other, sizeof other }; const sort *s = &SORTS[0]; int lost = 0, told = 0; size_t n; unsigned char *b;
+
+		make(s); blank(root, true);
+		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); }
+		if (k == 0) bad_flush = REL[1];
+		if (k == 1) bad_write = REL[1];
+		snprintf(p, sizeof p, "%s/%s", root, REL[1]);
+		if (k == 2) { unlink(p); mkdir(p, 0777); }
+		if (k == 3) { if (!save_steps(root, &w, s, true) || !wholesave_count(&w)) lost++; wholesave_close(&w); unlink(p); mkdir(p, 0777); if (mend(root) >= 0) lost++; }
+		else {
+			for (int j = 0; j < 3; j++) { if (!save_steps(root, &w, s, false)) told++; wholesave_close(&w); }   /* the player tries again, too */
+			if (told != 3) lost++;
+			/* The copy of the last try is there for the next start, where a byte was written */
+			if (k == 0) { spill(p, data[0][1], s->was[1]); if (mend(root) != -1 || which(root, s) != 1) lost++; }
+			if (k == 2) { snprintf(p, sizeof p, "%s/%s", root, REL[0]); b = slurp(p, &n); if (!b || n != s->was[0] || memcmp(b, data[0][0], n) || mend(root)) lost++; free(b); }
+		}
+		for (int j = 0; j < 4; j++) {
+			fill(other, sizeof other, 40u + (unsigned)j);
+			if (!wholesave_copy(&w, root, &f, 1)) { lost++; continue; }
+			if (!wholesave_count(&w) || w.fd < 0 || !wholesave_put(&w) || !wholesave_done(&w)) lost++;
+			wholesave_close(&w); snprintf(p, sizeof p, "%s/%s", root, f.rel); b = slurp(p, &n);
+			if (!b || n != sizeof other || memcmp(b, other, n)) lost++;
+			free(b); if (j == 1 && mend(root) < 0) lost++;
+		}
+		row(!lost, "%s: that save is said to have failed, and those of another game go, also after a start", WHAT[k], 0);
+		bad_flush = bad_write = NULL; snprintf(p, sizeof p, "%s/%s", root, REL[1]); rmdir(p);
+	}
+	{   /* The same on a full card: the one that waits for room is not given up for another game's, and is put once there is room */
+		static unsigned char other[2][3000]; wholesave_file f = { "SAVEDATA/OTHER01/DATA.BIN", other[1], sizeof other[1] }; const sort *s = &SORTS[2]; int lost = 0; size_t n; unsigned char *b;
+
+		fill(other[0], sizeof other[0], 7); fill(other[1], sizeof other[1], 8);
+		make(s); blank(root, true); snprintf(p, sizeof p, "%s/SAVEDATA/OTHER01", root); mkdir(p, 0777); snprintf(p, sizeof p, "%s/%s", root, f.rel); spill(p, other[0], sizeof other[0]);
+		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); }
+		if (!save_steps(root, &w, s, true) || !wholesave_count(&w)) lost++;
+		full_now = no_room = true; if (wholesave_put(&w) || errno != ENOSPC) lost++;
+		wholesave_close(&w);
+		if (mend(root) != -1) lost++;
+		if (!wholesave_copy(&w, root, &f, 1) || w.fd >= 0) lost++;
+		snprintf(p, sizeof p, "%s/%s", root, f.rel); b = slurp(p, &n); if (!b || n != sizeof other[1] || memcmp(b, other[1], n)) lost++; free(b);
+		full_now = no_room = false; if (mend(root) != 1 || which(root, s) != 1) lost++;
+		row(!lost, "%s", "a save that waits for room: another game's goes over its own places, and the one that waits goes once there is room", 0);
+	}
+	for (int k = 0; k < 3; k++) {   /* No copy can be made: the save goes as before there was one */
+		const sort *s = &SORTS[k == 2 ? 0 : 2]; bool ok;
+
+		make(s); blank(root, true);
+		for (int j = 0; j < N; j++) { snprintf(p, sizeof p, "%s/%s", root, REL[j]); spill(p, data[0][j], s->was[j]); }
+		snprintf(p, sizeof p, "%s/" WHOLESAVE_NAME, root);
+		if (k == 0) bad_write = WHOLESAVE_NAME; else if (k == 1) mkdir(p, 0777); else full_now = no_room = true;
+		ok = save_steps(root, &w, s, false) && which(root, s) == 1;
+		row(ok, "%s: the save goes, as before there was one", k == 0 ? "a bad place in the file beside" : k == 1 ? "a folder with the name of the file beside" : "a full card, and a save that does not grow", 0);
+		wholesave_close(&w); bad_write = NULL; full_now = no_room = false; rmdir(p);
 	}
 	{   /* Once done, the copy is no save's any more: the last fsync is for this */
 		const sort *s = &SORTS[0]; char to[400]; int r[2], last = 0;
@@ -463,7 +581,7 @@ int main(int argc, char **argv)
 			watch(root, s); lie = k ? last : 0; if (!save_steps(root, &w, s, false)) bad++;
 			watched = false; lie = 0; last = syncs; snprintf(to, sizeof to, "%s/cut", card); cut(root, to, clock_, 0);
 			snprintf(p, sizeof p, "%s/%s", to, REL[1]); spill(p, "another handheld's", 18);
-			r[k] = wholesave_mend(to); { size_t n; unsigned char *b = slurp(p, &n); if (r[k] || n != 18) r[k] = 1; free(b); }
+			r[k] = mend(to); { size_t n; unsigned char *b = slurp(p, &n); if (r[k] || n != 18) r[k] = 1; free(b); }
 		}
 		row(!r[0] && r[1], "%s", "a save that came from another handheld after it was done stays, and by the last fsync alone", 0);
 	}

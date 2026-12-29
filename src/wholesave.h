@@ -9,7 +9,7 @@
  * that is new goes into one file beside the saves first, WHOLESAVE_NAME:
  *
  *   copy    the new files into it, one after another. Nothing of the save is
- *           touched. A full card ends it here
+ *           touched
  *   count   its head, with the names, lengths and sums, and all of it out on
  *           the card. From here on the new save counts
  *   put     the save's own files written over, in place
@@ -26,6 +26,12 @@
  * next save writes over it: it is as long as the longest save was. Its name
  * is one that Sync leaves alone, now and in every version before.
  *
+ * It is there to add to what a card did for a save before, and takes nothing
+ * away. Where no copy can be made (a card with no room for one, a bad place in
+ * it), and on a card that answers no flush at all, the save is written as
+ * every version before did: not whole after a cut, but not refused. And a save
+ * that cannot be put stops no other one.
+ *
  * The files themselves are what they always were: any version reads them.
  *
  * mk/patches/ppsspp-save-whole.patch and mk/patches/fake08-save-whole.patch
@@ -39,6 +45,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -53,9 +60,10 @@
 #define WHOLESAVE_HEAD  4096                /* one head's room; there are two */
 #define WHOLESAVE_DATA  (2 * WHOLESAVE_HEAD)
 #define WHOLESAVE_BUF   16384
-/* A file of the save written this long after its copy is a later one, by a
- * version that knows nothing of the copy or by another handheld: it stays */
-#define WHOLESAVE_LATER 120
+/* "put" follows "count" within this many seconds (wholesave_other) */
+#define WHOLESAVE_SOON  120
+/* 1980: a card with FAT32 or exFAT keeps no time before it, and has this one for a clock that starts in 1970 */
+#define WHOLESAVE_FIRST 315532800
 
 /* One file of the save: its path below the root, and what is to be in it */
 typedef struct {
@@ -66,10 +74,11 @@ typedef struct {
 
 typedef struct {
 	char magic[8];
-	uint32_t n, spare;
-	int64_t at;                         /* when it was made, unix seconds */
+	uint32_t n, turn;                   /* turn: how often a start has put it again */
+	int64_t at;                         /* when it counted, unix seconds, as the handheld's clock had it */
 	struct {
 		uint64_t len, sum;
+		int64_t was;                    /* the time that the save's own file had then */
 		char rel[WHOLESAVE_REL];
 	} f[WHOLESAVE_FILES];
 	uint64_t sum;                       /* of all before it */
@@ -79,6 +88,8 @@ typedef struct {
 	int fd;                             /* the file beside; -1 nothing to do */
 	bool made;                          /* it was not there before */
 	bool grew;                          /* a file here has, since the last fsync */
+	bool counted;                       /* the card said that it has the head */
+	bool missed;                        /* and then that it does not have the save itself */
 	int slot;                           /* where its head goes */
 	int out[WHOLESAVE_FILES];           /* the save's files, open since "put" */
 	bool named[WHOLESAVE_FILES];        /* its name is new */
@@ -186,14 +197,25 @@ static inline void wholesave_grows(int fd, off_t size)
 	if (size && ftruncate(fd, size)) { }
 }
 
-static inline void wholesave_close(wholesave *w)
+/* The save's own files closed */
+static inline void wholesave_shut(wholesave *w)
 {
 	int i, err = errno;
 
 	for (i = 0; i < WHOLESAVE_FILES; i++) {
 		if (w->out[i] >= 0) close(w->out[i]);
 		w->out[i] = -1;
+		w->named[i] = false;
+		w->up[i] = 0;
 	}
+	errno = err;
+}
+
+static inline void wholesave_close(wholesave *w)
+{
+	int err = errno;
+
+	wholesave_shut(w);
 	if (w->fd >= 0) close(w->fd);       /* and its lock with it */
 	w->fd = -1;
 	errno = err;
@@ -206,7 +228,17 @@ static inline bool wholesave_blank(int fd)
 
 	return wholesave_write(fd, none, sizeof none, 0);
 }
-static inline bool wholesave_empty(int fd) { return wholesave_blank(fd) && !fsync(fd); }
+
+/* And that out on the card, where it answers. errno as it was */
+static inline bool wholesave_empty(int fd)
+{
+	int err = errno;
+
+	if (!wholesave_blank(fd)) return false;
+	if (fsync(fd)) { }
+	errno = err;
+	return true;
+}
 
 /* The head in `slot`, true when it and all the data it names are whole */
 static inline bool wholesave_head_ok(int fd, int slot, wholesave_head *h)
@@ -235,19 +267,25 @@ static inline bool wholesave_head_ok(int fd, int slot, wholesave_head *h)
 	return true;
 }
 
-/* w->head into its slot, and the whole file out on the card */
+static inline int64_t wholesave_when(time_t t) { return t < WHOLESAVE_FIRST ? WHOLESAVE_FIRST : (int64_t)t; }
+
+/* w->head into its slot, and the whole file out on the card. False when that
+ * is not known: the save can be put all the same, as before there was a copy */
 static inline bool wholesave_count(wholesave *w)
 {
 	char up[WHOLESAVE_ROOT + 4];
 
 	if (w->fd < 0) return true;
 	wholesave_places(w);
+	w->head.at = wholesave_when(time(NULL));
 	w->head.sum = wholesave_sum(WHOLESAVE_SUM0, &w->head, offsetof(wholesave_head, sum));
-	if (!wholesave_write(w->fd, &w->head, sizeof w->head, (off_t)w->slot * WHOLESAVE_HEAD) || fsync(w->fd)) return false;
-	if (!w->made) return true;
-	/* Its name is out since wholesave_places, and the root's own with this */
-	snprintf(up, sizeof up, "%s/..", w->root);
-	return wholesave_folder(up);
+	w->counted = wholesave_write(w->fd, &w->head, sizeof w->head, (off_t)w->slot * WHOLESAVE_HEAD) && !fsync(w->fd);
+	if (w->counted && w->made) {
+		/* Its name is out since wholesave_places, and the root's own with this */
+		snprintf(up, sizeof up, "%s/..", w->root);
+		w->counted = wholesave_folder(up);
+	}
+	return w->counted;
 }
 
 /* The folders of `rel`, those that are not there made; *up as in wholesave */
@@ -266,35 +304,48 @@ static inline bool wholesave_folders(const char *root, const char *rel, size_t *
 	return true;
 }
 
-/* The save's own files written over with what the file beside has. They stay
- * open, and are not known to be on the card before wholesave_done */
-static inline bool wholesave_put(wholesave *w)
+/* The save's own files, all of them open and not a byte of one written */
+static inline bool wholesave_open(wholesave *w)
 {
-	char p[WHOLESAVE_ROOT + WHOLESAVE_REL], b[WHOLESAVE_BUF];
+	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
+	uint32_t i;
+
+	for (i = 0; i < w->head.n; i++) {
+		if (!wholesave_path(p, w->root, w->head.f[i].rel) ||
+		    !wholesave_folders(w->root, w->head.f[i].rel, &w->up[i])) return false;
+		/* Not emptied: its places on the card stay its own */
+		w->out[i] = open(p, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
+		if (w->out[i] < 0 && errno == ENOENT) {
+			w->out[i] = open(p, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0666);
+			w->named[i] = true;
+		}
+		if (w->out[i] < 0) return false;
+	}
+	return true;
+}
+
+/* Written over: with what `f` has, or else the file beside */
+static inline bool wholesave_over(wholesave *w, const wholesave_file *f)
+{
+	char b[WHOLESAVE_BUF];
 	off_t at = WHOLESAVE_DATA;
 	struct stat st;
 	uint32_t i;
 
-	if (w->fd < 0) return true;
 	for (i = 0; i < w->head.n; i++) {
 		uint64_t left = w->head.f[i].len;
+		int fd = w->out[i];
 		off_t to = 0;
-		int fd;
 
-		if (!wholesave_path(p, w->root, w->head.f[i].rel) ||
-		    !wholesave_folders(w->root, w->head.f[i].rel, &w->up[i])) return false;
-		/* Not emptied: its places on the card stay its own */
-		fd = open(p, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
-		if (fd < 0 && errno == ENOENT) {
-			fd = open(p, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0666);
-			w->named[i] = true;
-		}
-		if (fd < 0) return false;
-		w->out[i] = fd;
 		if (fstat(fd, &st)) return false;
 		if (left > (uint64_t)st.st_size) {
 			wholesave_grows(fd, st.st_size);
 			w->grew = true;
+		}
+		if (f) {
+			if (!wholesave_write(fd, f[i].data, f[i].len, 0)) return false;
+			to = (off_t)left;
+			left = 0;
 		}
 		while (left) {
 			size_t k = left < sizeof b ? (size_t)left : sizeof b;
@@ -313,31 +364,61 @@ static inline bool wholesave_put(wholesave *w)
 	return true;
 }
 
-/* The save's files out on the card, then the head emptied. Closes `w`. False
- * with the head as it is: the next start puts the save again */
-static inline bool wholesave_done(wholesave *w)
+/* The save's own files written over with what the file beside has. They stay
+ * open, and are not known to be on the card before wholesave_done. False with
+ * errno: one of them cannot be opened, and the save before is as it was; or
+ * the card stopped in the middle, and the next start puts it again */
+static inline bool wholesave_put(wholesave *w)
+{
+	if (w->fd < 0) return true;
+	if (wholesave_open(w)) return wholesave_over(w, NULL);
+	if (!wholesave_empty(w->fd)) { }
+	return false;
+}
+
+/* The save's files out on the card, each of them asked */
+static inline bool wholesave_flush(wholesave *w)
 {
 	char dir[WHOLESAVE_ROOT + WHOLESAVE_REL], last[WHOLESAVE_ROOT + WHOLESAVE_REL] = "";
 	bool ok = true;
 	uint32_t i;
 
-	if (w->fd < 0) return true;
 	wholesave_places(w);
-	for (i = 0; ok && i < w->head.n; i++) ok = !fsync(w->out[i]);
-	for (i = 0; ok && i < w->head.n; i++) {
-		if (!w->named[i]) continue;
+	for (i = 0; i < w->head.n; i++) ok = !fsync(w->out[i]) && ok;
+	for (i = 0; i < w->head.n; i++) {
+		if (!w->named[i] || !wholesave_path(dir, w->root, w->head.f[i].rel)) continue;
 		/* The folder that names it, once for all that it names now, and
 		 * above it each one that names a folder made for it */
-		ok = wholesave_path(dir, w->root, w->head.f[i].rel);
 		*strrchr(dir, '/') = '\0';
-		if (ok && strcmp(dir, last)) ok = wholesave_folder(dir);
+		if (strcmp(dir, last)) ok = wholesave_folder(dir) && ok;
 		snprintf(last, sizeof last, "%s", dir);
-		while (ok && w->up[i] && strlen(dir) >= w->up[i]) {
+		while (w->up[i] && strlen(dir) >= w->up[i]) {
 			*strrchr(dir, '/') = '\0';
-			ok = wholesave_folder(dir);
+			ok = wholesave_folder(dir) && ok;
 		}
 	}
-	ok = ok && wholesave_empty(w->fd);
+	return ok;
+}
+
+/* The save's files out on the card, then the head emptied. False: the card has
+ * the copy and does not take the save itself, and the head stays for the next
+ * start, but not for a second try (`again`). A card that did not say that it
+ * has the copy answers no flush at all: its word on the files is none either */
+static inline bool wholesave_finish(wholesave *w, bool again)
+{
+	bool ok = wholesave_flush(w) || !w->counted;
+
+	if ((ok || again) && !wholesave_empty(w->fd)) { }
+	wholesave_shut(w);
+	w->missed = !ok;
+	return ok;
+}
+
+/* That, for a save that was put. Closes `w`. False: it failed, and the player has to hear it */
+static inline bool wholesave_done(wholesave *w)
+{
+	bool ok = w->fd < 0 || wholesave_finish(w, false);
+
 	wholesave_close(w);
 	return ok;
 }
@@ -362,42 +443,61 @@ static inline bool wholesave_same(const char *path, const void *data, size_t len
 	return same;
 }
 
-/* A save that waits in the open file beside, put. 1 when there was one, 0 when there was none
- * or a later one is there, -1 with errno when it could not be: it waits on.
- * `w` has root and fd, and keeps them */
-static inline int wholesave_mend_open(wholesave *w)
+/* Whether the save's file at `p` is one that this head knows nothing of: not
+ * the one that was there, and not one that "put" wrote. By their times, and
+ * the clock can have been wrong, ahead or behind: what it said then counts,
+ * two seconds more or less, as a card keeps it. It is of a version that has no
+ * copy, or of another handheld, and it stays */
+static inline bool wholesave_other(const char *p, const wholesave_head *h, uint32_t i)
+{
+	struct stat st;
+	int64_t t;
+
+	if (stat(p, &st)) return false;
+	t = wholesave_when(st.st_mtime);
+	return (t < h->f[i].was - 2 || t > h->f[i].was + 2) && (t < h->at - 2 || t > h->at + WHOLESAVE_SOON);
+}
+
+/* The times of the save's own files, for a head that is about to count */
+static inline void wholesave_times(wholesave *w)
+{
+	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
+	struct stat st;
+	uint32_t i;
+
+	for (i = 0; i < w->head.n; i++)
+		w->head.f[i].was = wholesave_path(p, w->root, w->head.f[i].rel) && !stat(p, &st) ? wholesave_when(st.st_mtime) : 0;
+}
+
+/* A save that waits in the open file beside, put. 1 when there was one, 0 when
+ * there was none or another one is there, -1 with errno when it could not be:
+ * it waits on. `again` as in wholesave_finish. `w` has root and fd, and keeps them */
+static inline int wholesave_mend_open(wholesave *w, bool again)
 {
 	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
 	wholesave_head h[2];
 	bool ok[2];
-	int64_t now = (int64_t)time(NULL);
-	struct stat st;
-	int s, keep = w->fd;
+	int s;
 	uint32_t i;
 
-	for (s = 0; s < 2; s++) ok[s] = wholesave_head_ok(keep, s, &h[s]);
+	for (s = 0; s < 2; s++) ok[s] = wholesave_head_ok(w->fd, s, &h[s]);
 	if (!ok[0] && !ok[1]) return 0;
-	s = !ok[0] || (ok[1] && h[1].at > h[0].at);
-	for (i = 0; i < h[s].n; i++)
-		if (wholesave_path(p, w->root, h[s].f[i].rel) && !stat(p, &st) &&
-		    (int64_t)st.st_mtime > h[s].at + WHOLESAVE_LATER)
-			return wholesave_empty(keep) ? 0 : -1;
-	/* In the other place, with the time of now: a second cut finds the files
-	 * that are written here no later than it */
+	s = !ok[0] || (ok[1] && h[1].turn > h[0].turn);
 	w->head = h[s];
-	if (now > w->head.at) w->head.at = now;
+	for (i = 0; i < h[s].n; i++)
+		if (wholesave_path(p, w->root, h[s].f[i].rel) && wholesave_other(p, &h[s], i))
+			return wholesave_empty(w->fd) ? 0 : -1;
+	/* In the other place, with the times of now: a second cut finds each file
+	 * as it is here, or as it is written now */
+	w->head.turn++;
 	w->slot = !s;
-	w->made = false;
-	if (!wholesave_count(w) || !wholesave_put(w)) return -1;
-	/* wholesave_done closes: a second number for the same open file */
-	w->fd = dup(keep);
-	if (w->fd < 0) {
-		w->fd = keep;
+	wholesave_times(w);
+	if (!wholesave_count(w)) { }
+	if (!wholesave_open(w) || !wholesave_over(w, NULL)) {
+		wholesave_shut(w);
 		return -1;
 	}
-	s = wholesave_done(w) ? 1 : -1;
-	w->fd = keep;
-	return s;
+	return wholesave_finish(w, again) || again ? 1 : -1;
 }
 
 static inline void wholesave_start(wholesave *w, const char *root)
@@ -410,103 +510,147 @@ static inline void wholesave_start(wholesave *w, const char *root)
 	snprintf(w->root, sizeof w->root, "%s", root);
 }
 
-/* The `n` files of a new save into the file beside those of `root`, a folder
- * that is there. Nothing when the save has all of it already; else all of
- * them, so that the files of one save have one time. Nothing of the save is
- * touched. False with errno when it does not fit, or could not be: `w` is
- * closed then, and the save before is as it was */
-static inline bool wholesave_copy(wholesave *w, const char *root, const wholesave_file *f, int n)
+/* The file beside, open and with no save in it that waits. False with errno
+ * when no copy can go into it; one that waits in it for better times stays,
+ * and w->head is its head then */
+static inline bool wholesave_beside(wholesave *w)
 {
 	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
-	uint64_t more = 0, unit, all = WHOLESAVE_DATA;
-	off_t at = WHOLESAVE_DATA, was;
-	struct statvfs fs;
 	struct stat st;
-	bool same = true;
-	int i, err;
 
-	wholesave_start(w, root);
-	if (strlen(root) >= WHOLESAVE_ROOT || n > WHOLESAVE_FILES) {
-		errno = ENAMETOOLONG;
-		return false;
-	}
-	if (!wholesave_path(p, root, WHOLESAVE_NAME)) return false;
+	if (!wholesave_path(p, w->root, WHOLESAVE_NAME)) return false;
 	w->fd = open(p, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
 	if (w->fd < 0 && errno == ENOENT) {
 		w->fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0666);
 		w->made = true;
 	}
 	if (w->fd < 0) return false;
-	/* Its places can have been another such file's, whose head is then there
-	 * until they are written: no byte of a save before the empty heads are out */
-	if (w->made && !wholesave_blank(w->fd)) goto no;
-	w->grew = w->made;
-	wholesave_places(w);
-	if (w->made && fsync(w->fd)) goto no;
-	/* One save at a time. And one that a cut or a full card stopped goes first */
-	while (flock(w->fd, LOCK_EX))
-		if (errno != EINTR) goto no;
-	{
-		bool made = w->made;
-
-		if (wholesave_mend_open(w) < 0) goto no;
-		w->made = made;
+	while (flock(w->fd, LOCK_EX))           /* one save at a time */
+		if (errno != EINTR) return false;
+	if (fstat(w->fd, &st)) return false;
+	if (st.st_size < WHOLESAVE_DATA) {
+		/* A new one. Its places can have been another such file's, whose
+		 * head is then there until they are written: no byte of a save
+		 * before the empty heads are out */
+		wholesave_grows(w->fd, st.st_size);
+		if (!wholesave_blank(w->fd)) return false;
+		w->grew = true;
+		wholesave_places(w);
+		if (fsync(w->fd)) { }
+		return true;
 	}
-	if (fstat(w->fd, &st)) goto no;
-	was = st.st_size;
-	for (i = 0; i < n; i++) all += f[i].len;
-	if (all > (uint64_t)was) wholesave_grows(w->fd, was);
-	unit = st.st_blksize > 0 ? (uint64_t)st.st_blksize : 4096;   /* on FAT32 and exFAT a place of the card */
-	memset(&w->head, 0, sizeof w->head);
-	memset(w->named, 0, sizeof w->named);
-	memset(w->up, 0, sizeof w->up);
-	memcpy(w->head.magic, "ZYSAVE1\n", 8);
-	w->head.at = (int64_t)time(NULL);
-	w->slot = 0;
-	for (i = 0; i < n; i++) {
-		uint32_t k = w->head.n;
-		uint64_t has = 0;
+	/* One that a cut or a full card stopped goes first */
+	if (wholesave_mend_open(w, true) >= 0) return true;
+	/* It waits for room, or for what this moment has too little of. Any other
+	 * fault is there tomorrow too, and it gives its place up */
+	if (errno == ENOSPC || errno == EROFS || errno == ENOMEM || errno == EMFILE || errno == ENFILE) return false;
+	w->head.n = 0;
+	return wholesave_blank(w->fd);
+}
 
+/* Whether the card has `more` places left, and some for its own names */
+static inline bool wholesave_room(const char *root, uint64_t more, uint64_t unit)
+{
+	struct statvfs fs;
+
+	/* Not asked for nothing: the first answer after a mount can read a FAT32 card's whole table */
+	return !more || statvfs(root, &fs) || (uint64_t)fs.f_bavail * fs.f_frsize >= (more + 8) * unit;
+}
+
+/* The new files into the file beside, with their sums into the head. What the
+ * save's own files grow by (wholesave_room) has to fit too, before one is touched */
+static inline bool wholesave_take(wholesave *w, const wholesave_file *f, uint64_t more, uint64_t unit)
+{
+	off_t at = WHOLESAVE_DATA;
+	uint64_t all = WHOLESAVE_DATA;
+	struct stat st;
+	uint32_t i;
+
+	if (fstat(w->fd, &st)) return false;
+	for (i = 0; i < w->head.n; i++) all += f[i].len;
+	w->grew = all > (uint64_t)st.st_size;
+	if (w->grew) wholesave_grows(w->fd, st.st_size);
+	for (i = 0; i < w->head.n; i++) {
+		w->head.f[i].sum = wholesave_sum(WHOLESAVE_SUM0, f[i].data, f[i].len);
+		if (!wholesave_write(w->fd, f[i].data, f[i].len, at)) break;
+		at += (off_t)f[i].len;
+	}
+	if (i == w->head.n && wholesave_room(w->root, more, unit)) return true;
+	if (w->grew && ftruncate(w->fd, st.st_size)) { }   /* a full card gets back what this took */
+	w->grew = false;
+	return false;
+}
+
+/* The `n` files of a new save into the file beside those of `root`, a folder
+ * that is there. Nothing when the save has all of it already; else all of
+ * them, so that the files of one save have one time. Nothing of the save is
+ * touched, but where there can be no copy: then it is written here and now, as
+ * before there was one, and nothing is left to do. False with errno when it
+ * does not fit, or could not be: `w` is closed then, and the save before is as
+ * it was where the card had no room */
+static inline bool wholesave_copy(wholesave *w, const char *root, const wholesave_file *f, int n)
+{
+	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
+	uint64_t more = 0, unit;
+	struct stat st;
+	bool beside, same, own = false;
+	uint32_t k;
+	int i;
+
+	wholesave_start(w, root);
+	if (strlen(root) >= WHOLESAVE_ROOT || n > WHOLESAVE_FILES) {
+		errno = ENAMETOOLONG;
+		return false;
+	}
+	for (i = 0; i < n; i++)
 		if (strlen(f[i].rel) >= WHOLESAVE_REL || !wholesave_below(f[i].rel)) {
 			errno = EINVAL;
-			goto no;
+			return false;
 		}
+	beside = wholesave_beside(w);
+	same = !w->missed;                      /* what reads the same then is not on the card */
+	/* This save after one that waits, of the same files */
+	for (k = 0; !beside && k < w->head.n; k++)
+		for (i = 0; i < n; i++) own = own || !strcasecmp(w->head.f[k].rel, f[i].rel);
+	unit = !stat(root, &st) && st.st_blksize > 0 ? (uint64_t)st.st_blksize : 4096;   /* on FAT32 and exFAT a place of the card */
+	memset(&w->head, 0, sizeof w->head);
+	memcpy(w->head.magic, "ZYSAVE1\n", 8);
+	w->head.n = (uint32_t)n;
+	w->slot = 0;
+	for (i = 0; i < n; i++) {
+		uint64_t has = 0;
+
 		if (!wholesave_path(p, root, f[i].rel)) goto no;
 		same = same && wholesave_same(p, f[i].data, f[i].len);
 		if (!stat(p, &st)) has = (uint64_t)st.st_size;
 		if (f[i].len > has) more += (f[i].len + unit - 1) / unit - (has + unit - 1) / unit;
-		snprintf(w->head.f[k].rel, WHOLESAVE_REL, "%s", f[i].rel);
-		w->head.f[k].len = f[i].len;
-		w->head.f[k].sum = wholesave_sum(WHOLESAVE_SUM0, f[i].data, f[i].len);
-		if (!wholesave_write(w->fd, f[i].data, f[i].len, at)) goto full;
-		at += (off_t)f[i].len;
-		w->head.n++;
+		snprintf(w->head.f[i].rel, WHOLESAVE_REL, "%s", f[i].rel);
+		w->head.f[i].len = f[i].len;
 	}
 	if (same) {                             /* nothing new: it never counts */
 		wholesave_close(w);
 		return true;
 	}
-	w->grew = at > was;
-	/* What the save's files grow by has to fit too, before one is touched. Not
-	 * asked for nothing: the first answer after a mount can read a FAT32 card's whole table */
-	if (more && fstatvfs(w->fd, &fs)) goto no;
-	if (more && (uint64_t)fs.f_bavail * fs.f_frsize < (more + 8) * unit) {
+	wholesave_times(w);
+	if (beside && wholesave_take(w, f, more, unit)) return true;
+	if (!wholesave_room(root, more, unit)) {
 		errno = ENOSPC;
-		goto full;
+		goto no;
 	}
+	if (!wholesave_open(w) || !wholesave_over(w, f)) goto no;
+	if (!wholesave_flush(w)) { }            /* no more is known of it than before */
+	if (own && !wholesave_empty(w->fd)) { }
+	wholesave_close(w);
 	return true;
-full:
-	err = errno;
-	if (ftruncate(w->fd, was)) { }          /* a full card gets back what this took */
-	errno = err;
 no:
 	wholesave_close(w);
 	return false;
 }
 
 /* At a start, with no game running: a save below `root` that a cut stopped is
- * made whole. As wholesave_mend_open; 0 too when a game saves just now */
-static inline int wholesave_mend(const char *root)
+ * made whole. As wholesave_mend_open; 0 too when a game or another start is at
+ * it just now, but with `wait` that is waited for */
+static inline int wholesave_mend(const char *root, bool wait)
 {
 	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
 	wholesave w;
@@ -516,8 +660,9 @@ static inline int wholesave_mend(const char *root)
 	if (strlen(root) >= WHOLESAVE_ROOT || !wholesave_path(p, root, WHOLESAVE_NAME)) return -1;
 	w.fd = open(p, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
 	if (w.fd < 0) return errno == ENOENT || errno == ENOTDIR ? 0 : -1;
-	if (!flock(w.fd, LOCK_EX | LOCK_NB)) r = wholesave_mend_open(&w);
-	else if (errno != EWOULDBLOCK) r = -1;
+	while ((r = flock(w.fd, wait ? LOCK_EX : LOCK_EX | LOCK_NB)) && errno == EINTR) { }
+	if (!r) r = wholesave_mend_open(&w, false);
+	else if (errno == EWOULDBLOCK) r = 0;
 	wholesave_close(&w);
 	return r;
 }
