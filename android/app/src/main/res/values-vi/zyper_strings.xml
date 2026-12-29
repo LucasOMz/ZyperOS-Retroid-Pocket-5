@@ -243,6 +243,7 @@
     <string name="zy_err_other">Đã xảy ra lỗi: %1$s. Chưa ghi gì.</string>
     <string name="zy_err_update_refused">Chưa ghi gì. %1$s</string>
     <string name="zy_err_flash_drive">Đây là Ổ USB của một máy cầm tay: chỉ là phần ZYPEROS trên thẻ của nó. Để cài đặt hoặc cập nhật, hãy cắm thẻ vào đầu đọc thẻ. Chưa ghi gì.</string>
+    <string name="zy_err_check">Đọc lại thẻ không khớp với lúc ghi. Hãy thử lại với đầu đọc thẻ khác hoặc thẻ khác.</string>
     <string name="zy_err_busy">Đang ghi một thẻ. Hãy chờ xong, rồi thử lại.</string>
 
     <!-- About: the app's legal notices -->

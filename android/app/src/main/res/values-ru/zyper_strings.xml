@@ -223,6 +223,7 @@
     <string name="zy_err_other">Что-то пошло не так: %1$s. Ничего не записано.</string>
     <string name="zy_err_update_refused">Ничего не записано. %1$s</string>
     <string name="zy_err_flash_drive">Это Flash Drive консоли: только часть ZYPEROS её карты. Для установки или обновления вставьте карту в кардридер. Ничего не записано.</string>
+    <string name="zy_err_check">Карта прочиталась не такой, как записана. Попробуйте снова с другим кардридером или другой картой.</string>
     <string name="zy_err_busy">Сейчас идёт запись карты. Дождитесь окончания и попробуйте снова.</string>
 
     <!-- About: the app's legal notices -->

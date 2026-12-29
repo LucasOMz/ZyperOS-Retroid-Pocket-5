@@ -1084,8 +1084,13 @@ private fun Bar(z: ZyColors, part: Float?) {
 
 // ---- how it ended ----------------------------------------------------------------------------
 
-/** The finished screen's words: its title, its head line (in warning's color when it failed), what to do now */
-data class FinishedView(val ok: Boolean, val title: Words, val head: Words, val bad: Boolean, val what: Words)
+/**
+ * The finished screen's words: its title, its head line (in warning's color when it failed), what to
+ * do now, and a small line with where it failed, for a report of it, in English whatever the language
+ */
+data class FinishedView(
+    val ok: Boolean, val title: Words, val head: Words, val bad: Boolean, val what: Words, val technical: String? = null,
+)
 
 fun finishedOf(f: Finished): FinishedView {
     val plan = f.plan
@@ -1114,7 +1119,7 @@ fun finishedOf(f: Finished): FinishedView {
         )
         else -> FinishedView(
             false, Res(R.string.zy_failed), f.message ?: Res(R.string.zy_failed_unknown), true,
-            Res(if (f.wrote) R.string.zy_failed_wrote else R.string.zy_failed_nothing),
+            Res(if (f.wrote) R.string.zy_failed_wrote else R.string.zy_failed_nothing), f.technical,
         )
     }
 }
@@ -1165,6 +1170,10 @@ fun FinishedPage(z: ZyColors, v: FinishedView, act: Actions) {
         )
         Text(
             words(v.what), color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 480.dp).padding(bottom = if (v.technical == null) 26.dp else 10.dp),
+        )
+        if (v.technical != null) Text(
+            v.technical, color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 480.dp).padding(bottom = 26.dp),
         )
         PageButton(z, stringResource(if (v.ok) R.string.zy_done else R.string.zy_back), go = true) { act.finished(v.ok) }
