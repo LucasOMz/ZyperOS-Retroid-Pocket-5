@@ -66,7 +66,7 @@ static bool read_log(const char *log, portwhy *w)
 
 cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, long long room, char *name, int n)
 {
-	portwhy w = { 0 };
+	portwhy w = { .script = r->path };
 	portwhy_cause cause;
 
 	snprintf(name, (size_t)n, "%s", "");

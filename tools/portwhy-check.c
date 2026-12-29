@@ -178,6 +178,20 @@ static void questions(void)
 	watch_checks();
 #endif
 #define OLD_ERROR "port: " P "X.sh\nport: ended, 4\nportkeys: no graphics opened during the run\n"
+#define ERROR_END "port: ended, 4\n" PORTWHY_EMPTY "\n"
+#define RAN_X "2 4\n" P "X.sh\n"
+	asks("another script, same status", "2 4\n" P "Y.sh\n", OLD_ERROR, CQ_COUNT, "");
+	asks("end without start", RAN_X, ERROR_END, CQ_COUNT, "");
+	asks("partial number", RAN_X, "port: " P "X.sh\nport: ended, 4garbage\n" PORTWHY_EMPTY "\n", CQ_COUNT, "");
+	asks("signed status", RAN_X, "port: " P "X.sh\nport: ended, +4\n" PORTWHY_EMPTY "\n", CQ_COUNT, "");
+	asks("overflow", RAN_X, "port: " P "X.sh\nport: ended, 4294967300\n" PORTWHY_EMPTY "\n", CQ_COUNT, "");
+	asks("longer script", RAN_X, "port: " P "X.sh.old\n" ERROR_END, CQ_COUNT, "");
+	asks("later script", RAN_X, OLD_ERROR "port: " P "Y.sh\n" ERROR_END, CQ_COUNT, "");
+	asks("menu label", RAN_X, "port: " P "X.sh (the in-game menu, PRT)\n" ERROR_END, CQ_WHY_ERROR, "");
+	asks("Display restart", RAN_X, "port: " P "X.sh again, Display pixel-perfect\n" ERROR_END, CQ_WHY_ERROR, "");
+	asks("OpenGL restart", RAN_X, "port: " P "X.sh again, with OpenGL\n" ERROR_END, CQ_WHY_ERROR, "");
+	asks("spaces in script", "2 4\n" P "My X.sh\n", "port: " P "My X.sh\n" ERROR_END, CQ_WHY_ERROR, "");
+	asks("specific diagnosis", RAN_X, LACKS ERROR_END, CQ_WHY_LIBRARY, "libFLAC.so.8");
 	asks("success with a stale log", RAN, OLD_ERROR, CQ_COUNT, "");
 	asks("signal with a stale log", "3 143\n" P "X.sh\n", OLD_ERROR, CQ_COUNT, "");
 	asks("different error in the record", "3 1\n" P "X.sh\n", OLD_ERROR, CQ_COUNT, "");
@@ -368,7 +382,7 @@ int main(int argc, char **argv)
 	 * signal (gptokeyb's quit is 143, a script's own tee 141), nor of one the
 	 * player ended; however long it took. A line that says why goes before
 	 * it, and the next port's start forgets it */
-#define KEYS "portkeys: MENU Button menu (the launcher's)\n"
+#define KEYS "port: " P "X.sh\nportkeys: MENU Button menu (the launcher's)\n"
 #define EMPTY "portkeys: no graphics opened during the run\n"
 #define FRAME "portkeys: the port's first frame"
 	/* Only a completed watch can rule out even a short-lived game. */
@@ -376,6 +390,7 @@ int main(int argc, char **argv)
 	is(KEYS "portkeys: no keys left to read\nport: ended, 4\n", PORTWHY_NONE, "");
 	is(EMPTY "port: ended, 4\n", PORTWHY_NONE, "");
 	is("port: ended, 4\n" KEYS, PORTWHY_NONE, "");
+	is("port: ended, 1\n" EMPTY, PORTWHY_NONE, "");
 	is(KEYS "port: ended, 1\n" EMPTY, PORTWHY_ERROR, "");
 	is(KEYS "port: ended, 4\n" EMPTY, PORTWHY_ERROR, "");
 	is(KEYS "port: ended, 127\n" EMPTY, PORTWHY_ERROR, "");

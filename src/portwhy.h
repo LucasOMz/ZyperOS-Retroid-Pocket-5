@@ -53,6 +53,8 @@ typedef enum {
 #define PORTWHY_KILLED 4
 
 typedef struct {
+	const char *script;       /* expected path from the run record, or NULL for a log alone */
+	bool started;             /* this attempt has a matching start */
 	portwhy_cause cause;
 	char name[64];            /* as its comment above says, else "": letters,
 	                           * digits and "._+-" alone, fit for the screen */

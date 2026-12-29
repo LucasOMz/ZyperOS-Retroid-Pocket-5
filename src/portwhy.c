@@ -279,9 +279,45 @@ static void portkeys_line(portwhy *w, const char *l)
 	const bool runs = starts(l, "portkeys: showing the bar over pid ") ||
 	                  starts(l, "portkeys: MENU, the in-game menu over pid ");
 
-	if (runs) memset(w, 0, sizeof *w);
+	if (runs) *w = (portwhy){ .script = w->script };
 	if (runs || starts(l, PORTWHY_FRAME) || starts(l, "portkeys: the port draws, pid ")) w->drew = true;
 	if (w->over && !strcmp(l, PORTWHY_EMPTY)) w->no_graphics = true;
+}
+
+/* launch.sh names the script before any menu label or restart suffix.
+ * Compare the whole path first: a script name can itself contain spaces. */
+static bool same_script(const char *path, const char *line)
+{
+	const char *tail;
+	static const char menu[] = " (the in-game menu, ", display[] = " again, Display ";
+
+	if (!path) return true;
+	if (!starts(line, path)) return false;
+	tail = line + strlen(path);
+	if (!*tail || !strcmp(tail, " again, with OpenGL")) return true;
+	if (starts(tail, display)) {
+		tail += sizeof display - 1;
+		return *tail && !tail[strspn(tail, "abcdefghijklmnopqrstuvwxyz-")];
+	}
+	if (!starts(tail, menu)) return false;
+	tail += sizeof menu - 1;
+	const char *tag = tail;
+	while (isalnum((unsigned char)*tail) || *tail == '_') tail++;
+	return tail != tag && !strcmp(tail, ")");
+}
+
+/* Only a complete shell exit status can support a generic error. */
+static int exit_status(const char *s)
+{
+	int code = 0;
+
+	if (!*s) return -1;
+	for (; *s; s++) {
+		if (*s < '0' || *s > '9') return -1;
+		code = code * 10 + (*s - '0');
+		if (code > 255) return -1;
+	}
+	return code;
 }
 
 /* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
@@ -294,11 +330,11 @@ static void portkeys_line(portwhy *w, const char *l)
 static void launch_line(portwhy *w, const char *l)
 {
 	if (starts(l, "port: /")) {
-		memset(w, 0, sizeof *w);
+		*w = (portwhy){ .script = w->script, .started = same_script(w->script, l + strlen("port: ")) };
 	} else if (starts(l, "port: ended, ")) {
 		w->over = true;
 		w->no_graphics = false;
-		w->status = atoi(l + strlen("port: ended, "));
+		w->status = exit_status(l + strlen("port: ended, "));
 		w->ended_137 = !strcmp(l, "port: ended, 137");
 		if (!w->ended) memory(w, 0, 0);
 	} else if (starts(l, "port: Quit in the in-game menu") || starts(l, "port: powering off") ||
@@ -359,5 +395,6 @@ portwhy_cause portwhy_say(const portwhy *w, long seconds)
 	if (w->ended) return PORTWHY_NONE;
 	if (w->cause == PORTWHY_MEMORY || w->cause == PORTWHY_ROOM) return w->cause;
 	if (w->cause != PORTWHY_NONE) return seconds >= 0 && seconds <= PORTWHY_EARLY_S ? w->cause : PORTWHY_NONE;
-	return w->no_graphics && !w->drew && w->status > 0 && w->status < 128 ? PORTWHY_ERROR : PORTWHY_NONE;
+	return w->started && w->no_graphics && !w->drew && w->status > 0 && w->status < 128 ?
+	       PORTWHY_ERROR : PORTWHY_NONE;
 }
