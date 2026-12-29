@@ -2,8 +2,23 @@
 #ifndef ZYPEROS_SPAWN_H
 #define ZYPEROS_SPAWN_H
 
+#include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
+
+/* In the child of a fork, before its exec: no signal blocked. The mask goes
+ * through fork and exec, and SDL blocks SIGTERM (and SIGHUP, SIGINT, SIGCHLD)
+ * in every thread it makes, so a program started from one never saw the
+ * SIGTERM of a power-off: a curl still fetching a game's badges ran on, the
+ * card could not be unmounted under it, and the next start checked the whole
+ * card. Every program the launcher starts goes through here. */
+static inline void spawn_unblock(void)
+{
+	sigset_t none;
+
+	sigemptyset(&none);
+	sigprocmask(SIG_SETMASK, &none, NULL);
+}
 
 /* Run argv[0] with argv, by fork and execv and never a shell: what reaches
  * here is an SSID or a device name from the air, and this process is root

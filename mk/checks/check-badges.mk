@@ -4,5 +4,6 @@ CHECKS += check-badges
 #| while it runs never wait for it; a badge that has not come is a plain one of the same 64 pixels,
 #| never a hole; a 404 page is never kept as a badge; then the plain badge and Zyper as pixels
 #| (src/noticeart.h), in both themes, his shadow on Beard only; a second card's set whose badge
-#| or badges folder is a link to the system card: nothing read or written through it. No network
+#| or badges folder is a link to the system card: nothing read or written through it; a fetch
+#| going on as the handheld turns off is ended by the system's SIGTERM. No network
 #| (needs SDL2 and SDL2_image; skips without them)

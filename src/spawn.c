@@ -47,6 +47,7 @@ int spawn_capture(char *const argv[], char *out, size_t cap, int timeout_s)
 		dup2(fd[1], STDOUT_FILENO);
 		dup2(fd[1], STDERR_FILENO);
 		close(fd[1]);
+		spawn_unblock();
 		execv(argv[0], argv);
 		_exit(127);
 	}
@@ -91,11 +92,9 @@ static long child(char *const argv[], int listener)
 {
 	struct sigaction dfl;
 	struct rlimit lim;
-	sigset_t none;
 	pid_t pid;
 	int null, fd, maxfd, sig;
 
-	sigemptyset(&none);
 	memset(&dfl, 0, sizeof dfl);
 	dfl.sa_handler = SIG_DFL;
 	maxfd = getrlimit(RLIMIT_NOFILE, &lim) == 0 && lim.rlim_cur != RLIM_INFINITY &&
@@ -120,7 +119,7 @@ static long child(char *const argv[], int listener)
 	}
 	for (fd = listener >= 0 ? 4 : 3; fd < maxfd; fd++) close(fd);
 	/* An ignored signal stays ignored across exec, and a blocked one blocked */
-	sigprocmask(SIG_SETMASK, &none, NULL);
+	spawn_unblock();
 	for (sig = 1; sig < NSIG; sig++)
 		if (sig != SIGKILL && sig != SIGSTOP) sigaction(sig, &dfl, NULL);
 	execv(argv[0], argv);
@@ -209,6 +208,7 @@ static long spawn_away(char *const argv[], char *const envp[], const char *workd
 				if (i != fd[1] && i != keep) close(i);
 			if (keep >= 0) fcntl(keep, F_SETFD, 0);
 			if (workdir && chdir(workdir) != 0) { /* still try */ }
+			spawn_unblock();
 			if (envp) execve(argv[0], argv, envp);
 			else execv(argv[0], argv);
 			err = errno;

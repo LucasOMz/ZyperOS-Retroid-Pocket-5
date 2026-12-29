@@ -897,6 +897,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		if (workdir) {
 			if (chdir(workdir) != 0) { /* still try to run */ }
 		}
+		spawn_unblock();
 		execve(argv[0], argv, env);
 		/* write, not fprintf - see child_environ. */
 		w = write(2, "execve ", 7);

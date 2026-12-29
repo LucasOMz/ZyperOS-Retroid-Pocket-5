@@ -24,6 +24,7 @@
 #include "monoclock.h"
 #include "net.h"
 #include "safemove.h"
+#include "spawn.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -282,6 +283,7 @@ static pid_t spawn_curl_err(const char *bin, const char *cfg, int out_fd, int er
 		if (devnull >= 0) { dup2(devnull, 0); close(devnull); }
 		dup2(out_fd, 1);
 		if (err_fd >= 0) dup2(err_fd, 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
@@ -437,6 +439,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	char cfg[sizeof NET_TMP + 64], part[600];
 	FILE *f;
 	int fd, i, got = 0, devnull;
+	bool ran;
 
 	if (n <= 0) return 0;
 	for (i = 0; i < n; i++)
@@ -461,13 +464,16 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	fclose(f);
 
 	devnull = open("/dev/null", O_WRONLY);
-	run_curl(cfg, devnull >= 0 ? devnull : 1);
+	/* Ended by a signal (the handheld turning off), curl leaves the file it
+	 * was writing cut, and that one begins as a PNG too: none of them is
+	 * kept, and the next fetch asks for all again */
+	ran = run_curl(cfg, devnull >= 0 ? devnull : 1) >= 0;
 	if (devnull >= 0) close(devnull);
 	unlink(cfg);
 
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
-		if (is_png(part) && safe_rename(part, paths[i]) == 0) got++;
+		if (ran && is_png(part) && safe_rename(part, paths[i]) == 0) got++;
 		else unlink(part);
 	}
 	return got;
@@ -963,6 +969,7 @@ static pid_t spawn_bound(const char *bin, const char *cfg, int out_fd, int tell[
 		if (out_fd >= 0) dup2(out_fd, 1);
 		else if (devnull >= 0) dup2(devnull, 1);
 		dup2(tell[1], 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
