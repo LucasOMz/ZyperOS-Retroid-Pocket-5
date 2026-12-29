@@ -332,13 +332,13 @@ for theme in ('light','dark'):
     brick=shot(empty,f'empty-brick-{theme}','--ways','none,brick','--theme',theme)
     assert in_pad(brick,CARD_L) and in_pad(brick,CARD_R), f'brick {theme}: a card overflows'
     assert not same(left(brick),left(ways['none'])) and not same(right(brick),right(ways['none']))
-# Music and no games is the empty home too, all of it: SELECT's hint is there either way
+# Music alone gives a playable MP4 shelf. The file transfer cards stay on an empty card.
 mus,menv=fixture('empty-mp4',set())
 (mus/'Music/ZyperOS/Tones').mkdir(parents=True)
 (mus/'Music/ZyperOS/Tones/01 Tone.mp3').touch()
 with_mp4=shot(menv,'empty-mp4','--ways','usb','--theme','light')
 plain=Image.open(OUT/'empty-usb-light.png').convert('RGBA')
-assert same(with_mp4,plain), 'MP4 alone is still the empty home'
+assert not same(with_mp4,plain), 'MP4 alone must leave the empty home'
 # The home with MP4 focused is still the home: the header every system has
 # (the clock at the left), not the corner of MP4's own shelf of albums.
 mp4,menv=fixture('mp4',{'GB','GBA'})

@@ -2290,7 +2290,7 @@ name as its heading; a game's is its details page (11.31).
 **The word by X is Details**, on every page and in every language the one
 string of the games shelf (`games.details`, S_GAMES_DETAILS): a new page
 takes it and makes no word of its own. *(2026-12-23: it was More on the lists
-and Details on a game.)* Only Report a Bug's code page says something else,
+and Details on a game.)* Report a Bug's code page says
 **What It Sends**: nothing is under a cursor there, and what leaves the
 handheld is named before it does.
 
@@ -2302,6 +2302,7 @@ It is another thing only where its reason stands:
 | Quick Settings itself (11.99) | Y plays and pauses the song from any tile; X is Details where the tile has a page | the song is what is reached for most |
 | The keyboard (11.5) | X shift, Y the symbols, START Done, SELECT shows and hides a password | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
+| MP4 home, Videos and its folders (11.92 and 11.93) | X names the page it opens for the selection. The labels are Episodes, Chapters, Up Next, Continue Watching and Folder Type. | A plays the item. X opens its list or folder choices without starting playback. |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
 | Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
@@ -2753,23 +2754,15 @@ MENU's own pill gives way as START goes down and MENU opens nothing after.
 zyhome has no screen, so the one that owns it draws the pill and judges the
 hold on its own clock: the launcher on its screens, Diatom over a game,
 portkeys over a port. Not under the lock, where SELECT and START are the
-unlock's and its pill stays; and none for the Brick Pro's HOME key, which
+unlock's and its progress stays visible; and none for the Brick Pro's HOME key, which
 goes as it is pressed. Host shot: `--osd home LEVEL`.
 
-**Hold to Unlock** (11.61's one lock, SELECT and START held) is the same
-pill *(2026-12-12, my pick: the lock's pop-up had a bar of its own)*: the
-lock screen's padlock on the left (a body 0.72 of the mark across under a
-shackle 0.46 across) in the marks' line, shut, both legs in the body, in
-**accent-ink**, and 20 segments in **accent-ink** lit over Hold to Unlock's time,
-while the pair is held. Let go early, it goes in **fade.out** at once. Done,
-the lock opens: the padlock opens in **quick** (out), its shackle lifting 4
-and its right leg coming up out of the body, still in **accent-ink**, with
-the motor's **arm-tap** as MENU's hold has it *(2026-12-12, my pick: shut
-while it fills, open as it opens)*; the pill is full and holds and fades over the screen that comes
-back, as after a level step. The pop-up
-under it has no bar now. Host shots: `--menu-lock K` and `--locked` put it
-over the lock, K of the hold (`--osd unlock LEVEL` alone; at 20 it is done,
-open, as `--osd menu 20` has its check).
+**Hold to Unlock** (11.61) uses the same timer for the clock and video.
+The clock draws a ring around the pixel padlock. A playing video uses the
+settings pill. Both show the same 20 steps. The ring sweeps continuously.
+At completion the padlock opens in **quick** with the motor's **arm-tap**.
+The full pill holds and fades over the returning screen. Use `--menu-lock K`
+for the clock ring and `--osd unlock LEVEL` for the pill alone.
 
 ### 11.7 Notice (over a game)
 **The toast.** One component says every short message that comes by itself
@@ -4025,41 +4018,12 @@ keyed by the file, not the tag, and keep their names.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
   unlocks), or MENU > Lock Screen; and MENU+L2 (11.61) on any MP4 screen
-  while something is playing or paused, the same lock over the same picture
-  drawn live. It is the system's one lock (11.61), MP4's picture under it.
-  SELECT alone is Quick Settings, as it is
-  let go rather than pressed, since it may be the first of the pair. With
-  music, a book or a video playing, a click of POWER locks too, on any screen, over a
-  game and over your PICO-8 (11.47).
-  Every button is blocked, POWER too, but the volume keys; **SELECT** and
-  **START** held together for **hold-unlock** unlock. While music plays POWER
-  is not blocked (11.47): as it goes down the lock screen lights, under the
-  unlock line a second line in its words and style, "Hold (POWER) to
-  turn off" (**meta** **text-dim**, the POWER glyph of 11.9, broken over two
-  rows as the unlock line is where it does not fit; the panel grows by 28
-  and the line), it stays lit while POWER is held and for the
-  pill's life after, as for a volume key, and the hold done turns the
-  handheld off through the lock, as Auto Off does. The line shows only while
-  music or a video plays, when a hold is what turns off: it answers the player on
-  Press whose click, out of habit, locked rather than turned off (principle
-  2: a press nobody can act on says why, and how). Host shot:
-  `mp4-locked-music`. The lock screen - Now Playing
-  under the menu scrim, and a panel 720 wide, wider only for a line no break
-  fits: the padlock in **accent-ink**, "Locked" in **title**, "Hold (SELECT)
-  + (START) to unlock" in **meta** **text-dim** with the glyphs of 11.9, on
-  one line where it fits the panel less 48 each side and else on two, broken
-  where they come out most even ("Segure (SELECT) + (START)" over "para
-  desbloquear") - shows for **hold-lock-lit** as it locks, again for as long
-  at every press of a blocked button (2026-11-09), and while the pair is
-  held, the settings pill filling over the hold at the top (11.6's Hold to
-  Unlock; until 2026-12-12 a bar under the line in the panel). Music turns the
-  backlight off between. The volume keys step
-  the volume and show the bar of 11.6 as anywhere; with music they light the
-  lock screen with the bar over it for the bar's life (**hold-bar** after
-  the last press, then **fade-out**), a key held keeping it lit, and then it
-  is dark again. A video playing stays in sight, and the bar comes over the
-  picture with no panel; a video paused is a still picture, and the screen
-  goes dark between as with music.
+  while something plays or pauses. SELECT alone opens Quick Settings on release.
+  A short POWER press during playback also locks the handheld (11.47).
+  The lock uses the clock landscape, or a dim video with a short reminder (11.61).
+  During playback, only a POWER press under the lock shows **Hold POWER to turn off**.
+  The line stays for the life of the power bar. A completed hold still turns off the handheld.
+  Host shots include `mp4-locked-music`, `mp4-locked-power` and `mp4-locked-video-power`.
 - **Shuffle All.** The Library's last row: every song on the card, the mode
   set to shuffle and kept.
 - **Player Look.** MP4's MENU, wherever songs are: how Now
@@ -4784,9 +4748,9 @@ a **meta** **text-dim** line under the rule saying what moves and a **meta**
 **text-soft** line under the tiles saying what the focused one does.
 
 ### 11.19 The empty home
-The home when the card has no games (MP4 alone included; a new card has its
-free games, 11.88), under the home's
-own header (11.12) and with its MENU and SELECT hints in the foot
+A card with only music, audiobooks or videos shows the MP4 shelf.
+A new card has its free games (11.88). When the card has nothing to open,
+the empty home uses the home header (11.12) and the MENU and SELECT hints in the foot
 (src/emptyhome.h). Zyper, 124 tall, at the left of **No games yet** in
 **title**, and under it "Add them from a computer or a phone." in **support**
 **text-soft**: where a page has them (the page frame, section 15; Zyper at
@@ -7483,7 +7447,7 @@ pixels, so it is as sharp as the panel and fills any width.
 - The digits are `design/pixel/glyphs/clock-*`, drawn at twice their size
   with their corners rounded at the grid's own cells. They follow **MENU >
   Clock**, 12-hour or 24-hour, and the colon beats once a second.
-- The day in words is under them in Lexend (**meta**'s size), in the
+- The date sits above the digits in Lexend (**meta** size, semibold), in the
   language's own order, AM or PM before it in 12 hours; dark on a day's sky
   and light on a night's, 3 to 1 or better at every hour
   (`check-clockscene`).
@@ -9813,8 +9777,8 @@ not paused, not the menu's own music (11.44). A video was left out at first
 (it keeps the screen lit, and is watched); *my pick, 2026-12-11:* a click of
 POWER during a video locks as it does over a song, and the video does not
 pause. The lock (11.61) keeps a video in sight, so the picture stays lit and
-the sound and the position go on; the panel shows as it locks and while the
-pair is held, as over any video. A video paused is as a song paused: a click
+the sound and position advance. Each press shows the unlock keys over the dim video.
+A video paused is as a song paused: a click
 turns off on Press. With none playing, the row is as above. Whether music plays is
 read as POWER goes down, and that press keeps its meaning if the music ends
 or starts while it is held (src/powerhold.h). On every screen of the
@@ -10546,13 +10510,15 @@ writes it as it ends for PICO-8, a follower beside PICO-8 (`zyperos.elf
 ends and keeps the resume row and a book's place, and the launcher after
 PICO-8 takes it on, the music going on with no gap and nothing opening by
 itself. **MENU, then SELECT** opens MP4 in the in-game menu as over a game:
-Now Playing of what plays, or MP4's shelf with nothing playing, the whole
+Now Playing of what plays, or MP4 Home with nothing playing, the whole
 of MP4 there; SELECT let go or B closes it back to the menu, and Continue
 gives PICO-8 its frame and its keys as before (portkeys empties what was
 pressed). portkeys stops the follower while the menu is up, so the menu's
 MP4 is the one that talks to the daemon then, and the follower goes on from
 the queue the menu leaves. Where MP4's sound goes (a headset, a DAC) stays
 where the launcher left it until the menu opens MP4.
+Before it accepts a video queue, the follower reads the current folder types.
+If the database cannot supply the rules, it preserves film positions and watched records.
 
 **Quiet while MP4 plays**, as a Diatom game is (QUIET): the equalizer's
 plugin, already in every port's ALSA chain, plays silence while the shared
@@ -11512,20 +11478,10 @@ program stops where it is as for the in-game menu, its sound with it, and
 portkeys starts the launcher for the lock alone (`--port-menu TAG GAME
 --lock`). The panel and how to open it as it locks, for **hold-lock-lit**,
 and again at each press, the screen dark between, the volume keys through,
-POWER blocked, and SELECT and START held for Hold to Unlock with the pill
-filling (11.6; 11.61's one lock, the same code), over the frame the program
-stopped on, blurred as every still under the lock is (11.61): under
-**scrim.game**, the corner's clock and marks over it, as the
-in-game menu over it has it (`paused_backdrop`) and as the lock over a game
-has it (below), not on the theme's ground *(2026-12-04, my R36S on
-1.1.1-rc.10: over a port and over PICO-8 the lock was a blank page, where
-the in-game menu over them shows the game)*.
-portkeys keeps that frame as it stops the program, for the lock as for the
-menu (`PORT_MENU_STILL`), so nothing more is spent while it plays and the
-launcher reads it once as the lock opens; with none kept (a frame not in
-plain 32-bit rows), the ground. Then the program goes on where it
-was, nothing pressed for the lock reaching it. Over a program still
-starting too, over its loading screen as the menu is. Auto Off while it
+POWER blocked, and SELECT and START held for Hold to Unlock with the ring
+filling (11.6). The clock landscape replaces the port picture (11.61).
+After unlock, the program continues where it stopped. It receives none of the lock presses.
+Auto Off while it
 is locked (MENU > Auto Off's time; while it
 plays only your PICO-8 has it) and the battery run flat end the program and turn
 the handheld off as POWER over its menu does: a locked handheld left alone
@@ -11892,16 +11848,7 @@ game's own frame with the shutter, the buzz and the notice, as SELECT's
 Screenshot hotkey takes it (below); it needs no SELECT hotkey set. MENU+L2
 pauses the game as MENU does (`PAUSED for=lock`) and the launcher locks the
 handheld over it, as on any screen, then the game goes on where it was.
-The lock is over the paused frame, the preview Diatom writes before PAUSED
-as for its menu, blurred as every still under the lock is (below): under
-**scrim.game**, the corner's clock and marks over
-it, as the in-game menu has it (`paused_backdrop`), the panel over that
-and the screen dark between, not on the theme's ground *(2026-12-04, my
-R36S on 1.1.1-rc.10: the lock over a game, a port and PICO-8 was to show
-the game behind it, as the in-game menu does)*. Diatom writes that preview
-at every pause already, so nothing more is spent while the game plays; the
-launcher reads it once as the lock opens, and hands the same frame back as
-the game goes on. With no preview, the ground.
+The lock shows the clock landscape. Diatom keeps the paused frame for resume.
 Auto Off while it is locked stops the game as POWER over its menu does.
 MENU+SELECT pauses it the same way for Quick Settings (`menuquick=1`,
 `PAUSED for=quick`), which comes down over the paused frame, and the game goes
@@ -11933,37 +11880,27 @@ yet: their keys are portkeys'.
   src/menukeys_screen.c): MENU+L2 on every screen, MP4's own keys (11.14),
   over a game and over a program of its own (above); and, while music
   plays, a click of POWER on every screen, over a game and over your PICO-8
-  (11.47). The same
-  panel, the same keys and the same light everywhere, MP4's rules
-  (src/mp4lock.h): the screen dark, every button blocked but the volume keys
-  (and POWER while music plays, its hold turning the handheld off, 11.14), a
-  press showing the panel and how to open it for **hold-lock-lit**, SELECT
-  and START held to unlock with the settings pill filling at the top (11.6's
-  Hold to Unlock; the panel's own bar until 2026-12-12). Only what is under the panel changes, picked
-  as it locks:
-  - **Live**, where the screen goes on drawing itself: on any MP4 screen
-    with something playing or paused, Now Playing or the video, drawn as it
-    moves under the menu's scrim, whichever key locked it. Over a video
-    playing the screen stays lit, the panel over it only as it locks and
-    while the pair is held.
-  - **The screen as it was, blurred**, everywhere else: on a screen of the
-    launcher's, the next frame it presents, read back as the screenshot
-    reads it (`plat_grab_next`, on every handheld alike), so the lock comes
-    as soon as that frame is out; over a game or a program of its own, the
-    frame it stopped on. Blurred once, as it locks, as the port's loading
-    backdrop blurs its cover (`back_read`: a 16-unit grid, src/blur.c's
-    three box passes, the texture's linear filtering), under the menu's
-    scrim, or under **scrim.game** with the corner's clock and marks over a
-    game's frame.
-  - **The theme's ground** only with no picture to show: a game with no
-    preview, a program with no frame kept.
-  Auto Off while it is locked turns the handheld off (over MP4's picture by
-  MP4's rule, over a game or a program by stopping it first), and so does
-  POWER held while music plays, the same way. *(2026-12-05,
-  1.1.1-rc.11: MENU+L2 in MP4 locked over a blank page while the video went
-  on, not MP4's own lock, and on the home over the theme's plain color. One
-  lock code for the whole OS: the picture under it, live, where the screen
-  can draw it, else the screen as it was, blurred.)*
+  (11.47). SELECT and START together fill the unlock indicator (11.6).
+  The instruction uses the device glyphs and the configured hold time.
+  The default is two seconds. Releasing either key early cancels the hold.
+  - **Clock.** The lock and screensaver share the full landscape, the date
+    above the clock and the large pixel digits of 11.37. Six extra rows
+    extend below the display to keep the skyline clear. There is no footer.
+    The clock keeps its own cadence while the controls move. A game or port stays paused.
+    During music playback, five level marks, the title and the artist share a
+    centered line below the time. Long names scroll. The old track leaves in
+    **exit** and the next enters in **move**. The instruction moves in **turn**.
+    Beside the padlock, the first line shows Hold and the two device glyphs.
+    The second line gives the hold time and action. Each key moves in **press**.
+    Early release resets the timer immediately. The ring returns in **turn**.
+    A second hold starts at the current ring position and requires the full time.
+  - **Video.** A playing video stays visible at full size, with the controls hidden.
+    A constant tint uses 68% of the menu scrim. The reminder uses a pixel box near the top.
+    It appears on lock and on button presses, clear of the subtitles.
+    A press brings it back in **quick**. It disappears in **fade-out**.
+  - **Light and power.** The regular reminder lasts **hold-lock-lit** and stays during the unlock hold.
+    Volume still works and shows the reminder during its bar. POWER during playback adds the shutdown instruction during its bar.
+    The screen goes dark between reminders unless a video plays. Auto Off and the POWER hold keep their usual behavior.
 - **MENU > System > Hotkeys** ends with them, under a rule, first **MENU
   Button** (below), the footer saying
   "On every screen, in a game too." while the cursor is on the chords: Screenshot
@@ -12725,73 +12662,19 @@ that game, and a rename takes a copy. Host shots: `cheats-row`, `cheats-page`,
 `popup-cheats` (tools/i18n-shots.py; `--cheats` and `--cheats-page` stand in
 for a running game).
 
-### 11.67 MP4's shelf in Covers, Grid and List, START, and back after a power-off
+### 11.67 MP4 navigation, player styles and resume
 
-**View**, in MP4's MENU under Sort By on every kind, is how MP4's shelf
-shows its albums, as a system's View row (11.39, 11.47): **Covers**, the
-default, **Grid** or **List**. No **Video** (11.57): it plays a game's
-video snap on the whole screen, and an album has none.
+The MP4 card opens Home. **Music** opens Albums. **Videos** opens the
+available posters or music videos. **Audiobooks** opens the book list.
+Section 11.92 describes the music browser. Section 11.93 describes the
+video browser. These pages share the same controls, artwork service and
+selection behavior.
 
-**One shelf, the games shelf's.** MP4's shelf draws with a games shelf's own
-three Views - the cover row (src/games.c), the grid (src/gamegrid.c) and the
-list (src/gamelist.c), with their focus, Highlight, motion, band and no-art
-cards - and gives them an album's facts (src/shelf_draw.c's
-draw_album_views): it is a shelf of covers and names, as a games shelf is,
-and only what is said of each differs. *(Mine, 2026-11-19, on seeing MP4's
-first Grid and List beside its own covers: the systems' view components,
-more polished, used again in MP4.)* Before,
-its covers were a shelf of their own, square cards turning in a coverflow
-with the album's title in the header. Kept as `view.MP4`, the key every shelf's
-View is kept under by its tag. Right and Left step it; A steps it on, as a
-system's View row does.
-
-**START** on MP4's shelf steps it on, Covers to Grid to List and round, as
-it steps any shelf's View; on a song's Now Playing it steps the **Player
-Look** round (11.64), kept at once, as MENU's row does. A book and a video
-have no look (their Now Playing shows the chapters, or the picture), so
-START there plays **deny**; the tracks list has one view, and START does
-nothing there. Both as START is let go, and only when SELECT never joined
-it: SELECT + START is MP4's lock (11.14) in either order, and a START
-pressed a moment before SELECT locks without turning anything first
-(src/mp4lock.h's mp4chord; check-mp4lock, and check-mp4views on the real
-launcher).
-
-- **The heading** is **MP4 / Music**, the kind the shelf holds, as a games shelf
-  names the folder it is in (MP4 alone when the card has one kind); the
-  focused album's fact is its artist (an author, a series), where a
-  Favorites game's system is - a finished book says **Finished** there,
-  and a book or a folder of videos with nothing above it says nothing
-  rather than its name again; **A Open** (**A Play** on a film). On All
-  each album carries its kind's art badge (11.1) in every View.
-- **The cover row** is the games shelf's (Games' **Cover row**): an
-  album's square cover sits in the 384 x 328 box as a square box does.
-- **No-art cards** are a game's card (src/cardart.h), square: the ground in
-  MP4's color, MP4's art faint in its corner, the name in its one treatment
-  (an album order carrying its system's tag, src/ui.c's game_art_card).
-- **The grid** is the games shelf's (11.47), with square cells: MP4 draws
-  every cover square (cover_shape), so the shape is not measured from the
-  art; four across, two rows, a no-art album's name set at the cell's size
-  on its card's ground as a game's is.
-- **The list** is the games shelf's (11.39): a row an album, its kind's
-  badge in the mark's place on All (the letter's card otherwise), the cover
-  in the media's box with the artist over its foot.
-- **The foot**: **B Back**, and **START Grid** under the covers, **START
-  List** under the grid, **START Covers** under the list. No X or Y there,
-  and no play time, achievements, resume or heart among the facts: those
-  are a game's.
-- **Moving** is the games shelf's in each View (shelf_move,
-  src/shelf_keys.c), so MP4's shelf moves exactly as a games shelf does:
-  the d-pad turned with the list, the grid's four directions its own. On
-  opening, on the album that plays, every View is there at once. It is
-  drawn as the main loop draws a shelf (draw_shelf_live), so the cover
-  row's no-art sweep plays on it too.
-- Now Playing's key line is full (A, B, X, Y, L1/R1, the seek), so START
-  is not named there; MENU's row is. MENU > Controls' shelf page already
-  names START (**Home Screen or View**), and MP4's page keeps the six rows
-  it holds without scrolling.
-- *(Mine, 2026-11-19, from my device test run: more view modes on MP4's
-  main page, changed with START as on the launcher, and START to change the
-  player's look too.)*
+On a song in Now Playing, **START** changes the player style.
+**MENU** offers the same setting under Player Look. Tape Style selects
+the cassette design. The player keeps both preferences across restarts.
+START leaves browser selection and game view settings unchanged.
+The lock chord takes precedence over the single-button action.
 
 **Back after a power-off.** If the handheld goes off while MP4 plays - the
 battery empty, POWER held down, a power cut, or the launcher's own
@@ -16589,11 +16472,9 @@ Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
 
 ### 11.92 MP4's music pages
 
-MP4 opened on its shelf of albums, and an album was the only way to a song.
-Music now has a first page, and pages behind it, picked in the Music Player
-lab (2026-12-22): a Library, with a row for each way to browse; Up and Down
-on Now Playing for a song's two pages; X for a song's Details, with its
-favorite inside. `src/music_screen.c`; the shelf is 11.67's, reached as Albums.
+Music opens the cover browser. Albums, Artists and Music Videos keep one
+selection per tab. The music library opens from that browser. Choosing a tab
+in the library changes the current browser in place. Back returns to MP4 Home.
 
 **What the pages are built from.** The card's folders are still the library
 (`src/mp4lib.h`): an album is a folder and a song a file in it. What the tags
@@ -16610,44 +16491,63 @@ their numbers when every one has one, else in the folder's order; Singles'
 songs are each by their own artist. **No page waits for the index**: a song
 it does not have yet is its file's name with no length.
 
-**The Library** (`MP4 / Library`) is MP4's front on a card with music, and
-on one with books and videos and no music, whose two kinds are its rows; a
-card of books alone or videos alone opens on their shelf as before. The List
-view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
-a word each with its count at the end, in this order and only those the card
-has: **Now Playing** while something plays or is paused, **Playlists**,
-**Artists**, **Albums**, **Songs**, **Audiobooks**, **Videos**, **Search**,
-**Shuffle All**. At the
-right, in the media's box, what the focused row holds: the cover that plays,
-or four of the row's covers; over its foot, on the ground at 91%, A's hint
-lit with its word (Open; Play for Shuffle All) and one fact in **chrome**
-**text-soft** ("8 artists", the song and who it is by; for Songs and
-Shuffle All how long every song plays, "5 h 12 min", their count being at
-the row's end already, and the count in words where no length is known). The foot: B Back and MENU Settings.
+**MP4 Home.** The MP4 card opens the selected title, its type, playback
+position and action on the left. The artwork sits on the right. A background
+image can fill the space behind the title. The thumbnail worker supplies it.
+The time bar needs a known length and a saved position. Without a length,
+the panel shows only the known time. Without a position, the action is
+**Play**. Selection alone never starts a file.
 
-**A page of rows** (`src/ds/rows.h`): the heading and the place on the
-shelf's line (`games_frame`), then rows from margin to margin, the focus the
-look's Highlight as on every list, gliding in **move**; a row is a picture
-or a number (**rows-thumb** 56 in a **list-row** of 72, or a number in
-**look-list-num**), its name in **meta**, sliding while focused where it is
-longer than its room, and words at its end in **chrome** **text-dim**, a
-mark before them in **accent-ink** (the song that plays; a favorite).
-- **Artists** (`Music / Artists`): each with its latest album's cover and
-  how many albums it has (its songs, for one with singles alone).
-- **An artist** (`Artists / <name>`): All Songs first, then its albums,
-  oldest first, each with its year and its songs.
-- **Songs** (`Music / Songs`): every song by title, who it is by at its end,
-  rows of 56 with no picture.
-- **An album** (`<artist> / <album>`): the cover, **music-cover** 320, at
-  the left with the album, who it is by and its facts under it ("2021 · 9
-  songs · 36 min"; where one line does not hold the three, how long it
-  plays is on a line of its own under the others, never cut), and at the
-  right its songs in the order they play, each
-  with its number and its length. All Songs and a playlist are the same page,
-  and so is what Search found: there the cover is the album of the song under
-  the cursor, the words under it the list's own. It is asked for where the
-  cursor rests, not for each row a held key passes; until it is in, the cover
-  before stays for **turn** at most, then an empty tile.
+Left and Right turn between the available kinds. The dots show the position.
+The current file or a saved paused song comes first. With neither, the
+panel shows a video or book in progress or the first available item.
+The page uses the existing video order, book place and player queue.
+It does not create another playback history.
+**X** opens the show's episodes, the book's files or the current music queue.
+**Y** starts **Shuffle Clips** when the card has music videos.
+
+Down selects the matching category. Left and Right move across **Music**,
+**Videos**, **Audiobooks** and **Search**. A category needs content on
+the card. A card with only videos also gives direct access to **Shows** and
+**Films** when present. Up returns to the panel. Back from a page keeps the
+selection. The home uses the existing page runner for MENU, Quick Settings,
+power and redraws. A picture that is absent uses its category's pixel art.
+The thumbnail worker fits the whole picture into the panel. It keeps its
+other shapes for existing lists and covers.
+
+**Quick Settings** opens MP4 Home on every card with media.
+For a playing or paused file, the shortcut opens **Now Playing** first.
+**B** returns to the same Home panel as the MP4 card. Another **B**
+returns to the original screen. Power-on resume also opens the player
+first. A shortcut inside MP4 keeps the current page under the player.
+
+**Music** opens the native browser in `src/mp4browse.c`. Its tabs
+are Albums, Artists and Music Videos. The current selection supplies the
+background, title and facts. Album covers are square. Artist portraits
+are round. Clips have widescreen stills. The row fits the panel width.
+Only the visible items request thumbnails. Left and Right move the focus.
+L1 and R1 change tabs. The browser remembers each tab's position during
+the visit. The title moves on the **move** curve. Browsing starts no player.
+
+A opens the selection. X plays an album or artist. On clips X opens the
+actual queue, including the shuffle order. Without a loaded clip, it previews
+the list. Y shuffles songs or clips according to the tab. All playback uses
+the existing Now Playing screen and the user's Player Look and Tape Style.
+Up or Down opens the music library for Albums and Artists. On Music
+Videos and the poster tabs these controls open the video library.
+
+**Music library.** The page uses the same accent selection as the album
+and episode lists. Each row has a pixel icon. The artwork column shows the
+current record and its details. The available rows are Now Playing,
+Playlists, Artists, Albums, Songs, Search and Shuffle All.
+
+**Music details.** Artist and album pages share a layout. The artwork,
+title and artist occupy the left column. The right column lists albums or
+numbered songs and their durations. The selected row uses contrasting text
+on the accent color. Artist details start with All Songs and show the records
+in date order. Search results, Songs and playlists follow the selected song's
+album. A plays the song. X opens Details. Y shuffles the current list.
+
 - **Playlists** (`Music / Playlists`): the four ZyperOS keeps by itself,
   each a mark on a tile of **raised** (**Favorites** a heart, **Recently
   Added** a record, **Recently Played** a clock, **Most Played** a cup),
@@ -16668,13 +16568,10 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   moves up a row, and the cursor moves with the song it is on; a cursor on the
   first row stays on the song that plays.
 
-**The keys**, on every page: A opens or plays; B goes back; Up and Down go
-round, and held stop at the end; L1 and R1 jump a letter in a list by name
-(Artists, Songs) and a page elsewhere; **X is the focused song's Details**,
-and what is done to a song is a row of them: **Favorite** makes it one, or no
-longer one, heard as a game's favorite is (reward, back) and said in the
-pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
-screen, and a favorite is never a key of its own);
+**The keys.** A opens or plays. B goes back. Up and Down move through
+rows. A held key stops at an end. L1 and R1 page or jump by initial in
+lists. The same keys change tabs in the browser. X opens Details on a
+song. Y shuffles the current list or switches the queue order.
 SELECT is Quick Settings (11.99), whose song is Now Playing while something
 plays or is paused, and B on Now Playing goes back to the page; MENU is MP4's menu; SELECT with START, and a short press on POWER,
 lock. A on the song that plays opens
@@ -16759,7 +16656,7 @@ Auto Off waits while it runs (`TASK_LYRICS`).
 system SELECT was pressed on: MP4 is the system in front for as long as its
 Library is.
 
-**Search** (`lib_search`, `src/search.h`): the Library's row over Shuffle
+**Search** (`music_search`, `src/search.h`) opens from MP4 home or the Library row over Shuffle
 All. The on-screen keyboard takes the words; a song is found when every word
 is in its title, or in its artist, album and title together, accents and
 case aside, the best first as Search Games ranks games. What it found is a
@@ -16843,7 +16740,10 @@ so a show is now one card with one page, its episodes in the order they are
 watched. Picked in the video lab (2026-12-23). `src/video_screen.c`; the pages
 are `src/mpage.h`'s, as the music pages' are (11.92).
 
-**What is a show** (`src/mp4lib.h`, `src/vidname.h`). `Videos/` is read at any
+**What is a show** (`src/mp4lib.h`, `src/vidname.h`). A folder type
+takes priority over number patterns. **Music Videos** and **Music Clips**
+folders contain clips, including tracks under artist folders.
+For automatic classification outside these folders, `Videos/` is read at any
 depth. A folder is a show when it has season folders ("Season 2", "S02",
 "Specials", in any of the launcher's languages) or when its files say which
 episode they are ("S01E03", "1x03", or more than half say "Episode 3"). Numbers alone
@@ -16879,18 +16779,54 @@ card, and Repeat All plays the film again as Repeat One does. After a
 power-off the queue is every film. B goes back to the list, on the film the
 player reached.
 
-**The Videos page** is to `Videos/` what the Library is to the music (11.92):
-MP4's first page on a card of videos alone, and the Library's Videos row on
-any other (a card with books and videos has the Library too). Rows of
-**list-row** with a mark: **Continue Watching**, **Shows**, **Films** and
-**Recently Added**, each with how many it has, and **Search**; a kind the card has none of has
-no row. At the right, **video-front** 396 wide at 16:9, what the focused row
-holds: the first of Continue Watching with its episode, what is left of it and
-how many others there are; four of the shows or of the films, and their count;
-the newest file. With nothing started it says so ("Nothing started", "A video
-you start shows here"), and A plays **deny**.
+**Videos** opens the All poster tab or the only available tab. A card
+with clips alone opens Music Videos. Up or Down opens the video library.
+Changing category updates the current browser. Each tab remembers its cursor.
 
-**Its lists** are full-width rows, a 16:9 picture **video-thumb** wide before
+**The video library** has two shortcuts. **Shuffle Clips** plays the
+music videos in a random order. **Continue Watching** shows the most
+recent show or film in progress. **A** plays that item. **X** opens the
+full list. With no history, the page says **Nothing started**. A card
+without clips omits Shuffle Clips. A card of clips alone omits Continue
+Watching. The row below holds **Music Videos**, **Shows**, **Films**,
+**Folders**, **Recently Added** and **Search**. It omits empty categories.
+The tiles share the row equally. Long labels use a second line.
+
+**Music videos** use the existing video queue and the player's previous,
+next and repeat controls. The library reads the artist and title from the
+name. A clip starts at zero. Home shows the active clip. After a power-off,
+the player opens that clip at zero, paused, with the clips in library order.
+A clip has no next-episode card and adds nothing to Continue Watching.
+A folder type change keeps any earlier film or episode position.
+The follower opens the library for each scan. If it cannot read all folder
+rules, it starts the next video at zero and preserves the saved positions
+and watched records. The next video queue from the menu starts a new scan.
+If the video queue contains a file under that folder, the player stops
+and clears the queue before the library uses the new type.
+A child folder can also change a parent folder's type or episode order.
+The player checks the remaining queue after the scan. It clears the queue
+if the video types or the list of episodes changed.
+
+**Folders** groups the paths already in the library. **A** opens a folder
+or plays a file. **X** on a folder opens **Folder Type** with its current
+choice selected. The choices are **Automatic**, **Music Videos**, **Shows**
+and **Films**. After a change the pages release the old lists, the launcher
+rebuilds the shelves and the page finds the folder again by path. No file
+moves. Child folders use the same type unless a closer setting takes priority.
+Under **Shows**, a season stays with its show. Other child folders start separate shows.
+
+**Shows and Films** open the poster browser. The All tab combines shows
+and films. A opens the detail page. X plays or resumes the selected item.
+Only films from that source enter the film queue. Playback stops at each
+film's end. Canceling a detail page keeps the selected poster.
+
+The thumbnail worker reads local artwork and a short UTF-8 description.
+A show can have `description.txt` and `fanart.jpg` beside its poster.
+A film uses its filename stem with `.txt` and `-fanart.jpg`.
+The browser uses the existing poster or video frame when a backdrop is
+missing. With no picture it shows a pixel icon and the title.
+
+**Continue Watching, Recently Added and Search** use full-width rows, a 16:9 picture **video-thumb** wide before
 the name. Continue Watching and Recently Added name the show, the episode at
 the row's end ("S1 E3 · 12 min left"); a show's row says how many are watched
 ("3 / 11"), or how many it has before the first; a film's its year. A opens a
@@ -16940,7 +16876,7 @@ frame: a folder with none costs nothing, and a filled one never shows as empty.
 
 **Y** on a video marks it watched, or not any more, and says it on a toast.
 The foot has the word for what Y will do: **Watched**, and **Not Watched** on a
-watched one. A show's row in Continue Watching, Shows and Search has neither X
+watched one. A show's row in Continue Watching and Search has neither X
 nor Y: the foot leaves them out, and both are **deny**.
 **X** is Details: **Play from Start** while it is started, **Mark as Watched** (or
 **Mark as Not Watched**), and on an episode **Mark Season as Watched**. They
@@ -16948,22 +16884,12 @@ are the bottom menu over the page, as a song's are (11.92): the heading is the
 video's name; under it, the show and which episode it is ("Night Ferry · S1
 E3") or a film's year, then what is left of it, how long it is, or Watched.
 
-**A show's page.** With two seasons or more, a tab for each in the heading's
-place (`src/ds/tabs.h`, a row that ends): **Season 1**, **Season 2**,
-**Specials**, turned with L1 and R1, the show's name in the top bar's middle.
-With one season, the heading ("MP4 / Videos / Rusty") and the place, as every
-page. Under them, from the left margin, the season's episodes, rows of
-**list-row**: the number in **look-list-num**, then the title, or
-"Episode 4" for one with none. At the right the focused one's picture,
-**video-pane** 352 wide at 16:9 (its own frame, or a picture beside it), its
-title in **meta** **text**, "Episode 3 · 12 min left" in **chrome**
-**text-soft**, and on the last row's line A's hint, lit: Continue on one that
-is started. Under tabs the list stands lower by its up mark, which else
-touches the focused tab's line. With no picture the box is **raised** with
-the film mark. The page opens on the episode that plays, else on the show's next; after the player it
-is on the one the player reached, in that season's tab. A plays from the
-focused episode on, and opens the player without starting over the one that
-plays. The keys are every page's (11.92), L1 and R1 the seasons.
+**A show's page.** The poster stands to the left of the title, description,
+season selector and episode list. A show with only one season needs no tabs.
+For longer season names, the selected name stays visible between L1 and R1.
+Each episode keeps its number, title, watched mark and remaining time.
+A plays the selected episode. B returns to the episode the player reached.
+X opens Details. Y changes the watched mark.
 
 **Over the picture** a video is named by the library, not by its file's title
 tag, which on a download is as often the site it came from: "S1 E3 · Harbor

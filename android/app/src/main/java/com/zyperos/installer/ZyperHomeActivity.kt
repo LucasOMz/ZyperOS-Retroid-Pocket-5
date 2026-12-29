@@ -80,10 +80,6 @@ class ZyperHomeActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(AColor.TRANSPARENT, AColor.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        // A first start: what earlier writes left (never while a write goes on, never the image
-        // handed to the writer). The writer itself says when a card is written (Writes,
-        // Preparer.written): never an intent, which another app could send
-        if (savedInstanceState == null) vm.clean()
         // Android's answer comes back as this broadcast; the reader's state is asked of
         // UsbManager then, so the intent carries nothing and can't be changed
         permissionIntent = PendingIntent.getBroadcast(

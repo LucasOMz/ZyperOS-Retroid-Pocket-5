@@ -115,6 +115,17 @@ void ds_ring_fill(SDL_Renderer *r, float cx, float cy, float rad, float stroke, 
 	disc(r, cx + cosf(a1) * rad, cy + sinf(a1) * rad, stroke / 2, c);
 }
 
+void ds_ring_dashes(SDL_Renderer *r, float cx, float cy, float rad, float stroke, int steps, SDL_Color c)
+{
+	if (steps <= 0) return;
+	const float step = 2 * PI_F / steps;
+
+	for (int i = 0; i < steps; i++) {
+		const float start = -.5f * PI_F + step * i;
+		band(r, cx, cy, rad, start, start + step * .8f, stroke, c);
+	}
+}
+
 void ds_ring_wait(SDL_Renderer *r, float cx, float cy, unsigned now)
 {
 	const float rad = (DS_RING_WAIT_D - DS_RING_WAIT_STROKE) / 2.0f;

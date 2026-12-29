@@ -3,7 +3,7 @@
 #include "menukeys_screen.h"
 
 #include "aout_route.h"
-#include "blur.h"     /* the still under the lock, blurred */
+#include "clock_saver.h"
 #include "canvas.h"
 #include "ctl_channel.h"   /* g_ctl_game: a game paused under the screen */
 #include "ctl.h"      /* the MENU Button's word for Home's chord */
@@ -17,7 +17,7 @@
 #include "tourdevice.h"
 #include "design.h"
 #include "i18n.h"
-#include "ingame_screen.h"   /* paused_backdrop: the frame a program stopped on */
+#include "ingame_screen.h"
 #include "levels.h"
 #include "boost.h"
 #include "mp4c.h"
@@ -327,26 +327,23 @@ static void shot_grabbed(SDL_Surface *frame)
 }
 
 /* The next frame presented, read back (plat_grab_next, one at a time):
- * the screenshot's, the lock's (lock_ask), Quick Settings' (mk_frame_ask), or
+ * the screenshot's, Quick Settings' (mk_frame_ask), or
  * more of them when their presses come in the same frame, each with a copy
  * of its own */
-static bool g_grab_shot, g_grab_lock, g_grab_sheet;
+static bool g_grab_shot, g_grab_sheet;
 /* The screenshot's frame had a secret in it, so its notice does, which has
  * the picture small (src/private.h) */
 static bool g_shot_secret;
-static SDL_Surface *g_lock_frame;        /* the lock's, until it locks */
-static bool g_lock_framed;               /* ...read back (NULL: it could not be) */
-static bool g_lock_secret;               /* ...and it had a secret in it: a large code can be made out blurred */
 
 static SDL_Surface *g_sheet_frame;       /* Quick Settings', until it takes it */
 static bool g_sheet_framed, g_sheet_secret;
 
 static void grabbed(SDL_Surface *frame)
 {
-	const bool shot = g_grab_shot, lock = g_grab_lock, sheet = g_grab_sheet;
-	const frame_grab g = frame_grab_share(frame, shot, lock, sheet);
+	const bool shot = g_grab_shot, sheet = g_grab_sheet;
+	const frame_grab g = frame_grab_share(frame, shot, false, sheet);
 
-	g_grab_shot = g_grab_lock = g_grab_sheet = false;
+	g_grab_shot = g_grab_sheet = false;
 	if (sheet) {
 		g_sheet_frame = g.sheet;
 		g_sheet_framed = true;
@@ -354,11 +351,6 @@ static void grabbed(SDL_Surface *frame)
 		/* The page that asked looks for it at its next pass, which a
 		 * still page would wait with */
 		redraw_now();
-	}
-	if (lock) {
-		g_lock_frame = g.lock;
-		g_lock_framed = true;
-		g_lock_secret = private_marked();
 	}
 	if (shot) {
 		g_shot_secret = private_marked();
@@ -609,125 +601,9 @@ static bool music_plays(void)
 	return mp4c_playing();
 }
 
-/* The still under the lock, blurred as the port's loading backdrop blurs its
- * cover (src/portload.c's back_read, the lab's CSS blur(40px)): drawn into a
- * target at STILL_SS samples a texel, averaged to a texel STILL_TEXEL units,
- * blurred by src/blur.c's three box passes (three of STILL_RAD texels, a
- * Gaussian of about 39 units) and drawn back over the screen by the
- * texture's linear filtering, which leaves nothing a blur this wide has in
- * it. Past the picture's edges the grid holds its edge, as far as the three
- * boxes reach, so an edge is blurred from the picture and not darkened by
- * nothing. Made once, as it locks; NULL when the picture cannot be read. */
-#define STILL_TEXEL 16
-#define STILL_SS    4
-#define STILL_RAD   2
-#define STILL_PAD   (3 * STILL_RAD)
-#define STILL_W_MAX (CANVAS_W_MAX / STILL_TEXEL)
-#define STILL_H     (ZYPEROS_SCREEN_H / STILL_TEXEL)
-#define STILL_H_MAX (CANVAS_H_MAX / STILL_TEXEL)
-#define STILL_GW_MAX (STILL_W_MAX + 2 * STILL_PAD)
-#define STILL_GH    (STILL_H + 2 * STILL_PAD)
-#define STILL_GH_MAX (STILL_H_MAX + 2 * STILL_PAD)
-
-static SDL_Texture *still_blur(app *a, SDL_Texture *pic)
-{
-	const int gw = ZYPEROS_SCREEN_W / STILL_TEXEL, gh = STILL_H;
-	const int pw = gw + 2 * STILL_PAD, sw = gw * STILL_SS, sh = gh * STILL_SS;
-	static float g[3][STILL_GW_MAX * STILL_GH_MAX];
-	float line[STILL_GW_MAX > STILL_GH_MAX ? STILL_GW_MAX : STILL_GH_MAX];
-	Uint8 *px = malloc((size_t)sw * sh * 4);
-	Uint32 *out = malloc((size_t)gw * gh * 4);
-	SDL_Texture *t = NULL, *tex = NULL;
-	SDL_BlendMode mode = SDL_BLENDMODE_NONE;
-	const ds_rgb ink = theme()->ink;
-	bool ok = false;
-	int x, y, c;
-
-	if (!px || !out || !pic) goto out;
-	t = SDL_CreateTexture(a->r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, sw, sh);
-	if (!t || SDL_SetRenderTarget(a->r, t) != 0) goto out;
-	SDL_SetRenderDrawColor(a->r, ink.r, ink.g, ink.b, 255);
-	SDL_RenderClear(a->r);
-	/* Its colors as they are, whatever its alpha (a frame read back from a
-	 * window may say 0 there); and its blend mode back after, as it is the
-	 * caller's */
-	SDL_GetTextureBlendMode(pic, &mode);
-	SDL_SetTextureBlendMode(pic, SDL_BLENDMODE_NONE);
-	SDL_RenderCopy(a->r, pic, NULL, NULL);
-	SDL_SetTextureBlendMode(pic, mode);
-	if (SDL_RenderReadPixels(a->r, NULL, SDL_PIXELFORMAT_RGBA32, px, sw * 4) != 0) goto out;
-	for (y = 0; y < STILL_GH; y++)
-		for (x = 0; x < pw; x++) {
-			int sx = x - STILL_PAD, sy = y - STILL_PAD, i, j;
-
-			sx = sx < 0 ? 0 : sx >= gw ? gw - 1 : sx;
-			sy = sy < 0 ? 0 : sy >= gh ? gh - 1 : sy;
-			for (c = 0; c < 3; c++) {
-				unsigned sum = 0;
-
-				for (j = 0; j < STILL_SS; j++)
-					for (i = 0; i < STILL_SS; i++)
-						sum += px[((size_t)(sy * STILL_SS + j) * sw + sx * STILL_SS + i) * 4 + c];
-				g[c][y * pw + x] = (float)sum / (STILL_SS * STILL_SS);
-			}
-		}
-	for (c = 0; c < 3; c++) blur_box3(g[c], pw, STILL_GH, STILL_RAD, line);
-	for (y = 0; y < gh; y++)
-		for (x = 0; x < gw; x++) {
-			Uint32 v = 255u << 24;
-
-			for (c = 0; c < 3; c++) {
-				int q = (int)(g[c][(y + STILL_PAD) * pw + x + STILL_PAD] + 0.5f);
-
-				v |= (Uint32)(q < 0 ? 0 : q > 255 ? 255 : q) << (16 - 8 * c);
-			}
-			out[y * gw + x] = v;
-		}
-	ok = true;
-out:
-	/* Back to the screen whichever way this ends, and before `t` goes
-	 * (back_read's rule: SDL destroying the target sets NULL, which on the
-	 * Pixel 2 is the panel and not the screen texture) */
-	plat_draw_to_screen();
-	if (t) SDL_DestroyTexture(t);
-	if (ok && (tex = SDL_CreateTexture(a->r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, gw, gh))) {
-		SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
-		SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
-		SDL_UpdateTexture(tex, NULL, out, gw * 4);
-	}
-	if (pic && !tex) fprintf(stderr, "lock: no still: %s\n", SDL_GetError());
-	free(px);
-	free(out);
-	return tex;
-}
-
-/* Under the panel: the live picture, the still, or the ground; and the
- * panel over the menu's scrim, or over a game's frame, which has scrim.game
- * already, as every screen over a paused game (paused_backdrop) */
-static void lock_draw(app *a, lock_over over, const mk_live *live, SDL_Texture *still,
-                      const mp4lock *l, bool panel)
-{
-	const bool game = still && (over == LOCK_GAME || over == LOCK_PORT);
-
-	if (live) live->draw(a);
-	else if (game) paused_backdrop(a, still, 1.0f);
-	else if (still) {
-		if (over == LOCK_SCREEN && g_lock_secret) private_mark();
-		SDL_RenderCopy(a->r, still, NULL, NULL);
-	}
-	else draw_background(a);
-	if (!panel) return;
-	if (!game) ui_scrim(a->r, 0);
-	lock_panel(a, l);
-}
-
-/* Hold to Unlock on the settings pill (src/osdbar.h's OSDBAR_UNLOCK), where
- * the lock panel had its bar: the padlock, shut, a segment lit for each
- * twentieth of the hold while SELECT and START are held; let go early it
- * goes at once, as POWER's does; done, full as the lock opens, the padlock
- * opening with the motor's tap (plat_osd_show), held and faded over
- * the screen that comes back, as after a level step. -1 for none, else the
- * segments lit, for the loop's redraw. */
+/* The hold has one timer and one completion tap. The clock draws its own
+ * ring. Video shows the standard pill, which also opens over the returning
+ * screen. Keep the 20 steps available to the platform in either case. */
 static int unlock_pill(const mp4lock *l, bool *shown)
 {
 	const int held = mp4lock_held_ms(l);
@@ -763,20 +639,13 @@ static unsigned lock_rest(bool game, unsigned ms)
  * launcher's turns the handheld off here (over a paused game that screen's
  * own rule does, lock_left), over a live picture is its own rule (MP4's), and
  * over a game or a program of its own is the caller's, which stops it first.
- * Over `live`, a screen drawing itself
- * under it, or over `frame` blurred (still_blur), the picture the lock is
- * over; neither, the theme's ground. The rules are MP4's lock's
- * (src/mp4lock.h), whatever is under it: the panel as it locks, at every
- * press of a blocked button and while the pair is held, the volume bar over
- * it and the unlock's pill (unlock_pill); dark between, but under a video
- * playing, which stays in sight with the panel over it only as it locks and
- * while the pair is held. SELECT held is no MENU here (plat_menu_pill): MENU
- * opens nothing under the lock. */
-static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *frame)
+ * The landscape replaces the previous screen. A live video alone stays
+ * visible under a constant veil, with the reminder during every wake. */
+static bool lock_run(app *a, lock_over over, const mk_live *live)
 {
 	mp4lock l = { 0 };
-	SDL_Texture *still = NULL;
-	bool idle = false, dark = false, panel_was = false, first = true, pill = false;
+	bool idle = false, dark = false, first = true, pill = false;
+	bool video_was = false, shown = false, power_was = false;
 	const bool game = over == LOCK_GAME || over == LOCK_PORT;
 	const bool by_lid = g_by_lid;
 	int drawn_k = -1, seg = -1;
@@ -786,24 +655,15 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	fprintf(stderr, "lock: locked (%s)\n", by_lid ? "the lid shut with music playing" : g_lock_by[over]);
 	g_lock_by = LOCK_BY;
 	g_by_lid = false;
-	if (live) {
-		fprintf(stderr, "lock: over MP4, drawn live\n");
-		live->hold(true);
-	} else if (frame && (still = still_blur(a, frame))) {
-		fprintf(stderr, over == LOCK_GAME || over == LOCK_PORT
-		        ? "lock: over the frame the program stopped on, blurred\n"
-		        : "lock: over the screen as it was, blurred\n");
-	}
-	/* No picture of MP4's is drawn under a still: the daemon decodes none
-	 * (MP4's screens say again what they show as they come back) */
-	if (!live) mp4c_video_show(false);
+	if (live) live->hold(true);
+	else mp4c_video_show(false);
 	l.hold_ms = g_mk.hold_ms;
 	mp4lock_engage(&l, plat_now_ms(), a->in.down[MP4_UNLOCK_A] && a->in.down[MP4_UNLOCK_B]);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	plat_menu_pill(false);
 	while (!want_quit && a->running) {
-		bool lit, awake, panel, moving = false, changed = false, vol = false;
+		bool awake, video, moving = false, changed = false, vol = false;
 
 		plat_input_poll(&a->in);
 		if (plat_display_changed()) {
@@ -841,6 +701,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		 * music as POWER's rule reads it in this process (MP4's state, or
 		 * over your PICO-8 the shared file's cut) */
 		l.music = plat_music_plays();
+		if (a->in.power_tap) mp4lock_power(&l, plat_now_ms());
 		if (plat_lid_opened()) mp4lock_wake(&l, plat_now_ms());
 		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) {
 			/* Opened: the pill full, the padlock opening and the motor's
@@ -851,15 +712,14 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		seg = unlock_pill(&l, &pill);
 		/* The volume keys get through, with their bar (mp4lock_passes) */
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
-		lit = mp4lock_lit(&l);
+		video = live && mp4c_video();
 		awake = mp4lock_awake(&l);
 		/* Inside a shut lid all of it is dark, a video too, until POWER
 		 * lights the panel (src/lid.h) */
 		if (plat_lid_shut()) {
-			lit = awake = !plat_lid_dark();
+			awake = !plat_lid_dark();
 			moving = false;
 		}
-		panel = moving ? lit : awake;
 		if (live) changed = live->changed(a, moving || awake);
 		if (!moving && !awake) {
 			/* Dark: nothing drawn, a present would be work for nobody */
@@ -868,20 +728,24 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 				dark = true;
 				screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
 			}
-			panel_was = false;
+			shown = false;
 			osd_due = UINT32_MAX;
 			SDL_Delay(lock_rest(game, 30));
 			continue;
 		}
-		/* Drawn for a new picture or a new second under it, the light
-		 * coming on, a volume step or the bar moving, the hold's next
-		 * segment - not every pass of a lit screen */
-		if (first || changed || vol || panel != panel_was ||
+		/* The clock has its own cadence. A video only needs a frame for a
+		 * new picture, a change in visibility, or a settings bar step. */
+		if (first || changed || vol || video != video_was || awake != shown || power_was != mp4lock_power_hint(&l) ||
+		    mp4lock_moving(&l) || lock_panel_moving() || (!video && clock_saver_step(l.now)) ||
 		    (osd_due != UINT32_MAX && (int)(plat_now_ms() - osd_due) >= 0) || seg != drawn_k) {
 			tick_theme(a);
-			lock_draw(a, over, live, still, &l, panel);
-			/* Asked after the draw, which retires a bar whose time is up */
-			plat_draw_osd(a->r);
+			if (video) live->draw(a);
+			lock_panel(a, &l, mp4c_now(), video, awake);
+			/* Only the clock owns its progress ring. The shared hold state
+			 * still supplies the completion tap and the open mark on return. */
+			int kind, level;
+			plat_osd_now(&kind, &level);
+			if (video || kind != OSDBAR_UNLOCK) plat_draw_osd(a->r);
 			osd_due = plat_osd_until();
 			plat_present();
 			first = false;
@@ -892,11 +756,13 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			 * what wakes it (2026-11-09). Unlocking puts the level back. */
 			if (dark) { plat_backlight_dim(true); plat_backlight(true, "lock wake"); dark = false; }
 		}
-		panel_was = panel;
+		shown = awake;
+		video_was = video;
+		power_was = mp4lock_power_hint(&l);
 		SDL_Delay(lock_rest(game, 8));
 	}
 	if (live) live->hold(false);
-	if (still) SDL_DestroyTexture(still);
+	lock_panel_end();
 	plat_menu_pill(true);
 	plat_backlight_dim(false);
 	plat_backlight(true, idle ? "lock auto off" : "unlock");
@@ -919,12 +785,8 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	return idle;
 }
 
-/* MENU+L2 on a screen of the launcher's: over MP4's picture, live, on a
- * screen of MP4's with something loaded; else over the screen as it was,
- * which is the next frame presented, read back (grab), so the lock comes
- * at the first poll after it (lock_waiting). The screenshot's way, on every
- * handheld: the frame as it was drawn, under the volume bar and the
- * notices, whatever keeps it or not. */
+/* Quick Settings queues the lock for the next input poll, or before
+ * a paused program resumes if its menu leaves first. */
 static bool g_lock_waits;
 
 /* The lock on a screen of the launcher's is gone. `off`: over a paused game
@@ -938,114 +800,59 @@ static void lock_left(in_state *st, bool off)
 
 static void lock_ask(in_state *st)
 {
-	const mk_live *live = mp4_live();
-
-	if (live) {
-		lock_left(st, lock_run(g_app, LOCK_SCREEN, live, NULL));
-		return;
-	}
-	if (g_lock_waits) return;
-	g_lock_waits = true;
-	g_lock_framed = false;
-	grab(&g_grab_lock);
-	plat_menu_again();
-}
-
-static bool lock_waiting(in_state *st)
-{
-	const mk_live *live;
-	SDL_Texture *frame;
-	bool off;
-
-	/* Not presented yet: the screen is drawing it */
-	if (!g_lock_framed) { plat_menu_again(); return false; }
 	g_lock_waits = false;
-	frame = g_lock_frame ? SDL_CreateTextureFromSurface(g_app->r, g_lock_frame) : NULL;
-	if (g_lock_frame) SDL_FreeSurface(g_lock_frame);
-	g_lock_frame = NULL;
-	live = mp4_live();
-	off = lock_run(g_app, LOCK_SCREEN, live, frame);
-	if (frame) SDL_DestroyTexture(frame);
-	lock_left(st, off);
-	return true;
+	lock_left(st, lock_run(g_app, LOCK_SCREEN, mp4_live()));
 }
 
 bool mk_lock_take(void)
 {
-	if (!g_lock_waits) return false;
-	g_lock_waits = g_grab_lock = false;
-	if (g_lock_frame) SDL_FreeSurface(g_lock_frame);
-	g_lock_frame = NULL;
-	return true;
+	bool waiting = g_lock_waits;
+
+	g_lock_waits = false;
+	return waiting;
 }
 
 bool mk_lock_now(void)
 {
 	if (g_locked || g_lock_waits || g_tour || !g_app) return false;
 	g_lock_by = LOCK_BY_TILE;
-	/* MP4's picture is drawn live, so there is no frame to wait for. Taken by
-	 * the next poll all the same, and not in this call: the POWER that a lock
-	 * leaves for the screen under it (lock_left) is read in that poll */
-	if (mp4_live()) {
-		g_lock_waits = g_lock_framed = true;
-		plat_menu_again();
-		return true;
-	}
-	lock_ask(&g_app->in);
+	g_lock_waits = true;
+	plat_menu_again();
 	return true;
 }
 
 void mk_lock_live(app *a, const mk_live *live)
 {
-	(void)lock_run(a, LOCK_MP4, live, NULL);
+	(void)lock_run(a, LOCK_MP4, live);
 }
 
-bool mk_lock_game(app *a, SDL_Texture *frame)
+bool mk_lock_game(app *a)
 {
-	return lock_run(a, LOCK_GAME, NULL, frame);
+	return lock_run(a, LOCK_GAME, NULL);
 }
 
-bool mk_lock_port(app *a, SDL_Texture *frame)
+bool mk_lock_port(app *a)
 {
 	char s[96] = "";
 
 	db_get_str(db_dev(), MK_DB_KEY, s, sizeof s, "");
 	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
-	return lock_run(a, LOCK_PORT, NULL, frame);
-}
-
-/* The screen drawn so far, read back as plat_grab_frame reads a frame */
-static SDL_Texture *drawn_so_far(SDL_Renderer *r)
-{
-	SDL_Texture *t = SDL_GetRenderTarget(r), *out = NULL;
-	SDL_Surface *s;
-	int w = 0, h = 0;
-
-	if (t) SDL_QueryTexture(t, NULL, NULL, &w, &h);
-	else SDL_GetRendererOutputSize(r, &w, &h);
-	if (w <= 0 || h <= 0 || !(s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888)))
-		return NULL;
-	if (SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch) == 0)
-		out = SDL_CreateTextureFromSurface(r, s);
-	SDL_FreeSurface(s);
-	return out;
+	return lock_run(a, LOCK_PORT, NULL);
 }
 
 void mk_lock_shot(app *a, float k)
 {
 	mp4lock l = { 0 };
-	SDL_Texture *drawn = drawn_so_far(a->r), *still = still_blur(a, drawn);
 
 	mp4lock_engage(&l, 1000, false);
 	if (k > 0) {
-		l.armed = true;
+		l.holding = true;
 		l.held_from = 1000;
-		l.hold_ms = 1000;
-		l.now = 1000 + (unsigned)(k * 1000);
+		l.key[0].down = l.key[1].down = true;
+		l.now = 1000 + (unsigned)(k * mp4lock_hold(&l));
 	}
-	lock_draw(a, LOCK_SCREEN, NULL, still, &l, true);
-	if (still) SDL_DestroyTexture(still);
-	if (drawn) SDL_DestroyTexture(drawn);
+	lock_panel(a, &l, NULL, false, true);
+	lock_panel_end();
 }
 
 void mk_notice_shot(app *a)
@@ -1075,9 +882,7 @@ static void run(in_state *st, in_button b)
 
 	if (g_hold.waits) hold_look();
 	if (g_locked || !g_app) return;
-	/* The lock waiting for the frame it is over (lock_ask); a chord due
-	 * with it is the locked screen's, and is nothing */
-	if (g_lock_waits && lock_waiting(st)) return;
+	if (g_lock_waits) { lock_ask(st); return; }
 	if (b == IN_NONE || g_cap) return;
 	act = mk_act_on(&g_mk, mk_key_of(b));
 	if (act == MK_SHOT) {

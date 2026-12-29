@@ -23,14 +23,19 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Seven patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Eleven patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
 # retro_unload_game never freed the ROM image, so every N64 game left its
 # ROM's size behind in Diatom (parallel-n64's master, 352e808c).
+# mk/patches/parallel-n64-cop1-delay.patch: a floating-point instruction
+# in a branch delay slot with COP1 off raised SIGTRAP on ARM64 instead
+# of the console's exception. Perfect Dark stopped before its first scene.
 # mk/patches/parallel-n64-glide-programs.patch: Glide64 deleted one of its
 # shader programs as a game ended, and left the rest in Diatom's GL driver.
+# mk/patches/parallel-n64-glsm-program.patch: forget a program deleted
+# while bound, so the next frame never restores the stale GL name.
 # mk/patches/parallel-n64-glide-tables.patch: nor did it free its table of
 # depth values, half a megabyte a game.
 # mk/patches/parallel-n64-crc32-armv8.patch: Glide64's CRC-32 of every
@@ -42,6 +47,13 @@
 # of a core off Diatom's main thread in F-Zero X on an RK3326. The patches
 # say more. mk/core-stamp.sh stamps the core with them, so a core built
 # without them is never put on a card.
+#
+# mk/patches/parallel-n64-defer-textures.patch: with joined draws, wait
+# until a draw uses a small texture before uploading its pixels. Keep
+# at most 4 MiB of pending image allocations and use GL directly on overflow.
+#
+# mk/patches/parallel-n64-texture-size.patch: convert the pixels of the
+# texture instead of walking the size of the screen on every download.
 #
 # mk/patches/parallel-n64-dynarec-searches.patch: two searches of the
 # aarch64 dynarec's pass 4 are asked once an instruction, not once a register,
@@ -68,7 +80,7 @@ SRC=${1:-/tmp/zyperos-parallel-n64}
 PIN=334998e6129debe50f7ef9c5cd1e995460ae2da8   # libretro/parallel-n64, ROGUE OS's "2.0-rc2 334998e"
 TAR_SHA=8fa8b47f718c8f8d003108c22c67b906995c8315aa9dd385eb413bb70b68d7d7
 SOURCE_DATE_EPOCH=1794096000   # 2026-11-08T00:00:00Z; __DATE__ "Nov  8 2026"
-SHA=9a47203723623c54c0f69cdf07f617e02b929f40298bcb79310130aa4a99ae9b
+SHA=8c6fbc02132fae8665d5ce96a0a3118fc860a7b283ac9b1d1ca3ef9faad0d4cc
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -83,11 +95,15 @@ rm -rf "$SRC/parallel-n64-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/parallel-n64-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-andimm64-genimm.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-cop1-delay.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-programs.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glsm-program.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-tables.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-crc32-armv8.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide64-joined-draws.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-defer-textures.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-texture-size.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-dynarec-searches.patch")
 # What a game's shader programs leave in the GL driver: the source
 # before the glide-programs patch fails here
