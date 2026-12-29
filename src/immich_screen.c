@@ -510,7 +510,7 @@ static void page_draw(pages *p)
 				t[n++] = (tile){ at[i], T(S_IMMICH_FOUND_HERE), SPR_SERVER };
 			}
 			for (int i = 0; !p->nfound && i < p->ndev; i++)
-				t[n++] = (tile){ p->dev[i].name, T(p->dev[i].on ? S_IMMICH_ON_PRIVATE : S_ABOUT_NOT_CONNECTED), SPR_SERVER };
+				t[n++] = (tile){ p->dev[i].name, T(p->dev[i].on ? S_MESH_ROW : S_ABOUT_NOT_CONNECTED), SPR_SERVER };
 			t[n++] = (tile){ T(S_IMMICH_ANOTHER), T(S_IMMICH_ANOTHER_SUB), SPR_ADDRESS };
 			tiles_draw(p, &pf, t, n);
 			line = T(S_IMMICH_GREETING);
