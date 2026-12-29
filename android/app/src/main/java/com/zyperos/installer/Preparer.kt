@@ -56,7 +56,12 @@ data class PreparedImage(
  * which.
  */
 object Preparer {
-    fun workDir(context: Context) = File(context.cacheDir, "zyperos")
+    /**
+     * The images, kept out of the app's cache: Android empties that when the phone runs low on room,
+     * even while the writer goes on, which opens the image again to read the card back. The app
+     * deletes them itself ([clean])
+     */
+    fun workDir(context: Context) = File(context.noBackupFilesDir, "zyperos")
 
     /** Downloads and copies of the player's .img.xz */
     fun imagesDir(context: Context) = File(workDir(context), "images")
@@ -219,7 +224,7 @@ object Preparer {
         }
     }
 
-    /** The image handed to the writer: its head, and its .xz in the cache when it is one */
+    /** The image handed to the writer: its head, and its .xz in the app's own folder when it is one */
     private fun served(context: Context): Set<File> {
         val s = ImageProvider.served(context) ?: return emptySet()
         val keep = mutableSetOf(s.head.absoluteFile)
@@ -228,18 +233,20 @@ object Preparer {
     }
 
     /**
-     * What earlier writes left in the cache: never while a write is going on (Writes), and never
-     * the image handed to the writer, which a retry reads again (core.Cache)
+     * What earlier writes left, in the cache too, where the app kept it before: never while a write
+     * is going on (Writes), and never the image handed to the writer, which a retry reads again (core.Cache)
      */
     fun clean(context: Context) {
-        for (f in Cache.deletable(workDir(context), served(context), Writes.busy.value)) {
-            if (!f.delete()) android.util.Log.w("ZyperOS", "Can't delete ${f.path}")
+        for (dir in listOf(workDir(context), File(context.cacheDir, "zyperos"))) {
+            for (f in Cache.deletable(dir, served(context), Writes.busy.value)) {
+                if (!f.delete()) android.util.Log.w("ZyperOS", "Can't delete ${f.path}")
+            }
         }
     }
 
     /**
      * A card written and read back, said by the writer itself when it ends (WorkerService): the
-     * image is handed to no one any more, and the cache is emptied, as the desktop installer
+     * image is handed to no one any more, and what it left is deleted, as the desktop installer
      * deletes its download after a write
      */
     fun written(context: Context) {

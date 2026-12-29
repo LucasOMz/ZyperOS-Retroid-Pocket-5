@@ -96,6 +96,51 @@ class WriteAndCheckTest {
         }
     }
 
+    /** The error of a card that differs says where, how much, and that the card has it */
+    @Test
+    fun theErrorSaysWhereTheCardDiffers() {
+        val r = reader()
+        write(r.driver())
+        val at = 5 * MB + 100
+        for (i in at until at + 40) r.card[i] = (image[i] + 1).toByte()
+        val e = assertThrows(VerificationFailedException::class.java) { check(r.driver()) }
+        assertEquals(at.toLong(), e.at)
+        assertEquals(40, e.differ)
+        assertEquals(image.size - 5 * MB, e.compared)
+        assertEquals(false, e.again)
+        assertEquals("%02x".format(image[at]), e.image.take(2))
+        assertEquals("%02x".format(r.card[at]), e.card.take(2))
+        assertTrue(e.technical.startsWith("Byte $at of ${image.size}: card ${e.card}, image ${e.image}. 40 of "))
+    }
+
+    /** A reader that answers a long read wrong fails a card that is right, and the error says so */
+    @Test
+    fun aReaderThatAnswersLongReadsWrongIsNamed() {
+        val r = reader()
+        write(r.driver())
+        r.readSectors = 128
+        val e = assertThrows(VerificationFailedException::class.java) { check(r.driver()) }
+        assertArrayEquals(image, r.card.copyOf(image.size))
+        assertEquals(128L * 512, e.at)
+        assertEquals(true, e.again)
+    }
+
+    /** A reader pulled out while the rest is counted: the card still differs, and the job doesn't go on */
+    @Test
+    fun aCardThatDiffersFailsEvenWhenItsReaderDropsAfter() {
+        val r = reader()
+        write(r.driver())
+        r.card[0] = (r.card[0] + 1).toByte()
+        val card = r.driver()
+        val dropping = object : BlockDeviceDriver by card {
+            override fun read(deviceOffset: Long, buffer: java.nio.ByteBuffer) =
+                if (deviceOffset > 2048) throw java.io.IOException("The reader is gone") else card.read(deviceOffset, buffer)
+        }
+        val e = assertThrows(VerificationFailedException::class.java) { check(dropping) }
+        assertEquals(0L, e.at)
+        assertEquals(1, e.differ)
+    }
+
     /** An image that ends early is neither written nor compared whole */
     @Test
     fun anImageThatEndsEarlyNeverPasses() {
