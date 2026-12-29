@@ -266,20 +266,20 @@ r46h | Fast Forward Sound | untried | listening through speed changes still need
 rg35xxsp | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
 r36hpromax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
 r36ultrax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
-pixel2 | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-brick | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-brickpro | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-smartpro | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-smartpros | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36s | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-g350 | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36splus | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36h | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-rgb20s | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r46h | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-rg35xxsp | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36hpromax | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36ultrax | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+pixel2 | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+brick | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+brickpro | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+smartpro | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+smartpros | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36s | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+g350 | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36splus | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36h | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+rgb20s | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r46h | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+rg35xxsp | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36hpromax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36ultrax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 brick | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Brick yet | board/311 pull/1121
 smartpro | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Smart Pro yet | board/311 pull/1121
 r36s | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36S yet | board/311 pull/1121

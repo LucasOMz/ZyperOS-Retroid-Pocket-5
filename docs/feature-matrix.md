@@ -87,7 +87,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Music player | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | Shows and films in MP4 | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Fast Forward Sound | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Music in Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Game Volume | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
 | Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Not built yet | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
 | Volume boost | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells | 4 of 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells |
@@ -938,13 +938,13 @@ Diatom plays the samples a core supplies at the speed the game reaches.
 
 </details>
 
-### Music in Games
+### Game Volume
 
 - **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): playing music and a game together still needs a handheld test. ([Board #126](https://zyperos.com/board/126))
 
 <details><summary>How the table knows</summary>
 
-The launcher can mix MP4 and game audio when all three programs support the shared output.
+A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom and mp4d share one output.
 
 - GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: see `design/audio-testing.md`
 

@@ -531,7 +531,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **F1/F2** | brightness, everywhere, including in game |
 | **MENU** (on the systems row) | the ZyperOS menu - settings that are about the firmware |
 | **MENU** (inside a system) | that system's menu, below |
-| **MENU** (in game) | use L1 and R1 to cycle through **Game** (Continue, Save, Load, Undo Load after a load, Quick Slot, Disc in a game on more than one disc, Player 2 in a game of a system with a second controller, Link Cable in a Game Boy or Game Boy Color game on Gambatte, Core Settings, Cheats, Achievements, Reset, Quit), **Display** (Display, Shader, Strength while the shader is an old screen, a DS game's Screens, Swap Screens and Stylus, and On-Screen Stats), **Controls** (what each button does, Pak in a Nintendo 64 game), **Achievements** (A opens an achievement) and **Sound** (Music in Games, Game Volume and Music Volume on builds with the shared mixer). See **Changing a button** below and **Player 2**. It opens when you let go, so MENU can be held for brightness, and it opens on the tab and row you left while you play the same game |
+| **MENU** (in game) | the in-game menu, in four tabs that L1 and R1 go round: **Game** (Continue, Save, Load, Undo Load after a load, Quick Slot, Disc in a game on more than one disc, Player 2 in a game of a system with a second controller, Link Cable in a Game Boy or Game Boy Color game on Gambatte, Core Settings, Cheats, Achievements, Reset, Quit), **Display** (Display, Shader, Strength while the shader is an old screen, a DS game's Screens, Swap Screens and Stylus, and On-Screen Stats), **Controls** (what each button does, Pak in a Nintendo 64 game) and **Achievements** (the game's list, A opening one, or why it has none; A on the Game tab's Achievements row turns to it). See **Changing a button** below and **Player 2**. It opens when you let go, so MENU can be held for brightness, and it opens on the tab and row you left while you play the same game |
 | **X** (in the in-game menu) | Quit, from any row of any tab: the game ends and the shelf comes back, as A on Quit does. The Quit row shows the X button to remind you |
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
@@ -919,8 +919,6 @@ than any one console:
 | **Audio Output** | `Auto` or `Speaker`, and where Auto landed - see **Audio** below |
 | **Audio Channels** | `Auto`, `Stereo`, `Mono`, `Mono left` or `Mono right` - see **Audio** below. `Auto` on a new device and after an upgrade |
 | **Equalizer** | the preset of the output in use, `Off` on a new card; **A** opens its page: the speaker's or the headphones' preset and five bands - see [Equalizer](#equalizer) |
-| **Music in Games** | **Off** pauses MP4 during a game and resumes it afterward. **Music Only** quiets the game while MP4 plays. **Mix** lets you hear both. |
-| **Game Volume** and **Music Volume** | Set each level from 0% to 100%. **Off** shows Game Volume, **Music Only** shows Music Volume, and **Mix** shows both. The volume keys still control the output. |
 | **Rumble** | `Off`, `Low`, `Medium` or `Full` for every game, each step felt as you choose it - see [Rumble](#rumble). `Full` on a new card |
 | **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Immich** | your own photo server: `Off`, `On`, `Backup off`, or `Sign in again` - see [Immich](#immich) |
@@ -1176,7 +1174,7 @@ a pause, the page says so and counts it down. If Wi-Fi drops, the page says
 way, the next download picks up where it left off. Auto Off waits for it, as
 for a Scraper run.
 
-In a game, the **Achievements** tab in **MENU** shows the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
+In a game, **MENU** has an **Achievements** tab, one **L1** from Game: the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
 
 **Which files.** A PlayStation game is identified by its boot program on the disc, as RetroAchievements does, so a `.cue` and `.bin`, an `.iso`, a `.chd`, a `.pbp` (PSone Classics, its first disc) and an `.m3u` (its first disc) of the same game get the same achievements. A PSP game is identified by its `PARAM.SFO` and `EBOOT.BIN`, from an `.iso`, a `.cso` or a `.chd` alike; a PSP `.pbp` (a PSN game) is identified by the whole file, as RetroAchievements does. A Dreamcast game is identified by its `IP.BIN` and the boot program it names, from a `.gdi`, a `.cue`, a `.chd` or a `.cdi` alike. ZyperOS reads only the part of the disc it needs, never the whole image, except a PSP `.pbp`, which it reads once, in the background, the first time you play it with Wi-Fi. A CHD made with zstd (`chdman -c cdzs`) can't be read yet; chdman's usual CHD (`createcd`, `createdvd`) can.
 
@@ -3472,9 +3470,9 @@ included.
 
 **The menu music and the button sounds play on the headset too**, on the
 shelf and in the menus, at the headset's volume like everything else, and the
-FN switch on Mute silences them there as well. On builds with **Music in
-Games**, the player, games and menus share one connection. Changing the
-speed of a game leaves music and menu sounds at their own speed.
+FN switch on Mute silences them there as well. MP4, games and menus share one
+connection, so you hear them all, and a game that runs fast leaves the music
+and the menu sounds at their own speed.
 
 **PortMaster and its ports play on the headset too**, from their start: connect
 it before you open one, as a headset that connects while a port runs is used from
@@ -3777,31 +3775,17 @@ Now Playing, where A turns it. Its row shows the minutes left. The music is
 paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
-**MENU > Sound > Music in Games** defaults to **Music Only**. MP4 quiets
-the game when the music starts. Pause the music or let the album end to
-hear the game again. Choose **Mix** to hear both sources.
+**While music plays, a running game is silent**, and you can turn it up. Press
+**SELECT** in the in-game menu for Quick Settings: while a song plays, Volume
+shares its row with **Game Volume**, the pad in front of a speaker. **Left** and
+**Right** set how loud the game is under the music. It starts at **Off**, which
+is the music alone, and it stays where you leave it, for every game.
+**VOL+** and **VOL-** move everything together. Pause the music, or let the
+album end, and the game is heard again at once, at its full level. **Y** in
+Quick Settings pauses the music or plays it, and **A** on the song opens MP4.
 
-Choose **Off** to hear just the game. MP4 pauses when the game starts,
-including while you use the in-game menu. When you quit the game or switch
-away from **Off**, the song picks up where it paused. A song you paused
-yourself stays paused.
-
-**Off** shows only **Game Volume**. **Music Only** shows only **Music Volume**.
-**Mix** shows both. Switching modes keeps both saved levels. Each starts at
-100% and changes in 10% steps. Menu music keeps its own setting.
-
-The same settings are on **Sound** at Home, in a console’s game list and
-in a paused Diatom game. Press **MENU**, then **L1** or **R1** to reach
-**Sound**. From the **Game** tab, press **L1** once. Use **Left/Right**
-to change a row or **A** to pick a mode or percentage from the list.
-The settings carry across games. **VOL+** and **VOL−** adjust the master
-volume without changing the balance.
-
-In the in-game menu press **SELECT** for Quick Settings, then **A** to
-open MP4 or **Y** to pause or play. **Fast Forward Sound >
-Mute** silences just the game while it runs fast. The shared mix applies
-to games run by Diatom. Standalone programs such as PICO-8 keep their
-own audio rules. Older builds without these rows use Music Only.
+Game Volume is for the games Diatom runs. Your own PICO-8 is silent while music
+plays, and other ports have the sound to themselves.
 
 A book's files and a series' episodes are a list over their shelf, with what
 is playing under a rule at the foot. A on one plays from there and opens Now

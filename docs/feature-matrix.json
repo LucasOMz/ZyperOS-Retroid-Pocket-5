@@ -470,10 +470,10 @@
    "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
   },
   {
-   "id": "music-in-games",
+   "id": "game-volume",
    "group": "Sound",
-   "name": "Music in Games",
-   "rule": "The launcher can mix MP4 and game audio when all three programs support the shared output",
+   "name": "Game Volume",
+   "rule": "A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom and mp4d share one output",
    "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "playing music and a game together still needs a handheld test","links": ["board/126"]}],
    "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
   },
