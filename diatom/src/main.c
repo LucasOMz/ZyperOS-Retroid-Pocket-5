@@ -1899,10 +1899,14 @@ static const void *rec_picture(void)
 static bool rec_begin(bool held)
 {
 	rec_spec s = { .bin = g_rec_bin, .base = g_shots, .rate = g_rec_rate, .fps = g_rec_fps,
-	               .aspect = g_base_aspect, .max_w = g_rec_max_w, .max_h = g_rec_max_h };
+	               .max_w = g_rec_max_w, .max_h = g_rec_max_h };
 	const void *px;
 
 	if (!g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu) || !(px = rec_picture())) return false;
+	/* Keep the whole frame, at the shape apply_display gave it after rotation
+	 * and before the port clips it. A DS recording keeps the core's stacked
+	 * pair, independent of where the layout puts each screen. */
+	s.aspect = !g_dual && g_dst.w > 0 && g_dst.h > 0 ? (double)g_dst.w / g_dst.h : g_base_aspect;
 	s.w = g_frame_w;
 	s.h = g_frame_h;
 	s.fmt = g_policy.pixfmt;
