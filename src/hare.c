@@ -2962,8 +2962,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_query(r, "p", req, sizeof req);
 			if (!signed_in || !(up || put) || !query_num(r, "size", false, &size) ||
 			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size, put)) {
+				static const char over[] = "the share was stopped\n";
+
 				if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-				httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
+				if (signed_in && g_share.over && g_share.over())
+					httpd_reply(r, 403, "text/plain; charset=utf-8", over, sizeof over - 1, HARE_SHARE_OVER "\r\n");
+				else
+					httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
 				return;
 			}
 		}
