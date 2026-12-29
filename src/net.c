@@ -467,6 +467,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
+		unlink(part);     /* one an earlier run left may be another picture */
 		fprintf(f, "url = "); cfg_quote(f, urls[i]); fputc('\n', f);
 		fprintf(f, "output = "); cfg_quote(f, part); fputc('\n', f);
 	}

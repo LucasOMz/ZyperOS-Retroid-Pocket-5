@@ -195,7 +195,7 @@ static void blank(char *t)
 		else if (in == '*' ? c == '*' && t[1] == '/' : c == in && in != '/') {
 			if (in == '*') *t++ = ' ';
 			in = 0;
-		} else if (in == '/' && c == '\n') { in = 0; continue; }
+		} else if (in != '*' && c == '\n') { in = 0; continue; }
 		else if (in != '*' && in != '/' && c == '\\' && t[1]) *t++ = ' ';
 		if (*t != '\n') *t = ' ';
 	}
@@ -291,6 +291,7 @@ static int red_below(const char *dir)
 
 static void sources(void)
 {
+	char odd[] = "\n#error it's one\nvoid f(void)\n{\n\tif (!fork()) execv(a, b);\n}\n#error isn't\n";
 	int red = red_below("src"), n = 0;
 	char what[160];
 
@@ -298,6 +299,8 @@ static void sources(void)
 	snprintf(what, sizeof what, "src/ read: of the %d places where a program takes over, each has the signals unblocked", places);
 	CHECK(places > n && !red, what);
 	CHECK(places > n && seen == places - n, "  ...and is seen without that line");
+	blank(odd);
+	CHECK(red_in(odd, "", false, false) == 1, "  ...an apostrophe in an #error's words hides none after it");
 }
 
 int main(int argc, char **argv_)

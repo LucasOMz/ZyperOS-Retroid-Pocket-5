@@ -20,10 +20,10 @@
  * pixel PNG for every name but "gone", which gets a 404 page; `held` is `fast`
  * once the check lets it go (the file GO); `cut` ends by a signal with its
  * second file cut in the middle, and `short` cuts 10002, goes on to the next
- * and says that all went well, as curl does. So a held fetch is in flight for as
- * long as the check says, and a call that waited for it is one that came back
- * only after it was done. Each run writes "call" and its pid as it starts and
- * "done" as it ends.
+ * and says that all went well, as curl does; `none` is `fast` with nothing
+ * written for 10002. So a held fetch is in flight for as long as the check
+ * says, and a call that waited for it is one that came back only after it was
+ * done. Each run writes "call" and its pid as it starts and "done" as it ends.
  *
  * Then the two pictures the launcher draws itself (src/noticeart.h): the
  * plain badge in both looks and both themes, and Zyper, in his own colors,
@@ -141,6 +141,7 @@ static int standin(int argc, char **argv)
 		if (!cfg_value(line, "output", out, sizeof out)) continue;
 		pairs++;
 		fprintf(log, "url %s\n", url);
+		if (mode && !strcmp(mode, "none") && strstr(url, "10002")) continue;
 		if (strstr(url, "gone")) {
 			/* RetroAchievements' answer to a name it does not know */
 			FILE *f = fopen(out, "w");
@@ -510,7 +511,11 @@ static void second_card(void)
 	card2io_mount(CARD2);
 	CHECK(chv_load(set) && chv_count() == 3, "the second card's set loads");
 	g_online = true;
-	setenv("STANDIN", "fast", 1);
+	/* Where its second badge comes to RAM, a whole one that a fetch for
+	 * another set left there: with nothing brought for it, no badge */
+	mkdir(RB_TMP, 0755);
+	write_png(RB_TMP "/fetch-1.png.part");
+	setenv("STANDIN", "none", 1);
 	rb_landed();
 	rb_fetch_loaded();
 	for (until = now_ms() + WAIT_MS; !rb_landed() && now_ms() < until; ) usleep(10 * 1000);
@@ -524,6 +529,7 @@ static void second_card(void)
 	CHECK(rb_have(set, "10001") &&
 	      (lstat(CARD2 "/roms/gba/.cheevos/badges/10001.png", &st) != 0 || !S_ISLNK(st.st_mode)),
 	      "and the badge the second card's own, the link gone");
+	CHECK(!rb_have(set, "10002"), "a file left by an earlier fetch is kept as this set's badge");
 	sh("rm -rf '%s'", CARD2);
 	sh("rm -rf '%s'", SYS2);
 
