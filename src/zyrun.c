@@ -588,6 +588,16 @@ enum zyrun_proc zyrun_proc_mount(const struct zyrun_proc_ops *ops, void *ctx, in
 	return ZYRUN_PROC_WHOLE;
 }
 
+enum zyrun_proc zyrun_proc_probe(const struct zyrun_proc_ops *ops, int *err)
+{
+	/* Older kernels share procfs across mounts in one PID namespace.
+	 * Mounting that same filesystem on its own root gives EBUSY. Cover
+	 * /tmp only in the probe child: like the app's new root, it is
+	 * outside procfs, and there is no directory to create or remove. */
+	static char at[] = "/tmp";
+	return zyrun_proc_mount(ops, at, err);
+}
+
 const char *zyrun_proc_text(enum zyrun_proc proc)
 {
 	switch (proc) {
