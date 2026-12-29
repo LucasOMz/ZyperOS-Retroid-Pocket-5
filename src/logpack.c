@@ -3,6 +3,7 @@
 #include "logpack.h"
 #include "boardtest.h"   /* BTEST_LOG_NAME */
 #include "pminstall.h"   /* PM_FOLDER, PM_LOG */
+#include "spawn.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -684,6 +685,7 @@ static bool run(char *const argv[])
 
 	if (pid < 0) return false;
 	if (pid == 0) {
+		spawn_unblock();
 		execvp(argv[0], argv);
 		_exit(127);
 	}

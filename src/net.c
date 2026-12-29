@@ -24,6 +24,7 @@
 #include "monoclock.h"
 #include "net.h"
 #include "safemove.h"
+#include "spawn.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -282,6 +283,7 @@ static pid_t spawn_curl_err(const char *bin, const char *cfg, int out_fd, int er
 		if (devnull >= 0) { dup2(devnull, 0); close(devnull); }
 		dup2(out_fd, 1);
 		if (err_fd >= 0) dup2(err_fd, 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
@@ -417,16 +419,26 @@ static long answer_of(net_got g, int *http)
 	return g.exit == 0 && h >= 200 && h <= 299 && g.whole ? g.len : -1;
 }
 
-/* The first eight bytes of every PNG */
+/* A PNG from its first eight bytes to its last chunk, IEND. A 404's page has
+ * neither, and a file that a time limit, a lost line or a signal cut short
+ * begins as one and does not end: curl says so of its last file alone. */
 static bool is_png(const char *path)
 {
 	static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
 	unsigned char b[8];
+	struct stat st;
 	FILE *f = fopen(path, "rb");
-	bool ok;
+	bool ok = false;
 
 	if (!f) return false;
-	ok = fread(b, 1, 8, f) == 8 && !memcmp(b, sig, 8);
+	if (fstat(fileno(f), &st) == 0 && fread(b, 1, 8, f) == 8 && !memcmp(b, sig, 8)) {
+		/* A chunk: its length, its name, that many bytes, a sum of four */
+		for (long long at = 8; !ok && fread(b, 1, 8, f) == 8; ) {
+			at += 12 + ((long long)b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
+			if (at > st.st_size || fseeko(f, (off_t)at, SEEK_SET) != 0) break;
+			ok = !memcmp(b + 4, "IEND", 4);
+		}
+	}
 	fclose(f);
 	return ok;
 }
@@ -455,6 +467,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
+		unlink(part);     /* one an earlier run left may be another picture */
 		fprintf(f, "url = "); cfg_quote(f, urls[i]); fputc('\n', f);
 		fprintf(f, "output = "); cfg_quote(f, part); fputc('\n', f);
 	}
@@ -963,6 +976,7 @@ static pid_t spawn_bound(const char *bin, const char *cfg, int out_fd, int tell[
 		if (out_fd >= 0) dup2(out_fd, 1);
 		else if (devnull >= 0) dup2(devnull, 1);
 		dup2(tell[1], 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}

@@ -81,7 +81,7 @@ long net_get_hdr_answer(const char *url, const char *header, char *out,
 
 /* Many small files in one curl - one process, one connection, one TLS
  * handshake - for a worker thread: blocks for at most `timeout_s` in all.
- * Each lands at paths[i] only when what came back starts as a PNG does, so a
+ * Each lands at paths[i] only when what came back is a PNG to its end, so a
  * 404's page or a cut transfer never stands where a later run would take it
  * for a badge. Returns how many landed. Badges are 64 pixels and a set has
  * up to two hundred: a curl each was a second per five of them on the
