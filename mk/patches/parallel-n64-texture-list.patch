@@ -17,8 +17,9 @@ starts again at the bottom, one search goes the whole way back.
 
 Which textures are deleted and which name an address finds stay the same:
 tools/n64-texture-list-check.c runs 300000 uploads through the list as it
-was and as it is. The calls to GL stay the same too, also the one that
-deletes nothing. Nothing of the list is in a save state.
+was and as it is. The calls to GL stay the same too (the names in one delete
+can come in another order), also the one that deletes nothing. Nothing of the
+list is in a save state.
 
 --- a/glide2gl/src/Glitch64/glitch64_textures.c
 +++ b/glide2gl/src/Glitch64/glitch64_textures.c

@@ -64,6 +64,7 @@ static int same(void)
 		for (k = 0; k < 3; k++) note(get_tex_id(1 + 16 + 64 * rnd(at / 64 + 2)));
 		if (!rnd(100000)) { free_textures(); at = 16; textures = 0; }
 		if (!rnd(100000)) add_tex(at + 1 + rnd(4096));
+		if (!rnd(40)) upload(16 + 64 * rnd(SPACE / 64 - 1024), 8u << rnd(8));
 	}
 	free_textures();
 	printf("%u textures, %016llx\n", made, (unsigned long long)seen);
