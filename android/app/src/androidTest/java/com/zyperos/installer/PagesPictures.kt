@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import com.zyperos.installer.ui.Header
 import com.zyperos.installer.ui.WriteTrack
+import eu.depau.etchdroid.BuildConfig
 import eu.depau.etchdroid.R
 import eu.depau.etchdroid.utils.exception.VerificationFailedException
 import org.junit.Rule
@@ -92,12 +93,12 @@ class PagesPictures {
                 if (w != null || e != null) {
                     // The writer's screen, as ProgressActivity draws it
                     Column(Modifier.fillMaxSize().background(z.ground)) {
-                        Header(z, "1.1.2", object : Actions {})
+                        Header(z, BuildConfig.VERSION_NAME, object : Actions {})
                         WriteTrack(z, pages.flow(state))
                         if (w != null) Working(z, w, object : Actions {}) else FinishedPage(z, finishedOf(e!!), object : Actions {})
                     }
                 } else {
-                    InstallerScreen(state, pages, z, object : Actions {}, "1.1.2", posters, updateChip)
+                    InstallerScreen(state, pages, z, object : Actions {}, BuildConfig.VERSION_NAME, posters, updateChip)
                 }
               }
             }

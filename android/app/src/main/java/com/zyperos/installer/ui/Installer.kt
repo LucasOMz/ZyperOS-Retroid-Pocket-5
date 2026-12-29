@@ -1086,7 +1086,7 @@ private fun Bar(z: ZyColors, part: Float?) {
 
 /**
  * The finished screen's words: its title, its head line (in warning's color when it failed), what to
- * do now, and a small line with where it failed, for a report of it
+ * do now, and a small line with where it failed, for a report of it, in English whatever the language
  */
 data class FinishedView(
     val ok: Boolean, val title: Words, val head: Words, val bad: Boolean, val what: Words, val technical: String? = null,

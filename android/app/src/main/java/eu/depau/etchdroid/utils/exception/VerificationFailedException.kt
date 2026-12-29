@@ -25,7 +25,10 @@ class VerificationFailedException(
         return context.getString(R.string.zy_err_check)
     }
 
-    /** What a report of it needs, for a small line under the message: the same in every language */
+    /**
+     * What a report of it needs, for a small line under the message. In English on purpose, in every
+     * language of the app: it is for who reads the player's screenshot, and [getUiMessage] is for the player
+     */
     val technical: String
         get() = "Byte $at of $size: card $card, image $image. $differ of $compared bytes differ. Read again: " +
             when (again) {
