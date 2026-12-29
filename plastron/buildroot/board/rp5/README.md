@@ -249,7 +249,7 @@ for a card from before). Not tried on the unit yet, nor measured.
 In a game the pad did nothing, while Steam's own screens heard it (2026-12-29).
 Steam makes a pad of its own for each game and says it is USB's, and portkeys
 took it for one plugged in and held it alone. What a program made is no longer
-taken (`src/device/outread.c`). Not tried on the unit yet.
+taken (`src/device/outread.c`), and on the unit Terraria hears the pad.
 
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
