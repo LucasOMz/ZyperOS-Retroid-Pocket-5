@@ -3285,8 +3285,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			cq_text(CQ_UPDATE_TEST, q, sizeof q);
 			answer = confirm_ask(a, CQ_UPDATE_TEST, q) ? CQ_RIGHT : CQ_LEFT;
 		}
-		up_channel_save(su_channel_next(g_up_test, answer));
-		return MENU_CHANGED;
+		return up_channel_save(su_channel_next(g_up_test, answer)) ? MENU_CHANGED : MENU_FAILED;
 	}
 	/* A plug waiting: the question again, for that plug */
 	if (sel == PM_USB_WAIT && key == IN_ACCEPT) {

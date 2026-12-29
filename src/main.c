@@ -6118,17 +6118,23 @@ static void up_channel_load(bool shot)
 /* A change looks again at once on the new channel: what the last look
  * found was the other channel's (back on Stable, the program also drops a
  * test build staged and not yet in) */
-void up_channel_save(bool test)
+bool up_channel_save(bool test)
 {
-	if (test == g_up_test) return;
+	if (test == g_up_test) return true;
+	/* The next start reads the database. Do not tell the updater or
+	 * the portal to use a choice the card refused to keep. */
+	if (!db_set_str(db_dev(), "update_channel", test ? "test" : "stable")) {
+		fprintf(stderr, "update: could not save the channel, keeping %s\n", g_up_test ? "test" : "stable");
+		return false;
+	}
 	g_up_test = test;
-	db_set_str(db_dev(), "update_channel", test ? "test" : "stable");
 	if (up_have()) up_channel_copy();
 	fprintf(stderr, "update: channel %s, chosen in MENU\n", test ? "test" : "stable");
 	g_up_read_at = 0;
-	if (!up_have()) return;
+	if (!up_have()) return true;
 	if (up_running()) g_up_channel_due = true;
 	else up_spawn("check");
+	return true;
 }
 
 /* Everything the screen shows, read again at most four times a second: the

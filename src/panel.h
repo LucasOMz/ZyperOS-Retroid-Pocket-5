@@ -922,7 +922,7 @@ void saver_load(void);                 /* both, from the settings */
 void charge_limit_reset(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);
-void up_channel_save(bool test);
+bool up_channel_save(bool test);
 bool shot_time(time_t *t);
 wifi_state menu_wifi(char *ssid, int cap);
 bool xfer_link_up(void);
