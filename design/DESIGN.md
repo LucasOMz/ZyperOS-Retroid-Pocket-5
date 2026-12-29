@@ -2155,7 +2155,7 @@ where it was.)*
 |---|---|
 | **Games** | Search Games, Play Time, Random Game, Downloads (11.53) |
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
-| **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
+| **Sound** | Audio Output, Audio Channels, Equalizer (11.60), Improved Speaker (a handheld with a tuning for its speaker, docs/speaker-tuning.md), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, Share Screen (11.96), USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while it is on, 11.80) |
 | **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, What's New (11.94, where the handheld has any of it), Report a Bug (11.84), Suggest an Idea (11.86), Tests and Fixes (11.107, while a test is on the card) |

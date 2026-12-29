@@ -1467,6 +1467,7 @@ static void apply_volume(int v)
  * nothing unless the state actually changed. */
 bool plat_headphones_present(void) { return jack_present() != 0; }
 bool plat_headphones_known(void) { return jack_state() >= 0; }
+bool plat_headphones_unread(void) { return jack_state() < 0; }
 
 /* The Brick's port can play through a USB-C DAC once it is a host, but nothing
  * on the board tells it a device is plugged in, and switching it to host by

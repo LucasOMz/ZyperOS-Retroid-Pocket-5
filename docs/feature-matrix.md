@@ -91,6 +91,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
 | Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Yes | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
 | Volume boost | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells | 4 of 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells |
+| Improved Speaker | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Equalizer over ports | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 ## Power and lights
@@ -979,6 +980,28 @@ Yes where its device file reads the jack (`RK_JACK`, `plat_headphones_present`):
 The profile's `boost_vol_cells`, or every handheld's 6 where it gives none; Partly where it gives fewer.
 
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: Four of the boost's 3 dB cells: 12 dB over its top is test.7's first cell, as far as I want it (r36s_levels.h) (`src/device/r36s_profile.c`, `.boost_vol_cells`)
+
+</details>
+
+### Improved Speaker
+
+- **GKD Pixel 2, TrimUI Brick, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not built yet): nobody has made a tuning for its speaker yet.
+
+<details><summary>How the table knows</summary>
+
+Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`); Partly where its jack is not read, so headphones get the speaker's tuning too.
+
+- GKD Pixel 2: docs/speaker-tuning.md says how one is made; no `res/speaker/pixel2.tune`
+- TrimUI Brick: docs/speaker-tuning.md says how one is made; no `res/speaker/brick.tune`
+- R36S: docs/speaker-tuning.md says how one is made; no `res/speaker/r36s.tune`
+- BatleXP G350: docs/speaker-tuning.md says how one is made; no `res/speaker/g350.tune`
+- TrimUI Smart Pro S: docs/speaker-tuning.md says how one is made; no `res/speaker/smartpros.tune`
+- R36S Plus: docs/speaker-tuning.md says how one is made; no `res/speaker/r36splus.tune`
+- R36H: docs/speaker-tuning.md says how one is made; no `res/speaker/r36h.tune`
+- Powkiddy RGB20S: docs/speaker-tuning.md says how one is made; no `res/speaker/rgb20s.tune`
+- TrimUI Brick Pro: docs/speaker-tuning.md says how one is made; no `res/speaker/brickpro.tune`
+- R36H Pro Max: docs/speaker-tuning.md says how one is made; no `res/speaker/r36hpromax.tune`
+- R36 Ultra X: docs/speaker-tuning.md says how one is made; no `res/speaker/r36ultrax.tune`
 
 </details>
 

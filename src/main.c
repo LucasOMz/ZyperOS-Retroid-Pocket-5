@@ -180,6 +180,7 @@
 #include "search.h"
 #include "status.h"
 #include "sys_menu.h"
+#include "spktune.h"      /* Improved Speaker: the profile read and the shared file made */
 #include "sysupdate.h"
 #include "storage.h"
 #include "storage_page.h"
@@ -8338,6 +8339,9 @@ static int mp4_follow_main(void)
 			fprintf(stderr, "mp4 follow: no settings database; no places kept\n");
 	}
 	mp4_setup(false, mix_enabled() && getenv("ZYPEROS_MIX_PCM"), NULL);
+	/* Headphones in or out while the port plays: the speaker's tuning
+	 * follows them from here, as the launcher is gone */
+	if (mix_enabled()) spktune_join();
 	aout_port_follow(true);
 	mp4_follow_library();
 	/* A copy: plat_flag's answer is one of a few it hands out in turn */
@@ -8697,6 +8701,8 @@ static int port_menu_main(int argc, char **argv)
 	screenshare_sound_start();   /* no speaker left quiet for a TV of an earlier launcher's */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
+	/* ...and from here while the follower is stopped */
+	if (mix_enabled()) spktune_join();
 	/* The follower is stopped for the whole menu. Take the queue now so
 	 * a track ending before SELECT still advances, with its timer intact. */
 	if (g_port_mp4 && getenv("ZYPEROS_MIX_PCM")) port_mp4_ready(&a);
@@ -11330,6 +11336,10 @@ int main(int argc, char *argv[])
 		if (!early) charge_limit_sync(!on_charger());
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
+		/* The speaker's tuning, where the handheld has one (src/spktune.h):
+		 * its file made before the shared output opens its device, which
+		 * looks for it then */
+		spktune_init(P_ROOT, plat_profile()->id);
 
 		snprintf(cp, sizeof cp, "%s/cacert.pem", P_ROOT);
 		net_set_ca_path(cp);

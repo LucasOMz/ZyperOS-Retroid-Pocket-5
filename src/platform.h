@@ -1009,6 +1009,12 @@ bool plat_headphones_present(void);   /* optional: false */
  * one unit alone. */
 bool plat_headphones_known(void);   /* optional: false */
 
+/* The handheld reads its jack, and has no answer now: its switch was not
+ * found, or a read of it failed. Headphones may be in, so what is right for
+ * the speaker alone waits (src/spktune.h). False where the jack is never
+ * read. */
+bool plat_headphones_unread(void);   /* optional: false */
+
 /* A USB sound card is plugged in: a USB-C DAC, where the port can be a host.
  * False on a device whose port can't be one safely (the Brick). */
 bool plat_usb_audio_present(void);   /* optional: false */

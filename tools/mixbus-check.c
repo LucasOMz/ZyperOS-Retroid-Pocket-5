@@ -133,7 +133,9 @@ static void block(int16_t *buf, int n, int v)
 static enum rendered render(struct pollfd *fds, input *in, pcm_out *out, program *prog, int *gain,
                             const mix_request *route)
 {
-	return render_lines(fds, in, INPUTS, out, prog, gain, route);
+	static tune_follow none;      /* no tuning: case_speaker has one */
+
+	return render_lines(fds, in, INPUTS, out, prog, &none, gain, route);
 }
 
 static void simultaneous(void)
@@ -874,13 +876,122 @@ static void case_boost(void)
 	}
 }
 
+/* ---- the speaker's tuning --------------------------------------------------- */
+
+/* A second of blocks with `v[source]` in each source's: the last block */
+static int tuned_at(input *in, mix_client *c, tune_follow *t, const int *v, int *step)
+{
+	const mix_request spk = on("default", MIX_LEVELS, false);
+	struct pollfd fds[INPUTS] = { 0 };
+	int16_t buf[2 * MIX_PERIOD];
+	program prog = { 0 };
+	int gain = PCMMIX_UNITY, was = 0, first = 1;
+	pcm_out o = { 0 };
+
+	o.pcm = &o;
+	opens = closes + 1;
+	*step = 0;
+	for (int turn = 0; turn < 100; turn++) {
+		for (unsigned k = MIX_GAME; k < MIX_COUNT; k++) {
+			if (!v[k]) continue;
+			block(buf, MIX_PERIOD, v[k]);
+			assert(mix_write(&c[k], buf, MIX_PERIOD) == MIX_PERIOD);
+			mix_playing(&c[k], true);
+		}
+		assert(render_lines(fds, in, INPUTS, &o, &prog, t, &gain, &spk));
+		for (int i = 0; i < count; i++) {
+			const int d = abs(samples[2 * i] - was);
+
+			if (!first && d > *step) *step = d;
+			first = 0;
+			was = samples[2 * i];
+		}
+	}
+	for (unsigned k = MIX_GAME; k < MIX_COUNT; k++) mix_playing(&c[k], false);
+	return was;
+}
+
+/* The tuning is on the sum of the game, the song and the menu music, once and
+ * after the boost, and on nothing else; and a sum that is not the speaker's
+ * is left to the sample */
+static void case_speaker(void)
+{
+	static mix_ring rings[MIX_COUNT];
+	static tune_follow t;
+	input in[INPUTS] = { 0 };
+	mix_client c[MIX_COUNT] = { 0 };
+	volatile tune_share *s;
+	tune_params p;
+	char path[64];
+	int got, step;
+
+	F = NULL;
+	snprintf(path, sizeof path, "/tmp/mix-tune-%ld", (long)getpid());
+	setenv("ZYPEROS_EQTUNE_FILE", path, 1);
+	assert((s = tune_share_map(1, NULL)));
+	for (unsigned k = MIX_GAME; k < MIX_COUNT; k++) {
+		c[k] = (mix_client){ .q = &rings[k], .fd = -1 };
+		in[k] = (input){ .q = &rings[k], .source = k, .local_gain = 1 };
+	}
+	/* Half the level and nothing more, so what went through it can be told */
+	tune_defaults(&p);
+	p.on = 1;
+	p.eq_on = p.comp_on = p.lim_on = 0;
+	p.pre_db = -6.0206f;
+	tune_share_put(s, &p);
+	tune_follow_open(&t, 48000, true);
+
+#define AT(want, what, ...) do { \
+	const int v[MIX_COUNT] = { __VA_ARGS__ }; \
+	got = tuned_at(in, c, &t, v, &step); \
+	CK(abs(got - (want)) <= 1, what ": %d of %d", got, want); \
+} while (0)
+	AT(2000, "a game", [MIX_GAME] = 4000);
+	AT(2000, "a song", [MIX_PLAYER] = 4000);
+	AT(2000, "the menu music", [MIX_MENU] = 4000);
+	AT(2000, "a port", [MIX_PCM] = 4000);
+	AT(3500, "a game and a song together, once", [MIX_GAME] = 4000, [MIX_PLAYER] = 3000);
+	AT(4000, "the interface's own sound, as it came", [MIX_UI] = 4000);
+	AT(4000, "a preview, as it came", [MIX_PREVIEW] = 4000);
+	AT(3000, "a game with the interface's sound over it", [MIX_GAME] = 4000, [MIX_UI] = 1000);
+	/* The boost first: 6 dB up and 6 down are what it was */
+	mix_boost(&c[MIX_GAME], 6);
+	AT(3990, "a game at 6 dB of boost", [MIX_GAME] = 4000);
+	mix_boost(&c[MIX_GAME], 0);
+
+	/* Headphones in the jack, then out: no jump on the way */
+	TUNE_STORE(&s->hold, TUNE_HOLD);
+	AT(4000, "headphones in the jack, as it came", [MIX_GAME] = 4000);
+	CK(step <= 4, "a step of %d as headphones go in", step);
+	TUNE_STORE(&s->hold, 0u);
+	AT(2000, "headphones out again", [MIX_GAME] = 4000);
+	CK(step <= 4, "a step of %d as headphones come out", step);
+
+	/* A recording listens */
+	{
+		const int fd = speakerhold_take();
+
+		assert(fd >= 0);
+		AT(4000, "while a recording listens, as it came", [MIX_GAME] = 4000);
+		CK(step <= 4, "a step of %d as a recording starts", step);
+		close(fd);
+		AT(2000, "after the recording", [MIX_GAME] = 4000);
+	}
+	tune_follow_open(&t, 48000, false);
+	AT(4000, "a headset or a DAC, as it came", [MIX_GAME] = 4000);
+#undef AT
+	tune_follow_close(&t);
+	munmap((void *)s, sizeof(tune_share));
+	unlink(path);
+}
+
 static int cases(const char *which)
 {
 	static const struct { const char *name; void (*run)(void); } C[] = {
 		{ "game", case_game }, { "song", case_song }, { "port", case_port }, { "young", case_young },
 		{ "open", case_open }, { "wake", case_wake }, { "quiet", case_quiet }, { "priority", case_priority },
 		{ "boost", case_boost }, { "between", case_between }, { "mute", case_mute },
-		{ "tail", case_tail },
+		{ "tail", case_tail }, { "speaker", case_speaker },
 		{ "headset", case_headset },
 		{ "handoff", case_handoff },
 #ifdef MIX_TEST_MENU

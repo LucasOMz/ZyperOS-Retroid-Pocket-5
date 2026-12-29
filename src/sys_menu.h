@@ -118,6 +118,11 @@
  * sound reaches you, its shape. Its value is the preset of the output in use
  * (the speaker's or the headphones'), Off on a new card; A opens its page
  * (src/eq.h, DESIGN.md 11.60). My picks in the Sound lab, 2026-11-19. */
+/* PM_SPEAKER is Improved Speaker, under Equalizer: On or Off, Off for a new
+ * card. The handheld's speaker tuned by a profile made for it
+ * (src/spktune.h, docs/speaker-tuning.md), after the Equalizer and for the
+ * speaker only; where no profile was made for the handheld
+ * (no_speaker_tune), no row. */
 /* PM_STICKS is Sticks, under Hotkeys: Calibrated or Default, A opens
  * Calibrate Sticks (src/stickcal_screen.h, DESIGN.md 11.74), the same as a
  * game's Controls tab's row; only where the sticks can be calibrated
@@ -202,7 +207,7 @@ typedef enum {
 	PM_SCREEN,
 	PM_NIGHT,
 	/* Sound */
-	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
+	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SPEAKER, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SHARE, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
@@ -340,10 +345,10 @@ int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi,
  * room again. The two accounts in Connections made 47, and 48 is room again.
  * Report a Bug (1.1.2) made 49, and 52 is room again; Test This
  * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
- * room again.
+ * room again. Improved Speaker made 59, and 62 is room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 58
+#define MENU_MAX_ROWS 62
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -608,6 +613,10 @@ typedef struct {
 	 * no motor ZyperOS runs here (plat_has_rumble): no row. */
 	const char *rumble;
 	bool        no_rumble;
+	/* Improved Speaker: on or off (spktune_on), and no tuning made for this
+	 * handheld's speaker (spktune_here): no row */
+	bool        speaker_tune;
+	bool        no_speaker_tune;
 	/* Sticks: Calibrated or Default (stickcal_row_value), and no sticks the
 	 * driver can scale here (plat_stick_tuning_here): no row */
 	const char *sticks;
