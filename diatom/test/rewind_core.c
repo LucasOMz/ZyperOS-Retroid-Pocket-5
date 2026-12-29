@@ -2,7 +2,10 @@
  * buttons, gone back into at random moments, and the core's whole state there
  * compared with what it was the first time; and apart from it the game's own
  * memory and its picture, which are what a player could tell. A core may write
- * into a state what is not the game's (a host pointer, a count of its own). By hand, for a core and a game
+ * into a state what is not the game's (a host pointer, a count of its own).
+ * ProSystem, PCSX ReARMed, PicoDrive and Beetle VB do not go on exactly as
+ * before after any load of a state, this tape's or a plain one, so for them
+ * fewer than all come out the same (measured 2026-12-29). By hand, for a core and a game
  * on the computer; no check runs it, as neither is in the repository.
  *
  *   rewind_core CORE GAME [FRAMES] [SYSTEM_DIR]
