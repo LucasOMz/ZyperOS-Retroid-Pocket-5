@@ -211,6 +211,8 @@ Diatom's.
 - **WildMIDI** 0.5.2 (LGPL-3.0+), https://github.com/Mindwerks/wildmidi,
   provides the MIDI library for Fade to Black. The build excludes the
   player and the optional SF2 and MA-series synthesizers.
+- **GMP** 6.3.0 (LGPL-3.0+ or GPL-2.0+), https://gmplib.org: `libgmp.so.10`,
+  which Minetest's engine loads. Buildroot's package, unchanged.
 - **FNA3D** 22.03 (Zlib), https://github.com/FNA-XNA/FNA3D, with
   **MojoShader** (Zlib), https://github.com/icculus/mojoshader, and built
   against **Vulkan-Headers** (Apache-2.0 or MIT),

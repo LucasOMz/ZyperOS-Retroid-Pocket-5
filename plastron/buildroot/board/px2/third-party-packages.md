@@ -43,6 +43,7 @@ the boot loader and the closed parts.
 | gcc-final (32-bit) | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
 | glibc | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
 | glibc (32-bit) | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
+| gmp | 6.3.0 | LGPL-3.0+ or GPL-2.0+ | https://ftpmirror.gnu.org/gmp |
 | grep | 3.12 | GPL-3.0+ | https://ftpmirror.gnu.org/grep |
 | harfbuzz | 12.3.2 | MIT, ISC (ucdn library) | https://github.com/harfbuzz/harfbuzz/releases/download/12.3.2 |
 | hostapd | 2.11 | BSD-3-Clause | http://w1.fi/releases |

@@ -1287,6 +1287,10 @@ for so in libbsd.so.0 libmd.so.0 libzip.so.5; do
 	awk -v lib="$so" '$1 == lib { found=1 } END { exit !found }' "$LIST" ||
 		fail "$LIST omits the native port dependency $so"
 done
+# Minetest's engine is in an archive the port unpacks at its first start, so
+# the census of the ports' files does not see that it loads libgmp.so.10.
+awk '$1 == "libgmp.so.10" && $3 == "BR2_PACKAGE_GMP" { found=1 } END { exit !found }' "$LIST" ||
+	fail "$LIST omits libgmp.so.10, which Minetest loads"
 python3 -I tools/portlibs-census-check.py || fail "portlibs: separate ARM ELF classes"
 python3 -I tools/lib32-vulkan-check.py || fail "lib32: PanVK loader, driver and ICD"
 
