@@ -94,6 +94,13 @@ endif
 ifneq ($(BOARD_URL),)
 CFLAGS += -DZYPEROS_BOARD_URL='"$(BOARD_URL)"'
 endif
+# This repository is a port of its own, not ZyperOS's: its cards' Report a Bug
+# opens its own issues page and sends the Board nothing (src/report_screen.c)
+ISSUES_URL ?= https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues
+ISSUES_ADDR ?= github.com/LucasOMz
+ifneq ($(ISSUES_URL),)
+CFLAGS += -DZYPEROS_ISSUES_URL='"$(ISSUES_URL)"' -DZYPEROS_ISSUES_ADDR='"$(ISSUES_ADDR)"'
+endif
 
 .PHONY: creds
 creds:

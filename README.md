@@ -7,11 +7,11 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 *[English below](#in-english)*
 
 > [!WARNING]
-> **Em desenvolvimento.** Ainda não há uma versão para baixar, só cartões de teste, experimentados em um único aparelho.
+> **Em desenvolvimento**, experimentado em um único aparelho. As versões para baixar ficam em [Releases](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/releases).
 
 ## Em que pé está
 
-Última atualização: 28 de dezembro de 2026.
+Última atualização: 29 de dezembro de 2026.
 
 | Parte | Situação no RP5 |
 |---|---|
@@ -75,6 +75,6 @@ Este projeto não tem ligação com a Retroid.
 
 **An independent project that ports [ZyperOS](https://github.com/tarikbc/ZyperOS) to the Retroid Pocket 5, and to that handheld alone.** It is not the official ZyperOS, and the ZyperOS project does not make, endorse or support it: please report problems [here](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues), not there.
 
-It is in development, with no release to download yet. On one unit, starting from the SD card, the screen, the controls, Wi-Fi and USB file transfer work. Sound, the Volume + button and PortMaster are being tested. The technical log is in [plastron/buildroot/board/rp5/README.md](plastron/buildroot/board/rp5/README.md).
+It is in development and was tried on one unit; versions to download are in [Releases](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/releases). The screen, controls, sound, Wi-Fi, USB file transfer, Bluetooth headphones, PortMaster, GameCube, PlayStation 2 and Steam work. The technical log is in [plastron/buildroot/board/rp5/README.md](plastron/buildroot/board/rp5/README.md).
 
 The code starts from ZyperOS's commit `4774c1c` and still carries files for its other handhelds, which this project neither develops nor tests. For any other handheld, use the [official ZyperOS](https://zyperos.com).

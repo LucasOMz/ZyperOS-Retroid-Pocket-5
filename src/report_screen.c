@@ -35,7 +35,17 @@
 
 /* The address the screen shows under its line, to type where a code
  * cannot be read: the Board's, without its scheme */
+#ifndef ZYPEROS_ISSUES_URL
 #define REPORT_ADDR "zyperos.com/board"
+#define REPORT_ISSUES NULL
+#else
+/* A port of its own (mk/cross.mk's ISSUES_URL): the Board is ZyperOS's and
+ * not told of it. The code opens the port's issues page and no log is sent;
+ * the address to type is a shorter one that leads there (ISSUES_ADDR), as the
+ * page's own is wider than the panel */
+#define REPORT_ADDR ZYPEROS_ISSUES_ADDR
+#define REPORT_ISSUES ZYPEROS_ISSUES_URL
+#endif
 /* What a logs ticket looks like in the link, for the tile's size (the
  * longest the link becomes, src/reportpanel.h) */
 #define REPORT_TICKET_SHAPE "abcdefghjk"
@@ -75,6 +85,11 @@ static void facts_link(report_facts_now *f, bool idea)
 	                    !idea && f->restart[0] ? f->restart : NULL, !idea && f->ticket[0] ? f->ticket : NULL,
 	                    "r", idea ? "i" : NULL };
 
+	if (REPORT_ISSUES) {
+		snprintf(f->link, sizeof f->link, "%s", REPORT_ISSUES);
+		snprintf(f->most, sizeof f->most, "%s", REPORT_ISSUES);
+		return;
+	}
 	if (report_link(report_board_base(), &rf, f->link, sizeof f->link) < 0)
 		snprintf(f->link, sizeof f->link, "%s", report_board_base());
 	if (!idea) rf.ticket = REPORT_TICKET_SHAPE;
@@ -98,6 +113,9 @@ static struct {
 	unsigned link_at;     /* when that was looked at */
 	report_facts_now f;
 } g_rl;
+
+/* The code alone: an idea, or a port's issues page */
+static bool code_alone(void) { return g_rl.idea || REPORT_ISSUES; }
 
 /* No way out: the same pack on the card, with the code's link
  * (src/reportsend.h) */
@@ -141,7 +159,7 @@ static int y_job(void)
 {
 	rs_stage st = reportsend_stage();
 
-	if (g_rl.idea || g_rl.page_sent) return RY_NONE;
+	if (code_alone() || g_rl.page_sent) return RY_NONE;
 	if (st != RS_SAVED && !(st == RS_FAILED && reportsend_to_card())) return RY_NONE;
 	if (has_radio()) return RY_WIFI;
 	return g_rl.link_up ? RY_USB : RY_NONE;
@@ -153,7 +171,7 @@ static void logs_step(void)
 {
 	rs_stage was = reportsend_stage();
 
-	if (g_rl.idea) return;
+	if (code_alone()) return;
 	if (!g_rl.tried && was == RS_NONE && reportsend_way() == RS_WAY_FREE) {
 		g_rl.tried = true;
 		reportsend_start();
@@ -201,8 +219,8 @@ static const char *screen_legend(void)
 	 * computer */
 	if (y == RY_WIFI) h[n++] = (key_hint){ "Y", g_rl.wifi_off ? T(S_REPORT_WIFI_ON) : T(S_MENU_WIFI) };
 	else if (y == RY_USB) h[n++] = (key_hint){ "Y", XFER_NAME_CABLE };
-	/* X, the details of the report. Suggest an Idea sends nothing: B alone */
-	if (!g_rl.idea) h[n++] = (key_hint){ "X", T(S_REPORT_WHAT) };
+	/* X, the details of the report. A code alone sends nothing: B alone */
+	if (!code_alone()) h[n++] = (key_hint){ "X", T(S_REPORT_WHAT) };
 	h[n++] = (key_hint){ "B", T(S_REPORT_KEY_BACK) };
 	keyhints_pack(h, n, packed, sizeof packed);
 	return packed;
@@ -214,7 +232,7 @@ static int report_rows(menu_row *rows)
 {
 	const char *status = NULL, *kind = "";
 
-	switch (g_rl.idea ? RS_NONE : reportsend_stage()) {
+	switch (code_alone() ? RS_NONE : reportsend_stage()) {
 	case RS_PACKING:
 		status = T(reportsend_to_card() ? S_REPORT_SAVING : S_REPORT_SENDING);
 		kind = "sending";
@@ -397,7 +415,7 @@ static void code_screen(app *a, bool idea)
 		}
 		if (menu_leaving(a)) done = true;
 		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
-		if (!done && !idea && a->in.pressed[IN_X]) {
+		if (!done && !code_alone() && a->in.pressed[IN_X]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (sends_screen(a)) return;
 			if (!a->running) break;
@@ -427,7 +445,7 @@ static void code_screen(app *a, bool idea)
 		 * through a phone its data only on a yes; Wi-Fi off on a
 		 * handheld that has it, a question to turn it on; and where the
 		 * logs cannot go, on the card */
-		if (!idea && !g_rl.tried && reportsend_stage() == RS_NONE && drawn && reportsend_way() != RS_WAY_FREE) {
+		if (!code_alone() && !g_rl.tried && reportsend_stage() == RS_NONE && drawn && reportsend_way() != RS_WAY_FREE) {
 			rs_way way = reportsend_way();
 			char text[512];
 

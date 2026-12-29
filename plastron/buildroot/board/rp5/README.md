@@ -13,7 +13,7 @@ has no drawing, page or installer row.
   dts/                   ROCKNIX's device trees: one a panel, and what they include
   probe/                 the first card: picture, buttons, report
   rp5.flavor, rp5.config the system: configs/rp5_defconfig and what it changes
-  rootfs-overlay/        its own root files; S98portreport goes before a release
+  rootfs-overlay/        its own root files
   loader/, genimage.cfg  the card: boot, root, then the games partition
 ```
 
