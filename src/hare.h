@@ -362,9 +362,11 @@ int  hare_inflight(void);
  * from where they broke"). The page sends a file's whole size and its time
  * with it, and a part-file whose connection breaks is kept:
  *
- *   GET    /api/upload?p=P&size=N&mod=M   {"have":H,"size":N,"busy":B,"done":D}:
- *          how much of that file the handheld holds, whether a broken
- *          request is still writing it, whether it is in place already
+ *   GET    /api/upload?p=P&size=N&mod=M   {"have":H,"size":N,"busy":B,"done":D,
+ *          "stopping":S}: how much of that file has arrived, whether a broken
+ *          request is still writing it, whether it is in place already, and
+ *          whether a part of it that was stopped is still to go. Answered at
+ *          once, however slow the card is
  *   PUT    /api/file?p=P&size=N&mod=M&from=H[&trailer=16]   bytes H to N
  *          (and the trailer, by the tail's length): 409 with X-Upload-Have
  *          when H is not what it holds; a broken writer is ended and this
