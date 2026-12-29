@@ -189,6 +189,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "device/profile.h"
 #include "device/evown.h"
 #include "pkdev.h"
+#include "pkdrew.h"
 #include "pkdrm.h"
 #include "pkfb.h"
 #include "pklayer.h"
@@ -218,6 +219,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "portmenu.h"
 #include "capsay.h"
 #include "portstates.h"
+#include "portwhy.h"
 #include "ctl.h"
 #include "recpill.h"
 #include "recproto.h"
@@ -6351,6 +6353,25 @@ static void awake_look(long now)
 	idle_input = true;
 }
 
+/* Whether the port has drawn (tools/pkdrew.h), said in the log once for each
+ * run: a port that ended before it did gave up, and the launcher says so
+ * (src/portwhy.h). Never an app. ms until the next look, -1 for none. */
+static int drew_tick(long now)
+{
+	static pk_drew d;
+	int pid;
+
+	if (app_mode) return -1;
+	if (pk_drew_wait(&d, now) == 0) {
+		if (pk_drew_on(&d, "/proc")) {
+			d.next = now + PK_DREW_ON_MS;
+		} else if ((pid = pk_drew_look(&d, "/proc", port_group(), now))) {
+			fprintf(stderr, PORTWHY_DRAWS "%d\n", pid);
+		}
+	}
+	return (int)pk_drew_wait(&d, now);
+}
+
 /* A press, or with MENU > Power Button on Hold a hold of POWERHOLD_MS, as
  * the launcher reads it (src/powerhold.h): PW is the key's state, and the
  * bar shows the hold's power kind for as long as it is under way, full when
@@ -7048,6 +7069,12 @@ int main(int argc, char **argv)
 		 * found at the end of it and not before, all that time with its file
 		 * and its master kept alive by this copy (see the top of this file). */
 		if (G.fd >= 0 && (wait < 0 || wait > 200)) wait = 200;
+		/* Whether the port has drawn */
+		{
+			int dw = drew_tick(now_ms());
+
+			if (dw >= 0 && (wait < 0 || dw < wait)) wait = dw;
+		}
 		/* A port's first frame, and what its resume came to */
 		{
 			int sw = states_tick();

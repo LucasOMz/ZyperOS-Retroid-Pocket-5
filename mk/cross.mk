@@ -292,7 +292,7 @@ PORTKEYS_SRC := $(PORTKEYS_SRC_$(ZYDEV_BACKEND)) tools/portkeys.c tools/pksend.c
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
-                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
+                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkdrew.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
                 tools/pklayer_sunxi.c src/profile.c src/sysrec.c src/capsay.c src/spawn.c src/recpill.c src/outpad.c src/stickpad.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal

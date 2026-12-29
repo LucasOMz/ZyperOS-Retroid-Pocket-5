@@ -270,15 +270,18 @@ static void loader_line(portwhy *w, const char *l)
 	      b, (size_t)(e - b));
 }
 
-/* portkeys sees a program with the display, so the game runs: what was said
- * before did not stop it */
+/* portkeys is beside the port, and says when it draws. A picture alone stops
+ * no cause: a window may open before what ends the port. With the display lent
+ * to portkeys for a bar or the menu the game runs: what was said before did
+ * not stop it */
 static void portkeys_line(portwhy *w, const char *l)
 {
-	if (starts(l, "portkeys: showing the bar over pid ") ||
-	    starts(l, "portkeys: MENU, the in-game menu over pid ")) {
-		memset(w, 0, sizeof *w);
-		w->shown = true;
-	}
+	const bool runs = starts(l, "portkeys: showing the bar over pid ") ||
+	                  starts(l, "portkeys: MENU, the in-game menu over pid ");
+
+	if (runs) memset(w, 0, sizeof *w);
+	w->watched = true;
+	if (runs || starts(l, PORTWHY_DRAWS)) w->drew = true;
 }
 
 /* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
@@ -354,7 +357,6 @@ portwhy_cause portwhy_say(const portwhy *w, long seconds)
 {
 	if (w->ended) return PORTWHY_NONE;
 	if (w->cause == PORTWHY_MEMORY || w->cause == PORTWHY_ROOM) return w->cause;
-	if (seconds < 0 || seconds > PORTWHY_EARLY_S) return PORTWHY_NONE;
-	if (w->cause != PORTWHY_NONE) return w->cause;
-	return !w->shown && w->status > 0 && w->status < 128 ? PORTWHY_ERROR : PORTWHY_NONE;
+	if (w->cause != PORTWHY_NONE) return seconds >= 0 && seconds <= PORTWHY_EARLY_S ? w->cause : PORTWHY_NONE;
+	return w->watched && !w->drew && w->status > 0 && w->status < 128 ? PORTWHY_ERROR : PORTWHY_NONE;
 }

@@ -6801,11 +6801,12 @@ Update's page (11.17) with its own words, and its own art.
   **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
   repair: a library ZyperOS does not have, or one too old, on either side, or
   one the port cannot use; a runtime the system cannot open; a program it
-  cannot run; a crash; or a port that gave up by itself with an exit code of
-  its own (1 to 127) before its game had the display and with no cause in the
-  log: "This port closed with an error." Nothing after a port that ran longer than 20 s (the
-  memory's end and a full card apart, at any time), that was quit, or whose log has no sure
-  cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
+  cannot run; a crash; or a port that gave up by itself, with an exit code of
+  its own (1 to 127), no cause in the log and nothing ever drawn, which
+  portkeys sees on every handheld (`tools/pkdrew.c`): "This port closed with
+  an error." Nothing after a port that ran longer than 20 s (the memory's
+  end, a full card and that error apart, at any time), that was quit, or that
+  drew and whose log has no sure cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of
   the ones up to 256 KB checked, the ends of the bigger), and its settings

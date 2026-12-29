@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
                 '-I' + str(root / 'diatom/include'), str(root / 'tools/portkeys-flow-check.c'),
                 str(root / 'tools/pkkeys.c'), str(root / 'src/powerhold.c'), str(root / 'src/battempty.c'),
                 str(root / 'src/status.c'), str(root / 'src/look.c'), str(root / 'src/canvas.c'),
-                str(root / 'tools/pkhot.c'), str(root / 'diatom/src/chord.c'), str(root / 'src/idle.c'),
+                str(root / 'tools/pkhot.c'), str(root / 'tools/pkdrew.c'), str(root / 'diatom/src/chord.c'), str(root / 'src/idle.c'),
                 str(root / 'tools/pkrumble.c'), str(root / 'tools/pkline.c'),
                 str(root / 'src/menukeys.c'), str(root / 'src/menubutton.c'), str(root / 'src/hotkeys.c'),
                 str(root / 'src/throttle.c'), str(root / 'src/thermal.c'),
