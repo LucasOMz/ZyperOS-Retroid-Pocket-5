@@ -19,7 +19,8 @@
  * plays does, which STANDIN in its environment chooses: `fast` writes a 64
  * pixel PNG for every name but "gone", which gets a 404 page; `held` is `fast`
  * once the check lets it go (the file GO); `cut` ends by a signal with its
- * second file cut in the middle. So a held fetch is in flight for as
+ * second file cut in the middle, and `short` cuts 10002, goes on to the next
+ * and says that all went well, as curl does. So a held fetch is in flight for as
  * long as the check says, and a call that waited for it is one that came back
  * only after it was done. Each run writes "call" and its pid as it starts and
  * "done" as it ends.
@@ -149,6 +150,12 @@ static int standin(int argc, char **argv)
 			write_png(out);
 		}
 		if (pairs == 2 && mode && !strcmp(mode, "cut") && fflush(log) == 0 && truncate(out, 40) == 0) raise(SIGKILL);
+		/* All but its last byte: only the end tells it from a whole one */
+		if (mode && !strcmp(mode, "short") && strstr(url, "10002")) {
+			struct stat st;
+
+			if (stat(out, &st) != 0 || truncate(out, st.st_size - 1) != 0) return 97;
+		}
 	}
 	fclose(cfg);
 	fputs("done\n", log);
@@ -301,15 +308,20 @@ static void turned_off(void)
 	for (until = now_ms() + WAIT_MS; pid > 0 && kill((pid_t)pid, 0) == 0 && now_ms() < until; ) usleep(10 * 1000);
 	usleep(300 * 1000);     /* its thread's own end */
 
-	/* The launcher can still be there as its fetch is ended: the file curl
-	 * was writing begins as a PNG and is not whole, and is no badge */
-	sh("rm -f '%s'", LOG);
-	setenv("STANDIN", "cut", 1);
-	rb_fetch_loaded();
-	for (until = now_ms() + WAIT_MS; log_count("url ") < 2 && now_ms() < until; ) usleep(10 * 1000);
-	usleep(500 * 1000);
-	CHECK(log_count("url ") == 2, "the fetch that is cut: %d files asked for", log_count("url "));
-	CHECK(!rb_have(g_set, "10002"), "a badge cut in the middle as its fetch was ended is kept as a whole one");
+	/* A badge cut in the middle begins as a PNG and is none: by the fetch's
+	 * own end, with the launcher still there, or by a time limit or a lost
+	 * line, after which curl goes on and says that all went well. Those that
+	 * came whole beside it stay, and the next fetch asks for that one alone */
+	for (int i = 0; i < 2; i++) {
+		sh("rm -f '%s'", LOG);
+		setenv("STANDIN", i ? "short" : "cut", 1);
+		rb_fetch_loaded();
+		for (until = now_ms() + WAIT_MS; !(i ? log_has("done") : log_count("url ") >= 2) && now_ms() < until; ) usleep(10 * 1000);
+		usleep(500 * 1000);
+		CHECK(log_count("url ") == 2, "the %s fetch: %d files asked for", i ? "short" : "cut", log_count("url "));
+		CHECK(!rb_have(g_set, "10002"), "a badge cut by %s is kept as a whole one", i ? "a time limit" : "the end of its fetch");
+		CHECK(rb_have(g_set, "10001"), "a badge that came whole beside a cut one is thrown away");
+	}
 	rb_landed();
 	remove(GO);
 	sh("rm -rf '%s/Roms/GBA/.cheevos/badges'", ROOT);
