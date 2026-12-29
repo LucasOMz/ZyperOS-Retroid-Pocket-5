@@ -738,6 +738,22 @@ static bool end_at(int c, int frames)
 	return true;
 }
 
+void rw_follow(long at)
+{
+	if (!g.held) return;
+	if (at < rw_first()) at = rw_first();
+	if (at > g.now) at = g.now;
+	if (!walk_to(cell_of(at))) g.broke = true;
+}
+
+long rw_kept(long at)
+{
+	if (!g.held) return at;
+	if (at < rw_first()) at = rw_first();
+	if (at > g.now) at = g.now;
+	return g.tape[cell_of(at)]->at;
+}
+
 bool rw_land(long at, int *behind)
 {
 	int c, frames, i;

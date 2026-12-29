@@ -197,6 +197,22 @@ int main(void)
 	rw_hold();
 	ck(land(140), "and the tape before it is whole");
 
+	/* Made ready while held, wherever the hand went meanwhile; and the
+	 * state's own moment, with no frame to run */
+	fresh(30, 64u << 20);
+	play(300);
+	rw_hold();
+	rw_follow(40);
+	rw_follow(250);
+	rw_follow(120);
+	{
+		const long kept = rw_kept(120);
+		int behind = -1;
+
+		ck(kept <= 120 && kept > 120 - 60, "a state not far before it");
+		ck(rw_land(kept, &behind) && behind == 0 && whole() == sums[kept], "there at once");
+	}
+
 	/* Two rewinds close together are one, whichever way the second goes */
 	for (i = 0; i < 3; i++) {
 		const long second = i == 0 ? 60 : i == 1 ? 130 : 100;

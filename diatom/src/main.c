@@ -3784,7 +3784,9 @@ static void quick_ask(const char *key)
 #define LOOK_NAME_MS 2000
 #define LOOK_FADE_MS 400
 
-static struct { bool on, bare, was_slow; uint64_t at; } g_ff_held, g_slow_held;
+/* Held, Fast Forward goes up a step each time this has passed, to the top */
+#define CLIMB_MS 1200
+static struct { bool on, bare, was_slow; uint64_t at, up; } g_ff_held, g_slow_held;
 static uint64_t g_look_at;      /* when this speed came on, ms */
 static char     g_look_name[64];
 static const char *g_look_rom;
@@ -4391,6 +4393,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		diatom_levels_frame();
 		levels_tick();
 		audio_tick();
+		rw_follow(lround(at));
 		next += frame_us;
 		if (next > (double)diatom_port_now_us()) diatom_port_sleep_us(next - (double)diatom_port_now_us());
 		else next = (double)diatom_port_now_us();
@@ -4427,7 +4430,9 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			pop_up("REWIND", "UNDONE", "", 0);
 			how = "undone";
 		} else {
-			const long to = undo || *tap ? rw_last() : lround(at);
+			/* Off a tape that moves, the state it has there, so the game goes
+			 * on at once; the very moment only where it was chosen */
+			const long to = undo || *tap ? rw_last() : (still && !forward) || lround(at) >= rw_last() ? lround(at) : rw_kept(lround(at));
 			const rw_what gone = to < rw_last() ? rw_cut_after(to) : RW_NONE;
 
 			diatom_audio_tape_moved(DIATOM_TAPE_LAND, rw_last() - to);
@@ -5607,7 +5612,7 @@ static int run_session_inner(const diatom_session *sn)
 		{
 			unsigned acts = g_sel_acts;
 			int step = ((acts >> CHORD_FASTER) & 1) - ((acts >> CHORD_SLOWER) & 1);
-			bool normal = tapped_back, slow_again = false, slow_said = tapped_slow;
+			bool normal = tapped_back, slow_again = false, slow_said = tapped_slow, climbs = false;
 			const int ffwd_set = g_ffwd_set;
 
 			tapped_back = tapped_slow = false;
@@ -5672,7 +5677,7 @@ static int run_session_inner(const diatom_session *sn)
 						g_ff_held.on = true;
 						g_ff_held.bare = bare;
 						g_ff_held.was_slow = g_slow_on;
-						g_ff_held.at = now_ms();
+						g_ff_held.at = g_ff_held.up = now_ms();
 						/* On already, R2 alone holds it on, and it is off after */
 						if (g_speed_ix > 0) g_look_at = now_ms();
 						else acts |= 1u << CHORD_FFWD;
@@ -5687,11 +5692,14 @@ static int run_session_inner(const diatom_session *sn)
 					 * motion; a hold gives back what was on before it */
 					if (!tapped || g_ff_held.was_slow) normal = true;
 					slow_again = !tapped && g_ff_held.was_slow;
+				} else if (g_ff_held.on && g_speed_ix > 0 && g_speed_ix < SPEED_MAX_IX && now_ms() - g_ff_held.up >= CLIMB_MS) {
+					g_ff_held.up += CLIMB_MS;
+					climbs = true;
 				}
 			}
 			if ((acts & ((1u << CHORD_FASTER) | (1u << CHORD_SLOWER) | (1u << CHORD_FFWD))) ||
-			    ffwd_set >= 0 || normal || slow_said) {
-				int to = g_speed_ix + step;
+			    ffwd_set >= 0 || normal || slow_said || climbs) {
+				int to = g_speed_ix + step + climbs;
 
 				/* One press each way, as RetroArch's toggle: from 1x to
 				 * the speed it is given, from any fast step (one SELECT+R2
