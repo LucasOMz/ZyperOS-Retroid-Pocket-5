@@ -277,6 +277,7 @@ int ct_rows(const ct_model *m, ct_row *ids, menu_row *out, unsigned *vcol, ct_bu
 	}
 	ROW(CT_RESET, ((menu_row){ T(S_GAMEMENU_RESET_BUTTONS), NULL, ct_reset_live(m) }), 0u);
 	ROW(CT_HOTKEYS, ((menu_row){ ctl_page_name(CTL_HOTKEYS), NULL, true }), 0u);
+	if (m->speed_offered) ROW(CT_SPEED, ((menu_row){ T(S_SPEED_PAGE), NULL, true }), 0u);
 	/* The sticks' calibration, the handheld's and not the game's: after
 	 * Hotkeys, Calibrated in accent-ink as a changed button is (my pick in
 	 * the stick calibration lab, 2026-12-01) */

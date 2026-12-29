@@ -570,10 +570,11 @@ const char *plat_resident_error(void);   /* shared: resident.c */
 void plat_resident_on_unlock(void (*fn)(int id));   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when Diatom reports its speed step,
- * in halves (2 is 1x, 3 is 1.5x, up to 6, 3x, and 0 for Max): on every
- * SELECT+R2, SELECT+L2 and Fast Forward, and again when a game resumes fast.
+ * in quarters (4 is 1x, 6 is 1.5x, up to 12, 3x, 1 to 3 slow motion's, and 0
+ * for Max): on every step, Fast Forward and slow motion, and again when a game
+ * resumes fast; not where Diatom has said it on the game's picture itself.
  * A callback for the unlock's reason. NULL to stop. */
-void plat_resident_on_speed(void (*fn)(int half));   /* shared: resident.c */
+void plat_resident_on_speed(void (*fn)(int quarters));   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when R2 turned a PSP game's d-pad
  * into the left stick (true) or back (false): RUN stick=toggle, Diatom's

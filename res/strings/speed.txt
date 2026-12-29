@@ -1,0 +1,258 @@
+# Rewind and Speed (src/hotkeys_screen.c): MENU > System > Rewind and Speed and
+# a game's Controls tab > Rewind and Speed, under Hotkeys. Rewind, fast forward
+# and slow motion, for every game, a system or one game. A row's name is in
+# Title Case where English writes one, as every menu row; the note is one line
+# under the list, for the row the cursor is on. SELECT, L2 and R2 are buttons,
+# never translated.
+
+[speed.page]
+note = The page's name, a row of MENU > System and of a game's Controls tab and the page's heading. Little room in the Controls tab. Title Case where English writes one.
+en = Rewind and Speed
+zh-Hans = 倒带与速度
+es = Rebobinar y velocidad
+pt-BR = Retroceder e velocidade
+fr = Rembobinage et vitesse
+de = Rückspulen und Tempo
+ja = 巻き戻しと速度
+it = Riavvolgi e velocità
+vi = Tua lại và tốc độ
+ko = 되감기 및 속도
+ru = Перемотка и скорость
+
+[speed.rewind]
+note = A row: whether a game can be rewound. Its value is slots.auto (by the system), menu.on_title or menu.off_title, or speed.not_here. As hotkeys.rewind, as a noun where the language writes a switch so.
+en = Rewind
+zh-Hans = 倒带
+es = Rebobinar
+pt-BR = Retroceder
+fr = Rembobinage
+de = Zurückspulen
+ja = 巻き戻し
+it = Riavvolgi
+vi = Tua lại
+ko = 되감기
+ru = Перемотка назад
+
+[speed.not_here]
+note = The value of speed.rewind for a system whose games cannot be rewound (Nintendo 64, Dreamcast, PSP). Tight.
+en = Not Available
+zh-Hans = 不可用
+es = No disponible
+pt-BR = Indisponível
+fr = Indisponible
+de = Nicht verfügbar
+ja = 利用不可
+it = Non disponibile
+vi = Không có
+ko = 사용 불가
+ru = Недоступно
+
+[speed.length]
+note = A row: how far back a game can be rewound. Its value is speed.seconds.
+en = Rewind Length
+zh-Hans = 倒带时长
+es = Tiempo atrás
+pt-BR = Tempo de retrocesso
+fr = Durée de retour
+de = Rückspuldauer
+ja = 巻き戻しの長さ
+it = Durata riavvolgi
+vi = Độ dài tua lại
+ko = 되감기 길이
+ru = Длина перемотки
+
+[speed.seconds]
+note = A value of speed.length: %d is 10, 30 or 60.
+en = %d Seconds
+zh-Hans = %d 秒
+es = %d segundos
+pt-BR = %d segundos
+fr = %d secondes
+de = %d Sekunden
+ja = %d 秒
+it = %d secondi
+vi = %d giây
+ko = %d초
+ru = %d секунд
+
+[speed.slow]
+note = A row: slow motion's speed. Its value is 3/4x, 1/2x or 1/4x.
+en = Slow Motion Speed
+zh-Hans = 慢动作速度
+es = Velocidad de cámara lenta
+pt-BR = Velocidade da câmera lenta
+fr = Vitesse du ralenti
+de = Zeitlupentempo
+ja = スロー再生の速度
+it = Velocità rallentatore
+vi = Tốc độ quay chậm
+ko = 슬로 모션 속도
+ru = Скорость замедления
+
+[speed.sound]
+note = A row: the game's sound while it is rewound, fast or slow. Its value is menu.off_title or hotkeys.ff_follow. The same word as MENU's Sound tab.
+en = Sound
+zh-Hans = 声音
+es = Sonido
+pt-BR = Som
+fr = Son
+de = Ton
+ja = サウンド
+it = Audio
+vi = Âm thanh
+ko = 소리
+ru = Звук
+
+[speed.vhs]
+note = A switch: the picture and the sound get a video tape's faults, and REW, FF and SLOW are written as a video recorder writes them. VHS is not translated.
+en = VHS Effect
+zh-Hans = VHS 效果
+es = Efecto VHS
+pt-BR = Efeito VHS
+fr = Effet VHS
+de = VHS-Effekt
+ja = VHS エフェクト
+it = Effetto VHS
+vi = Hiệu ứng VHS
+ko = VHS 효과
+ru = Эффект VHS
+
+[speed.alone]
+note = A switch: L2 rewinds and R2 fast forwards with no SELECT held, in the games that do not use them. Title Case where English writes one.
+en = L2 and R2 Alone
+zh-Hans = 单独使用 L2 和 R2
+es = L2 y R2 solos
+pt-BR = Só L2 e R2
+fr = L2 et R2 seuls
+de = Nur L2 und R2
+ja = L2 と R2 だけで操作
+it = Solo L2 e R2
+vi = Chỉ L2 và R2
+ko = L2·R2만으로 조작
+ru = Только L2 и R2
+
+[speed.rewind_note]
+note = The line under the list on speed.rewind where it is On or Off.
+en = Goes back in the game.
+zh-Hans = 在游戏中往回倒。
+es = Vuelve atrás en el juego.
+pt-BR = Volta atrás no jogo.
+fr = Revient en arrière dans le jeu.
+de = Geht im Spiel zurück.
+ja = ゲームの場面を戻します。
+it = Torna indietro nel gioco.
+vi = Quay ngược lại trò chơi.
+ko = 게임을 뒤로 되돌립니다.
+ru = Возвращает игру назад.
+
+[speed.rewind_auto_note]
+note = The line under the list on speed.rewind where it is slots.auto, which is on for the simpler systems (NES, SNES, Game Boy) and off for the heavier ones (PlayStation, arcade games).
+en = Auto: on for simpler systems.
+zh-Hans = 自动：较简单的系统开启。
+es = Auto: sí en sistemas sencillos.
+pt-BR = Auto: sim em sistemas simples.
+fr = Auto : systèmes simples.
+de = Auto: an bei einfachen Systemen.
+ja = 自動：軽いシステムでオン。
+it = Auto: sui sistemi più semplici.
+vi = Tự động: hệ máy đơn giản.
+ko = 자동: 가벼운 시스템만 켜짐
+ru = Авто: для простых систем.
+
+[speed.rewind_heavy_note]
+note = The line under the list on speed.rewind for a system it is off for from the start (PlayStation, arcade games).
+en = Games may stutter with it on.
+zh-Hans = 开启后游戏可能会卡顿。
+es = El juego puede dar tirones.
+pt-BR = O jogo pode engasgar.
+fr = Le jeu peut saccader.
+de = Spiele können damit ruckeln.
+ja = オンだとカクつくことがあります。
+it = Il gioco può andare a scatti.
+vi = Trò chơi có thể bị giật.
+ko = 켜면 끊길 수 있습니다.
+ru = Игра может подтормаживать.
+
+[speed.length_note]
+note = The line under the list on speed.length.
+en = How far back a game can go.
+zh-Hans = 最多可以倒回多久。
+es = Hasta dónde puede volver.
+pt-BR = Até onde o jogo pode voltar.
+fr = Jusqu'où le jeu peut revenir.
+de = Wie weit es zurückgeht.
+ja = どこまで戻れるか。
+it = Fin dove può tornare.
+vi = Tua lại được bao xa.
+ko = 얼마나 되돌릴 수 있는지
+ru = Насколько назад можно уйти.
+
+[speed.slow_note]
+note = The line under the list on speed.slow. Rewind is hotkeys.rewind, the hotkey.
+en = Tap Rewind to turn it on.
+zh-Hans = 轻按倒带键开启。
+es = Toca Rebobinar para activarla.
+pt-BR = Toque em Retroceder para ligar.
+fr = Appuyer sur Rembobiner.
+de = Zurückspulen kurz antippen.
+ja = 巻き戻しを短く押すとオン。
+it = Tocca Riavvolgi per attivarlo.
+vi = Nhấn Tua lại để bật.
+ko = 되감기를 짧게 눌러 켭니다.
+ru = Нажмите «Перемотка назад».
+
+[speed.sound_note]
+note = The line under the list on speed.sound.
+en = At any speed but normal.
+zh-Hans = 用于正常速度以外的所有速度。
+es = A velocidad no normal.
+pt-BR = Fora da velocidade normal.
+fr = Hors vitesse normale.
+de = Bei jedem anderen Tempo.
+ja = 通常速度以外のときの音。
+it = A velocità non normale.
+vi = Khi không ở tốc độ thường.
+ko = 보통 속도가 아닐 때의 소리
+ru = Кроме обычной скорости.
+
+[speed.vhs_note]
+note = The line under the list on speed.vhs.
+en = Looks like a video tape.
+zh-Hans = 画面像录像带一样。
+es = Se ve como una cinta VHS.
+pt-BR = Parece uma fita VHS.
+fr = L'image d'une cassette VHS.
+de = Sieht aus wie eine VHS-Kassette.
+ja = ビデオテープのような画面。
+it = Sembra una videocassetta.
+vi = Trông như băng video.
+ko = 비디오테이프 같은 화면
+ru = Как на видеокассете.
+
+[speed.alone_note]
+note = The line under the list on speed.alone. SELECT is the button.
+en = Without SELECT, if unused.
+zh-Hans = 无需 SELECT，限游戏未使用时。
+es = Sin SELECT, si están libres.
+pt-BR = Sem SELECT, se estão livres.
+fr = Sans SELECT, s'ils sont libres.
+de = Ohne SELECT, wenn sie frei sind.
+ja = 空いていれば SELECT は不要。
+it = Senza SELECT, se sono liberi.
+vi = Không cần SELECT, nếu rảnh.
+ko = 쓰지 않는 게임에서 SELECT 없이
+ru = Без SELECT, если свободны.
+
+[speed.alone_used_note]
+note = The line under the list on speed.alone for a game that plays with L2 and R2 itself, so they stay its own.
+en = This game uses L2 and R2 itself.
+zh-Hans = 此游戏本身使用 L2 和 R2。
+es = Este juego usa L2 y R2.
+pt-BR = Este jogo usa L2 e R2.
+fr = Ce jeu se sert de L2 et R2.
+de = Dieses Spiel nutzt L2 und R2 selbst.
+ja = このゲームは L2 と R2 を使います。
+it = Questo gioco usa L2 e R2.
+vi = Trò chơi này dùng L2 và R2.
+ko = 이 게임은 L2와 R2를 사용합니다.
+ru = Эта игра сама использует L2 и R2.

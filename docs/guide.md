@@ -538,10 +538,10 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **X** (in the in-game menu) | Quit, from any row of any tab: the game ends and the shelf comes back, as A on Quit does. The Quit row shows the X button to remind you |
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
-| **SELECT+R2** (in game) | faster: 1.5x, 2x, 3x, Max |
-| **SELECT+L2** (in game) | slower, a step a press, back to normal speed |
+| **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, in a game that does not use it. See **Rewind, fast forward and slow motion** below |
+| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, and again to end it. **R2** held alone is fast forward too, in a game that does not use it |
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
-| **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
+| **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
@@ -735,8 +735,8 @@ which: **MENU > System > Hotkeys** for every game, or the Controls tab's
 **Hotkeys** row in a game, where **Applies To** says This Game, the system or
 Every Game, as Changing a button does. Each row is an action and its buttons:
 **Quick Save** (SELECT+R1 to start with), **Quick Load** (SELECT+L1),
-**Faster** (SELECT+R2), **Slower** (SELECT+L2), five that do nothing
-until you give them buttons: **Fast Forward**, **Next Shader**, **Next
+**Rewind** (SELECT+L2), **Fast Forward** (SELECT+R2), six that do nothing
+until you give them buttons: **Faster**, **Slower**, **Next Shader**, **Next
 Display**, **Reset Game** and **Quit**, and last **Microphone** (SELECT+Y),
 for Nintendo DS games (below). Press A on a row, hold SELECT, press
 the button you want, and let go. If those buttons already do something else,
@@ -754,11 +754,10 @@ for as long as you hold SELECT+Y: hold SELECT, press Y, and keep Y down
 in a DS game that listens: in any other game, and in a DS game before it
 first listens, SELECT+Y goes to the game as before.
 
-**Fast Forward** turns the game from normal speed to a fast one in one press,
-and back to normal speed in the next, from any fast step (one SELECT+R2
-reached too). Its speed is the row under it, **Fast Forward Speed**: Left and
-Right go round 1.5x, 2x, 3x and Max, 2x to start with. The Speed pop-up says
-each press.
+**Rewind** and **Fast Forward** are each a hold and a tap, below. Until 1.1.3
+SELECT+L2 and SELECT+R2 were Slower and Faster. If you had changed any of the
+three speed hotkeys, yours stay as they were and Rewind has no buttons until
+you give it some.
 
 The screenshot is MENU's, not SELECT's: **Screenshot** (MENU+L1) and **Lock
 Screen** (MENU+L2), at the end of **MENU > System > Hotkeys** with **Hold to
@@ -928,6 +927,7 @@ than any one console:
 | **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Immich** | your own photo server: `Off`, `On`, `Backup off`, or `Sign in again` - see [Immich](#immich) |
 | **Date & Time** | the clock and the time zone, set with left and right - see below |
+| **Rewind and Speed** | in System, under Hotkeys: rewind, fast forward and slow motion, for every game - see **Rewind, fast forward and slow motion** above |
 | **Clock** | `12-hour` or `24-hour`, for the clock on the shelf and here. `12-hour` on a new device |
 | **Power Button** | **A** opens its page. **Turn On** is how long POWER is held to start the handheld: `Press`, the shortest and what a new card has, or `Hold 0.5 s`, and `Hold 1 s` or `Hold 2 s` too on the TrimUI handhelds and the RG35XX SP, whose power chip has them. The handheld's power chip keeps the time, so it holds while the handheld is off; a battery run flat puts the chip's own back for one start. **Turn Off** is `Press`, what a new card has, or `Hold`, POWER held for a second - see [POWER](#controls-and-menus) |
 | **Auto Off** | how long a game or a menu waits without a button before the handheld turns off, `2 min` on a new device; the home screen has its own line. **A** opens the page - see [When nobody presses a button](#when-nobody-presses-a-button). On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
@@ -1799,19 +1799,41 @@ emulator's own turbo rather than ZyperOS's, so it is only there on Game Boy
 Advance, on mGBA; on gpSP, which has none, and on Game Boy and Game Boy Color,
 which have no L and R, they do nothing.
 
-**Faster and slower** are SELECT+R2 and SELECT+L2 in a game. Each press of R2
-steps the speed to 1.5x, 2x, 3x and Max, each press of L2 back down to normal, and
-the step shows at the bottom of the screen. Max has no top: the game runs as
-fast as the handheld can, and On-Screen Stats says the speed it reached. The
-**Fast Forward** hotkey (under Hotkeys above) goes to its speed and back in
-one press each way. **Hotkeys > Fast Forward Sound** starts on **Follow Speed**.
-The game's sound gets faster and higher as the game speeds up.
-Game recordings still keep these fast sections silent. Choose **Mute**
-to silence the game while it runs fast. Some cores stop sending sound at fast
+**Rewind, fast forward and slow motion** work as a video recorder's do.
+
+- **Rewind:** hold SELECT+L2 and the game goes back; let go and you play on
+  from there. While you hold it, R2 goes forward again as far as you came,
+  and Y puts you back where you started.
+- **Fast forward:** hold SELECT+R2. Tap it and the game stays fast until you
+  tap it again.
+- **Slow motion:** tap SELECT+L2, and again to end it. While the game is fast
+  or slow, a tap of SELECT+L2 is always back to normal speed.
+- **L2 and R2 alone:** in a game that does not use them, hold L2 or R2 without
+  SELECT for the same rewind and fast forward.
+
+**MENU > System > Rewind and Speed** has the settings for every game, and the
+Controls tab's **Rewind and Speed** row in a game has them for This Game, the
+system or Every Game:
+
+| | |
+|---|---|
+| **Rewind** | `Auto`, `On` or `Off`. Auto is on for the systems your handheld runs with time to spare (NES, SNES, Genesis, Game Boy, Game Boy Advance and others like them) and off for the heavier ones (PlayStation, Nintendo DS, arcade games), whose games may stutter with it on. Nintendo 64, Dreamcast, NAOMI, Atomiswave, Saturn and PSP games cannot rewind; slow motion and fast forward work there |
+| **Rewind Length** | how far back a game can go: `10`, `30` or `60 Seconds` |
+| **Fast Forward Speed** | `1.5x`, `2x`, `3x` or `Max`. Max has no top: the game runs as fast as the handheld can, and On-Screen Stats says the speed it reached |
+| **Slow Motion Speed** | `3/4x`, `1/2x` or `1/4x` |
+| **Sound** | `Follow Speed`, the game's sound faster, slower or backward with the picture, or `Off`, silence at every speed but the normal one |
+| **VHS Effect** | the lines, the jumps and the words of a video tape while a game rewinds, and its words at the other speeds |
+| **L2 and R2 Alone** | whether L2 and R2 work without SELECT. A game that uses them keeps them, whatever this says |
+
+Achievements go back with the game: the progress toward one is what it was at
+that moment, and one already won stays won.
+**Faster** and **Slower** (under Hotkeys above) step the speed through 1.5x,
+2x, 3x and Max and back, once you give them buttons. Game recordings keep fast
+and slow sections silent. Some cores stop sending sound at fast
 speeds. Music in MP4 keeps its own speed. The picture moves in steps because the
 handheld draws every other frame to give the game more time. Each game starts
 at normal speed, and the speed stays where you left it through the in-game
-menu. MENU+R1 was fast forward until 1.0.2.
+menu.
 
 The speed is as fast as the game can go, up to the step. NES games reach it,
 and Genesis comes close. A heavy SNES or Game Boy Advance game tops out at
@@ -3790,8 +3812,8 @@ The settings carry across games. **VOL+** and **VOL−** adjust the master
 volume without changing the balance.
 
 In the in-game menu press **SELECT** for Quick Settings, then **A** to
-open MP4 or **Y** to pause or play. **Fast Forward Sound >
-Mute** silences just the game while it runs fast. The shared mix applies
+open MP4 or **Y** to pause or play. **Rewind and Speed >
+Sound > Off** silences just the game while it runs fast or slow. The shared mix applies
 to games run by Diatom. Standalone programs such as PICO-8 keep their
 own audio rules. Older builds without these rows use Music Only.
 

@@ -47,6 +47,20 @@ vi = Tua nhanh
 ko = 빨리 감기
 ru = Ускорение
 
+[hotkeys.rewind]
+note = A row of the Hotkeys list: SELECT and a button, held, take the game back; tapped, slow motion on or off. The verb as a VCR says it, the other way from hotkeys.ffwd. Title Case where English writes one.
+en = Rewind
+zh-Hans = 倒带
+es = Rebobinar
+pt-BR = Retroceder
+fr = Rembobiner
+de = Zurückspulen
+ja = 巻き戻し
+it = Riavvolgi
+vi = Tua lại
+ko = 되감기
+ru = Перемотка назад
+
 [hotkeys.ff_speed]
 note = A row of the Hotkeys list, under hotkeys.ffwd: the speed Fast Forward turns on, round on Left and Right, its value 1.5x, 2x, 3x or popup.speed_max. As controls.faster's speeds. Title Case where English writes one.
 en = Fast Forward Speed
@@ -61,22 +75,8 @@ vi = Tốc độ tua nhanh
 ko = 빨리 감기 속도
 ru = Скорость ускорения
 
-[hotkeys.ff_sound]
-note = Row below Fast Forward Speed. Game audio during any fast step.
-en = Fast Forward Sound
-zh-Hans = 快进声音
-es = Sonido al avanzar
-pt-BR = Som no avanço
-fr = Son accéléré
-de = Ton beim Vorspulen
-ja = 早送り中の音
-it = Audio accelerato
-vi = Âm thanh khi tua
-ko = 빨리 감기 소리
-ru = Звук при ускорении
-
 [hotkeys.ff_follow]
-note = The game sound speeds up with the game. The other choice is Mute.
+note = A value of Rewind and Speed's Sound row (speed.sound): the game sound speeds up and slows down with the game. The other choice is Off.
 en = Follow Speed
 zh-Hans = 跟随速度
 es = Al ritmo
@@ -186,6 +186,34 @@ it = In gioco, con SELECT premuto.
 vi = Trong trò chơi, khi giữ SELECT.
 ko = 게임 중 SELECT와 함께 누르세요.
 ru = В игре, при удерживании SELECT.
+
+[hotkeys.rewind_note]
+note = The footer of the Hotkeys list while the cursor is on Rewind (hotkeys.rewind): what a hold and what a tap of its keys do. One line, as hotkeys.game_note.
+en = Hold: rewind. Tap: slow motion.
+zh-Hans = 按住倒带，轻按慢动作。
+es = Mantén: atrás. Toca: lenta.
+pt-BR = Segure: volta. Toque: lenta.
+fr = Maintenir : retour. Appui : ralenti.
+de = Halten: zurück. Tippen: Zeitlupe.
+ja = 長押し：巻き戻し　短く：スロー
+it = Tieni: indietro. Tocca: lento.
+vi = Giữ: tua lại. Nhấn: quay chậm.
+ko = 길게: 되감기, 짧게: 슬로 모션
+ru = Нажать коротко: медленно.
+
+[hotkeys.ffwd_note]
+note = The footer of the Hotkeys list while the cursor is on Fast Forward, and of Rewind and Speed's list on Fast Forward Speed: what a hold and what a tap of its keys do. One line, as hotkeys.game_note.
+en = Hold: fast. Tap: stays fast.
+zh-Hans = 按住快进，轻按保持快进。
+es = Mantén: rápido. Toca: se queda.
+pt-BR = Segure: rápido. Toque: continua.
+fr = Maintenir : vite. Appui : reste.
+de = Halten: schnell. Tippen: bleibt.
+ja = 長押し：早送り　短く：続ける
+it = Tieni: veloce. Tocca: resta.
+vi = Giữ: tua nhanh. Nhấn: giữ luôn.
+ko = 길게: 빨리 감기, 짧게: 유지
+ru = Нажать коротко: оставить.
 
 [hotkeys.mic_note]
 note = The Hotkeys list's footer, as hotkeys.game_note, while the cursor is on hotkeys.mic: while its buttons are held, a DS game hears a blow into its microphone; in other games it does nothing. "Held" is the hotkey's keys held down. One line at the menu's size in the widest panel, about 750 units: about as long as English's.

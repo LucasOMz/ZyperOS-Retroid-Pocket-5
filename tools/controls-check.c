@@ -493,8 +493,8 @@ static void in_a_game(void)
 				ck(pages >= 2 && !strcmp(heads[pages - 2], "Controls: Hotkeys"), msg);
 				/* The speed on every system; a quick save and load where its
 				 * core keeps a state, and nowhere else */
-				snprintf(msg, sizeof msg, "%s: SELECT+R2/L2 are not Faster and Slower", s->tag);
-				ck(says(all, n, "SELECT+R2", "Faster") && says(all, n, "SELECT+L2", "Slower"), msg);
+				snprintf(msg, sizeof msg, "%s: SELECT+L2/R2 are not Rewind and Fast Forward", s->tag);
+				ck(says(all, n, "SELECT+L2", "Rewind") && says(all, n, "SELECT+R2", "Fast Forward"), msg);
 				snprintf(msg, sizeof msg, "%s: quick save %s, its core %s states", s->tag,
 				         says(all, n, "SELECT+R1", "Quick save") ? "said" : "not said",
 				         ctl_has_states(s->tag) ? "keeps" : "keeps no");
@@ -592,7 +592,7 @@ static void in_a_game(void)
 			{ "SFC",  "", "sfc", "SELECT+R1", "Quick save" },
 			{ "SFC",  "", "sfc", "SELECT+L1", "Quick load" },
 			{ "SFC",  "", "sfc", "(note)", "SELECT alone stays the game's" },
-			{ "SCUMMVM", "", "scummvm", "SELECT+R2", "Faster" },
+			{ "SCUMMVM", "", "scummvm", "SELECT+R2", "Fast Forward" },
 			{ "NDS",  "", "nds", "L2", "Other screen" },
 			{ "NDS",  "", "nds", "R2", "Stylus on/off" },
 			/* the Microphone, held: a DS game's hotkey alone */

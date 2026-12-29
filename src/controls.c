@@ -242,7 +242,7 @@ static int hotkey_rows(menu_row *out, bool states, bool mic, bool select_note)
 	static const str_id SAID[] = {
 		S_CONTROLS_QUICK_SAVE, S_CONTROLS_QUICK_LOAD, S_CONTROLS_FASTER, S_CONTROLS_SLOWER,
 		S_HOTKEYS_SHADER, S_HOTKEYS_DISPLAY, S_HOTKEYS_RESET, S_GAMEMENU_QUIT,
-		S_HOTKEYS_FFWD, S_HOTKEYS_MIC
+		S_HOTKEYS_FFWD, S_HOTKEYS_MIC, S_HOTKEYS_REWIND
 	};
 	_Static_assert(sizeof SAID / sizeof SAID[0] == HK_ACTS, "a name for every hotkey");
 	static char keys[HK_ACTS][24];
@@ -764,6 +764,25 @@ static const ctl_extra *extra_for(const char *tag)
 bool ctl_game_known(const char *tag)
 {
 	return pad_for(tag, NULL, NULL) != NULL || pad_for(tag, "fds", NULL) != NULL;
+}
+
+bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
+{
+	/* What each core says it reads (RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS)
+	 * and reads, on RetroPad's L2 and R2: nothing. mGBA's are a turbo of L
+	 * and R, buttons no Game Boy has. */
+	static const char *const FREE[] = {
+		"snes9x2010", "snes9x", "snes9x_beehive", "genesis_plus_gx", "genesis_plus_gx_beehive",
+		"fceumm", "gambatte", "gpsp", "mednafen_ngp", "handy", "prosystem"
+	};
+	const ctl_pad *pd = pad_for(tag, ext, core);
+	int i;
+
+	if (!pd || !core || label_set(&pd->pad[P_L2]) || label_set(&pd->pad[P_R2])) return false;
+	if (!strcmp(core, "mgba")) return !strcmp(tag, "GB") || !strcmp(tag, "GBC");
+	for (i = 0; i < (int)(sizeof FREE / sizeof FREE[0]); i++)
+		if (!strcmp(core, FREE[i])) return true;
+	return false;
 }
 
 bool ctl_has_mic(const char *tag)

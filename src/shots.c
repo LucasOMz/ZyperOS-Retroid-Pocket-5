@@ -193,10 +193,10 @@ static const char *shot_notice_key = "";
  * player2_waiting|player2_cable|alone:
  * the pop-up of the SELECT hotkeys, as on_quick and on_speed put it over a
  * game (notice_render, no badge, no Zyper), and Player 2's pop-ups and
- * notices; N is the step for speed, in halves (3 is 1.5x) */
+ * notices; N is the step for speed, in quarters (6 is 1.5x) */
 const char *shot_popup;
 static const char *shot_popup_pic;   /* --popup shot: the picture in it */
-int shot_popup_half = 2;
+int shot_popup_quarters = 4;
 
 /* The drawing and the tone of each, as its caller gives them over a game: the
  * first whose name `popup` starts with */
@@ -3473,7 +3473,7 @@ static void shot_compose_once(app *a)
 			         T(!strcmp(shot_popup, "stick_on") ? S_POPUP_STICK_ON : S_POPUP_STICK_OFF));
 		} else {
 			shot_notice_head = T(S_POPUP_SPEED);
-			speed_said(shot_popup_half, pbody, sizeof pbody);
+			speed_said(shot_popup_quarters, pbody, sizeof pbody);
 		}
 	}
 	if (shot_notice) {

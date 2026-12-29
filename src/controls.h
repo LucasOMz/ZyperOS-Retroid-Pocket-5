@@ -196,6 +196,12 @@ int ctl_game_rows(const ctl_game *g, int page, menu_row *out, ctl_buf *b);
  * (src/portmenu.h). */
 bool ctl_game_known(const char *tag);
 
+/* Whether the handheld's L2 and R2 do nothing in a game of this system on
+ * this core, so Rewind and Fast Forward can have them with no SELECT held
+ * (Diatom's alone=): the core reads neither, and this page names neither.
+ * Only cores looked at are free; any other keeps its buttons. */
+bool ctl_free_triggers(const char *tag, const char *ext, const char *core);
+
 /* Whether a system's core keeps save states, so its in-game menu has a quick
  * slot and SELECT+R1 and SELECT+L1 save and load it: every system Diatom
  * runs but ScummVM and TIC-80, whose cores keep none, and J2ME's on a

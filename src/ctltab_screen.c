@@ -147,6 +147,7 @@ static void refresh(const ctlscr_game *g)
 	if (!file[0] || !core_game_get(g->s, file, g_cs.core, sizeof g_cs.core))
 		snprintf(g_cs.core, sizeof g_cs.core, "%s", g->s->core);
 	m->core = g_cs.core;
+	m->speed_offered = strncmp(g_cs.core, RUN_PREFIX, strlen(RUN_PREFIX)) != 0;
 	m->sys_label = g_cs.label;
 	m->sys_name = g->s->name;
 	m->map = g->s->map;
@@ -269,6 +270,9 @@ static void send_stick(const ctlscr_game *g, bool on);
 static void send_all(const ctlscr_game *g)
 {
 	send_map(g);
+	/* L2 or R2 given something, or left with nothing: whose each is with
+	 * no SELECT held */
+	if (g->running) hotkeys_send(g->s, g->file);
 	if (rms_stick_offered(g->s)) send_stick(g, rms_stick_get(g->s, g->file));
 }
 
@@ -1003,18 +1007,18 @@ static void pick(app *a, const ctlscr_game *g, int button)
 	back_to_tab();
 }
 
-/* The Hotkeys row: the hotkeys of this game, its system or every game
+/* The Hotkeys row, and Rewind and Speed's under it: the hotkeys of this game, its system or every game
  * (src/hotkeys_screen.h), at their own width and with no handheld; its last
  * row, All Controls, the read-only pages the row opened before, less the
  * system's buttons the tab shows */
-static void pages(app *a, const ctlscr_game *g)
+static void pages(app *a, const ctlscr_game *g, bool speed)
 {
 	cs_ctx c;
 	menu_style st = cs_style(g, false);
 
 	memset(&c, 0, sizeof c);
 	c.g = g;
-	hotkeys_ingame(a, &st, &c, g->s, g->file, g->title, g->running);
+	(speed ? speed_ingame : hotkeys_ingame)(a, &st, &c, g->s, g->file, g->title, g->running);
 	g_cs.stale = true;
 }
 
@@ -1137,7 +1141,10 @@ menu_result ctlscr_key(app *a, const ctlscr_game *g, in_button key, int id)
 		if (key == IN_ACCEPT && ct_reset_live(m)) reset(a, g);
 		break;
 	case CT_HOTKEYS:
-		if (key == IN_ACCEPT) pages(a, g);
+		if (key == IN_ACCEPT) pages(a, g, false);
+		break;
+	case CT_SPEED:
+		if (key == IN_ACCEPT) pages(a, g, true);
 		break;
 	case CT_STICKS:
 		if (key == IN_ACCEPT && m->sticks) sticks(a, g);

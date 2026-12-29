@@ -25,9 +25,9 @@ volume control. A moving volume bar alone cannot verify playback.
 
 ## Try fast forward
 
-Use **Hotkeys > Fast Forward Sound > Follow Speed** (the default). Step
+Use **Rewind and Speed > Sound > Follow Speed** (the default). Step
 through 1.5×, 2×, 3× and Max, then go back to 1×. The pitch should follow
-the speed the game reaches. **Mute** silences the game during fast forward
+the speed the game reaches. **Off** silences the game during fast forward
 and leaves the player's tempo alone. Cores that stop delivering samples
 when they see GET_FASTFORWARDING can still be silent.
 
@@ -62,7 +62,7 @@ userdata pilot file has no effect.
    to check that all three settings persist.
 3. With a game paused, press SELECT then A to open MP4. Seek inside the track,
    resume the game and change speed. Only the game should change pitch.
-   Repeat with **Fast Forward Sound** set to **Mute**.
+   Repeat with **Rewind and Speed > Sound** set to **Off**.
 4. With a song playing, choose **Off** at Home. The song should continue
    until you launch a game. Only **Game Volume** should appear. Check the
    song stays paused through the game and its menu, then resumes at the

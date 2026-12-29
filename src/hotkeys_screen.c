@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See hotkeys_screen.h. The Hotkeys list, its capture screen and its swap
- * question; the rules are src/hotkeys.c's and what is kept src/hkstore.c's. */
+ * question, and Rewind and Speed's list, the other half of the same table; the rules are src/hotkeys.c's and what is kept src/hkstore.c's. */
 #include "hotkeys_screen.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #include "aout_route.h"
+#include "app.h"
 #include "controls.h"
 #include "design.h"
 #include "device/profile.h"
@@ -20,6 +21,7 @@
 #include "menu.h"
 #include "menu_pick.h"   /* menu_rows_print: --rows-report */
 #include "platform.h"
+#include "remapstore.h"
 #include "storage_screen.h"
 #include "sysrec_screen.h"
 #include "ui.h"
@@ -40,14 +42,16 @@ enum { HKR_SCOPE = 100, HKR_HOME, HKR_FOOT_RULE, HKR_RESET, HKR_ALL,
 /* ...and the room for them, a glyph and the grid's eight above and below */
 #define HK_CAPTURE_H     (HK_CAPTURE_GLYPH + DS_GRID * 8)
 
-/* Fast Forward's speed, the row under it (HKR_MAX had a row spare for it) */
-enum { HKR_FF_SPEED = 120, HKR_FF_SOUND };
+/* Rewind and Speed's rows, every one a choice of a few words */
+enum { HKR_FF_SPEED = 120, HKR_FF_SOUND, HKR_REWIND, HKR_LENGTH, HKR_SLOW, HKR_VHS, HKR_ALONE };
+#define SPD_ROWS 7
 
 typedef struct {
 	app              *a;
 	const system_cfg *s;          /* NULL: MENU > System's, Every Game */
 	const char       *file, *title;
 	bool              running;
+	bool              speed;      /* Rewind and Speed's list, not Hotkeys' */
 	hks_scope         scope;
 	/* the screen this opened over, and its context (a game's Controls tab) */
 	const menu_style *over;
@@ -57,7 +61,6 @@ typedef struct {
 	int               n;
 	unsigned          vcol[HKR_MAX];
 	unsigned char     sound[HKR_MAX];
-	char              ff_val[16];
 	char              val[HK_ACTS][CTL_KEYS_MAX];
 	char              home[CTL_KEYS_MAX];
 	char              scope_val[CFG_STR];
@@ -71,26 +74,69 @@ typedef struct {
 	 * on A, Left and Right step them in place (DESIGN.md 11.3), and their
 	 * words for the lists */
 	menu_choice       choice[HKR_MAX];
-	const char       *scope_lab[3], *ff_lab[HK_FF_STEPS], *ff_sound[2], *mb_lab[MB_COUNT], *hold_lab[MK_HOLDS];
-	char              scope_txt[3][CFG_STR], ff_txt[HK_FF_STEPS][16], mb_txt[MB_COUNT][CTL_KEYS_MAX],
+	const char       *scope_lab[3], *spd_lab[SPD_ROWS][4], *mb_lab[MB_COUNT], *hold_lab[MK_HOLDS];
+	char              scope_txt[3][CFG_STR], spd_txt[SPD_ROWS][4][32], mb_txt[MB_COUNT][CTL_KEYS_MAX],
 	                  hold_txt[MK_HOLDS][24];
 } hk_page;
 
 static const str_id ACT_LABEL[] = {
 	S_HOTKEYS_QUICK_SAVE, S_HOTKEYS_QUICK_LOAD, S_CONTROLS_FASTER, S_CONTROLS_SLOWER,
 	S_HOTKEYS_SHADER, S_HOTKEYS_DISPLAY, S_HOTKEYS_RESET, S_GAMEMENU_QUIT,
-	S_HOTKEYS_FFWD, S_HOTKEYS_MIC
+	S_HOTKEYS_FFWD, S_HOTKEYS_MIC, S_HOTKEYS_REWIND
 };
 _Static_assert(sizeof ACT_LABEL / sizeof ACT_LABEL[0] == HK_ACTS, "a name for every hotkey");
 
 
 /* ---- what is shown --------------------------------------------------------- */
 
-void speed_said(int half, char *out, size_t n)
+void speed_said(int quarters, char *out, size_t n)
 {
-	if (half <= 0)    snprintf(out, n, "%s", T(S_POPUP_SPEED_MAX));
-	else if (half % 2) snprintf(out, n, T(S_POPUP_SPEED_HALF), half / 2);
-	else              snprintf(out, n, T(S_POPUP_SPEED_WHOLE), half / 2);
+	/* Slow motion's as fractions, the same in every language */
+	static const char *const SLOW[] = { "1/4x", "1/2x", "3/4x" };
+
+	if (quarters <= 0)         snprintf(out, n, "%s", T(S_POPUP_SPEED_MAX));
+	else if (quarters < 4)     snprintf(out, n, "%s", SLOW[quarters - 1]);
+	else if (quarters % 4)     snprintf(out, n, T(S_POPUP_SPEED_HALF), quarters / 4);
+	else                       snprintf(out, n, T(S_POPUP_SPEED_WHOLE), quarters / 4);
+}
+
+/* Whether a game of `s` plays with L2 or R2: a button the player gave
+ * something is the game's, whatever its core reads */
+static void free_triggers(const system_cfg *s, const char *file, bool *l2, bool *r2)
+{
+	const char *dot = file ? strrchr(file, '.') : NULL;
+	char core[CFG_STR];
+	rm_table sent;
+	bool idle;
+
+	*l2 = *r2 = false;
+	if (!s) return;
+	if (!file || !file[0] || !core_game_get(s, file, core, sizeof core)) snprintf(core, sizeof core, "%s", s->core);
+	idle = ctl_free_triggers(s->tag, dot ? dot + 1 : NULL, core);
+	if (!idle) return;
+	rms_sent(s, file ? file : "", rms_stick_get(s, file ? file : ""), &sent);
+	*l2 = sent.b[RM_L2].to == RM_NONE || (sent.b[RM_L2].to == rm_own(RM_L2) && !sent.b[RM_L2].turbo);
+	*r2 = sent.b[RM_R2].to == RM_NONE || (sent.b[RM_R2].to == rm_own(RM_R2) && !sent.b[RM_R2].turbo);
+}
+
+void hotkeys_run(const system_cfg *s, const char *file, char *keys, size_t kn, char *speed, size_t sn)
+{
+	hk_table t;
+	bool l2, r2;
+
+	hks_get(HKS_GAME, s->tag, file, &t);
+	hk_run(&t, keys, kn);
+	free_triggers(s, file, &l2, &r2);
+	hk_run_speed(&t, s->rewind_on, l2, r2, speed, sn);
+}
+
+void hotkeys_send(const system_cfg *s, const char *file)
+{
+	char keys[200], speed[160];
+
+	hotkeys_run(s, file, keys, sizeof keys, speed, sizeof speed);
+	fprintf(stderr, "hotkeys: %s %s %s\n", s->tag, keys, speed);
+	plat_resident_line("SETHOTKEYS\tkeys=%s\t%s", keys, speed);
 }
 
 static void shown(const hk_page *p, hk_table *t, hk_table *back, bool *own)
@@ -107,14 +153,7 @@ static void shown(const hk_page *p, hk_table *t, hk_table *back, bool *own)
  * the list shows */
 static void send(const hk_page *p)
 {
-	hk_table t;
-	char run[200];
-
-	if (!p->running || !p->s) return;
-	hks_get(HKS_GAME, p->s->tag, p->file, &t);
-	hk_run(&t, run, sizeof run);
-	fprintf(stderr, "hotkeys: %s %s ffspeed=%s\n", p->s->tag, run, hk_ff_word(t.ff));
-	plat_resident_line("SETHOTKEYS\tkeys=%s\tffspeed=%s\tffmute=%d", run, hk_ff_word(t.ff), t.ff_mute);
+	if (p->running && p->s) hotkeys_send(p->s, p->file);
 }
 
 static const char *scope_said(hk_page *p)
@@ -144,6 +183,8 @@ static const char *scope_said(hk_page *p)
 static str_id foot_id(int id)
 {
 	if (id == HK_MIC) return S_HOTKEYS_MIC_NOTE;
+	if (id == HK_REWIND) return S_HOTKEYS_REWIND_NOTE;
+	if (id == HK_FFWD) return S_HOTKEYS_FFWD_NOTE;
 	if (id >= 0 && id < HK_ACTS) return S_HOTKEYS_GAME_NOTE;
 	if (id == HKR_MK_SHOT && sysrec_can()) return S_HOTKEYS_SHOT_NOTE;
 	if (id == HKR_MK_SHOT || id == HKR_MK_LOCK) return S_HOTKEYS_MENU_NOTE;
@@ -152,9 +193,34 @@ static str_id foot_id(int id)
 	return S_COUNT;
 }
 
+/* The same for Rewind and Speed's rows: what a choice does, and for Rewind
+ * what Auto is, or that a system it is not on for from the start may
+ * stutter with it */
+static str_id speed_foot_id(const hk_page *p, int id)
+{
+	hk_table t, back;
+	bool l2, r2;
+
+	shown(p, &t, &back, NULL);
+	switch (id) {
+	case HKR_REWIND:
+		if (!p->s) return t.rewind == HK_RW_AUTO ? S_SPEED_REWIND_AUTO_NOTE : S_SPEED_REWIND_NOTE;
+		return p->s->rewind_on ? S_SPEED_REWIND_NOTE : S_SPEED_REWIND_HEAVY_NOTE;
+	case HKR_LENGTH:   return S_SPEED_LENGTH_NOTE;
+	case HKR_FF_SPEED: return S_HOTKEYS_FFWD_NOTE;
+	case HKR_SLOW:     return S_SPEED_SLOW_NOTE;
+	case HKR_FF_SOUND: return S_SPEED_SOUND_NOTE;
+	case HKR_VHS:      return S_SPEED_VHS_NOTE;
+	case HKR_ALONE:
+		free_triggers(p->s, p->file, &l2, &r2);
+		return p->s && !l2 && !r2 ? S_SPEED_ALONE_USED_NOTE : S_SPEED_ALONE_NOTE;
+	default:           return S_COUNT;
+	}
+}
+
 static void foot_for(hk_page *p, int id)
 {
-	const str_id f = foot_id(id);
+	const str_id f = p->speed ? speed_foot_id(p, id) : foot_id(id);
 
 	snprintf(p->foot, sizeof p->foot, "%s", f < S_COUNT ? T(f) : "");
 	/* Said as it changes, for check-menukeys: the line each row has */
@@ -178,12 +244,129 @@ static void at_row(app *a, void *ctx, int sel)
 	if (sel >= 0 && sel < p->n) foot_for(p, p->ids[sel]);
 }
 
+/* Rewind and Speed's rows from the top, and what each says and has on:
+ * `count` choices in p->spd_txt[at] (none: no such row here; one: a row that
+ * only says something), `cur` the one on and `was` the one the scope under
+ * this has. Returns the row's name. */
+static const int SPD_ORDER[SPD_ROWS] = {
+	HKR_REWIND, HKR_LENGTH, HKR_FF_SPEED, HKR_SLOW, HKR_FF_SOUND, HKR_VHS, HKR_ALONE
+};
+
+static str_id speed_row(hk_page *p, int id, const hk_table *t, const hk_table *back, int at,
+                        int *count, int *cur, int *was)
+{
+	/* A system whose cores draw with the GPU has no picture to go back to,
+	 * and none to draw a tape's faults on */
+	const bool gpu = p->s && p->s->needs_gpu_frames;
+	char (*txt)[32] = p->spd_txt[at];
+	str_id name = S_SPEED_REWIND;
+	int k;
+
+	*count = 2;
+	*cur = *was = 0;
+	switch (id) {
+	case HKR_REWIND:
+		if (gpu) {
+			*count = 1;
+			snprintf(txt[0], sizeof txt[0], "%s", T(S_SPEED_NOT_HERE));
+		} else if (p->s) {
+			/* A system's or a game's: On or Off, whatever says so */
+			*cur = hk_rewinds(t, p->s->rewind_on);
+			*was = hk_rewinds(back, p->s->rewind_on);
+		} else {
+			*count = HK_RW_STATES;
+			*cur = t->rewind;
+			*was = back->rewind;
+			snprintf(txt[HK_RW_AUTO], sizeof txt[0], "%s", T(S_SLOTS_AUTO));
+			snprintf(txt[HK_RW_ON], sizeof txt[0], "%s", T(S_MENU_ON_TITLE));
+			snprintf(txt[HK_RW_OFF], sizeof txt[0], "%s", T(S_MENU_OFF_TITLE));
+		}
+		break;
+	case HKR_LENGTH:
+		name = S_SPEED_LENGTH;
+		*count = gpu ? 0 : HK_RL_STEPS;
+		*cur = t->length;
+		*was = back->length;
+		for (k = 0; k < HK_RL_STEPS; k++) snprintf(txt[k], sizeof txt[k], T(S_SPEED_SECONDS), hk_seconds(k));
+		break;
+	case HKR_FF_SPEED:
+		name = S_HOTKEYS_FF_SPEED;
+		*count = HK_FF_STEPS;
+		*cur = t->ff;
+		*was = back->ff;
+		for (k = 0; k < HK_FF_STEPS; k++) speed_said(hk_ff_quarters(k), txt[k], sizeof txt[k]);
+		break;
+	case HKR_SLOW:
+		name = S_SPEED_SLOW;
+		*count = HK_SM_STEPS;
+		*cur = t->slow;
+		*was = back->slow;
+		for (k = 0; k < HK_SM_STEPS; k++) speed_said(hk_slow_quarters(k), txt[k], sizeof txt[k]);
+		break;
+	case HKR_FF_SOUND:
+		name = S_SPEED_SOUND;
+		*cur = !t->ff_mute;
+		*was = !back->ff_mute;
+		break;
+	case HKR_VHS:
+		name = S_SPEED_VHS;
+		if (gpu) *count = 0;
+		*cur = t->vhs;
+		*was = back->vhs;
+		break;
+	default:
+		name = S_SPEED_ALONE;
+		*cur = t->alone;
+		*was = back->alone;
+		break;
+	}
+	/* Off and On, but Sound, whose other choice is how it plays */
+	if (*count == 2) {
+		snprintf(txt[0], sizeof txt[0], "%s", T(S_MENU_OFF_TITLE));
+		snprintf(txt[1], sizeof txt[1], "%s", T(id == HKR_FF_SOUND ? S_HOTKEYS_FF_FOLLOW : S_MENU_ON_TITLE));
+	}
+	for (k = 0; k < 4; k++) p->spd_lab[at][k] = txt[k];
+	return name;
+}
+
+/* Left and Right on one of them, round: true for a row of this list */
+static bool speed_step(hk_page *p, int id, int d)
+{
+	hk_table t, back;
+	int at, count, cur, was;
+
+	for (at = 0; at < SPD_ROWS && SPD_ORDER[at] != id; at++) ;
+	if (at == SPD_ROWS) return false;
+	shown(p, &t, &back, NULL);
+	speed_row(p, id, &t, &back, at, &count, &cur, &was);
+	if (count < 2) return true;
+	cur = (cur + count + d) % count;
+	switch (id) {
+	case HKR_REWIND:
+		if (!p->s) t.rewind = (signed char)cur;
+		/* What the scope under it says already is that scope's, so a
+		 * system set back to Auto's answer keeps nothing of its own */
+		else if (cur == was) t.rewind = back.rewind;
+		else t.rewind = cur ? HK_RW_ON : HK_RW_OFF;
+		break;
+	case HKR_LENGTH:   t.length = (signed char)cur; break;
+	case HKR_FF_SPEED: t.ff = (signed char)cur; break;
+	case HKR_SLOW:     t.slow = (signed char)cur; break;
+	case HKR_FF_SOUND: t.ff_mute = !cur; break;
+	case HKR_VHS:      t.vhs = cur; break;
+	default:           t.alone = cur; break;
+	}
+	hks_put(p->scope, p->s ? p->s->tag : NULL, p->file, &t);
+	send(p);
+	return true;
+}
+
 static int build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	hk_page *p = ctx;
 	hk_table t, back;
 	const char *home = dev_role_keys(&plat_profile()->chords, DEV_ROLE_HOME);
-	bool own;
+	bool own, differs;
 	int n = 0, j;
 
 #define ROW(id_, r_, c_, snd_) do { if (n < max && n < HKR_MAX) { p->ids[n] = (id_); rows[n] = (r_); \
@@ -192,7 +375,9 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 #define CHOICES(n_, cur_, lab_) do { p->choice[n - 1] = (menu_choice){ .n = (unsigned char)(n_), \
 	.cur = (unsigned char)(cur_), .labels = (lab_) }; } while (0)
 	shown(p, &t, &back, &own);
-	*heading = ctl_page_name(CTL_HOTKEYS);
+	/* This list's half of the table is what it says it changed */
+	differs = own && (p->speed ? !hk_speed_equal(&t, &back) : !hk_keys_equal(&t, &back));
+	*heading = p->speed ? T(S_SPEED_PAGE) : ctl_page_name(CTL_HOTKEYS);
 	/* Applies To, in a game: Every Game, the system, This Game, round; its
 	 * value in accent-ink when the scope shown has hotkeys of its own */
 	if (p->s) {
@@ -208,10 +393,21 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 		}
 		p->scope = was;
 		ROW(HKR_SCOPE, ((menu_row){ T(S_GAMEMENU_APPLIES_TO), scope_said(p), true }),
-		    own && p->scope != HKS_EVERY ? 1u : 0u, MENU_SND_RING);
+		    differs && p->scope != HKS_EVERY ? 1u : 0u, MENU_SND_RING);
 		CHOICES(3, p->scope, p->scope_lab);
 	}
-	for (j = 0; j < HK_ACTS; j++) {
+	if (p->speed) {
+		for (j = 0; j < SPD_ROWS; j++) {
+			int count, cur, was;
+			const str_id name = speed_row(p, SPD_ORDER[j], &t, &back, j, &count, &cur, &was);
+
+			if (!count) continue;
+			ROW(SPD_ORDER[j], ((menu_row){ T(name), p->spd_txt[j][cur], count > 1 }),
+			    cur != was ? 1u : 0u, count > 1 ? MENU_SND_RING : MENU_SND_NO_A);
+			if (count > 1) CHOICES(count, cur, p->spd_lab[j]);
+		}
+	}
+	for (j = 0; j < HK_ACTS && !p->speed; j++) {
 		const hk_act i = hk_order[j];
 		char chord[24];
 
@@ -220,38 +416,20 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 		else snprintf(p->val[i], sizeof p->val[i], "%s", T(S_HOTKEYS_NONE));
 		ROW(i, ((menu_row){ T(ACT_LABEL[i]), p->val[i], true }),
 		    t.key[i] != back.key[i] ? 1u : 0u, 0);
-		/* Fast Forward's speed under it, round on Left and Right as
-		 * Applies To: 1.5x, 2x, 3x, Max, as the speed pop-up says them */
-		if (i == HK_FFWD) {
-			int k;
-
-			for (k = 0; k < HK_FF_STEPS; k++) {
-				speed_said(hk_ff_half(k), p->ff_txt[k], sizeof p->ff_txt[k]);
-				p->ff_lab[k] = p->ff_txt[k];
-			}
-			speed_said(hk_ff_half(t.ff), p->ff_val, sizeof p->ff_val);
-			ROW(HKR_FF_SPEED, ((menu_row){ T(S_HOTKEYS_FF_SPEED), p->ff_val, true }),
-			    t.ff != back.ff ? 1u : 0u, MENU_SND_RING);
-			CHOICES(HK_FF_STEPS, t.ff, p->ff_lab);
-			p->ff_sound[0] = T(S_HOTKEYS_FF_FOLLOW);
-			p->ff_sound[1] = T(S_FNSWITCH_MUTE);
-			ROW(HKR_FF_SOUND, ((menu_row){ T(S_HOTKEYS_FF_SOUND), p->ff_sound[t.ff_mute], true }),
-			    t.ff_mute != back.ff_mute ? 1u : 0u, MENU_SND_RING);
-			CHOICES(2, t.ff_mute, p->ff_sound);
-		}
 	}
 	/* Home, the way out of anything, the same on every card: fixed, a quiet
 	 * row the cursor passes */
-	if (home) {
+	if (home && !p->speed) {
 		snprintf(p->home, sizeof p->home, "%s%s", MENU_KEYS_MARK, home);
 		ROW(HKR_HOME, ((menu_row){ T(S_CONTROLS_HOME), p->home, false }), 0u, 0);
 	}
-	ROW(HKR_RESET, ((menu_row){ T(S_HOTKEYS_RESET_ALL), NULL, own }), 0u, own ? 0 : MENU_SND_NO_A);
-	if (p->s) ROW(HKR_ALL, ((menu_row){ T(S_HOTKEYS_ALL_CONTROLS), NULL, true }), 0u, 0);
+	if (!p->speed)
+		ROW(HKR_RESET, ((menu_row){ T(S_HOTKEYS_RESET_ALL), NULL, differs }), 0u, differs ? 0 : MENU_SND_NO_A);
+	if (p->s && !p->speed) ROW(HKR_ALL, ((menu_row){ T(S_HOTKEYS_ALL_CONTROLS), NULL, true }), 0u, 0);
 	/* MENU held with a button, on every screen and in a game (2026-11-22):
 	 * a screenshot, the lock, and how long SELECT+START is held to open it.
 	 * The launcher's own, so only on MENU > System's list, not a game's */
-	if (!p->s) {
+	if (!p->s && !p->speed) {
 		const mk_table *m = mk_now();
 		mk_table def;
 		int i;
@@ -587,7 +765,14 @@ static void reset_ask(app *a, hk_page *p)
 
 	cq_text(which, q, sizeof q, p->s ? p->s->name : "", p->title ? p->title : "");
 	if (!confirm_ask_over(a, which, q, &p->st, p)) return;
-	hks_reset(p->scope, p->s ? p->s->tag : NULL, p->file);
+	/* The keys alone: Rewind and Speed's half stays the player's */
+	{
+		hk_table t, back;
+
+		shown(p, &t, &back, NULL);
+		memcpy(t.key, back.key, sizeof t.key);
+		hks_put(p->scope, p->s ? p->s->tag : NULL, p->file, &t);
+	}
 	send(p);
 }
 
@@ -600,7 +785,7 @@ static menu_result key(app *a, void *ctx, in_button k, int sel)
 	if (id < 0 || (!side && k != IN_ACCEPT)) return MENU_STAY;
 	/* The option rows step on Left and Right alone: A opens their list,
 	 * the runner's (menu_choose), and comes back as those steps */
-	if (!side && (id == HKR_MK_BUTTON || id == HKR_MK_HOLD || id == HKR_SCOPE || id == HKR_FF_SPEED || id == HKR_FF_SOUND))
+	if (!side && (id == HKR_MK_BUTTON || id == HKR_MK_HOLD || id == HKR_SCOPE || p->speed))
 		return MENU_STAY;
 	if (id == HKR_MK_BUTTON) {
 		const mb_choice c = mb_step(plat_profile(), mk_menu_button(), k == IN_LEFT ? -1 : 1);
@@ -629,23 +814,14 @@ static menu_result key(app *a, void *ctx, in_button k, int sel)
 		p->scope = (hks_scope)((p->scope + 3 + d) % 3);
 		return MENU_STAY;
 	}
-	if (id == HKR_FF_SPEED || id == HKR_FF_SOUND) {
-		hk_table t, back;
-
-		shown(p, &t, &back, NULL);
-		if (id == HKR_FF_SOUND) t.ff_mute = !t.ff_mute;
-		else t.ff = (signed char)((t.ff + HK_FF_STEPS + (k == IN_LEFT ? -1 : 1)) % HK_FF_STEPS);
-		hks_put(p->scope, p->s ? p->s->tag : NULL, p->file, &t);
-		send(p);
-		return MENU_STAY;
-	}
+	if (speed_step(p, id, k == IN_LEFT ? -1 : 1)) return MENU_STAY;
 	if (side) return MENU_STAY;
 	if (id == HKR_RESET) {
 		bool own;
 		hk_table t, back;
 
 		shown(p, &t, &back, &own);
-		if (own) reset_ask(a, p);
+		if (own && !hk_keys_equal(&t, &back)) reset_ask(a, p);
 		return MENU_STAY;
 	}
 	if (id == HKR_ALL) {
@@ -717,6 +893,25 @@ void hotkeys_ingame(app *a, const menu_style *over, void *ctx, const system_cfg 
 	menu_run(a, &p.st, build, key, &p);
 }
 
+void speed_screen(app *a)
+{
+	hk_page p;
+
+	page_init(&p, a, NULL, NULL, NULL, NULL, NULL, false);
+	p.speed = true;
+	menu_run(a, &p.st, build, key, &p);
+}
+
+void speed_ingame(app *a, const menu_style *over, void *ctx, const system_cfg *s,
+                  const char *file, const char *title, bool running)
+{
+	hk_page p;
+
+	page_init(&p, a, over, ctx, s, file, title, running);
+	p.speed = true;
+	menu_run(a, &p.st, build, key, &p);
+}
+
 void hotkeys_shot(app *a, const system_cfg *s, const char *file, int sel, int capture_at, int k,
                   int ask, int scope)
 {
@@ -727,6 +922,8 @@ void hotkeys_shot(app *a, const system_cfg *s, const char *file, int sel, int ca
 
 	page_init(&p, a, NULL, NULL, s, file, file, false);
 	if (s && scope >= 0 && scope <= HKS_GAME) p.scope = (hks_scope)scope;
+	/* A row of Rewind and Speed's is that list; Applies To's is Hotkeys' */
+	p.speed = sel >= HKR_FF_SPEED;
 	n = build(&p, rows, HKR_MAX, &heading);
 	if (capture_at) {
 		g_cap.sel = capture_at == 2;
@@ -771,7 +968,7 @@ void hotkeys_shot(app *a, const system_cfg *s, const char *file, int sel, int ca
 		const hk_act act = sel >= 0 && sel < HK_ACTS ? (hk_act)sel : HK_SAVE;
 		shown(&p, &t, &back, NULL);
 		other = hk_act_on(&t, k, act);
-		if (other < 0) other = HK_FASTER;
+		if (other < 0) other = HK_FFWD;
 		snprintf(chord, sizeof chord, "SELECT+%s", hk_key_name(k));
 		hk_chord(&t, act, was, sizeof was);
 		cq_text(CQ_HOTKEYS_SWAP, q, sizeof q, chord, T(ACT_LABEL[act]), T(ACT_LABEL[other]),
@@ -793,8 +990,8 @@ void hotkeys_shot(app *a, const system_cfg *s, const char *file, int sel, int ca
 	}
 }
 
-/* --rows-report (tools/menu-rows-check.py): MENU > System > Hotkeys' rows,
- * and a game's, with Applies To, on the first system's shelf */
+/* --rows-report (tools/menu-rows-check.py): MENU > System > Hotkeys' rows and
+ * Rewind and Speed's, and a game's, with Applies To, on the first system's shelf */
 void hotkeys_rows_report(app *a)
 {
 	static menu_row rows[HKR_MAX];
@@ -805,9 +1002,17 @@ void hotkeys_rows_report(app *a)
 	page_init(&p, a, NULL, NULL, NULL, NULL, NULL, false);
 	n = build(&p, rows, HKR_MAX, &heading);
 	menu_rows_print("hotkeys", rows, n, p.sound, p.choice);
+	page_init(&p, a, NULL, NULL, NULL, NULL, NULL, false);
+	p.speed = true;
+	n = build(&p, rows, HKR_MAX, &heading);
+	menu_rows_print("speed", rows, n, p.sound, p.choice);
 	if (a->sys.count > 0) {
 		page_init(&p, a, NULL, NULL, &a->sys.systems[0], "game.bin", "Game", false);
 		n = build(&p, rows, HKR_MAX, &heading);
 		menu_rows_print("hotkeys-game", rows, n, p.sound, p.choice);
+		page_init(&p, a, NULL, NULL, &a->sys.systems[0], "game.bin", "Game", false);
+		p.speed = true;
+		n = build(&p, rows, HKR_MAX, &heading);
+		menu_rows_print("speed-game", rows, n, p.sound, p.choice);
 	}
 }

@@ -729,13 +729,12 @@ def main():
         names = [r[1] for r in rows]
         check(names[:2] == ['Quick Save', 'Quick Load'] and names[-3:] == ['Screenshot', 'Lock Screen', 'Hold to Unlock'],
               f'the Hotkeys list from Quick Save to Hold to Unlock ({names})')
-        # The two options under Fast Forward have no chord or footer.
-        options = ['Fast Forward Speed', 'Fast Forward Sound']
-        start = names.index('Fast Forward') + 1 if 'Fast Forward' in names else 0
-        footers = [r[2] for r in rows if r[1] in options]
-        check(start and names[start:start + len(options)] == options and footers == ['', ''],
-              f'Fast Forward, then Speed and Sound with no footer ({names}, {footers})')
-        keys = [r for r in rows[:-3] if r[1] not in (*options, 'MENU Button', 'Microphone')]
+        # Rewind and Fast Forward are each a hold and a tap, and say both
+        two = [(r[1], r[2]) for r in rows if r[1] in ('Rewind', 'Fast Forward')]
+        check(names[2:4] == ['Rewind', 'Fast Forward'] and
+              [t[1] for t in two] == ['Hold: rewind. Tap: slow motion.', 'Hold: fast. Tap: stays fast.'],
+              f'Rewind and Fast Forward, after Quick Load, say their hold and tap ({two})')
+        keys = [r for r in rows[:-3] if r[1] not in ('Rewind', 'Fast Forward', 'MENU Button', 'Microphone')]
         # The Microphone, last of the game's hotkeys, says its own: held, and
         # only a DS game hears it
         mic = [r for r in rows if r[1] == 'Microphone']
