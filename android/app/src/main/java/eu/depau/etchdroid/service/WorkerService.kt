@@ -778,6 +778,7 @@ object WorkerServiceFlowImpl {
             imageSize: Long,
             isVerifying: Boolean,
         ) -> Unit,
+        startOffset: Long = initialOffset,
     ) {
         val buffer = ByteArray(bufferSize.toInt())
         var currentOffset = initialOffset
