@@ -154,6 +154,7 @@ GAMES = {
     "sleep":  dict(plan=[(0, EASY), (10, (60, 9000000, 0)), (10.02, EASY)], secs=40),
     "2x":     dict(plan=[(0, EASY)], secs=60, acts=[(10, ["SETFFWD\ton=1"])]),
     "2x of 30": dict(plan=[(0, FILM)], secs=60, acts=[(10, ["SETFFWD\ton=1"])]),
+    "2x of a still screen": dict(plan=[(0, STILL)], secs=60, acts=[(10, ["SETFFWD\ton=1"])]),
 }
 for tag, game in (("slow", SLOW), ("late", LATE), ("nogain", NOGAIN), ("own", OWN30)):
     GAMES[f"{tag} play"] = dict(plan=[(0, game)], secs=20)
@@ -219,11 +220,11 @@ for tag, what in (("slow", "the GPU is the limit"), ("late", "leaving out gains 
     check(f"{what}: fast forward is not slower than play, by more than its tries", b[0] >= a[0] * 0.98, (b, a))
     check(f"{what}: and shows nine in ten of its pictures, or is a quarter faster",
           b[1] >= a[1] * 0.9 or b[0] >= a[0] * 1.25, (b, a))
-check("a game with speed to spare is faster in fast forward", ran(G["slow fast"])[0] > play(G["slow play"])[0] * 1.08 and
-      ran(G["nogain fast"])[0] > 1.5, (ran(G["slow fast"]), ran(G["nogain fast"])))
+check("a game with speed to spare is faster in fast forward", ran(G["own fast"])[0] > play(G["own play"])[0] * 1.08 and
+      ran(G["nogain fast"])[0] > 1.5, (ran(G["own fast"]), ran(G["nogain fast"])))
 both = re.search(r"speed \S+: ([\d.]+)x with every picture drawn, ([\d.]+)x with one left out in a call", G["nogain fast"].out)
 check("the log says what each way gives", both and float(both[1]) > 1.5 > float(both[2]), both and both[0])
-for tag, what in (("2x", "a light game"), ("2x of 30", "a film of 30")):
+for tag, what in (("2x", "a light game"), ("2x of 30", "a film of 30"), ("2x of a still screen", "a still screen")):
     check(f"{what} at 2x runs at 2x", abs(ran(G[tag])[0] - 2) < 0.06, ran(G[tag]))
 check("nine seconds asleep in one turn change nothing", G["sleep"].rates() == [], G["sleep"].changes)
 

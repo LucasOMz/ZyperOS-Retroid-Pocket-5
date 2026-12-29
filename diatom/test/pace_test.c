@@ -472,7 +472,7 @@ int main(void)
 	ck(!way(18000, 63000, 2), "an even 30, and leaving out gains nothing: as at 1x");
 	ck(way(30000, 35000, 1), "the GPU is the limit at 60: a picture left out in every call");
 	ck(way(30000, 35000, 2), "and in a game of its own 30");
-	ck(!way(30000, 45000, 1), "a gain that does not pay for the pictures: as at 1x");
+	ck(!way(30000, 45000, 2), "a gain that does not pay for the pictures: as at 1x");
 	ck(way(16000, 24000, 1), "a small gain with 40 pictures a second left: taken");
 	ck(!way(16000, 33400, 1), "no gain: every picture drawn");
 	{

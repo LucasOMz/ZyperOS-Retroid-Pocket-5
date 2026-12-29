@@ -5222,10 +5222,11 @@ static int run_session_inner(const diatom_session *sn)
 			 * 1.5x, the emulation thread idle a fifth of the time
 			 * (2026-11-16); flat out it is 1/12 ms, 1.39x. Never over the
 			 * step for long: one turn of debt at most (below). A core
-			 * paced by its sound makes one, two or four refreshes in a
-			 * call, so its turn stands for its sound, a still screen's ten
-			 * in a call for no more than at 1x. */
-			next_us += (sound_us > 0.0 ? fmin(sound_us, frame_us * 4.0 * ran) : frame_us * ran) * 2.0 / turn_half;
+			 * paced by its sound makes one to four refreshes for a
+			 * picture, twice that with one left out, and ten on a still
+			 * screen, so its turn stands for its sound, ten a call at
+			 * most. */
+			next_us += (sound_us > 0.0 ? fmin(sound_us, frame_us * 10.0 * ran) : frame_us * ran) * 2.0 / turn_half;
 			/* Max holds to no step: the next turn at once, no debt kept
 			 * and none given up, since there is no schedule to be behind */
 			if (turn_half == SPEED_MAX_HALVES) next_us = (double)diatom_port_now_us();

@@ -116,7 +116,7 @@ static inline void pace_leave_turn(pace_leave *l, double us, double made, double
 	if (++l->turn < 2 * PACE_TRY) return;
 	for (int i = 0; i < 2; i++) l->speed[i] = l->us[i] > 0.0 ? l->made[i] / l->us[i] : 0.0;
 	l->pays = l->made[1] * l->us[0] > l->made[0] * l->us[1] *
-	          (l->us[1] <= (PACE_TRY - PACE_TRY_LAG) * PACE_TURN_LONG * period ? 1 : PACE_LEAVE_PAYS);
+	          (l->speed[1] < 1.0 || l->us[1] <= (PACE_TRY - PACE_TRY_LAG) * PACE_TURN_LONG * period ? 1 : PACE_LEAVE_PAYS);
 }
 
 /* The queue's depth in frames, for a queue of `capacity`: half its target */
