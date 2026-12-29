@@ -1686,7 +1686,7 @@ static void ctl_write(const char *name, long raw)
 }
 
 /* The H616 codec's route, closed once after the mixer opens and never
- * again: the DAC switch on and the line out on at the unit's own -19.5 dB,
+ * again: the DAC switch on and the line out on at 0 dB (rg35xxsp_levels.h),
  * so the DAC's level reaches LINEOUT, which the board gives the speaker's
  * amplifier and the jack alike. The DAC switch is a register-backed DAPM
  * mixer switch the driver never initialises: the unit read it on, but a

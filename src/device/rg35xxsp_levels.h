@@ -34,21 +34,19 @@
  *                              plastron's jackswitch owns it (below).
  *
  * The DAC's digital volume is the player's level: it has the finest steps
- * (1.16 dB) and the widest range of the two, and the line out is held at the
- * unit's own -19.5 dB (18), not 0 dB, so the level is the DAC's alone and
- * the amplifier's gain is the one the unit booted with. The window is the
- * Pixel 2's speaker
- * window in this codec's units: a span of 29 attenuation units lands 28 raw
- * steps, from raw 63 at position 20 to raw 35 at position 1, about 32.5 dB
- * over the twenty positions, 1.7 dB a press as the Pixel 2's speaker is. NOT
- * WALKED BY EAR ON THIS CODEC: it is the shape and span of the RK817's
- * measured window, and a tester with a game playing should move its ends.
+ * (1.16 dB) and the widest range of the two, and the line out is held at
+ * 0 dB (31), where the board's own firmware has it (below, at
+ * RG35XXSP_LINEOUT_VOL), so the level is the DAC's alone. The window's
+ * bottom is 39 attenuation units, muOS's own range of this control on this
+ * board (its volume keys moved "digital volume" between 24 and 63, with the
+ * line out at 31). Walked by ear on a unit by its owner (2026-12-24), the
+ * speaker and headphones alike, at positions 1 and 20: right at both ends,
+ * with the line out at 31.
  *
  * THE JACK. The window used while the codec's jack switch says headphones
  * (hp-det-gpios on PI3, plastron's board/rg35xxsp/dts; read by
  * src/device/rg35xxsp.c and Diatom's port). The same numbers as the
- * speaker's, NOT SET BY EAR: headphones play on a unit (2026-12-24), but very
- * quietly, as its speaker is. What the numbers are taken from:
+ * speaker's:
  *
  * - the codec has one output and one level for both. The board gives its
  *   line out to the speaker's amplifier and to the jack alike (mainline's
@@ -63,16 +61,16 @@
  *
  * So a plug in or out leaves the level where it was. A change of the line
  * out's gain (RG35XXSP_LINEOUT_VOL) moves headphones by as much as the
- * speaker: this window is to be set by ear with it. */
+ * speaker: a new walk by ear is of both. */
 #define RG35XXSP_GAIN_CTL       "DAC Playback Volume"
 #define RG35XXSP_GAIN_RAW_MAX   63
 #define RG35XXSP_SPK_ATT_TOP    0
-#define RG35XXSP_SPK_ATT_BOTTOM 29
+#define RG35XXSP_SPK_ATT_BOTTOM 39
 #define RG35XXSP_HP_ATT_TOP     0
-#define RG35XXSP_HP_ATT_BOTTOM  29
+#define RG35XXSP_HP_ATT_BOTTOM  39
 
 /* Routing, set once as the sound starts (rg35xxsp.c's sp_audio_route): the
- * DAC switch and the line out on, at the unit's own line-out gain. Without
+ * DAC switch and the line out on, the line out at 0 dB. Without
  * them the card's reset state can leave the DAC's mixer switch open or the
  * line out muted, and the volume keys would move a level nothing hears.
  *
@@ -89,15 +87,20 @@
  * on,on; DAC Reversed Playback Switch off,off; DAC Playback Volume 63 (0
  * dB); Line Out Playback Volume 18 (-19.5 dB); Line Out Playback Switch
  * on,on; Speaker Switch on; Headphone Jack off; Line Out Source Stereo.
- * The line out is set to that 18, not 31 (0 dB), so the route does not add
- * 19.5 dB the amplifier has never been measured with; the DAC volume is the
- * level. The DAC switch is written because it is a register-backed DAPM
+ * That 18 is nobody's choice: no firmware for this board sets it. The
+ * board's own tree has lineout-vol = <0x1f> (Anbernic's, as muOS and Knulli
+ * ship it), muOS's saved mixer state has "lineout volume" 31, and ROCKNIX,
+ * on this same mainline driver, uses the line out as its volume with 31 at
+ * the top. Held at 18 the unit played 19.5 dB under all of them at every
+ * position (register 0x310 read 0x0015e812 on a unit, 2026-12-24: 0x12 in
+ * bits 4:0). So the line out is written to 31 (0 dB) and the DAC volume is
+ * the level. The DAC switch is written because it is a register-backed DAPM
  * mixer switch (0x314) the driver does not initialise: it read on here, but
  * a reset state of 0 would silence the speaker however the volume moved. */
 #define RG35XXSP_DAC_SWITCH_CTL      "DAC Playback Switch"
 #define RG35XXSP_DAC_SWITCH_EN       1
 #define RG35XXSP_LINEOUT_CTL         "Line Out Playback Volume"
-#define RG35XXSP_LINEOUT_VOL         18
+#define RG35XXSP_LINEOUT_VOL         31
 #define RG35XXSP_LINEOUT_SWITCH_CTL  "Line Out Playback Switch"
 #define RG35XXSP_LINEOUT_EN          1
 

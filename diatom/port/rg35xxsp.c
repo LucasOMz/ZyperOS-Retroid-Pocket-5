@@ -86,9 +86,9 @@ static void sp_audio_route(void);
 
 #include "pixel2.c"
 
-/* The H616 codec's route: the DAC switch closed and the line out on at the
- * unit's own -19.5 dB, so the DAC's level reaches LINEOUT, which the board
- * gives the speaker's amplifier and the jack alike. Same as the launcher's
+/* The H616 codec's route: the DAC switch closed and the line out on at
+ * 0 dB (rg35xxsp_levels.h), so the DAC's level reaches LINEOUT, which the
+ * board gives the speaker's amplifier and the jack alike. Same as the launcher's
  * (ZyperOS's src/device/rg35xxsp.c); a rejection is logged and the level is
  * still written. The DAC switch is a register-backed DAPM mixer switch the
  * driver never initialises, so it is written even though the unit read it on.
