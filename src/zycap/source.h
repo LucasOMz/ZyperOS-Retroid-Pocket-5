@@ -22,6 +22,10 @@ void           source_done(void);
 void source_sign(bool ask);
 bool source_signed(void);
 
+/* What reading the pictures cost since the source was last closed, as the end
+ * of a line in the log: "" where nothing was counted. Good until the next. */
+const char *source_spent(void);
+
 /* Everything the picture took, let go of */
 void source_close(void);
 

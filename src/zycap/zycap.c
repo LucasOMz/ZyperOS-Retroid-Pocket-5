@@ -19,6 +19,7 @@
  *
  * The picture has this thread and the sound its own, since a full GPU is
  * waited for longer than the codec's ring lasts. */
+#include "busy.h"
 #include "card.h"
 #include "headset.h"
 #include "pace.h"
@@ -26,6 +27,7 @@
 #include "share.h"
 #include "sign.h"
 #include "source.h"
+#include "spent.h"
 
 #include <pthread.h>
 #include <signal.h>
@@ -57,6 +59,11 @@ static struct {
 	capcard     card;
 	sign_seen   sign;
 	bool        lived;                /* the newest picture may be seen live and not kept */
+	int64_t     since;                /* the first reader came */
+	uint32_t    read, given;          /* pictures of the panel since then */
+	int64_t     last;                 /* the one before began to be read, 0 for none */
+	spent       apart;                /* from one to the next */
+	busy        busy;
 } Z;
 
 static volatile sig_atomic_t g_stop;
@@ -229,6 +236,11 @@ static bool picture(int64_t now, int64_t *given)
 	source_sign(serve_shared(&Z.door));
 	if (hidden) px = source_is(half, &is) ? capcard_get(&Z.card, &is) : NULL;
 	else px = source_look(half, &is, &waited);
+	if (px && !hidden) {
+		if (Z.last) spent_add(&Z.apart, now - Z.last);
+		Z.last = now;
+		Z.read++;
+	} else Z.last = 0;
 	sign = sign_look(&Z.sign, source_signed(), now);
 	if (!px) {
 		if (hidden || !sign) share_unsigned(&Z.mem, at);
@@ -255,6 +267,7 @@ static bool picture(int64_t now, int64_t *given)
 			share_commit(&Z.mem, at);
 			*given = now;
 			Z.lived = lived;
+			if (!hidden) Z.given++;
 		}
 	}
 	if (!hidden) {
@@ -266,6 +279,20 @@ static bool picture(int64_t now, int64_t *given)
 		share_waited(&Z.mem, Z.pace.mid);
 	}
 	return true;
+}
+
+/* One line as the last reader goes. Pictures that stood still are read and not
+ * given, so a panel that changed seldom and one that is slow to read are told
+ * apart by the two numbers. */
+static void spent_say(void)
+{
+	const int64_t now = now_ns();
+	const double s = (double)(now - Z.since) / SECOND;
+	char cores[64];
+
+	fprintf(stderr, "zycap: %.1f s, %u pictures read and %u given (%.1f and %.1f a second), %.1f ms from one to the next, %.1f at most%s%s\n",
+	        s, Z.read, Z.given, Z.read / s, Z.given / s, spent_ms(&Z.apart), spent_most(&Z.apart),
+	        busy_say(&Z.busy, now, cores, sizeof cores), source_spent());
 }
 
 static void run(bool stay)
@@ -285,6 +312,7 @@ static void run(bool stay)
 			door_answer(0, CAP_WHOLE);
 			if (on) {
 				on = false;
+				spent_say();
 				listen_off();
 				source_close();
 				leave_a_card();
@@ -301,6 +329,11 @@ static void run(bool stay)
 			share_waited(&Z.mem, 0);
 			listen_on();
 			given = 0;
+			Z.since = now_ns();
+			Z.read = Z.given = 0;
+			Z.last = 0;
+			Z.apart = (spent){ 0 };
+			busy_start(&Z.busy, Z.since);
 			Z.sign = (sign_seen){ 0 };
 			fprintf(stderr, "zycap: %d pictures a second, %s\n", Z.pace.fps, source_name());
 			/* Before the welcome: what shows now is there with it, where
@@ -324,6 +357,7 @@ static void run(bool stay)
 			next += one;
 			if (next < now_ns()) next = now_ns() + one / 4;
 		}
+		busy_look(&Z.busy, now_ns());
 		now = now_ns();
 		if (h->frames != frames || now - noted >= NOTE_MS * MS) {
 			const int64_t end = __atomic_load_n(&h->sound_end, __ATOMIC_ACQUIRE);
@@ -335,6 +369,7 @@ static void run(bool stay)
 			if (what) serve_note(&Z.door, what, 0, 0);
 		}
 	}
+	if (on) spent_say();
 	serve_note(&Z.door, CAP_END, 0, 0);
 }
 
