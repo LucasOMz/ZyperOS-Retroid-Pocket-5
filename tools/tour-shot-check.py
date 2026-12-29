@@ -87,6 +87,7 @@ zc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(zc)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from handhelds import ids  # noqa: E402
+from i18n import CODES  # noqa: E402
 
 EAR, TONGUE = zc.EAR, zc.TONGUE
 ACCENT = (190, 242, 60)                       # **accent**, both themes
@@ -1027,44 +1028,60 @@ CHOOSES = ("theme", "home", "saver", "sounds", "music")
 
 
 def choose_hint():
-    """A's hint on each step with choices and on no other, clear of his bubble."""
-    print("the foot: A Choose where A chooses, and only there")
+    """Check both hints and the wrong answer in every language we ship."""
+    print("the foot: A Choose beside START and clear of the answer in %d languages" % len(CODES))
 
-    def ink(img, x0, x1):
-        return [x for x in range(x0, x1) if any(zc.px(img, x, y) != GROUND["light"] for y in range(*FOOT))]
-    FOOT = (706, 746)
-    lesson = shot("foot-a", "--theme", "light", "--tour", "a", "2000")
-    if lesson is None:
-        return
-    start = min(ink(lesson, 500, 1024))
-    lefts = {}
-    for step in step_names():
-        if step in ("finish", "sticks"):   # confetti over the foot; Y's hint, from its first stick on
+    def ink(img, x0, x1, top=706):
+        return [x for x in range(x0, x1) if any(zc.px(img, x, y) != GROUND["light"] for y in range(top, 746))]
+
+    for lang in CODES:
+        args = ("--lang", lang, "--theme", "light", "--tour-music", "--tour")
+        lesson = shot("foot-%s-a" % lang, *args, "a", "2000")
+        if lesson is None:
             continue
-        img = shot("foot-" + step, "--theme", "light", "--tour", step, "2000", "--tour-music")
-        if img is None:
+        skip = ink(lesson, 500, 1024)
+        ck(skip, "%s: the A lesson has START's hint" % lang)
+        if not skip:
             continue
-        left = ink(img, 500, start - 4)
-        ck(bool(left) == (step in CHOOSES), "%s: %s at the foot left of START's hint"
-           % (step, "a hint" if left else "nothing"))
-        if step in CHOOSES and left:
+        start = min(skip)
+        # Which steps have no choice is independent of the language. Check
+        # them once, and use each language's own START position for the rest.
+        if lang == "en":
+            for step in step_names():
+                if step in CHOOSES or step in ("a", "finish", "sticks"):
+                    continue  # reference above, confetti, or the stick's Y hint
+                img = shot("foot-en-" + step, *args, step, "2000")
+                if img is not None:
+                    ck(not ink(img, 500, start - 4), "%s: no hint left of START" % step)
+
+        lefts = {}
+        for step in CHOOSES:
+            name = "foot-%s-%s" % (lang, step)
+            img = shot(name, *args, step, "2000")
+            wrong = shot(name + "-wrong", *args, step, "3000", "--tour-wrong", "b", "420")
+            if img is None or wrong is None:
+                continue
+            left = ink(img, 500, start - 4)
+            ck(left and max(left) < start - 12, "%s: A Choose clear of START at %d" % (name, start))
+            ck(ink(img, start, 1024) == skip, "%s: START stays in place" % name)
+            if not left:
+                continue
             lefts[step] = min(left)
-            ck(max(left) < start - 12, "%s: A's hint ends at %d, START's starts at %d" % (step, max(left), start))
-            wrong = shot("foot-wrong-" + step, "--theme", "light", "--tour", step, "3000",
-                         "--tour-wrong", "b", "420", "--tour-music")
-            bub = xs(wrong, TEXT["light"], (BUBBLE[0], 660, 1024, 690)) if wrong else []
-            ck(bub and max(bub) + 8 <= min(left), "%s: his bubble ends at %s, A's hint starts at %d"
-               % (step, max(bub) if bub else None, min(left)))
-    # An answer that is long even in two lines: the hints it reaches go for it
-    for step in CHOOSES:
-        img = shot("foot-ru-" + step, "--lang", "ru", "--theme", "light", "--tour", step, "3000",
-                   "--tour-wrong", "b", "420", "--tour-music")
-        if img is None:
-            continue
-        end = max(xs(img, TEXT["light"], (BUBBLE[0], 660, 1024, 690)), default=0)
-        ck(end > 700 and not ink(img, end + 2, 1024), "%s in Russian: nothing beside the bubble, which ends at %d"
-           % (step, end))
-    ck(len(lefts) == len(CHOOSES) and len(set(lefts.values())) == 1, "in the same place on each (%s)" % lefts)
+            end = max(xs(wrong, TEXT["light"], (BUBBLE[0], 660, 1024, 690)), default=0)
+            ck(end, "%s: B gets an answer" % name)
+            # Each hint yields only when the bubble comes within 8 pixels
+            # (tourdraw.c, hint_left). Below its bottom at 716 we can see
+            # even a hint that the bubble would otherwise cover.
+            keep = min(left) if end + 8 <= min(left) else start if end + 8 <= start else 1024
+            ck(ink(wrong, 500, 1024, 720) == ink(img, keep, 1024, 720),
+               "%s: answer ends at %d, expected hints from %d" % (name, end, keep))
+            if lang == "en":
+                ck(keep == min(left), "%s: the short answer leaves both hints" % name)
+            if lang == "ru":
+                ck(end > 700 and not ink(wrong, end + 2, 1024),
+                   "%s: nothing beside the long answer ending at %d" % (name, end))
+        ck(len(lefts) == len(CHOOSES) and len(set(lefts.values())) == 1,
+           "%s: A Choose in the same place on each step (%s)" % (lang, lefts))
 
 
 def each_handheld():
