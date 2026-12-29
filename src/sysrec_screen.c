@@ -239,12 +239,12 @@ void sysrec_poll_port(void)
 {
 	const Uint32 now = plat_now_ms();
 
-	if (!sysrec_can()) return;
-	if (!g_due || (Sint32)(now - g_due) >= 0) {
+	if (sysrec_can() && (!g_due || (Sint32)(now - g_due) >= 0)) {
 		g_due = now + LOOK_MS ? now + LOOK_MS : 1;
 		sysrec_watch();
 		sysrec_look(&g_now);
 	}
+	/* As in sysrec_poll: with no recording offered here too, a share's sign */
 	recsign_tick(&g_now);
 }
 
