@@ -39,6 +39,7 @@ static void note(char what)
 static bool refuse;
 bool diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return context_up = !refuse; }
 void diatom_port_gpu_end(void) { note('x'); context_up = false; }
+bool diatom_port_gpu_resize(int max_w, int max_h) { (void)max_w; (void)max_h; return true; }
 uintptr_t diatom_port_gpu_target(void) { return 1; }
 void *diatom_port_gpu_proc(const char *sym) { (void)sym; return NULL; }
 
