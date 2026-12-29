@@ -12,12 +12,15 @@
  *   keys are two keys of their own, not a rocker axis; no stick, so no
  *   sticks to read; MENU is BTN_MODE. Its POWER is the AXP717's
  *   axp20x-pek, which sends KEY_POWER like the Pixel 2's;
- * - no headphone jack: its codec node has no hp-det-gpios (plastron's dts
- *   deletes it), so the H616 codec's jack switch is not made at all and
- *   nothing here reads one. The speaker's window is the one sound uses;
+ * - its headphone jack's switch is the H616 codec's own ("H616 Audio Codec
+ *   Headphone Jack", SW_HEADPHONE_INSERT, from hp-det-gpios on PI3 in
+ *   plastron's dts), read as the Pixel 2's is: for the volume's window, the
+ *   headphones mark and Audio Output. The speaker is not this file's to
+ *   turn off: plastron's jackswitch owns "Speaker Switch";
  * - its sound is the SoC's H616 codec, not the RK817: the level is its
- *   "DAC Playback Volume" and the route its "Line Out Playback Volume" and
- *   "Speaker Switch" (rg35xxsp_levels.h), set once at the start;
+ *   "DAC Playback Volume" and the route its "DAC Playback Switch" and the
+ *   line out's volume and switch (rg35xxsp_levels.h), set once at the
+ *   start;
  * - its backlight is the device tree's pwm-backlight, 0..2499 (the twelve
  *   rungs in rg35xxsp_levels.h), not the Pixel 2's 0..255;
  * - its gamma table is the LCD timing controller's, the CRTC's GAMMA_LUT by
@@ -70,6 +73,8 @@ static bool link_on;
 #include "clamp.h"
 #include "db.h"
 #include "device.h"
+#include "evown.h"
+#include "rg35xxsp_volume.h"
 #include "displayback.h"
 #include "fileio.h"
 #include "heldframe.h"
@@ -999,6 +1004,7 @@ static int fd_pad = -1;     /* the joypad: the face, d-pad, shoulders, MENU (fou
 static int pad_node = -1;   /* its N in /dev/input/eventN, for the motor (plat_rumble_buzz) */
 static int fd_keys = -1;    /* "gpio-keys": volume */
 static int fd_power = -1;   /* "axp20x-pek" */
+static int jack_fd = -1;    /* "H616 Audio Codec Headphone Jack": the jack switch, for the settings */
 static int dbg_input;
 /* The pad's sticks, where its profile has them (the R36S's): each axis
  * its profile reads, with its range and flat as the kernel gives them, told
@@ -1031,8 +1037,7 @@ static void stick_probe(void)
  * (evdev_detach_client), 10 to 50 ms each on this device while the boot is
  * busy, and the scan this replaced - one per device, closing every node it
  * passed over - spent about 190 ms of the boot in close(), measured
- * 2026-10-02. On this device every node is one of the four, so none is
- * closed at all. */
+ * 2026-10-02. The lid's node and any from outside are closed. */
 static void input_scan(void)
 {
 	unsigned long keys[NLONGS(KEY_MAX)], sw[NLONGS(SW_MAX)];
@@ -1044,10 +1049,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
 		 * there while the in-game menu over a port runs: the joypad is
 		 * the menu's then */
-		if (portpad_is_copy(fd)) {
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
 			close(fd);
 			continue;
 		}
@@ -1068,9 +1075,10 @@ static void input_scan(void)
 		if      (fd_pad < 0   && BIT_IS_SET(keys, BTN_SOUTH))           { fd_pad = fd; pad_node = i; stick_probe(); }
 		else if (fd_keys < 0  && BIT_IS_SET(keys, KEY_VOLUMEUP))        fd_keys = fd;
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;
-		/* No jack switch: the codec node has no hp-det-gpios, so
-		 * nothing reports SW_HEADPHONE_INSERT and the speaker's window
-		 * is the one sound uses */
+		/* The codec's jack switch, by what it reports and whose it is
+		 * (evown.h): the lid's node is a switch too (SW_LID), and a pad
+		 * plugged in may have a jack of its own */
+		else if (jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT) && evown_jack(fd, i)) jack_fd = fd;
 		else kept = false;
 		if (!kept) close(fd);
 	}
@@ -1566,10 +1574,11 @@ _Static_assert(BRIGHT_MAX + 1 == 12, "twelve backlight rungs");
 
 /* The H616 codec's controls (sun4i-codec, its sun50i_h616_codec_codec_controls
  * and card_controls): the DAC's digital volume is the player's level, and the
- * line out and the speaker pin are the route sp_audio_route closes. The
- * windows are rg35xxsp_levels.h's; the arithmetic is aout_level_to_raw's,
- * the same as the launcher's OSD and Diatom's port use, so a level set in a
- * game is the level the shelf comes back at. */
+ * DAC switch and the line out are the route sp_audio_route closes. The
+ * windows are rg35xxsp_levels.h's, the speaker's or the headphones' by the
+ * jack; the arithmetic is aout_level_to_raw's, the same as the launcher's
+ * OSD and Diatom's port use, so a level set in a game is the level the
+ * shelf comes back at. */
 #define GAIN_CTL      RG35XXSP_GAIN_CTL
 #define GAIN_RAW_MAX  RG35XXSP_GAIN_RAW_MAX
 #define USB_CTL       RG35XXSP_USB_CTL
@@ -1577,11 +1586,14 @@ _Static_assert(BRIGHT_MAX + 1 == 12, "twelve backlight rungs");
 #define USB_DB_MIN    (-9562)   /* hundredths of a dB, as alsa-lib rounds -95.625 */
 #define USB_DB_STEP   37
 
-static inline long sp_gain_raw(int v)
+/* The codec's raw gain for position v, by the window of the output in use,
+ * as the RK817's is (rk817_levels.h's px2_gain_raw) */
+static inline long sp_gain_raw(int v, int headphones)
 {
 	return v == 0 ? 0
 	     : GAIN_RAW_MAX - aout_level_to_raw(v, VOL_MAX,
-	                                        RG35XXSP_SPK_ATT_TOP, RG35XXSP_SPK_ATT_BOTTOM);
+	                                        headphones ? RG35XXSP_HP_ATT_TOP : RG35XXSP_SPK_ATT_TOP,
+	                                        headphones ? RG35XXSP_HP_ATT_BOTTOM : RG35XXSP_SPK_ATT_BOTTOM);
 }
 
 static inline long sp_usb_raw(int v)
@@ -1625,6 +1637,7 @@ static void backlight_watch(void)
 
 static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
+static int jack_was = -1;
 
 static bool write_file(const char *path, const char *text)
 {
@@ -1644,6 +1657,37 @@ static int read_int(const char *path)
 	return file_head(path, buf, sizeof buf) > 0 ? atoi(buf) : -1;
 }
 
+/* Found by input_scan with the buttons, which plat_input_init runs first. A
+ * device tree without the jack's line makes no such node, and the speaker's
+ * window is then the one sound uses. */
+static void jack_open(void)
+{
+	if (jack_fd < 0) input_scan();
+	if (jack_fd < 0) fprintf(stderr, "settings: no headphone jack input node\n");
+}
+
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
+{
+	unsigned long bits[NLONGS(SW_MAX)];
+
+	if (jack_fd < 0) return -1;
+	memset(bits, 0, sizeof bits);
+	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
+	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
+}
+
+/* A reading that fails says nothing of the plug, so the last one that was
+ * read stands, and before any the speaker's */
+static int jack_present(void)
+{
+	static int last;
+	int now = jack_state();
+
+	if (now >= 0) last = now;
+	return last;
+}
+
 static void ctl_write(const char *name, long raw)
 {
 	struct px_ctl_elem_value c;
@@ -1660,24 +1704,33 @@ static void ctl_write(const char *name, long raw)
 }
 
 /* The H616 codec's route, closed once after the mixer opens and never
- * again: the DAC switch on, the line out at the unit's own -19.5 dB and the
- * speaker pin connected, so the DAC's level reaches LINEOUT and the speaker.
- * The DAC switch is a register-backed DAPM mixer switch the driver never
- * initialises: the unit read it on, but a reset state of 0 would silence the
- * speaker however the volume keys moved. A rejection is logged by ctl_write
- * and the level is still written. */
+ * again: the DAC switch on and the line out on at 0 dB (rg35xxsp_levels.h),
+ * so the DAC's level reaches LINEOUT, which the board gives the speaker's
+ * amplifier and the jack alike. The DAC switch is a register-backed DAPM
+ * mixer switch the driver never initialises: the unit read it on, but a
+ * reset state of 0 would silence the sound however the volume keys moved. A
+ * rejection is logged by ctl_write and the level is still written.
+ *
+ * Not the speaker's pin, "Speaker Switch": plastron's jackswitch owns it,
+ * off while headphones are in and on otherwise (package/jackswitch), and a
+ * write of on from here, at each start of the launcher, would turn the
+ * speaker back on over headphones. Nothing has to turn it on for the speaker
+ * to play: a pin switch is no register, the kernel makes every DAPM widget
+ * connected (soc-dapm.c's snd_soc_dapm_new_control_unlocked), and the unit's
+ * mixer read "Speaker Switch on" at boot (rg35xxsp_levels.h). */
 static void sp_audio_route(void)
 {
 	ctl_write(RG35XXSP_DAC_SWITCH_CTL, RG35XXSP_DAC_SWITCH_EN);
 	ctl_write(RG35XXSP_LINEOUT_CTL, RG35XXSP_LINEOUT_VOL);
 	ctl_write(RG35XXSP_LINEOUT_SWITCH_CTL, RG35XXSP_LINEOUT_EN);
-	ctl_write(RG35XXSP_SPEAKER_CTL, RG35XXSP_SPEAKER_EN);
 }
 
 static void apply_volume(int v)
 {
-	long raw = sp_gain_raw(v);
+	int hp = jack_present();
+	long raw = sp_gain_raw(v, hp);
 
+	jack_was = hp;
 	cur_vol = v;
 	ctl_write(GAIN_CTL, raw);
 	ctl_write(USB_CTL, sp_usb_raw(v));
@@ -1926,14 +1979,17 @@ void plat_settings_init(void)
 
 	mixer_fd = open("/dev/snd/controlC0", O_RDWR | O_CLOEXEC);
 	if (mixer_fd < 0) fprintf(stderr, "settings: no /dev/snd/controlC0\n");
-	/* The codec's route before any level: the DAC switch, the line out and
-	 * the speaker pin, so the volume keys move a level that is heard */
+	jack_open();
+	/* The codec's route before any level: the DAC switch and the line
+	 * out, so the volume keys move a level that is heard */
 	sp_audio_route();
 
 	/* The player's last choice wins, as on the Brick; failing that, whatever
 	 * the panel is already at, to the nearest rung. */
 	v = db_get_int(db_dev(), "volume", -1);
 	b = db_get_int(db_dev(), "brightness", -1);
+	/* A volume kept while the line out was 19.5 dB lower: moved once */
+	v = rg35xxsp_volume_once(db_dev(), v);
 	/* A position kept before 1.0.6 is on the old ladder, 17 at the bottom:
 	 * moved once to the new rung nearest its light, or every player would
 	 * start 1.0.6 two rungs darker, under the floor. "brightness_ladder" says
@@ -2101,6 +2157,29 @@ void plat_display_plain(void)
 	else if (n < 0)
 		fprintf(stderr, "video: could not empty the display's gamma table\n");
 }
+
+/* The level is re-applied when a plug goes in or out, by the window of the
+ * output then in use, as on the Pixel 2 (src/device/pixel2.c). Each change
+ * of the kernel's switch is said in the log, the first reading too: the
+ * headphones mark, the volume's window and Audio Output all follow this one
+ * switch. */
+void plat_audio_jack_poll(void)
+{
+	static int said = -1;
+	int hp = jack_present();
+
+	if (jack_fd >= 0 && hp != said) {
+		fprintf(stderr, "audio: headphone jack %s (the kernel's switch)\n", hp ? "in" : "out");
+		said = hp;
+	}
+	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) return;
+	/* A plug in or out closes the volume boost: the new output starts at
+	 * the top without it (src/levels.c), the first poll aside */
+	if (jack_was >= 0) levels_output_changed();
+	apply_volume(cur_vol);
+}
+
+bool plat_headphones_present(void) { return jack_present() != 0; }
 
 /* The H616 codec is card 0, so a card 1 that has a USB id is a USB-C DAC: the
  * port follows its ID pin and can be a host, and the kernel's USB audio driver
@@ -2739,6 +2818,9 @@ void plat_cable_reconnect(void)
 bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 bool plat_muted(void) { return false; }
 
+/* What this side knew of the jack was formed while it drove; a game just
+ * did, so it is read again, as on the Pixel 2 */
+void device_levels_forget(void) { jack_was = -1; }
 
 int plat_volume_get(void)     { return cur_vol; }
 int plat_brightness_get(void) { return cur_bright; }

@@ -505,7 +505,8 @@ static void input_scan(void)
 			snprintf(g_pad_path, sizeof g_pad_path, "%s", path);
 		}
 		else if (g_keys_fd < 0 && BIT_IS_SET(keys, KEY_VOLUMEUP))       g_keys_fd = fd;
-		else if (RK_JACK && g_jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT)) g_jack_fd = fd;
+		else if (RK_JACK && g_jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT) &&
+		         evown_jack(fd, i)) g_jack_fd = fd;
 		else kept = false;
 		if (!kept && !g_motor_path[0] && BIT_IS_SET(ff, FF_RUMBLE))
 			snprintf(g_motor_path, sizeof g_motor_path, "%s", path);
@@ -550,8 +551,16 @@ static int jack_state(void)
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
 
-/* For the volume's window: a jack not known is the speaker's */
-static int jack_present(void) { return jack_state() == 1; }
+/* For the volume's window: a reading that fails says nothing of the plug, so
+ * the last one that was read stands, and before any the speaker's */
+static int jack_present(void)
+{
+	static int last;
+	int now = jack_state();
+
+	if (now >= 0) last = now;
+	return last;
+}
 
 static int att_top(void) { return jack_present() ? HP_ATT_TOP    : SPK_ATT_TOP; }
 static int att_bot(void) { return jack_present() ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM; }
@@ -2302,7 +2311,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	jack_open();
 #ifdef RK_AUDIO_ROUTE
 	/* A port whose codec needs its output path switched on before a level
-	 * is written (the SP's line out and speaker) defines RK_AUDIO_ROUTE:
+	 * is written (the SP's DAC switch and line out) defines RK_AUDIO_ROUTE:
 	 * it is called once, after the mixer opens. Nothing else has it. */
 	RK_AUDIO_ROUTE();
 #endif

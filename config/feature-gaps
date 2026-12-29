@@ -252,7 +252,6 @@ r36splus | Headphones noticed when they go in | unbuilt | the R36S's card reads 
 r36h | Headphones noticed when they go in | unbuilt | the R36S's card reads no jack, and nobody has looked whether this one gives a signal
 rgb20s | Headphones noticed when they go in | unbuilt | the R36S's card reads no jack, and nobody has looked whether this one gives a signal
 r46h | Headphones noticed when they go in | unbuilt | the R36S's card reads no jack, and nobody has looked whether this one gives a signal
-rg35xxsp | Headphones noticed when they go in | unbuilt | ZyperOS reads no headphone jack on it, and whether it has one is to be looked at first // its tree says it has none, its maker's drawing shows one
 smartpros | Headphones noticed when they go in | untried | nobody has plugged headphones into a Smart Pro S yet // `smartpros.c` reads the jack (`RK_JACK 1`)
 r36ultrax | Headphones noticed when they go in | unbuilt | its jack gives a signal, and the R36S's card does not read it yet | board/272
 pixel2 | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
