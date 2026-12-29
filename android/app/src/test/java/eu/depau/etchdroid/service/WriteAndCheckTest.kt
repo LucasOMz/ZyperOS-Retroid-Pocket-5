@@ -1,0 +1,143 @@
+package eu.depau.etchdroid.service
+
+import com.zyperos.installer.XzFileSource
+import eu.depau.etchdroid.utils.exception.UsbCommunicationException
+import eu.depau.etchdroid.utils.exception.VerificationFailedException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import me.jahnen.libaums.core.driver.BlockDeviceDriver
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
+import java.io.ByteArrayInputStream
+import java.io.EOFException
+import java.io.File
+import java.util.Random
+
+/** The write and its read-back, on libaums' own driver and a card reader with its faults */
+class WriteAndCheckTest {
+    private val image = ByteArray(16 * MB + 3 * 512).also { Random(1).nextBytes(it) }
+    private fun reader() = FakeReader(ByteArray(20 * MB))
+    private val bufferSize = BUFFER_BLOCKS * 512
+
+    /** The write from [from], the range it is part of starting at [start]; what reached the card, after */
+    private fun write(card: BlockDeviceDriver, from: Long = 0, start: Long = 0, bytes: ByteArray = image): Pair<Long, Exception?> {
+        var reached = from
+        val failed = try {
+            runBlocking {
+                WorkerServiceFlowImpl.writeImage(
+                    ByteArrayInputStream(bytes), card, image.size.toLong(), bufferSize, from, { reached = it },
+                    CoroutineScope(Dispatchers.IO), {}, { _, _, _, _ -> }, startOffset = start,
+                )
+            }
+            null
+        } catch (e: Exception) {
+            e
+        }
+        return reached to failed
+    }
+
+    private fun check(card: BlockDeviceDriver, start: Long = 0, bytes: ByteArray = image) = runBlocking {
+        WorkerServiceFlowImpl.verifyImage(
+            ByteArrayInputStream(bytes), card, image.size.toLong(), bufferSize, {}, CoroutineScope(Dispatchers.IO),
+            { _, _, _, _ -> }, { false }, {}, startOffset = start, endOffset = image.size.toLong(),
+        )
+    }
+
+    @Test
+    fun aReaderThatAnswersInPiecesIsReadWhole() {
+        val r = reader().apply { piece = 4096 + 512 }
+        assertEquals(null, write(r.driver()).second)
+        assertArrayEquals(image, r.card.copyOf(image.size))
+        check(r.driver())
+    }
+
+    @Test
+    fun aCommandTheReaderAsksForAgainIsDoneWhole() {
+        val r = reader().apply { attentionAt = setOf(1, 5, 20, 25) }
+        assertEquals(null, write(r.driver()).second)
+        assertArrayEquals(image, r.card.copyOf(image.size))
+        check(r.driver())
+        assertTrue(r.commands > 25)
+    }
+
+    @Test
+    fun anImageIsTheSameEachTimeItIsOpened() {
+        val f = File.createTempFile("image", ".img.xz")
+        try {
+            XZOutputStream(f.outputStream(), LZMA2Options(0)).use { xz ->
+                for (at in image.indices step MB) {
+                    xz.write(image, at, minOf(MB, image.size - at))
+                    xz.endBlock()
+                }
+            }
+            for (at in listOf(0L, 5L * MB, 5L * MB + 777)) repeat(2) {
+                val rest = XzFileSource(f).openAt(at).use { it.readBytes() }
+                assertArrayEquals(image.copyOfRange(at.toInt(), image.size), rest)
+            }
+        } finally {
+            f.delete()
+        }
+    }
+
+    /** One byte that isn't the image's is never passed, wherever it is */
+    @Test
+    fun aCardThatDiffersNeverPasses() {
+        for (at in listOf(0, 5 * MB + 100, image.size - 1)) {
+            val r = reader()
+            write(r.driver())
+            r.card[at] = (r.card[at] + 1).toByte()
+            assertThrows(VerificationFailedException::class.java) { check(r.driver()) }
+        }
+    }
+
+    /** An image that ends early is neither written nor compared whole */
+    @Test
+    fun anImageThatEndsEarlyNeverPasses() {
+        val short = image.copyOf(9 * MB)
+        val r = reader()
+        assertTrue(write(r.driver(), bytes = short).second is EOFException)
+        assertThrows(EOFException::class.java) { check(r.driver(), bytes = short) }
+    }
+
+    /**
+     * A reader that drops and comes back is Android's in between: it mounts the card and writes to
+     * its boot partition (the dirty mark, its folders), in the part already written
+     */
+    @Test
+    fun aWriteGoesOnAfterAndroidWroteToTheCard() {
+        val start = 64L * 512
+        val r = reader().apply { writesLeft = 10 }
+        val (reached, failed) = write(r.driver(), from = start, start = start)
+        assertTrue(failed is UsbCommunicationException)
+        assertTrue(reached in 1L until image.size)
+        r.card[MB + 65] = 1
+        r.card.fill(7, 2 * MB, 2 * MB + 512)
+        r.writesLeft = Int.MAX_VALUE
+        assertEquals(null, write(r.driver(), from = reached - reached % 512, start = start).second)
+        check(r.driver(), start = start)
+        assertTrue("before the range", r.card.copyOf(start.toInt()).all { it == 0.toByte() })
+        assertTrue("past the image", r.card.drop(image.size).all { it == 0.toByte() })
+    }
+
+    /** The same when the reader dropped while the card was read back: only what changed is written */
+    @Test
+    fun aCheckGoesOnAfterAndroidWroteToTheCard() {
+        val r = reader()
+        write(r.driver())
+        r.card[MB + 65] = (r.card[MB + 65] + 1).toByte()
+        val before = r.writes
+        assertEquals(null, write(r.driver(), from = image.size.toLong()).second)
+        check(r.driver())
+        assertTrue(r.writes - before in 1..2)
+    }
+
+    private companion object {
+        const val MB = 1 shl 20
+    }
+}
