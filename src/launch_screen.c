@@ -61,6 +61,7 @@
 #include "portgfx.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "portown.h"
 #include "portzip_run.h"
 #include "port_saves.h"
 #include "private.h"
@@ -569,6 +570,9 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		bool vulkan = !run && !strcmp(port_graphics_lib(s, roms, folder, file, lib, sizeof lib), PORTGFX_VULKAN);
 
 		if (!vulkan) lib[0] = '\0';
+		/* None left from another port's start: this one's is written
+		 * below, once its loading page is up */
+		unlink(plat_flag(PORTOWN_LIST));
 		if (!run) {
 			FILE *note;
 
@@ -643,6 +647,23 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * stopped */
 	screenshare_leave(SCREENSHARE_WAY_PORT);
 	port_loading_screen(a, s);
+	/* The port's own libraries that cannot load here, for which launch.sh lets
+	 * the system's stand in (src/portown.h). Looked for only now, after A's
+	 * sound and with the loading page up: a port with hundreds of libraries on
+	 * a slow card takes seconds. launch.sh reads the list once this process is
+	 * gone; without one the port starts as it is. None for a port with save
+	 * states: no state of one with a library covered was ever saved and
+	 * loaded */
+	if (!listed && strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX))) {
+		const long long from = stats_mono_ms();
+		char dir[LIB_PATH * 2];
+		int own;
+
+		snprintf(dir, sizeof dir, "%s/%s", roms, folder);
+		own = portown_write(plat_flag(PORTOWN_LIST), dir, file);
+		if (own < 0) fprintf(stderr, "port: couldn't write %s\n", PORTOWN_LIST);
+		else fprintf(stderr, "port: its own libraries read in %lld ms, %d cannot load here\n", stats_mono_ms() - from, own);
+	}
 	/* What px2-open's status says while no launcher runs to say it, with
 	 * launch.sh's process for its quit (src/ctl.h) */
 	start_parent_wait();

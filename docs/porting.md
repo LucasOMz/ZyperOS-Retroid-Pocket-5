@@ -250,6 +250,21 @@ to its top clock sooner and keeps it there longer (`port_clocks_hold`), and
 `cpu_back` writes both values back after it. Measure a port with it and without it before
 you turn it on: frames, heat and the battery's drain.
 
+**A port's own library that cannot load.** A port may bring a library made on
+another Linux, whose own needs no image here has: OpenAL built with sndio,
+SDL2 or curl from a desktop. Its script puts that folder first, so the
+system's own library of the same name is never tried. Before a port starts,
+the launcher reads what the port's libraries that the system has too ask for
+(`src/portown.h`), and where one asks for a name that neither the port nor
+the system has, launch.sh binds the system's library of that name over it, in
+the port's own mounts. The card is not changed. A library that finds all it asks
+for stays the port's own, whichever of the port's folders that is in and
+whatever its file is called, and a port that cannot be read to its end keeps
+them all. A library that the port's script unpacks at its first start is not on
+the card yet, so it counts as missing at that start. It needs nothing from a new
+handheld but its `lib`, `usr/lib` and `usr/lib32`; `make check-portown` holds
+the rule.
+
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
 partition table and numbers, and the helpers its payload carries. Start with
