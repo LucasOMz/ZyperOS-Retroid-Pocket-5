@@ -49,8 +49,9 @@ KEEP = 3
 DAYS = 2
 _made = {}                      # each folder of this process: its list entry
 _end = {'failed': False, 'stopped': False}
-_keeper = _writer = _control = None
+_keeper = _writer = _control = _address = None
 _popen = subprocess.Popen
+_offer_lock = threading.Lock()
 _tag = os.urandom(16).hex()
 if sys.platform == 'darwin':
     libc = ctypes.CDLL(None, use_errno=True)
@@ -222,6 +223,56 @@ def _begin():
         for s in (signal.SIGTERM, signal.SIGHUP):
             if signal.getsignal(s) == signal.SIG_DFL:
                 signal.signal(s, _stop)
+
+
+def detached_writer():
+    """A test stand-in launched through spawn_away needs a fresh copy of
+    the writer. The launcher deliberately closes all other descriptors.
+    Hand it the same pipe over a private socket before it announces READY."""
+    global _address
+    with _offer_lock:            # game-start installs several cards in parallel
+        if _address is None:
+            _begin()
+            _address = _offer()
+        return _address
+
+
+def _offer():
+    import select
+    import socket
+    # The ordinary scratch policy also covers a killed owner's socket.
+    address = os.path.join(folder('zy-pipe-'), 'w')
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(address)
+    listener.listen()
+    stop, done = socket.socketpair()
+
+    def serve():
+        with listener, done:
+            while True:
+                ready = select.select([listener, done], [], [])[0]
+                if done in ready:
+                    return
+                with listener.accept()[0] as client:
+                    try:
+                        socket.send_fds(client, [str(_writer).encode()], [_writer])
+                    except (BrokenPipeError, ConnectionResetError):
+                        continue        # stand-in died before receiving it
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+
+    owner = os.getpid()
+
+    def finish():
+        if os.getpid() != owner:
+            return
+        stop.sendall(b'x')       # no wait for EOF on copies held by forks
+        stop.close()
+        thread.join()
+
+    atexit.register(finish)
+    return address
 
 
 def programs():

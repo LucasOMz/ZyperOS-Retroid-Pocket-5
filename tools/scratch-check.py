@@ -255,6 +255,44 @@ os.read(0, 1)
                 p.stdin.close()
 
 
+def detached_diatom():
+    """Like spawn_away, start the installed stand-in without any of the
+    owner's descriptors. It must acquire its run's writer before READY."""
+    import socket
+    for stop in ('pass', 'kill'):
+        with tempfile.TemporaryDirectory(prefix='zy-d-', dir='/tmp') as d:
+            code = ('import sys\nsys.path.insert(0, "tools")\nimport scratch, fakediatom\n'
+                    'from concurrent.futures import ThreadPoolExecutor\nfrom pathlib import Path\n'
+                    'scratch.programs()\nother = Path(sys.argv[1]) / "other"\nother.mkdir()\n'
+                    'with ThreadPoolExecutor(2) as pool: list(pool.map(fakediatom.install, [sys.argv[1], other]))\n'
+                    'assert (other / ".diatom-check").read_text() == (other.parent / ".diatom-check").read_text()\n'
+                    'print("installed", flush=True)\n'
+                    'sys.stdin.readline()\n')
+            with subprocess.Popen([sys.executable, '-c', code, d], cwd=ROOT, env=dict(os.environ, TMPDIR=d),
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as owner:
+                assert owner.stdout.readline() == b'installed\n'
+                with tempfile.TemporaryDirectory(prefix='d-', dir='/tmp') as addr:
+                    sock = str(Path(addr) / 'd')
+                    with subprocess.Popen([str(Path(d) / 'diatom'), '--socket', sock], start_new_session=True) as fake:
+                        try:
+                            until = time.monotonic() + 10
+                            while not os.path.exists(sock) and time.monotonic() < until and fake.poll() is None:
+                                time.sleep(0.01)
+                            with socket.socket(socket.AF_UNIX) as c:
+                                c.settimeout(10)
+                                c.connect(sock)
+                                assert c.recv(100).startswith(b'READY')
+                            if stop == 'kill':
+                                owner.kill()
+                            _, err = owner.communicate(timeout=30)
+                            check(not err and owner.returncode == (0 if stop == 'pass' else -signal.SIGKILL)
+                                  and fake.poll() == -signal.SIGKILL,
+                                  f'a detached Diatom ends after {stop} even when the launcher closed its descriptors')
+                        finally:
+                            fake.kill()
+                            fake.wait()
+
+
 def ownership(top):
     """Only a writer of this run's private pipe belongs to it. Simulate a
     recycled PID by presenting a live stand-in after the old reference died."""
@@ -565,6 +603,7 @@ def main():
         programs(Path(top).resolve())
         forks(Path(top).resolve())
         between_scans(Path(top).resolve())
+        detached_diatom()
         ownership(Path(top).resolve())
         shells(Path(top).resolve())
     asks()
