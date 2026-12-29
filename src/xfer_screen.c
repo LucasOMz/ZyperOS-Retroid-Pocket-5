@@ -1561,7 +1561,7 @@ static void up_spawn_cable(const char *cmd)
 {
 	char prog[512], dev[64], dir[512], src[600];
 	char *argv[] = { prog, (char *)cmd, "--card", (char *)P_CARD, "--device", dev,
-	                 "--source", src, NULL };
+	                 "--channel", g_up_test ? "test" : "stable", "--source", src, NULL };
 
 	snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
 	snprintf(dev, sizeof dev, "%s", up_device());
