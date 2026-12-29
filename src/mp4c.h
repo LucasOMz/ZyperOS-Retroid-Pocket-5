@@ -229,6 +229,10 @@ void mp4c_next(void);
 void mp4c_prev(void);
 void mp4c_seek_by(double delta);
 void mp4c_stop(void);
+/* A change of folder type invalidates any video queue containing files
+ * under it. Check every member, including files after the current one. */
+bool mp4c_uses_video_folder(const char *dir);
+void mp4c_discard_videos(void);
 
 const mu_now *mp4c_now(void);
 

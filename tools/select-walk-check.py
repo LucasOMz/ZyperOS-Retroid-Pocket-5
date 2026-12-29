@@ -32,7 +32,7 @@ opens the boost past it, as the key does; Night Mode By Hours turned off, the
 launcher started again, and turned on is By Hours again, not On.
 
 And two cards of their own: with no music the sheet comes and has no song's
-tile; with music and no games the empty home's sheet has it, and MP4 opens.
+tile; with music and no games the MP4 shelf's sheet has it, and MP4 opens.
 
 And Share Screen's tile, on the home and over a paused game: A opens its page
 over the sheet, X does nothing there, and B is the sheet again.
@@ -591,7 +591,8 @@ class Checks:
         self.rs.card_dirs(card)
         shutil.copytree(self.card('music') / 'Music/Demo Library', card / 'Music/Demo Library')
         with Run(self, 'nogames', card=card) as r:
-            check(r.w.up() and r.said('fit: drawn: No games yet'), 'the empty home is up')
+            check(r.w.up('systems') and r.w.at('systems', 'MP4') and 'No games yet' not in r.w.drawn(),
+                  'music alone shows the MP4 shelf')
             check(r.w.mp4(LIBRARY), "SELECT, and A on the song's tile, open MP4")
 
     def scraper(self):

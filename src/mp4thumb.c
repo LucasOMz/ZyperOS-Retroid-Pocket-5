@@ -10,17 +10,18 @@
 #include <SDL_image.h>
 #include <string.h>
 
+typedef enum { TH_SQUARE, TH_WIDE, TH_WHOLE } th_shape;
 typedef enum { TH_FREE, TH_WAIT, TH_READY } th_state;
 
 typedef struct {
 	th_state     st;
 	int          al, side;     /* a video by itself is -1 - its number */
-	bool         wide;
+	th_shape     shape;
 	unsigned     gen, serial, used;
 	SDL_Texture *tex;
 } th_slot;
 
-typedef struct { int slot, side; bool wide; unsigned serial; char path[LIB_PATH * 2 + 8]; } th_job;
+typedef struct { int slot, side; th_shape shape; unsigned serial; char path[LIB_PATH * 2 + 8]; } th_job;
 typedef struct { int slot; unsigned serial; SDL_Surface *s; } th_done;
 
 #define TH_QUEUE 16
@@ -59,9 +60,9 @@ static void wide_shape(SDL_Surface **ps)
 	*ps = cut;
 }
 
-/* The picture at `path`, square or `wide`, `side` across at most; NULL when
- * it will not decode */
-static SDL_Surface *decode(const char *path, int side, bool wide)
+/* Crop only when a square or widescreen slot asks for it. A whole
+ * poster keeps its proportions even when decoded on the worker. */
+static SDL_Surface *decode(const char *path, int side, th_shape shape)
 {
 	SDL_Surface *raw = mp4art_image_fits(path) ? IMG_Load(path) : NULL, *s, *small;
 
@@ -69,14 +70,18 @@ static SDL_Surface *decode(const char *path, int side, bool wide)
 	s = SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_ARGB8888, 0);
 	SDL_FreeSurface(raw);
 	if (!s) return NULL;
-	if (wide) wide_shape(&s); else cover_shape(&s);
-	if (side <= 0 || s->w <= side) return s;
-	small = SDL_CreateRGBSurfaceWithFormat(0, side, wide ? side * 9 / 16 : side, 32, SDL_PIXELFORMAT_ARGB8888);
+	if (shape == TH_WIDE) wide_shape(&s);
+	if (shape == TH_SQUARE) cover_shape(&s);
+	const int longest = SDL_max(s->w, s->h);
+	if (side <= 0 || longest <= side) return s;
+	const int w = SDL_max(1, side * s->w / longest);
+	const int h = shape == TH_WIDE ? side * 9 / 16 : SDL_max(1, side * s->h / longest);
+	small = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (!small) return s;
 	SDL_SetSurfaceBlendMode(s, SDL_BLENDMODE_NONE);
 	/* Halved until within twice the size asked, then scaled the last step:
 	 * one step from 1400 to 64 keeps one pixel in twenty and shimmers */
-	while (s->w >= side * 4) {
+	while (SDL_max(s->w, s->h) >= side * 4 && SDL_min(s->w, s->h) >= 2) {
 		SDL_Surface *half = SDL_CreateRGBSurfaceWithFormat(0, s->w / 2, s->h / 2, 32, SDL_PIXELFORMAT_ARGB8888);
 
 		if (!half) break;
@@ -103,7 +108,7 @@ static int worker(void *arg)
 		memmove(&g_jobs[0], &g_jobs[1], (size_t)(--g_njobs) * sizeof g_jobs[0]);
 		SDL_UnlockMutex(g_mu);
 
-		s = decode(j.path, j.side, j.wide);
+		s = decode(j.path, j.side, j.shape);
 
 		SDL_LockMutex(g_mu);
 		if (g_nout < TH_DONE) g_out[g_nout++] = (th_done){ j.slot, j.serial, s };
@@ -121,14 +126,14 @@ static void land(app *a, int slot, unsigned serial, SDL_Surface *s)
 	t->tex = s ? SDL_CreateTextureFromSurface(a->r, s) : NULL;
 	if (s) SDL_FreeSurface(s);
 	/* There, and not a picture: the cover ZyperOS draws */
-	if (!t->tex && !t->wide && t->al >= 0 && t->al < g_mp4.nalbums) {
+	if (!t->tex && t->shape == TH_SQUARE && t->al >= 0 && t->al < g_mp4.nalbums) {
 		int w, h;
 
 		t->tex = ui_make_cover(a->r, g_mp4.albums[t->al].name, ZYPEROS_ACCENT, &w, &h);
 	}
 	if (t->tex) SDL_SetTextureBlendMode(t->tex, SDL_BLENDMODE_BLEND);
-	/* A wide one that will not decode is kept as none */
-	t->st = t->tex || t->wide ? TH_READY : TH_FREE;
+	/* A missing poster or still has no generated square substitute. */
+	t->st = t->tex || t->shape != TH_SQUARE ? TH_READY : TH_FREE;
 	g_landed = true;
 }
 
@@ -199,14 +204,14 @@ SDL_Texture *mp4thumb_in(int al, int side)
 	for (i = 0; i < MP4THUMB_KEEP; i++) {
 		th_slot *t = &g_slot[i];
 
-		if (t->st != TH_READY || t->al != al || t->side != side || t->wide || t->gen != g_mp4_gen) continue;
+		if (t->st != TH_READY || t->al != al || t->side != side || t->shape != TH_SQUARE || t->gen != g_mp4_gen) continue;
 		t->used = ++g_clock;
 		return t->tex;
 	}
 	return NULL;
 }
 
-static SDL_Texture *thumb(app *a, int al, int side, bool wide)
+static SDL_Texture *thumb(app *a, int al, int side, th_shape shape)
 {
 	char path[LIB_PATH * 2 + 8];
 	th_slot *t;
@@ -217,7 +222,7 @@ static SDL_Texture *thumb(app *a, int al, int side, bool wide)
 	g_clock++;
 	for (i = 0; i < MP4THUMB_KEEP; i++) {
 		t = &g_slot[i];
-		if (t->st == TH_FREE || t->al != al || t->side != side || t->wide != wide) continue;
+		if (t->st == TH_FREE || t->al != al || t->side != side || t->shape != shape) continue;
 		/* The library was read again: this album is another now */
 		if (t->gen != g_mp4_gen) {
 			if (t->tex) SDL_DestroyTexture(t->tex);
@@ -230,9 +235,9 @@ static SDL_Texture *thumb(app *a, int al, int side, bool wide)
 	if (al < 0 ? video_picture(-1 - al, path, sizeof path) : cover_file(al, path, sizeof path)) {
 		if ((k = slot_for(side)) < 0) return NULL;
 		t = &g_slot[k];
-		*t = (th_slot){ TH_WAIT, al, side, wide, g_mp4_gen, ++g_serial, g_clock, NULL };
+		*t = (th_slot){ TH_WAIT, al, side, shape, g_mp4_gen, ++g_serial, g_clock, NULL };
 		if (shot_path) {
-			land(a, k, t->serial, decode(path, side, wide));
+			land(a, k, t->serial, decode(path, side, shape));
 			return t->st == TH_READY ? t->tex : NULL;
 		}
 		if (!g_mu) {
@@ -240,14 +245,14 @@ static SDL_Texture *thumb(app *a, int al, int side, bool wide)
 			g_cond = SDL_CreateCond();
 			if (g_mu && g_cond) g_thread = SDL_CreateThread(worker, "mp4thumb", NULL);
 		}
-		if (!g_thread) { land(a, k, t->serial, decode(path, side, wide)); return t->st == TH_READY ? t->tex : NULL; }
+		if (!g_thread) { land(a, k, t->serial, decode(path, side, shape)); return t->st == TH_READY ? t->tex : NULL; }
 		SDL_LockMutex(g_mu);
 		if (g_njobs < TH_QUEUE) {
 			th_job *j = &g_jobs[g_njobs++];
 
 			j->slot = k;
 			j->side = side;
-			j->wide = wide;
+			j->shape = shape;
 			j->serial = t->serial;
 			snprintf(j->path, sizeof j->path, "%s", path);
 			SDL_CondSignal(g_cond);
@@ -259,13 +264,13 @@ static SDL_Texture *thumb(app *a, int al, int side, bool wide)
 	}
 	/* A shot has no MP4 to ask: an album with no picture on its card has
 	 * the cover ZyperOS draws */
-	if (wide) return NULL;
+	if (shape != TH_SQUARE) return NULL;
 	if (cover_none(al) || shot_path) {
 		int w, h;
 
 		if ((k = slot_for(side)) < 0) return NULL;
 		t = &g_slot[k];
-		*t = (th_slot){ TH_READY, al, side, wide, g_mp4_gen, ++g_serial, g_clock, NULL };
+		*t = (th_slot){ TH_READY, al, side, shape, g_mp4_gen, ++g_serial, g_clock, NULL };
 		t->tex = ui_make_cover(a->r, g_mp4.albums[al].name, ZYPEROS_ACCENT, &w, &h);
 		if (!t->tex) { t->st = TH_FREE; return NULL; }
 		return t->tex;
@@ -275,15 +280,21 @@ static SDL_Texture *thumb(app *a, int al, int side, bool wide)
 
 SDL_Texture *mp4thumb(app *a, int al, int side)
 {
-	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, false);
+	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_SQUARE);
 }
 
 SDL_Texture *mp4thumb_wide(app *a, int al, int w)
 {
-	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, w, true);
+	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, w, TH_WIDE);
 }
 
 SDL_Texture *mp4thumb_video(app *a, int track, int w)
 {
-	return track < 0 || track >= g_mp4.ntracks ? NULL : thumb(a, -1 - track, w, true);
+	return track < 0 || track >= g_mp4.ntracks ? NULL : thumb(a, -1 - track, w, TH_WIDE);
+}
+
+
+SDL_Texture *mp4thumb_whole(app *a, int al, int side)
+{
+	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_WHOLE);
 }

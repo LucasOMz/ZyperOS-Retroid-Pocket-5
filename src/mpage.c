@@ -84,14 +84,16 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - sf.keys.h * 6, ZYPEROS_SCREEN_W, sf.keys.h * 12 },
 	        ZYPEROS_ACCENT, UI_LIFT_WASH);
 
-	p->layout(p, &sf, &b);
+	if (p->layout) p->layout(p, &sf, &b);
 #ifdef ZYPEROS_DESK
 	/* What is in front, for tools/desk's `state`: the page by its heading,
 	 * and the row the cursor is on */
 	desk_note_focus(p->heading, p->cursor,
 	                p->n > 0 && p->cursor < p->n && p->name_of ? p->name_of(p->ctx, p->cursor) : "");
 #endif
-	if (p->tabs) {
+	if (p->body) {
+		p->body(a, p, &sf, wait);
+	} else if (p->tabs) {
 		const float at = ds_tabs_p(p->tabs, now);
 		int bar_cx, bar_w = ds_tabs_draw(r, p->tabs, at, sf.sys.x + sf.sys.w / 2, sys_cy, sf.sys.x,
 		                                 sf.sys.x + sf.sys.w, 0, &bar_cx);
@@ -107,21 +109,23 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 		ui_text_tabular(r, chrome, count, sf.sys.x + sf.sys.w, ui_cap_y(chrome, sys_cy), 1, UI_TEXT_DIM);
 	}
 
-	w = ds_rows_draw(&p->m, r, &(ds_rows){
-		.col = p->col, .rows = p->rows, .row_h = p->row_h, .count = p->n, .cursor = p->cursor,
-		.every = in_held_every(&a->in), .name_of = p->name_of, .end_of = p->end_of,
-		.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
-		.tone_of = p->tone_of, .done_of = p->done_of,
-	}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
-	if (w < *wait) *wait = w;
-	if (p->n == 0 && p->empty)
-		ui_text(r, meta, p->empty, p->col.x + p->col.w / 2, ui_cap_y(meta, p->col.y + p->rows * p->row_h / 2), 0,
-		        UI_TEXT_SOFT);
-	if (p->n == 0 && p->empty_why)
-		ui_text(r, chrome, p->empty_why, p->col.x + p->col.w / 2,
-		        ui_cap_y(chrome, p->col.y + p->rows * p->row_h / 2 + (DS_LINE_META + DS_LINE_CHROME) / 2), 0,
-		        UI_TEXT_DIM);
-	if (p->side) p->side(a, p, &sf, &b, wait);
+	if (!p->body) {
+		w = ds_rows_draw(&p->m, r, &(ds_rows){
+			.col = p->col, .rows = p->rows, .row_h = p->row_h, .count = p->n, .cursor = p->cursor,
+			.every = in_held_every(&a->in), .name_of = p->name_of, .end_of = p->end_of,
+			.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
+			.tone_of = p->tone_of, .done_of = p->done_of,
+		}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
+		if (w < *wait) *wait = w;
+		if (p->n == 0 && p->empty)
+			ui_text(r, meta, p->empty, p->col.x + p->col.w / 2, ui_cap_y(meta, p->col.y + p->rows * p->row_h / 2), 0,
+			        UI_TEXT_SOFT);
+		if (p->n == 0 && p->empty_why)
+			ui_text(r, chrome, p->empty_why, p->col.x + p->col.w / 2,
+			        ui_cap_y(chrome, p->col.y + p->rows * p->row_h / 2 + (DS_LINE_META + DS_LINE_CHROME) / 2), 0,
+			        UI_TEXT_DIM);
+		if (p->side) p->side(a, p, &sf, &b, wait);
+	}
 
 	nh = p->hints ? p->hints(p, h) : 0;
 	/* Over your PICO-8: anywhere else SELECT is Quick Settings, which no
@@ -278,7 +282,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 		if (quick == MP4Q_DRAW) { dirty = true; continue; }
 		if (select_waits()) dirty = true;    /* the frame it keeps is drawn now */
 
-		if (p->in_now && p->cursor == 0 && a->in.pressed[IN_UP]) { uisound_play(DS_SOUND_BACK); break; }
+		if (p->up_back && p->cursor == 0 && a->in.pressed[IN_UP]) { uisound_play(DS_SOUND_BACK); break; }
 		if (p->tabs && p->turn)
 			for (k = 0; k < 2; k++) {
 				const in_button b = k ? IN_R1 : IN_L1;
@@ -294,7 +298,9 @@ mp4_exit mpage_run(app *a, mpage *p)
 				dirty = true;
 			}
 		if (p->turned) break;
-		if (p->n > 0) {
+		if (p->navigate) {
+			if (p->navigate(a, p)) dirty = true;
+		} else if (p->n > 0) {
 			if (in_repeat(&a->in, IN_UP))   p->cursor = list_step_heard(a, IN_UP, p->n, p->cursor);
 			if (in_repeat(&a->in, IN_DOWN)) p->cursor = list_step_heard(a, IN_DOWN, p->n, p->cursor);
 			for (k = 0; k < 2 && !p->tabs; k++) {
@@ -333,7 +339,12 @@ mp4_exit mpage_run(app *a, mpage *p)
 			continue;
 		}
 		if (a->in.pressed[IN_Y]) {
-			if (!p->y_key || !keys_here(p)) uisound_play(DS_SOUND_DENY);
+			if (p->y_open) {
+				if (p->y_open(a, p, &how)) break;
+				plat_input_flush();
+				memset(&a->in, 0, sizeof a->in);
+				mp4_input_reset();
+			} else if (!p->y_key || !keys_here(p)) uisound_play(DS_SOUND_DENY);
 			else p->y_key(a, p);
 			dirty = true;
 			continue;

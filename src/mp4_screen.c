@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "mp4_screen.h"
+#include "mp4home_screen.h"
 #include "menukeys_screen.h"   /* mk_locked */
 
 #include "aout_route.h"
@@ -214,19 +215,18 @@ static bool cover_where(int al, char *out, size_t n)
 	if (c->st == COV_ASKED && now - c->asked_ms < 5000) return false;
 
 	looked();
-	snprintf(out, n, "%s.jpg", base);
-	if (file_nonempty(out)) { c->st = COV_JPG; return true; }
-	snprintf(out, n, "%s.png", base);
-	if (file_nonempty(out)) { c->st = COV_PNG; return true; }
-	/* A video's picture beside it before one of its frames: the daemon
-	 * answers every video with a frame when it carries no cover (src/mp4d/
-	 * cover.c), so the folder would never be looked at after it. */
+	/* A picture beside a video wins even when the daemon already cached
+	 * a frame from an earlier visit. Cache the answer per library. */
 	if (g_mp4.albums[al].kind == ML_VIDEOS &&
 	    ml_folder_image(g_mp4_root, &g_mp4, al, out, n)) {
 		c->st = COV_FOLDER;
 		found_keep(al, out);
 		return true;
 	}
+	snprintf(out, n, "%s.jpg", base);
+	if (file_nonempty(out)) { c->st = COV_JPG; return true; }
+	snprintf(out, n, "%s.png", base);
+	if (file_nonempty(out)) { c->st = COV_PNG; return true; }
 	if (mp4c_cover_ask(g_mp4.tracks[g_mp4.albums[al].first].path, base)) {
 		c->st = COV_ASKED;
 		c->asked_ms = now;
@@ -828,9 +828,9 @@ static mp4_exit mp4_tracks(app *a, int album, bool now)
  *
  * `over` is the menu it opened over, or NULL for the shelf and the screens
  * that draw it. True when that menu's power rule ended it too. */
-static void mp4_front(app *a, bool now);
+static void mp4_front(app *a, bool now, bool shortcut);
 
-bool mp4_open(app *a, const menu_style *over, void *ctx)
+static bool open_front(app *a, const menu_style *over, void *ctx, bool shortcut)
 {
 	/* From a panel of MP4's own (its menu, a song's details): MP4 is up
 	 * already, and is not opened inside itself */
@@ -844,12 +844,22 @@ bool mp4_open(app *a, const menu_style *over, void *ctx)
 	g_mp4_over = over;
 	g_mp4_over_ctx = ctx;
 	g_mp4_gone = false;
-	mp4_front(a, mn->state == MU_PLAYING || mn->state == MU_PAUSED);
+	mp4_front(a, mn->state == MU_PLAYING || mn->state == MU_PAUSED, shortcut);
 	g_mp4_over = NULL;
 	g_mp4_over_ctx = NULL;
 	/* Nothing MP4 did closes the menu it may have been opened over. */
 	g_menu_closing = false;
 	return g_mp4_gone || g_message_stopped;
+}
+
+bool mp4_open(app *a, const menu_style *over, void *ctx)
+{
+	return open_front(a, over, ctx, true);
+}
+
+void mp4_browse(app *a)
+{
+	open_front(a, NULL, NULL, false);
 }
 
 /* The covered pages' work (select_page), the last one first: MP4 opened over
@@ -911,14 +921,14 @@ void mp4_resume_open(app *a)
 	g_mp4_over = NULL;
 	g_mp4_over_ctx = NULL;
 	g_mp4_gone = false;
-	mp4_front(a, true);
+	mp4_front(a, true, true);
 	g_menu_closing = false;
 }
 
 /* A on a book: where it was left, straight onto Now Playing with its files
  * underneath. The beginning for a book never started or finished; nothing new
  * for the book already playing or paused, which A only opens. */
-static mp4_exit mp4_book(app *a, int al)
+static mp4_exit mp4_book(app *a, int al, bool direct)
 {
 	const mu_now *mn = mp4c_now();
 	bool loaded = mn->state == MU_PLAYING || mn->state == MU_PAUSED;
@@ -936,7 +946,12 @@ static mp4_exit mp4_book(app *a, int al)
 		          g_mp4.artists[mp4_artist_of(al)].name, b->name);
 		free(paths);
 	}
-	return mp4_tracks(a, al, true);
+	return direct ? mp4_now_screen(a) : mp4_tracks(a, al, true);
+}
+
+mp4_exit mp4_home_book(app *a, int al, bool chapters)
+{
+	return chapters ? mp4_tracks(a, al, false) : mp4_book(a, al, true);
 }
 
 /* A on a film: where it was left, straight onto the player, and B from there
@@ -958,7 +973,8 @@ static mp4_exit mp4_film(app *a, const sysview *v, int al)
 static mp4_exit mp4_album(app *a, const sysview *v, int k)
 {
 	if (!v->album || k < 0 || k >= v->list.count) return MP4_BACK;
-	if (g_mp4.albums[v->album[k]].book) return mp4_book(a, v->album[k]);
+	if (g_mp4.albums[v->album[k]].book) return mp4_book(a, v->album[k], false);
+	if (g_mp4.albums[v->album[k]].clip) return video_clips(a, g_mp4.albums[v->album[k]].first);
 	if (g_mp4.albums[v->album[k]].solo) return mp4_film(a, v, v->album[k]);
 	if (g_mp4.albums[v->album[k]].show) return video_show_page(a, v->album[k], false);
 	/* An album of music has its page (src/music_screen.h) */
@@ -1229,33 +1245,27 @@ mp4_exit mp4_shelf_kind(app *a, ml_kind kind)
 	return mp4_shelf_run(a, false, (int)kind);
 }
 
-/* MP4's front: the Library (src/music_screen.h) on a card with music, and
- * on one with more than one kind, whose kinds are its rows - there is no
- * Show row to change a shelf's kind (the MP4 Menu lab, 2026-12-23); the
- * Videos page on one with videos alone (src/video_screen.h); on one with
- * books alone, their shelf */
-static void mp4_front(app *a, bool now)
+/* The MP4 card is the browsing entry. Quick Settings' song tile and
+ * the power-on handover retain their direct routes to Now Playing, the
+ * Library or a single-kind shelf. */
+static void mp4_front(app *a, bool now, bool shortcut)
 {
 	const screen_id prev_screen = a->screen;
 	const int prev_sys = a->sys_cursor;
 	const bool videos = ml_count_kind(&g_mp4, ML_VIDEOS) > 0;
-	int i;
 
-	/* What a sheet asked of MP4 as it was last up is done with */
 	sheet_mp4_now();
 	g_mp4_up++;
-	if (videos || ml_count_kind(&g_mp4, ML_MUSIC) > 0) {
-		/* MP4 is the system in front for as long as the Library is, as it
-		 * is on its shelf (mp4_shelf_run): MENU on a page of the Library
-		 * is MP4's menu, whatever system SELECT was pressed on */
-		for (i = 0; i < a->sys.count; i++)
+	if (shortcut && !videos && !ml_count_kind(&g_mp4, ML_MUSIC)) {
+		mp4_shelf_run(a, now, -1);
+	} else {
+		for (int i = 0; i < a->sys.count; i++)
 			if (is_mp4(&a->sys.systems[i])) { a->sys_cursor = i; a->screen = SCREEN_GAMES; break; }
-		if (videos && ml_count_kind(&g_mp4, ML_VIDEOS) == g_mp4.nalbums) video_library(a, now);
+		if (!shortcut) mp4_home(a, false);
+		else if (videos && ml_count_kind(&g_mp4, ML_VIDEOS) == g_mp4.nalbums) video_library(a, now);
 		else music_library(a, now);
 		a->screen = prev_screen;
 		a->sys_cursor = prev_sys;
-	} else {
-		mp4_shelf_run(a, now, -1);
 	}
 	g_mp4_up--;
 	if (a->running && plat_display_changed() && !(g_mp4_over && g_mp4_over->backdrop))

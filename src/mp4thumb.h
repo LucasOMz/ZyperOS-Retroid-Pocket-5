@@ -39,6 +39,9 @@ SDL_Texture *mp4thumb_in(int al, int side);
  * that has none: the page draws its own ground there. */
 SDL_Texture *mp4thumb_wide(app *a, int al, int w);
 SDL_Texture *mp4thumb_video(app *a, int track, int w);
+/* A whole poster, book or record. Fit both dimensions inside side, keeping
+ * the source ratio. No generated cover: home draws its pixel object. */
+SDL_Texture *mp4thumb_whole(app *a, int al, int side);
 /* True once after covers came in: the page is to be drawn again. What the
  * thread has done is taken here too, so a cover is on the next frame and
  * does not wait for a frame drawn for another reason */

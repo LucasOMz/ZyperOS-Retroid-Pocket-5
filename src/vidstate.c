@@ -18,6 +18,7 @@
 
 static struct {
 	vw_state *s;            /* by the video's number in the library */
+	unsigned char *type;    /* resolved video type for each track */
 	int      *by_path;      /* the library's videos, by their paths */
 	int       n;
 	unsigned  lib;          /* the library they are for (g_mp4_gen) */
@@ -49,7 +50,7 @@ static bool take_place(const char *key, const char *value, void *ctx)
 	const int i = find(key + sizeof PLACE - 1);
 
 	(void)ctx;
-	if (i >= 0) V.s[i].at = atof(value) > 0 ? atof(value) : 0;
+	if (i >= 0 && V.type[i] != ML_FOLDER_CLIPS) V.s[i].at = atof(value) > 0 ? atof(value) : 0;
 	return true;
 }
 
@@ -62,10 +63,15 @@ static bool take_seen(const char *key, const char *value, void *ctx)
 	vw_read(value, &got);
 	/* A video that is off the card has its turn all the same */
 	if (got.turn > V.turn) V.turn = got.turn;
-	if (i < 0) return true;
+	if (i < 0 || V.type[i] == ML_FOLDER_CLIPS) return true;
 	V.s[i].turn = got.turn;
 	V.s[i].watched = got.watched;
 	return true;
+}
+
+static ml_folder_type video_type(const ml_album *a)
+{
+	return a->clip ? ML_FOLDER_CLIPS : a->show ? ML_FOLDER_SHOW : ML_FOLDER_FILMS;
 }
 
 static void load(void)
@@ -75,6 +81,8 @@ static void load(void)
 	if (V.read && V.lib == (unsigned)g_mp4_gen) return;
 	free(V.s);
 	free(V.by_path);
+	free(V.type);
+	V.type = NULL;
 	V.s = NULL;
 	V.by_path = NULL;
 	V.n = 0;
@@ -85,10 +93,18 @@ static void load(void)
 	if (ml_count_kind(&g_mp4, ML_VIDEOS) == 0) return;
 	V.s = calloc((size_t)g_mp4.ntracks, sizeof *V.s);
 	V.by_path = calloc((size_t)g_mp4.ntracks, sizeof *V.by_path);
-	if (!V.s || !V.by_path) { free(V.s); free(V.by_path); V.s = NULL; V.by_path = NULL; return; }
+	V.type = calloc((size_t)g_mp4.ntracks, sizeof *V.type);
+	if (!V.s || !V.by_path || !V.type) {
+		free(V.s); free(V.by_path); free(V.type);
+		V.s = NULL; V.by_path = NULL; V.type = NULL;
+		return;
+	}
 	for (i = 0; i < g_mp4.nalbums; i++)
-		for (k = 0; g_mp4.albums[i].kind == ML_VIDEOS && k < g_mp4.albums[i].n; k++)
-			V.by_path[V.n++] = g_mp4.albums[i].first + k;
+		for (k = 0; g_mp4.albums[i].kind == ML_VIDEOS && k < g_mp4.albums[i].n; k++) {
+			const int t = g_mp4.albums[i].first + k;
+			V.type[t] = video_type(&g_mp4.albums[i]);
+			V.by_path[V.n++] = t;
+		}
 	qsort(V.by_path, (size_t)V.n, sizeof *V.by_path, by_path);
 	db_each_prefix(db_dev(), PLACE, take_place, NULL);
 	db_each_prefix(db_dev(), SEEN, take_seen, NULL);
@@ -126,8 +142,16 @@ void vidstate_place(const char *track, const char *value)
 	int i;
 
 	load();
+	i = find(track);
+	/* Never write through an unknown type. Without the index, consult
+	 * the library itself, which needs no allocation. */
+	if (i < 0) {
+		ml_folder_type type = vidstate_type(track);
+		if (type == ML_FOLDER_FILMS || type == ML_FOLDER_SHOW) put_place(track, value);
+		return;
+	}
+	if (V.type[i] == ML_FOLDER_CLIPS) return;
 	put_place(track, value);
-	if (!V.s || (i = find(track)) < 0) return;
 	V.gen++;
 	V.s[i].at = atof(value) > 0 ? atof(value) : 0;
 	/* The newest started: its turn is written once, not with every place */
@@ -137,10 +161,28 @@ void vidstate_place(const char *track, const char *value)
 	}
 }
 
+ml_folder_type vidstate_type(const char *track)
+{
+	load();
+	const int i = find(track);
+	if (i >= 0) return V.type[i];
+	if (!V.by_path) {
+		const int al = ml_album_of(&g_mp4, track);
+		if (al >= 0 && g_mp4.albums[al].kind == ML_VIDEOS) return video_type(&g_mp4.albums[al]);
+	}
+	return ML_FOLDER_AUTO;
+}
+
+bool vidstate_clip(const char *track) { return vidstate_type(track) == ML_FOLDER_CLIPS; }
+
 double vidstate_place_of(const char *track)
 {
 	char key[LIB_PATH + 16], val[32];
 
+	/* A queue handed over while folder rules are unavailable can include
+	 * clips. Do not seek one to a position saved when it was a film. */
+	const ml_folder_type type = vidstate_type(track);
+	if (type != ML_FOLDER_FILMS && type != ML_FOLDER_SHOW) return 0;
 	snprintf(key, sizeof key, PLACE "%s", track);
 	db_get_str(db_dev(), key, val, sizeof val, "");
 	return atof(val) > 0 ? atof(val) : 0;
@@ -151,7 +193,7 @@ void vidstate_watched(const char *track)
 	int i;
 
 	load();
-	if (!V.s || (i = find(track)) < 0) return;
+	if (!V.s || (i = find(track)) < 0 || V.type[i] == ML_FOLDER_CLIPS) return;
 	if (V.s[i].watched && V.s[i].turn == V.turn && V.s[i].at <= 0) return;
 	if (V.s[i].at > 0) put_place(track, "");
 	V.s[i] = (vw_state){ 0, true, V.s[i].turn && V.s[i].turn == V.turn ? V.turn : V.turn + 1 };
@@ -170,6 +212,7 @@ void vidstate_mark(int first, int n, bool watched)
 	if (!V.s) return;
 	db_begin(db_dev());
 	for (i = first; i < first + n && i < g_mp4.ntracks; i++) {
+		if (V.type[i] == ML_FOLDER_CLIPS) continue;
 		if (V.s[i].at > 0) put_place(g_mp4.tracks[i].path, "");
 		mp4_place_marked(g_mp4.tracks[i].path, watched);
 		if (watched) {

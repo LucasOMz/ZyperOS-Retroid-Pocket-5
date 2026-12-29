@@ -1411,7 +1411,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 
 			uisound_play(a->in.pressed[IN_X] ? DS_SOUND_ACCEPT : DS_SOUND_MOVE);
 			got = a->in.pressed[IN_X] ? music_more_now(a, np_under, NULL)
-			    : a->in.pressed[IN_UP] ? music_lyrics(a) : music_up_next(a);
+			    : a->in.pressed[IN_UP] ? music_lyrics(a) : music_up_next(a, true);
 			if (got == MP4_REBUILT || (got == MP4_CLOSE && (g_mp4_gone || !a->running))) { how = got; break; }
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);

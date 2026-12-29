@@ -2275,7 +2275,7 @@ name as its heading; a game's is its details page (11.31).
 **The word by X is Details**, on every page and in every language the one
 string of the games shelf (`games.details`, S_GAMES_DETAILS): a new page
 takes it and makes no word of its own. *(2026-12-23: it was More on the lists
-and Details on a game.)* Only Report a Bug's code page says something else,
+and Details on a game.)* Report a Bug's code page says
 **What It Sends**: nothing is under a cursor there, and what leaves the
 handheld is named before it does.
 
@@ -2288,6 +2288,7 @@ It is another thing only where its reason stands:
 | A game's details (11.31), from every shelf, Search and Storage, and an app's (11.102, 11.104) | Y is **Favorite**, from any row; the row and A on it stay | a favorite is marked often, and X, then Y does it without going down to a row that can be out of the window |
 | The keyboard (11.5) | X shift, Y the symbols, START Done, SELECT shows and hides a password | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
+| MP4 home, Videos and its folders (11.92 and 11.93) | X names the page it opens for the selection. The labels are Episodes, Chapters, Up Next, Continue Watching and Folder Type. | A plays the item. X opens its list or folder choices without starting playback. |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
 | Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
@@ -4872,9 +4873,9 @@ a **meta** **text-dim** line under the rule saying what moves and a **meta**
 **text-soft** line under the tiles saying what the focused one does.
 
 ### 11.19 The empty home
-The home when the card has no games (MP4 alone included; a new card has its
-free games, 11.88), under the home's
-own header (11.12) and with its MENU and SELECT hints in the foot
+A card with only music, audiobooks or videos shows the MP4 shelf.
+A new card has its free games (11.88). When the card has nothing to open,
+the empty home uses the home header (11.12) and the MENU and SELECT hints in the foot
 (src/emptyhome.h). Zyper, 124 tall, at the left of **No games yet** in
 **title**, and under it "Add them from a computer or a phone." in **support**
 **text-soft**: where a page has them (the page frame, section 15; Zyper at
@@ -10654,6 +10655,9 @@ current track and Sleep Timer to `--mp4-follow`. The follower holds the
 audio route and advances the queue. Portkeys stops the follower while the
 port menu owns the queue. The menu saves its changes before Continue.
 The follower reads that file and the saved Game Volume on return.
+Before it accepts a video queue, it reads the current folder types.
+If the database cannot supply all the rules, the follower preserves
+film positions and watched records.
 The launcher takes the queue back when the port ends.
 
 **Shared audio.** The default ALSA device for ports and Java Sound uses
@@ -16714,9 +16718,35 @@ their numbers when every one has one, else in the folder's order; Singles'
 songs are each by their own artist. **No page waits for the index**: a song
 it does not have yet is its file's name with no length.
 
-**The Library** (`MP4 / Library`) is MP4's front on a card with music, and
-on one with books and videos and no music, whose two kinds are its rows; a
-card of books alone or videos alone opens on their shelf as before. The List
+**MP4 home** (the resume panel, Home A, 2026-12-29). The MP4 card opens
+this page. The selected item has its complete picture at the left. The
+right side shows its kind, title, track or episode, position and **A** action.
+The time bar needs a known length and a saved position. Without a length,
+the panel shows only the known time. Without a position, the action is
+**Play**. Selection alone never starts a file.
+
+Left and Right turn between the available kinds. The dots show the position.
+The current file or a saved paused song comes first. With neither, the
+panel shows a video or book in progress or the first available item.
+The page uses the existing video order, book place and player queue.
+It does not create another playback history.
+**X** opens the show's episodes, the book's files or the current music queue.
+**Y** starts **Shuffle Clips** when the card has music videos.
+
+Down selects the matching category. Left and Right move across **Music**,
+**Videos**, **Audiobooks** and **Search**. A category needs content on
+the card. A card with only videos also gives direct access to **Shows** and
+**Films** when present. Up returns to the panel. Back from a page keeps the
+selection. The home uses the existing page runner for MENU, Quick Settings,
+power and redraws. A picture that is absent uses its category's pixel art.
+The thumbnail worker fits the whole picture into the panel. It keeps its
+other shapes for existing lists and covers.
+
+**Music** uses the Library's list, with the other category rows on the home.
+**The Library** (`MP4 / Library`) remains the direct Quick Settings
+destination on a mixed card or a card of music. A loaded player still opens
+Now Playing from Quick Settings. On a card of books alone or videos alone
+that shortcut opens the book shelf or Videos. The List
 view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
 a word each with its count at the end, in this order and only those the card
 has: **Now Playing** while something plays or is paused, **Playlists**,
@@ -16863,7 +16893,7 @@ Auto Off waits while it runs (`TASK_LYRICS`).
 system SELECT was pressed on: MP4 is the system in front for as long as its
 Library is.
 
-**Search** (`lib_search`, `src/search.h`): the Library's row over Shuffle
+**Search** (`music_search`, `src/search.h`) opens from MP4 home or the Library row over Shuffle
 All. The on-screen keyboard takes the words; a song is found when every word
 is in its title, or in its artist, album and title together, accents and
 case aside, the best first as Search Games ranks games. What it found is a
@@ -16947,7 +16977,10 @@ so a show is now one card with one page, its episodes in the order they are
 watched. Picked in the video lab (2026-12-23). `src/video_screen.c`; the pages
 are `src/mpage.h`'s, as the music pages' are (11.92).
 
-**What is a show** (`src/mp4lib.h`, `src/vidname.h`). `Videos/` is read at any
+**What is a show** (`src/mp4lib.h`, `src/vidname.h`). A folder type
+takes priority over number patterns. **Music Videos** and **Music Clips**
+folders contain clips, including tracks under artist folders.
+For automatic classification outside these folders, `Videos/` is read at any
 depth. A folder is a show when it has season folders ("Season 2", "S02",
 "Specials", in any of the launcher's languages) or when its files say which
 episode they are ("S01E03", "1x03", or more than half say "Episode 3"). Numbers alone
@@ -16983,16 +17016,37 @@ card, and Repeat All plays the film again as Repeat One does. After a
 power-off the queue is every film. B goes back to the list, on the film the
 player reached.
 
-**The Videos page** is to `Videos/` what the Library is to the music (11.92):
-MP4's first page on a card of videos alone, and the Library's Videos row on
-any other (a card with books and videos has the Library too). Rows of
-**list-row** with a mark: **Continue Watching**, **Shows**, **Films** and
-**Recently Added**, each with how many it has, and **Search**; a kind the card has none of has
-no row. At the right, **video-front** 396 wide at 16:9, what the focused row
-holds: the first of Continue Watching with its episode, what is left of it and
-how many others there are; four of the shows or of the films, and their count;
-the newest file. With nothing started it says so ("Nothing started", "A video
-you start shows here"), and A plays **deny**.
+**The Videos page** uses two shortcuts. **Shuffle Clips** plays the
+music videos in a random order. **Continue Watching** shows the most
+recent show or film in progress. **A** plays that item. **X** opens the
+full list. With no history, the page says **Nothing started**. A card
+without clips omits Shuffle Clips. A card of clips alone omits Continue
+Watching. The row below holds **Music Videos**, **Shows**, **Films**,
+**Folders**, **Recently Added** and **Search**. It omits empty categories.
+The row shares spare width between longer labels.
+
+**Music videos** use the existing video queue and the player's previous,
+next and repeat controls. The library reads the artist and title from the
+name. A clip starts at zero. Home shows the active clip. After a power-off,
+the player opens that clip at zero, paused, with the clips in library order.
+A clip has no next-episode card and adds nothing to Continue Watching.
+A folder type change keeps any earlier film or episode position.
+The follower opens the library for each scan. If it cannot read all folder
+rules, it starts the next video at zero and preserves the saved positions
+and watched records. The next video queue from the menu starts a new scan.
+If the video queue contains a file under that folder, the player stops
+and clears the queue before the library uses the new type.
+A child folder can also change a parent folder's type or episode order.
+The player checks the remaining queue after the scan. It clears the queue
+if the video types or the list of episodes changed.
+
+**Folders** groups the paths already in the library. **A** opens a folder
+or plays a file. **X** on a folder opens **Folder Type** with its current
+choice selected. The choices are **Automatic**, **Music Videos**, **Shows**
+and **Films**. After a change the pages release the old lists, the launcher
+rebuilds the shelves and the page finds the folder again by path. No file
+moves. Child folders use the same type unless a closer setting takes priority.
+Under **Shows**, a season stays with its show. Other child folders start separate shows.
 
 **Its lists** are full-width rows, a 16:9 picture **video-thumb** wide before
 the name. Continue Watching and Recently Added name the show, the episode at

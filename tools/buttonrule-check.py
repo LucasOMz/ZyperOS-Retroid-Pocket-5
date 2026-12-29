@@ -233,6 +233,12 @@ HINT_X = {
     "S_CONTROLS_DETAILS", "S_CONTROLS_LOCK",   # the Controls pages' rows for the two
     "S_CONTROLS_PM_FILTERS",                   # PortMaster's own keys, as its program has them
 }
+# DESIGN.md 11.4: these MP4 shortcuts name the page X opens. No other
+# screen inherits their labels.
+MP4_X_PAGES = {
+    "src/mp4home_screen.c": {"S_MP4_EPISODES", "S_MP4_CHAPTERS", "S_MP4_UP_NEXT", "S_MP4_VID_CONTINUE"},
+    "src/video_screen.c": {"S_MP4_FOLDER_TYPE"},
+}
 # ...and what no hint but A's does: these are rows
 ROWS_ONLY = re.compile(r"S_\w*(FAVORITE|FORGET|UNPAIR|DELETE|REMOVE|SIGN_OUT)\w*")
 # ...but Y's at the foot of a game's details and an app's (gi_foot), which has to be there
@@ -321,7 +327,7 @@ def hold(files, table=READS, owed=OWED):
         for m in HINT.finditer(bare(text)):
             ids = re.findall(r"\bS_[A-Z0-9_]+\b", m.group(2))
             for i in ids:
-                if m.group(1) == "X" and i not in HINT_X:
+                if m.group(1) == "X" and i not in HINT_X and i not in MP4_X_PAGES.get(path, ()):
                     bad.append("%s: X says %s: X is Details (HINT_X)" % (path, i))
                 if (path, m.group(1), i) == FOOT_Y:
                     named = True
@@ -416,6 +422,8 @@ def self_test(files, design, guide):
     return [
         ("a new screen that reads X", any("zz_keys reads X" in b for b in hold(new))),
         ("a second screen where X quits", any('zz_keys: X is "quit"' in b for b in hold(new, second))),
+        ("an MP4 shortcut on an unrelated page", any("X says S_MP4_EPISODES" in b for b in hold(dict(files, **{
+            "src/zz_screen.c": 'static void f(void)\n{\n h[0] = (key_hint){ "X", T(S_MP4_EPISODES) };\n}\n'})))),
         ("a hint that makes Favorite a button", any("S_CONTROLS_FAVORITE" in b for b in hold(said))),
         ("no Y on a game's details", any("info_key no longer reads Y" in b for b in hold(dict(files, **{
             "src/gameinfo_screen.c": files["src/gameinfo_screen.c"].replace("key == IN_Y", "key == IN_ACCEPT")})))),

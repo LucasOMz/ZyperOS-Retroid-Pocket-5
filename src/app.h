@@ -416,6 +416,8 @@ void mp4_place_marked(const char *track, bool watched);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
+/* NULL: after power off, held. Otherwise A on this saved song on MP4 home. */
+bool mp4_resume_queue(const char *manual);
 /* A song put into MP4's queue or taken out: the queue is kept by its songs
  * from now on (src/mp4resume.h's list) */
 void mp4_queue_edited(void);

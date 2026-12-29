@@ -153,9 +153,9 @@ def run(desk, tmp, card):
                 ok = walk.to_mp4(dsock) \
                     and waited(lambda: drawn('MP4 / Videos'), 'A: the Videos page') and waited(on_screen('front'), 'it stands')
 
-            # Films, the third row, after Continue Watching and Shows
+            # Down to Shows, then Right to Films
             if ok:
-                key('down', 'down', 'a')
+                key('down', 'right', 'a')
                 ok = waited(lambda: drawn('MP4 / Videos / Films'), 'A on Films') and waited(on_screen('films'), 'the list stands')
             ok = ok and turns('a', QUARRY, 'A on the first film')
             if ok:
@@ -195,7 +195,7 @@ def run(desk, tmp, card):
             # Continue Watching: Quarry Road, left last, and Quiet Harbor; Quay Lights, between them in Films,
             # was watched
             if ok:
-                key('b', 'b', 'up', 'up', 'a')
+                key('b', 'b', 'up', 'x')
                 ok = (waited(lambda: drawn('MP4 / Videos / Continue Watching'), 'Continue Watching') and
                       waited(on_screen('continue'), 'the list stands'))
             ok = ok and turns('a', QUARRY, 'A on the one left last') and turns('r1', QUIET, 'R1: the one before it')
@@ -207,7 +207,7 @@ def run(desk, tmp, card):
 
             # Recently Added: Quiet Harbor, the two episodes, Quarry Road, Quay Lights
             if ok:
-                key('b', 'b', 'down', 'down', 'down', 'a')
+                key('b', 'b', 'down', 'left', 'left', 'a')
                 ok = (waited(lambda: drawn('MP4 / Videos / Recently Added'), 'Recently Added') and
                       waited(on_screen('added'), 'the list stands'))
             ok = (ok and turns('a', QUIET, 'A on the newest') and turns('r1', QUARRY, 'R1: the next film of it') and
@@ -216,7 +216,7 @@ def run(desk, tmp, card):
 
             # Search, on the keyboard's first letter
             if ok:
-                key('b', 'b', 'down', 'a')
+                key('b', 'b', 'right', 'a')
                 ok = waited(lambda: 'fit: drawn: q\n' in log() or 'fit: drawn: Q\n' in log(), 'Search: the keyboard')
             if ok:
                 key('a', 'start')

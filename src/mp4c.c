@@ -1380,6 +1380,27 @@ void mp4c_stop(void)
 	if (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED) g_now.state = MU_STOPPED;
 }
 
+bool mp4c_uses_video_folder(const char *dir)
+{
+	if (!g_videos || !dir || !*dir) return false;
+	const size_t len = strlen(dir);
+	for (int i = 0; i < g_qn; i++)
+		if (!strncmp(dir, g_q[i], len) && g_q[i][len] == '/') return true;
+	return false;
+}
+
+/* STOP alone keeps a queue that the next press can start again. Once a
+ * folder changes type, neither its order nor its end rule is valid. */
+void mp4c_discard_videos(void)
+{
+	if (!g_videos) return;
+	queue_take(NULL);
+	/* Clear the queue before STOP so its late-reply guard survives. */
+	mp4c_stop();
+	g_videos = g_stop_at_end = g_over = g_failed = false;
+	g_now = (mu_now){ .state = MU_STOPPED };
+}
+
 bool mp4c_cover_ask(const char *track, const char *base)
 {
 	if (strpbrk(track, "\t\n") || strpbrk(base, "\t\n")) return false;

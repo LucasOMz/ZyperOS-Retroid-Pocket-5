@@ -3290,7 +3290,7 @@ cjk-font:
 # (src/meshart.c); then the folders pixelart.py names itself (its LAUNCHER)
 PIXELART_C := things/album-favorites things/album-pictures things/album-deleted \
               things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
-              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv
+              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette
 
 # Quick Settings' color drawings (src/quickart.c)
 QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
@@ -4662,6 +4662,10 @@ build-native/zyperhead-check: tools/zyperhead-check.c src/zyperhead.c src/zyper.
 # MP4's settings under its own name (src/mp4keys.h): a handheld's "muse."
 # settings from before 1.1.0 moved under "mp4." at its first start, each
 # value kept; the new one kept where both are; nothing for a second start
+build-native/mp4home-check: tools/mp4home-check.c src/mp4home.h src/mp4queue.c src/mp4queue.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/mp4home-check.c src/mp4queue.c
+
 check-mp4keys: build-native/mp4keys-check
 	@./build-native/mp4keys-check
 

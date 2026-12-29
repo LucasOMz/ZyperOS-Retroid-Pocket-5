@@ -2078,17 +2078,17 @@ ru = Играет
 
 [mp4.vid_search]
 note = The Videos page, Search: what it looks through, a short line under its name
-en = Shows, films and episodes
-zh-Hans = 剧集、电影和单集
-es = Series, películas y episodios
-pt-BR = Séries, filmes e episódios
-fr = Séries, films et épisodes
-de = Serien, Filme und Folgen
-ja = シリーズ、映画、エピソード
-it = Serie, film ed episodi
-vi = Phim bộ, phim lẻ và tập
-ko = 시리즈, 영화, 에피소드
-ru = Сериалы, фильмы и серии
+en = Shows, films, episodes, clips and artists
+zh-Hans = 剧集、电影、单集、音乐视频和艺人
+es = Series, películas, episodios, videoclips y artistas
+pt-BR = Séries, filmes, episódios, clipes e artistas
+fr = Séries, films, épisodes, clips et artistes
+de = Serien, Filme, Folgen, Clips und Künstler
+ja = シリーズ、映画、エピソード、クリップ、アーティスト
+it = Serie, film, episodi, videoclip e artisti
+vi = Phim bộ, phim lẻ, tập phim, clip và nghệ sĩ
+ko = 시리즈, 영화, 에피소드, 뮤직비디오, 아티스트
+ru = Сериалы, фильмы, серии, клипы и исполнители
 
 [mp4.vid_search_none]
 note = A message when no show, film or episode matches what was typed in the Videos page's Search: %s is what was typed
@@ -2131,3 +2131,101 @@ it = Mancano %s
 vi = Còn %s
 ko = %s 남음
 ru = Ещё %s
+
+[mp4.shuffle_clips]
+note = Y on MP4 home and the first Videos shortcut. Play music videos in a random order.
+en = Shuffle Clips
+zh-Hans = 随机播放短片
+es = Mezclar clips
+pt-BR = Misturar clipes
+fr = Clips aléatoires
+de = Clips mischen
+ja = MVをシャッフル
+it = Clip casuali
+vi = Trộn video
+ko = 뮤직비디오 셔플
+ru = Клипы вразброс
+
+[mp4.clips]
+note = Videos category and folder type for music videos.
+en = Music Videos
+zh-Hans = 音乐视频
+es = Videoclips
+pt-BR = Videoclipes
+fr = Clips musicaux
+de = Musikvideos
+ja = ミュージックビデオ
+it = Video musicali
+vi = Video nhạc
+ko = 뮤직비디오
+ru = Видеоклипы
+
+[mp4.folders]
+note = Browse the folders on the card under Videos.
+en = Folders
+zh-Hans = 文件夹
+es = Carpetas
+pt-BR = Pastas
+fr = Dossiers
+de = Ordner
+ja = フォルダー
+it = Cartelle
+vi = Thư mục
+ko = 폴더
+ru = Папки
+
+[mp4.folder_type]
+note = X on a video folder. Select the type of videos in this folder.
+en = Folder Type
+zh-Hans = 文件夹类型
+es = Tipo de carpeta
+pt-BR = Tipo de pasta
+fr = Type de dossier
+de = Ordnertyp
+ja = フォルダーの種類
+it = Tipo di cartella
+vi = Loại thư mục
+ko = 폴더 유형
+ru = Тип папки
+
+[mp4.folder_auto]
+note = Read a video folder from its name and its files.
+en = Automatic
+zh-Hans = 自动
+es = Automático
+pt-BR = Automático
+fr = Automatique
+de = Automatisch
+ja = 自動
+it = Automatico
+vi = Tự động
+ko = 자동
+ru = Автоматически
+
+[mp4.folder_error]
+note = The folder setting could not be saved.
+en = Could not save the folder type.
+zh-Hans = 无法保存文件夹类型。
+es = No se pudo guardar el tipo de carpeta.
+pt-BR = Não foi possível salvar o tipo de pasta.
+fr = Impossible d’enregistrer le type de dossier.
+de = Ordnertyp konnte nicht gespeichert werden.
+ja = フォルダーの種類を保存できませんでした。
+it = Impossibile salvare il tipo di cartella.
+vi = Không thể lưu loại thư mục.
+ko = 폴더 유형을 저장할 수 없습니다.
+ru = Не удалось сохранить тип папки.
+
+[mp4.chapters]
+note = X on the audiobook at MP4 home opens its chapters.
+en = Chapters
+zh-Hans = 章节
+es = Capítulos
+pt-BR = Capítulos
+fr = Chapitres
+de = Kapitel
+ja = チャプター
+it = Capitoli
+vi = Chương
+ko = 챕터
+ru = Главы

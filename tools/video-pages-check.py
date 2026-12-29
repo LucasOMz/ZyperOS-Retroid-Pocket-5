@@ -244,10 +244,12 @@ def run(desk, tmp, card):
                 key('b')
                 key('b')
                 key('up')          # from Shows, where the cursor was left, to Continue Watching
-                ok = waited(lambda: drawn('S2 E2 \u00b7 A New Bell'), 'B, B, Up: Continue Watching\'s picture')
+                ok = waited(lambda: walk.ask(dsock, 'state').get('focus') == 'Continue Watching'
+                            and drawn('S2 E2') and drawn('A New Bell') and drawn('1:40'),
+                            'B, B, Up: Continue Watching shows the episode, title and saved position')
             if ok:
-                key('a')
-                ok = waited(lambda: drawn('MP4 / Videos / Continue Watching'), 'A on Continue Watching')
+                key('x')
+                ok = waited(lambda: drawn('MP4 / Videos / Continue Watching'), 'X on Continue Watching opens the full list')
             check(ok, 'Continue Watching has the show, with the episode that is started')
             keep('continue')
             if ok:
@@ -420,10 +422,9 @@ def run(desk, tmp, card):
                 key('b')
                 key('b')
                 key('b')
-                # The cursor is on Shows: up to Continue Watching, and round to the last row
-                key('up')
-                key('up')
-                ok = waited(lambda: drawn('Shows, films and episodes'), 'the Videos page\'s last row: Search')
+                # Left from Shows wraps to Search on the same row.
+                key('left')
+                ok = waited(lambda: drawn('Shows, films, episodes, clips and artists'), 'the Videos page\'s last row: Search')
                 # MENU here is the Videos pages': Repeat is its first row
                 page = quit_check.rows(shot('front-last'), *FOOT)
                 key('menu')

@@ -2030,13 +2030,14 @@ static void draw_games(app *a)
  * the actual question being asked. */
 /* ---------- the empty home (src/emptyhome.h) ------------------------------ */
 
-/* No game on the card: nothing on the home but MP4, if that */
+/* Show File Transfer only when there is nothing to open. MP4 is added
+ * only for a card with music, audiobooks or videos (shelfbuild.c). */
 bool no_games(const app *a)
 {
 	/* The Ports shelf with PortMaster's entry alone, not installed yet, is
 	 * no game: the card still has none to play (src/pminstall.h) */
 	for (int i = 0; i < a->sys.count; i++)
-		if (!is_mp4(&a->sys.systems[i]) && !is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
+		if (!is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
 	return true;
 }
 

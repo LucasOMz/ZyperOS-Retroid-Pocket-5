@@ -8,8 +8,7 @@
 
 /* MP4's video pages (src/video_screen.c, DESIGN.md 11.93) */
 
-/* The Videos page: Continue Watching, Shows, Films, Recently Added, each a
- * list. `now` opens straight onto the player, with the page under it. How it
+/* Videos: Shuffle Clips and Continue Watching, then its categories. `now` opens straight onto the player, with the page under it. How it
  * was left. */
 mp4_exit video_library(app *a, bool now);
 
