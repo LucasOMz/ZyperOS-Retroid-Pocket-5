@@ -173,7 +173,7 @@ static void hide_empty_systems(app *a)
  * setting from elsewhere leaves a home so: ZyperOS Installer's Systems step
  * with every system the card has games for turned off, or the one system on
  * whose games left the card. After the groups, which may show their games,
- * and before MP4 and Album, the last shelves, which are no games (no_games). */
+ * and before MP4 and Album, which can each keep the home open on their own. */
 static void show_off_systems(app *a)
 {
 	if (a->parked <= 0 || !no_games(a)) return;
@@ -2181,9 +2181,89 @@ void refresh_apps_shelf(app *a)
 	refresh_recents_shelf(a);
 }
 
-static void build_mp4_shelf(app *a, bool tidy, bool known)
+/* The choice belongs to the folder on this card. Read all choices in
+ * one pass, including when the library comes from a cached video list. */
+#define VIDEO_TYPE "mp4.folder."
+static bool video_folder_key(const char *rel, char *key, size_t n)
 {
-	system_cfg *s;
+	if (!rel || strncmp(rel, "Videos/", 7) || !rel[7] || strlen(rel) >= LIB_PATH) return false;
+	for (const char *part = rel + 7; part; ) {
+		const char *end = strchr(part, '/');
+		size_t len = end ? (size_t)(end - part) : strlen(part);
+
+		if (!len || (len == 1 && part[0] == '.') || (len == 2 && !strncmp(part, "..", 2))) return false;
+		part = end ? end + 1 : NULL;
+	}
+	return snprintf(key, n, VIDEO_TYPE "%s", rel) < (int)n;
+}
+
+ml_folder_type mp4_folder_type(const char *rel)
+{
+	char key[LIB_PATH + sizeof VIDEO_TYPE];
+	int type;
+
+	if (!video_folder_key(rel, key, sizeof key)) return ML_FOLDER_AUTO;
+	type = db_get_int(db_lib(), key, ML_FOLDER_AUTO);
+	return type >= ML_FOLDER_AUTO && type <= ML_FOLDER_FILMS ? (ml_folder_type)type : ML_FOLDER_AUTO;
+}
+
+bool mp4_folder_set(const char *rel, ml_folder_type type)
+{
+	char key[LIB_PATH + sizeof VIDEO_TYPE];
+
+	if (!video_folder_key(rel, key, sizeof key) || type > ML_FOLDER_FILMS) return false;
+	return type == ML_FOLDER_AUTO ? db_del(db_lib(), key) : db_set_int(db_lib(), key, type);
+}
+
+typedef struct {
+	ml_folder_rule *head;
+	bool incomplete;
+} video_rules;
+
+static bool video_folder_read(const char *key, const char *value, void *ctx)
+{
+	video_rules *rules = ctx;
+	ml_folder_rule *r;
+	const char *rel = key + sizeof VIDEO_TYPE - 1;
+
+	if (!value[0] || value[1] || value[0] < '1' || value[0] > '3' || strlen(rel) >= LIB_PATH)
+		return true;
+	r = malloc(sizeof *r);
+	if (!r) {
+		rules->incomplete = true;
+		fprintf(stderr, "videos: no memory for folder types, skipping videos\n");
+		return false;
+	}
+	r->type = (ml_folder_type)(value[0] - '0');
+	snprintf(r->rel, sizeof r->rel, "%s", rel);
+	r->next = rules->head;
+	rules->head = r;
+	return true;
+}
+
+static bool scan_mp4_library(void)
+{
+	video_rules rules = { 0 };
+	const ml_videos none = { 0 };
+	bool ok;
+
+	if (!db_library_prefix_current(VIDEO_TYPE, video_folder_read, &rules)) {
+		fprintf(stderr, "videos: folder types unavailable or incomplete, skipping videos\n");
+		rules.incomplete = true;
+	}
+	/* Partial rules could make a clip a film and overwrite its place. */
+	ok = ml_scan_card_typed(g_mp4_root, rules.incomplete ? &none : &g_videos, &g_mp4, rules.head);
+	while (rules.head) {
+		ml_folder_rule *old = rules.head;
+
+		rules.head = old->next;
+		free(old);
+	}
+	return ok;
+}
+
+static bool read_mp4_library(bool tidy, bool known)
+{
 	int i;
 
 	/* A process that reads the card and writes nothing (mp4_shelf_alone)
@@ -2205,14 +2285,12 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 	 * beside a program (mp4_shelf_alone), which only reads the card */
 	if (tidy && !g_app_moves) mp4_tidy_singles();
 	videos_for_shelf(known, tidy);
-	if (!ml_scan_card_with(g_mp4_root, &g_videos, &g_mp4) || g_mp4.ntracks == 0) {
+	if (!scan_mp4_library() || g_mp4.ntracks == 0) {
 		fprintf(stderr, "scan: %-16s no music, books or videos in %s\n", "MP4", g_mp4_root);
-		return;
+		return false;
 	}
-	g_cov = calloc((size_t)g_mp4.nalbums, sizeof *g_cov);
 	g_book_done = calloc((size_t)g_mp4.nalbums, sizeof *g_book_done);
-	if (!g_book_done) { ml_free(&g_mp4); return; }
-	flat_albums_find();
+	if (!g_book_done) { ml_free(&g_mp4); return false; }
 	for (i = 0; i < g_mp4.nalbums; i++) {
 		char key[LIB_PATH + 8], val[16];
 
@@ -2221,6 +2299,23 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 		db_get_str(db_dev(), key, val, sizeof val, "");
 		g_book_done[i] = !strcmp(val, "finished");
 	}
+	return true;
+}
+
+/* The follower has no views. Repeated handovers must not append shelves. */
+void mp4_follow_library(void)
+{
+	read_mp4_library(false, false);
+}
+
+static void build_mp4_shelf(app *a, bool tidy, bool known)
+{
+	system_cfg *s;
+	int i;
+
+	if (!read_mp4_library(tidy, known)) return;
+	g_cov = calloc((size_t)g_mp4.nalbums, sizeof *g_cov);
+	flat_albums_find();
 	{
 		char show[16];
 
@@ -2316,9 +2411,8 @@ static void build_add_shelf(app *a)
 }
 
 /* MP4's card alone, for a process that shows no other shelf: the in-game
- * menu over a program of its own that keeps MP4 playing (SELECT there), and
- * the follower beside it (src/mp4hand.h), which keeps a book's place by the
- * same library. The card read and not written: no loose song moved */
+ * menu over a program of its own that keeps MP4 playing (SELECT there).
+ * The card read and not written: no loose song moved */
 void mp4_shelf_alone(app *a)
 {
 	build_mp4_shelf(a, false, false);

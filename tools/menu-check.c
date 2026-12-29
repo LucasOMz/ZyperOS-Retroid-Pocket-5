@@ -1241,13 +1241,17 @@ static void zyperos_menu_online(void)
 		int m;
 
 		sys_menu_ra_value(NULL, false, v, sizeof v);
-		m = sys_menu_ra_rows(v, true, pr, pid);
+		m = sys_menu_ra_rows(v, true, true, pr, pid);
 		ck(m == RAP_ROWS && pid[0] == RAP_ACCOUNT && pr[0].live && !strcmp(lbl(&pr[0]), "Account") &&
 		   !strcmp(val(&pr[0]), "Sign in"), "RetroAchievements' page: Account first, Sign in with none");
 		ck(pid[1] == RAP_PROGRESS && pr[1].live && !strcmp(lbl(&pr[1]), "Progress Pop-ups") &&
 		   !strcmp(val(&pr[1]), "On"), "then Progress Pop-ups, On");
-		sys_menu_ra_rows(v, false, pr, pid);
-		ck(!strcmp(val(&pr[1]), "Off"), "Off when it is");
+		ck(pid[2] == RAP_PLAYING && pr[2].live && !strcmp(lbl(&pr[2]), "Show Game on Profile") &&
+		   !strcmp(val(&pr[2]), "On"), "then Show Game on Profile, On");
+		sys_menu_ra_rows(v, false, true, pr, pid);
+		ck(!strcmp(val(&pr[1]), "Off") && !strcmp(val(&pr[2]), "On"), "Off when it is");
+		sys_menu_ra_rows(v, true, false, pr, pid);
+		ck(!strcmp(val(&pr[1]), "On") && !strcmp(val(&pr[2]), "Off"), "each its own");
 		sys_menu_ra_value("eric", false, v, sizeof v);
 		ck(!strcmp(v, "Linked as eric"), "signed in: Linked as and the name");
 		sys_menu_ra_value("eric", true, v, sizeof v);
@@ -5251,8 +5255,48 @@ static void sizes(void)
 	i18n_set(was);
 }
 
+/* The width pass must try the other values on the row that shows them.
+ * In particular, Random Game and Rename never carry a sort order. */
+static void shelf_value_rows(void)
+{
+	static const struct {
+		sys_ui u;
+		int sort, view, first;
+		const char *name;
+	} cases[] = {
+		{ { .fav = true }, 2, 3, -1, "Favorites and Apps" },
+		{ { .fav = true, .recents = true }, 2, 3, -1, "Recents" },
+		{ { .all = true }, 3, 5, 4, "All Games" },
+		{ { .coll = true }, 0, 1, -1, "Collections" },
+		{ { .coll = true, .coll_inside = true }, 2, 3, -1, "inside a collection" },
+		{ { .mp4 = true, .mp4_place = SMP_SHELF }, 0, 1, -1, "MP4 shelf" },
+		{ { .mp4 = true, .mp4_place = SMP_NOW, .mp4_music = true }, -1, -1, -1, "Now Playing" },
+		{ { .no_strength = true }, 4, 6, 5, "console without optional rows" }
+	};
+	lang was = i18n_lang();
+	static menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	const char *heading;
+
+	printf("shelf menu value rows in each language:\n");
+	for (int l = 0; l < LANG_COUNT; l++) {
+		i18n_set((lang)l);
+		for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+			sys_ui u = cases[i].u;
+			u.games = true;
+			int n = sys_menu_build(&u, rows, &b, &heading);
+
+			ck(sys_menu_find(rows, n, S_SYSMENU_SORT_BY) == cases[i].sort &&
+			   sys_menu_find(rows, n, S_SYSMENU_VIEW) == cases[i].view &&
+			   sys_menu_find(rows, n, S_SYSMENU_FAVORITES_FIRST) == cases[i].first, cases[i].name);
+		}
+	}
+	i18n_set(was);
+}
+
 int main(void)
 {
+	shelf_value_rows();
 	sizes();
 	option_choices();
 	off_state();

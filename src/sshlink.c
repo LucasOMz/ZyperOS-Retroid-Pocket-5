@@ -944,6 +944,13 @@ sshlink_mode sshlink_running(void) { return g_st == ST_ON ? g_mode : SSHLINK_OFF
 
 bool sshlink_needs_key(void) { return g_st == ST_NOKEY; }
 
+bool sshlink_clear_missing_key(void)
+{
+	if (g_st != ST_NOKEY) return false;
+	g_st = ST_OFF;
+	return true;
+}
+
 bool sshlink_failed(void) { return g_st == ST_FAILED; }
 
 bool sshlink_dev_image(void) { return g_st == ST_DEV; }
@@ -1005,6 +1012,7 @@ void sshlink_stop(void) {}
 bool sshlink_on(void) { return false; }
 sshlink_mode sshlink_running(void) { return SSHLINK_OFF; }
 bool sshlink_needs_key(void) { return false; }
+bool sshlink_clear_missing_key(void) { return false; }
 bool sshlink_failed(void) { return false; }
 bool sshlink_dev_image(void) { return false; }
 void sshlink_note_web(int wrong) { (void)wrong; }

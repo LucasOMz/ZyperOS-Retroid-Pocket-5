@@ -28,7 +28,7 @@
  *
  * VIDEOS is read at any depth, as people keep it (Videos/TV/<show>/Season 1/
  * and Videos/Movies/<film>/ as much as a file straight in Videos), and is made
- * of shows and films:
+ * of shows, music videos and films:
  *
  *   A show is one album (`show`) with every episode of every season in the
  *   order they are watched, so the queue is the whole show and a season's last
@@ -36,6 +36,8 @@
  *   has season folders, or when its files have episode numbers; season folders
  *   with the show's name in front ("Night Ferry S02") beside each other are
  *   one show too, and so are files of one show in a folder of many.
+ *   Music Videos and Music Clips hold individual clips, also in an
+ *   artist folder. A folder choice takes precedence over the name.
  *   Any other video is a film (`solo`), an album of one.
  *   A folder that holds only folders is not on the shelf: what is in it is.
  *
@@ -76,7 +78,7 @@ typedef enum { ML_MUSIC, ML_BOOKS, ML_VIDEOS, ML_KINDS, ML_ALL = ML_KINDS } ml_k
 typedef struct {
 	char name[128];
 	int first, n;                       /* tracks[first..] */
-	bool book, singles, solo, show, own;
+	bool book, singles, solo, show, own, clip;
 	short year;
 	int dir;
 	ml_kind kind;
@@ -122,6 +124,18 @@ void ml_videos_free(ml_videos *v);
  * not this is no list: false, and `out` is empty. */
 bool ml_videos_save(const char *path, const ml_videos *v);
 bool ml_videos_load(const char *path, ml_videos *out);
+/* A folder choice applies to its children unless a closer choice wins.
+ * Music videos are single tracks, never episodes or films. */
+typedef enum { ML_FOLDER_AUTO, ML_FOLDER_CLIPS, ML_FOLDER_SHOW, ML_FOLDER_FILMS } ml_folder_type;
+typedef struct ml_folder_rule {
+	struct ml_folder_rule *next;
+	ml_folder_type type;
+	char rel[LIB_PATH];
+} ml_folder_rule;
+
+void ml_clip_artist(const ml_track *t, char *out, size_t n);
+bool ml_scan_card_typed(const char *card, const ml_videos *v, ml_lib *out, const ml_folder_rule *rules);
+
 /* ml_scan_card with the videos of `v`, and Videos/ not read */
 bool ml_scan_card_with(const char *card, const ml_videos *v, ml_lib *out);
 

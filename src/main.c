@@ -249,6 +249,7 @@
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
+#include "raplaying.h"
 #include "raqueue.h"
 #include "shelfbuild.h"
 #include "shelfdir.h"
@@ -2076,16 +2077,6 @@ void mp4_menu_facts(int *place, bool *music, bool *videos)
 	}
 }
 
-int mp4_menu_rows(sm_mp4_row *out)
-{
-	int place;
-	bool music, videos;
-
-	mp4_menu_facts(&place, &music, &videos);
-	return sys_menu_mp4_rows((sm_mp4_place)place, music, videos,
-	                          !plat_has_wifi() && !net_internet(NULL), out);
-}
-
 /* How many kinds the card has: the Library is MP4's front when it is two
  * or more, or one of them is music. */
 int mp4_kinds(void)
@@ -2249,6 +2240,12 @@ static void resume_keep(bool now, bool ran_out)
 	 * will not open, is not what plays: the row stays the last file that did */
 	if (!mp4c_named()) return;
 	if (!mp4resume_due(&g_rs, heard, playing, track, at, now)) return;
+	/* A clip has a current file but no saved position. Keep the live
+	 * time in g_rs for the write interval only. */
+	if (mp4c_is_videos()) {
+		const ml_folder_type type = vidstate_type(track);
+		if (type != ML_FOLDER_FILMS && type != ML_FOLDER_SHOW) r.at = 0;
+	}
 	if (g_rs_queue == MR_LIST && g_rs_list_new) resume_list_keep();
 	snprintf(r.track, sizeof r.track, "%s", track);
 	if (mp4resume_format(&r, v, sizeof v)) db_set_str(db_dev(), MP4RESUME_KEY, v);
@@ -2421,21 +2418,24 @@ void mp4_play_films(const char *const *paths, int n, int start)
 	vplay_from(at);
 }
 
-/* What the row says played when the power went, back on Now Playing, paused
+/* A manual choice on MP4 home restores the matching song's queue without
+ * a hold. With NULL, what played when the power went, back on Now Playing, paused
  * at its second, with no sound (mp4c_hold_next): an album's, a book's or a
- * series' files from the one it was on, or Shuffle All again from that song
+ * series' files from the one it was on, clips from the same file at zero,
+ * or Shuffle All again from that song
  * (the songs after it a new order: the order is not kept, Shuffle All being
  * every song on the card). Nothing when the row says paused - it was not
  * heard - or when its file is not on the card any more, which takes the row
  * away. False when nothing was resumed. */
-static bool resume_start(void)
+bool mp4_resume_queue(const char *manual)
 {
 	char v[MP4RESUME_PATH + 64];
 	const char **paths = NULL;
 	mp4resume r;
 	int al, i, t, n = 0, start = -1;
 
-	if (!db_get_str(db_dev(), MP4RESUME_KEY, v, sizeof v, NULL) || !mp4resume_parse(v, &r) || !r.playing)
+	if (!db_get_str(db_dev(), MP4RESUME_KEY, v, sizeof v, NULL) || !mp4resume_parse(v, &r) ||
+	    (manual ? strcmp(manual, r.track) != 0 : !r.playing))
 		return false;
 	/* A list: its songs from their file, in their order, on the one it was
 	 * on. Songs of a folder outside the library too (Menu Music's). Without
@@ -2449,14 +2449,14 @@ static bool resume_start(void)
 			for (i = 0; i < h.n && start < 0; i++)
 				if (!strcmp(h.track[i], r.track)) start = i;
 			if (start >= 0) {
-				mp4c_hold_next();
+				if (!manual) mp4c_hold_next();
 				mp4_play((const char *const *)h.track, h.n, start, r.at, false, 1.0, NULL, NULL);
 				/* A list still, however many songs it has, and its file
 				 * is the one just read */
 				g_rs_queue = MR_LIST;
 				g_rs_list_new = false;
 				mp4hand_free(&h);
-				fprintf(stderr, "mp4: resumed %s at %.1f in its list, paused, after a power-off\n", r.track, r.at);
+				if (!manual) fprintf(stderr, "mp4: resumed %s at %.1f in its list, paused, after a power-off\n", r.track, r.at);
 				return true;
 			}
 			mp4hand_free(&h);
@@ -2475,6 +2475,13 @@ static bool resume_start(void)
 			if (g_mp4.albums[i].kind == ML_MUSIC)
 				for (t = 0; t < g_mp4.albums[i].n; t++)
 					paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
+	} else if (g_mp4.albums[al].clip) {
+		/* Older rows stored the elapsed time and one clip as an album.
+		 * Rebuild the clip collection and hold the selected clip at zero. */
+		r.at = 0;
+		for (i = 0; i < g_mp4.nalbums; i++)
+			if (g_mp4.albums[i].clip && g_mp4.albums[i].n)
+				paths[n++] = g_mp4.tracks[g_mp4.albums[i].first].path;
 	} else if (g_mp4.albums[al].solo) {
 		/* The list it was opened from is not kept: every film */
 		for (i = 0; i < g_mp4.nalbums; i++)
@@ -2486,7 +2493,7 @@ static bool resume_start(void)
 	for (i = 0; i < n && start < 0; i++)
 		if (!strcmp(paths[i], r.track)) start = i;
 	if (start < 0) { free(paths); resume_clear(); return false; }
-	mp4c_hold_next();
+	if (!manual) mp4c_hold_next();
 	if (r.queue == MR_ALL) {
 		mp4_play(paths, n, start, r.at, false, 1.0, NULL, NULL);
 	} else {
@@ -2498,13 +2505,14 @@ static bool resume_start(void)
 			mp4c_play_films(paths, n, start, r.at, vplay_speed_of(r.track));
 		} else if (b->kind == ML_VIDEOS) {
 			videos_new();
-			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track), artist, b->name);
+			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track),
+			                  b->clip ? NULL : artist, b->clip ? NULL : b->name);
 		} else {
 			mp4_play(paths, n, start, r.at, b->book, b->book ? book_speed(al) : 1.0, artist, b->name);
 		}
 	}
 	free(paths);
-	fprintf(stderr, "mp4: resumed %s at %.1f, paused, after a power-off\n", r.track, r.at);
+	if (!manual) fprintf(stderr, "mp4: resumed %s at %.1f, paused, after a power-off\n", r.track, r.at);
 	return true;
 }
 
@@ -2667,12 +2675,15 @@ void port_quiet_hand(bool pico8)
 
 /* ...and taken on: the queue the file holds made this process's, where the
  * daemon says it is (mp4c_hand_in). True when a queue came with it. */
-bool mp4_hand_take(void)
+static bool take_mp4_queue(bool from_menu)
 {
 	mp4hand h;
 	bool any;
 
 	if (!mp4hand_read(plat_flag(MP4HAND_PATH), &h)) return false;
+	/* The menu can reclassify a video without renaming it. Refresh
+	 * before the queue is adopted or the daemon can report its end. */
+	if (from_menu && h.videos) mp4_follow_library();
 	/* No book_keep first, as a new queue has (mp4_play): this is the same
 	 * queue, and the process that wrote the file kept its places as it did */
 	mp4c_hand_in(&h);
@@ -2694,6 +2705,8 @@ bool mp4_hand_take(void)
 	mp4hand_free(&h);
 	return any;
 }
+
+bool mp4_hand_take(void) { return take_mp4_queue(false); }
 
 /* The cover on the Now Playing screen, kept between visits so that opening it
  * is not a decode: the album it is for and its texture. `done` means this is
@@ -3533,26 +3546,6 @@ void shelf_up(app *a, sysview *v)
 	shelf_open_dir(a, a->sys_cursor, up, was);
 }
 
-/* MP4's shelf onto another kind: all of them, music, books or videos, from
- * the first card. The textures go first, while the count is still the old
- * kind's, since every card is about to be a different album. */
-static const char *const MP4_SHOW[ML_KINDS + 1] = { "music", "books", "videos", "all" };
-
-void mp4_show(sysview *v, ml_kind kind)
-{
-	db_set_str(db_dev(), "mp4.show", MP4_SHOW[kind >= 0 && kind <= ML_ALL ? kind : ML_ALL]);
-	mp4_show_only(v, kind);
-}
-
-void mp4_show_only(sysview *v, ml_kind kind)
-{
-	g_mp4_kind = kind;
-	free_view_textures(v);
-	mp4_order_view(v);
-	v->cursor = 0;
-	cf_reset(&v->cf, 0);
-}
-
 void free_all_textures(app *a)
 {
 	free_shelf_textures(a);
@@ -3664,10 +3657,10 @@ void saver_save(int seconds)
  * off at the limit and on again 2 points under, so 80% holds between 78 and
  * 80%. The kernel forgets it at a power-off, so it is set at every start. */
 const int CHARGE_LIMITS[] = { 0, 80, 85, 90 };
-/* "Hold A for a full charge" on the charging screen: this charge goes to
- * 100%, and the limit is back when the cable comes out (charge_full_end).
- * In /tmp, so a power-off ends it too. */
-#define CHG_FULL_ONCE "/tmp/zyperos_charge_full"
+/* Y on the charging screen: 100% for this cable. The flag in /tmp
+ * survives a launcher restart, but not a new boot. */
+#define CHG_FULL_ONCE plat_flag("/tmp/zyperos_charge_full")
+#define CHG_LOCK      plat_flag("/tmp/zyperos_charge_lock")
 int g_charge_limit;
 
 static int charge_limit_load(void)
@@ -3697,6 +3690,20 @@ int charge_limit_now(void)
 	return g_charge_limit;
 }
 
+/* The gauge lives across launcher exits. Serialize the choice and
+ * threshold with its disconnect handler (gauge/src/charge_once.h). */
+static int charge_lock(void)
+{
+	int fd = open(CHG_LOCK, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+
+	if (fd >= 0 && flock(fd, LOCK_EX) == 0) return fd;
+	fprintf(stderr, "charging: cannot lock the charge limit: %s\n", strerror(errno));
+	if (fd >= 0) close(fd);
+	return -1;
+}
+
+/* With the charge lock held. Only a process that loaded or edited the
+ * preference can interpret zero as Off. The separate menus never call this. */
 void charge_limit_apply(void)
 {
 	int l = charge_limit_now();
@@ -3704,27 +3711,100 @@ void charge_limit_apply(void)
 	if (charge_limit_offered()) plat_charge_limit_set(l ? l : 100);
 }
 
-/* A full charge, this time: the limit off until the cable comes out */
+/* Startup and deliberate edits use the database preference. Keep the
+ * marker change and the corresponding driver write in one transaction. */
+static void charge_limit_sync(bool reset)
+{
+	int guard;
+
+	if (!charge_limit_offered()) return;
+	guard = charge_lock();
+	if (guard < 0) return;
+	if (reset && unlink(CHG_FULL_ONCE) != 0 && errno != ENOENT)
+		fprintf(stderr, "charging: cannot clear the full charge: %s\n", strerror(errno));
+	charge_limit_apply();
+	close(guard);
+}
+
+void charge_limit_reset(void) { charge_limit_sync(true); }
+
+/* Record the limit to restore without opening the settings database from
+ * gauge. A disconnect already queued before Y belongs to an older cable. */
 void charge_full_once(void)
 {
-	FILE *f = fopen(CHG_FULL_ONCE, "w");
+	int guard = charge_lock();
+	unsigned long long seq = 0;
+	ch_reading r;
+	FILE *f;
 
-	if (f) fclose(f);
+	if (guard < 0) return;
+	f = fopen(plat_flag("/sys/kernel/uevent_seqnum"), "r");
+	if (f) {
+		int ok = fscanf(f, "%llu", &seq);
+		fclose(f);
+		if (ok != 1) goto fail;
+	}
+#ifndef ZYPEROS_DESK
+	else goto fail;
+#endif
+	if (!plat_charge_read(&r) || !r.online) {
+		close(guard);
+		return;
+	}
+	const char *path = CHG_FULL_ONCE;
+	f = atomic_open(path, 0600);
+	if (!f) goto fail;
+	if (fprintf(f, "%d %llu\n", g_charge_limit, seq) < 0) {
+		atomic_abort(f, path);
+		goto fail;
+	}
+	if (!atomic_commit(f, path)) goto fail;
 	charge_limit_apply();
+	close(guard);
 	fprintf(stderr, "charging: a full charge, this time\n");
+	return;
+fail:
+	fprintf(stderr, "charging: cannot record this cable's full charge\n");
+	close(guard);
 }
 
 bool g_full_shot;          /* --charging N tofull: asked for, in a shot */
 bool charge_full_active(void) { return g_full_shot || access(CHG_FULL_ONCE, F_OK) == 0; }
 int  charge_limit_saved(void) { return g_charge_limit; }
 
-/* The cable out: a full charge asked for is over, and the limit back */
+/* The first observer of an unplug owns the restore. The app and port
+ * menus also poll the battery, but their g_charge_limit is uninitialized.
+ * Read the recorded limit under the same lock as gauge, and only the
+ * process that took the flag writes it. Never turn a missing value into
+ * 100% or a second observation into a second write. */
 void charge_full_end(void)
 {
-	if (access(CHG_FULL_ONCE, F_OK) != 0) return;
-	remove(CHG_FULL_ONCE);
-	charge_limit_apply();
-	fprintf(stderr, "charging: the full charge is over, the limit back\n");
+	unsigned long long seq;
+	int guard, limit;
+
+	if (access(CHG_FULL_ONCE, F_OK) != 0 || !charge_limit_offered()) return;
+	guard = charge_lock();
+	if (guard < 0) return;
+	const char *path = CHG_FULL_ONCE;
+	int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+
+	if (fd >= 0) {
+		FILE *f = fdopen(fd, "r");
+		bool valid = f && fscanf(f, "%d %llu", &limit, &seq) == 2 &&
+		             (limit == 80 || limit == 85 || limit == 90);
+
+		if (f) fclose(f);
+		else close(fd);
+		if (!valid || unlink(path) != 0) {
+			fprintf(stderr, "charging: cannot take the recorded charge limit\n");
+		} else {
+			plat_charge_limit_set(limit);
+			fprintf(stderr, "charging: the full charge is over, the limit back\n");
+		}
+	} else if (errno != ENOENT) {
+		fprintf(stderr, "charging: cannot read the recorded charge limit: %s\n", strerror(errno));
+	}
+	close(guard);
 }
 
 /* ---------- what the account already has, read while the game runs ------- */
@@ -3954,6 +4034,9 @@ static void on_game_tick(void)
 	quickload_tick();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
+	/* What is played, told to RetroAchievements once it is: the emulator
+	 * said RUNNING (src/raplaying.h) */
+	ra_playing_look(plat_resident_started());
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
 	 * keeps the launcher's right for when it has the display back, and the
 	 * nights in the file Diatom reads (platform.h) */
@@ -4145,6 +4228,7 @@ static void on_game_tick(void)
 
 	if (!chv_load(g_pending_set)) { g_pending_set[0] = '\0'; return; }
 	sync_begin(chv_game(), g_pending_set);   /* read on a later tick - sync_poll */
+	ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
 	if (chv_write_active(g_pending_active)) {
 		plat_resident_line("SETCHEEVOS	path=%s	console=%d",
@@ -5966,17 +6050,23 @@ static void up_channel_load(bool shot)
 /* A change looks again at once on the new channel: what the last look
  * found was the other channel's (back on Stable, the program also drops a
  * test build staged and not yet in) */
-void up_channel_save(bool test)
+bool up_channel_save(bool test)
 {
-	if (test == g_up_test) return;
+	if (test == g_up_test) return true;
+	/* The next start reads the database. Do not tell the updater or
+	 * the portal to use a choice the card refused to keep. */
+	if (!db_set_str(db_dev(), "update_channel", test ? "test" : "stable")) {
+		fprintf(stderr, "update: could not save the channel, keeping %s\n", g_up_test ? "test" : "stable");
+		return false;
+	}
 	g_up_test = test;
-	db_set_str(db_dev(), "update_channel", test ? "test" : "stable");
 	if (up_have()) up_channel_copy();
 	fprintf(stderr, "update: channel %s, chosen in MENU\n", test ? "test" : "stable");
 	g_up_read_at = 0;
-	if (!up_have()) return;
+	if (!up_have()) return true;
 	if (up_running()) g_up_channel_due = true;
 	else up_spawn("check");
+	return true;
 }
 
 /* Everything the screen shows, read again at most four times a second: the
@@ -6573,11 +6663,6 @@ void panel_close(app *a, int lv, bool cut)
 int panel_base(void)
 {
 	return mm_base(anim_now(), panel_settle(mm_depth()) > 0);
-}
-
-void panel_base_close(int lv)
-{
-	mm_close(lv, anim_now(), 0, false);
 }
 
 /* MENU closed the screens over the one on top, and stops there: MP4's
@@ -7277,34 +7362,13 @@ int menu_measure(const menu_row *rows, int n, const char *heading)
  * system or another font widens the frame instead of overflowing it.
  * Cached because it is a few hundred text measurements and none of its inputs
  * change while a menu is open. */
-/* Where a console shelf's menu has the row `which`, or -1: the enum's numbers
- * are the full list's, and a shelf's list is what sys_menu_system_rows makes
- * of it (no Box Art without a radio, Game Language only on the DS). */
-static int sm_pos(const app *a, int sys, sm_row which)
-{
-	sys_ui dev = { .no_wifi = !plat_has_wifi(), .online = net_internet(NULL),
-	               .dslang = dslang_row_shown(a, sys) ? "" : NULL,
-	               .sgb = sgb_row_shown(a, sys) ? "" : NULL,
-	               .border = border_row_value(a, sys),
-	               .border_color = border_color_value(a, sys),
-	               .pace = pacing_row_shown(a, sys) ? "" : NULL,
-	               .no_strength = !shader_has_strength(a->view[sys].shader) };
-	sm_row ids[SM_ROWS];
-	int n = sys_menu_system_rows(&dev, ids), k;
-
-	for (k = 0; k < n; k++)
-		if (ids[k] == which) return k;
-	return -1;
-}
-
-/* The widest row of every menu reached from the shelf, in the language
- * that is on and its faces (menu_shelf_width) */
 static int menu_rows_widest(app *a)
 {
 	menu_row rows[MENU_MAX_ROWS];
 	menu_bufs bufs;
 	const char *heading;
 	int w, n, i, k;
+	const int limit = menu_most_w();
 
 	/* MENU's every tab, so the panel is one width on all of them, and on
 	 * the tab with Shader every value of it, so stepping it does not resize
@@ -7313,52 +7377,49 @@ static int menu_rows_widest(app *a)
 		int t, at = g_tabs.at, mw;
 
 		w = 0;
-		for (t = 0; t < g_tabs.count; t++) {
+		for (t = 0; t < g_tabs.count && w < limit; t++) {
 			g_tabs.at = t;
 			n = menu_build(a, SCREEN_SYSTEMS, a->sys_cursor, rows, &bufs, &heading);
 			mw = menu_measure(rows, n, heading);
 			if (mw > w) w = mw;
-			for (k = 0; k < n; k++)
-				if (rows[k].label == T(S_GAMEMENU_SHADER)) break;
-			if (k < n) {
+			k = sys_menu_find(rows, n, S_GAMEMENU_SHADER);
+			if (k >= 0) {
 				const char *keep = rows[k].value;
 				int j;
 
 				for (j = 0; j < SHADER_COUNT; j++) {
 					if (!screen_shader_offered(j)) continue;
 					rows[k].value = shader_label(j);
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[k], 1, NULL);
 					if (mw > w) w = mw;
 				}
 				rows[k].value = keep;
 				/* And Strength under it, there or not, at its widest */
 				if (n < MENU_MAX_ROWS) {
 					rows[n] = (menu_row){ T(S_GAMEMENU_STRENGTH), "100%", true };
-					mw = menu_measure(rows, n + 1, heading);
+					mw = menu_measure(&rows[n], 1, NULL);
 					if (mw > w) w = mw;
 				}
 			}
 			/* And Appearance at each of its three, Auto the longest in
 			 * most languages ("Automatisch") */
-			for (k = 0; k < n; k++)
-				if (rows[k].label == T(S_SYSMENU_APPEARANCE)) break;
-			if (k < n) {
+			k = sys_menu_find(rows, n, S_SYSMENU_APPEARANCE);
+			if (k >= 0) {
 				const char *keep = rows[k].value;
 				int j;
 
 				for (j = 0; j < APPEARANCES; j++) {
 					rows[k].value = appearance_name((appearance)j);
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[k], 1, NULL);
 					if (mw > w) w = mw;
 				}
 				rows[k].value = keep;
 			}
 			/* And Night Mode's row, the tab's last, at its longest mode
 			 * (night_row_widest) */
-			for (k = 0; k < n; k++)
-				if (rows[k].label == T(S_SYSMENU_NIGHT_MODE)) break;
-			if (k < n && night_row_widest(rows + k)) {
-				mw = menu_measure(rows, k + 1, heading);
+			k = sys_menu_find(rows, n, S_SYSMENU_NIGHT_MODE);
+			if (k >= 0 && night_row_widest(rows + k)) {
+				mw = menu_measure(&rows[k], 1, NULL);
 				if (mw > w) w = mw;
 			}
 		}
@@ -7370,48 +7431,49 @@ static int menu_rows_widest(app *a)
 	 * Display Mode in that category the moment it stopped being a
 	 * placeholder - "Recently Added" is 187px wider than "Name".
 	 *
-	 * MP4's menu and Favorites' are their own rows, Sort By second and no
-	 * Display Mode, so the enum's row numbers are only the rest's. Written
-	 * through them on MP4's, this measured Rescan Folder carrying a sort
-	 * order, a row no menu has. */
-	for (i = 0; i < a->sys.count; i++) {
+	 * Sort By, View and Favorites First move or disappear across shelves.
+	 * Use the rows just built, without asking the device again for every
+	 * possible position. Stop once no wider panel fits on the screen. */
+	for (i = 0; i < a->sys.count && w < limit; i++) {
 		bool mp4 = is_mp4(&a->sys.systems[i]);
-		/* Apps' menu is Favorites' rows too (sys_menu's fav) */
-		bool own  = mp4 || a->view[i].owner || is_apps(&a->sys.systems[i]);
-		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), lookrow = -1;
-		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
-		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
-		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
-		int  lrow = own ? -1 : sm_pos(a, i, SM_DSLANG);
-		int  prow = own ? -1 : sm_pos(a, i, SM_PACE);
-		int  grow = own ? -1 : sm_pos(a, i, SM_SGB);
-		int  brow = own ? -1 : sm_pos(a, i, SM_BORDER);
-		int  bcrow = own ? -1 : sm_pos(a, i, SM_BORDER_COLOR);
-		int  vrow = mp4 ? -1 : a->view[i].owner ? 3 : sm_pos(a, i, SM_VIEW);
-		int  ffrow = own ? -1 : sm_pos(a, i, SM_FAVFIRST);
 
 		/* Album's group has no menu: A on its card opens its page */
 		if (i == shelf_shots_at(a)) continue;
 		n = menu_build(a, SCREEN_GAMES, i, rows, &bufs, &heading);
+		/* Measure the heading and all fixed values once. The width is
+		 * the maximum of independent rows, so only the changed row
+		 * needs another measurement for each alternate value. */
+		int base = menu_measure(rows, n, heading);
+		if (base > w) w = base;
+		if (w >= limit) break;
+
+		int srow = sys_menu_find(rows, n, S_SYSMENU_SORT_BY);
+		int vrow = sys_menu_find(rows, n, S_SYSMENU_VIEW);
+		int ffrow = sys_menu_find(rows, n, S_SYSMENU_FAVORITES_FIRST);
+		int picrow = sys_menu_find(rows, n, S_SYSMENU_CARD_PICTURE);
+		int drow = sys_menu_find(rows, n, S_GAMEMENU_DISPLAY);
+		int hrow = sys_menu_find(rows, n, S_GAMEMENU_SHADER);
+		int crow = sys_menu_find(rows, n, S_SYSMENU_CORE);
+		int lrow = sys_menu_find(rows, n, S_SYSMENU_DSLANG);
+		int prow = sys_menu_find(rows, n, S_SYSMENU_PACE);
+		int grow = sys_menu_find(rows, n, S_SYSMENU_SGB);
+		int brow = sys_menu_find(rows, n, S_GAMEMENU_BORDER);
+		int bcrow = sys_menu_find(rows, n, S_GAMEMENU_BORDER_COLOR);
+
 		/* Recents' Card Picture at the longer of its two (DESIGN.md 11.48) */
-		if (i == shelf_recents_at(a) && n > SM_FAV_ROWS) {
-			const char *keep = rows[SM_FAV_ROWS].value;
+		if (picrow >= 0) {
+			const char *keep = rows[picrow].value;
 			int mw;
 
-			rows[SM_FAV_ROWS].value = T(S_SYSMENU_CARD_PICTURE_SCREEN);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[SM_FAV_ROWS].value = T(S_SYSMENU_CARD_PICTURE_COVER);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[SM_FAV_ROWS].value = keep;
+			rows[picrow].value = T(S_SYSMENU_CARD_PICTURE_SCREEN);
+			if ((mw = menu_measure(&rows[picrow], 1, NULL)) > w) w = mw;
+			rows[picrow].value = T(S_SYSMENU_CARD_PICTURE_COVER);
+			if ((mw = menu_measure(&rows[picrow], 1, NULL)) > w) w = mw;
+			rows[picrow].value = keep;
 		}
 		if (mp4) {
-			sm_mp4_row ids[SM_MP4_ROWS];
-			int nn = mp4_menu_rows(ids);
+			int lookrow = sys_menu_find(rows, n, S_SYSMENU_MP4_LOOK);
 
-			for (k = 0; k < nn; k++) {
-				if (ids[k] == SMM_SORT) srow = k;
-				if (ids[k] == SMM_LOOK) lookrow = k;
-			}
 			/* Player Look at each look, so turning it over does not change
 			 * the menu's width under the cursor; with the key after it where
 			 * the row says one (over a song's Now Playing) */
@@ -7426,7 +7488,7 @@ static int menu_rows_widest(app *a)
 
 					snprintf(with, sizeof with, "%s%s", bufs.choice[lookrow].labels[k], key ? key : "");
 					rows[lookrow].value = with;
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[lookrow], 1, NULL);
 					if (mw > w) w = mw;
 				}
 				rows[lookrow].value = keep;
@@ -7439,7 +7501,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < 2; k++) {
 				int mw;
 				rows[ffrow].value = T(k ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[ffrow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[ffrow].value = keep;
@@ -7447,7 +7509,7 @@ static int menu_rows_widest(app *a)
 		for (k = 0; drow >= 0 && k < DMODE_COUNT; k++) {
 			int mw;
 			rows[drow].value = dmode_label(k);
-			mw = menu_measure(rows, n, heading);
+			mw = menu_measure(&rows[drow], 1, NULL);
 			if (mw > w) w = mw;
 		}
 		if (drow >= 0) rows[drow].value = dmode_label(0);
@@ -7456,7 +7518,7 @@ static int menu_rows_widest(app *a)
 			int mw;
 			if (!shader_offered(k, a->sys.systems[i].tag)) continue;
 			rows[hrow].value = shader_label(k);
-			mw = menu_measure(rows, n, heading);
+			mw = menu_measure(&rows[hrow], 1, NULL);
 			if (mw > w) w = mw;
 		}
 		if (hrow >= 0) rows[hrow].value = shader_label(0);
@@ -7464,7 +7526,7 @@ static int menu_rows_widest(app *a)
 		if (hrow >= 0 && n < MENU_MAX_ROWS) {
 			int mw;
 			rows[n] = (menu_row){ T(S_GAMEMENU_STRENGTH), "100%", true };
-			mw = menu_measure(rows, n + 1, heading);
+			mw = menu_measure(&rows[n], 1, NULL);
 			if (mw > w) w = mw;
 		}
 		/* And each core a shelf can choose, for the same reason. */
@@ -7475,7 +7537,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; cfg_core_at(&a->sys.systems[i], k, alt, sizeof alt); k++) {
 				int mw;
 				rows[crow].value = core_label(alt, lb, sizeof lb);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[crow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[crow].value = keep;
@@ -7488,7 +7550,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < DSL_CHOICES; k++) {
 				int mw;
 				rows[lrow].value = dslang_label((dsl_choice)k, lb, sizeof lb);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[lrow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[lrow].value = keep;
@@ -7500,7 +7562,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < BORDER_KINDS; k++) {
 				int mw;
 				rows[brow].value = T(border_label_id((border_kind)k));
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[brow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[brow].value = keep;
@@ -7513,7 +7575,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; m && k < m->ncolors; k++) {
 				int mw;
 				rows[bcrow].value = border_color_label(m->color_name[k]);
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[bcrow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[bcrow].value = keep;
@@ -7525,7 +7587,7 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < SGBM_CHOICES; k++) {
 				int mw;
 				rows[grow].value = T(sgbm_label_id((sgbm_choice)k));
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[grow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[grow].value = keep;
@@ -7537,39 +7599,37 @@ static int menu_rows_widest(app *a)
 			for (k = 0; k < PACING_CHOICES; k++) {
 				int mw;
 				rows[prow].value = T(pacing_label_id((pacing_choice)k));
-				mw = menu_measure(rows, n, heading);
+				mw = menu_measure(&rows[prow], 1, NULL);
 				if (mw > w) w = mw;
 			}
 			rows[prow].value = keep;
 		}
-		/* View's three values, the longest kept */
-		if (vrow >= 0 && vrow < n) {
-			const char *keep = rows[vrow].value;
-			int mw;
+		/* MP4 offers three views; games also offer Video. */
+		if (vrow >= 0) {
+			const menu_choice *views = &bufs.choice[vrow];
 
-			rows[vrow].value = T(S_SYSMENU_VIEW_COVERS);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = T(S_SYSMENU_VIEW_GRID);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = T(S_SYSMENU_VIEW_LIST);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = T(S_SYSMENU_VIEW_VIDEO);
-			if ((mw = menu_measure(rows, n, heading)) > w) w = mw;
-			rows[vrow].value = keep;
+			for (k = 0; k < views->n; k++) {
+				menu_row view = rows[vrow];
+				int mw;
+
+				view.value = views->labels[k];
+				mw = menu_measure(&view, 1, NULL);
+				if (mw > w) w = mw;
+			}
 		}
-		for (k = 0; k < (mp4 ? ML_ORDERS : SORT_COUNT); k++) {
+		for (k = 0; srow >= 0 && srow < n && k < (mp4 ? ML_ORDERS : SORT_COUNT); k++) {
 			int mw;
 			/* Every order a shelf of either kind offers: Collections' two
 			 * too (src/sort.h), so its menu is no wider than this */
 			rows[srow].value = mp4 ? ml_order_label((ml_order)k, false) : sort_label(k);
-			mw = menu_measure(rows, n, heading);
+			mw = menu_measure(&rows[srow], 1, NULL);
 			if (mw > w) w = mw;
 			if (mp4) {
 				int kind;
 
 				for (kind = ML_BOOKS; kind < ML_KINDS; kind++) {
 					rows[srow].value = ml_order_label_kind((ml_order)k, (ml_kind)kind);
-					mw = menu_measure(rows, n, heading);
+					mw = menu_measure(&rows[srow], 1, NULL);
 					if (mw > w) w = mw;
 				}
 			}
@@ -7608,7 +7668,7 @@ static int menu_shelf_width(app *a)
 
 	if (a->menu_w) return a->menu_w;
 	w = menu_rows_widest(a);
-	if (on != LANG_EN) {
+	if (on != LANG_EN && w < menu_most_w()) {
 		int en;
 
 		i18n_set(LANG_EN);
@@ -8009,8 +8069,7 @@ static char *hand_bytes(const char *path, size_t *n)
 
 static int mp4_follow_main(void)
 {
-	static app a;
-	char path[CFG_STR * 2], hand[CFG_STR * 2];
+	char hand[CFG_STR * 2];
 	char *taken;
 	size_t taken_n;
 	struct stat seen, st;
@@ -8023,17 +8082,14 @@ static int mp4_follow_main(void)
 	follow_log_start();
 	paths_init();
 	{
-		char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2];
+		char dev[CFG_STR * 2], lib[CFG_STR * 2];
 
-		db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
-		if (!db_init(dev, lib, env))
+		db_paths_ready(dev, sizeof dev, lib, sizeof lib, NULL, 0);
+		if (!db_init_follower(dev, lib))
 			fprintf(stderr, "mp4 follow: no settings database; no places kept\n");
 	}
-	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
-	if (!cfg_load_systems(path, &a.sys))
-		fprintf(stderr, "mp4 follow: no usable %s; the queue alone\n", path);
 	mp4_setup(false, false, NULL);
-	mp4_shelf_alone(&a);
+	mp4_follow_library();
 	/* A copy: plat_flag's answer is one of a few it hands out in turn */
 	snprintf(hand, sizeof hand, "%s", plat_flag(MP4HAND_PATH));
 	if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
@@ -8062,7 +8118,7 @@ static int mp4_follow_main(void)
 				taken = now;
 				taken_n = n;
 				fprintf(stderr, "mp4 follow: the queue again, from the in-game menu\n");
-				mp4_hand_take();
+				take_mp4_queue(true);
 				port_quiet_follow(true);
 			} else {
 				free(now);
@@ -8993,8 +9049,7 @@ static void after_picture(app *a, bool bar)
 	usblink_release_dev(dev_usb_on());
 	usblink_port_start(devmode_usb(db_dev()));
 	power_button_load();
-	if (!on_charger()) remove(CHG_FULL_ONCE);
-	charge_limit_apply();
+	charge_limit_sync(!on_charger());
 	plat_resident_ready();
 	screenshare_sound_start();
 	plat_settings_init();
@@ -9321,9 +9376,12 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--np-tape-said")) npl_tape_said();
 		/* --np-bench N: N frames of the look timed before the shot */
 		else if (!strcmp(argv[i], "--np-bench") && i + 1 < argc) shot_np_bench = atoi(argv[++i]);
-		else if (!strcmp(argv[i], "--locked")) shot_locked = 1;
-		/* ...with music playing: how to turn off under the bar */
-		else if (!strcmp(argv[i], "--locked-music")) shot_locked = 2;
+		else if (!strcmp(argv[i], "--locked")) shot_locked = SHOT_LOCK_HOLD;
+		/* With music, or the video between presses and on a key or POWER. */
+		else if (!strcmp(argv[i], "--locked-music")) shot_locked = SHOT_LOCK_MUSIC;
+		else if (!strcmp(argv[i], "--locked-idle")) shot_locked = SHOT_LOCK_IDLE;
+		else if (!strcmp(argv[i], "--locked-power")) shot_locked = SHOT_LOCK_POWER;
+		else if (!strcmp(argv[i], "--locked-press")) shot_locked = SHOT_LOCK_PRESS;
 		else if (!strcmp(argv[i], "--video")) {
 			/* "controls": with the controls up; "hidden" ("full" before
 			 * the one view) or nothing: the picture alone, as it is 3 s
@@ -10998,13 +11056,14 @@ int main(int argc, char *argv[])
 		putdown_load(a.auto_off);
 		g_charge_limit = charge_limit_load();
 		/* A full charge asked for ends with the cable out, here too */
-		if (!early) { if (!on_charger()) remove(CHG_FULL_ONCE); charge_limit_apply(); }
+		if (!early) charge_limit_sync(!on_charger());
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 
 		snprintf(cp, sizeof cp, "%s/cacert.pem", P_ROOT);
 		net_set_ca_path(cp);
 		ra_creds_load();
+		ra_playing_load();
 		ss_creds_load();
 		sgdb_key_load();
 		ss_run_videos(snap_wanted);
@@ -11557,7 +11616,7 @@ int main(int argc, char *argv[])
 		 * before the power-off. Mine, 1.1.0-rc.3: SELECT in the menu after
 		 * the power-on did not show that video, paused. Before the launch, which only returns when
 		 * the game ends. */
-		if (!shot_path && !hand_back) resume_start();
+		if (!shot_path && !hand_back) mp4_resume_queue(NULL);
 		a.screen = SCREEN_GAMES;
 		/* The game can run for hours, and the start's writes do not wait
 		 * for its end: a power cut in it would leave them all undone. The
@@ -11586,7 +11645,7 @@ int main(int argc, char *argv[])
 	 * (DESIGN.md 11.67). After the tutorial, which comes first; under a
 	 * game resumed at the start, above, it is held with no screen. Not back
 	 * from a program that kept MP4 playing: no power-off came. */
-	else if (a.running && !shot_path && !hand_back && resume_start()) {
+	else if (a.running && !shot_path && !hand_back && mp4_resume_queue(NULL)) {
 		startwrites_go();
 		mp4_resume_open(&a);
 	}
@@ -12092,6 +12151,7 @@ done:
 	art_shrink_stop();
 	/* Told, not waited for - see ra_flush_stop. */
 	ra_flush_stop();
+	ra_playing_quit();
 	for (int i = 0; i < sys_kept(&a); i++) {
 		free(a.view[i].tex); free(a.view[i].tw); free(a.view[i].th);
 		lib_free(&a.view[i].list);

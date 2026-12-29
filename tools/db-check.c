@@ -453,6 +453,12 @@ static bool collect(const char *key, const char *value, void *ctx)
 	return true;
 }
 
+static bool stop_after_one(const char *key, const char *value, void *ctx)
+{
+	collect(key, value, ctx);
+	return false;
+}
+
 static void prefix_scan(void)
 {
 	db *d;
@@ -490,6 +496,17 @@ static void prefix_scan(void)
 	db_each_prefix(d, "nothing.", collect, got);
 	ck(!got[0], "an empty namespace yields nothing rather than everything");
 	db_close(d);
+
+	/* An empty result is complete. An interrupted read of folder rules
+	 * cannot be used to decide which videos can write their positions. */
+	ck(db_init_follower(DEV, LIB) && !db_lib(), "the follower opens only the device database");
+	ck(db_library_prefix_current("nothing.", collect, got) && !got[0], "no rules is a successful scan");
+	ck(!db_library_prefix_current("zz.", stop_after_one, got) && !strcmp(got, "zz.GB=b;"),
+	   "a partial scan is not a complete set of rules");
+	got[0] = '\0';
+	ck(db_library_prefix_current("zz.", collect, got) && !strcmp(got, "zz.GB=b;zz.NES=a;"),
+	   "the next complete scan sees both rows");
+	db_shutdown();
 }
 
 /* The old screens' strength (src/strength.h): shader_strength.<TAG> beside

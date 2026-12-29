@@ -59,8 +59,8 @@ channels_load
 charge_boot a start on the charger draws its own screen first
 charge_boot_gate
 charge_dark_over
-charge_limit_apply
 charge_limit_load
+charge_limit_sync the charger needs the saved limit before the charging screen opens
 chv_earned_load
 cli_asks
 clock24_load
@@ -183,6 +183,7 @@ mp4_follow_main
 mp4_hand_take
 mp4_poll
 mp4_resume_open
+mp4_resume_queue restore the paused queue before the game starts or Now Playing opens
 mp4_setup
 mp4keys_last_migrate
 mp4keys_migrate
@@ -283,17 +284,16 @@ ra_flush_poll
 ra_flush_take_sent
 ra_flush_watch
 ra_news_watch
+ra_playing_load by the account just read, so beside it: one more look in the settings already in memory
 ra_sent_news
 ram_idle_set
 recsign_share_shot a flag of --shot
 recsign_shot a flag of --shot
 redraw_now
-remove
 render
 restart_said_keys a key of the home, no work
 restore_place
 result_message
-resume_start
 saver_load
 saver_pass
 scan_thread

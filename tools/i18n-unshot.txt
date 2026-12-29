@@ -348,7 +348,8 @@ mesh.card_full  # an error of the page on a full card
 
 # mp4: no shot draws it yet
 mp4.hold_unlock
-mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-music draws its pieces, and a cut one fails as anywhere
+mp4.clock_unlock  # the two lines are measured separately around SELECT and START in menu-locked
+mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-power draws its pieces, and a cut one fails as anywhere
 
 # mp4: no shot draws it yet
 mp4.chapter_of
@@ -378,8 +379,8 @@ mp4.len_h_min
 mp4.n_episodes.one  # a plural's one form: each show of the stand-in card has more episodes
 mp4.n_shows.one  # a plural's one form: the stand-in card has more shows
 mp4.n_films.one  # a plural's one form: the stand-in card has more films
-mp4.and_more.one  # drawn after what is said of Continue Watching's first video, in one line with it, so no drawn line is the string
-mp4.and_more.other  # as mp4.and_more.one
+mp4.and_more.other  # the shot has only one other video in progress
+mp4.folder_error  # only a failed settings write shows this message
 mp4.sleep_film  # the Sleep Timer row's value while a film plays; the shots play an episode, whose value takes its place
 mp4.vid_finished  # a pop-up as a film is marked watched, which no shot waits for
 mp4.vid_failed  # a pop-up when a video does not open, which no shot asks for
@@ -553,6 +554,7 @@ sysmenu.sn_needs_ss
 sysmenu.sn_quiet
 sysmenu.sn_full
 sysmenu.sn_delete
+sysmenu.setting_not_changed  # the message after a switch the card refused, on the page ra-page draws
 sysmenu.sg_key
 sysmenu.sg_not_checked
 sysmenu.sg_note_get

@@ -255,10 +255,16 @@ static void birds(scene *s)
 
 int clockscene_words_row(int h)
 {
+	/* Centre the seven rows of words in the sky above the digits. */
+	return h * 11 / 200 - 3;
+}
+
+int clockscene_below(int h)
+{
 	return h * 11 / 100 + 2 * DIGIT_H + 4;
 }
 
-uint32_t clockscene_words_ink(const clockscene_now *now)
+static uint32_t sky_ink(const clockscene_now *now, int row)
 {
 	const struct tm *tm = &now->tm;
 	scene s = { .w = 160, .h = CLOCKSCENE_ROWS, .ms = now->ms, .now = now, .hour = (float)tm->tm_hour + (float)tm->tm_min / 60, .glint = -1, .flash = -1 };
@@ -269,12 +275,22 @@ uint32_t clockscene_words_ink(const clockscene_now *now)
 	{
 		/* Dark on a day's sky and light on a night's: the one of the two
 		 * that stands out more there */
-		const rgb there = sky_at(&s, (float)(clockscene_words_row(CLOCKSCENE_ROWS) + 4) / (float)SKY_FOOT(CLOCKSCENE_ROWS));
+		const rgb there = sky_at(&s, (float)row / (float)SKY_FOOT(CLOCKSCENE_ROWS));
 		const rgb dark = mix((rgb){ 14, 18, 34 }, s.top, .16f), white = mix((rgb){ 255, 255, 255 }, s.light, .25f);
 		const float sky = bright(there) + .05f, on_dark = (sky) / (bright(dark) + .05f), on_white = (bright(white) + .05f) / sky;
 
 		return pack(on_dark > on_white ? dark : white) & 0xFFFFFF;
 	}
+}
+
+uint32_t clockscene_words_ink(const clockscene_now *now)
+{
+	return sky_ink(now, clockscene_words_row(CLOCKSCENE_ROWS) + 3);
+}
+
+uint32_t clockscene_caption_ink(const clockscene_now *now)
+{
+	return sky_ink(now, clockscene_below(CLOCKSCENE_ROWS) + 9);
 }
 
 static bool cell(const char *const *rows, int w, int x, int y)
@@ -396,7 +412,7 @@ static void digits(scene *s, const struct tm *tm, bool h24)
 	}
 }
 
-void clockscene_draw(uint32_t *px, int w, int h, const clockscene_now *now)
+static scene scene_start(uint32_t *px, int w, int h, const clockscene_now *now)
 {
 	const struct tm *tm = &now->tm;
 	scene s = { .px = px, .w = w, .h = h, .ms = now->ms, .now = now,
@@ -408,6 +424,43 @@ void clockscene_draw(uint32_t *px, int w, int h, const clockscene_now *now)
 	clockmore_setup(&s);
 	sky(&s);
 	stars(&s);
+	return s;
+}
+
+void clockscene_lock(uint32_t *px, int w, int h, const clockscene_now *now)
+{
+	scene s = scene_start(px, w, h, now);
+
+	/* With no trustworthy time, do not show digits or jumps towards them. */
+	s.egg = -1;
+	clouds(&s);
+	birds(&s);
+	clockplace_draw(&s);
+	clockzyper_draw(&s);
+}
+
+/* Like digits_ground, let the moving sky show through, but keep the sun,
+ * moon and glints from washing out the date. Feather the edge by four cells. */
+static void date_ground(scene *s)
+{
+	const int mid = clockscene_words_row(s->h) + 3, cx = s->w / 2;
+
+	for (int y = mid - 7; y <= mid + 7; y++) {
+		if (y < 0 || y >= s->h) continue;
+		for (int x = cx - 64; x <= cx + 64; x++) {
+			if (x < 0 || x >= s->w) continue;
+			const int dx = abs(x - cx) - 60, dy = abs(y - mid) - 3;
+			const int d = dx > dy ? dx : dy;
+			over(s, x, y, clockscene_sky_cell(s, x, y), .90f * (d < 0 ? 1 : 1 - .25f * d));
+		}
+	}
+}
+
+void clockscene_draw(uint32_t *px, int w, int h, const clockscene_now *now)
+{
+	const struct tm *tm = &now->tm;
+	scene s = scene_start(px, w, h, now);
+
 	clockmore_sky(&s);
 	moon(&s, clockscene_moon(tm));
 	sun(&s);
@@ -417,6 +470,7 @@ void clockscene_draw(uint32_t *px, int w, int h, const clockscene_now *now)
 	birds(&s);
 	clockplace_draw(&s);
 	clockmore_land(&s);
+	date_ground(&s);
 	clockzyper_draw(&s);
 	clockmore_front(&s);
 	digits(&s, tm, now->h24);

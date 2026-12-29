@@ -33,7 +33,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import com.zyperos.installer.ui.Header
 import com.zyperos.installer.ui.WriteTrack
+import eu.depau.etchdroid.BuildConfig
 import eu.depau.etchdroid.R
+import eu.depau.etchdroid.utils.exception.VerificationFailedException
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -91,12 +93,12 @@ class PagesPictures {
                 if (w != null || e != null) {
                     // The writer's screen, as ProgressActivity draws it
                     Column(Modifier.fillMaxSize().background(z.ground)) {
-                        Header(z, "1.1.2", object : Actions {})
+                        Header(z, BuildConfig.VERSION_NAME, object : Actions {})
                         WriteTrack(z, pages.flow(state))
                         if (w != null) Working(z, w, object : Actions {}) else FinishedPage(z, finishedOf(e!!), object : Actions {})
                     }
                 } else {
-                    InstallerScreen(state, pages, z, object : Actions {}, "1.1.2", posters, updateChip)
+                    InstallerScreen(state, pages, z, object : Actions {}, BuildConfig.VERSION_NAME, posters, updateChip)
                 }
               }
             }
@@ -128,7 +130,7 @@ class PagesPictures {
         val erase = on(fresh, Step.REVIEW)
         shot("08-review-erase", erase.copy(eraseFor = pages.eraseKey(pages.selected(erase))))
         val plan = pages.plan(update)!!
-        shot("09-working", on(update, Step.REVIEW).copy(screen = Screen.WORKING, work = Work(plan, Stage.DOWNLOAD, 30_000_000, 74_000_000)))
+        shot("09-working", on(update, Step.REVIEW).copy(screen = Screen.WORKING, work = Work(plan, stage = Stage.DOWNLOAD, done = 30_000_000, total = 74_000_000)))
         // The writer's screen, writing
         state = on(update, Step.REVIEW)
         writer = WorkingView(
@@ -146,6 +148,10 @@ class PagesPictures {
         writerEnd = Finished(false, wrote = false, plan = plan, message = Raw("The card stopped answering while it was written (Input/output error). Try another reader or card."))
         compose.waitForIdle()
         save("10-finished-failed")
+        val differs = VerificationFailedException(16_842_757, 3_221_225_472, 507, 16_777_216, "01f8ffff", "00f8ffff", false)
+        writerEnd = Finished(false, wrote = true, plan = plan, message = Raw(differs.getUiMessage(context)), technical = differs.technical)
+        compose.waitForIdle()
+        save("10-finished-differs")
         // The app's own update: the header's chip in each of its states
         val chips = listOf(
             "11-update-available" to UpdateView(UpdateKind.AVAILABLE, "1.1.3"),
