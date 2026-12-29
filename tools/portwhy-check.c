@@ -23,7 +23,7 @@ static int fails, count;
 static const char *const NAMES[] = {
 	"no cause", "library", "a bad library", "the port's library too old", "the system's library too old", "runtime",
 	"a bad runtime", "program",
-	"RetroArch", "PortMaster", "memory", "files", "crash",
+	"RetroArch", "PortMaster", "memory", "files", "room", "crash", "error",
 };
 
 /* What is said of a port with this in its log that ran so long */
@@ -104,6 +104,8 @@ static void questions(void)
 	asks("RetroArch", RAN, SAID(P "X.sh: line 9: retroarch: command not found"), CQ_WHY_RETROARCH, "");
 	asks("PortMaster", RAN, SAID(P "X.sh: line 9: /roms/ports/PortMaster/control.txt: " NOFILE), CQ_WHY_PORTMASTER, "");
 	asks("a crash", RAN, SAID(P "X.sh: line 9: 77 Segmentation fault      ./x"), CQ_WHY_CRASH, "");
+	asks("a script that gave up with no word", "2 4\n" P "X.sh\n",
+	     "port: " P "X.sh\nDISPLAY_WIDTH=640\nANALOG_STICKS=2\n```\nport: ended, 4\nthe launcher's own first line\n", CQ_WHY_ERROR, "");
 	asks("nothing sure", RAN, SAID("./x: no such level"), CQ_COUNT, "");
 	asks("the last port's cause is not this one's", RAN, SAID("hello"), CQ_COUNT, "");
 	asks("one that was played", "21 0\n" P "X.sh\n", SAID(P "X.sh: line 9: 77 Segmentation fault      ./x"), CQ_COUNT, "");
@@ -283,6 +285,24 @@ int main(int argc, char **argv)
 	after(3600, OOM("4120", "game") "port: ended, 137\n", PORTWHY_MEMORY, "");
 	after(3600, "port: ended, 137\n" OOM("4120", "game"), PORTWHY_MEMORY, "");
 	is("port: ended, 137\n", PORTWHY_NONE, "");
+	/* Its own exit code, all there is of a script that gave up: not 0, no
+	 * signal (gptokeyb's quit is 143, a script's own tee 141), not late, not
+	 * of a game that was on the display, nor of one the player ended. A line
+	 * that says why goes before it, and the next port's start forgets it */
+	is("port: ended, 1\n", PORTWHY_ERROR, "");
+	is("port: ended, 4\n", PORTWHY_ERROR, "");
+	is("port: ended, 127\n", PORTWHY_ERROR, "");
+	is("port: ended, 0\n", PORTWHY_NONE, "");
+	is("port: ended, 128\n", PORTWHY_NONE, "");
+	is("port: ended, 141\n", PORTWHY_NONE, "");
+	is("port: ended, 143\n", PORTWHY_NONE, "");
+	is("port: ended, \n", PORTWHY_NONE, "");
+	after(PORTWHY_EARLY_S + 1, "port: ended, 4\n", PORTWHY_NONE, "");
+	is("portkeys: showing the bar over pid 1971 (640x480)\nport: ended, 4\n", PORTWHY_NONE, "");
+	is("port: Quit in the in-game menu, ending it\nport: ended, 4\n", PORTWHY_NONE, "");
+	is("port: powering off (POWER or the battery), ending it\nport: ended, 1\n", PORTWHY_NONE, "");
+	is(P "X.sh: line 9: 77 Segmentation fault      ./x\nport: ended, 4\n", PORTWHY_CRASH, "");
+	is("port: ended, 4\nport: " P "Y.sh\nport: ended, 0\n", PORTWHY_NONE, "");
 	is(OOM("911", "syncthing") "port: ended, 137\n", PORTWHY_NONE, "");
 	is(OOM("4120", "game") "port: ended, 0\n", PORTWHY_NONE, "");
 	is("port: Quit in the in-game menu, ending it\n" OOM("4120", "game") "port: ended, 137\n", PORTWHY_NONE, "");

@@ -89,6 +89,7 @@ cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, long
 	case PORTWHY_FILES:       return CQ_WHY_FILES;
 	case PORTWHY_ROOM:        return room >= 0 && room <= PORT_ROOM ? CQ_WHY_ROOM : CQ_COUNT;
 	case PORTWHY_CRASH:       return room >= 0 && room <= PORT_ROOM_NONE ? CQ_WHY_ROOM : CQ_WHY_CRASH;
+	case PORTWHY_ERROR:       return CQ_WHY_ERROR;
 	}
 	return CQ_COUNT;
 }

@@ -275,7 +275,10 @@ static void loader_line(portwhy *w, const char *l)
 static void portkeys_line(portwhy *w, const char *l)
 {
 	if (starts(l, "portkeys: showing the bar over pid ") ||
-	    starts(l, "portkeys: MENU, the in-game menu over pid ")) memset(w, 0, sizeof *w);
+	    starts(l, "portkeys: MENU, the in-game menu over pid ")) {
+		memset(w, 0, sizeof *w);
+		w->shown = true;
+	}
 }
 
 /* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
@@ -291,6 +294,7 @@ static void launch_line(portwhy *w, const char *l)
 		memset(w, 0, sizeof *w);
 	} else if (starts(l, "port: ended, ")) {
 		w->over = true;
+		w->status = atoi(l + strlen("port: ended, "));
 		w->ended_137 = !strcmp(l, "port: ended, 137");
 		if (!w->ended) memory(w, 0, 0);
 	} else if (starts(l, "port: Quit in the in-game menu") || starts(l, "port: powering off") ||
@@ -350,5 +354,7 @@ portwhy_cause portwhy_say(const portwhy *w, long seconds)
 {
 	if (w->ended) return PORTWHY_NONE;
 	if (w->cause == PORTWHY_MEMORY || w->cause == PORTWHY_ROOM) return w->cause;
-	return seconds >= 0 && seconds <= PORTWHY_EARLY_S ? w->cause : PORTWHY_NONE;
+	if (seconds < 0 || seconds > PORTWHY_EARLY_S) return PORTWHY_NONE;
+	if (w->cause != PORTWHY_NONE) return w->cause;
+	return !w->shown && w->status > 0 && w->status < 128 ? PORTWHY_ERROR : PORTWHY_NONE;
 }
