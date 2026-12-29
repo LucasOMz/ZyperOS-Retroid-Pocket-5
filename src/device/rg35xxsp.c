@@ -1036,8 +1036,7 @@ static void stick_probe(void)
  * (evdev_detach_client), 10 to 50 ms each on this device while the boot is
  * busy, and the scan this replaced - one per device, closing every node it
  * passed over - spent about 190 ms of the boot in close(), measured
- * 2026-10-02. On this device every node is one of the four, so none is
- * closed at all. */
+ * 2026-10-02. The lid's node and any from outside are closed. */
 static void input_scan(void)
 {
 	unsigned long keys[NLONGS(KEY_MAX)], sw[NLONGS(SW_MAX)];
@@ -1049,10 +1048,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
 		 * there while the in-game menu over a port runs: the joypad is
 		 * the menu's then */
-		if (portpad_is_copy(fd)) {
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
 			close(fd);
 			continue;
 		}
