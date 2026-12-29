@@ -1,5 +1,6 @@
 #@ skips: mac
 CHECKS += check-battlog
+#@ handhelds
 #| the battery's log on the TrimUI Brick, the Brick Pro, both Smart Pros and the RG35XX SP (plastron's
 #| `/usr/lib/zyperos/battlog`, the board's `/etc/default/battlog`) on a stand-in board: the
 #| power-off's line with the level, the voltage, the status, the cable, whether it came from a game
