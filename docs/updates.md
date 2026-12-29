@@ -331,7 +331,10 @@ host. So:
    whether the card has two system slots, and what the update program is
    doing, and its Update Channel), and GitHub which release is newest: on
    Test, the newest release candidate from the release list when it is newer
-   (Channels, above).
+   (Channels, above). If the Test list fails, the page still offers a valid
+   Stable update. This includes an older system slot with a current folder.
+   The next visit to Settings checks for candidates again. If Stable has no
+   update, the page shows the lookup error.
 2. When it is newer, the page names the files this handheld needs - the list
    and the pack, and on a card with slots the system's list and pack when the
    release has them - with a link for each that downloads it to the computer
@@ -339,8 +342,12 @@ host. So:
    link's `download` on another site and opens it as a page in the tab, so
    links the page clicked itself all at once cancelled one another, and only
    the last file came.
-3. They are dropped on the page, or chosen. A browser's "name (1).zpk" for a
-   second copy is taken as the name; a file with another name is refused.
+3. Drop the files on the page or select **Choose files**. The page accepts a
+   browser's "name (1).zpk" for a second copy. It rejects unrelated names.
+   If GitHub does not answer, the page keeps the selected files in this tab.
+   Select **Try again** when the connection returns. If the files match the
+   complete offer, select **Upload**. A refresh alone cannot start an update.
+   Changing the device or channel clears the selection.
 4. The page checks the card's room and sends them (`PUT
    /api/update/file?name=...`, a `.part` renamed when whole). The launcher
    takes only this device's release names and keeps them in
