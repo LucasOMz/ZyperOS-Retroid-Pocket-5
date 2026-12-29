@@ -34,7 +34,11 @@
 # And one of ours, mk/patches/fake08-input-taps.patch (1.0.6): a 30 fps cart
 # lost short taps (btnp) begun on the frame its loop yields on, and a held
 # button's btnp repeat was mostly lost, as the buttons were read twice a
-# frame. The patch says how. SHA below is its build of the four, 2026-11-15.
+# frame. The patch says how.
+#
+# And mk/patches/fake08-save-whole.patch (1.1.3): what a cart keeps with
+# cartdata() is written while it plays too, and by src/wholesave.h. SHA below
+# is the build of the five, 2026-12-29.
 #
 # The pin is upstream master on 2026-11-03, unchanged since 2026-06-13 and
 # the commit ROCKNIX ships. z8lua is a submodule.
@@ -68,6 +72,7 @@ git apply "$ROOT/mk/patches/fake08-load.patch"
 git apply "$ROOT/mk/patches/fake08-states.patch"
 git apply "$ROOT/mk/patches/fake08-bound-lua.patch"
 git apply "$ROOT/mk/patches/fake08-input-taps.patch"
+git apply "$ROOT/mk/patches/fake08-save-whole.patch"
 EPOCH=$(git log -1 --format=%ct)
 
 # Flags through the environment: the Makefile appends to CFLAGS and CXXFLAGS.

@@ -41,7 +41,7 @@
 # The source is PPSSPP's git tree at the release's commit with its
 # submodules, at the commits the tree records: git checks every object by its
 # hash, so the commit names all of it. The build itself reads nothing from
-# the network. Twenty patches of ours, and mk/core-stamp.sh holds the core
+# the network. Twenty-one patches of ours, and mk/core-stamp.sh holds the core
 # to them (each patch says why):
 #   mk/patches/ppsspp-serialize-size.patch  the emulation thread runs again
 #                                           after the core measures a state,
@@ -205,6 +205,7 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-memory-null.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-vulkan-start-fails.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frame-rate.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-on-card.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-whole.patch"
 
 GOT_DATA=$(cd "$SRC/assets" && find . -type f ! -name .git | LC_ALL=C sort |
 	while IFS= read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1)
