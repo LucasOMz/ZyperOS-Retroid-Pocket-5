@@ -11,7 +11,12 @@
  * goes a game at a time, inside a frame's budget, while the page draws and
  * takes keys; the page shows what it has, and a count it made before stays
  * on the screen while a new one goes (the library's is kept between
- * openings, and MENU's row reads it). The counting is the Scraper's and the
+ * openings, and MENU's row reads it). What a shelf's folders hold is read
+ * by a thread of its own, each folder once, and a game's turn asks that list
+ * and never the card: EmulationStation's pictures and videos were asked for
+ * by up to eighteen names a game, and on exFAT each name that is not there
+ * is a read of the whole folder (#519: a shelf of 7,842 games held the page
+ * for over a minute). The counting is the Scraper's and the
  * achievements download's own (scraper_part_next, radl_plan_one), and the
  * cheats' (cheats_count_game), each from the games its run lists (the system
  * card's Roms/, and a second card's games while its card is in and its

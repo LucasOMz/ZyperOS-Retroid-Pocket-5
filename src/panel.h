@@ -10,6 +10,7 @@
 #include "confirmq.h"
 #include "ds/confirm.h"
 #include "dslang.h"
+#include "esmedia.h"
 #include "pacing.h"
 #include "sys_menu.h"
 #include "sgbmode.h"
@@ -535,6 +536,8 @@ extern const systems_cfg *g_snap_sys;
 extern bool g_snap_run_off;
 bool es_art_cover(const char *dir, const char *file, const char *stem);
 bool es_art_video(const char *dir, const char *file, const char *stem);
+/* Both for a whole shelf, from its folder's index (es_take): no look at the card */
+bool es_art_listed(const es_index *es, const char *file, const char *stem, es_kind kind);
 void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
                  const int *marks, int n, int sel, mm_pose pose);
 
@@ -873,7 +876,6 @@ extern unsigned g_usb_wait;
 extern bool shot_usb_menu;
 extern const char *const BATT_IDS[BATT_MODES];
 extern int g_batt_mode;
-extern char g_scraper_val[32];
 /* The screens' shader, MENU's row from the home (main.c, src/screenfx.h):
  * its SHADERS index and strength, and a list's cursor's in their place */
 extern int g_screen_shader, g_screen_strength, g_screen_shown, g_screen_shown_strength;

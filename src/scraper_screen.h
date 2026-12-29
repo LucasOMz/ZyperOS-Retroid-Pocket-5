@@ -55,11 +55,13 @@ typedef struct {
 	unsigned long long vroom, cover_bytes;   /* cover_bytes: ncovers' bytes, a sample */
 	bool cov, vid, ss_named;
 } scraper_sys_count;
-/* The folder listing belongs to the count. Only the listing reads the
- * directories; the page takes one game per step from it and the shelf. */
+/* The folder listing belongs to the count. Only the listing reads the card,
+ * the covers it lacks and the media it has (esmedia.h's es_take, NULL with
+ * no memory); the page takes one game per step from it and the shelf.
+ * `go_on` (NULL: always) is asked between two folders, and a listing it ends
+ * has a part of its answers: free it, and count nothing from it. */
 typedef struct {
-	char dir[LIB_PATH * 2];
-	art_missing_list *covers;
+	const struct es_index *es;
 	char **mp4, **png;
 	int nmp4, npng, ncov, miss, at;
 	unsigned long long vroom, cover_bytes;
@@ -68,7 +70,7 @@ typedef struct {
 } scraper_part;
 bool scraper_takes(const app *a, int sys, const game_entry *g, int card);
 void scraper_part_list(scraper_part *p, const char *root, const char *folder, const char *exts,
-                       const struct dl_apart *apart);
+                       const struct dl_apart *apart, bool (*go_on)(void));
 bool scraper_part_next(scraper_part *p, app *a, int i, int card, const char *folder,
                        bool ss_in, long long now, scraper_sys_count *s);
 void scraper_part_free(scraper_part *p);

@@ -98,6 +98,8 @@ static int job_run(void *unused)
 	char path[CFG_STR * 2];
 
 	(void)unused;
+	/* Another card may be in, with folders of the same names */
+	es_forget_root(g_job.root);
 	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
 	if (s && cfg_load_systems(path, s)) {
 		if (g_job.why == J_FIRST) {
