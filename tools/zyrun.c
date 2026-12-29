@@ -691,7 +691,7 @@ static void same(const char *path)
 
 /* /proc as the kernel gave it, for zyrun_proc_mount (src/zyrun.h, "/proc in
  * the box"): each step on the one folder `at`, the box's /proc or, for the
- * probe, the asking process's own */
+ * probe, a separate mount point in the asking process's namespace */
 #define PROC_FLAGS (MS_NOSUID | MS_NODEV | MS_NOEXEC)
 static int proc_new(void *at, const char *options)
 {
@@ -897,19 +897,18 @@ static int ask_filter(void)
 	return ZYRUN_HOLDS;
 }
 
-/* A mount namespace, and in it the /proc a box would get, mounted over
- * this process's own view of /proc and looked at as the box looks at it.
+/* A mount namespace, and in it the /proc a box would get, mounted away
+ * from the system's /proc and looked at as the box looks at it.
  * Nothing of it reaches the system's mounts (made a slave first, as the box
  * does), and it ends with this process. */
 static int ask_namespace(void)
 {
-	static char at[] = "/proc";
 	enum zyrun_proc proc;
 	int e;
 
 	if (unshare(CLONE_NEWNS) != 0) return lacks(ZYRUN_LACK_NAMESPACE, errno);
 	if (mount(NULL, "/", NULL, MS_REC | MS_SLAVE, NULL) != 0) return lacks(ZYRUN_LACK_NAMESPACE, errno);
-	proc = zyrun_proc_mount(&PROC_OPS, at, &e);
+	proc = zyrun_proc_probe(&PROC_OPS, &e);
 	if (proc != ZYRUN_PROC_ITS_OWN && proc != ZYRUN_PROC_WHOLE) {
 		fprintf(stderr, "zyrun: %s\n", zyrun_proc_text(proc));
 		return lacks(ZYRUN_LACK_PROC, e);

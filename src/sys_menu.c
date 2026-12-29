@@ -501,6 +501,13 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out)
 	return n;
 }
 
+int sys_menu_find(const menu_row *rows, int n, str_id label)
+{
+	for (int i = 0; i < n; i++)
+		if (rows[i].label == T(label)) return i;
+	return -1;
+}
+
 int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
                    const char **heading)
 {
