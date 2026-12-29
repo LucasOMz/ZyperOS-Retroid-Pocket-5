@@ -228,7 +228,13 @@ Settings row chooses, and a game whose Vulkan start fails goes on with OpenGL
 ES (`src/vkstart.h`). The cores with none are drawn by the CPU, or have OpenGL
 ES alone: flycast2021, ParallelN64 and YabaSanshiro. The other shelves' cores
 are built by `mk/build-cores-cpu.sh`, with this system's own compiler and no
-Docker. None of this ran on a unit yet.
+Docker. None of this ran on a unit yet. What was seen is the general path
+under qemu-user with Mesa's lavapipe, a computer's Vulkan, with small programs
+written for it: a GameCube, a PlayStation 2, a Nintendo 64 and a Dreamcast one
+and a PlayStation BIOS drew the right picture, twice in one process on Dolphin
+and Flycast, and PPSSPP's own images reached the frontend with no copy. Turnip,
+the speed and any real game wait for the unit. Until this version the card had
+no shelf whose core was not built; now it has all of `config/systems.cfg`.
 
 Then Steam, a console on the home that A starts at once, with no shelf (the
 `Steam` row and the `opens` line of `config/systems.cfg`), in every image and

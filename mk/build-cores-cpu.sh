@@ -238,7 +238,8 @@ core_scummvm() {
 	mv "$B/libretro-deps" "$B/libretro-common" "$D/"
 	sh "$ROOT/mk/libco-aarch64.sh" install "$D/libretro-common/libco/aarch64.c"
 	cd "$B/src/backends/platform/libretro"
-	mk platform=unix FORCE_OPENGLNONE=1 DEPS_SUBMODULES=
+	# Its rules call $(AR) with the archive alone, the flags in the variable
+	mk platform=unix FORCE_OPENGLNONE=1 DEPS_SUBMODULES= AR='ar cru'
 	mk platform=unix FORCE_OPENGLNONE=1 DEPS_SUBMODULES= datafiles
 	rm -rf "$VENDOR/scummvm" "$B/data"
 	mkdir -p "$B/data"
@@ -293,7 +294,7 @@ core_yabasanshiro_beehive() { saturn yabasanshiro_beehive moroboshi69/yabasanshi
 core_flycast() {
 	tree https://github.com/flyinghead/flycast 7adbf3caef251b153e348df3f469a0f35878339d all
 	patches flycast-
-	cm "$B/src" flycast -DLIBRETRO=ON -DUSE_OPENGL=ON -DUSE_GLES=ON -DUSE_VULKAN=ON \
+	cm "$B/src" flycast_libretro -DLIBRETRO=ON -DUSE_OPENGL=ON -DUSE_GLES=ON -DUSE_VULKAN=ON \
 		-DWITH_SYSTEM_ZLIB=ON -DUSE_OPENMP=OFF
 	SO=$(find "$B/b" -name 'flycast_libretro.so' | head -1)
 }
@@ -360,6 +361,9 @@ core_freej2me_plus() {
 	SO=$B/src/src/libretro/freej2me_plus_libretro.so
 	mkdir "$B/jdk" "$B/fonts" "$B/rt"
 	tar -xzf "$WORK/dl/$jdk" -C "$B/jdk" --strip-components=1
+	# That JDK's jlink runs on the handheld alone: this computer's Java 21 puts
+	# the same modules together (--module-path is that JDK's)
+	printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v jlink)" > "$B/jdk/bin/jlink"
 	java -cp "$WORK/dl/ant.jar:$WORK/dl/ant-launcher.jar" org.apache.tools.ant.launch.Launcher -noinput build-runtime \
 		-Dsource.version=8 -Dtarget.version=8 -Dplatform=linux-arm64 -Druntime.jdk.home="$B/jdk"
 	rt=$B/src/build/freej2me_plus_runtime_linux-arm64.tar.gz
