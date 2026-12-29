@@ -28,6 +28,7 @@
 #include "rewind.h"
 #include "textadd.h"
 #include "tapelook.h"
+#include "tapewords.h"
 #include "autorate.h"
 #include "cheats.h"
 #include "cheevos.h"
@@ -190,6 +191,7 @@ typedef struct diatom_session {
 	const char   *rec;
 	/* RUN clip=: the encoder for a video made off the rewind's tape */
 	const char   *clip;
+	const char   *tapewords;
 	bool          rec_gpu;
 	/* RUN recwhole=: the launcher records the whole screen, and does (2) */
 	int           rec_whole;
@@ -1790,7 +1792,7 @@ static bool   g_vhs;
 static bool   g_rewsave;
 static bool   speed_drawn(void);
 static bool   live_look(tape_look *l);
-static void   say_plain(const tape_look *l);
+static void   plain_look(tape_look *l);
 static void   pop_up(const char *top, const char *under, const char *foot, unsigned longer);
 static void   tape_cut(rw_what what);
 static void   tape_saved(const char *path);
@@ -3431,11 +3433,9 @@ static void present_frame(bool fresh)
 	 * picture that stands still too; and the picture once without them after */
 	const bool looks = !cur && live_look(&l) && frame_px() && g_frame_w > 0;
 
-	if (!g_vhs || !looks) {
-		if (looks) say_plain(&l);
-		else diatom_port_say(NULL);
-	}
-	if (looks && g_vhs) {
+	if (!looks) diatom_port_say(NULL);
+	else if (!g_vhs) plain_look(&l);
+	if (looks && (g_vhs || l.plain)) {
 		int w, h;
 		const uint32_t *px = tape_draw(frame_px(), g_frame_w, g_frame_h, g_frame_pitch, bpp, &l,
 		                               diatom_port_now_us() / 1000, &w, &h);
@@ -3861,6 +3861,19 @@ static void say_plain(const tape_look *l)
 	}
 	if (n > 2 && !strcmp(out + n - 2, " >")) out[n - 2] = 0;
 	diatom_port_say(n ? out : NULL);
+}
+
+/* The same with words of the player's language, which that line has no letters
+ * for: drawn on the picture instead, and nothing else is */
+static void plain_look(tape_look *l)
+{
+	if (tapewords_on()) {
+		*l = (tape_look){ .forward = true, .plain = true, .top = l->top, .under = l->under, .foot = l->foot,
+		                  .gone = l->gone, .foot_gone = l->foot_gone };
+		return;
+	}
+	say_plain(l);
+	*l = (tape_look){ .forward = true };
 }
 
 /* They are the look's words while they last */
@@ -4333,8 +4346,7 @@ static bool last_time(const diatom_session *sn, double fps)
 			const uint32_t *px;
 
 			if (!g_vhs) {
-				say_plain(&l);
-				l = (tape_look){ .forward = true };
+				plain_look(&l);
 			}
 			px = tape_draw(frame_px(), g_frame_w, g_frame_h, g_frame_pitch,
 			               g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
@@ -4615,8 +4627,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			}
 			(void)pop_look(&l);
 			if (!g_vhs) {
-				say_plain(&l);
-				l = (tape_look){ .forward = true };
+				plain_look(&l);
 			}
 			if (exact) px = tape_draw(frame_px(), w, h, g_frame_pitch, g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
 			else px = tape_draw(pic.px, w, h, (size_t)w * (size_t)pic.bpp, pic.bpp, &l, ms, &cw, &ch);
@@ -4949,6 +4960,8 @@ static int run_session_inner(const diatom_session *sn)
 	mchord_hold(&g_mc, (sn->rec && sn->rec[0]) || sn->rec_whole ? DS_MS_HOLD_RECORD : 0);
 	snprintf(g_rec_bin, sizeof g_rec_bin, "%s", sn->rec && strcmp(sn->rec, "off") ? sn->rec : "");
 	snprintf(g_clip_bin, sizeof g_clip_bin, "%s", sn->clip ? sn->clip : "");
+	if (!tapewords_load(sn->tapewords)) printf("diatom: no words in %s, so they are English\n", sn->tapewords);
+	else if (tapewords_on()) printf("diatom: the words over a game are the player's language's\n");
 	g_rec_gpu = sn->rec_gpu;
 	rec_whole_set(sn->rec_whole, sn->rec_whole_ms);
 	g_rec_owed = false;
@@ -7003,6 +7016,7 @@ int main(int argc, char **argv)
 			sn.ffmute = m.ffmute;
 			sn.shots   = m.shots;
 			sn.clip    = m.clip;
+			sn.tapewords = m.tapewords;
 			sn.rec     = m.rec;
 			sn.rec_gpu = m.recgpu != 0;
 			sn.rec_whole = m.recwhole;

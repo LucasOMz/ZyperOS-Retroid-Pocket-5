@@ -657,6 +657,9 @@ typedef struct {
 	/* RUN clip=PATH: the encoder for a video of a rewind's tape, X while
 	 * Rewind is held (clip.h), where the game's own recording is not on too */
 	char clip[1024];
+	/* RUN tapewords=PATH: the words over a rewind and fast forward in the
+	 * player's language (tapewords.h); absent, English */
+	char tapewords[128];
 	/* RUN recgpu=1: a core that draws with the GPU is recorded too, each
 	 * frame read back. Absent, its hold is as rec=off's */
 	int  recgpu;

@@ -11395,7 +11395,11 @@ tape's (diatom/src/tapelook.h), from what recorders do and nothing made up:
 bars of noise that move as the head crosses the tracks, a flutter at the
 picture's foot, a jump now and then, and **REW**, **FF** and **SLOW** in a
 recorder's own letters. At a speed that stays on, the words go after three
-seconds. With VHS Effect off the words are plain, and the picture clean. Over a
+seconds. With VHS Effect off the words are plain, and the picture clean. What
+the tape says besides (MARK SET, TRY 2, LAST TIME ON...) is in the player's
+language: Diatom has no font, so the launcher draws the lines and Diatom puts
+them on the tape in place of its own letters, with the same blur and color
+(src/tapewords.c, res/strings/tape.txt). Over a
 GPU core's picture Diatom draws nothing, and the launcher's Speed pop-up says
 the speed (SPEED with no `drawn=1`).
 

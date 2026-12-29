@@ -20,7 +20,7 @@ check-hotkeys does. SDL's dummy drivers: no window, no sound.
 
     python3 test/rewind.py
 """
-import os, socket, subprocess, sys, time
+import os, socket, struct, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/../tools")
@@ -157,6 +157,16 @@ ran, text = run("last-c", "20:a;26:;", 0, 700, KEEP + f"\tresume={TMP}/last.auto
 check("and a button skips it", "last time on: skipped" in text, text[-900:])
 ran, text = run("set", "300:select;303:select+l2;423:", 1, 500, ALL, ((320, SETS),))
 check("a setting does not end a rewind", len(jumps(ran)) == 1 and 100 < jumps(ran)[0][0] - jumps(ran)[0][1] < 290, jumps(ran))
+
+# The words in the player's language: a file the launcher drew (src/tapewords.h),
+# here one line of it, and one that is not such a file
+one = bytes(range(256)) * 2
+open(f"{TMP}/words", "wb").write(b"DTTW" + struct.pack("<HH", 1, 1) + b"\0\x05START\x01" + struct.pack("<4H", 32, 16, 2, 11) + one)
+open(f"{TMP}/notwords", "wb").write(b"DTTW" + struct.pack("<HH", 1, 1) + b"\0\x05START\x01" + struct.pack("<4H", 32, 17, 2, 11) + one)
+ran, text = run("words", "300:select;303:select+l2;423:", 1, 500, ALL + f"\ttapewords={TMP}/words")
+check("the words over a game are the player's language's", "the player's language's" in text and len(jumps(ran)) == 1, text[-900:])
+ran, text = run("notwords", "300:select;303:select+l2;423:", 1, 500, ALL + f"\ttapewords={TMP}/notwords")
+check("a file of none leaves them English", "so they are English" in text and len(jumps(ran)) == 1, text[-900:])
 
 # The tape's remote control: L2 held and another button
 A, B, X, UP, DOWN, LEFT, RIGHT = 1 << 8, 1 << 0, 1 << 9, 1 << 4, 1 << 5, 1 << 6, 1 << 7

@@ -4,10 +4,12 @@
 
 #include <ctype.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "tapefont.h"
+#include "tapewords.h"
 
 /* Rows of the dark gap between two pictures, 45 of 525 lines */
 #define GAP 21
@@ -111,6 +113,85 @@ static double hold_at(double t, double worn, int h)
 	return T.by * (h + GAP) * (T.at[i] + (T.at[i + 1] - T.at[i]) * f);
 }
 
+/* A line is letters of tapefont.h, a drawn one (tapewords.h), or both */
+typedef struct {
+	const char *s;
+	int n;
+	const tape_word *m;
+} run;
+#define RUNS 3
+
+/* The drawn line for `t`, the same words in English: all of it, but for a
+ * number at its end ("TRY 3") or the keys at its start ("SELECT+L2 TO GO
+ * BACK"). `with` is the other line of the two, whose words go with it. */
+static int runs_of(const char *t, const char *with, int line, bool plain, run *r)
+{
+	const size_t n = strlen(t);
+	const char *sp;
+	const tape_word *m;
+	char both[64];
+
+	r[0] = (run){ t, (int)n, NULL };
+	if (!n || !tapewords_on()) return 1;
+	if (with && *with && (size_t)snprintf(both, sizeof both, "%s\n%s", line ? with : t, line ? t : with) < sizeof both &&
+	    (m = tapewords_find(both, strlen(both), line, plain))) {
+		r[0].m = m;
+		return 1;
+	}
+	if ((m = tapewords_find(t, n, 0, plain))) {
+		r[0].m = m;
+		return 1;
+	}
+	if ((sp = strrchr(t, ' ')) && isdigit((unsigned char)sp[1]) && (m = tapewords_find(t, (size_t)(sp - t), 0, plain))) {
+		r[0].m = m;
+		r[1] = (run){ sp, (int)strlen(sp), NULL };
+		return 2;
+	}
+	if (!strncmp(t, "SELECT+", 7) && (sp = strchr(t, ' ')) && (m = tapewords_find(sp + 1, strlen(sp + 1), 0, plain))) {
+		r[0].n = (int)(sp + 1 - t);
+		r[1] = (run){ sp + 1, (int)strlen(sp + 1), m };
+		return 2;
+	}
+	return 1;
+}
+
+/* How wide a drawn line is with its capitals `cap` high */
+static int drawn_w(const tape_word *m, double cap) { return (int)ceil(m->w * cap / m->cap_h); }
+
+static int runs_w(const run *r, int n, int s, double cap)
+{
+	int i, w = 0;
+
+	for (i = 0; i < n; i++) w += r[i].m ? drawn_w(r[i].m, cap) : r[i].n * LETTER * s;
+	return w;
+}
+
+/* A drawn line put in `to` at a size of its own, each dot the mean of what it
+ * covers, its capitals' top at `y` */
+static void put_drawn(float *to, int W, int H, const tape_word *m, int left, int y, double cap)
+{
+	const double z = (double)m->cap_h / cap;
+	const int w = drawn_w(m, cap), top = y - (int)lround(m->cap_y / z), h = (int)ceil(m->h / z);
+	int i, j;
+
+	for (j = 0; j < h; j++) {
+		const double b0 = j * z, b1 = fmin(m->h, (j + 1) * z);
+
+		if (top + j < 0 || top + j >= H) continue;
+		for (i = 0; i < w; i++) {
+			const double a0 = i * z, a1 = fmin(m->w, (i + 1) * z);
+			double sum = 0.0;
+			int u, v;
+
+			if (left + i < 0 || left + i >= W || a1 <= a0 || b1 <= b0) continue;
+			for (v = (int)b0; v < m->h && v < b1; v++)
+				for (u = (int)a0; u < m->w && u < a1; u++)
+					sum += m->px[v * m->w + u] * (fmin(a1, u + 1) - fmax(a0, u)) * (fmin(b1, v + 1) - fmax(b0, v));
+			to[(top + j) * W + left + i] = fmaxf(to[(top + j) * W + left + i], (float)(sum / ((a1 - a0) * (b1 - b0) * 255.0)));
+		}
+	}
+}
+
 /* ---- the recorder's words ----
  *
  * Never crisp: a tape holds little detail across, so each line of them is
@@ -119,27 +200,44 @@ static double hold_at(double t, double worn, int h)
  * parts of the picture behind them dimmed, keep them readable on a white
  * game (a Game Boy's); a dark picture is left as it is. Put in the picture before the lines, which
  * bend them with it. */
-static void words(const char *t, int left, int y, int s, int w, int h, uint64_t ms, double gone)
+static void words(const run *r, int n, bool right, int y, int s, int w, int h, uint64_t ms, double gone)
 {
-	const int n = (int)strlen(t), tick = (int)(ms / 50), shake = (int)(ms / 70);
+	const int tick = (int)(ms / 50), shake = (int)(ms / 70);
 	const int f = T.noise[shake & (NOISE - 1)];
 	const float a = (f < 31 ? 0.45f : 0.8f + 0.2f * (float)f / 255.0f) * (float)(1.0 - clamp(gone, 0.0, 1.0));
-	const int x1 = left + n * LETTER * s, X0 = left - 8 < 8 ? 8 : left - 8;
-	const int X1 = x1 + 10 > w - 8 ? w - 8 : x1 + 10, Y0 = y - 3, Y1 = y + 14 * s + 3;
-	int i, j, q, u, v, x, yy, ch;
+	int i, j, q, u, v, x, yy, ch, drawn = 0, wide, left, at;
+	double cap = 14.0 * s;
+
+	for (i = 0; i < n; i++) drawn += r[i].m != NULL;
+	/* Drawn words too long for the picture are smaller */
+	while (drawn && cap > 7.0 && runs_w(r, n, s, cap) > w - 28) cap -= .5;
+	wide = runs_w(r, n, s, cap);
+	left = right ? w - 14 - wide + (drawn ? 0 : 2 * s) : 14;
+
+	const int over = drawn ? 7 * s : 0;
+	const int x1 = left + wide, X0 = left - 8 < 8 ? 8 : left - 8;
+	const int X1 = x1 + 10 > w - 8 ? w - 8 : x1 + 10, Y0 = y - 3 - over, Y1 = y + 14 * s + 3 + over;
 
 	if (a < .01f || Y0 < 1 || Y1 >= h - 1 || X1 <= X0) return;
 	for (yy = Y0 - 2 < 0 ? 0 : Y0 - 2; yy <= Y1 + 1 && yy < h; yy++) memset(T.text + (size_t)yy * (size_t)w, 0, (size_t)w * sizeof *T.text);
-	for (i = 0; i < n; i++)
-		for (j = 0; j < 7; j++)
-			for (q = 0; q < 5; q++) {
-				if (!((FONT[t[i] & 127][j] >> (4 - q)) & 1)) continue;
-				for (v = 0; v < 2 * s; v++)
-					for (u = 0; u < 2 * s; u++) {
-						x = left + (i * LETTER + q * 2) * s + u;
-						if (x >= 0 && x < w) T.text[(y + j * 2 * s + v) * w + x] = 1.0f;
-					}
-			}
+	for (at = left; n > 0; n--, r++) {
+		if (r->m) {
+			put_drawn(T.text, w, h, r->m, at, y, cap);
+			at += drawn_w(r->m, cap);
+			continue;
+		}
+		for (i = 0; i < r->n; i++)
+			for (j = 0; j < 7; j++)
+				for (q = 0; q < 5; q++) {
+					if (!((FONT[r->s[i] & 127][j] >> (4 - q)) & 1)) continue;
+					for (v = 0; v < 2 * s; v++)
+						for (u = 0; u < 2 * s; u++) {
+							x = at + (i * LETTER + q * 2) * s + u;
+							if (x >= 0 && x < w) T.text[(y + j * 2 * s + v) * w + x] = 1.0f;
+						}
+				}
+		at += r->n * LETTER * s;
+	}
 	for (yy = Y0; yy < Y1; yy++) {
 		const float *r = T.text + (size_t)yy * (size_t)w, *up = r - w, *dn = r + w;
 		const float *up2 = yy >= 2 ? up - w : up, *dn2 = yy + 2 < h ? dn + w : dn;
@@ -165,6 +263,63 @@ static void words(const char *t, int left, int y, int s, int w, int h, uint64_t 
 		}
 #undef SOFT
 	}
+}
+
+/* The same words with VHS Effect off: one line, each word and number of it
+ * drawn, white with a dark edge */
+static void plainly(const tape_look *l, int s, int w, int h)
+{
+	const char *part[3] = { l->gone < .5 ? l->top : NULL, l->gone < .5 ? l->under : NULL, l->foot_gone < .5 ? l->foot : NULL };
+	const tape_word *m[48];
+	int n = 0, i, k, x, y, wide = 0;
+	double cap = 10.0 * s;
+	const int space = 4 * s;
+
+	for (i = 0; i < 3; i++) {
+		run r[RUNS];
+		int got, had = n;
+
+		if (!part[i] || !*part[i]) continue;
+		/* The second line of two that are one */
+		got = runs_of(part[i], i == 0 ? l->under : i == 1 ? l->top : NULL, i == 1, true, r);
+		if (n && n < 48) m[n++] = i == 2 ? tapewords_find("|", 1, 0, true) : NULL;
+		for (k = 0; k < got; k++) {
+			int c;
+
+			if (r[k].m) {
+				if (n < 48) m[n++] = r[k].m;
+				continue;
+			}
+			/* What has no drawing (an arrow) is left out */
+			for (c = 0; c < r[k].n && n < 48; c++) {
+				const tape_word *one = tapewords_find(r[k].s + c, 1, 0, true);
+
+				if (one || r[k].s[c] == ' ') m[n++] = one;
+			}
+		}
+		if (n == had + 1 && had) n = had;
+	}
+	for (;; cap -= .5) {
+		for (wide = i = 0; i < n; i++) wide += m[i] ? drawn_w(m[i], cap) : space;
+		if (wide <= w - 20 || cap <= 6.0) break;
+	}
+	if (!n || h < 40 * s) return;
+	memset(T.text, 0, (size_t)w * (size_t)(34 * s) * sizeof *T.text);
+	for (x = w - 10 - wide, i = 0; i < n; i++) {
+		if (m[i]) put_drawn(T.text, w, 32 * s, m[i], x, 12 * s, cap);
+		x += m[i] ? drawn_w(m[i], cap) : space;
+	}
+	for (y = 1; y < 32 * s; y++)
+		for (x = 1; x < w - 1; x++) {
+			const float *t = T.text + (size_t)y * (size_t)w + x, one = fminf(1.0f, *t);
+			const float edge = fminf(1.0f, t[-1] + t[1] + t[-w] + t[w] + t[-w - 1] + t[w + 1] + t[-w + 1] + t[w - 1] + one);
+			uint32_t c = T.raw[y * w + x], o = 0;
+
+			if (edge <= 0.0f) continue;
+			for (i = 0; i < 24; i += 8)
+				o |= (uint32_t)((float)((c >> i) & 255) * (1.0f - .8f * edge) * (1.0f - one) + 240.0f * one) << i;
+			T.raw[y * w + x] = o;
+		}
 }
 
 /* ---- the tape ---- */
@@ -339,9 +494,15 @@ const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, c
 		}
 		for (i = 1; i < up; i++) memcpy(d + (size_t)i * (size_t)W, d, (size_t)W * 4);
 	}
-	if (l->top) words(l->top, W - 14 - ((int)strlen(l->top) * LETTER - 2) * s, 14 * s, s, W, H, ms, l->gone);
-	if (l->under) words(l->under, W - 14 - ((int)strlen(l->under) * LETTER - 2) * s, 36 * s, s, W, H, ms, l->gone);
-	if (l->foot) words(l->foot, 14, H - 34 * s, s, W, H, ms, l->foot_gone);
+	if (l->plain) {
+		plainly(l, s, W, H);
+	} else {
+		run r[RUNS];
+
+		if (l->top && *l->top) words(r, runs_of(l->top, l->under, 0, false, r), true, 14 * s, s, W, H, ms, l->gone);
+		if (l->under && *l->under) words(r, runs_of(l->under, l->top, 1, false, r), true, 36 * s, s, W, H, ms, l->gone);
+		if (l->foot && *l->foot) words(r, runs_of(l->foot, NULL, 0, false, r), false, H - 34 * s, s, W, H, ms, l->foot_gone);
+	}
 	*ow = W;
 	*oh = H;
 	if (l->k < .01) return T.raw;

@@ -249,6 +249,7 @@
 #include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
+#include "tapewords.h"
 #include "powerscreens.h"
 #include "raqueue.h"
 #include "shelfbuild.h"
@@ -9523,6 +9524,7 @@ int main(int argc, char *argv[])
 			if (strstr(w, ",after")) add_page_shot(true);
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
+		else if (!strcmp(argv[i], "--tapewords") && i + 1 < argc) shot_tapewords = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
 			i++;
 			if (!strcmp(argv[i], "light")) shot_theme = APPEAR_LIGHT;
@@ -11410,6 +11412,8 @@ int main(int argc, char *argv[])
 	a.running = true;
 	last_tint_ms = plat_now_ms();
 
+	/* The words a game's rewind is given, for its check (make check-tapewords) */
+	if (shot_path && shot_tapewords) return tapewords_write(shot_tapewords) ? 0 : 1;
 	if (shot_path) {
 		capjoin_behind();        /* a pose with a capture at its door (tools/private-pictures.py) */
 		if (shot_screen >= 0) a.screen = (screen_id)shot_screen;

@@ -181,6 +181,7 @@ extern int shot_fn_volume;
 extern int shot_theme;
 extern int shot_home;
 extern const char *shot_lang;
+extern const char *shot_tapewords;    /* the file of a rewind's words to write, and nothing else */
 extern int shot_cheer;
 extern const char *shot_songpop;
 /* --card2 NAME: the second card as a shot shows it (DESIGN.md "A second

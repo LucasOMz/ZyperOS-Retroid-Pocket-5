@@ -527,6 +527,7 @@ int shot_home = -1;
 /* --lang CODE: the language the shot is drawn in (src/i18n.h; xx, the
  * pseudo-locale, on a host), whatever MENU > Language saved; NULL for it */
 const char *shot_lang;
+const char *shot_tapewords;
 /* --cheer MS: the cheer for the first games, MS into it, over the home */
 int shot_cheer = -1;
 /* --songpop "HEAD|BODY" [MS]: Zyper's pop-up with a song (DESIGN.md 11.22),

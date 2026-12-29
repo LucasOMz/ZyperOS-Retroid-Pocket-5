@@ -10,6 +10,7 @@
 #include "syncd.h"
 #include "immichd.h"
 #include "loadstate.h"
+#include "tapewords.h"
 #include "gamerate.h"
 #include "lstick.h"
 #include "link_screen.h"
@@ -1728,6 +1729,8 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	/* Its loading picture's file and times (src/loadstate.h): drawn
 	 * only if Diatom is still loading after hold-load and asks */
 	loadstate_start(a, keys, sizeof keys);
+	/* The words over a rewind in the player's language (src/tapewords.h) */
+	tapewords_run_keys(keys, sizeof keys);
 	/* Paused at once (above): nothing of the game seen or heard before
 	 * the frame it is paused at, the first on the panel; the PAUSE
 	 * after the game's other lines, below, ends them (Diatom's

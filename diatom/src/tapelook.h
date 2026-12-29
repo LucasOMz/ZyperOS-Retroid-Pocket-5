@@ -37,6 +37,9 @@ typedef struct {
 	 * and the picture is clean. 0: slow motion's. */
 	unsigned still;
 	double   still_y;
+	/* VHS Effect off, in a language with drawn words (tapewords.h): one
+	 * small clean line at the top right, and nothing else on the picture */
+	bool     plain;
 } tape_look;
 
 /* A rewind begins: the hold it had on its picture is forgotten */
