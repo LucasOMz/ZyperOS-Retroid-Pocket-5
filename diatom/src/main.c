@@ -4033,6 +4033,11 @@ static void slow_turn(double turn, double frame_us, double *next_us)
 /* The tries at a practice mark, the first one 1 */
 static int g_tries;
 
+/* The machine is not known to be the player's: a rewind or a replay did not
+ * land, and what it began from was refused as well. The position on the card
+ * stays as it is at the game's end, and the end says so. */
+static bool g_exit_kept;
+
 /* A state was loaded or the game reset: a place on the tape, which goes on
  * through it, so a rewind undoes it. The screen says so. */
 static void tape_cut(rw_what what)
@@ -4044,6 +4049,7 @@ static void tape_cut(rw_what what)
 	char foot[32] = "";
 	size_t i;
 
+	g_exit_kept = false;             /* the player's own place again */
 	if (!rw_cut_for(what)) return;
 	diatom_audio_tape_frame();
 	for (i = 0; i < sizeof key / sizeof *key; i++)
@@ -4205,6 +4211,32 @@ static bool rewind_land(long at)
 	return true;
 }
 
+/* Nothing the game could go on from went in, and a core that refused a state
+ * can have half of it: the game begins anew with its battery save as it was,
+ * and the position on the card stays. */
+static void begin_anew(void)
+{
+	g_core->reset();
+	diatom_save_put_back();
+	diatom_cheevos_runtime_reset();
+	g_exit_kept = true;
+}
+
+/* The replay's machine did not go in at its end. The state on the card is
+ * that same moment, and goes in as it did at the start. Refused now, that
+ * state, with no tape beside it, is what the next start goes on from. */
+static void replay_lost(const char *state)
+{
+	diatom_save_put_back();
+	if (diatom_state_load(g_core, state)) {
+		printf("diatom: last time on: its end did not go in, the state from %s did\n", state);
+		return;
+	}
+	printf("diatom: last time on: neither its end nor %s went in; the game begins anew, and the state stays\n", state);
+	begin_anew();
+	rs_drop(state);
+}
+
 /* One picture at a time: whether the frame's place has the very picture of
  * `at`. The tape keeps every second one, and the others are run for. */
 static bool rewind_still(long at)
@@ -4284,7 +4316,8 @@ static bool last_time(const diatom_session *sn, double fps)
 	bool any = false, stop = false, owed = false;
 	diatom_msg m;
 
-	if (!rw_hold()) {
+	if (!diatom_save_away() || !rw_hold()) {
+		diatom_save_home();
 		free(dark);
 		return true;
 	}
@@ -4379,7 +4412,9 @@ static bool last_time(const diatom_session *sn, double fps)
 	/* The very machine the game was left with; the sound not played is
 	 * silence on the tape, which stays in step */
 	for (; at < end; at++) diatom_audio_tape_frame();
-	(void)rewind_land(end);
+	diatom_save_put_back();
+	if (!rewind_land(end)) replay_lost(sn->state_load);
+	diatom_save_home();
 	rw_forget_undo();
 	diatom_audio_tape_cue(0, g_ff_mute);
 	diatom_audio_tape_stop();
@@ -4394,14 +4429,15 @@ static bool last_time(const diatom_session *sn, double fps)
 }
 
 /* The game goes on from a state: what is beside it goes on its tape */
-static bool rewsave_begin(const diatom_session *sn, double fps)
+static bool rewsave_begin(const diatom_session *sn, double fps, bool resumed)
 {
 	size_t n = 0;
 	long age = 0;
 	uint8_t *p;
 	bool on = true;
 
-	if (!g_rewsave || !rw_on() || !sn->state_load || !(p = rs_read(sn->state_load, &n, &age))) return true;
+	/* Only for a game that did go on from it: the tape's end is that machine */
+	if (!g_rewsave || !rw_on() || !resumed || !(p = rs_read(sn->state_load, &n, &age))) return true;
 	if (rw_unpack(p, n)) {
 		printf("diatom: %.1f s to rewind from the state\n", (double)(rw_last() - rw_first()) / fps);
 		fflush(stdout);
@@ -4437,7 +4473,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 
 	*clean = false;
 	bg_report(true, true);           /* a state on its way is the game's first */
-	if (!rw_hold()) return true;
+	if (!diatom_save_away() || !rw_hold()) {
+		diatom_save_home();
+		return true;
+	}
 	rec_pause();
 	diatom_rumble_hold(true);
 	/* An undo goes back to where the first of the rewinds it undoes began */
@@ -4682,6 +4721,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 
 		/* A tap of the chord: the game goes on from where it was */
 		*tap = !bare && !used && !owed && !stop && g_slow > 0 && l0 - began < TAP_MS * 1000;
+		diatom_save_put_back();
 		if (to_mark) {
 			long mark_at = 0, took;
 			int behind = 0;
@@ -4718,6 +4758,15 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			else if (undo) pop_up("REWIND", "UNDONE", "", 0);
 			how = *tap ? "a tap" : gone ? "landed before a cut" : "landed";
 		}
+		/* Not landed, it goes on from where the rewind began */
+		if (!ok) {
+			diatom_save_put_back();
+			if (!rw_return()) {
+				printf("diatom: rewind: where it began did not go in either; the game begins anew\n");
+				begin_anew();
+			}
+		}
+		diatom_save_home();
 		/* A mark is a clean spot: nothing from before it is remembered */
 		if (marked && ok) {
 			rw_forget_undo();
@@ -4861,6 +4910,7 @@ static int run_session_inner(const diatom_session *sn)
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
 	bool     menu_armed = false, menu_chorded = false;
 	bool     state_late;        /* the state goes in after the warmup */
+	bool     resumed = false;   /* and it went in */
 	bool     saved = true;      /* the state on exit, when one was asked for */
 	bool     state_lost = false;   /* the card did not take the state at the end */
 	long     fast_frames = 0, fast_unshown = 0;
@@ -4965,6 +5015,7 @@ static int run_session_inner(const diatom_session *sn)
 	g_look_rom = sn->rom;
 	speeds_set(sn->rewind, sn->slow, sn->vhs, sn->alone);
 	g_rewsave = sn->rewsave;
+	g_exit_kept = false;
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
@@ -5146,7 +5197,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * nothing before its first frame. */
 	state_late = diatom_hw_active() || diatom_state_has_records(g_core);
 	if (sn->state_load && !state_late) diatom_loading_stage(LOADPIC_RESTORE);
-	if (sn->state_load && !state_late && !diatom_state_load(g_core, sn->state_load))
+	if (sn->state_load && !state_late && !(resumed = diatom_state_load(g_core, sn->state_load)))
 		state_refused(sn->state_load);
 
 	/* Standalone's install. Socket mode did this in terminate_init before it
@@ -5403,7 +5454,7 @@ static int run_session_inner(const diatom_session *sn)
 	left_in_boot = diatom_hw_active() && (stop || (g_terminate && diatom_vk_booting()));
 	if (left_in_boot)
 		printf("diatom: left while the core booted; its state is not touched\n");
-	else if (sn->state_load && state_late && diatom_state_load(g_core, sn->state_load))
+	else if (sn->state_load && state_late && (resumed = diatom_state_load(g_core, sn->state_load)))
 		diatom_cheats_apply(g_core);
 	else if (sn->state_load && state_late)
 		state_refused(sn->state_load);
@@ -5455,7 +5506,7 @@ static int run_session_inner(const diatom_session *sn)
 	hud_hide();
 
 	rewind_open(av.timing.fps);
-	if (!stop && !rewsave_begin(sn, av.timing.fps)) stop = true;
+	if (!stop && !rewsave_begin(sn, av.timing.fps, resumed)) stop = true;
 	next_us = (double)diatom_port_now_us();
 	g_hold_sn = sn;
 	g_link_held_us = 0;
@@ -6504,13 +6555,14 @@ static int run_session_inner(const diatom_session *sn)
 	 * or from none. */
 	diatom_save_shutdown();
 	save_report(true);
-	if (sn->state_exit && !left_in_boot) {
+	if (sn->state_exit && !left_in_boot && !g_exit_kept) {
 		rewsave_take(sn->state_exit);
 		saved = diatom_state_save(g_core, sn->state_exit);
 		rewsave_give(sn->state_exit, saved, true);
 	}
 	rs_wait();
 	if (!saved) state_lost = diatom_state_failed();
+	if (sn->state_exit && g_exit_kept) state_lost = true;
 	if (state_lost) diatom_proto_send("ERROR\tcode=state_failed\tmsg=%s", sn->state_exit);
 	/* A recording's file is whole, and said, before EXIT: the launcher
 	 * counts the card's pictures at that */

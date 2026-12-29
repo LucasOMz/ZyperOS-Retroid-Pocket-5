@@ -262,6 +262,7 @@ check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $
 	@./$(BUILD)/tapeback-test
 	$(FRESH_IF_BUILT)
 	@python3 test/rewind.py
+	@python3 test/rewindsaves.py
 
 $(BUILD)/rewind-asan: test/rewind_test.c src/rewind.c src/rewind.h
 	@mkdir -p $(BUILD)

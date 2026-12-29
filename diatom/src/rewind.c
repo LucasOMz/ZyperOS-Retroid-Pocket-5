@@ -816,6 +816,12 @@ bool rw_land(long at, int *behind)
 	return true;
 }
 
+bool rw_return(void)
+{
+	g.held = false;
+	return g.last_n && g.core.put(g.core.ctx, g.last.p, g.last_n);
+}
+
 bool rw_peek(long at, int *behind)
 {
 	int c;

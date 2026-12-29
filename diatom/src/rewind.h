@@ -107,6 +107,10 @@ bool rw_replaying(void);
 int16_t rw_replay_input(void);
 void rw_replay_end(void);
 
+/* A landing that came to nothing: the machine the hold began with goes to the
+ * core again. False when that is refused too. */
+bool rw_return(void);
+
 /* Whether there is a rewind to undo: one landed no more than RW_UNDO_SECONDS
  * of play ago, and not played past where it began (a return to the mark is
  * for all of them). Two of them that close are one. */

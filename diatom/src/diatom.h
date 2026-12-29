@@ -870,6 +870,14 @@ bool diatom_state_has_records(const diatom_core *c);
  * copy with it; nothing written when nothing is new. False when the card did
  * not take it. */
 bool diatom_save_flush_force(void);
+/* The core runs another moment for a while (a rewind's picture, a replay): the
+ * game's own battery RAM and clock are kept as they are now, and the card is
+ * given those until diatom_save_home. False without the memory, and the core
+ * is not to be moved then. _put_back: into the core again, before the state
+ * the game goes on from, for a core whose states leave them out. */
+bool diatom_save_away(void);
+void diatom_save_put_back(void);
+void diatom_save_home(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 /* Whether that one came to nothing for the card's sake, full or at fault: the
  * file from before is there as it was. False for a core that keeps no state. */

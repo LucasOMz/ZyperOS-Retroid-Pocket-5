@@ -190,6 +190,10 @@ static uint8_t  save_ram[256];
 static size_t   save_n;
 static long     save_at = -1;
 static uint8_t  save_val;
+/* STUBCORE_SAVE_APART=1: the states leave the battery RAM out, as some cores'
+ * do, and each write adds N to it, so a frame run twice is one save too many
+ * (test/rewindsaves.py) */
+static bool     save_apart;
 static uint8_t  late_sram[512];
 static long     late_at = -1;          /* STUBCORE_LATE_SRAM, or -1 */
 static void     mbc3_load(void);          /* STUBCORE_MBC3, below */
@@ -814,6 +818,7 @@ bool retro_load_game(const struct retro_game_info *game)
 		const char *e = getenv("STUBCORE_SAVE"), *w = getenv("STUBCORE_SAVE_WRITE");
 		long k = e && *e ? strtol(e, NULL, 10) : 0;
 
+		save_apart = getenv("STUBCORE_SAVE_APART") != NULL;
 		save_n = k > 0 ? (size_t)(k < (long)sizeof save_ram ? k : (long)sizeof save_ram) : 0;
 		memset(save_ram, 0, sizeof save_ram);
 		save_at = w && strchr(w, ':') ? strtol(w, NULL, 10) : -1;
@@ -981,9 +986,40 @@ bool retro_serialize(void *d, size_t n)
 	if (n < sizeof frame + pad + save_n) return false;
 	memcpy(d, &frame, sizeof frame);
 	for (i = 0; i < pad; i++) p[sizeof frame + i] = pad_byte(i);
-	memcpy(p + sizeof frame + pad, save_ram, save_n);
+	if (save_apart) memset(p + sizeof frame + pad, 0, save_n);
+	else memcpy(p + sizeof frame + pad, save_ram, save_n);
 	return true;
 }
+/* STUBCORE_REFUSE_STATE=A[,B...]: the Ath state this process is given and the
+ * others named are refused, each half in: the frame is 0 after it, the battery
+ * RAM is filled with 238. STUBCORE_GIVEN_LOG=path: a line a state given, its
+ * frame, or "refused". */
+static bool state_refused(const void *d)
+{
+	static int given;
+	static FILE *f;
+	const char *e = getenv("STUBCORE_REFUSE_STATE"), *log = getenv("STUBCORE_GIVEN_LOG");
+	bool no = false;
+	char *end;
+
+	given++;
+	for (; e && *e; e = *end ? end + 1 : end) no |= strtol(e, &end, 10) == given;
+	if (!f && log && *log) f = fopen(log, "w");
+	if (f) {
+		uint32_t was;
+
+		memcpy(&was, d, sizeof was);
+		if (no) fprintf(f, "refused\n");
+		else    fprintf(f, "%u\n", (unsigned)was);
+		fflush(f);
+	}
+	if (no) {
+		frame = 0;
+		memset(save_ram, 238, save_n);
+	}
+	return no;
+}
+
 bool retro_unserialize(const void *d, size_t n)
 {
 	size_t pad = state_pad(), i;
@@ -992,9 +1028,10 @@ bool retro_unserialize(const void *d, size_t n)
 	if (n < sizeof frame + pad + save_n) return false;
 	for (i = 0; i < pad; i++)
 		if (p[sizeof frame + i] != pad_byte(i)) return false;
+	if (state_refused(d)) return false;
 	memcpy(&frame, d, sizeof frame);
 	/* The battery RAM as the state had it, over what was read in */
-	memcpy(save_ram, p + sizeof frame + pad, save_n);
+	if (!save_apart) memcpy(save_ram, p + sizeof frame + pad, save_n);
 	return true;
 }
 
@@ -1300,7 +1337,7 @@ void retro_run(void)
 
 		env(RETRO_ENVIRONMENT_SET_MESSAGE, &m);
 	}
-	if (save_n && save_at >= 0 && (long)frame == save_at) memset(save_ram, save_val, save_n);
+	if (save_n && save_at >= 0 && (long)frame == save_at) memset(save_ram, save_apart ? save_ram[0] + save_val : save_val, save_n);
 	if (rtc_here()) {
 		uint32_t t = (uint32_t)rtc_mem[0] | (uint32_t)rtc_mem[1] << 8 |
 		             (uint32_t)rtc_mem[2] << 16 | (uint32_t)rtc_mem[3] << 24;
