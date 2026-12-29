@@ -2640,7 +2640,7 @@ static int read_avg_or_now(const char *avg, const char *now)
 
 bool plat_charge_limit_supported(void)
 {
-	return access(CHARGE_LIMIT, W_OK) == 0 || access("/tmp/zyperos_fake_charge", F_OK) == 0;
+	return access(CHARGE_LIMIT, W_OK) == 0 || access(plat_flag(FAKE_CHARGE), F_OK) == 0;
 }
 
 /* A number into a sysfs file that is there already, whole in one write */
@@ -2670,7 +2670,7 @@ void plat_charge_limit_set(int pct)
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
 			write_sysfs(CHARGE_START, v);
 		}
-	} else if (access("/tmp/zyperos_fake_charge", F_OK) == 0 && (f = fopen(CHARGE_LIMIT_FAKE, "w"))) {
+	} else if (access(plat_flag(FAKE_CHARGE), F_OK) == 0 && (f = fopen(plat_flag(CHARGE_LIMIT_FAKE), "w"))) {
 		fputs(v, f);
 		fclose(f);
 	}
