@@ -717,8 +717,9 @@ charge-full-check:
 # RK817_EXT_OVER_UA, with the launcher's CH_MA_OVER beside it), a charge while
 # off out of the wear6-off-charge patch (rk817_charged_while_off), a level the
 # voltage rules out of the wear7-ruled-out patch (rk817_most_uv,
-# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), and
-# the OCV table, the internal resistance and
+# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), the
+# driver's own update with the marks it keeps, put together from all nine
+# (rk817_empty_cal and the rest, scripts/rk817-text.py), and the OCV table, the internal resistance and
 # the charge's end current out of its device tree, with the R36S's and the
 # clones' battery values out of theirs, every RK3326 tree's table and
 # resistance (one that names no resistance has the R36S's), and which trees ask
@@ -759,7 +760,8 @@ R36S_ZYPEROS_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-r36s-zyperos.dts
 CLONE_ZYPEROS_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-r36s-clone-zyperos.dts
 G350_ZYPEROS_DTS := buildroot/board/g350/dts/rk3326-batlexp-g350-zyperos.dts
 RK3326_TREES := $(sort $(wildcard $(foreach b,px2 g350 r36s,$(addprefix buildroot/board/$(b)/,dts/*.dts dts/*.dtsi overlays/*.dts))))
-SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH) $(RULED_OUT_PATCH))
+SOC_PATCHES := $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH) $(RULED_OUT_PATCH)
+SOC_PATCH_ORDER := $(notdir $(SOC_PATCHES))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
 		{ echo "start-soc-check: the battery's patches must sort in this order, each after what it" \
@@ -821,9 +823,10 @@ start-soc-check:
 		  echo '};' && \
 		  echo '#define N_TREES ((int)(sizeof(TREES) / sizeof(TREES[0])))' && \
 		  for f in PX2_ASKS=$(START_SOC_DTS) R36S_ASKS=$(R36S_ZYPEROS_DTS) CLONE_ASKS=$(CLONE_ZYPEROS_DTS) G350_ASKS=$(G350_ZYPEROS_DTS); do \
-			echo "#define $${f%%=*} $$(grep -c '^[[:space:]]zyperos,level-ruled-out;$$' $${f#*=})"; \
+			echo "#define $${f%%=*} $$(grep -c '^[[:space:]]*zyperos,level-ruled-out;' $${f#*=})"; \
 		  done; \
 		} > $(START_SOC_OUT)/battery.h && \
+		python3 scripts/rk817-text.py $(SOC_PATCHES) > $(START_SOC_OUT)/driver.c && \
 		cc -std=c11 -Wall -Wextra -Werror -O1 -I$(START_SOC_OUT) -o $(START_SOC_OUT)/check \
 			buildroot/board/px2/start-soc-check.c && \
 		$(START_SOC_OUT)/check
