@@ -931,6 +931,7 @@ object WorkerServiceFlowImpl {
             blockDev, coroutineScope = lifecycleScope, BUFFER_BLOCKS / QUEUE_SIZE, QUEUE_SIZE
         )
         var mismatch: Mismatch? = null
+        val firstReadStopped: Boolean
 
         try {
             timeoutWatchdog(IO_TIMEOUT) { watchdog ->
@@ -992,17 +993,25 @@ object WorkerServiceFlowImpl {
             // doesn't make it a job that can go on. A stop does end it
             if (mismatch == null || e is CancellationException && e !is TimeoutExpiredException) throw e
         } finally {
-            src.close()
             try {
-                dst.closeAsync()
-            } catch (e: CancellationException) {
-                throw e
+                src.close()
             } catch (e: Exception) {
-                Telemetry.warning("Failed to read from USB drive: ${e.message}")
-                if (mismatch == null) throw UsbCommunicationException(e)
+                if (mismatch == null || e is CancellationException) throw e
+                Telemetry.warning("Failed to close the image after a mismatch: ${e.message}")
+            } finally {
+                firstReadStopped = try {
+                    dst.closeAsync()
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Telemetry.warning("Failed to finish reading the USB drive: ${e.message}")
+                    if (mismatch == null) throw UsbCommunicationException(e)
+                    false
+                }
             }
         }
-        mismatch?.let { throw it.toException(blockDev, lifecycleScope, imageSize) }
+        mismatch?.let { throw it.toException(blockDev, lifecycleScope, imageSize, firstReadStopped) }
     }
 
     /** How much is compared from the first difference on, to say how much of it differs */
@@ -1013,10 +1022,13 @@ object WorkerServiceFlowImpl {
         var differ = 0
         var compared = 0
 
-        suspend fun toException(blockDev: BlockDeviceDriver, scope: CoroutineScope, imageSize: Long): VerificationFailedException {
+        suspend fun toException(
+            blockDev: BlockDeviceDriver, scope: CoroutineScope, imageSize: Long, firstReadStopped: Boolean,
+        ): VerificationFailedException {
             val first = image.indices.first { image[it] != card[it] }
             fun hex(b: ByteArray) = b.copyOfRange(first, minOf(first + 4, b.size)).joinToString("") { "%02x".format(it) }
-            val again = try {
+            // The diagnostic shares the first stream's USB handle. Never overlap transfers.
+            val again = if (!firstReadStopped) null else try {
                 timeoutWatchdog(IO_TIMEOUT) { watchdog -> readAlone(blockDev, scope, watchdog) }.contentEquals(image)
             } catch (e: TimeoutExpiredException) {
                 null
@@ -1026,7 +1038,9 @@ object WorkerServiceFlowImpl {
                 Telemetry.warning("Failed to read the difference again: ${e.message}")
                 null
             }
-            return VerificationFailedException(offset + first, imageSize, differ, compared, hex(card), hex(image), again)
+            return VerificationFailedException(
+                offset + first, imageSize, differ, compared, hex(card), hex(image), again, firstReadStopped,
+            )
         }
 
         /** The same piece of the card, a block at a time */
