@@ -156,10 +156,13 @@ def tap(page, where, times=1):
         page.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
 
 def key(page, name, vk, mac):
-    # Chrome on macOS needs the native code for browser actions such as Esc.
+    # Chrome needs native key codes for browser actions such as Escape.
+    native = mac if sys.platform == "darwin" else 0
+    if sys.platform.startswith("linux"):
+        native = {"Tab": 23, "Escape": 9}[name]  # XKB
     for kind in ("rawKeyDown", "keyUp"):
         page.call("Input.dispatchKeyEvent", type=kind, key=name, code=name,
-                  windowsVirtualKeyCode=vk, nativeVirtualKeyCode=mac if sys.platform == "darwin" else 0)
+                  windowsVirtualKeyCode=vk, nativeVirtualKeyCode=native)
 
 def opened(page, url, script=""):
     """The share's page fresh, `script` run before its own"""
@@ -286,8 +289,24 @@ def main():
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         p.stdout.readline()
         return p
+    # Model the laptop's mouse as play-check.py does. A headless Linux
+    # runner can otherwise look like a TV with only a remote.
+    inputs = ["--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"]
+    if sys.platform.startswith("linux"):
+        from pathlib import Path
+        # The Chrome for Testing infobar otherwise takes the first Tab.
+        inputs.append("--disable-infobars")
+        # With only loopback up, ICE needs that interface and its numeric
+        # address. An isolated runner can still list down tunnel devices.
+        try:
+            up = {f.parent.name for f in Path("/sys/class/net").glob("*/flags")
+                  if int(f.read_text(), 16) & 1}  # IFF_UP
+        except OSError:  # an interface disappeared, or sysfs is unavailable
+            up = set()
+        if up == {"lo"}:
+            inputs += ["--allow-loopback-in-peer-connection", "--disable-features=WebRtcHideLocalIpsWithMdns"]
     z = sender()
-    chrome = subprocess.Popen([CHROME, "--headless=new", "--remote-debugging-port=%d" % dbg, "--user-data-dir=" + os.path.join(tmp, "chrome"), "--no-first-run",
+    chrome = subprocess.Popen([CHROME, "--headless=new", *inputs, "--remote-debugging-port=%d" % dbg, "--user-data-dir=" + os.path.join(tmp, "chrome"), "--no-first-run",
                                "--autoplay-policy=no-user-gesture-required", "--window-size=1000,760", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print("watch-check:")
     try:
