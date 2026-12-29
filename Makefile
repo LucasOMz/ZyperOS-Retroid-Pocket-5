@@ -738,7 +738,7 @@ check-zyrec:
 
 # zycap, the whole system's picture and sound (src/zycap/), over a source made
 # here in place of a panel and a codec (tools/zycap-fake.c)
-ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c pace.c serve.c share.c sign.c)
+ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c headset.c pace.c serve.c share.c sign.c)
 check-zycap: build-native/zycap-check
 	@rm -rf build-native/zycap-files && mkdir -p build-native/zycap-files
 	@./build-native/zycap-check ./build-native/zycap-fake build-native/zycap-files 2> build-native/zycap.log
@@ -753,9 +753,16 @@ build-native/zycap-fake build-native/zycap-sign-fake: tools/zycap-fake.c tools/z
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-fake.c src/zycap/zycap.c $(ZYCAP_PLAIN) -lpthread -lm
 
-build-native/zycap-check: tools/zycap-check.c tools/zycap-door.h tools/zycap-fake.h src/capsay.c src/capsay.h build-native/zycap-fake FORCE
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-check.c \
-	      $(addprefix src/zycap/,card.c ear.c pace.c share.c) src/capsay.c -lpthread -lm
+# The headset's side is the Bluetooth sound daemon's: the patch's own file, as it is
+HEARD_PATCH := plastron/buildroot/board/zyperos/patches/bluez-alsa/0001-what-goes-to-the-headset-for-a-recording.patch
+build-native/heard/heard.c build-native/heard/heard.h: build-native/heard/%: $(HEARD_PATCH)
+	@mkdir -p build-native/heard
+	@awk '/^--- /{f=""} /^\+\+\+ /{f=$$2; next} f=="b/src/$*" && /^\+/{print substr($$0,2)}' $< > $@
+	@[ -s $@ ] || { echo "check-zycap: no src/$* in $<"; rm -f $@; exit 1; }
+
+build-native/zycap-check: tools/zycap-check.c tools/zycap-door.h tools/zycap-fake.h src/capsay.c src/capsay.h build-native/heard/heard.c build-native/heard/heard.h build-native/zycap-fake FORCE
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -Ibuild-native/heard -o $@ tools/zycap-check.c \
+	      $(addprefix src/zycap/,card.c ear.c headset.c pace.c share.c) build-native/heard/heard.c src/capsay.c -lpthread -lm
 
 build-native/zycap-sign-check: tools/zycap-sign-check.c tools/zycap-door.h tools/zycap-fake.h src/zycap/sign.c src/zycap/sign.h src/recplane.h src/capshare.h build-native/zycap-sign-fake FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-sign-check.c src/zycap/sign.c -lpthread -lm

@@ -11819,6 +11819,11 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   pill. A handheld whose GPU cannot has its CPU read the panel, at three to
   four times the cost. On the TrimUI Brick, Brick Pro and Smart Pro the panel is
   a framebuffer and the CPU reads it (src/zycap/fb/fbdev.c).
+- **The sound is all that is heard**, from the speaker's mix and from a
+  Bluetooth headset. What plays to a headset is on no mix: each program hands
+  it to the daemon that encodes it, so the daemon keeps the last third of a
+  second for the capture (src/zycap/headset.h), at full level whatever the
+  headset's volume is.
 - **Its pill is a game's** *(2026-12-24)*, in the top right of every screen,
   for as long as it runs. It is on the display's cursor window (src/recplane.h)
   and never in the frame, so it is not in the video. Whoever draws the screen
