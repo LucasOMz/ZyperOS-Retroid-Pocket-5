@@ -4728,7 +4728,8 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		fflush(stdout);
 	}
 	diatom_port_say(NULL);
-	/* Nothing of the tape is owed: the game's sound begins anew here */
+	/* Nothing of the tape is owed: the game's sound goes on from where it
+	 * landed */
 	diatom_audio_tape_cue(0, g_ff_mute);
 	diatom_audio_tape_stop();
 	diatom_audio_tape_worn(0, 0, false, false, tape_slips());
