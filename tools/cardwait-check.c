@@ -620,7 +620,7 @@ int main(void)
 			hang_up(q);
 		}
 		r = start("GET", "/api/list?p=roms", NULL, 0);
-		CHECK(UNTIL(r->over), "ten PUTs that the page gave up, and no place for its list");
+		CHECK(UNTIL(r->over) && r->status == 200, "ten PUTs that the page gave up, and no place for its list");
 		if (r->over) (void)end(r, NULL, 0);
 		else hang_up(r);
 		q = start("PUT", put_path("again.iso", HALF + AFTER), g_bytes + HALF + AFTER, sizeof g_bytes - (size_t)(HALF + AFTER));
