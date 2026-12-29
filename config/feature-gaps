@@ -576,19 +576,12 @@ brickpro | Clock screensaver | untried | it is built in, and nobody has seen it 
 r46h | Clock screensaver | untried | it is built in, and nobody has seen it on an R46H yet | board/403
 r36hpromax | Clock screensaver | untried | it is built in, and nobody has seen it on an R36H Pro Max yet | board/403
 r36ultrax | Clock screensaver | untried | it is built in, and nobody has seen it on an R36 Ultra X yet | board/403
-r36s | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36S yet | board/343
-g350 | Recording the whole screen | untried | it is built in, and nobody has measured it on a G350 yet | board/343
-r36splus | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36S Plus yet | board/343
-r36h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H yet | board/343
-rgb20s | Recording the whole screen | untried | it is built in, and nobody has measured it on an RGB20S yet | board/343
-r46h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R46H yet | board/343
-r36hpromax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H Pro Max yet | board/343
-r36ultrax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36 Ultra X yet | board/343
-brick | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-brickpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-smartpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Smart Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-smartpros | Recording the whole screen | untried | it is built in, and nobody has recorded the screen of a Smart Pro S yet // `zycap` reads its DRM display | board/343
-rg35xxsp | Recording the whole screen | untried | it is built in, and nobody has recorded the screen of an RG35XX SP yet // `zycap` reads its DRM display | board/343
+* | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it | board/343
+brick | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+brickpro | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+smartpro | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+smartpros | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // `zycap` reads its DRM display | board/343
+rg35xxsp | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // `zycap` reads its DRM display | board/343
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343
 g350 | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
 r36splus | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343

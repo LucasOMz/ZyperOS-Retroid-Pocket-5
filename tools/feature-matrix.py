@@ -1011,7 +1011,12 @@ def by_wifi(h):
 
 
 def whole_screen(h):
-    return yes() if h.helper("DEV_HELPER_ZYCAP") else unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
+    if not h.helper("DEV_HELPER_ZYCAP"):
+        return unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
+    if not rec_measured(h, "REC_SCREEN"):
+        return no("it is in its image, and on in test versions alone: its profile's `rec_measured` has no `REC_SCREEN`, so "
+                  "nobody measured what it costs a game on it")
+    return yes()
 
 
 def recording(h):
@@ -1884,9 +1889,11 @@ ROWS = [
         everywhere, [],
         add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
     row("Display", "Recording the whole screen",
-        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
+        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and "
+        "`rec_measured` says that a game was measured on that handheld to keep its speed under it",
         whole_screen, ["DEV_HELPER_ZYCAP"],
-        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
+        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer, and `REC_SCREEN` in "
+            "`rec_measured` once it passed what `src/recsys.h` asks", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
     row("Display", "Clock screensaver",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],

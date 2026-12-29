@@ -75,7 +75,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | PSP on Vulkan | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Album | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Recording the whole screen | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Recording the whole screen | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Clock screensaver | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
 | Russian language | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -816,25 +816,15 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 
 ### Recording the whole screen
 
-- **TrimUI Brick** (Not tried yet): it is built in, and nobody has measured it on a TrimUI Brick yet. ([Board #343](https://zyperos.com/board/343))
-- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has measured it on a TrimUI Smart Pro yet. ([Board #343](https://zyperos.com/board/343))
-- **R36S** (Not tried yet): it is built in, and nobody has measured it on an R36S yet. ([Board #343](https://zyperos.com/board/343))
-- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has recorded the screen of an RG35XX SP yet. ([Board #343](https://zyperos.com/board/343))
-- **BatleXP G350** (Not tried yet): it is built in, and nobody has measured it on a G350 yet. ([Board #343](https://zyperos.com/board/343))
-- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has recorded the screen of a Smart Pro S yet. ([Board #343](https://zyperos.com/board/343))
-- **R36S Plus** (Not tried yet): it is built in, and nobody has measured it on an R36S Plus yet. ([Board #343](https://zyperos.com/board/343))
-- **R36H** (Not tried yet): it is built in, and nobody has measured it on an R36H yet. ([Board #343](https://zyperos.com/board/343))
-- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has measured it on an RGB20S yet. ([Board #343](https://zyperos.com/board/343))
-- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has measured it on a TrimUI Brick Pro yet. ([Board #343](https://zyperos.com/board/343))
-- **R36H Pro Max** (Not tried yet): it is built in, and nobody has measured it on an R36H Pro Max yet. ([Board #343](https://zyperos.com/board/343))
-- **R36 Ultra X** (Not tried yet): it is built in, and nobody has measured it on an R36 Ultra X yet. ([Board #343](https://zyperos.com/board/343))
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is built in, and is off until a game is measured to keep its speed under it. ([Board #343](https://zyperos.com/board/343))
 
 <details><summary>How the table knows</summary>
 
-Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports.
+Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and `rec_measured` says that a game was measured on that handheld to keep its speed under it.
 
-- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its panel is read by the CPU (src/zycap/fb/fbdev.c)
-- Anbernic RG35XX SP, TrimUI Smart Pro S: `zycap` reads its DRM display
+- GKD Pixel 2, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: it is in its image, and on in test versions alone: its profile's `rec_measured` has no `REC_SCREEN`, so nobody measured what it costs a game on it
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its panel is read by the CPU (src/zycap/fb/fbdev.c); it is in its image, and on in test versions alone: its profile's `rec_measured` has no `REC_SCREEN`, so nobody measured what it costs a game on it
+- Anbernic RG35XX SP, TrimUI Smart Pro S: `zycap` reads its DRM display; it is in its image, and on in test versions alone: its profile's `rec_measured` has no `REC_SCREEN`, so nobody measured what it costs a game on it
 
 </details>
 
