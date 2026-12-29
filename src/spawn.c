@@ -258,3 +258,13 @@ bool spawn_ended(long pid, int *status)
 	if (status) *status = r < 0 ? -1 : WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 	return true;
 }
+
+int spawn_wait(long pid)
+{
+	int st = 0;
+
+	if (pid <= 0) return -1;
+	while (waitpid((pid_t)pid, &st, 0) < 0)
+		if (errno != EINTR) return -1;
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}

@@ -238,7 +238,19 @@ int main(int argc, char **argv_)
 		errno = 0;
 		pid = spawn_own(none, NULL, NULL);
 		CHECK(pid == -1 && errno == ENOENT, "  ...one that cannot be exec'd: -1 and ENOENT");
+		CHECK(spawn_wait(pid) == -1, "  ...and nothing to wait for");
 		CHECK(waitpid(-1, &st, WNOHANG) < 0 && errno == ECHILD, "  ...and no child of it left");
+	}
+
+	/* One's own, waited for to its end */
+	{
+		char *argv[] = { (char *)"/bin/sh", (char *)"-c", (char *)"sleep 0.2; exit 3", NULL };
+		char *cut[] = { (char *)"/bin/sh", (char *)"-c", (char *)"kill -9 $$", NULL };
+
+		pid = spawn_own(argv, NULL, NULL);
+		CHECK(pid > 0 && spawn_wait(pid) == 3, "one's own, waited for: its exit status at its end");
+		CHECK(kill((pid_t)pid, 0) != 0 && errno == ESRCH, "  ...and reaped");
+		CHECK(spawn_wait(spawn_own(cut, NULL, NULL)) == -1, "  ...-1 for one a signal ended");
 	}
 
 	/* The environment and the folder it is given, and none of this

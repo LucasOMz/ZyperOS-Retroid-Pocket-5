@@ -7,4 +7,4 @@ CHECKS += check-spawn
 #| once this process lets go of the other, with no other open in it; then those rows on a start that
 #| leaves the write end open in the program, where they must come out red;
 #| and `spawn_own`, the same as the launcher's own child (Syncthing): its pid is nobody
-#| else's until its end is seen
+#| else's until its end is seen, and `spawn_wait`, which waits for that end and gives its exit status
