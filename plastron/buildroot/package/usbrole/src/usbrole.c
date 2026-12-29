@@ -325,6 +325,9 @@ static void read_mode(void);
 static const char *fed_word = "-";
 /* there= in the state line (contact.h): there_look keeps it */
 static int there = UC_UNTOLD;
+/* contact= in the state line: which computer it is, the last usbrole's to
+ * begin with */
+static uc_plugs plugs;
 
 /* RUN_DIR made, or found, and checked to be root's own directory and no
  * link: else nothing is written or read there, and no plug can be powered */
@@ -345,6 +348,12 @@ static void run_dir(void)
 	 * is gone holds nothing (device_asked), and the next launcher drops
 	 * what the last one left at its start (src/usbport.h, usbport_reset). */
 	run_ok = 1;
+	{
+		char was[200];
+
+		if (read_line(STATE_FILE, was, sizeof was) >= 0)
+			uc_plug_from(&plugs, was);
+	}
 	read_mode();                   /* the setting the launcher left, if any */
 }
 
@@ -358,9 +367,9 @@ static void write_state(const ur_sense *in, const char *role)
 
 	if (!run_ok)
 		return;
-	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s there=%s\n",
+	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s there=%s contact=%u\n",
 	             rule.plug, rule.can_ask, in->pin, in->vbus, rule.computer, role, rule.auto_mode, rule.paused,
-	             fed_word, uc_word(there));
+	             fed_word, uc_word(there), plugs.plug);
 	if (n <= 0 || !strcmp(line, last))
 		return;
 	fd = open(STATE_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -1100,6 +1109,40 @@ static int dark(void)
 	return got > 0 && read_line(path, v, sizeof v) >= 0 && atoi(v) != 0;
 }
 
+/* Whether the board has a Wi-Fi chip of its own on the port's lines: one of
+ * CONTACT_OWN_CHIP's words is on the kernel's line (the handheld's name) or
+ * names a regulator of its tree (the chip's rail). Such a chip, turned off,
+ * may hold the lines as a computer does. */
+static int own_chip(void)
+{
+	char names[200], have[4096];
+	struct dirent *e;
+	ssize_t got;
+	size_t n = 0;
+	DIR *d;
+	int fd;
+
+	if (!ur_default(defaults, "CONTACT_OWN_CHIP", names, sizeof names))
+		return 0;
+	if ((fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC)) >= 0) {
+		got = read(fd, have, 2048);
+		close(fd);
+		n = got > 0 ? (size_t)got : 0;
+	}
+	have[n] = '\0';
+	d = opendir("/sys/class/regulator");
+	while (d && (e = readdir(d))) {
+		char path[320], name[64];
+
+		snprintf(path, sizeof path, "/sys/class/regulator/%s/name", e->d_name);
+		if (e->d_name[0] == '.' || read_line(path, name, sizeof name) < 0 || n + sizeof name + 2 > sizeof have)
+			continue;
+		n += (size_t)snprintf(have + n, sizeof have - n, " %s", name);
+	}
+	if (d) closedir(d);
+	return uc_named(names, have);
+}
+
 /* What is on the port, where the board names the PHY that can tell
  * (CONTACT_PX30_USB2PHY) and the controller whose port it is (FACTS_DWC2), at
  * the look this makes at the port each second (FACTS_MS; an event between two
@@ -1118,6 +1161,10 @@ static void there_look(const char *role)
 	unsigned gintsts;
 	uc_io io = { NULL, contact_rd, contact_wr, contact_wait };
 
+	if (!tried && own_chip()) {
+		tried = 1;
+		log_to_kernel("usbrole: a Wi-Fi chip of the board's own on the port's lines: no computer told while a host\n");
+	}
 	if (!tried) {
 		char line[160];
 
@@ -1135,7 +1182,12 @@ static void there_look(const char *role)
 	io.ctx = (void *)phy;
 	dwc2_map();
 	if (strcmp(role, "host") || !dwc2_regs || !dwc2_bound(dwc2_base)) {
+		char udc[32];
+
 		there = UC_UNTOLD;
+		udc_state(udc, sizeof udc);
+		if (!strncmp(udc, "configured", 10))
+			uc_plug_took(&plugs);
 		return;
 	}
 	if (there != UC_UNTOLD && now_ms() - at < UC_AGAIN_MS)
@@ -1148,6 +1200,7 @@ static void there_look(const char *role)
 	}
 	if (there == UC_UNTOLD || there == UC_CONTACT || !dark())
 		there = uc_may(gintsts, dwc2_regs[0x440 / 4], phy[0x120 / 4]) ? uc_look(&io, was) : UC_NOTHING;
+	uc_plug(&plugs, there, there == UC_NOTHING && (dwc2_regs[0x440 / 4] & 1));
 	if (there == was || there == UC_CONTACT)
 		return;
 	if (there == UC_COMPUTER)

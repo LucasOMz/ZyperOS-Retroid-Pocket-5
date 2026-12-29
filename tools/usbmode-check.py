@@ -114,7 +114,8 @@ class Beside(threading.Thread):
     computer, which configures the link the launcher binds (the gadget
     controller's state) while `computer` is set, and leaves it "not
     attached" otherwise or unbound; `at_rest` is what usbrole reads off
-    the lines while the port is a host (there=). Its network comes up with `network`.
+    the lines while the port is a host (there=), `plug` its number for the
+    computer (contact=). Its network comes up with `network`.
     It answers the files each 20 ms, as the kernel and usbrole answer them
     at once; the walk waits for what the launcher does with it."""
 
@@ -123,6 +124,8 @@ class Beside(threading.Thread):
         self.root = root
         self.computer = False
         self.at_rest = 'nothing'
+        self.plug = 0
+        self.counted = False
         self.network = False
         self.done = False
 
@@ -135,8 +138,11 @@ class Beside(threading.Thread):
                 want = 'device' if held else 'host'
                 if role.read_text().strip() != want:
                     role.write_text(want + '\n')
+                if self.at_rest == 'computer' and not self.counted:
+                    self.plug += 1
+                self.counted = self.at_rest == 'computer'
                 line = (f'plug=0 ask=0 pin=0 vbus=0 computer=0 role={want} auto=0 paused=0 fed=- '
-                        f"there={'-' if held else self.at_rest}\n")
+                        f"there={'-' if held else self.at_rest} contact={self.plug}\n")
                 told = self.root / 'usbrole/state'
                 if not told.exists() or told.read_text() != line:
                     beside = told.with_name('state.new')

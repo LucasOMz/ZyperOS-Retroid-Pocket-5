@@ -288,6 +288,32 @@ static void there(const char *role, const char *word)
 	put(path, line);
 }
 
+/* The same with usbrole's number for the computer */
+static void there_nr(const char *word, int contact)
+{
+	char w[40];
+
+	snprintf(w, sizeof w, "%s contact=%d", word, contact);
+	there("host", w);
+}
+
+/* A launcher that starts, looks at the port for a second and leaves: whether
+ * it told of a computer */
+static bool next_launcher(void)
+{
+	int st = 0;
+	pid_t l = fork();
+
+	if (l == 0) {
+		bool told = false;
+
+		for (unsigned t = 50000; t < 51000; t += 250) told |= usblink_charge(NULL, t);
+		_exit(told);
+	}
+	waitpid(l, &st, 0);
+	return WIFEXITED(st) && WEXITSTATUS(st) == 1;
+}
+
 static bool role_is(const char *want, unsigned within_ms)
 {
 	char role[16];
@@ -490,6 +516,40 @@ int main(void)
 	CHECK(role_is("host", 0), "the boot's port not a host");
 	CHECK(!usblink_charge(NULL, 1000) && !usblink_charge(NULL, 2000), "a plug was asked about");
 	CHECK(log_end() == 0, "something moved with nothing holding the port");
+
+	/* Here, while this process has looked at no cable yet: each of its
+	 * children is a launcher from its start */
+	printf("  a launcher that starts again with the cable in: one word for one plug:\n");
+	there_nr("computer", 1);
+	CHECK(next_launcher(), "a computer already on the cable at the first start not told of");
+	CHECK(!next_launcher(), "the same computer told of again by the next launcher");
+	there_nr("computer", 2);
+	CHECK(next_launcher(), "a computer plugged in while no launcher ran not told of");
+	there_nr("nothing", 2);
+	CHECK(!next_launcher(), "an empty port told of");
+	there_nr("computer", 3);
+	{
+		/* File Transfer has it before a word, and the launcher leaves */
+		pid_t l = fork();
+
+		if (l == 0) {
+			usblink_for_transfer();
+			plat_usb_peer();
+			computer_takes();
+			usblink_after_transfer(NULL);
+			plat_usb_peer();
+			_exit(0);
+		}
+		waitpid(l, NULL, 0);
+		CHECK(role_is("host", 500), "the port not a host after File Transfer");
+		there_nr("computer", 3);
+		CHECK(!next_launcher(), "File Transfer's computer told of by the next launcher");
+	}
+	there_nr("computer", 0);
+	CHECK(!next_launcher(), "a computer that came while the port was a device told of as a plug");
+	there("host", "computer");
+	CHECK(next_launcher(), "an older usbrole's computer not told of");
+	there("host", "-");
 
 	printf("  File Transfer opens: 5 V off, then the device role, then the link:\n");
 	from = log_end();

@@ -3,6 +3,9 @@
  * (contact.h) */
 #include "contact.h"
 
+#include <stdio.h>
+#include <string.h>
+
 /* The PX30's GRF, as phy-rockchip-inno-usb2 has it (rk3328_phy_cfgs, which
  * its "rockchip,px30-usb2phy" uses): the OTG port's control, the detection's
  * switches and the status */
@@ -40,6 +43,51 @@ void uc_rest(const uc_io *io)
 {
 	io->wr(io->ctx, DETECT, DET_MASK, 0);
 	io->wr(io->ctx, CONTROL, CTL_MASK, UC_REST);
+}
+
+void uc_plug(uc_plugs *p, int there, int device)
+{
+	if (there == UC_UNTOLD || there == UC_CONTACT) return;
+	if (there == UC_COMPUTER) {
+		if (p->known != UC_COMPUTER && !p->device) p->plug++;
+	} else {
+		p->device = there == UC_NOTHING && device;
+	}
+	p->known = there;
+}
+
+void uc_plug_took(uc_plugs *p)
+{
+	p->known = UC_COMPUTER;
+}
+
+void uc_plug_from(uc_plugs *p, const char *state_line)
+{
+	const char *at = strstr(state_line, " contact=");
+	unsigned n;
+
+	if (!at || sscanf(at, " contact=%u", &n) != 1) return;
+	p->plug = n;
+	/* "-": the port was a device, or in the middle of a look, and the
+	 * computer it had before is taken to be there still */
+	if (strstr(state_line, " there=computer") || (n && strstr(state_line, " there=- "))) p->known = UC_COMPUTER;
+}
+
+int uc_named(const char *names, const char *have)
+{
+	while (*names) {
+		const size_t n = strcspn(names, " ");
+		const char *h = have;
+
+		while (n && *h) {
+			const size_t k = strcspn(h, " \n");
+
+			if (k == n && !strncmp(h, names, n)) return 1;
+			h += k + (h[k] != '\0');
+		}
+		names += n + (names[n] != '\0');
+	}
+	return 0;
 }
 
 /* D+ held low for the whole of UC_CONTACT_US */

@@ -23,9 +23,9 @@
 #include <stdbool.h>
 
 /* usbrole's state line:
- * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0 fed=- there=-"
- * (paused= is read as 0, and fed= and there= as untold, when a usbrole
- * from before them leaves them out) */
+ * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0 fed=- there=- contact=0"
+ * (paused= is read as 0, and fed=, there= and contact= as untold, when a
+ * usbrole from before them leaves them out) */
 
 /* fed=: whether another ZyperOS handheld feeds this one over the cable
  * (plastron's usbrole, rule.h ur_fed_word): such a handheld sets the
@@ -65,6 +65,8 @@ typedef struct {
 	                       * so a plug is asked about (rule.h) */
 	int      fed;         /* USBPOWER_FED_* */
 	int      there;       /* USBPOWER_THERE_* */
+	int      contact;     /* which computer it is: a new number at each new plug
+	                       * alone, or -1 untold (contact.h, uc_plug) */
 } usb_power;
 
 bool usbpower_parse(const char *text, usb_power *out);

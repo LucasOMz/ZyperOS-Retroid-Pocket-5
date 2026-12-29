@@ -43,9 +43,10 @@ bool usbpower_parse(const char *text, usb_power *o)
 	memset(o, 0, sizeof *o);
 	if (!text)
 		return false;
-	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s there=%15s",
-	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed, there);
-	if (got < 7 || got > 10)
+	o->contact = -1;
+	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s there=%15s contact=%d",
+	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed, there, &o->contact);
+	if (got < 7 || got > 11)
 		return false;
 	if (strcmp(role, "host") && strcmp(role, "device"))
 		return false;

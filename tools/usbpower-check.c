@@ -88,7 +88,10 @@ int main(void)
 			snprintf(line, sizeof line, "plug=0 ask=0 pin=0 vbus=0 computer=0 role=host auto=0 paused=0 fed=-%s\n",
 			         W[i].word);
 			CHECK(usbpower_parse(line, &p) && p.host && p.there == W[i].there, "'%s' read as %d", W[i].word, p.there);
+			CHECK(p.contact == -1, "a usbrole from before contact= gives number %d", p.contact);
 		}
+		CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=0 computer=0 role=host auto=0 paused=0 fed=- there=computer contact=7\n", &p) &&
+		      p.there == USBPOWER_THERE_COMPUTER && p.contact == 7, "contact=7 read as %d", p.contact);
 	}
 
 	/* Once per plug, after 2 s of being askable; a plug that stops being

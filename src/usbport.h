@@ -70,6 +70,15 @@ const usb_port *usbport_of(const struct device_profile *p);
  * in the controller's driver, so nothing reaches the cable before it) */
 #define USBPORT_ROLE_WAIT_MS 1500u
 
+/* The computer on a port that is a host by default, by usbrole's number for
+ * it (usbpower.h, contact=), told of or in need of no word: kept in
+ * usbrole's folder, so a launcher that starts again with the same computer
+ * still on the cable, after a port or Flash Drive, says nothing of it, and a
+ * power-off forgets it. usbport_told is false where usbrole gives no number,
+ * and both do nothing on any other port. */
+void usbport_tell(void);
+bool usbport_told(void);
+
 /* Hold the port for a computer (on) or let it go (off). Nothing on a port
  * that is not a host by default. On one that is, the request for usbrole
  * written whole (beside it, then renamed) with this process's id, and the

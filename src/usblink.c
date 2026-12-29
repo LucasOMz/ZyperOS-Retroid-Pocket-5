@@ -131,6 +131,7 @@ void usblink_skip_ask(void)
 	g_said = true;
 	g_want = false;
 	g_peer = USB_PEER_COMPUTER;
+	usbport_tell();
 }
 
 /* Whether a data port's plug may be told of yet. To the PHY, another
@@ -277,7 +278,12 @@ static bool look(db *dev, unsigned now_ms, bool take)
 			g_want = false;
 			return false;
 		}
-		if (g_peer != USB_PEER_COMPUTER) fprintf(stderr, "usb: a computer is on the cable\n");
+		if (g_peer != USB_PEER_COMPUTER) {
+			fprintf(stderr, "usb: a computer is on the cable\n");
+			/* The one a launcher before this told of (a port, Flash
+			 * Drive), or no plug at all */
+			if (usbport_rests() && usbport_told()) g_said = true;
+		}
 		g_peer = peer;
 		g_want = !g_said && fed_lets_say();
 	}
@@ -286,6 +292,7 @@ said:
 	if (take) {
 		g_said = true;
 		g_want = false;
+		usbport_tell();
 	}
 	return true;
 }
@@ -330,6 +337,7 @@ void usblink_for_transfer(void)
 {
 	g_said = true;
 	g_want = false;
+	usbport_tell();
 	/* A port that is a host by default held for the computer first: usbrole
 	 * makes it a device, its 5 V off first, and the link is asked for once
 	 * the role says so (usbport.h); nothing on any other port */

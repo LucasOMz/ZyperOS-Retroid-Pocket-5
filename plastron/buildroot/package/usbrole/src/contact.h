@@ -72,6 +72,34 @@ int uc_may(unsigned gintsts, unsigned hprt0, unsigned status);
  * gives it 1 s from the port's power to that (TSVLD_CON_PWD). The registers
  * are at rest after it. */
 int uc_look(const uc_io *io, int was);
+/* Which computer is on the port, for a launcher that starts again with it
+ * still there (contact= in the state line): a number that is a new one at
+ * each new plug alone. `there` is a look's answer (UC_UNTOLD and UC_CONTACT
+ * change nothing, so File Transfer and a look cut short do not either),
+ * `device` that a device is on the port.
+ *
+ * A contact straight after a device, with no open lines between, has no new
+ * number: it is what a Wi-Fi chip soldered on the port's lines reads as when
+ * it is turned off, which nothing tells from a computer. So a board nobody
+ * knows to have one says one computer in a start at most. A person who
+ * changes an adapter for a computer leaves the port open for longer than a
+ * look. */
+typedef struct {
+	unsigned plug;      /* the number, 0 none yet */
+	int      known;     /* UC_COMPUTER while it is there, else what the port had last */
+	int      device;    /* a device was the last thing on it */
+} uc_plugs;
+void uc_plug(uc_plugs *p, int there, int device);
+/* A computer took the gadget while the port was a device: it is known, and
+ * no new plug when the port is a host again */
+void uc_plug_took(uc_plugs *p);
+/* The last usbrole's, from its state line: the same computer is no new plug
+ * to the next one. A line with no contact= leaves `p` as it is. */
+void uc_plug_from(uc_plugs *p, const char *state_line);
+
+/* Whether one of `names` (words with spaces between) is a word of `have` */
+int uc_named(const char *names, const char *have);
+
 /* The registers at rest, whatever is in them: the detection off and the
  * port's lines the controller's (UC_REST, the value they have from the reset,
  * which nothing else writes with the PHY's otg-port disabled). Each look

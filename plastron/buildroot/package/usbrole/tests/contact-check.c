@@ -160,6 +160,69 @@ int main(void)
 	CHECK(uc_ready(1, 0x1000) && uc_ready(1, 0x1405), "a host port with its power on not told of");
 	CHECK(!uc_ready(1, 0x0000) && !uc_ready(0, 0x1000), "a port told of before it is a host with its power on");
 
+	/* Which computer it is: one number for as long as it is there */
+	{
+		uc_plugs n = { 0 };
+
+		uc_plug(&n, UC_NOTHING, 0);
+		uc_plug(&n, UC_CONTACT, 0);
+		CHECK(n.plug == 0, "a contact seen once has a number");
+		uc_plug(&n, UC_COMPUTER, 0);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 1, "a computer's plug is number %u", n.plug);
+		uc_plug(&n, UC_UNTOLD, 0);       /* File Transfer */
+		uc_plug_took(&n);
+		uc_plug(&n, UC_CONTACT, 0);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 1, "the computer File Transfer had is number %u after it", n.plug);
+		uc_plug(&n, UC_NOTHING, 0);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 2, "out and in again is number %u", n.plug);
+		uc_plug(&n, UC_CHARGER, 0);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 3, "after a charger it is number %u", n.plug);
+		/* a soldered Wi-Fi chip, on and off */
+		uc_plug(&n, UC_NOTHING, 1);
+		uc_plug(&n, UC_CONTACT, 0);
+		uc_plug(&n, UC_COMPUTER, 0);
+		uc_plug(&n, UC_NOTHING, 1);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 3, "a contact straight after a device is number %u", n.plug);
+		/* an adapter, then a computer: open lines between */
+		uc_plug(&n, UC_NOTHING, 1);
+		uc_plug(&n, UC_NOTHING, 0);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 4, "a computer in an adapter's place is number %u", n.plug);
+		/* first met by File Transfer: known, and no plug to tell of */
+		n = (uc_plugs){ 0 };
+		uc_plug_took(&n);
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 0, "a computer that File Transfer met first is number %u", n.plug);
+		/* usbrole's own restart */
+		n = (uc_plugs){ 0 };
+		uc_plug_from(&n, "plug=0 ask=0 role=host there=computer contact=4\n");
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 4, "the same computer after usbrole's restart is number %u", n.plug);
+		n = (uc_plugs){ 0 };
+		uc_plug_from(&n, "plug=0 ask=0 role=device there=- contact=4\n");
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 4, "...from while the port was a device: number %u", n.plug);
+		n = (uc_plugs){ 0 };
+		uc_plug_from(&n, "plug=0 ask=0 role=host there=nothing contact=4\n");
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 5, "a plug after usbrole's restart is number %u", n.plug);
+		n = (uc_plugs){ 0 };
+		uc_plug_from(&n, "plug=0 ask=0 role=host there=- contact=0\n");
+		uc_plug(&n, UC_COMPUTER, 0);
+		CHECK(n.plug == 1, "the first plug after a restart is number %u", n.plug);
+	}
+	/* The boards with a Wi-Fi chip on the port's lines: by the handheld's
+	 * name on the kernel's line, or its rail in the tree */
+	CHECK(uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x zyperos.handheld=r36splus\n vcc_host") &&
+	      uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x\n vcc_host vcc_wifi") &&
+	      !uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x zyperos.handheld=r36sp vcc_wifi2 vcc_host") &&
+	      !uc_named("", "root=x"), "a board's own chip by its names");
+
 	/* Never a look with a device there, or one about to be */
 	CHECK(uc_may(1, 0x1000, 0x00080888), "an empty host port, as the R36S's reads");
 	CHECK(!uc_may(0, 0x1000, 0x00080808), "a look in the device role");
@@ -188,6 +251,15 @@ int main(void)
 		CHECK(ur_default(text, "CONTACT_PX30_USB2PHY", v, sizeof v) == (i == 0), "%s's detection", boards[i]);
 		if (i == 0) CHECK(!strcmp(v, "0xff2c0000") && ur_default(text, "FACTS_DWC2", v, sizeof v) &&
 		                  ur_default(text, "CONTACT_LIGHT", v, sizeof v), "the R36S's registers and its screen's light");
+		if (i == 0) {
+			char own[200];
+
+			CHECK(ur_default(text, "CONTACT_OWN_CHIP", own, sizeof own) &&
+			      uc_named(own, "zyperos.handheld=r36splus") && uc_named(own, "zyperos.handheld=r36hpromax") &&
+			      uc_named(own, "vcc_wifi") && !uc_named(own, "zyperos.handheld=r36ultrax zyperos.handheld=rgb20s vcc_host"),
+			      "the boards with a chip of their own on the port's lines");
+			CHECK(strlen(text) < 4095, "a file longer than usbrole reads");
+		}
 	}
 	if (fails) return 1;
 	printf("usbrole's look at a host port: a computer, a charger and nothing told apart, a device never disturbed\n");

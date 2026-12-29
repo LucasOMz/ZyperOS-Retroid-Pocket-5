@@ -359,6 +359,50 @@ static usb_peer rest_peer(void)
 	     : p.there == USBPOWER_THERE_NOTHING ? USB_PEER_NONE : USB_PEER_UNKNOWN;
 }
 
+/* The number of the computer on the port, -1 for none told */
+static int contact_now(void)
+{
+	usb_power p;
+
+	return plat_usb_port()->host_default && usbpower_read(g_run, &p) ? p.contact : -1;
+}
+
+void usbport_tell(void)
+{
+	char path[300], tmp[310], text[24];
+	const int n = contact_now();
+	int fd, k;
+	bool ok;
+
+	if (n < 0) return;
+	snprintf(path, sizeof path, "%s/told", g_run);
+	snprintf(tmp, sizeof tmp, "%s.new", path);
+	k = snprintf(text, sizeof text, "%d\n", n);
+	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (fd < 0) return;
+	ok = write(fd, text, (size_t)k) == k;
+	close(fd);
+	if (!ok || rename(tmp, path) != 0) unlink(tmp);
+}
+
+bool usbport_told(void)
+{
+	char path[300], text[24];
+	const int n = contact_now();
+	ssize_t got = 0;
+	int fd;
+
+	if (n < 0) return false;
+	/* 0: a computer usbrole met as something else had the port, no plug */
+	if (n == 0) return true;
+	snprintf(path, sizeof path, "%s/told", g_run);
+	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0) return false;
+	got = read(fd, text, sizeof text - 1);
+	close(fd);
+	text[got > 0 ? got : 0] = '\0';
+	return got > 0 && atoi(text) == n;
+}
+
 usb_peer usbport_peer(void)
 {
 	const usb_port *p = plat_usb_port();
