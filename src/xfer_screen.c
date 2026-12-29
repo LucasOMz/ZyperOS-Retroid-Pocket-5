@@ -629,9 +629,14 @@ struct xfer_logs_kit {
 	char         folder[64], name[96];
 	char         about[5120 + HWREPORT_ROOM];
 	char         slog[1 << 16];
+	/* the pack Report a Bug saved on the card, to go in (logpack.h), and
+	 * which one it was: its size and time */
+	logpack_saved saved;
+	long         saved_bytes;
+	long long    saved_when;
 };
 
-xfer_logs_kit *xfer_logs_gather(void)
+xfer_logs_kit *xfer_logs_gather(bool with_saved)
 {
 	xfer_logs_kit *k = calloc(1, sizeof *k);
 	wifi_net   *nets;
@@ -774,7 +779,14 @@ xfer_logs_kit *xfer_logs_gather(void)
 			snprintf(ports, sizeof k->ports, "%s/%s", P_ROMS, g_xfer_sys.systems[i].folder);
 	snprintf(k->name, sizeof k->name, "%s.tar.gz", folder);
 	k->n = n;
+	if (with_saved && reportsend_card_info(NULL, 0, &k->saved_bytes, &k->saved_when))
+		reportsend_card_path(k->saved.path, sizeof k->saved.path);
 	return k;
+}
+
+bool xfer_logs_has_saved(const xfer_logs_kit *k)
+{
+	return k && k->saved.in;
 }
 
 const char *xfer_logs_name(const xfer_logs_kit *k)
@@ -797,14 +809,18 @@ bool xfer_logs_build(xfer_logs_kit *k, const char *out)
 		logpack_setup_read(record > 0 ? boot.dir : "", &setup);
 		if (record > 0) plat_boot_read_close(&boot);
 	}
-	ok = logpack_build(k->logs, k->update, k->ports, record ? &setup : NULL, k->about, k->slog,
+	ok = logpack_build(k->logs, k->update, k->ports, record ? &setup : NULL,
+	                   k->saved.path[0] ? &k->saved : NULL, k->about, k->slog,
 	                   k->secrets, k->n, k->folder, out, err, sizeof err);
 	if (record) logpack_setup_free(&setup);
 	if (!ok) {
 		fprintf(stderr, "logs: could not pack them: %s\n", err);
 		return false;
 	}
-	fprintf(stderr, "logs: packed %s, %d names masked\n", k->name, k->n);
+	if (k->saved.path[0] && !k->saved.in)
+		snprintf(k->name, sizeof k->name, "%s-without-saved.tar.gz", k->folder);
+	fprintf(stderr, "logs: packed %s, %d names masked%s\n", k->name, k->n,
+	        k->saved.in ? ", with what Report a Bug saved" : "");
 	return true;
 }
 
@@ -816,30 +832,48 @@ void xfer_logs_free(xfer_logs_kit *k)
 	free(k);
 }
 
-/* Report a Bug's logs on the card, for the page (hare_set_report): the
- * pack, its size and time, the code's link kept beside it, the Board's
- * address */
+/* Report a Bug's logs on the card, for the page (hare_set_report): their
+ * size and time, the code's link kept beside them, the Board's address */
 static bool xs_report_info(hare_report *o)
 {
 	if (!reportsend_card_info(o->link, sizeof o->link, &o->bytes, &o->when)) return false;
-	reportsend_card_path(o->path, sizeof o->path);
 	snprintf(o->board, sizeof o->board, "%s", report_board_base());
 	return true;
 }
 
+/* The saved pack the last one made here has in it, 0 bytes for none */
+static struct { long bytes; long long when; } g_with_saved;
+
+/* The page's pack is with the Board: the card's copy goes, if it was in it and
+ * is the same still. One that did not fit, or that a save still under way has
+ * put there since, stays, and so does its box on the page */
+static void xs_report_sent(void)
+{
+	long bytes;
+	long long when;
+
+	if (g_with_saved.bytes && reportsend_card_info(NULL, 0, &bytes, &when) &&
+	    bytes == g_with_saved.bytes && when == g_with_saved.when)
+		reportsend_card_remove();
+}
+
 /* Gathered and packed at once, on the screens' thread: tar, waited for as
- * long as it takes (wdog.h) */
+ * long as it takes (wdog.h). With what Report a Bug saved in it, until that is
+ * with the Board: whoever downloads logs gets the ones of now, whichever of
+ * the page's buttons it is, and the moment of the fault with them. */
 bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn)
 {
-	xfer_logs_kit *k = xfer_logs_gather();
+	xfer_logs_kit *k = xfer_logs_gather(true);
 	bool ok;
 
 	if (!k) return false;
-	snprintf(name, nn, "%s", k->name);
 	snprintf(path, pn, "/tmp/%s", k->name);
 	wdog_hold("Download logs");
 	ok = xfer_logs_build(k, path);
 	wdog_release();
+	snprintf(name, nn, "%s", k->name);
+	g_with_saved.bytes = ok && k->saved.in ? k->saved_bytes : 0;
+	g_with_saved.when = k->saved_when;
 	xfer_logs_free(k);
 	return ok;
 }
@@ -2059,7 +2093,7 @@ static bool xs_open(app *a, int way)
 	if (cable && usblink_for_transfer()) plat_cable_reconnect();
 	t_link = plat_now_ms();
 	hare_set_logs(xfer_logs_pack);
-	hare_set_report(xs_report_info, reportsend_card_remove);
+	hare_set_report(xs_report_info, xs_report_sent);
 	hare_set_before_delete(mp4_before_delete);
 	hare_set_after_rename(mp4_after_rename);
 	hare_set_game_rename(true);     /* src/gamern_screen.h */

@@ -83,6 +83,7 @@ static void fresh(const char *name)
 #define PACK "ZyperOS/logs/zyperos-logs.tar.gz"
 #define OLD  "zyperos-logs.tar.gz"
 #define PREV "ZyperOS.prev/logs/zyperos-logs.tar.gz"
+#define SENT "ZyperOS/logs/zyperos-logs-sent.tar.gz"
 
 static void saved(const char *from)
 {
@@ -103,6 +104,23 @@ static void saved(const char *from)
 	CHECK(reportcard_keep(card, user, from, LINK) && !strcmp(text(at(PACK)), "the pack"), "replaced by the next");
 	CHECK(reportcard_remove(card, user) && !there(at(PACK)) && !there(at(".userdata/report-logs.txt")),
 	      "both gone once sent");
+}
+
+/* One that went to the Board inside a later report's logs: offered no more,
+ * and there still, one file */
+static void aside(const char *from)
+{
+	fresh("aside");
+	CHECK(!reportcard_aside(card, user), "none to put aside on a new card");
+	CHECK(reportcard_keep(card, user, from, LINK) && reportcard_aside(card, user), "put aside");
+	CHECK(!reportcard_info(card, user, NULL, 0, NULL, NULL) && !there(at(PACK)) && !there(at(".userdata/report-logs.txt")),
+	      "the page has none to offer");
+	CHECK(!strcmp(text(at(SENT)), "the pack"), "and it is there still");
+	CHECK(reportcard_tidy(card, user) == 0 && there(at(SENT)) && !there(at(PACK)), "a start leaves it so");
+	put(at(PACK), "the next", 0);
+	CHECK(reportcard_aside(card, user) && !strcmp(text(at(SENT)), "the next") && !there(at(PACK)), "the next takes its place");
+	mkdir(at(PACK), 0755);
+	CHECK(!reportcard_aside(card, user) && !strcmp(text(at(SENT)), "the next"), "a folder of that name is no pack");
 }
 
 /* A write that finds no room: the file's size held under the pack's */
@@ -292,6 +310,7 @@ int main(void)
 	fclose(f);
 
 	saved(small);
+	aside(small);
 	full(big);
 	none(small);
 	pulled();

@@ -4926,10 +4926,10 @@ build-native/mp4lib-check: tools/mp4lib-check.c src/mp4lib.c src/mp4lib.h src/vi
 check-logpack: build-native/logpack-check
 	@./build-native/logpack-check
 
-build-native/logpack-check: tools/logpack-check.c src/logpack.c src/logpack.h FORCE
+build-native/logpack-check: tools/logpack-check.c src/logpack.c src/logpack.h src/logsaved.c src/logsaved.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -pthread \
-	      -o $@ tools/logpack-check.c src/logpack.c
+	      -o $@ tools/logpack-check.c src/logpack.c src/logsaved.c -lz
 
 # The play modes: the last track, the first, a shuffle running out, a track
 # that will not open, and a mode changed under a playing track.

@@ -1,5 +1,5 @@
 CHECKS += check-reportcard
-#| Report a Bug's logs on the card: in `ZyperOS/logs`, whole or not at all on a full card or one taken out, and the pack an older version or an update left elsewhere moved there, the newest kept, no other file touched
+#| Report a Bug's logs on the card: in `ZyperOS/logs`, whole or not at all on a full card or one taken out, and the pack an older version or an update left elsewhere moved there, the newest kept, no other file touched; and one a later report took along put aside under another name, there still
 check-reportcard: build-native/reportcard-check
 	@./build-native/reportcard-check
 

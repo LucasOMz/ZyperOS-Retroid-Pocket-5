@@ -139,6 +139,24 @@ bool reportcard_remove(const char *card, const char *user)
 	return had;
 }
 
+bool reportcard_aside(const char *card, const char *user)
+{
+	char p[512], to[512];
+	struct stat st;
+	bool ok;
+
+	reportcard_path(card, p, sizeof p);
+	snprintf(to, sizeof to, "%s/%s/%s", card, REPORT_CARD_DIR, REPORT_CARD_SENT);
+	pthread_mutex_lock(&g_mu);
+	if ((ok = plain(p, &st) && rename(p, to) == 0)) {
+		settle(to);
+		link_path(user, p, sizeof p);
+		if (unlink(p) == 0) settle(p);
+	}
+	pthread_mutex_unlock(&g_mu);
+	return ok;
+}
+
 /* A step back waits for the next start (zyperos-update's note, which
  * update/apply.sh takes away): the folder that runs is about to be set aside */
 static bool goes_back(const char *user)
