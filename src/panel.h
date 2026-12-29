@@ -905,9 +905,7 @@ float grid_shape_load(const app *a, int sys);
 void grid_shape_save(const app *a, int sys, float shape);
 void sort_save(app *a);
 bool mp4_books_shown(void);
-/* MP4's menu where it is open: its rows (sys_menu_mp4_rows), and the facts
- * they go by (place an sm_mp4_place) */
-int mp4_menu_rows(sm_mp4_row *out);
+/* What MP4's menu shows here (place is an sm_mp4_place) */
 void mp4_menu_facts(int *place, bool *music, bool *videos);
 int mp4_kinds(void);
 void free_view_textures(sysview *v);
