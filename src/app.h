@@ -224,6 +224,7 @@ static const struct { const char *name; str_id text; bool gpu; const char *only;
 	{ "scanlines",   S_GAMEMENU_SHADER_SCANLINES,    true,  NULL },
 	{ "lcd",         S_GAMEMENU_SHADER_LCD,          true,  NULL },
 	{ "lcd-unlit",   S_GAMEMENU_SHADER_LCD_UNLIT,    true,  " GB GBC GBA " },
+	{ "gb-dmg",      S_GAMEMENU_SHADER_GB_DMG,       true,  " GB " },
 };
 #define SHADER_COUNT ((int)(sizeof SHADERS / sizeof SHADERS[0]))
 

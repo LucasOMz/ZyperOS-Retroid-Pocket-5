@@ -10161,6 +10161,7 @@ Host shots: `screens-crt-curved-home`, `screens-scanlines-shelf`,
 `menu-strength` with the screens' shader on (tools/i18n-shots.py).
 
 ### 11.51 LCD No Backlight
+
 *(Asked for on Discord, 2026-11-18: the Game Boy Color and the Game Boy
 Advance had no backlight, so white was the screen itself, not a glow. An
 idea from mattakins's Pixel Transparency for RetroArch; ZyperOS's shader is
@@ -10177,6 +10178,12 @@ it, 0.4 of a game pixel down and to the right, 35% dark at most, with a
 quarter-pixel soft edge and no blur; it shows only through light pixels.
 LCD Grid's grid over all of it. Strength scales the backing's share, the
 shadow and the grid together; 10% is close to Sharp-Shimmerless.
+
+**Game Boy DMG** is a separate choice for GB only. It maps luminance to
+dark ink and a green backing. The grid covers 23% of a cell at 22% opacity.
+The shadow offset is 0.28 of a cell on each axis. Strength fades the grid
+and blends the tinted picture back toward the original colors. The saved
+filter name is `gb-dmg`. LCD No Backlight keeps its original settings.
 
 **Where it is offered.** SHADERS' `only` (src/app.h, `shader_for`): the
 systems' rows (the system menu's Shader and the in-game Display tab's) list

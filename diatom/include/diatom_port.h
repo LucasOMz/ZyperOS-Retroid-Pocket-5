@@ -79,6 +79,7 @@ typedef enum {
 	 * the screen's backing rather than glowing white. Which systems it is
 	 * for is the host's to say (ZyperOS: the Game Boy's three). */
 	DIATOM_FILTER_LCD_UNLIT,
+	DIATOM_FILTER_GB_DMG,
 	DIATOM_FILTER_COUNT
 } diatom_filter;
 
