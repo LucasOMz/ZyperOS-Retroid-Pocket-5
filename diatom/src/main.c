@@ -3855,6 +3855,16 @@ static void speeds_set(int rewind, double slow, bool vhs, uint32_t alone)
 /* The sound's speed on its way to `to`, as a motor's: 110 ms to most of it */
 static double wind(double at, double to, double us) { return at + (to - at) * (1.0 - exp(-us / 110000.0)); }
 
+/* Before a slow turn's frame, so its sound goes on the tape alone */
+static bool g_slow_new;
+
+static void slow_begin(void)
+{
+	if (diatom_audio_tape_plays()) return;
+	diatom_audio_tape_cue(0, g_ff_mute);
+	g_slow_new = true;
+}
+
 /* Slow motion's part of a turn, its frame run and shown: the refreshes the
  * game stands still for, with the look moving over it, and the tape's sound
  * through all of them. `turn` is how many refreshes the frame lasts at 1x;
@@ -3863,10 +3873,8 @@ static void slow_turn(double turn, double frame_us, double *next_us)
 {
 	static double owed, lead;
 
-	if (!diatom_audio_tape_plays()) {
-		diatom_audio_tape_cue(0, g_ff_mute);
-		owed = lead = 0;
-	}
+	if (g_slow_new) owed = lead = 0;
+	g_slow_new = false;
 	/* The tape is read as fast as the game writes it, and a frame behind, for
 	 * a core that hands two frames' sound over at once. Judged once a turn,
 	 * smoothed, so the pitch does not waver with the frames. */
@@ -4926,6 +4934,7 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_audio_tape_stop();
 		}
 		if (fast) live_worn();
+		if (slow) slow_begin();
 		diatom_audio_turn(fast, g_ff_mute, sound_paced && !fast);
 		/* Only the last frame of a turn is drawn on the panel, so fast, a core
 		 * with a frameskip runs the frames before it unshown and skips their
