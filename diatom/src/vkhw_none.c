@@ -9,6 +9,7 @@ bool diatom_vk_negotiation(const void *iface) { (void)iface; return false; }
 bool diatom_vk_images(const struct diatom_vk_images *in) { (void)in; return false; }
 bool diatom_vk_start(const diatom_gpu_spec *spec) { (void)spec; return false; }
 void diatom_vk_frame(void) {}
+void diatom_vk_present(unsigned w, unsigned h) { (void)w; (void)h; }
 void diatom_vk_idle(void) {}
 void diatom_vk_end(void) {}
 bool diatom_vk_booting(void) { return false; }

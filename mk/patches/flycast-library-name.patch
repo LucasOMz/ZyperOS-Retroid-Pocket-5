@@ -1,0 +1,17 @@
+A name of its own for Flycast's libretro core. flycast2021, its fork, says
+"Flycast" too, and the name is how a saved state tells which core wrote it
+(src/corestate.c): one's state would be handed to the other as its own.
+
+(ZyperOS, for the Dreamcast, NAOMI and Atomiswave shelves.)
+
+--- a/shell/libretro/libretro.cpp
++++ b/shell/libretro/libretro.cpp
+@@ -2567,7 +2567,7 @@
+ 
+ void retro_get_system_info(struct retro_system_info *info)
+ {
+-   info->library_name = "Flycast";
++   info->library_name = "Flycast 2026";
+ #ifndef GIT_VERSION
+ #define GIT_VERSION "undefined"
+ #endif

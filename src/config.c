@@ -96,7 +96,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	FILE *f = fopen(path, "r");
 	if (!f) return false;
 	char line[1024];
-	/* power|tag|level, map|tag|spec, map2|tag|spec, controller|tag|n, stick|tag|dpad,
+	/* power|tag|level, map|tag|spec, map2|tag|spec, controller|tag|n
+	 * (and controller|tag|core|n, over it for that core), stick|tag|dpad,
 	 * rumble|tag|percent, bios|tag|names (and bios|tag|names|extensions), es|tag|names and
 	 * needs|tag|what lines, applied
 	 * once every system is read, so they may sit anywhere in the file; and
@@ -110,6 +111,9 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	/* reads|tag|core|names and set|tag|core|names lines */
 	struct { char tag[8], core[CFG_STR], names[160]; bool set; } rd[CFG_MAX_SYSTEMS];
 	int nrd = 0;
+	/* controller|tag|core|n lines */
+	struct { char tag[8], core[CFG_STR]; unsigned type; } cc[8];
+	int ncc = 0;
 	/* takes|tag|core|extensions lines, for a core the tag's shelf lists */
 	struct { char tag[8], core[CFG_STR], exts[96]; } tk[CFG_MAX_SYSTEMS];
 	int ntk = 0;
@@ -223,6 +227,14 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			continue;
 		}
+		if (n == 4 && !strcmp(fld[0], "controller")) {
+			if (ncc < (int)(sizeof cc / sizeof cc[0])) {
+				snprintf(cc[ncc].tag, sizeof cc[0].tag, "%s", fld[1]);
+				snprintf(cc[ncc].core, sizeof cc[0].core, "%s", fld[2]);
+				cc[ncc++].type = (unsigned)strtoul(fld[3], NULL, 10);
+			}
+			continue;
+		}
 		if (n == 3 && (!strcmp(fld[0], "power") || !strcmp(fld[0], "map") || !strcmp(fld[0], "map2") ||
 		               !strcmp(fld[0], "pace") ||
 		               !strcmp(fld[0], "controller") || !strcmp(fld[0], "stick") ||
@@ -304,6 +316,14 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			else
 				s->controller = (unsigned)strtoul(extra[i].value, NULL, 10);
+		}
+	for (int i = 0; i < ncc; i++)
+		for (int k = 0; k < out->count; k++) {
+			system_cfg *s = &out->systems[k];
+
+			if (strcmp(s->tag, cc[i].tag)) continue;
+			snprintf(s->core_controller.core, sizeof s->core_controller.core, "%s", cc[i].core);
+			s->core_controller.type = cc[i].type;
 		}
 	for (int i = 0; g_two_sticks && i < nextra; i++)
 		for (int k = 0; k < out->count; k++)
@@ -388,8 +408,10 @@ void cfg_run_keys_at(const system_cfg *s, bool dual, const char *pace, int rumbl
 	else if (s->late_skip) text_addf(out, room, &n, "frameskip=late");
 	if (s->power[0])
 		text_addf(out, room, &n, "%spower=%s", n ? "\t" : "", s->power);
-	if (s->controller)
-		text_addf(out, room, &n, "%scontroller=%u", n ? "\t" : "", s->controller);
+	const unsigned controller = s->core_controller.type && !strcmp(s->core, s->core_controller.core)
+	                          ? s->core_controller.type : s->controller;
+	if (controller)
+		text_addf(out, room, &n, "%scontroller=%u", n ? "\t" : "", controller);
 	/* The motor's share in percent, 0 (Off) to 99; all of it says nothing */
 	if (rumble >= 0 && rumble < 100)
 		text_addf(out, room, &n, "%srumble=%d", n ? "\t" : "", rumble);

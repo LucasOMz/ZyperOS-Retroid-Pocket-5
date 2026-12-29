@@ -16,7 +16,8 @@
 # ROCKNIX has it.
 #
 # With OpenGL ES and Vulkan both in it; Diatom gives a core OpenGL ES 3 where
-# its port runs no Vulkan cores.
+# its port runs no Vulkan cores. One patch of ours,
+# mk/patches/dolphin-renderer-choice.patch: its option names the two.
 #
 # Usage: mk/build-dolphin.sh TOOLCHAIN_FILE CPU [work dir]
 #   TOOLCHAIN_FILE  <Buildroot output>/host/share/buildroot/toolchainfile.cmake
@@ -40,6 +41,10 @@ if [ "$(git rev-parse HEAD 2> /dev/null)" != "$PIN" ]; then
 	git init -q .
 	git fetch -q --depth 1 https://github.com/libretro/dolphin "$PIN"
 	git checkout -q FETCH_HEAD
+fi
+if [ ! -f .dolphin-renderer-choice ]; then
+	git apply "$ROOT/mk/patches/dolphin-renderer-choice.patch"
+	touch .dolphin-renderer-choice
 fi
 # Not the ones a libretro build leaves out
 git submodule update -q --init --depth 1 --jobs 8 $(git config -f .gitmodules --get-regexp '\.path$' |
@@ -66,3 +71,5 @@ rm -rf "$VENDOR/dolphin-emu/Sys/Themes" "$VENDOR/dolphin-emu/Sys/Profiles"
 rm -f "$VENDOR/dolphin-emu/Sys/"wiitdb-*.txt
 echo "$PIN" > "$VENDOR/dolphin-emu/.pin"
 echo "  built  dolphin ($PIN) for $CPU"
+# Which patch is in it, for mk/payload.sh to hold it to (mk/core-stamp.sh)
+sh "$ROOT/mk/core-stamp.sh" write dolphin "$VENDOR" "$CPU"

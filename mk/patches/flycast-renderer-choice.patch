@@ -1,0 +1,50 @@
+An option that asks for Vulkan by name. The core took what the frontend
+answers GET_PREFERRED_HW_RENDER with and nothing else, so a frontend that has
+both, as Diatom has, gave every game OpenGL ES. "Automatic", the default, is
+as it was; Vulkan refused falls to it.
+
+(ZyperOS, for the Dreamcast, NAOMI and Atomiswave shelves.)
+
+--- a/shell/libretro/libretro.cpp
++++ b/shell/libretro/libretro.cpp
+@@ -2357,7 +2357,16 @@
+ 		preferred = RETRO_HW_CONTEXT_DUMMY;
+ 	bool foundRenderApi = false;
+ 
+-	if (preferred == RETRO_HW_CONTEXT_OPENGL || preferred == RETRO_HW_CONTEXT_OPENGL_CORE
++	// The one asked for by name first, then the frontend's own choice
++	retro_variable renderer { CORE_OPTION_NAME "_renderer", nullptr };
++	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &renderer) && renderer.value != nullptr
++			&& !strcmp(renderer.value, "vulkan"))
++		foundRenderApi = set_vulkan_hw_render();
++
++	if (foundRenderApi)
++	{
++	}
++	else if (preferred == RETRO_HW_CONTEXT_OPENGL || preferred == RETRO_HW_CONTEXT_OPENGL_CORE
+ 			|| preferred == RETRO_HW_CONTEXT_OPENGLES2 || preferred == RETRO_HW_CONTEXT_OPENGLES3
+ 			|| preferred == RETRO_HW_CONTEXT_OPENGLES_VERSION)
+ 	{
+--- a/shell/libretro/libretro_core_options.h
++++ b/shell/libretro/libretro_core_options.h
+@@ -280,6 +280,20 @@
+    },
+ 
+    {
++      CORE_OPTION_NAME "_renderer",
++      "Renderer (Restart Required)",
++      NULL,
++      "Which graphics driver the game is drawn with. 'Automatic' is the frontend's own choice.",
++      NULL,
++      "video",
++      {
++         { "auto",   "Automatic" },
++         { "vulkan", "Vulkan" },
++         { NULL, NULL },
++      },
++      "auto",
++   },
++   {
+       CORE_OPTION_NAME "_internal_resolution",
+       "Internal Resolution",
+       NULL,

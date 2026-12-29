@@ -37,6 +37,9 @@ static const char *const rp5_zones[] = {
 	"cpu0-thermal", "cpu4-top-thermal", "cpu7-top-thermal", "gpu-top-thermal", NULL
 };
 
+/* Its core options (src/device/rp5_coreopts.c), linked in its build alone */
+extern const dev_default dev_coreopts_rp5[];
+
 const device_profile device_profile_rp5 = {
 	.id = "rp5",
 	.name = "Retroid Pocket 5",
@@ -66,6 +69,7 @@ const device_profile device_profile_rp5 = {
 	.n_buttons = (int)(sizeof rp5_buttons / sizeof rp5_buttons[0]),
 	/* No drawing of it yet */
 	.model = NULL,
+	.coreopts = dev_coreopts_rp5,
 	/* Mesa's Freedreno, GLES on the Adreno */
 	.gpu_shaders = true,
 	.gpu_frames = true,

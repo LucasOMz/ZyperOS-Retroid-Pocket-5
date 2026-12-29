@@ -35,6 +35,8 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Bluetooth: controles | 🧪 Feito, falta confirmar no aparelho |
 | GameCube (Dolphin) | ✅ Funciona |
 | PlayStation 2 (ARMSX2) | ✅ Funciona, com a BIOS do seu próprio console em `Bios/pcsx2/bios` |
+| Vulkan nos emuladores que têm essa opção: PSP, PlayStation 2, GameCube, Dreamcast, NAOMI, Atomiswave, Nintendo 64 e PlayStation (núcleo SwanStation) | 🧪 Feito, falta experimentar no aparelho. O jogo que não iniciar em Vulkan passa sozinho para OpenGL ES |
+| Demais consoles: PSP, Dreamcast, Nintendo 64, PlayStation, Saturn, Nintendo DS, Java, OpenBOR, ScummVM, Mega Drive, SNES, Game Boy e outros | 🧪 Compilados para o RP5, falta experimentar no aparelho |
 | Steam, como um console na tela inicial | ✅ Funciona: login, Wi-Fi e controle nos jogos (testado no Terraria). QR code e desempenho ainda em teste |
 
 ## O aparelho
@@ -78,6 +80,6 @@ Este projeto não tem ligação com a Retroid.
 
 **An independent project that ports [ZyperOS](https://github.com/tarikbc/ZyperOS) to the Retroid Pocket 5, and to that handheld alone.** It is not the official ZyperOS, and the ZyperOS project does not make, endorse or support it: please report problems [here](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/issues), not there.
 
-It is in development and was tried on one unit; versions to download are in [Releases](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/releases). The screen, controls, sound, Wi-Fi, USB file transfer, Bluetooth headphones, PortMaster, GameCube, PlayStation 2 and Steam work. The technical log is in [plastron/buildroot/board/rp5/README.md](plastron/buildroot/board/rp5/README.md).
+It is in development and was tried on one unit; versions to download are in [Releases](https://github.com/LucasOMz/ZyperOS-Retroid-Pocket-5/releases). The screen, controls, sound, Wi-Fi, USB file transfer, Bluetooth headphones, PortMaster, GameCube, PlayStation 2 and Steam work. Vulkan in every emulator that has it, and the remaining consoles, are built and not yet tried on the unit. The technical log is in [plastron/buildroot/board/rp5/README.md](plastron/buildroot/board/rp5/README.md).
 
 The code starts from ZyperOS's commit `4774c1c` and still carries files for its other handhelds, which this project neither develops nor tests. For any other handheld, use the [official ZyperOS](https://zyperos.com).

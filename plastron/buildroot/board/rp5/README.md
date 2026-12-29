@@ -217,6 +217,19 @@ a row with the core unloaded between. On the unit, 2026-12-28, with its owner's
 BIOS: a PlayStation 2 game runs, and well. With no BIOS the game does not load,
 and the shelf names the folder.
 
+Then Vulkan, in every core that has a renderer for it, and the shelves that
+were missing. Diatom took a Vulkan core's frames only where the core was
+patched to draw into images Diatom shares with the port, as PPSSPP is
+(`mk/patches/ppsspp-shared-swapchain.patch`). It now draws any core's picture
+into images of its own (`diatom/src/vkcopy.h`), one more pass on the GPU, so
+Dolphin, ARMSX2, Flycast, Mupen64Plus-Next (paraLLEl-RDP) and SwanStation need
+no such patch. `src/device/rp5_coreopts.c` asks each for Vulkan, its Core
+Settings row chooses, and a game whose Vulkan start fails goes on with OpenGL
+ES (`src/vkstart.h`). The cores with none are drawn by the CPU, or have OpenGL
+ES alone: flycast2021, ParallelN64 and YabaSanshiro. The other shelves' cores
+are built by `mk/build-cores-cpu.sh`, with this system's own compiler and no
+Docker. None of this ran on a unit yet.
+
 Then Steam, a console on the home that A starts at once, with no shelf (the
 `Steam` row and the `opens` line of `config/systems.cfg`), in every image and
 payload of this handheld (`ZyperOS/steam`, from `sd/rp5/steam`). It is Valve's

@@ -168,8 +168,10 @@ bool diatom_hw_start(diatom_core *c)
 	g_core_run = c->run;
 	c->run = hw_run;
 	if (g_vulkan) {
-		/* The core makes its images in context_reset. With none of them
-		 * shown the game would have sound and no picture. */
+		/* A core that shares its images makes them in context_reset; one
+		 * that made none by then has its frames drawn into Diatom's
+		 * (vkcopy.h). With neither shown the game would have sound and no
+		 * picture. */
 		if (g_hw.context_reset) g_hw.context_reset();
 		diatom_vk_frame();
 		return diatom_vk_shown() ? true : hw_start_failed(c);

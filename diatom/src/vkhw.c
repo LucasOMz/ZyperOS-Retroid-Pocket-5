@@ -15,6 +15,9 @@
  * goes over as a sync file, which the GPU waits on before the port draws the
  * frame. A copy cost 1.5 ms at 1x and 4.1 ms at 2x on the Pixel 2.
  *
+ * A core that shares no images, which is every other one, needs no patch:
+ * its frames are drawn into images made here (src/vkcopy.h).
+ *
  * The loader is opened (dlopen) only when a core asks for Vulkan, so every
  * other core runs with no Vulkan library mapped; the driver's opt-ins (the
  * port's, diatom_port_vk_env) are in the environment only while the
@@ -240,42 +243,35 @@ static int vk_sync_fd(VkDevice dev, VkSemaphore s)
 	return fd;
 }
 
-/* ---- the boot's check ------------------------------------------------------ */
-
-/* A 64x64 image as the core's will be (LINEAR, exportable, a dedicated
- * allocation), cleared to a colour, its dma-buf and its end handed to the
- * port, which reads it back in GL (diatom_port_gpu_image_check) */
-static bool vk_check_chain(VkPhysicalDevice gpu, VkDevice dev, uint32_t qf, char *why, size_t n)
+/* A w x h image another API can take (LINEAR, exportable, a dedicated
+ * allocation), its memory, and what the port imports it by; the fd is the
+ * caller's. What was made is in *img and *mem when it fails too. */
+static bool vk_shared_image(VkPhysicalDevice gpu, VkDevice dev, uint32_t w, uint32_t h, VkImage *img,
+                            VkDeviceMemory *mem, diatom_gpu_image *out, char *why, size_t n)
 {
-	const uint32_t W = 64, H = 64;
 	const uint64_t linear = 0;   /* DRM_FORMAT_MOD_LINEAR */
 	VkImageDrmFormatModifierListCreateInfoEXT ml = {
 		VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT, NULL, 1, &linear };
 	VkExternalMemoryImageCreateInfo ext = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, &ml,
 	                                        VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT };
 	VkImageCreateInfo ici = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &ext, 0, VK_IMAGE_TYPE_2D,
-		VK_FORMAT_R8G8B8A8_UNORM, { W, H, 1 }, 1, 1, VK_SAMPLE_COUNT_1_BIT,
+		VK_FORMAT_R8G8B8A8_UNORM, { w, h, 1 }, 1, 1, VK_SAMPLE_COUNT_1_BIT,
 		VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT,
 		VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 		VK_SHARING_MODE_EXCLUSIVE, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED };
-	VkImage img = VK_NULL_HANDLE;
-	VkDeviceMemory mem = VK_NULL_HANDLE;
-	VkCommandPool pool = VK_NULL_HANDLE;
-	VkCommandBuffer cb = VK_NULL_HANDLE;
-	VkSemaphore sem = VK_NULL_HANDLE;
-	VkQueue q;
+	VkImageSubresource sub = { VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, 0, 0 };
+	VkSubresourceLayout lay;
 	VkMemoryRequirements req;
-	int mem_fd = -1, sync_fd = -1;
-	bool ok = false;
 
-	p_vkGetDeviceQueue(dev, qf, 0, &q);
-	if (p_vkCreateImage(dev, &ici, NULL, &img) != VK_SUCCESS) {
+	out->fd = -1;
+	if (p_vkCreateImage(dev, &ici, NULL, img) != VK_SUCCESS) {
+		*img = VK_NULL_HANDLE;
 		snprintf(why, n, "no shareable LINEAR RGBA8 image");
-		goto out;
+		return false;
 	}
-	p_vkGetImageMemoryRequirements(dev, img, &req);
+	p_vkGetImageMemoryRequirements(dev, *img, &req);
 	{
-		VkMemoryDedicatedAllocateInfo ded = { VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, NULL, img,
+		VkMemoryDedicatedAllocateInfo ded = { VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, NULL, *img,
 		                                      VK_NULL_HANDLE };
 		VkExportMemoryAllocateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &ded,
 		                                  VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT };
@@ -284,17 +280,55 @@ static bool vk_check_chain(VkPhysicalDevice gpu, VkDevice dev, uint32_t qf, char
 		VkMemoryGetFdInfoKHR gi = { VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, NULL, VK_NULL_HANDLE,
 		                            VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT };
 
-		if (p_vkAllocateMemory(dev, &ai, NULL, &mem) != VK_SUCCESS ||
-		    p_vkBindImageMemory(dev, img, mem, 0) != VK_SUCCESS) {
+		if (p_vkAllocateMemory(dev, &ai, NULL, mem) != VK_SUCCESS) {
+			*mem = VK_NULL_HANDLE;
 			snprintf(why, n, "no memory for the shared image");
-			goto out;
+			return false;
 		}
-		gi.memory = mem;
-		if (p_vkGetMemoryFdKHR(dev, &gi, &mem_fd) != VK_SUCCESS || mem_fd < 0) {
+		if (p_vkBindImageMemory(dev, *img, *mem, 0) != VK_SUCCESS) {
+			snprintf(why, n, "no memory for the shared image");
+			return false;
+		}
+		gi.memory = *mem;
+		if (p_vkGetMemoryFdKHR(dev, &gi, &out->fd) != VK_SUCCESS || out->fd < 0) {
+			out->fd = -1;
 			snprintf(why, n, "the shared image's dma-buf not exported");
-			goto out;
+			return false;
 		}
 	}
+	p_vkGetImageSubresourceLayout(dev, *img, &sub, &lay);
+	out->modifier = linear;
+	out->offset = (uint32_t)lay.offset;
+	out->pitch = (uint32_t)lay.rowPitch;
+	return true;
+}
+
+/* ---- the boot's check ------------------------------------------------------ */
+
+/* A 64x64 image as the core's will be (LINEAR, exportable, a dedicated
+ * allocation), cleared to a colour, its dma-buf and its end handed to the
+ * port, which reads it back in GL (diatom_port_gpu_image_check) */
+static bool vk_check_chain(VkPhysicalDevice gpu, VkDevice dev, uint32_t qf, char *why, size_t n)
+{
+	const uint32_t W = 64, H = 64;
+	VkImage img = VK_NULL_HANDLE;
+	VkDeviceMemory mem = VK_NULL_HANDLE;
+	VkCommandPool pool = VK_NULL_HANDLE;
+	VkCommandBuffer cb = VK_NULL_HANDLE;
+	VkSemaphore sem = VK_NULL_HANDLE;
+	VkQueue q;
+	diatom_gpu_images gi;
+	int sync_fd = -1;
+	bool ok = false;
+
+	memset(&gi, 0, sizeof gi);
+	gi.w = (int)W;
+	gi.h = (int)H;
+	gi.fourcc = DIATOM_VK_FOURCC_ABGR8888;
+	gi.count = 1;
+	gi.img[0].fd = -1;
+	p_vkGetDeviceQueue(dev, qf, 0, &q);
+	if (!vk_shared_image(gpu, dev, W, H, &img, &mem, &gi.img[0], why, n)) goto out;
 	{
 		VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, qf };
 		VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL,
@@ -344,26 +378,10 @@ static bool vk_check_chain(VkPhysicalDevice gpu, VkDevice dev, uint32_t qf, char
 			goto out;
 		}
 	}
-	{
-		VkImageSubresource sub = { VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, 0, 0 };
-		VkSubresourceLayout lay;
-		diatom_gpu_images gi;
-
-		p_vkGetImageSubresourceLayout(dev, img, &sub, &lay);
-		memset(&gi, 0, sizeof gi);
-		gi.w = (int)W;
-		gi.h = (int)H;
-		gi.fourcc = DIATOM_VK_FOURCC_ABGR8888;
-		gi.count = 1;
-		gi.img[0].fd = mem_fd;
-		gi.img[0].modifier = linear;
-		gi.img[0].offset = (uint32_t)lay.offset;
-		gi.img[0].pitch = (uint32_t)lay.rowPitch;
-		ok = diatom_port_gpu_image_check(&gi, sync_fd, 0xff332211u, why, n);
-	}
+	ok = diatom_port_gpu_image_check(&gi, sync_fd, 0xff332211u, why, n);
 out:
 	if (sync_fd >= 0) close(sync_fd);
-	if (mem_fd >= 0) close(mem_fd);
+	if (gi.img[0].fd >= 0) close(gi.img[0].fd);
 	p_vkDeviceWaitIdle(dev);
 	if (sem) p_vkDestroySemaphore(dev, sem, NULL);
 	if (pool) p_vkDestroyCommandPool(dev, pool, NULL);
@@ -460,6 +478,10 @@ static pthread_mutex_t  g_mx = PTHREAD_MUTEX_INITIALIZER;   /* the pending list,
 static vkshare_pending  g_pending;
 static VkCommandBuffer  g_cmds[16];
 static unsigned         g_ncmds;
+static bool             g_shares;                  /* the core offered images of its own (diatom_vk_images) */
+static diatom_gpu_spec  g_spec;                    /* what this game's frames were begun with */
+
+#include "vkcopy.h"
 
 static void vk_lock(void *handle)   { (void)handle; pthread_mutex_lock(&g_queue_mx); }
 static void vk_unlock(void *handle) { (void)handle; pthread_mutex_unlock(&g_queue_mx); }
@@ -475,7 +497,7 @@ static uint32_t vk_mask(void *handle)
 static void vk_wait_index(void *handle)
 {
 	(void)handle;
-	diatom_port_gpu_slot();
+	vkcopy_done(diatom_port_gpu_slot());
 }
 
 static uint32_t vk_index(void *handle)
@@ -495,6 +517,12 @@ static void vk_signal(void *handle, VkSemaphore s)
 
 	(void)handle;
 	if (!s) return;
+	if (g_copy.on) {              /* signalled once its image is drawn from */
+		pthread_mutex_lock(&g_mx);
+		g_copy.signal = s;
+		pthread_mutex_unlock(&g_mx);
+		return;
+	}
 	si.signalSemaphoreCount = 1;
 	si.pSignalSemaphores = &s;
 	pthread_mutex_lock(&g_queue_mx);
@@ -527,8 +555,11 @@ static void vk_set_image(void *handle, const struct retro_vulkan_image *image, u
 	unsigned ncmds;
 
 	(void)handle;
-	(void)src_queue_family;
 	__atomic_store_n(&g_drew, true, __ATOMIC_RELAXED);
+	if (!g_shares) {
+		vkcopy_take(image, nsem, sems, src_queue_family);
+		return;
+	}
 	pthread_mutex_lock(&g_mx);
 	for (i = 0; i < DIATOM_GPU_SLOTS; i++) {
 		if (g_image[i]) known = true;
@@ -579,6 +610,7 @@ bool diatom_vk_images(const struct diatom_vk_images *in)
 	bool ok;
 
 	pthread_mutex_lock(&g_mx);
+	g_shares = true;
 	ok = vkshare_pend(&g_pending, in, 4096, 4096, why, sizeof why);
 	pthread_mutex_unlock(&g_mx);
 	if (!ok) logf_(DIATOM_LOG_ERROR, "vk: the core's shared images refused: %s", why);
@@ -603,6 +635,11 @@ void diatom_vk_frame(void)
 	pthread_mutex_unlock(&g_mx);
 }
 
+void diatom_vk_present(unsigned w, unsigned h)
+{
+	if (g_live && g_copy.on) vkcopy_present(w, h);
+}
+
 bool diatom_vk_start(const diatom_gpu_spec *spec)
 {
 	char why[200] = "";
@@ -618,6 +655,9 @@ bool diatom_vk_start(const diatom_gpu_spec *spec)
 	pthread_mutexattr_destroy(&ma);
 	memset(&g_ctx, 0, sizeof g_ctx);
 	memset(g_image, 0, sizeof g_image);
+	memset(&g_copy, 0, sizeof g_copy);
+	g_shares = false;
+	g_spec = *spec;
 	__atomic_store_n(&g_drew, false, __ATOMIC_RELAXED);
 	diatom_port_vk_env(true);
 	g_trying = 1;
@@ -710,6 +750,7 @@ fail:
 
 bool diatom_vk_shown(void)
 {
+	char why[200] = "";
 	int i;
 	bool shown = false;
 
@@ -717,6 +758,14 @@ bool diatom_vk_shown(void)
 	for (i = 0; i < DIATOM_GPU_SLOTS; i++) shown = shown || g_image[i];
 	pthread_mutex_unlock(&g_mx);
 	if (shown) return true;
+	if (!g_shares) {
+		if (vkcopy_begin(g_spec.max_w, g_spec.max_h, !g_spec.top_down, why, sizeof why)) {
+			logf_(DIATOM_LOG_INFO, "vk: the core shares no images: its frames are drawn into %ux%u ones",
+			      g_copy.w, g_copy.h);
+			return true;
+		}
+		logf_(DIATOM_LOG_ERROR, "vk: no images for the core's frames: %s", why);
+	}
 	g_ready = 0;
 	logf_(DIATOM_LOG_ERROR, "vk: the core's frames cannot be shown; Vulkan cores draw with OpenGL ES this run");
 	return false;
@@ -736,6 +785,7 @@ void diatom_vk_end(void)
 
 	if (!g_live) return;
 	diatom_vk_idle();
+	vkcopy_end();
 	for (i = 0; i < DIATOM_GPU_SLOTS; i++) {
 		if (g_sem[i] && g_ctx.device) p_vkDestroySemaphore(g_ctx.device, g_sem[i], NULL);
 		g_sem[i] = VK_NULL_HANDLE;

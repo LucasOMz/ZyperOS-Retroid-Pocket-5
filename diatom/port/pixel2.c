@@ -81,7 +81,9 @@
  * (plastron's Mesa patch), right for PPSSPP, which writes its indices
  * before it records the draw. Tekken 6 ran at 43% of its speed without it,
  * 100% with it (2026-12-20). */
+#ifndef VK_GPU_ENV
 #define VK_GPU_ENV "PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1", "PANVK_INDEX_RANGE_CPU=1", NULL
+#endif
 /* Whether the handheld brings its own volume windows (RK_LEVELS 1:
  * SPK_ATT_TOP, SPK_ATT_BOTTOM, HP_ATT_TOP, HP_ATT_BOTTOM) and boost cells
  * (RK_BOOST_VOL_CELLS), the launcher's for it (the R36S's in port/r36s.c,

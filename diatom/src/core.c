@@ -888,6 +888,9 @@ static bool core_start_once(diatom_core *c, const char *rom_path)
  * is PCSX2, whose machine, recompilers and tables are the process's. Read, not
  * measured: unloaded, a game starts as the first one does.
  *
+ * And the newer Flycast (Flycast 2026, mk/patches/flycast-library-name.patch)
+ * and SwanStation: nobody here has read them for this, so they start clean.
+ *
  * By name, because nothing a core declares says so.
  *
  * And every core ZyperOS did not ship, which is the case nobody can name
@@ -913,20 +916,41 @@ static bool one_game_per_load(const diatom_core *c)
 	                           !strcmp(si.library_name, "PrBoom") ||
 	                           !strcmp(si.library_name, "blueMSX") ||
 	                           !strcmp(si.library_name, "ARMSX2") ||
+	                           !strcmp(si.library_name, "Flycast 2026") ||
+	                           !strcmp(si.library_name, "SwanStation") ||
 	                           !strcmp(si.library_name, "Flycast"));
+}
+
+/* The core put down and unloaded: the registry opens it again for its next
+ * game. Its option table goes first: it borrows the library's strings. */
+static void core_unload(diatom_core *c)
+{
+	if (c->initialized) {
+		c->deinit();
+		c->initialized = false;
+	}
+	diatom_options_forget(c);
+	dlclose(c->handle);
+	c->handle = NULL;
 }
 
 /* A game whose core could not get its frames shown on Vulkan is loaded once
  * more. The core asks whether Vulkan works here as it loads, hears no
  * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again
- * in between, as between two games on the GPU (diatom_core_stop). Not for a
- * core that must also be unloaded: only the registry opens a core again. */
+ * in between, as between two games on the GPU (diatom_core_stop), and a core
+ * that runs one game per load is unloaded and opened again, as between any
+ * two of its games. */
 bool diatom_core_start(diatom_core *c, const char *rom_path)
 {
 	if (core_start_once(c, rom_path)) return true;
-	if (!diatom_hw_vulkan_failed() || one_game_per_load(c)) return false;
+	if (!diatom_hw_vulkan_failed()) return false;
 	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
-	if (c->initialized) {
+	if (one_game_per_load(c)) {
+		core_unload(c);
+		unstage(c);   /* its name would go with the core opened over it */
+		if (diatom_core_resident(c->path) != c) return false;
+		diatom_env_rebind(c);
+	} else if (c->initialized) {
 		c->deinit();
 		c->initialized = false;
 	}
@@ -964,17 +988,8 @@ void diatom_core_stop(diatom_core *c)
 		 * ends, and both N64 cores do (hw.c) */
 		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
-		 * unloaded; the registry opens it again for its next game. Its
-		 * option table goes first: it borrows the library's strings. */
-		if (one_game_per_load(c)) {
-			if (c->initialized) {
-				c->deinit();
-				c->initialized = false;
-			}
-			diatom_options_forget(c);
-			dlclose(c->handle);
-			c->handle = NULL;
-		}
+		 * unloaded */
+		if (one_game_per_load(c)) core_unload(c);
 	}
 	/* Last, once the core has unloaded its game and, if it is put down,
 	 * ended too: nothing of it reads the staged file after this. */

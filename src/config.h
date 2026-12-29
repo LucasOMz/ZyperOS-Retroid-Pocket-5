@@ -154,8 +154,10 @@ typedef struct {
 	bool map_two;
 	/* The libretro controller type the core gets for port 0, 0 for its
 	 * plain joypad; sent with RUN as controller=. From a
-	 * `controller|tag|n` line. */
+	 * `controller|tag|n` line. A core that numbers its types another way
+	 * has its own, from a `controller|tag|core|n` line. */
 	unsigned controller;
+	struct { char core[CFG_STR]; unsigned type; } core_controller;
 	/* "dpad": the d-pad is the core's left analog stick, for a system its
 	 * games play with a stick and the device has none (Diatom's stick.h);
 	 * "toggle": R2 turns the d-pad into the stick and back, for a system

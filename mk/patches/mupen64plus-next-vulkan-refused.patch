@@ -1,0 +1,42 @@
+A frontend that refuses Vulkan gets GLideN64. With paraLLEl-RDP chosen the core
+asked for Vulkan and did not load without it, so a game whose Vulkan start
+failed had nothing to fall back to: Diatom refuses it at the game's next start
+(RUN novulkan=1) and the core goes on with OpenGL ES. Nothing changes in a build
+without paraLLEl-RDP (HAVE_PARALLEL_RDP).
+
+(ZyperOS, for the Nintendo 64 shelf.)
+
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -1950,6 +1950,16 @@
+ 
+     update_variables(true);
+ 
++#ifdef HAVE_PARALLEL_RDP
++    /* Asked before anything is set up for either renderer: a frontend that
++     * has no Vulkan gets GLideN64, and its RSP, as with no option set */
++    if (current_rdp_type == RDP_PLUGIN_PARALLEL && !retro_init_vulkan())
++    {
++        plugin_connect_rdp_api(RDP_PLUGIN_GLIDEN64);
++        plugin_connect_rsp_api(RSP_PLUGIN_HLE);
++    }
++#endif
++
+     if(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer)
+     {
+        initializing = true;
+@@ -1972,14 +1982,6 @@
+         return false;
+     }
+ 
+-#ifdef HAVE_PARALLEL_RDP
+-    if (current_rdp_type == RDP_PLUGIN_PARALLEL)
+-    {
+-        if (!retro_init_vulkan())
+-            return false;
+-    }
+-#endif
+-
+     game_data = malloc(game->size);
+     memcpy(game_data, game->data, game->size);
+     game_size = game->size;

@@ -261,6 +261,19 @@ $(VKFALLBACK_TEST): test/vkfallback_test.c src/hw.c src/diatom.h include/diatom_
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Iinclude -Isrc -o $@ test/vkfallback_test.c src/hw.c
 
+# And the game loaded again after it, by core.c, with two cores made here: one
+# that stays open and one unloaded after each game (Mupen64Plus-Next's name)
+VKRELOAD_TEST := $(BUILD)/vkreload-test
+.PHONY: check-vkreload
+check-vkreload: $(VKRELOAD_TEST)
+	@./$(VKRELOAD_TEST) $(BUILD)/vkreload/stays_libretro.so $(BUILD)/vkreload/once_libretro.so
+
+$(VKRELOAD_TEST): test/vkreload_test.c test/vkreload_core.c src/core.c src/diatom.h
+	@mkdir -p $(BUILD)/vkreload
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fPIC -shared -Isrc -DNAME='"Stays"' -o $(BUILD)/vkreload/stays_libretro.so test/vkreload_core.c
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fPIC -shared -Isrc -DNAME='"Mupen64Plus-Next"' -o $(BUILD)/vkreload/once_libretro.so test/vkreload_core.c
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -rdynamic -Iinclude -Isrc -o $@ test/vkreload_test.c src/core.c src/corefail.c -ldl -lpthread -lz
+
 # The line a crash leaves the launcher (src/crashline.h), draw=vulkan on it
 # where the core's Vulkan start was not proven yet. Offline.
 CRASHLINE_TEST := $(BUILD)/crashline-test

@@ -80,5 +80,17 @@ int main(void)
 	   "Vulkan chosen in the game: offered Vulkan again");
 	vkstart_note("PSP", "Game.cso", "1.1.3");
 	ck(vkstart_failed("PSP", "Game.cso", "1.1.3"), "it crashes again: the note is back");
+
+	/* Every other core with a Vulkan renderer, each by its own option */
+	ck(!strcmp(SHOWN("Game.cso", "armsx2_renderer", "Vulkan"), "OpenGL") &&
+	   !strcmp(SHOWN("Game.cso", "dolphin_renderer", "Vulkan"), "OpenGL") &&
+	   !strcmp(SHOWN("Game.cso", "reicast_renderer", "vulkan"), "auto") &&
+	   !strcmp(SHOWN("Game.cso", "swanstation_GPU_Renderer", "Vulkan"), "OpenGL") &&
+	   !strcmp(SHOWN("Game.cso", "mupen64plus-rdp-plugin", "parallel"), "gliden64"),
+	   "the other cores' options say what each draws with instead");
+	ck(!strcmp(SHOWN("Game.cso", "mupen64plus-rdp-plugin", "angrylion"), "angrylion"),
+	   "a renderer that is neither is shown as it is");
+	ck(vkstart_picked("PSP", "Game.cso", "dolphin_renderer", "Vulkan") && !vkstart_failed("PSP", "Game.cso", "1.1.3"),
+	   "and Vulkan chosen in any of them is the way back");
 	return g_fails ? 1 : 0;
 }

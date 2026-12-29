@@ -38,7 +38,9 @@
 #define RK_HUD_ZONE_B    "gpu-top-thermal"
 #define RK_HUD_BATTERY   "/sys/class/power_supply/battery/capacity"
 
-/* No Vulkan cores here yet: Turnip is in the image, and none was run on it */
-#define RK_VULKAN 0
+/* Vulkan cores draw on Turnip, Mesa's for the Adreno, with none of the opt-ins
+ * the Pixel 2's PanVK needs (its VK_GPU_ENV): Turnip loads by itself */
+#define RK_VULKAN 1
+#define VK_GPU_ENV NULL
 
 #include "pixel2.c"

@@ -93,7 +93,8 @@ int main(void)
 
 	CHECK(!strcmp(cst_library("parallel_n64"), "ParaLLEl N64"), "ParallelN64 names itself ParaLLEl N64");
 	CHECK(!strcmp(cst_library("mupen64plus_next"), "Mupen64Plus-Next"), "Mupen64Plus-Next its own name");
-	CHECK(!cst_library("flycast2021") && !cst_library(NULL), "a core not listed has none");
+	CHECK(!cst_library("armsx2") && !cst_library(NULL), "a core not listed has none");
+	CHECK(strcmp(cst_library("flycast"), cst_library("flycast2021")), "the two Flycasts by different names");
 	/* The Game Boy shelves' two (1.0.7) */
 	CHECK(!strcmp(cst_library("mgba"), "mGBA") && !strcmp(cst_library("gambatte"), "Gambatte"),
 	      "mGBA and Gambatte by their own names");

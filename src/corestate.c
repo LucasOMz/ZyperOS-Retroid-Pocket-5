@@ -50,6 +50,16 @@ static const struct { const char *core, *library; } LIBRARY[] = {
 	 * gpsp_config.h GPSP_NAME, at the commit mk/build-small-cores.sh builds
 	 * (mk/gpsp-check.sh holds the built core to it) */
 	{ "gpsp",             "gpSP" },
+	/* The PlayStation's two: libretro/pcsx_rearmed's frontend/libretro.c and
+	 * libretro/swanstation's src/libretro/libretro_host_interface.cpp, as
+	 * the built cores answered (2026-12-29) */
+	{ "pcsx_rearmed",     "PCSX-ReARMed" },
+	{ "swanstation",      "SwanStation" },
+	/* The Dreamcast shelves' two. Both write "Flycast" there, so the newer
+	 * one is given a name of its own (mk/patches/flycast-library-name.patch):
+	 * a state from a card of before is flycast2021's */
+	{ "flycast2021",      "Flycast" },
+	{ "flycast",          "Flycast 2026" },
 	/* Beehive's (.hive packs), each beside the stock core it is a fork of:
 	 * the library_name its libretro.c writes, at the commit
 	 * mk/build-small-cores.sh or mk/build-yabasanshiro-beehive.sh builds

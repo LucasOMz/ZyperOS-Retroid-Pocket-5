@@ -8,13 +8,14 @@
 # which ZyperOS has not; the same tree has a libretro core (pcsx2-libretro),
 # built here, that draws on a context sharing the frontend's.
 #
-# OpenGL ES alone (USE_GLES, no USE_VULKAN): what Diatom gives a core where its
-# port runs no Vulkan cores.
+# Vulkan and OpenGL ES (USE_VULKAN, USE_GLES), Vulkan its own first choice. Its
+# armsx2_renderer option says which, and one the frontend refuses is the other:
+# where Diatom's port runs no Vulkan cores the core draws with OpenGL ES.
 #
 # Built with clang, the only compiler besides MSVC that PCSX2 supports (its
 # cmake/BuildParameters.cmake says so), against a Buildroot output's sysroot
 # and GCC runtime, so the core runs on the system it was built for. What that
-# system has not (LZ4, SDL3, libpcap, plutovg, plutosvg) is built static, in
+# system has not (LZ4, SDL3, libpcap, plutovg, plutosvg, shaderc) is built static, in
 # the versions of ARMSX2's own build-dependencies-runner.sh, and goes inside
 # the core. For each CPU of ZYDEV_CPU, vendor/cores-<cpu>/; only the Retroid
 # Pocket 5's (cortex-a77) was built.
@@ -86,6 +87,17 @@ get sdl3 $GH/libsdl-org/SDL/releases/download/release-3.2.26/SDL3-3.2.26.tar.gz 
 get pcap $GH/the-tcpdump-group/libpcap/archive/libpcap-1.10.5/libpcap-1.10.5.tar.gz \
 	6cd9835338ca334b699b1217e2aee2b873463c76aafd19b8b9d4710554f025ac
 
+# shaderc turns its Vulkan shaders to SPIR-V as a game starts; with the sources
+# its own build pins, .github/workflows/scripts/linux/build-dependencies-qt.sh
+get shaderc $GH/google/shaderc/archive/refs/tags/v2026.2.tar.gz \
+	f924178e75e3293082481b25ed64d5e48a795b479dac3bd3c83d23070855df42
+get glslang $GH/KhronosGroup/glslang/archive/275822a6261ee689aadb1da5f09a0ec2f058685c.tar.gz \
+	971848a1cc639ce8dc244e778b17efe0f690e32ac398a75e31d1c67ad06d3e0a
+get spirv-headers $GH/KhronosGroup/SPIRV-Headers/archive/58006c901d1d5c37dece6b6610e9af87fa951375.tar.gz \
+	a6cb1b300bb8171795e116457e858e555334749f9cacaed8068ae0ef8681110c
+get spirv-tools $GH/KhronosGroup/SPIRV-Tools/archive/6337eb62cadd7d124ac6789bf39c0f71148f0a73.tar.gz \
+	e156be0bd81c8812f1bff8e520422bfa9df61b3045587b9eb483185f1074a7b2
+
 # clang on the Buildroot output: its sysroot, and its GCC's libgcc and libstdc++
 DEPS="$SRC/deps-$CPU"
 cat > "$SRC/clang-$CPU.cmake" <<END
@@ -135,6 +147,11 @@ dep pcap "$SRC/pcap" -DDISABLE_DBUS=ON -DDISABLE_RDMA=ON -DDISABLE_DAG=ON -DDISA
 dep plutovg "$SRC/tree/3rdparty/plutovg" -DPLUTOVG_BUILD_EXAMPLES=OFF
 dep plutosvg "$SRC/tree/3rdparty/plutosvg" -DPLUTOSVG_ENABLE_FREETYPE=ON -DPLUTOSVG_BUILD_EXAMPLES=OFF
 
+for t in glslang spirv-headers spirv-tools; do ln -sfn "$SRC/$t" "$SRC/shaderc/third_party/$t"; done
+dep shaderc "$SRC/shaderc" -DSHADERC_SKIP_TESTS=ON -DSHADERC_SKIP_EXAMPLES=ON -DSHADERC_SKIP_COPYRIGHT_CHECK=ON \
+	-DSPIRV_SKIP_EXECUTABLES=ON -DENABLE_GLSLANG_BINARIES=OFF -DSPIRV_SKIP_TESTS=ON
+rm -f "$DEPS"/lib/libshaderc_shared.so*
+
 # No patches.zip (ARMSX2_EMBED_PATCHES): the widescreen and no-interlacing
 # patches are thousands of players' files (PCSX2/pcsx2_patches), with no license
 # in their repository, and the build would fetch whatever is newest that day.
@@ -144,7 +161,7 @@ cmake -G Ninja -S . -B "$SRC/build-$CPU" -DCMAKE_TOOLCHAIN_FILE="$SRC/clang-$CPU
 	-DCMAKE_BUILD_TYPE=Release -DARMSX2_VERSION=2.9.5 \
 	-DENABLE_LIBRETRO=ON -DENABLE_QT_UI=OFF -DENABLE_SDL_FRONTEND=OFF -DENABLE_GSRUNNER=OFF \
 	-DENABLE_TESTS=OFF -DENABLE_RECOMPILER_TEST_HOOKS=OFF -DENABLE_SETCAP=OFF -DUSE_BACKTRACE=OFF \
-	-DX11_API=OFF -DWAYLAND_API=OFF -DUSE_VULKAN=OFF -DUSE_OPENGL=ON -DUSE_GLES=ON \
+	-DX11_API=OFF -DWAYLAND_API=OFF -DUSE_VULKAN=ON -DUSE_OPENGL=ON -DUSE_GLES=ON \
 	-DLTO_PCSX2_CORE=ON -DARMSX2_EMBED_PATCHES=OFF -DHOST_PAGE_SIZE=4096 -DHOST_CACHE_LINE_SIZE=64 \
 	-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
 cmake --build "$SRC/build-$CPU" --target pcsx2-libretro

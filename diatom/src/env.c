@@ -1711,3 +1711,8 @@ void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps)
 	c->set_input_poll(cb_input_poll);
 	c->set_input_state(cb_input_state);
 }
+
+void diatom_env_rebind(diatom_core *c)
+{
+	diatom_env_bind(c, g_policy, g_caps);
+}

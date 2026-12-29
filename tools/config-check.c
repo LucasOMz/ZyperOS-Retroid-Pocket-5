@@ -259,6 +259,7 @@ int main(void)
 	      "pace|LAT|exact\n"
 	      "pace|BLK|core\n"
 	      "controller|LAT|517\n"
+	      "controller|LAT|other|261\n"
 	      "rumble|LAT|35\n"
 	      "needs|NAM|gpu-frames\n"
 	      "needs|LOW|teleporter\n"
@@ -317,6 +318,16 @@ int main(void)
 		ck(s && s->controller == 517 && !s->map[0] && !s->power[0],
 		   "controller| gives the number, and nothing else");
 		s = find(&c, "Late");
+		if (s) {
+			system_cfg o = *s;
+
+			o.pace[0] = '\0';
+			cfg_run_keys_at(&o, false, NULL, 100, keys, sizeof keys);
+			ck(strstr(keys, "controller=517") != NULL, "a type for another core is not this one's");
+			snprintf(o.core, sizeof o.core, "other");
+			cfg_run_keys_at(&o, false, NULL, 100, keys, sizeof keys);
+			ck(strstr(keys, "controller=261") != NULL, "and that core's own goes over the system's");
+		}
 		ck(s && !strcmp(s->power, "light") && s->controller == 517,
 		   "lines after the system they name still reach it");
 		s = find(&c, "Black");

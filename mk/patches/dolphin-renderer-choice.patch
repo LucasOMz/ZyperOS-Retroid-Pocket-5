@@ -1,0 +1,62 @@
+The option "Graphics Backend" says Vulkan or OpenGL ES by name. It had
+"Hardware" alone, what the frontend answers GET_PREFERRED_HW_RENDER with, so a
+player had no way to try a game on the other: which one draws a game better is
+the game's own. The one the frontend refuses is the other one, and "Hardware"
+stays as it was, the default.
+
+(ZyperOS, for the GameCube shelf: Diatom gives a core both.)
+
+diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
+index 95e4293..ddfbc81 100644
+--- a/Source/Core/DolphinLibretro/Boot.cpp
++++ b/Source/Core/DolphinLibretro/Boot.cpp
+@@ -722,7 +722,8 @@ bool retro_load_game(const struct retro_game_info* game)
+   Libretro::Video::Init();
+   // The hardware renderer was asked for and no hardware context was granted (e.g. no GLES 3): fail the load so the
+   // frontend reports it, rather than run on the null backend behind a black screen.
+-  if (Libretro::Options::GetCached<std::string>(Libretro::Options::gfx_settings::RENDERER) == "Hardware" &&
++  const std::string renderer = Libretro::Options::GetCached<std::string>(Libretro::Options::gfx_settings::RENDERER);
++  if (renderer != "Software" && renderer != "Null" &&
+       Libretro::Video::hw_render.context_type == RETRO_HW_CONTEXT_NONE)
+   {
+     ERROR_LOG_FMT(VIDEO, "No hardware render context was granted; refusing to load");
+diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
+index c462af6..fd29eed 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.cpp
++++ b/Source/Core/DolphinLibretro/Common/Options.cpp
+@@ -871,6 +871,8 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     CATEGORY_GFX_SETTINGS,
+     {
+       { "Hardware", "Hardware" },
++      { "Vulkan",   "Vulkan" },
++      { "OpenGL",   "OpenGL ES" },
+   #if defined(_DEBUG) || defined(DEBUGFAST)
+       { "Software", "Software Renderer" },
+       { "Null",     "Null Renderer" },
+diff --git a/Source/Core/DolphinLibretro/Video.cpp b/Source/Core/DolphinLibretro/Video.cpp
+index 83d1810..13394d6 100644
+--- a/Source/Core/DolphinLibretro/Video.cpp
++++ b/Source/Core/DolphinLibretro/Video.cpp
+@@ -106,6 +106,22 @@ void Init()
+   std::string renderer = Libretro::Options::GetCached<std::string>(
+     Libretro::Options::gfx_settings::RENDERER);
+ 
++  // The one asked for by name first, then what a frontend that refuses it has
++  if (renderer == "Vulkan" || renderer == "OpenGL")
++  {
++#ifdef HAS_VULKAN
++    if (renderer == "Vulkan" && SetHWRender(RETRO_HW_CONTEXT_VULKAN))
++      return;
++#endif
++#ifdef HAS_OPENGL
++    if (SetHWRender(RETRO_HW_CONTEXT_OPENGLES_VERSION, 3, 2))
++      return;
++    if (SetHWRender(RETRO_HW_CONTEXT_OPENGLES3))
++      return;
++#endif
++    renderer = "Hardware";
++  }
++
+   if (renderer == "Hardware")
+   {
+     retro_hw_context_type preferred = RETRO_HW_CONTEXT_NONE;

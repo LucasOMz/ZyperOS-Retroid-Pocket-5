@@ -12,11 +12,14 @@
 # device on OpenGL ES 3: the aarch64 dynarec, GLideN64 on GLES 3. A Cortex-A35
 # runs what an A53 does. HLE RSP (no paraLLEl, which wants Vulkan).
 #
-# Two patches of ours. mk/patches/mupen64plus-next-new-frame-swap.patch:
+# Three patches of ours. mk/patches/mupen64plus-next-new-frame-swap.patch:
 # GLideN64 hands over a frame only when there is a new picture, not at every
 # vertical interrupt (the patch says why). And
 # mk/patches/mupen64plus-next-cothread-delete.patch: the emulation's cothread
 # is deleted as the core is put down; each game left its 8 MiB stack in Diatom.
+# mk/patches/mupen64plus-next-vulkan-refused.patch: with paraLLEl-RDP built in,
+# which it is not here, a frontend that refuses Vulkan gets GLideN64
+# (mk/build-cores-cpu.sh).
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
 # mk/patches/libco-aarch64-fpregs.patch): the core runs the whole emulation,
@@ -58,7 +61,8 @@ rm -rf "$SRC/mupen64plus-libretro-nx-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/mupen64plus-libretro-nx-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-new-frame-swap.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-cothread-delete.patch")
+ patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-cothread-delete.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-vulkan-refused.patch")
 sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/mupen64plus-libretro-nx-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/mupen64plus-libretro-nx-$PIN:/src" -w /src \

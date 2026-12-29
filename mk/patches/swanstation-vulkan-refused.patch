@@ -1,0 +1,31 @@
+A frontend that refuses Vulkan gets the OpenGL renderer, where the core went
+on with the software one: Diatom refuses it at a game's next start when the
+Vulkan one failed (RUN novulkan=1). And a frontend that prefers OpenGL ES 3 is
+asked for OpenGL ES first, as one that prefers ES 2 or a later one is.
+
+(ZyperOS, for the PlayStation shelf.)
+
+--- a/src/libretro/libretro_host_interface.cpp
++++ b/src/libretro/libretro_host_interface.cpp
+@@ -2227,12 +2227,19 @@
+ 
+     case GPURenderer::HardwareVulkan:
+       m_hw_render_callback_valid = LibretroVulkanHostDisplay::RequestHardwareRendererContext(&m_hw_render_callback);
+-      break;
++      if (m_hw_render_callback_valid)
++        break;
++      // A frontend with no Vulkan: its OpenGL before the software renderer
++      m_hw_render_callback = {};
++      m_hw_render_callback.context_reset = HardwareRendererContextReset;
++      m_hw_render_callback.context_destroy = HardwareRendererContextDestroy;
++      [[fallthrough]];
+ 
+     case GPURenderer::HardwareOpenGL:
+     {
+       const bool prefer_gles =
+-        (preferred_renderer == RETRO_HW_CONTEXT_OPENGLES2 || preferred_renderer == RETRO_HW_CONTEXT_OPENGLES_VERSION);
++        (preferred_renderer == RETRO_HW_CONTEXT_OPENGLES2 || preferred_renderer == RETRO_HW_CONTEXT_OPENGLES3 ||
++         preferred_renderer == RETRO_HW_CONTEXT_OPENGLES_VERSION);
+       m_hw_render_callback_valid =
+         LibretroOpenGLHostDisplay::RequestHardwareRendererContext(&m_hw_render_callback, prefer_gles);
+     }

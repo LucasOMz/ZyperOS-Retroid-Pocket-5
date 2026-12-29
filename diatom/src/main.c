@@ -1125,6 +1125,7 @@ void diatom_on_video(const void *data, unsigned w, unsigned h, size_t pitch)
 		g_frame_h = (int)h;
 		g_frame_fresh = true;
 		g_frame_gpu = true;
+		diatom_vk_present(w, h);
 		return;
 	}
 	g_frame_gpu = false;

@@ -168,6 +168,8 @@ int          diatom_core_premap(const char *dir, const char *names, int *had, in
 
 /* env.c */
 void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps);
+/* The same session's core, unloaded and opened again (diatom_core_start) */
+void diatom_env_rebind(diatom_core *c);
 /* What GET_GAME_INFO_EXT answers: a game Diatom unzipped for a core that takes
  * the bytes, set just before retro_load_game and NULL again just after. While
  * NULL the call is refused, as it always was for every other game. */
@@ -247,6 +249,10 @@ bool diatom_vk_negotiation(const void *iface);
 bool diatom_vk_images(const struct diatom_vk_images *in);
 bool diatom_vk_start(const diatom_gpu_spec *spec);
 void diatom_vk_frame(void);
+/* The core's frame of w x h is drawn (video_refresh with
+ * RETRO_HW_FRAME_BUFFER_VALID): one of a core that shares no images goes on
+ * to the port here (src/vkcopy.h). Nothing for one that does. */
+void diatom_vk_present(unsigned w, unsigned h);
 void diatom_vk_idle(void);
 void diatom_vk_end(void);
 bool diatom_vk_booting(void);
@@ -256,8 +262,9 @@ bool diatom_vk_booting(void);
 bool diatom_vk_unproven(void);
 /* Whether this game may draw with Vulkan (RUN novulkan=, --no-vulkan) */
 void diatom_vk_allow(bool on);
-/* The port shows the images the core draws into. False: they were refused,
- * or the core made none, and Vulkan is not tried again this run. */
+/* The core's frames can be shown: the port took the images it draws into, or
+ * it made none and has ones of Diatom's. False: they were refused, or could
+ * not be made, and Vulkan is not tried again this run. */
 bool diatom_vk_shown(void);
 const void *diatom_vk_interface(void);
 /* And the Vulkan core's three calls, after them (src/diatom_vk.h) */

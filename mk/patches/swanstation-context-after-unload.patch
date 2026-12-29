@@ -1,0 +1,21 @@
+The hardware context going after retro_unload_game no longer crashes. The core
+moved to its software renderer there, and recreated the GPU of a console that
+was already shut down (System::RecreateGPU, SIGSEGV on every exit from a game
+on the GPU). libretro lets a frontend end the context at either time; Diatom
+does it after the unload, which flycast2021 needs (diatom/src/hw.c,
+diatom_hw_unload).
+
+(ZyperOS, for the PlayStation shelf.)
+
+--- a/src/libretro/libretro_host_interface.cpp
++++ b/src/libretro/libretro_host_interface.cpp
+@@ -2369,7 +2369,8 @@
+   m_display = std::make_unique<LibretroHostDisplay>();
+   m_display->CreateRenderDevice(wi, {}, false, false);
+   m_display->InitializeRenderDevice({}, false, false);
+-  System::RecreateGPU(GPURenderer::Software, false);
++  if (!System::IsShutdown())
++    System::RecreateGPU(GPURenderer::Software, false);
+ 
+   if (save_display)
+   {
