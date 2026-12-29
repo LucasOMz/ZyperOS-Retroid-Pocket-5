@@ -38,7 +38,6 @@
 
 #include "device/profile.h"
 #include "inbutton.h"
-#include "keyrepeat.h"
 #include "stickpad.h"
 
 /* Where a press comes from: the handheld's own keys, a keyboard or desk
@@ -46,11 +45,13 @@
  * pad or a keyboard), and a pad or a keyboard plugged in (src/outpad.h) */
 enum { IE_SRC_PAD, IE_SRC_KEYS, IE_SRC_STICK_L, IE_SRC_STICK_R, IE_SRC_AS, IE_SRC_OUT };
 
-/* A button down this long at most as MENU comes is one press with it: up to
- * its first repeat, from where on it is held for what it does. A pad that is
- * read in turns (the Brick's, every 10 ms) says two buttons of one turn in
- * the order of its table, L1 before MENU, however they were pressed. */
-#define IE_TOGETHER_MS REPEAT_DELAY_MS
+/* A button down for less than this as MENU comes is one press with it: two
+ * fingers meant together land within about a tenth of a second. Longer, and
+ * it was pressed for what it does, MENU then for its menu: a page turned with
+ * L1 and MENU after it must not take a screenshot. A pad that is read in
+ * turns (the Brick's, every 10 ms) says two buttons of one turn in the order
+ * of its table, L1 before MENU, however they were pressed. */
+#define IE_TOGETHER_MS 150
 
 /* What the engine says, as it goes */
 typedef struct {

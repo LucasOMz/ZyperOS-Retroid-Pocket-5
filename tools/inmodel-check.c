@@ -590,27 +590,33 @@ static void chords(const device_profile *p)
 		ck(!r.presses[b] && !r.presses[IN_MENU] && (act == MK_SHOT ? g_shots : g_locks) == 1 && g_shots + g_locks == 1,
 		   "%s: %s and MENU in one poll, %s said first, are the chord alone", p->id, hk_key_name(k), hk_key_name(k));
 		/* Some moments before MENU: its press did what it does, once, and
-		 * nothing repeats under the chord */
-		rig_init(&r, p);
-		key(&r, code_of(p, b), 1);
-		r.now += 60;
-		key(&r, menu_code(p), 1);
-		held = ie_chord_held(&r.e, b) && !r.st.down[b];
-		key(&r, menu_code(p), 0);
-		key(&r, code_of(p, b), 0);
-		idle(&r);
-		ck(held && r.presses[b] <= 1 && !r.presses[IN_MENU] && (act == MK_SHOT ? g_shots : g_locks) == 1,
-		   "%s: %s just before MENU is the chord, held no more as itself", p->id, hk_key_name(k));
-		/* Held for what it does (its repeats have begun): MENU is MENU */
-		rig_init(&r, p);
-		key(&r, code_of(p, b), 1);
-		r.now += IE_TOGETHER_MS;
-		key(&r, menu_code(p), 1);
-		key(&r, menu_code(p), 0);
-		key(&r, code_of(p, b), 0);
-		idle(&r);
-		ck(r.presses[b] == 1 && r.presses[IN_MENU] == 1 && !g_shots && !g_locks,
-		   "%s: %s held long before MENU is itself, and MENU opens", p->id, hk_key_name(k));
+		 * nothing repeats under the chord. 200 ms before it, and it was
+		 * pressed for itself, and MENU for its menu */
+		{
+			static const int before[] = { 10, 50, 100, 140, 200 };   /* the last alone is itself */
+			unsigned i;
+
+			for (i = 0; i < sizeof before / sizeof before[0]; i++) {
+				const bool joins = before[i] < 200;
+				uint32_t t0;
+
+				rig_init(&r, p);
+				t0 = r.now;
+				key(&r, code_of(p, b), 1);
+				r.now = t0 + (uint32_t)before[i];
+				key(&r, menu_code(p), 1);
+				held = ie_chord_held(&r.e, b);
+				ck(held == joins && (!joins || !r.st.down[b]), "%s: %s %d ms before MENU is held as %s", p->id,
+				   hk_key_name(k), before[i], joins ? "the chord" : "itself");
+				key(&r, menu_code(p), 0);
+				key(&r, code_of(p, b), 0);
+				idle(&r);
+				ck(r.presses[IN_MENU] == !joins && (act == MK_SHOT ? g_shots : g_locks) == joins &&
+				   g_shots + g_locks == joins && r.presses[b] <= 1 && (joins || r.presses[b] == 1),
+				   "%s: %s %d ms before MENU: %s", p->id, hk_key_name(k), before[i],
+				   joins ? "the chord, once, and no menu" : "itself, then MENU's menu");
+			}
+		}
 	}
 	/* The lock on another key (MENU > System > Hotkeys) */
 	rig_init(&r, p);
