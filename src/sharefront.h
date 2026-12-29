@@ -13,6 +13,12 @@
  * zystream's own port, and stays there when the door shuts, when the name goes
  * and when the launcher leaves for a port.
  *
+ * On the handheld's own hotspot the door is also a phone's sign-in sheet:
+ * every name leads to the handheld there, so what a phone asks to see whether
+ * the network has internet comes to port 80, and any answer but the one it
+ * wants opens the sheet, on the page. The answer names no key: the page asks
+ * for the PIN there as anywhere.
+ *
  * The name is src/mdns.h's, of which there is one for the launcher. File
  * Transfer, Developer Mode's SSH and Player 2 start and stop it for themselves.
  * While one of them has it, it is left as it is, on the link it is on; else the
@@ -22,7 +28,7 @@
 #include <stdbool.h>
 
 typedef struct {
-	const char *addr;       /* the share's address on Wi-Fi; NULL with no share */
+	const char *addr;       /* the share's address on Wi-Fi or the hotspot; NULL with no share, or over the cable */
 	int         port;       /* zystream's */
 	bool        name_held;  /* somebody else keeps the name */
 	bool        name_off;   /* no name on this network (src/link.h, src/share_screen.h) */

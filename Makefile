@@ -5155,10 +5155,24 @@ check-screenshare: build-native/sharehot-check build-native/screenshare-check bu
 	@./build-native/sharebeside-check
 
 # Its address: the name, and port 80 leading to the page (src/sharefront.c)
-build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/mdns.h src/httpd.c src/httpd.h FORCE
+build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/captive.c src/captive.h src/mdns.h src/httpd.c src/httpd.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-	      -o $@ tools/sharefront-check.c src/httpd.c -lz
+	      -o $@ tools/sharefront-check.c src/captive.c src/httpd.c -lz
+
+# A phone that joins a share's hotspot, from its first question to the page:
+# the launcher's own address_look over the real way, DNS and door
+SHAREJOIN_SRC := src/webway.c src/hotspotuse.c src/captive.c src/captivedns.c src/httpd.c
+SHAREJOIN_LOOK ?= src/shareview_screen.c
+check-sharejoin: build-native/sharejoin-check
+	@./build-native/sharejoin-check
+
+build-native/sharejoin-check: tools/sharejoin-check.c tools/joins.h src/sharefront.c src/sharefront.h src/webway.h $(SHAREJOIN_SRC) $(SHAREJOIN_LOOK) FORCE
+	@mkdir -p build-native
+	@sed -n '/^static void address_look(/,/^}/p' $(SHAREJOIN_LOOK) > build-native/sharejoin-look.inc
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -DADDRESS_LOOK='"../build-native/sharejoin-look.inc"' $(SHAREJOIN_FLAGS) \
+	      -o $@ tools/sharejoin-check.c $(SHAREJOIN_SRC) -lz
 
 # A share to a TV beside one to browsers: a TV that fails touches nothing of the other
 build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE

@@ -30,7 +30,8 @@ typedef struct {
  * waited on; every other way is there already. False when it cannot be. */
 bool webway_open(webway *w, hotspot_user user, webway_kind kind);
 /* Each pass of the screen's loop: the hotspot a step on, its questions
- * answered, and zyperos.local on it as soon as it is up. */
+ * answered, and zyperos.local on it as soon as it is up (a share's name is
+ * its door's, sharefront.h, which knows who else has it). */
 void webway_poll(webway *w);
 /* The end, the page's server gone already. A second call does nothing. */
 void webway_close(webway *w);
@@ -38,9 +39,16 @@ void webway_close(webway *w);
 static inline bool webway_hot(const webway *w) { return w->kind == WEBWAY_HOTSPOT; }
 /* The hotspot is on its way */
 static inline bool webway_starting(const webway *w) { return webway_hot(w) && w->hs == HOTSPOT_STARTING; }
+/* Port 80 leads to the page that is on a port of its own (sharefront.h):
+ * over the cable the address is typed with its number, and port 80 and the
+ * name stay free there for File Transfer, Player 2 and SSH. */
+static inline bool webway_door(const webway *w) { return w->kind != WEBWAY_CABLE; }
 /* The phones on the hotspot, 0 off it or before hostapd has said */
 int webway_phones(const webway *w);
 /* The hotspot's address as it is typed for a page on `port` */
 void webway_hot_typed(char *out, size_t n, int port);
+/* The address on the network the player joined; false with none, and while
+ * wlan0 has the hotspot's */
+bool webway_net_addr(char *out, size_t n);
 
 #endif

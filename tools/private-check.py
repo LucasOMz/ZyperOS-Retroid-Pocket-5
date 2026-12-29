@@ -113,6 +113,7 @@ NAMES = {
     r"\bplat_cable_addr\(": None,
     r"\bdev_ssh_cable_host\(": "devmode_screen.c",
     r"\bsshlink_if_addr\(": "sshlink.c",
+    r"\bwebway_net_addr\(": "webway.c",
 }
 # What is typed: each keyboard, and what becomes of its words
 TYPED = {
@@ -338,6 +339,7 @@ KNOWN = {
     "shareview_screen.c:network_show": "see codepage.c:codepage_draw",
     "shareview_screen.c:op_browser_addr": "no: compares the selected interface with the handheld address",
     "shareusb.h:shareusb_address": "no: checks usb0 before the browser sender binds",
+    "webway.c:webway_net_addr": "no: the address for who asks, each of whom has a place here",
     "shareview_screen.c:op_net_addr": "no: the share's own address, which only the code's page shows",
     "shareview_screen.c:op_notice": "no: that a PIN is off, with no PIN in it",
     "zystream/main.c:offer": "no: the page's own answer, in the browser",

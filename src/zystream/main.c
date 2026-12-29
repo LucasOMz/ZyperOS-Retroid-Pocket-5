@@ -90,6 +90,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 
+#include "../captive.h"
 #include "../httpd.h"
 #include "../sharetie.h"
 #include "encoder.h"
@@ -566,6 +567,11 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		/* None is a look like any: an empty sheet, so a browser reports no fault for it */
 		if (!g_theme) { httpd_reply(r, 200, "text/css; charset=utf-8", "", 0, "Cache-Control: no-store\r\n"); return; }
 		snprintf(path, sizeof path, "%s", g_theme);
+	} else if (!strcmp(p, "captive.js")) {
+		/* File Transfer's note in a phone's sign-in sheet, on the handheld's
+		 * own network alone; anywhere else an empty script, as hare's */
+		if (strcmp(g_addr, CAPTIVE_ADDR)) { httpd_reply(r, 200, "text/javascript; charset=utf-8", "", 0, "Cache-Control: no-store\r\n"); return; }
+		snprintf(path, sizeof path, "%s/captive.js", g_root);
 	} else if (!strcmp(p, "frame.css") || !strcmp(p, "frame.js") || !strcmp(p, "menu.ttf") || !strcmp(p, "title.ttf") || !strcmp(p, "zyper.svg"))
 		snprintf(path, sizeof path, "%s/play/%s", g_root, p);          /* the play page's, in their one place */
 	else snprintf(path, sizeof path, "%s/watch/%s", g_root, p);

@@ -2,8 +2,12 @@
 /* A browser's way to a page of the handheld's. See webway.h. */
 #include "webway.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "captive.h"
 #include "mdns.h"
+#include "sshlink.h"
 
 bool webway_open(webway *w, hotspot_user user, webway_kind kind)
 {
@@ -27,7 +31,7 @@ void webway_poll(webway *w)
 	 * its address is on wlan0 */
 	if (w->hs == HOTSPOT_UP && !w->came_up) {
 		w->came_up = true;
-		mdns_start("wlan0", hotspot_addr(), true);
+		if (w->user != HOT_WATCH) mdns_start("wlan0", hotspot_addr(), true);
 	}
 }
 
@@ -47,4 +51,15 @@ int webway_phones(const webway *w)
 void webway_hot_typed(char *out, size_t n, int port)
 {
 	captive_typed(out, n, hotspot_addr(), port);
+}
+
+bool webway_net_addr(char *out, size_t n)
+{
+	char ip[48];
+
+	if (!n) return false;
+	out[0] = '\0';
+	if (!sshlink_if_addr("wlan0", ip, sizeof ip) || !ip[0] || !strcmp(ip, "0.0.0.0") || !strcmp(ip, hotspot_addr())) return false;
+	snprintf(out, n, "%s", ip);
+	return true;
 }

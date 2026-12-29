@@ -174,21 +174,20 @@ static bool op_alive(long pid)
  * network the handheld creates for hotspot clients. */
 static bool op_net_addr(char *addr, unsigned n)
 {
-	char ip[48];
-
 	if (!n) return false;
 	addr[0] = '\0';
 	if (link_private_network() || share_private_network()) return false;
-	if (!sshlink_if_addr("wlan0", ip, sizeof ip) || !ip[0] || !strcmp(ip, "0.0.0.0") || !strcmp(ip, hotspot_addr())) return false;
-	snprintf(addr, n, "%s", ip);
-	return true;
+	return webway_net_addr(addr, n);
 }
 
 /* Only browsers can use the computer's cable. Keep their route until stop:
  * neither a new plug nor a Wi-Fi change may move the running sender. */
 typedef enum { WATCH_USB, WATCH_WIFI, WATCH_HOTSPOT, WATCH_WAYS } watch_way;
-static bool g_usb, g_hot, g_join_page;
-static hotspot_state g_ap;
+static webway g_via;            /* the way of the share that runs (webway.h) */
+static bool   g_join_page;
+
+static bool on_cable(void)   { return g_via.kind == WEBWAY_CABLE; }
+static bool on_hotspot(void) { return webway_hot(&g_via); }
 
 static bool hotspot_ok(void)
 {
@@ -202,17 +201,18 @@ static bool hotspot_ok(void)
 
 static bool op_browser_addr(char *addr, unsigned n)
 {
-	if (g_hot) return g_ap == HOTSPOT_UP && sshlink_if_addr("wlan0", addr, n) && !strcmp(addr, hotspot_addr());
-	if (!g_usb) return op_net_addr(addr, n);
+	if (on_hotspot()) return g_via.hs == HOTSPOT_UP && sshlink_if_addr("wlan0", addr, n) && !strcmp(addr, hotspot_addr());
+	if (!on_cable()) return op_net_addr(addr, n);
 	return shareusb_address(plat_cable_addr(), addr, n) && plat_cable_link(NULL, 0);
 }
 
 static void browser_link_end(void)
 {
-	if (g_hot) hotspot_release(HOT_WATCH);
-	if (g_usb) usblink_after_transfer(db_dev());
-	g_hot = g_usb = g_join_page = false;
-	g_ap = HOTSPOT_OFF;
+	const bool cable = on_cable();
+
+	webway_close(&g_via);
+	if (cable) usblink_after_transfer(db_dev());
+	g_join_page = false;
 }
 
 static bool op_random(unsigned char *out, unsigned n)
@@ -483,9 +483,10 @@ static void address_look(unsigned now)
 	const bool with_p2 = p2 == P2_WAITING || p2 == P2_CONNECTED;
 
 	sharefront_look(&(sharefront_facts){
-		/* On USB always show the number and port. Leave 80 and the name
-		 * to File Transfer, Player 2 and SSH, including their next start. */
-		.addr = screenshare_on() && !g_port_menu && !g_usb && !g_hot ? screenshare_host() : NULL, .port = screenshare_port(),
+		/* On the hotspot the door is also what opens the phone's sign-in
+		 * sheet: every name leads to the handheld there, and a phone that
+		 * joins asks one of them on port 80. */
+		.addr = screenshare_on() && !g_port_menu && webway_door(&g_via) ? screenshare_host() : NULL, .port = screenshare_port(),
 		.name_held = g_xs.on || with_p2 || dev_ssh_has_name(),
 		.name_off = link_holds_radio() || share_holds_radio(),
 		.door_held = g_xs.on || with_p2 || httpd_running() }, now);
@@ -503,7 +504,7 @@ static void poll_at(unsigned now, unsigned unused_ms)
 		g_unsaid = false;
 		stopped_say(T(g_unsaid_words));
 	}
-	if (g_hot) g_ap = hotspot_poll();
+	webway_poll(&g_via);
 	screenshare_tick(now);
 	if (!screenshare_on() && !code_page_here()) browser_link_end();
 	if (screenshare_tv_here()) sharetv_tick(now);
@@ -544,16 +545,16 @@ bool screenshare_running(void)
 }
 
 bool screenshare_watched(void) { return screenshare_viewers() > 0 || tv_now() == TV_ON; }
-bool screenshare_wifi_watched(void) { return (!g_usb && screenshare_viewers() > 0) || tv_now() == TV_ON; }
+bool screenshare_wifi_watched(void) { return (!on_cable() && screenshare_viewers() > 0) || tv_now() == TV_ON; }
 
 bool screenshare_uses_network(void)
 {
 	const tv_state tv = tv_now();
 
-	return (screenshare_on() && !g_usb && !g_hot) || tv == TV_ON || tv == TV_ASKING;
+	return (screenshare_on() && !on_cable() && !on_hotspot()) || tv == TV_ON || tv == TV_ASKING;
 }
 
-bool screenshare_uses_usb(void) { return g_usb && screenshare_on(); }
+bool screenshare_uses_usb(void) { return on_cable() && screenshare_on(); }
 
 /* ---- every way out (shareview_screen.h's screenshare_way) ------------------- */
 
@@ -576,7 +577,7 @@ static bool port_takes(void)
 	snprintf(bin, sizeof bin, "%s/portkeys", P_ROOT);
 	/* portkeys can hold the sender's pipe, but cannot manage the USB role
 	 * or keep the launcher's access point running. */
-	return screenshare_on() && !g_usb && !g_hot && access(bin, X_OK) == 0;
+	return screenshare_on() && !on_cable() && !on_hotspot() && access(bin, X_OK) == 0;
 }
 
 void screenshare_leave(screenshare_way way)
@@ -770,7 +771,7 @@ static page_pass pass_begin(app *a, const page_over *o, int lv)
 		panel_close(a, lv, true);
 		return PASS_QUIT;
 	}
-	if (a->in.pressed[IN_X] || (a->in.pressed[IN_Y] && !(g_hot && code_page_here() && screenshare_on())) || a->in.pressed[IN_SELECT]) uisound_play(DS_SOUND_DENY);
+	if (a->in.pressed[IN_X] || (a->in.pressed[IN_Y] && !(on_hotspot() && code_page_here() && screenshare_on())) || a->in.pressed[IN_SELECT]) uisound_play(DS_SOUND_DENY);
 	if (a->in.pressed[IN_POWER] || idle_due(a)) {
 		/* Over a game the power button ends the game, by its menu's rule */
 		if (o->on_power) {
@@ -886,8 +887,8 @@ static void code_ended(screenshare_news what)
 	char addr[48];
 
 	if (what == SCREENSHARE_NO_PICTURE) g_code_end = CODE_NO_PICTURE;
-	else if (what == SCREENSHARE_STOPPED && g_hot) g_code_end = op_browser_addr(addr, sizeof addr) ? CODE_STOPPED : CODE_HOT_GONE;
-	else if (what == SCREENSHARE_STOPPED && g_usb) g_code_end = op_browser_addr(addr, sizeof addr) ? CODE_STOPPED : CODE_USB_GONE;
+	else if (what == SCREENSHARE_STOPPED && on_hotspot()) g_code_end = op_browser_addr(addr, sizeof addr) ? CODE_STOPPED : CODE_HOT_GONE;
+	else if (what == SCREENSHARE_STOPPED && on_cable()) g_code_end = op_browser_addr(addr, sizeof addr) ? CODE_STOPPED : CODE_USB_GONE;
 	else if (what == SCREENSHARE_STOPPED) g_code_end = op_net_addr(addr, sizeof addr) ? CODE_STOPPED : CODE_WIFI_GONE;
 }
 
@@ -918,7 +919,7 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 		p.note = at != CODE_USB ? T(S_SCREENSHARE_SCAN) : T(plat_usb_port()->cable_hint ? plat_usb_port()->cable_hint : S_QUICKRADIO_USB_CABLE);
 		break;
 	case CODE_ON:
-		p.sub = T(g_usb ? S_QUICKRADIO_USB_CABLE : S_MESH_WAITING);
+		p.sub = T(on_cable() ? S_QUICKRADIO_USB_CABLE : S_MESH_WAITING);
 		if (n > 0) {
 			snprintf(watching, sizeof watching, TN(S_SCREENSHARE_VALUE_WATCHING, n), n);
 			p.sub = watching;
@@ -928,11 +929,11 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 		if (pin[0]) p.rows[p.n++] = (menu_row){ "PIN", pin, false };
 		else p.rows[p.n++] = (menu_row){ T(S_SCREENSHARE_NEWS_PIN_OFF), NULL, false };
 		p.note = T(smaller ? S_SCREENSHARE_NEWS_SMALLER : pin[0] ? S_SCREENSHARE_SCAN : S_SCREENSHARE_SCAN_ONLY);
-		if (g_usb && pin[0] && !smaller) {
+		if (on_cable() && pin[0] && !smaller) {
 			snprintf(computer, sizeof computer, T(S_PLAYER2_CABLE), address);
 			p.note = computer;
 		}
-		if (g_hot) {
+		if (on_hotspot()) {
 			p.look |= SHAREPANEL_HIDE;
 			p.keys[p.nkeys++] = (key_hint){ "Y", T(S_HOTPANEL_NETWORK) };
 		}
@@ -967,10 +968,12 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 	sharepanel_show(a, &p);
 }
 
-/* The Wi-Fi code joins the network. Y switches to the browser code with
- * the actual port and PIN. The default codepage privacy covers credentials
- * during the transition as well as while this page is on screen. */
-static void network_show(app *a, const char *qr, const char *ssid, const char *pass, const char *address)
+/* The Wi-Fi code joins the network, and the phone's sign-in sheet opens the
+ * share's page by itself and asks for the PIN, so it stands here too. Y
+ * switches to the browser code, whose key needs none. The default codepage
+ * privacy covers credentials during the transition as well as while this page
+ * is on screen. */
+static void network_show(app *a, const char *qr, const char *ssid, const char *pass, const char *address, const char *pin)
 {
 	const key_hint keys[] = {
 		{ "B", T(S_KEYHINT_CLOSE) }, { "Y", T(S_SCREENSHARE_ADDRESS) }, { "A", T(S_SCREENSHARE_STOP) }
@@ -981,13 +984,14 @@ static void network_show(app *a, const char *qr, const char *ssid, const char *p
 	p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), ssid, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, T(S_PANEL_PASSWORD), pass, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), address, NULL };
+	if (pin[0]) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, "PIN", pin, NULL };
 	codepage_show(a, &p);
 }
 
 static void screenshare_show(app *a, code_at at)
 {
-	if (at == CODE_ON && g_hot && g_join_page) {
-		network_show(a, hotspot_qr_text(), hotspot_ssid(), hotspot_password(), screenshare_address());
+	if (at == CODE_ON && on_hotspot() && g_join_page) {
+		network_show(a, hotspot_qr_text(), hotspot_ssid(), hotspot_password(), screenshare_address(), screenshare_pin());
 		return;
 	}
 	if (at != CODE_ON) code_show(a, at, "", "", "", 0, false);
@@ -1003,18 +1007,18 @@ static code_at browsers_start(watch_way way)
 	/* An end that says no more than that it is one: never the last share's */
 	g_code_end = CODE_STOPPED;
 	if (screenshare_on()) return CODE_ON;
-	if (way == WATCH_USB && !g_usb) {
+	if (way == WATCH_USB && !on_cable()) {
 		if (!shareusb_available()) return CODE_USB_GONE;
-		g_usb = true;
+		webway_open(&g_via, HOT_WATCH, WEBWAY_CABLE);
 		usblink_for_transfer();
 	}
 	if (way == WATCH_HOTSPOT) {
-		if (!g_hot) {
-			if (!hotspot_ok() || !hotspot_acquire(HOT_WATCH)) return CODE_HOT_FAILED;
-			g_hot = g_join_page = true;
+		if (!on_hotspot()) {
+			if (!hotspot_ok() || !webway_open(&g_via, HOT_WATCH, WEBWAY_HOTSPOT)) return CODE_HOT_FAILED;
+			g_join_page = true;
 		}
-		g_ap = hotspot_poll();
-		if (g_ap == HOTSPOT_STARTING) return CODE_HOT;
+		webway_poll(&g_via);
+		if (webway_starting(&g_via)) return CODE_HOT;
 		if (!op_browser_addr(addr, sizeof addr)) {
 			browser_link_end();
 			return CODE_HOT_FAILED;
@@ -1022,15 +1026,15 @@ static code_at browsers_start(watch_way way)
 	}
 	/* Like Player 2, wait on the page for the gadget's asynchronous bind.
 	 * There is no sender, capture or PIN while waiting. B releases the hold. */
-	if (g_usb && !op_browser_addr(addr, sizeof addr)) return CODE_USB;
+	if (on_cable() && !op_browser_addr(addr, sizeof addr)) return CODE_USB;
 	webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 	if ((why = screenshare_start(false)) == SCREENSHARE_OK) return CODE_ON;
 	uisound_play(DS_SOUND_DENY);
-	if (g_hot) {
+	if (on_hotspot()) {
 		browser_link_end();
 		return why == SCREENSHARE_NO_NET ? CODE_HOT_GONE : CODE_NO_START;
 	}
-	if (g_usb) {
+	if (on_cable()) {
 		browser_link_end();
 		return why == SCREENSHARE_NO_NET ? CODE_USB_GONE : CODE_NO_START;
 	}
@@ -1063,7 +1067,7 @@ static bool screenshare_screen(app *a, const page_over *o, watch_way way)
 			return p == PASS_GAME_ENDS;
 		}
 		if (menu_leaving(a)) done = true;
-		if (!done && at == CODE_ON && g_hot && a->in.pressed[IN_Y]) {
+		if (!done && at == CODE_ON && on_hotspot() && a->in.pressed[IN_Y]) {
 			g_join_page = !g_join_page;
 			uisound_play(DS_SOUND_ACCEPT);
 		}
@@ -1436,7 +1440,7 @@ static bool row_open(app *a, const page_over *at)
 	if (tv_now() != TV_OFF) return tv_page(a, &o);
 	if (screenshare_on()) {
 		/* Reopening a running share must not change its route. */
-		if (g_hot || g_usb) return screenshare_screen(a, &o, g_hot ? WATCH_HOTSPOT : WATCH_USB);
+		if (on_hotspot() || on_cable()) return screenshare_screen(a, &o, on_hotspot() ? WATCH_HOTSPOT : WATCH_USB);
 		return screenshare_tv_here() ? where_page(a, &o) : screenshare_screen(a, &o, WATCH_WIFI);
 	}
 	choice = choose_way(a, &o, &way);
@@ -1473,14 +1477,14 @@ void screenshare_shot_draw(app *a)
 		return;
 	}
 	if (shot_is("hotspot-address")) {
-		g_hot = true;
-		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), pose_name("10.42.1.1:81"), pose_code("4071"), 0, false);
-		g_hot = false;
+		g_via.kind = WEBWAY_HOTSPOT;
+		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), pose_name("zyperos.local"), pose_code("4071"), 0, false);
+		g_via.kind = WEBWAY_WIFI;
 		return;
 	}
 	if (shot_is("hotspot")) {
 		network_show(a, pose_name("WIFI:T:WPA;S:ZyperOS-7A2B;P:demo1234;;"), pose_name("ZyperOS-7A2B"),
-		             pose_name("demo1234"), pose_name("10.42.1.1:81"));
+		             pose_name("demo1234"), pose_name("zyperos.local"), pose_code("4071"));
 		return;
 	}
 	if (screenshare_tv_here() && !strncmp(g_shot_screenshare, "where", 5)) {

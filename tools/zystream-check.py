@@ -194,6 +194,7 @@ def main():
         for path in ["/frame.css", "/i18n.js"]:
             check(http(port, "GET", path)[0] == 404, "%s is not there in the test's folder" % path)
         check(http(port, "GET", "/theme.css") == (200, ""), "no look is an empty sheet")
+        check(http(port, "GET", "/captive.js") == (200, ""), "off the handheld's own network there is no sign-in sheet to say anything in")
         check(http(port, "POST", "/offer?pin=" + PIN, OFFER.encode())[0] == 403, "the PIN is closed after five wrong ones")
         check(http(port, "POST", "/offer?k=" + KEY, OFFER.encode())[0] == 200, "the key still opens")
         check("pin closed" in open(state).read(), "the state's file says the PIN is closed")

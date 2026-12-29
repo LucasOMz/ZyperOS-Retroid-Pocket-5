@@ -3238,6 +3238,15 @@ screen shows. While File Transfer or Player 2 is on, the address ends in
 Android phones do not open a name that ends in `.local`; the code they scan
 has the number. Tap **Sound** on the page to hear it. Up to four screens can watch at once.
 
+**With no Wi-Fi around.** Choose **Hotspot** as the way: the handheld makes its
+own network, as for [Wi-Fi File Transfer](#wi-fi-file-transfer-with-no-network),
+and shows a code, the network's name, its password and the PIN. Point the phone's
+camera at the code and join the network. The page opens by itself, in the phone's
+sign-in sheet: type the PIN. The sheet is a small browser. If it shows no
+picture, do what the line at the top of the page says, and open `10.42.1.1` in
+Safari or Chrome. A computer joins by the name and the password, and then opens
+the address.
+
 **On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI
 port, choose the TV in the list that Share Screen opens. The TV must be on, and on
 the same Wi-Fi. The picture and the sound go to it, a moment behind your

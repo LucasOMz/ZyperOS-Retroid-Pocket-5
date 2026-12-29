@@ -4475,6 +4475,8 @@ what to type stays in the panel (11.35).
   top of the transfer page, **surface** over an **edge** line: what the sheet
   cannot do in **text** SemiBold, and the two steps to the real browser in
   **text-soft** with the address in **accent-ink** (res/web/captive.js).
+  Share Screen's page has the two steps alone, and its picture and its PIN
+  take what the note leaves.
 
 *(My picks in the hotspot lab,
 2026-11-05: "A whole screen", the adapter-tagged name, letters and digits, a
@@ -17268,6 +17270,12 @@ Transfer or Player 2 has port 80 it is `zyperos.local:81`, and the number
 stands in the name's place where there is none. The code always holds the
 number, as some phones open no .local name. The keys: B Close, and the share
 goes on; A Stop Sharing.
+
+**On the handheld's own network** the page opens with the network's code: the
+network's name and password, the address, and the PIN's cells under them. A
+phone that joins opens the share's page by itself in its sign-in sheet, as
+with File Transfer (11.16), and the PIN it asks for stands on that page. Y goes
+to the code above and back.
 
 | When | The line under the title | The page |
 |---|---|---|

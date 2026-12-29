@@ -10,6 +10,7 @@
 static hotspot_state state;
 static int starts, stops, changes, fails, names, phones;
 static bool dns, refuse;
+static const char *net = "";
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL at %d: %s\n", __LINE__, #x); fails++; } } while (0)
 
@@ -26,6 +27,7 @@ void hotspot_dns(bool own) { changes++; dns = own; }
 void hotspot_stop(void) { stops++; state = HOTSPOT_OFF; }
 const char *hotspot_addr(void) { return CAPTIVE_ADDR; }
 int hotspot_phones(void) { return phones; }
+bool sshlink_if_addr(const char *ifname, char *addr, size_t n) { (void)ifname; snprintf(addr, n, "%s", net); return *net != '\0'; }
 bool mdns_start(const char *ifname, const char *addr, bool probe)
 {
 	CHECK(!strcmp(ifname, "wlan0") && !strcmp(addr, CAPTIVE_ADDR) && probe && state == HOTSPOT_UP);
@@ -50,8 +52,11 @@ static void ways(void)
 	webway_poll(&w);
 	phones = 2;
 	CHECK(names == 1 && w.came_up && !webway_starting(&w) && webway_phones(&w) == 2);
-	/* Share Screen beside it, and its end, leave the network up */
+	/* Share Screen beside it, and its end, leave the network up; its name
+	 * is its door's to start, which knows that File Transfer has it */
 	CHECK(webway_open(&other, HOT_WATCH, WEBWAY_HOTSPOT) && starts == 1);
+	webway_poll(&other);
+	CHECK(other.came_up && names == 1);
 	webway_close(&other);
 	CHECK(!stops && !webway_hot(&other) && !webway_phones(&other));
 	webway_hot_typed(at, sizeof at, 80);
@@ -81,6 +86,22 @@ static void ways(void)
 		webway_close(&w);
 	}
 	CHECK(!starts && !stops && !names);
+	/* The cable alone leaves port 80 to who else needs it there */
+	w.kind = WEBWAY_CABLE;
+	CHECK(!webway_door(&w));
+	w.kind = WEBWAY_HOTSPOT;
+	CHECK(webway_door(&w));
+	w.kind = WEBWAY_WIFI;
+	CHECK(webway_door(&w));
+	/* The address on the player's own network: none, not there yet, the
+	 * hotspot's, and one */
+	CHECK(!webway_net_addr(at, sizeof at) && !at[0]);
+	net = "0.0.0.0";
+	CHECK(!webway_net_addr(at, sizeof at));
+	net = CAPTIVE_ADDR;
+	CHECK(!webway_net_addr(at, sizeof at) && !at[0]);
+	net = "192.168.1.45";
+	CHECK(webway_net_addr(at, sizeof at) && !strcmp(at, net));
 }
 
 int main(void)

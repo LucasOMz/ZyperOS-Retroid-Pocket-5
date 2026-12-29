@@ -144,6 +144,8 @@ SIGN = [
     ("src/player2_screen.c", "p2op_hotspot_start", "!screenshare_uses_network() && hotspot_acquire(HOT_PLAYER)", "Player 2 checks again at startup"),
     ("src/shareview_screen.c", "where_page", "if (reopened && !screenshare_on()) break;", "an ended share cannot start again from the TV list"),
     ("src/shareview_screen.c", "poll_at", "address_look(now);", "and the address follows at every look"),
+    ("src/shareview_screen.c", "poll_at", "webway_poll(&g_via);", "after the hotspot, whose DNS a phone asks as it joins"),
+    ("src/shareview_screen.c", "network_show", 'if (pin[0]) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, "PIN", pin, NULL };', "the page in the phone's sign-in sheet asks for the PIN that stands beside the network"),
     ("tools/portkeys.c", "pill_touch", "recplane_mark_put(P.map, P.size, n * 4, P.share != 0, P.at.bw, P.at.bh);", "the pill over a port says that it is a share's"),
     ("tools/portkeys.c", "end_port", "\n\tsharesign_stop();", "a port that ends for good takes the share with it"),
     ("src/recsign.c", "tick_share", "if (plat_sign_shown() && !memcmp(", "again where the platform took it down"),
