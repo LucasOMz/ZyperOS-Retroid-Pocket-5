@@ -3,6 +3,7 @@
 #include "portown.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -14,9 +15,13 @@
 #include "card2io.h"
 #include "portinfo.h"
 
-/* As far down as a port's libraries are looked for: "folder/lib/aarch64/x" is
- * two folders below its own. PortMaster's 1,107 arm64 ports have none lower */
+/* How far down a library is one that may give way: "folder/lib/aarch64/x" is
+ * two folders below the port's own. Four of PortMaster's 1,131 ports with
+ * libraries have some lower, for programs of their own (Java's, Mono's) */
 #define DEEP 3
+/* ...and how far down one is looked for that must be missing: everywhere. A
+ * port with folders below this is one that is not read */
+#define DEEPEST 32
 /* More of either is a port that is not read: with a part of its libraries
  * unread, one that is there would count as missing */
 #define MAX_FILES 512
@@ -26,7 +31,12 @@
 typedef struct {
 	char *path;              /* the file */
 	const char *name;        /* its last part: what the loader opens it by */
-	int bits;                /* 64 or 32; 0 for one that could not be read; OTHER */
+	bool near;               /* one that may give way (DEEP) */
+	bool read;               /* what follows was read from it */
+	bool bad;                /* ...or could not be, whole */
+	int machine;             /* 64 or 32, OTHER; 0 for no library */
+	int bits;                /* the same once it asks for our C library */
+	char *soname;            /* DT_SONAME, NULL for none */
 	char *needs[MAX_NEEDS];  /* DT_NEEDED */
 	int nneeds;
 	const char *asks;        /* what nobody has, once it surely cannot load */
@@ -35,8 +45,9 @@ typedef struct {
 
 typedef struct {
 	own_lib lib[MAX_FILES];
-	int n, entries;
-	bool over;               /* more than are read */
+	int n, entries, reads;
+	bool whole;              /* every folder of the port, not the first look */
+	bool unread;             /* more than are read, or one that could not be */
 	bool weston;
 } own_port;
 
@@ -70,26 +81,48 @@ static bool in_file(const unsigned char *ph, int count, size_t one, bool wide, u
 	return false;
 }
 
-/* What the file asks for, read as the loader reads it: its segments, its
- * dynamic table, the names. OTHER is a computer's, and one that asks for
- * another C library than this system's: Android's (libc.so), which a port
+/* The name at `off` of the file's names, NULL where there is none */
+static char *name_at(int fd, uint64_t str, uint64_t off)
+{
+	char s[128];
+	ssize_t got = off < (uint64_t)1 << 32 ? pread(fd, s, sizeof s, (off_t)(str + off)) : -1;
+
+	return got > 0 && memchr(s, '\0', (size_t)got) ? strdup(s) : NULL;
+}
+
+/* What the file asks for and what it calls itself, read as the loader reads
+ * it: its segments, its dynamic table, the names. A few KB of its front and of
+ * its tables, never the rest of it. OTHER is a computer's, and one that asks
+ * for another C library than this system's: Android's (libc.so), which a port
  * loads with a loader of its own */
 static void read_lib(own_lib *l)
 {
 	unsigned char h[64], ph[56 * 32], dyn[16 * 512];
-	uint64_t phoff, doff = 0, dsize = 0, strtab = 0, str;
+	uint64_t phoff, doff = 0, dsize = 0, strtab = 0, soname = 0, str = 0;
 	uint64_t name[MAX_NEEDS];
 	size_t one, step, k;
 	int count, i, n = 0, bits;
-	bool wide, ours = false, other = false;
-	int fd = card2io_open(l->path, O_RDONLY | O_CLOEXEC, 0);
+	bool wide, whole, ours = false, other = false;
+	/* A pipe with a library's name must not hold the launcher */
+	int fd = card2io_open(l->path, O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0);
+	ssize_t got;
 
+	l->read = l->bad = true;
 	if (fd < 0) return;
-	if (!at(fd, h, 52, 0) || memcmp(h, "\177ELF", 4) || h[5] != 1) goto out;
+#ifdef POSIX_FADV_RANDOM
+	posix_fadvise(fd, 0, 0, POSIX_FADV_RANDOM);       /* the card reads no more than is asked for */
+#endif
+	if ((got = pread(fd, h, sizeof h, 0)) < 0) goto out;
+	if (got < 4 || memcmp(h, "\177ELF", 4)) { l->bad = false; goto out; }        /* no library at all */
+	if (got < 52) goto out;
 	wide = h[4] == 2;
-	if (rd(h + 18, 2) != (wide ? 183u : 40u)) { l->bits = OTHER; goto out; }
-	if (wide && !at(fd, h, 64, 0)) goto out;
-	bits = wide ? 64 : 32;
+	if (h[5] != 1 || rd(h + 18, 2) != (wide ? 183u : 40u)) {
+		l->machine = l->bits = OTHER;
+		l->bad = false;
+		goto out;
+	}
+	if (wide && got < 64) goto out;
+	l->machine = bits = wide ? 64 : 32;
 	phoff = wide ? rd(h + 32, 8) : rd(h + 28, 4);
 	one = (size_t)rd(h + (wide ? 54 : 42), 2);
 	count = (int)rd(h + (wide ? 56 : 44), 2);
@@ -101,65 +134,120 @@ static void read_lib(own_lib *l)
 		doff = wide ? rd(p + 8, 8) : rd(p + 4, 4);
 		dsize = wide ? rd(p + 32, 8) : rd(p + 16, 4);
 	}
-	if (!dsize) goto out;
-	if (dsize > sizeof dyn) dsize = sizeof dyn;
+	if (!dsize) { l->bad = false; goto out; }                                 /* asks for nothing, has no name */
+	whole = dsize <= sizeof dyn;
+	if (!whole) dsize = sizeof dyn;
 	if (!at(fd, dyn, (size_t)dsize, doff)) goto out;
 	step = wide ? 16 : 8;
 	for (k = 0; k + step <= dsize; k += step) {
 		uint64_t tag = rd(dyn + k, (int)step / 2), v = rd(dyn + k + step / 2, (int)step / 2);
 
-		if (!tag) break;
+		if (!tag) { whole = true; break; }
 		if (tag == 5) strtab = v;                                          /* DT_STRTAB */
+		if (tag == 14) soname = v;                                         /* DT_SONAME */
 		if (tag != 1) continue;                                            /* DT_NEEDED */
 		if (n == MAX_NEEDS) goto out;
 		name[n++] = v;
 	}
-	if (!n || !in_file(ph, count, one, wide, strtab, &str)) goto out;
+	if (!whole || ((n || soname) && !in_file(ph, count, one, wide, strtab, &str))) goto out;
+	if (soname && !(l->soname = name_at(fd, str, soname))) goto out;
 	for (i = 0; i < n; i++) {
-		char s[128];
-		ssize_t got = name[i] < (uint64_t)1 << 32 ? pread(fd, s, sizeof s, (off_t)(str + name[i])) : -1;
+		const char *s = l->needs[i] = name_at(fd, str, name[i]);
 
-		if (got <= 0 || !memchr(s, '\0', (size_t)got) || !(l->needs[i] = strdup(s))) goto out;
+		if (!s) goto out;
 		l->nneeds = i + 1;
 		if (!strcmp(s, "libc.so.6")) ours = true;
 		if (!strncmp(s, "libc.so", 7) || !strncmp(s, "libc.musl", 9)) other = true;
 	}
 	if (ours) l->bits = bits;
 	else if (other) l->bits = OTHER;
+	l->bad = false;
 out:
 	close(fd);
 }
 
-/* Every library's name in `path` and the folders below it. Their files are
- * read only when one of them may give way */
-static void walk(own_port *p, const char *path, int deep)
+/* Every library's name in `path` and the folders below it, `near` where one
+ * may give way. The first look is at the folders a port's own are in; the
+ * whole one at all of them, the hidden ones too, and at a name in any case: a
+ * card's exFAT opens "LibBSD.so.0" for "libbsd.so.0". What cannot be looked
+ * into may hold what is looked for */
+static void walk(own_port *p, const char *path, int deep, bool near)
 {
 	DIR *d = card2io_opendir(path);
 	struct dirent *e;
 
-	if (!d) return;
-	while (!p->over && (e = readdir(d))) {
+	if (!d) {
+		if (deep || errno != ENOENT) p->unread = true;
+		return;
+	}
+	while (!p->unread) {
 		char sub[1024];
 		struct stat st;
-		bool lib = strstr(e->d_name, ".so") != NULL;
+		bool lib, hidden;
 
-		if (e->d_name[0] == '.') continue;
-		if (++p->entries > MAX_ENTRIES) { p->over = true; break; }
-		if (!lib && (deep == DEEP || (e->d_type != DT_DIR && e->d_type != DT_UNKNOWN))) continue;
+		errno = 0;
+		if (!(e = readdir(d))) {
+			if (errno) p->unread = true;
+			break;
+		}
+		hidden = e->d_name[0] == '.';
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (hidden && !p->whole)) continue;
+		if (++p->entries > MAX_ENTRIES) { p->unread = true; break; }
+		lib = (p->whole ? strcasestr(e->d_name, ".so") : strstr(e->d_name, ".so")) != NULL;
+		if (!lib && ((deep == DEEP && !p->whole) || e->d_type == DT_REG)) continue;
 		if (snprintf(sub, sizeof sub, "%s/%s", path, e->d_name) >= (int)sizeof sub ||
-		    card2io_lstat(sub, &st) != 0) continue;
+		    card2io_lstat(sub, &st) != 0) { p->unread = true; break; }
 		if (S_ISDIR(st.st_mode)) {
-			if (deep < DEEP) walk(p, sub, deep + 1);
+			if (deep < (p->whole ? DEEPEST : DEEP)) walk(p, sub, deep + 1, near && !hidden && deep < DEEP);
+			else if (p->whole) p->unread = true;
 		} else if (lib) {
 			own_lib *l = &p->lib[p->n];
 
-			if (p->n == MAX_FILES) { p->over = true; break; }
-			if (!(l->path = strdup(sub))) { p->over = true; break; }
+			if (p->n == MAX_FILES || !(l->path = strdup(sub))) { p->unread = true; break; }
 			l->name = strrchr(l->path, '/') + 1;
+			l->near = near && !hidden;
 			p->n++;
+		} else if (p->whole && S_ISLNK(st.st_mode) && (card2io_stat(sub, &st) != 0 || !S_ISREG(st.st_mode))) {
+			p->unread = true;                /* a link to a folder: not followed */
 		}
 	}
 	closedir(d);
+}
+
+static int by_path(const void *a, const void *b)
+{
+	return strcmp(((const own_lib *)a)->path, ((const own_lib *)b)->path);
+}
+
+static void forget(own_port *p)
+{
+	int i, k;
+
+	for (i = 0; i < p->n; i++) {
+		for (k = 0; k < p->lib[i].nneeds; k++) free(p->lib[i].needs[k]);
+		free(p->lib[i].soname);
+		free(p->lib[i].path);
+	}
+	memset(p->lib, 0, (size_t)p->n * sizeof *p->lib);
+	p->n = p->entries = 0;
+}
+
+/* The names of the port's libraries, from its `n` folders of `dir`. False
+ * where not all could be seen */
+static bool look(own_port *p, const char *dir, char (*folders)[PI_NAME], int n, bool whole)
+{
+	int i;
+
+	forget(p);
+	p->whole = whole;
+	for (i = 0; i < n && !p->unread; i++) {
+		char folder[1024];
+
+		if (snprintf(folder, sizeof folder, "%s/%s", dir, folders[i]) < (int)sizeof folder) walk(p, folder, 0, true);
+		else p->unread = true;
+	}
+	if (!p->unread) qsort(p->lib, (size_t)p->n, sizeof *p->lib, by_path);
+	return !p->unread;
 }
 
 /* The system's file of that name, where its loader looks */
@@ -194,10 +282,19 @@ static bool window_name(const char *name)
 	return false;
 }
 
-/* The name nobody has that `l` cannot load for, NULL for none. A file of the
- * port's that could not be read, or that asks for no C library at all, counts
- * as one that loads, in 64-bit and in 32-bit */
-static const char *lacks(const own_port *p, const own_lib *l)
+/* Whether the loader may take `o` for the library `name` of the width `bits`:
+ * by its file's name, or by the name it calls itself, by which the loader
+ * knows one that is loaded already. A file that could not be read, or that
+ * asks for no C library at all, is one that may */
+static bool answers(const own_port *p, const own_lib *o, const char *name, int bits)
+{
+	if (!(p->whole ? strcasecmp(o->name, name) : strcmp(o->name, name))) return !o->bits || o->bits == bits;
+	return o->soname && !strcmp(o->soname, name) && (o->bits ? o->bits : o->machine) == bits;
+}
+
+/* The name nobody has that `l` cannot load for, NULL for none. Of the port's,
+ * each one that is asked for is read the first time */
+static const char *lacks(own_port *p, const own_lib *l)
 {
 	int i, k;
 
@@ -206,15 +303,47 @@ static const char *lacks(const own_port *p, const own_lib *l)
 		bool there = strchr(name, '/') || (p->weston && window_name(name)) || system_lib(l->bits, name, NULL, 0);
 
 		for (k = 0; k < p->n && !there; k++) {
-			const own_lib *o = &p->lib[k];
+			own_lib *o = &p->lib[k];
 
-			if (strcmp(o->name, name) || (o->bits && o->bits != l->bits)) continue;
+			if (!o->read && !strcmp(o->name, name)) {
+				read_lib(o);
+				p->reads++;
+			}
+			if (!answers(p, o, name, l->bits)) continue;
 			if (o->asks) deeper = o->asks;
 			else there = true;
 		}
 		if (!there) return deeper ? deeper : name;
 	}
 	return NULL;
+}
+
+/* Whether any of the port's that may give way surely cannot load, with a
+ * system's of its name. One that cannot load may be what another asks for:
+ * round again until nothing changes. Two that ask for each other are not
+ * missing */
+static bool settle(own_port *p)
+{
+	bool more = true, any = false;
+	int i;
+
+	while (more) {
+		int reads = p->reads;
+
+		more = false;
+		for (i = 0; i < p->n; i++) {
+			own_lib *l = &p->lib[i];
+
+			if (l->bits > 0 && !l->asks && (l->asks = lacks(p, l))) more = true;
+		}
+		if (p->reads != reads) more = true;
+	}
+	for (i = 0; i < p->n && !any; i++) {
+		const own_lib *l = &p->lib[i];
+
+		any = l->near && l->asks && system_lib(l->bits, l->name, NULL, 0);
+	}
+	return any;
 }
 
 static bool starts_weston(const char *dir, const char *script)
@@ -236,58 +365,47 @@ static bool starts_weston(const char *dir, const char *script)
 	return found;
 }
 
-static int by_path(const void *a, const void *b)
-{
-	return strcmp(((const own_lib *)a)->path, ((const own_lib *)b)->path);
-}
-
 int portown_find(const char *dir, const char *script, portown_lib *out, int max)
 {
 	char (*mine)[PI_NAME] = malloc(PI_ITEMS * sizeof *mine);
 	pi_port *ports = malloc(PI_MAX * sizeof *ports);
 	own_port *p = calloc(1, sizeof *p);
-	int i, k, nm = 0, n = 0;
-	bool more = false;
+	int i, nm = 0, n = 0;
+	bool any = false;
 
 	if (mine && ports && p && !pi_runtime(script))
 		nm = pi_folders(dir, ports, pi_scan(dir, ports, PI_MAX), script, mine, PI_ITEMS);
-	for (i = 0; i < nm; i++) {
-		char folder[1024];
-
-		if (snprintf(folder, sizeof folder, "%s/%s", dir, mine[i]) < (int)sizeof folder) walk(p, folder, 0);
-	}
-	/* Most ports bring none the system has too, and none of theirs is opened */
-	for (i = 0; nm && !p->over && i < p->n && !more; i++)
-		more = system_lib(64, p->lib[i].name, NULL, 0) || system_lib(32, p->lib[i].name, NULL, 0);
-	if (more) {
-		p->weston = starts_weston(dir, script);
-		qsort(p->lib, (size_t)p->n, sizeof *p->lib, by_path);
-		for (i = 0; i < p->n; i++) read_lib(&p->lib[i]);
-	}
-	/* One that cannot load may be what another asks for: round again until
-	 * nothing changes. Two that ask for each other are not missing */
-	while (more) {
-		more = false;
+	/* Most ports bring none the system has too, and none of theirs is opened.
+	 * Of the others only these are, and what they ask for */
+	if (nm > 0 && look(p, dir, mine, nm, false)) {
 		for (i = 0; i < p->n; i++) {
-			own_lib *l = &p->lib[i];
-
-			if (l->bits > 0 && !l->asks && (l->asks = lacks(p, l))) more = true;
+			if (!system_lib(64, p->lib[i].name, NULL, 0) && !system_lib(32, p->lib[i].name, NULL, 0)) continue;
+			read_lib(&p->lib[i]);
+			any = true;
 		}
+		if (any) p->weston = starts_weston(dir, script);
+		any = any && settle(p);
 	}
-	for (i = 0; p && !p->over && i < p->n && n < max; i++) {
+	/* One would give way: only now the whole port, for what is missing under
+	 * another name or in a folder that no library was expected in */
+	if (any && (any = look(p, dir, mine, nm, true))) {
+		for (i = 0; i < p->n && any; i++) {
+			read_lib(&p->lib[i]);
+			any = !p->lib[i].bad;
+		}
+		any = any && settle(p);
+	}
+	for (i = 0; any && i < p->n && n < max; i++) {
 		const own_lib *l = &p->lib[i];
 
 		/* A tab or a line's end in a name would be another line of the list */
-		if (!l->asks || strpbrk(l->path, "\t\n") || strpbrk(l->asks, "\t\n") ||
+		if (!l->near || !l->asks || strpbrk(l->path, "\t\n") || strpbrk(l->asks, "\t\n") ||
 		    !system_lib(l->bits, l->name, out[n].ours, sizeof out[n].ours) ||
 		    snprintf(out[n].theirs, sizeof out[n].theirs, "%s", l->path) >= (int)sizeof out[n].theirs) continue;
 		snprintf(out[n].asks, sizeof out[n].asks, "%s", l->asks);
 		n++;
 	}
-	for (i = 0; p && i < p->n; i++) {
-		for (k = 0; k < p->lib[i].nneeds; k++) free(p->lib[i].needs[k]);
-		free(p->lib[i].path);
-	}
+	if (p) forget(p);
 	free(p);
 	free(ports);
 	free(mine);

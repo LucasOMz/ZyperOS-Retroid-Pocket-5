@@ -4,7 +4,10 @@ CHECKS += check-portown
 #| system's of the same name (an OpenAL from Ubuntu that asks for libsndio), a 32-bit port's to the
 #| 32-bit one, and one that asks for another of the port's that cannot load; one that can load stays,
 #| and so do one the system does not have, Android's and a computer's, and an SDL2 for X11 in a port
-#| that starts PortMaster's Weston; the list launch.sh reads, and none left from another port
+#| that starts PortMaster's Weston. What it asks for counts as there wherever in the port it is: far
+#| down, in a hidden folder, in other capitals, in a file of another name that calls itself that; and
+#| a port with a folder or a library that cannot be read keeps its own. The list launch.sh reads, and
+#| none left from another port
 
 check-portown: build-native/portown-check
 	@./build-native/portown-check

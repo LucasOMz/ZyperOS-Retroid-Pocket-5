@@ -137,7 +137,7 @@ def launch_sh(tmp):
         FNA3D ('fna3d'), neither unless named"""
         shutil.rmtree(d, ignore_errors=True)
         if 'portroot' in system:
-            put(d / 'sys/portroot', '#!/bin/sh\nexec "$@"\n')
+            put(d / 'sys/portroot', f'#!/bin/sh\necho portroot >> "{calls}"\nexec "$@"\n')
         if 'fna3d' in system:
             put(d / 'sys/libFNA3D.so.0', 'so', False)
         if 'theirs' in system:
@@ -314,7 +314,14 @@ exit 0
         plain = tab.join((f'{zy}/pico8/PICO-8.sh', '', 'PRT', 'stretch'))
         binds = [f'mount --bind {o} {t}' for o, t, _ in libs_rows]
         left = d / 'tmp/zyperos_port_libs'
+
+        def within(lines, mounts):
+            # portroot, then every bind under it: before it a bind is in the
+            # system's own mounts, over the port's file for good
+            at = [i for i, l in enumerate(lines) if l == 'portroot']
+            return len(at) == 1 and bool(mounts) and at[0] < lines.index(mounts[0])
         lines, log, gfx, mounts = vulkan(('portroot', 'exits', 'libs'), request=plain, keys=':')
+        check(within(lines, mounts), "the port's own mounts are made first, then the binds")
         check(mounts == binds, f'each of the system\'s is bound over the port\'s ({mounts})')
         check('program 1 display=stretch' in lines and mounts and lines.index(mounts[-1]) < lines.index('program 1 display=stretch'),
               'and then the port starts')
@@ -329,6 +336,7 @@ exit 0
         lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'exits', 'draws', 'libs'), keys=':')
         check(mounts == binds + [f'mount --bind {ours} {theirs}'] and gfx == ['graphics 1 Vulkan 1'],
               f'a port that starts with Vulkan too: both ({mounts})')
+        check(within(lines, mounts), 'these in its own mounts as well')
         # port_unmount looks at the first card alone, so nothing is laid where
         # it would outlive the port
         lines, log, gfx, mounts = vulkan(('exits', 'libs'), request=plain, keys=':')

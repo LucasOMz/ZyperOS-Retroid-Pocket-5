@@ -17,9 +17,9 @@ see each of them: a hand-over, and the helper started with the script. The
 launcher's half of that needs Linux's /proc, and is left out elsewhere.
 
 The port brings an OpenAL that asks for a library nobody has, and the system
-has an OpenAL: beside the request is the list that has launch.sh put the
-system's over it (src/portown.h), and for the port with save states none, a
-list left from another port's start gone.
+has an OpenAL: once the loading page is up, after A's sound, comes the list that
+has launch.sh put the system's over it (src/portown.h), and for the port with
+save states none, a list left from another port's start gone.
 
 And that port where the shared output's worker does not let the output go
 (src/mixbus.h; the check holds its socket and never answers): the port does
@@ -190,6 +190,9 @@ def launcher(tmp, desk, listed, old=False, stuck=False, shared=False, queue_fail
         else:
             check(on and dw.until(request.exists, 15), 'A: the request is written')
             left = flags / OWN_LIBS
+            # The request comes first, the list later: with the launcher gone
+            # there is all that launch.sh finds
+            check(dw.until(lambda: w.proc.poll() is not None, 15), 'and the launcher is gone')
             if listed:
                 check(not left.exists(), 'with save states: no list of its own libraries, and none from another start')
             else:
@@ -315,6 +318,21 @@ def launch_sh(tmp, fields, handed):
           not (card / 'states').exists(), 'and nothing of it is made')
 
 
+def order():
+    """The card is read for the port's own libraries where nobody waits on it
+    with a still shelf: after A's sound, with the loading page drawn"""
+    print('the launcher, the order of a start (src/launch_screen.c):')
+    text = (ROOT / 'src/launch_screen.c').read_text()
+    text = text[text.index('static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,\n'
+                           '                             const char *roms, const char *folder)\n{'):]
+    steps = ['unlink(plat_flag(PORTOWN_LIST))', 'rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST))',
+             'uisound_play(DS_SOUND_ACCEPT);\n\talbmend_stop()', 'port_loading_screen(a, s);',
+             'portown_write(plat_flag(PORTOWN_LIST)', 'a->running = false']
+    at = [text.find(x) for x in steps]
+    check(-1 not in at and at == sorted(at) and text.count('portown_write(') == 1,
+          f"an old list gone, the request, A's sound, the loading page, then the libraries ({at})")
+
+
 def main():
     if not BINARY.is_file():
         print('check-port-nostates: build-native/zyperos missing (make native)')
@@ -324,6 +342,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zyperos-nostates-')).resolve()
     desk = module('desk', ROOT / 'tools/desk')
+    order()
     try:
         fields = launcher(tmp, desk, False)
         if fields:

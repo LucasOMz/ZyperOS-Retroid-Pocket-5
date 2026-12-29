@@ -6,5 +6,6 @@ CHECKS += check-port-nostates
 #| starts the helper; then the port on the list, which brings each of them (the launcher's half of
 #| that on Linux, for its /proc). A listed port shows a fixed Graphics row even with a previous
 #| Vulkan choice and matching libraries. Its details leave its saves alone. The port's own library
-#| that cannot load is on the list for launch.sh (src/portown.h), and on none for a listed port
+#| that cannot load is on the list for launch.sh (src/portown.h), and on none for a listed port; its
+#| card is read for that after A's sound, with the loading page up
 
