@@ -3955,6 +3955,9 @@ static void on_game_tick(void)
 	quickload_tick();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
+	/* What is played, told to RetroAchievements once it is: the emulator
+	 * said RUNNING (src/raplaying.h) */
+	ra_playing_look(plat_resident_started());
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
 	 * keeps the launcher's right for when it has the display back, and the
 	 * nights in the file Diatom reads (platform.h) */
@@ -4146,7 +4149,7 @@ static void on_game_tick(void)
 
 	if (!chv_load(g_pending_set)) { g_pending_set[0] = '\0'; return; }
 	sync_begin(chv_game(), g_pending_set);   /* read on a later tick - sync_poll */
-	ra_playing_start(chv_game(), chv_game_hash(), chv_game_title());
+	ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
 	if (chv_write_active(g_pending_active)) {
 		plat_resident_line("SETCHEEVOS	path=%s	console=%d",
@@ -10938,7 +10941,6 @@ int main(int argc, char *argv[])
 	}
 	if (!early) power_button_load();
 	progress_popups_load();
-	show_playing_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
 	 * the first start (launch.sh copied it), never in a shot */
 	if (!shot_path) homesys_setup();
@@ -11008,6 +11010,7 @@ int main(int argc, char *argv[])
 		snprintf(cp, sizeof cp, "%s/cacert.pem", P_ROOT);
 		net_set_ca_path(cp);
 		ra_creds_load();
+		ra_playing_load();
 		ss_creds_load();
 		sgdb_key_load();
 		ss_run_videos(snap_wanted);

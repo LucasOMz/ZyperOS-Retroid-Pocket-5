@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "raplaying.h"
 
+#include "db.h"
 #include "net.h"
 #include "rafetch.h"
 #include "wipe.h"
@@ -26,7 +27,9 @@ typedef struct {
 	char user[RA_USER_MAX], token[RA_TOKEN_MAX];
 } playing;
 
-static bool        g_shown = true;   /* main thread only */
+/* Main thread only */
+static bool        g_shown;          /* Show Game on Profile */
+static playing     g_known;          /* a game not told yet, its account not in it */
 static SDL_Thread *g_thread;
 static SDL_mutex  *g_lock;
 static SDL_cond   *g_wake;
@@ -129,25 +132,62 @@ static bool running(void)
 
 bool ra_playing_shown(void) { return g_shown; }
 
-void ra_playing_show(bool on)
+static void show(bool on)
 {
 	g_shown = on;
 	if (!on) ra_playing_stop();
 }
 
-void ra_playing_start(int game, const char *hash, const char *title)
+void ra_playing_load(void)
 {
-	if (!g_shown || game <= 0 || !ra_signed_in() || !running()) { ra_playing_stop(); return; }
+	char v[8];
+
+	db_get_str(db_dev(), RA_PLAYING_KEY, v, sizeof v, "");
+	show(v[0] ? !strcmp(v, "on") : !ra_signed_in());
+}
+
+bool ra_playing_set(bool on)
+{
+	if (!db_set_str(db_dev(), RA_PLAYING_KEY, on ? "on" : "off")) {
+		fprintf(stderr, "ra: Show Game on Profile was not saved, and stays %s\n", g_shown ? "on" : "off");
+		return false;
+	}
+	show(on);
+	return true;
+}
+
+void ra_playing_signed_in(void)
+{
+	/* What was chosen before stands. Not written down, it is Off, as the
+	 * next start would find it */
+	if (!db_has(db_dev(), RA_PLAYING_KEY) && !ra_playing_set(true)) show(false);
+}
+
+static void start(void)
+{
+	if (!g_shown || !ra_signed_in() || !running()) { ra_playing_stop(); return; }
 	SDL_LockMutex(g_lock);
-	memset(&g_now, 0, sizeof g_now);
-	g_now.game = game;
-	snprintf(g_now.hash, sizeof g_now.hash, "%s", hash ? hash : "");
-	snprintf(g_now.title, sizeof g_now.title, "%s", title ? title : "");
+	g_now = g_known;
 	ra_creds_copy(g_now.user, sizeof g_now.user, g_now.token, sizeof g_now.token);
 	g_paused = false;
 	g_run++;
 	SDL_CondSignal(g_wake);
 	SDL_UnlockMutex(g_lock);
+	g_known.game = 0;
+}
+
+void ra_playing_game(int game, const char *hash, const char *title)
+{
+	ra_playing_stop();
+	if (game <= 0) return;
+	g_known.game = game;
+	snprintf(g_known.hash, sizeof g_known.hash, "%s", hash ? hash : "");
+	snprintf(g_known.title, sizeof g_known.title, "%s", title ? title : "");
+}
+
+void ra_playing_look(bool runs)
+{
+	if (runs && g_known.game) start();
 }
 
 void ra_playing_pause(bool paused)
@@ -161,6 +201,7 @@ void ra_playing_pause(bool paused)
 
 void ra_playing_stop(void)
 {
+	g_known.game = 0;
 	if (!g_thread) return;
 	SDL_LockMutex(g_lock);
 	memset(&g_now, 0, sizeof g_now);

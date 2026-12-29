@@ -283,6 +283,7 @@ ra_flush_poll
 ra_flush_take_sent
 ra_flush_watch
 ra_news_watch
+ra_playing_load by the account just read, so beside it: one more look in the settings already in memory
 ra_sent_news
 ram_idle_set
 recsign_share_shot a flag of --shot
@@ -328,7 +329,6 @@ shot_motion
 shot_portload_take
 shot_quick_word a word of --quick, a shot's alone
 shot_status_parse
-show_playing_load
 side_lights_dark_start lights the player made dark must not be lit until the work that waits; one look for a file, and a word to the gauge only when they are dark
 signal
 snap_new_picture

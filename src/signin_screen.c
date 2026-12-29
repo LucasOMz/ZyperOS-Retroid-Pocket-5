@@ -74,7 +74,7 @@ menu_result ra_signin_screen(app *a)
 	kb_field f[2];
 	menu_row row;
 	kb_result kr;
-	bool ok;
+	bool ok, had = ra_signed_in();
 
 	snprintf(user, sizeof user, "%s", ra_user());
 
@@ -99,6 +99,7 @@ menu_result ra_signin_screen(app *a)
 	g_ra_again = !ok;
 	if (ok) {
 		ra_creds_save();
+		if (!had) ra_playing_signed_in();
 		return MENU_CHANGED;
 	}
 	if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
@@ -186,6 +187,7 @@ static menu_result ra_account_row(app *a)
 	cq_text(CQ_RA_SIGN_OUT, q, sizeof q);
 	if (!confirm_ask(a, CQ_RA_SIGN_OUT, q)) return MENU_STAY;
 	ra_sign_out();
+	ra_playing_load();
 	g_ra_again = false;
 	return MENU_CHANGED;
 }
@@ -218,9 +220,9 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_STAY;
 	}
 	if (ids[sel] == RAP_PLAYING) {
-		ra_playing_show(!ra_playing_shown());
-		db_set_str(db_dev(), RA_PLAYING_KEY, ra_playing_shown() ? "on" : "off");
-		return MENU_STAY;
+		if (ra_playing_set(!ra_playing_shown())) return MENU_STAY;
+		result_message(a, "RetroAchievements", T(S_SYSMENU_SETTING_NOT_CHANGED));
+		return MENU_FAILED;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	r = ra_account_row(a);
@@ -258,15 +260,6 @@ void progress_popups_load(void)
 
 	db_get_str(db_dev(), CHV_POPUPS_KEY, v, sizeof v, "on");
 	chv_progress_popups_set(strcmp(v, "off") != 0);
-}
-
-/* Show Game on Profile as saved. Once, as the launcher starts. */
-void show_playing_load(void)
-{
-	char v[8];
-
-	db_get_str(db_dev(), RA_PLAYING_KEY, v, sizeof v, "on");
-	ra_playing_show(strcmp(v, "off") != 0);
 }
 
 /* MENU > SteamGridDB: the key for Box Art's last source (src/sgdb.h).

@@ -2337,11 +2337,11 @@ static void launch_on_run(app *a)
 			run_at = plat_now_ms();
 			stats_begin(s->tag, romfile, run_at);
 
-			/* The game, told to RetroAchievements from a thread of its own.
-			 * A first play has no set yet: on_game_tick says it when one
-			 * lands. */
+			/* The game, told to RetroAchievements once it says RUNNING, from
+			 * a thread of its own (on_game_tick looks). A first play has no
+			 * set yet: on_game_tick gives it when one lands. */
 			if (!first_play && chv_count() > 0)
-				ra_playing_start(chv_game(), chv_game_hash(), chv_game_title());
+				ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
 			/* Straight after RUN and the levels, and for the same reason: the
 			 * mode is Diatom's own global and survives from the last game, so
