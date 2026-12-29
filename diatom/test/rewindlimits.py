@@ -67,7 +67,7 @@ p = Play("line", 0, SKIP + ";200:a;206:", again("line"),
          then=((lambda s, r, o: r, b"SETIDLE\tms=60000\twarn=58000\n"), (lambda s, r, o: "last time on: skipped" in open(o).read(), b"")))
 check("a press that answers Auto Off's line skips nothing, the next one does", "ALONE" in p.said and len(p.given) > skipped + 2,
       (skipped, len(p.given), p.said[-200:]))
-p = Play("waits", 0, words=again("waits"), then=((said(b"PAUSED"), b"RESUME\n"), (lambda s, r, o: r[-1] > last(a) + 200, b"")))
+p = Play("waits", 0, words=again("waits"), then=((said(b"PAUSED"), b"RESUME\n"), (lambda s, r, o: r and r[-1] > last(a) + 200, b"")))
 check("played through, and nobody comes: the game's menu", "nobody there for 30 s" in p.text and "PAUSED" in p.said, (p.said[-300:], p.text[-400:]))
 check("and from there the game goes on where it was left", last(p) > last(a) + 200 and p.battery == [NOW], (last(a), last(p), p.battery))
 
