@@ -61,10 +61,13 @@ typedef void (*httpd_handler)(httpd_req *r, bool done, void *ctx);
 /* In the handler, before it has done anything: the same call again at the next
  * httpd_poll, with no body read and no answer until then. For one that is to
  * find a card at rest (cardwork_rest) and must not wait for it. httpd_waited is
- * true in a call that was made before. A client that hangs up in the meantime
- * is told of by httpd_end, as any is. */
+ * true in a call that was made before, httpd_waiting of a request whose last
+ * call ended so. A client that hangs up in the meantime is told of by
+ * httpd_end, as any is; one with a body on its way is not seen to, its end
+ * being behind bytes that nobody reads yet. */
 void httpd_again(httpd_req *r);
 bool httpd_waited(const httpd_req *r);
+bool httpd_waiting(const httpd_req *r);
 
 /* Called once when a request is over, for every request the handler was called
  * for. `whole` is true when its reply went out in full, false when the
@@ -149,7 +152,8 @@ void httpd_discard(httpd_req *r);
 /* Every request the handler has been called for and that is not over, one
  * call of `fn` each, which may httpd_drop it: for a caller that ends the
  * ones holding a file somewhere that is about to go (the second card, before
- * Eject, src/hare.c). Not from inside the handler. */
+ * Eject, src/hare.c). From inside the handler only with an `fn` that leaves the
+ * request being handled alone. */
 void httpd_each(void (*fn)(httpd_req *r, void *ctx), void *ctx);
 
 /* Every connection's end, its socket still open: who it was with, and for how

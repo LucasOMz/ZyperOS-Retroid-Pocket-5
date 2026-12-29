@@ -447,6 +447,7 @@ bool httpd_want_body_in(httpd_req *r, int dir_fd, const char *name, int fd, long
 
 void httpd_again(httpd_req *r) { r->again = true; }
 bool httpd_waited(const httpd_req *r) { return r->waited; }
+bool httpd_waiting(const httpd_req *r) { return r->again && !r->replied; }
 
 long httpd_body_got(const httpd_req *r) { return r->body_got; }
 void httpd_set_idle(httpd_req *r, unsigned ms) { r->idle_ms = ms; }

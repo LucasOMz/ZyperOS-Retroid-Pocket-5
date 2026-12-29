@@ -509,7 +509,8 @@ int main(void)
 	snprintf(g_web, sizeof g_web, "%.900s/web", g_root);
 	mkdir(g_card, 0777); mkdir(g_roms, 0777); mkdir(g_shared, 0777); mkdir(g_web, 0777);
 	snprintf(p, sizeof p, "%s/PSP", g_roms); mkdir(p, 0777);
-	for (size_t i = 0; i < sizeof g_bytes; i++) g_bytes[i] = (char)(i * 31 + (i >> 13) * 7);
+	/* No stretch of them comes twice, so none can stand in another's place unseen */
+	for (unsigned i = 0, x = 1; i < sizeof g_bytes; i++, x = x * 1664525u + 1013904223u) g_bytes[i] = (char)(x >> 24);
 	g_loop = pthread_self();
 	if (!open_up()) { printf("  FAIL: the server did not start\n"); return 1; }
 
@@ -601,6 +602,40 @@ int main(void)
 		          sizeof said) == 200, "the file does not go on from where it was said to be: %.40s", said);
 		CHECK(whole("PSP/broken.iso"), "broken.iso went on, and is not what was sent");
 	} else go_on("broken.iso", HALF);
+
+	/* The page gives a PUT up that has not moved for a while, and sends another (res/web/app.js, watch and
+	 * askAgain): with the card shut for long, one after the other, each with bytes that nobody has read, so its
+	 * client's end is not to be seen. Only the last one counts: they hold no places, so the page still has its
+	 * list, and with the card open again none of them has its turn and ends the one that is sent now */
+	q = stands("again.iso");
+	hang_up(q);
+	(void)asked_until("again.iso", HALF + AFTER, false, "a file to go on with");
+	begin();
+	{
+		int puts = 1;
+
+		for (int i = 0; i < 10; i++) {
+			q = start("PUT", put_path("again.iso", HALF + AFTER), g_bytes + HALF + AFTER, sizeof g_bytes - (size_t)(HALF + AFTER));
+			turns(60);
+			hang_up(q);
+		}
+		r = start("GET", "/api/list?p=roms", NULL, 0);
+		CHECK(UNTIL(r->over), "ten PUTs that the page gave up, and no place for its list");
+		if (r->over) (void)end(r, NULL, 0);
+		else hang_up(r);
+		q = start("PUT", put_path("again.iso", HALF + AFTER), g_bytes + HALF + AFTER, sizeof g_bytes - (size_t)(HALF + AFTER));
+		turns(60);
+		shut(false);
+		while (run(q, said, sizeof said) != 200 && puts < 40) {
+			(void)run(about("GET", "again.iso"), said, sizeof said);
+			h = told(said);
+			puts++;
+			q = start("PUT", put_path("again.iso", h.have), g_bytes + h.have, sizeof g_bytes - (size_t)h.have);
+		}
+		CHECK(g_loop_waits || puts == 1, "the page had to send the file %d times: PUTs it had given up came before it, or ended it",
+		      puts);
+		CHECK(whole("PSP/again.iso"), "again.iso went on, and is not what was sent");
+	}
 
 	/* A card that takes a file, a write in WRITE turns, slower than the file comes. The page asks as it does
 	 * after a pause (res/web/app.js, askAgain): it waits as long as two writes, then as long as one, and asks

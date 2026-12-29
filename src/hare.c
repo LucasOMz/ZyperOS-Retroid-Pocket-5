@@ -2502,6 +2502,25 @@ static void media_dir(const char *abs)
 	}
 }
 
+/* A PUT of the file that `ctx`, a new one, brings too, and that still waits for
+ * the card: gone. The page sends a file one PUT at a time and gives one up that
+ * has not moved for ten seconds, which cannot be seen here (httpd_waiting). Left
+ * alone it would have its turn all the same, end the PUT that is the page's now
+ * (put_kept), and hold one of the server's few places until then */
+static void put_older(httpd_req *r, void *ctx)
+{
+	static const char *const key[] = { "p", "size", "mod" };
+	const httpd_req *new = ctx;
+	char a[XFER_URL_MAX], b[XFER_URL_MAX];
+	size_t i;
+
+	if (r == new || !httpd_waiting(r) || httpd_tag(r) || strcmp(httpd_method(r), "PUT") ||
+	    strcmp(httpd_path(r), httpd_path(new))) return;
+	for (i = 0; i < sizeof key / sizeof key[0]; i++)
+		if (strcmp(httpd_query(r, key[i], a, sizeof a), httpd_query(new, key[i], b, sizeof b))) return;
+	httpd_drop(r);
+}
+
 /* A PUT that says which file it is, before its body: on from where it says,
  * or refused with nothing changed */
 static void put_kept(httpd_req *r, const char *abs, long trail, long long size, long long mod,
@@ -3226,6 +3245,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * goes on after it. What only asks waits for nothing, how much of an upload
 	 * is here too (kept_have): a page with no answer takes the handheld for gone.
 	 * Nor does Stop sending: it ends what is on its way. */
+	if (!done && !httpd_waited(r) && !strcmp(path, "/api/file") && !strcmp(m, "PUT") &&
+	    query_has(r, "size") && !run_stopped(upload_run(r)))
+		httpd_each(put_older, r);
 	if (strcmp(m, "GET") && strcmp(path, "/api/upload") && !cardwork_rest()) {
 		httpd_again(r);
 		return;
