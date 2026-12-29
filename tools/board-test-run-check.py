@@ -1611,7 +1611,7 @@ def journal_not_flushed():
 @case(TRACE)
 def sweep():
     # Enough that one look at each process misses some almost surely
-    yield from left_check(['again', '200'], ['loop', '300'], ['thread'], ['born'], ['reused'])
+    yield from left_check(['again', '200'], ['loop', '300'], ['thread'], ['late'], ['born'], ['reused'])
 
 
 def mount(*args):
