@@ -5,7 +5,8 @@
  * change of the update channel that a power cut stopped (up_channel_copy), on
  * the main thread for one made in MENU (up_channel_save), which also waits for
  * the first, and for System Update's Roll Back (up_go_back). None may take
- * POWER's press: it is the launcher's when it looks at the button again, once.
+ * POWER's press (Power Button on Press, no music): it is the launcher's when
+ * it looks at the button again, once.
  * Nor may it end the program halfway, nor leave the watchdog to restart the
  * handheld while the card is slow.
  *
@@ -157,6 +158,17 @@ static bool until_said(const char *what, int ms)
 	return true;
 }
 
+/* MENU's thread at its wait: under the hold, which it takes once before it */
+static bool until_held(int ms)
+{
+	unsigned t0 = now_ms();
+
+	while (holds != 1)
+		if (now_ms() - t0 > (unsigned)ms) return false;
+		else nap_ms(1);
+	return true;
+}
+
 static void *the_start(void *arg) { (void)arg; up_channel_copy(); return NULL; }
 
 typedef struct { bool to, saved; } choice;
@@ -187,12 +199,11 @@ static void both(void)
 	gone("go");
 	gone("said");
 	g_up_test = false;
-	fed = 0;
+	fed = holds = 0;
 	pthread_create(&s, NULL, the_start, NULL);
 	check(until_said("finish-channel stable", 20000), "a start finishes a change that a cut stopped, on its own thread");
 	pthread_create(&m, NULL, the_menu, &c);
-	nap_ms(300);
-	h = held;
+	h = until_held(20000) ? (int)held : 0;
 	check(fed == 0, "  ...and does not feed the watchdog in the main loop's place");
 	press();
 	/* plat_run looks at the button ten times a second */

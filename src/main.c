@@ -6158,7 +6158,10 @@ static bool up_channel_put(int dir, bool test)
  * Not plat_run: that is for a program that has the screen, so it takes POWER
  * from the launcher and ends the program with it. Here the screen is the
  * launcher's, and on a start this is another thread than the one that reads
- * the buttons: a press waits in the key's queue for that one. */
+ * the buttons: a press waits in the key's queue for that one. A press with
+ * Power Button on Press, that is: a hold (Hold, or music playing) is timed
+ * from when the key is read, so one begun and let go inside the wait on the
+ * main thread is no turn-off there. */
 static bool up_channel_slot(const char *cmd, bool test)
 {
 	char prog[512];
