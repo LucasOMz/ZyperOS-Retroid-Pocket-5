@@ -1365,10 +1365,7 @@ async fn portmaster_latest() -> Result<portmaster::Release, String> {
 #[tauri::command]
 async fn read_stock_card() -> Result<stocktree::Stock, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let cards = cards::look()?;
-        let volumes: Vec<(String, String)> =
-            cards.iter().flat_map(|c| c.roots.iter().map(move |r| (c.id.clone(), r.clone()))).collect();
-        Ok(cards::stock_keyed(stocktree::on_cards(&volumes), &cards))
+        Ok(cards::read_stock(&cards::look()?))
     })
     .await
     .map_err(|e| e.to_string())?

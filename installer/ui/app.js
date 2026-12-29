@@ -577,10 +577,17 @@ function stockBoards(device) {
 	return ((state.stock && state.stock.boards) || []).filter((id) => (state.boards[device] || []).some((b) => b.id === id));
 }
 
+// Whether what was read (`s`) is a card with ZyperOS's own system, also one whose boot file could not be read
+const zyper = (s) => s.found === "zyperos" || state.cards.some((c) => c.device && (s.key ? c.key === s.key : c.id === s.card));
+
+// Whether the only board a card fits is the one it has: a stock card's tree is that board's, and a ZyperOS card has to name
+// it. One that names only its screen panel never picks a board by itself, even where one board has that panel
+const stockNames = () => !state.stock || state.stock.found !== "zyperos" || state.stock.named;
+
 // Whether the board has to be picked: the stock card fits several, and Not
 // sure, which would drive panel 4, is then a choice too, never the default
 function boardNeeded(device, action) {
-	return stockBoards(device).length > 1 && !boardKept(device, action)
+	return stockBoards(device).length > (stockNames() ? 1 : 0) && !boardKept(device, action)
 		&& !state.boards[device].some((b) => b.id === state.board);
 }
 
@@ -2974,14 +2981,22 @@ function stockText(s, rows) {
 	switch (s.found) {
 	case "no-card": return "That card was not found. Insert the card your handheld came with, then click Read Again.";
 	case "several": return "There is more than one card with a handheld's own system in this computer. Leave only the one your handheld came with, then click Read Again.";
+	case "several-zyperos": return "There is more than one ZyperOS card in this computer. Leave only one, or insert the card your handheld came with, then click Read Again.";
 	case "unclear": return "The card has several .dtb files, and does not say which one your handheld starts.";
 	case "unreadable": return s.file + " could not be read.";
 	case "unread": return "This computer has not read that card yet. Take it out, insert it again, then click Read Again.";
 	}
+	const ours = s.found === "zyperos";
+	if (ours && !s.boards.length) {
+		const c = selected(), same = c && (s.key ? s.key === c.key : s.card === c.id);
+		return (same ? "This is the card you are " + (state.action === "update" ? "updating" : "installing on") : "This is a ZyperOS card")
+			+ ", and it does not name its board. Insert the card your " + DEVICE[state.device] + " came with, then click Read Again.";
+	}
 	if (!rows.length) return "The card fits no board on this list.";
-	if (rows.length === 1) return "It is selected.";
+	if (ours && s.named) return "This ZyperOS card is set up for " + boardParts(rows[0]).name + ". It is selected.";
+	if (rows.length === 1 && !ours) return "It is selected.";
 	const panel = rows.find((b) => b.group === "panel");
-	return "Choose the name printed on your board" + (panel ? ", or " + boardParts(panel).name + " if you cannot see it." : ", or your handheld's.");
+	return (ours ? "This ZyperOS card names its screen panel, but not its board. " : "") + "Choose the name printed on your board" + (panel ? ", or " + boardParts(panel).name + " if you cannot see it." : ", or your handheld's.");
 }
 // The stock card, or its .dtb kept as a file. A file chooser closed with
 // nothing chosen changes nothing
@@ -2993,12 +3008,13 @@ async function readStock(command) {
 		const s = await invoke(command);
 		if (s) {
 			state.stock = s;
-			if (s.card) state.stocks.push({ id: s.card, key: s.key || "" });
+			// (a ZyperOS card is no card to keep: it may be the one to write)
+			if (s.card && !zyper(s)) state.stocks.push({ id: s.card, key: s.key || "" });
 			// The only board it fits is picked. Of several none is, and one
 			// picked before that is not among them is picked again; an update
 			// keeps what it had
 			const fits = stockBoards(state.device);
-			if (fits.length === 1) { state.board = fits[0]; boardTab = boardTabOf(state.board); }
+			if (fits.length === 1 && stockNames()) { state.board = fits[0]; boardTab = boardTabOf(state.board); }
 			else if (fits.length && state.action !== "update" && !fits.includes(state.board)) state.board = null;
 		}
 	} catch (e) { state.stock = { error: String(e) }; }
@@ -13402,6 +13418,9 @@ function demo() {
 				const s = q.get("stock") || "v21";
 				const boards = { clone: ["v3p3"], k36: ["eep1", "k36p1"], other: [],
 					v21: ["v21", "v22", "v22-2534", "v30", "hl-r36h-v21", "r36xx-v21", "panel-4v22"] }[s];
+				// (=zy-board, =zy-panel, =zy-one and =zy-none for a ZyperOS card, by what it names; &chosen for the one picked)
+				const zy = { "zy-board": ["v21"], "zy-panel": ["v21", "v22", "v22-2534", "v30", "hl-r36h-v21", "r36xx-v21", "panel-4v22"], "zy-one": ["plus-v20"], "zy-none": [] }[s];
+				if (zy) return Promise.resolve({ found: "zyperos", boards: zy, named: s === "zy-board", file: "", card: q.has("chosen") ? state.cardId : "disk28", key: q.has("chosen") ? state.cardKey : null });
 				return new Promise((resolve) => setTimeout(() => resolve(boards
 					? { found: "read", boards, file: "rk3326-r36s-linux.dtb", card: "disk28" }
 					: { found: s, boards: [], file: "", card: null }), 400));
