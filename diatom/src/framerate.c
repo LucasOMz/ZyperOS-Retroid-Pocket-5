@@ -34,6 +34,7 @@ void framerate_moved(framerate *f)
 	f->bad = f->slow = 0;
 	f->judged = 0;
 	f->room = 0.0;
+	f->halved = 0;
 	f->settle = f->t + FR_SETTLE_S;
 }
 
@@ -76,6 +77,7 @@ static bool to(framerate *f, int rate, const char *why)
 	f->bad = f->slow = 0;
 	f->judged = 0;
 	f->room = 0.0;
+	f->halved = 0;
 	return true;
 }
 
@@ -97,11 +99,25 @@ static bool judge_60(framerate *f, double speed)
 	                                          : "too few pictures at up to 60");
 }
 
+/* judge_60 leaves a game of its own 30 alone, and so must the limit. Told
+ * from the sound, which is the game's time, so a slow handheld changes
+ * nothing in it */
+static bool halved(framerate *f)
+{
+	const int all = f->flips + f->limited;
+
+	if (f->limited < FR_HALVED * all || all * 1e6 / f->sound > FR_OWN_FPS) f->halved = 0;
+	else f->halved++;
+	return f->halved >= FR_HALVED_S;
+}
+
 static bool judge_30(framerate *f, double speed, double gpu_us)
 {
 	const double room = FR_ROOM * f->period_us, light = FR_LIGHT * f->period_us;
 	double work, gpu;
 
+	/* No climb, and not counted as one: at up to 60 it is not judged */
+	if (halved(f)) return to(f, 60, "the game shows 30 or fewer by itself");
 	if (!framerate_can_climb(f) || !f->n) return false;
 	/* A 30 that is the game's own there (a film between two scenes): the
 	 * limit left nothing out, and it says nothing of the 60's */
@@ -113,7 +129,7 @@ static bool judge_30(framerate *f, double speed, double gpu_us)
 		f->room = 0.0;
 		return false;
 	}
-	if (work < light && gpu < light) return false;
+	if (f->own_wait && work < light && gpu < light) return false;
 	f->room += f->wall / 1e6;
 	if (f->room < FR_UP_S) return false;
 	f->climbs++;

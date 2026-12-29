@@ -45,6 +45,44 @@ static void play(double secs, double drawn, double left, double gpu, int own)
 		}
 	}
 }
+/* About `secs` of a light game loading: waits for the card, each too short
+ * for FR_STALL_US, and light pictures between them */
+static void load(int secs)
+{
+	for (int i = 0; i < secs * 14; i++) {
+		const bool half = f.rate == 30 && !f.own_wait;
+		const double work = i % 7 < 2 ? 200000 : 4700, sound = half ? 2 * P : P;
+		const fr_turn t = { work > sound ? work : sound, work, sound, false, half };
+
+		if (framerate_turn(&f, &t) && framerate_second(&f, 2000 * 14)) changes++;
+	}
+	debt = 0;
+}
+/* A light game of 30 pictures a second, one refresh and three apart in
+ * turn, as the core has it: at 30 the one after the short wait is left out */
+static void uneven(int secs)
+{
+	for (int i = 0; i < secs * 30; i++) {
+		const bool half = f.rate == 30 && !f.own_wait;
+		const double sound = half ? 4 * P : (i & 1 ? 3 : 1) * P;
+		const fr_turn t = { sound, 3000, sound, false, half };
+
+		if (framerate_turn(&f, &t) && framerate_second(&f, 2000 * 30)) changes++;
+		if (half) i++;
+	}
+}
+/* Half of each second a light game of 60, half a still picture (the core
+ * hands one over each ten refreshes): 33 a second, with 15 left out at 30 */
+static void still(int secs)
+{
+	for (int i = 0; i < secs * 18; i++) {
+		const bool wait = i % 18 >= 15;
+		const double sound = (wait ? 10 : 2) * P;
+		const fr_turn t = { sound, 3000, sound, false, !wait };
+
+		if (framerate_turn(&f, &t) && framerate_second(&f, 2000 * 18)) changes++;
+	}
+}
 static void start(int rate, bool own) { framerate_begin(&f, rate, P, own); changes = 0; debt = 0; }
 
 #define FIGHT 24, 17, 14, 1      /* God of War's, about 0.8x */
@@ -86,6 +124,22 @@ int main(void)
 	start(60, true); play(5, FIGHT); framerate_moved(&f); play(4, FIGHT); ck(changes == 0, "a state loaded starts the judging again");
 	start(30, true); play(50, LIGHT); framerate_moved(&f); play(50, LIGHT); ck(changes == 0, "and the room");
 	start(30, true); play(50, LIGHT); framerate_pause(&f); play(15, LIGHT); ck(changes == 1, "the menu does not");
+	/* A light game: taken to 30 by a slow load, or started there */
+	start(60, false); play(20, MENU); load(20); ck(changes == 1 && f.rate == 30, "a slow load takes a light game to 30");
+	play(70, MENU); ck(changes == 2 && f.rate == 60, "and a minute of its light pictures takes it back to 60");
+	start(30, false); play(50, MENU); ck(changes == 0, "a light game started at 30: 50 s are not enough");
+	play(20, MENU); ck(changes == 1 && f.rate == 60, "a minute is");
+	start(30, false); play(70, MENU); play(15, FIGHT); play(600, MENU);
+	ck(changes == 2 && f.rate == 30, "a heavy game's light menu: one climb that fails, and no more");
+
+	/* A game that shows 30 by itself, unevenly: the limit makes it 15 */
+	start(60, false); uneven(300); ck(changes == 0, "an uneven 30 at up to 60 is left alone");
+	start(30, false); uneven(20); ck(changes == 1 && f.rate == 60, "started at 30 it is let go within 20 s");
+	uneven(300); ck(changes == 1, "and stays there");
+	start(30, false); f.stay = true; uneven(20); ck(changes == 1, "also in a play with no climb left");
+	start(30, false); f.stay = true; still(2); uneven(3); play(2, FILM); uneven(3); ck(changes == 0, "a few seconds of it are not enough");
+	start(30, true); uneven(300); ck(changes == 0, "God of War's own wait is not this");
+
 	start(60, true);
 	for (int i = 0; i < 200; i++) {
 		const fr_turn slept = { 9e6, 9e6, P, false, 0 };

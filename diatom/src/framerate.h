@@ -35,9 +35,17 @@
  * 30's step can be 15% low (God of War's paused scene: 16.3 ms where a
  * picture at 60 took 18.9) */
 #define FR_ROOM        0.75
-/* Pictures lighter than this part of a period are a film, a logo or a menu:
- * they prove no room in the game, and take none away */
+/* In a game that makes the 30 itself (own_wait), pictures lighter than this
+ * part of a period are a film, a logo or a menu: they prove no room in the
+ * game, and take none away. In any other the core leaves nothing out of a
+ * film, so what it did leave out was the game's own, however light */
 #define FR_LIGHT       0.30
+/* The limit halves a game that shows 30 or fewer by itself when its pictures
+ * are one refresh and three apart in turn: the core leaves out the one after
+ * the short wait. This share of a second's pictures left out, of FR_OWN_FPS
+ * or fewer, so many seconds in a row, and the limit is let go */
+#define FR_HALVED      0.40
+#define FR_HALVED_S    5
 /* Up: seconds of room with none short of it between them. A fall back within
  * FR_FAIL_S of a climb ends climbing for this play, and FR_CLIMBS is the most */
 #define FR_UP_S        60.0
@@ -68,6 +76,7 @@ typedef struct {
 	int    climbs;
 	bool   stay;           /* no climb any more in this play */
 	double room;           /* seconds of it so far */
+	int    halved;         /* seconds in a row that the limit halved */
 	unsigned bad, slow;    /* the last judged seconds, a bit each, the newest lowest */
 	int    judged;
 	double pair, drawn;    /* what the share below is learnt from */

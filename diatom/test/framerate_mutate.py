@@ -33,6 +33,10 @@ MUTANTS = {
     "a turn slept in": define("FR_STALL_US", "1e12"),
     "the GPU's part of a picture": code(" || gpu > room", ""),
     "no climb with the GPU not known": code("gpu_us < 0 || ", ""),
+    "a light game's pictures are its room": code("if (f->own_wait && work < light", "if (work < light"),
+    "a 30 that the limit halves": code('if (halved(f)) return to(f, 60, "the game shows 30 or fewer by itself");', ""),
+    "5 halved seconds, not 1": define("FR_HALVED_S", "1"),
+    "the share the limit halves by": define("FR_HALVED", "0.0"),
     "a 30 of the game's own": code("if (!f->own_wait && !f->limited) return false;", ""),
 }
 tmp = tempfile.mkdtemp(prefix="diatom-framerate-")
