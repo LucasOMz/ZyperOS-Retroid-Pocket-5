@@ -1185,10 +1185,14 @@ run_port() {
 	# place of this shell, with the state to go on from when there is one.
 	# The port runs in a session under the helper's, so PORT_PID is the
 	# helper; it ends with the script's own status
-	local stem= resume=
+	# A start that goes back into the port by itself after a power-off says so
+	# in the fourth line: a state that does not load then starts nothing, and
+	# the launcher that comes back says why, from the helper's file
+	local stem= resume= taken= back=
 	PORT_STATES=
 	if [ -z "$2" ] && [ -x /usr/lib/zyperos/portstate ] && [ -f "$PORT_STATES_FILE" ]; then
-		{ IFS= read -r stem; IFS= read -r resume; } < "$PORT_STATES_FILE"
+		{ IFS= read -r stem; IFS= read -r resume; IFS= read -r taken; IFS= read -r back; } < "$PORT_STATES_FILE"
+		[ "$back" = back ] && back=/tmp/zyperos-port-back || back=
 		[ -n "$stem" ] && mkdir -p /run/zyperos && PORT_STATES=1
 		# Who played last: portkeys reads who plays now
 		rm -f /run/zyperos/portstate.sock.pid
@@ -1377,7 +1381,7 @@ run_port() {
 			# port's own goes before it, as it goes before the system's
 			export LD_LIBRARY_PATH=/usr/lib/zyperos/states${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 			exec setsid $root /usr/lib/zyperos/portstate run ${resume:+--resume "$resume"} \
-				--states "${stem%/*}" --sock /run/zyperos/portstate.sock \
+				${resume:+${back:+--back "$back"}} --states "${stem%/*}" --sock /run/zyperos/portstate.sock \
 				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"
 		  fi &&
 		  if [ -n "$vk" ]; then

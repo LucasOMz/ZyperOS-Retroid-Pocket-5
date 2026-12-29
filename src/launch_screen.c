@@ -445,6 +445,8 @@ static bool output_refused(app *a, const char *request, const char *name)
  * core the shelf plays its carts on */
 static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,
                              const char *roms, const char *folder);
+/* The start goes back into this port by itself (launch, app.resume_menu) */
+static bool g_port_back;
 
 /* A port, or a game of a shelf run as one: in `roms`/`folder`, its own
  * card's (a second card's game of a system run as a program keeps its file
@@ -512,7 +514,26 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* Before the request: once that is there launch.sh starts the port, even
 	 * after a crash here, and an Auto state not marked as used would then go
 	 * back over what is played now, at the start after it */
-	port_saves_hand(s, folder, file, g_ctl_fresh);
+	{
+		/* A port with states is in the "playing" record, as a game is
+		 * (src/place.c), and written anew before the port can start: what
+		 * goes wrong in a start back into it leaves a record with no
+		 * "off", and the start after it is the home. With no record on the
+		 * card none may stay from before either */
+		const bool back = g_port_back, listed = port_saves_has(s, file), rec = listed && playing_set(a);
+
+		g_port_back = false;
+		if (listed && !rec) playing_clear();
+		if (listed && !port_saves_hand(s, folder, file, g_ctl_fresh, back, rec ? playing_record() : "")) playing_clear();
+		else if (!listed) port_saves_hand(s, folder, file, g_ctl_fresh, false, "");
+		/* Nobody pressed A for it: from its beginning it does not start */
+		if (back && !port_saves_back()) {
+			port_saves_unhand();
+			playing_clear();
+			result_message(a, s->name, port_saves_why(PS_failed, false));
+			return;
+		}
+	}
 	/* Written whole, then renamed into place: launch.sh reads it the moment
 	 * this process is gone, and half a path would run nothing. (In
 	 * ZYPEROS_FLAG_DIR on a computer, plat_flag, where a check reads it.) */
@@ -571,6 +592,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
 		port_saves_unhand();
+		if (port_saves_has(s, file)) playing_clear();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
@@ -1349,6 +1371,18 @@ void port_after_run(app *a)
 	cq_id q;
 	int r, i;
 
+	{
+		/* The start that went back into a port by itself after a power-off,
+		 * and could not load its state: nothing ran, and A tries it again */
+		ps_code code;
+
+		if (port_saves_back_failed(&code)) {
+			unlink(plat_flag(PORT_RAN));
+			if (a->screen != SCREEN_GAMES || v->cursor < 0 || v->cursor >= v->list.count) return;
+			result_message(a, sv_game(v, v->cursor)->title, port_saves_why(code, false));
+			return;
+		}
+	}
 	if (!port_ran_read(plat_flag(PORT_RAN), &ran)) return;
 	unlink(plat_flag(PORT_RAN));
 	/* MENU+START went to the home: he left it, whatever it said */
@@ -1944,9 +1978,14 @@ static void launch_on_run(app *a)
 
 		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
 		         game_folder(s, sv_game(v, v->cursor)));
-		if (port_needs_pm(a, s, dir, sv_game(v, v->cursor))) return;
-		launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
-		                 game_folder(s, sv_game(v, v->cursor)));
+		/* Back into it after a power-off: read and cleared here, as a
+		 * game's is below, whatever the start comes to */
+		g_port_back = a->resume_menu;
+		a->resume_menu = false;
+		if (!port_needs_pm(a, s, dir, sv_game(v, v->cursor)))
+			launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
+			                 game_folder(s, sv_game(v, v->cursor)));
+		g_port_back = false;
 		return;
 	}
 

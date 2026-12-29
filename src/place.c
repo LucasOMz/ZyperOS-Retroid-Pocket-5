@@ -7,6 +7,8 @@
 #include "homesys.h"
 #include "platform.h"
 #include "playrec.h"
+#include "card2_shelf.h"
+#include "port_saves.h"
 #include "shelfbuild.h"
 #include "startwrites.h"
 #include "statetake.h"
@@ -57,18 +59,26 @@ static void playing_path(char *out, size_t n)
  * that a start asks for after its first frame (src/playrec.h) */
 static bool g_starting;   /* inside the start's look at the record (playing_restore) */
 
-void playing_set(app *a)
+const char *playing_record(void)
+{
+	static char p[CFG_STR * 2];
+
+	playing_path(p, sizeof p);
+	return p;
+}
+
+bool playing_set(app *a)
 {
 	char p[CFG_STR * 2];
 	sysview *v = &a->view[a->sys_cursor];
 	int o = shelf_owner(a, a->sys_cursor, v->cursor);
 
-	if (v->list.count == 0) return;
+	if (v->list.count == 0) return false;
 	playing_path(p, sizeof p);
 	/* The GAME's system, not the shelf's - launching from Favorites otherwise
 	 * records a system that does not own the ROM, exactly as the launch path
 	 * itself had to learn. */
-	playrec_write(p, a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
+	return playrec_write(p, a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
 }
 
 /* The third line, "off": the power-off was asked for. Only then does the next
@@ -250,6 +260,20 @@ static bool restore_record(app *a, bool may_wait)
 		for (k = 0; k < gl->count; k++) {
 			if (strcmp(gl->items[k].file, file) != 0) continue;
 
+			if (is_port(&a->sys.systems[i])) {
+				/* A port (src/portstates.h): its Auto state, still
+				 * there for a start to take, on a handheld that has
+				 * states for it. Its "off" comes after the save, so a
+				 * record with "asked" alone has none */
+				if (!mark.done || !port_saves_resume(&a->sys.systems[i],
+				                                     game_folder(&a->sys.systems[i], &gl->items[k]), file)) {
+					fprintf(stderr, "playing: %s %s was turned off, and has no state to go on from: the home\n",
+					        tag, file);
+					record_stale();
+					return false;
+				}
+				goto shelf;
+			}
 			state_path(a, i, &gl->items[k], st, sizeof st);
 			/* One written whole that did not get its name in time */
 			state_take(st);
@@ -267,6 +291,7 @@ static bool restore_record(app *a, bool may_wait)
 				record_stale();
 				return false;
 			}
+shelf:
 			if (i >= a->sys.count) {
 				if (resume_on_group(a, i, file)) return true;
 				record_stale();      /* on no shelf of the home */

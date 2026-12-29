@@ -3751,6 +3751,7 @@ int port_end_save(app *a, int how)
 	saved = port_saves_auto(g_port_waiting, port_work_draw, &w, &code);
 	if (w.bg) SDL_DestroyTexture(w.bg);
 	if (w.power) how = PORT_MENU_POWER;       /* pressed while it was saved */
+	if (saved && how == PORT_MENU_POWER) port_saves_off();
 	/* Nothing was played yet, or the system ends it: nobody to ask */
 	if (saved || g_port_waiting || code == PS_starting || want_quit || !a->running) return how;
 	return port_unsaved_ask(a, code, how);

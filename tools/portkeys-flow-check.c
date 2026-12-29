@@ -569,6 +569,9 @@ static bool port_autosave(char *why, size_t n)
 	snprintf(why, n, "%s", no_save);
 	return !no_save[0];
 }
+/* The word for the next start (tools/portkeys-back-check.c has the real one) */
+static int  marks;
+static void off_mark(void) { marks++; }
 static void menu_went(int how, char *lost, size_t n)
 {
 	lost[0] = '\0';
