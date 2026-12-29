@@ -8,7 +8,33 @@
 #include <stdio.h>
 #include <string.h>
 
-bool btvol_set(const char *sink, int level)
+/* BlueALSA 4.3's extended playback control. A successful volume write
+ * alone tells us nothing about delivery: in pass-through mode BlueALSA
+ * caches it even if BlueZ has no MediaTransport1.Volume to write. */
+static bool select_mode(snd_mixer_t *mixer, btvol_mode mode)
+{
+	const char *want = mode == BTV_SOFTWARE ? "software" : "pass-through";
+	snd_mixer_elem_t *e;
+
+	for (e = snd_mixer_first_elem(mixer); e; e = snd_mixer_elem_next(e)) {
+		const char *name = snd_mixer_selem_get_name(e);
+		unsigned current;
+		if (!name || strcmp(name, "A2DP Mode") || !snd_mixer_selem_is_enum_playback(e)) continue;
+		if (snd_mixer_selem_get_enum_item(e, SND_MIXER_SCHN_FRONT_LEFT, &current) < 0)
+			return false;
+		int n = snd_mixer_selem_get_enum_items(e);
+		for (int i = 0; i < n; i++) {
+			char item[32];
+			if (snd_mixer_selem_get_enum_item_name(e, i, sizeof item, item) < 0) return false;
+			if (!strcmp(item, want))
+				return current == (unsigned)i ||
+				       snd_mixer_selem_set_enum_item(e, SND_MIXER_SCHN_FRONT_LEFT, i) >= 0;
+		}
+	}
+	return false;
+}
+
+bool btvol_apply(const char *sink, int level, btvol_mode mode)
 {
 	char card[48];
 	snd_mixer_t *mixer = NULL;
@@ -18,8 +44,8 @@ bool btvol_set(const char *sink, int level)
 
 	/* bt_C0_86_B3_A7_48_7F back to C0:86:B3:A7:48:7F. */
 	if (!sink || strncmp(sink, "bt_", 3) || strlen(sink) != 3 + 17) return false;
-	snprintf(card, sizeof card, "bluealsa:DEV=%s", sink + 3);
-	for (i = 13 + 2; card[i]; i += 3) card[i] = ':';
+	snprintf(card, sizeof card, "bluealsa:DEV=%s%s", sink + 3, mode == BTV_KEEP ? "" : ",EXT=mode");
+	for (i = 0; i < 5; i++) card[sizeof "bluealsa:DEV=" - 1 + 2 + i * 3] = ':';
 	if (level < 0) level = 0;
 	if (level > 127) level = 127;
 	if (snd_mixer_open(&mixer, 0) < 0) return false;
@@ -30,6 +56,11 @@ bool btvol_set(const char *sink, int level)
 	if (snd_mixer_attach(mixer, card) < 0 ||
 	    snd_mixer_selem_register(mixer, NULL, NULL) < 0 ||
 	    snd_mixer_load(mixer) < 0) {
+		snd_mixer_close(mixer);
+		return false;
+	}
+	if (mode != BTV_KEEP && !select_mode(mixer, mode)) {
+		fprintf(stderr, "audio: cannot select A2DP volume mode for %s\n", sink);
 		snd_mixer_close(mixer);
 		return false;
 	}
@@ -48,6 +79,15 @@ bool btvol_set(const char *sink, int level)
 
 #else   /* not __linux__ */
 
-bool btvol_set(const char *sink, int level) { (void)sink; (void)level; return false; }
+bool btvol_apply(const char *sink, int level, btvol_mode mode)
+{
+	(void)sink; (void)level; (void)mode;
+	return false;
+}
 
 #endif
+
+bool btvol_set(const char *sink, int level)
+{
+	return btvol_apply(sink, level, BTV_KEEP);
+}

@@ -366,9 +366,9 @@ static float menu_tabs_p(const menu_tabs *t)
  * Returns the width of the bar under the name (ds_tabs_bar), which takes
  * the new name's width as it goes. */
 static int menu_tabs_draw(app *a, const menu_tabs *t, int cx, int cy,
-                          int zone_l, int zone_r)
+                          int zone_l, int zone_r, int *bar_cx)
 {
-	return ds_tabs_draw(a->r, t, menu_tabs_p(t), cx, cy, zone_l, zone_r, 0, NULL);
+	return ds_tabs_draw(a->r, t, menu_tabs_p(t), cx, cy, zone_l, zone_r, 0, bar_cx);
 }
 
 /* Turn the tabs one way, +1 for R1 and -1 for L1, round the end: the one it
@@ -515,7 +515,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	/* MENU's tabs: the bar's width under the name, and the rows of a tab
 	 * just come sliding in the way the press went and fading up, in
 	 * **move** on **out** as the tab row (menu_tabs_draw) */
-	int tab_bar_w = 0;
+	int tab_bar_w = 0, tab_bar_cx = 0;
 	float tab_p = g_menu_tabs ? menu_tabs_p(g_menu_tabs) : 1.0f;
 	bool tab_moving = tab_p < 1.0f;
 	int tab_dx = tab_moving ? (int)(g_menu_tabs->dir * DS_TAB_MOVE_IN * (1.0f - tab_p)) : 0;
@@ -909,7 +909,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 					zr = panel.x + panel.w - pad
 					     - (int)(MENU_ZYPER_H * ZYPER_W / ZYPER_H) - DS_GRID * 3 / 2;
 				tab_bar_w = menu_tabs_draw(a, g_menu_tabs, cx, hy + asc - cap / 2,
-				                           content_x, zr);
+				                           content_x, zr, &tab_bar_cx);
 			} else if (hw <= title_room) {
 				ui_fit_text(fh, head1, h1, sizeof h1, title_room);
 				ui_text(a->r, fh, h1, title_cx, hy, 0, UI_TEXT_SOFT);
@@ -931,7 +931,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		SDL_SetRenderDrawColor(a->r, rule.r, rule.g, rule.b, 255);
 		SDL_RenderFillRect(a->r, &(SDL_Rect){ content_x, panel.y + head_h,
 		                                      content_w, DS_RULE });
-		if (g_menu_tabs) ds_tabs_bar(a->r, cx, panel.y + head_h, tab_bar_w);
+		if (g_menu_tabs) ds_tabs_bar(a->r, tab_bar_cx, panel.y + head_h, tab_bar_w);
 		menu_zyper_draw(a, &panel, pad);
 	}
 	/* the screen's picture under the rule, its gap under it, or at the top

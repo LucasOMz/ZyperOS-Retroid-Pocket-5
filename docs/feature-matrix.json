@@ -462,6 +462,22 @@
    "how": []
   },
   {
+   "id": "fast-forward-sound",
+   "group": "Sound",
+   "name": "Fast Forward Sound",
+   "rule": "Diatom plays the samples a core supplies at the speed the game reaches",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "listening through speed changes still needs a handheld test","links": ["board/14"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
+  },
+  {
+   "id": "music-in-games",
+   "group": "Sound",
+   "name": "Music in Games",
+   "rule": "The launcher can mix MP4 and game audio when all three programs support the shared output",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "playing music and a game together still needs a handheld test","links": ["board/126"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
+  },
+  {
    "id": "speakers",
    "group": "Sound",
    "name": "Speakers",

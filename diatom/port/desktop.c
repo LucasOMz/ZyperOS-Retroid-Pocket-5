@@ -135,6 +135,10 @@ static uint64_t tclock_pick(uint64_t k, long most)
  * the opening and 0 to DEVICE late */
 static bool     g_vaudio;
 static size_t   g_vq;
+/* Optional recording of the test device as heard, including underruns.
+ * Keep the normal test clock counter-only. */
+static FILE    *g_played;
+static int16_t  g_play_buf[AUDIO_BUFFER_FRAMES * 2];
 static uint64_t g_vq_open, g_vq_periods;
 
 static void vaudio_play(void)
@@ -149,6 +153,14 @@ static void vaudio_play(void)
 		                    tclock_pick(k, g_tclock_dev_late);
 
 		if (at > now) break;
+		if (g_played) {
+			size_t take = g_vq < AUDIO_PERIOD_FRAMES ? g_vq : AUDIO_PERIOD_FRAMES;
+
+			memset(g_play_buf + 2 * take, 0, (AUDIO_PERIOD_FRAMES - take) * AUDIO_FRAME_BYTES);
+			if (fwrite(g_play_buf, AUDIO_FRAME_BYTES, AUDIO_PERIOD_FRAMES, g_played) != AUDIO_PERIOD_FRAMES)
+				diatom_port_log(DIATOM_LOG_ERROR, "audio: writing test playback failed");
+			memmove(g_play_buf, g_play_buf + 2 * take, (g_vq - take) * AUDIO_FRAME_BYTES);
+		}
 		g_vq = g_vq > AUDIO_PERIOD_FRAMES ? g_vq - AUDIO_PERIOD_FRAMES : 0;
 		g_vq_periods = k;
 	}
@@ -257,6 +269,12 @@ static bool audio_open(const char *name)
 	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
 	if (tclock_on()) {
 		/* The test clock's own device, empty, and nothing of SDL's */
+		const char *path = getenv("DIATOM_TEST_PLAYED");
+
+		if (!g_played && path && *path && !(g_played = fopen(path, "wb"))) {
+			diatom_port_log(DIATOM_LOG_ERROR, "audio: opening test playback failed");
+			return false;
+		}
 		g_vaudio = true;
 		g_vq = 0;
 		g_vq_open = __atomic_load_n(&g_tclock_us, __ATOMIC_RELAXED);
@@ -461,6 +479,8 @@ bool diatom_port_init(diatom_port_caps *out)
 
 void diatom_port_shutdown(void)
 {
+	if (g_played && fclose(g_played)) diatom_port_log(DIATOM_LOG_ERROR, "audio: closing test playback failed");
+	g_played = NULL;
 	if (g_audio)    SDL_CloseAudioDevice(g_audio);
 	if (g_texture)  SDL_DestroyTexture(g_texture);
 	if (g_renderer) SDL_DestroyRenderer(g_renderer);
@@ -744,6 +764,7 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 		room = g_vq >= AUDIO_BUFFER_FRAMES ? 0 : AUDIO_BUFFER_FRAMES - g_vq;
 		if (n > room) n = room;
 		if (!n) return 0;
+		if (g_played) memcpy(g_play_buf + 2 * g_vq, frames, n * AUDIO_FRAME_BYTES);
 		g_vq += n;
 		audio_log(frames, n);
 		return n;
@@ -758,6 +779,12 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 	SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
 	audio_log(frames, n);
 	return n;
+}
+
+void diatom_port_audio_discard(void)
+{
+	if (g_vaudio) { vaudio_play(); g_vq = 0; }
+	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
 }
 
 size_t diatom_port_audio_queued(void)

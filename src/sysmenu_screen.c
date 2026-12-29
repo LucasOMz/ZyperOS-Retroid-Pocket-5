@@ -2632,6 +2632,15 @@ static const int FOCUS_NOTE[LOOK_FOCUSES] = {
  * on the list itself */
 static menu_choice g_lk_choice[LK_ROWS];
 
+menu_result mix_menu_key(in_button key, pm_row id)
+{
+	mix_levels next = g_mix_levels;
+	int dir = key == IN_LEFT ? -1 : key == IN_RIGHT ? 1 : 0;
+
+	if (!mix_menu_step(&next, id, dir)) return MENU_STAY;
+	return aout_mix_set(next) ? MENU_CHANGED : MENU_FAILED;
+}
+
 /* What the device has, as the tabbed MENU's rows ask it (sys_menu_tab_rows):
  * one answer for the key handler, the menu's opening and a jump to a row, so
  * a row's place is the same in all three */
@@ -2639,7 +2648,8 @@ static sys_ui menu_dev(void)
 {
 	bool kept = dev_usb_keeps_wifi_off();
 
-	return (sys_ui){ .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
+	return (sys_ui){ .no_mix = !mix_menu_available(), .mix = g_mix_levels,
+	                 .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
 	                 .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
 	                 .no_mesh = !mesh_row_here(), .no_screenshare = !screenshare_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
@@ -2811,10 +2821,22 @@ static void look_screen(app *a)
 
 menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 {
-	const sysmenu_ctx *c = ctx;
+	sysmenu_ctx *c = ctx;
 	int d = key == IN_RIGHT ? 1 : key == IN_LEFT ? -1 : 0;
 
-	if (a->screen == SCREEN_GAMES) {
+	if (c->console.count) {
+		if (key == IN_L1 || key == IN_R1) {
+			c->console_row[c->console.at] = sel;
+			tabs_turn(&c->console, key == IN_R1 ? 1 : -1);
+			g_menu_sel_to = c->console_row[c->console.at];
+			moved_sound(a, key);
+			redraw_now();
+			return MENU_STAY;
+		}
+		if (c->console.at)
+			return sel >= 0 && sel < c->bufs.n_ids ? mix_menu_key(key, c->bufs.id[sel]) : MENU_STAY;
+	}
+	if (c->screen == SCREEN_GAMES) {
 		/* MP4's menu is its own rows - see SM_MP4_ROWS - and which is
 		 * where depends on what its shelf shows, so the enum's row numbers
 		 * below mean nothing on it: the build says (menu_bufs's id), and
@@ -3322,6 +3344,9 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_CHANGED;
 	}
 
+	if (sel >= PM_MIX && sel <= PM_MP4_LEVEL)
+		return mix_menu_key(key, (pm_row)sel);
+
 	/* Five positions, Auto after mono right and before stereo, stepped either
 	 * way like the card sets (A opens their list).
 	 * Applied at once, to MP4 and to Diatom if they are there to be told, so
@@ -3485,7 +3510,7 @@ void zyperos_menu_for(app *a, int screen)
 	memset(&c, 0, sizeof c);
 	c.a = a;
 	c.screen = screen;
-	menu_style st = zyperos_menu_style(a, screen);
+	menu_style st = zyperos_menu_style(&c);
 	/* Each row's sound class, which the build sets beside the rows */
 	st.sound = c.bufs.sound;
 	/* And each row's value color: Test This Build's name in accent-ink */
@@ -3495,7 +3520,7 @@ void zyperos_menu_for(app *a, int screen)
 	/* And which row each is, so the cursor stays on its row */
 	st.ids = c.bufs.id;
 
-	if (st.tabs) {
+	if (st.tabs == &g_tabs) {
 		sys_ui dev = menu_dev();
 		pm_row ids[PM_ROWS];
 		int n, k;

@@ -28,6 +28,7 @@
  * This file does not include libretro.h and must never need to.
  */
 #include <SDL.h>
+#include "../../src/mixbus.h"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -75,6 +76,7 @@
 #include "usbpad.h"
 
 #define AUDIO_RATE 48000
+static mix_client mix_game;
 /* Capacity in FRAMES (one frame = two int16 samples). 4096 at 48kHz is ~85ms,
  * with rate control aiming to hold it near half that. Same figure as desktop:
  * nothing about the device argues for a different one yet. */
@@ -1409,6 +1411,7 @@ static bool audio_open(const char *name)
 {
 	SDL_AudioSpec want, have;
 
+	if (mix_enabled()) return mix_join(&mix_game, MIX_GAME);
 	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
 	if (name && *name) setenv("AUDIODEV", name, 1);
 	else               unsetenv("AUDIODEV");
@@ -1453,7 +1456,7 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
 	 * whatever is queued and costs a fresh A2DP stream setup. Repeated writes
 	 * are not hypothetical - a launcher that recomputes its routing on a timer
 	 * sends one whenever it thinks the answer might have moved. */
-	if (g_audio && !strcmp(want, g_audio_dev)) {
+	if ((mix_game.q || g_audio) && !strcmp(want, g_audio_dev)) {
 		diatom_port_audio_get(actual, cap);
 		return true;
 	}
@@ -1485,7 +1488,7 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
  * nothing when it fails. */
 bool diatom_port_audio_start(void)
 {
-	if (g_audio) return true;
+	if (mix_game.q || g_audio) return true;
 	if (audio_open(NULL)) {
 		g_audio_dev[0] = '\0';
 		return true;
@@ -1602,6 +1605,7 @@ bool diatom_port_init(diatom_port_caps *out)
 
 void diatom_port_shutdown(void)
 {
+	mix_leave(&mix_game, false);
 	int i;
 
 	/* The motor stopped and its pin low, whatever the game left asked */
@@ -2962,6 +2966,7 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 {
 	size_t queued, room;
 
+	if (mix_game.q) return frames && n ? mix_write(&mix_game, frames, n) : 0;
 	/* Never blocks; drops on overflow. A blocking write would pace the whole
 	 * program off the audio clock, which rules out dynamic rate control.
 	 *
@@ -3003,8 +3008,15 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 	return n;
 }
 
+void diatom_port_audio_discard(void)
+{
+	if (mix_game.q) mix_discard(&mix_game);
+	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
+}
+
 size_t diatom_port_audio_queued(void)
 {
+	if (mix_game.q) return mix_queued(&mix_game);
 	if (!g_audio) return 0;
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }

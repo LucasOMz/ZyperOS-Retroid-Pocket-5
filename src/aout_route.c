@@ -33,9 +33,45 @@ static unsigned g_aout_retry_at;   /* earliest next in-game retry of a fallback 
 static int      g_aout_retries;    /* spent on the game running now */
 static bool     g_aout_fallen;     /* a fallback already noticed, so not new */
 
+mix_levels g_mix_levels = MIX_DEFAULTS;
+
+/* Desk mode runs the same menu and player policy without a physical PCM. */
+bool mix_menu_available(void)
+{
+#ifdef ZYPEROS_DESK
+	return true;
+#else
+	return mix_enabled();
+#endif
+}
+
+static unsigned level_load(const char *key)
+{
+	int v = db_get_int(db_dev(), key, MIX_LEVELS);
+	return v >= 0 && v <= MIX_LEVELS ? (unsigned)v : MIX_LEVELS;
+}
+
+bool aout_mix_set(mix_levels next)
+{
+	if (next.mode >= MIX_MODES || next.game > MIX_LEVELS || next.player > MIX_LEVELS) return false;
+	if ((next.mode != g_mix_levels.mode && !db_set_int(db_dev(), "mixgames", next.mode)) ||
+	    (next.game != g_mix_levels.game && !db_set_int(db_dev(), "gamelevel", next.game)) ||
+	    (next.player != g_mix_levels.player && !db_set_int(db_dev(), "mp4level", next.player))) {
+		fprintf(stderr, "audio: saving mix levels failed\n");
+		return false;
+	}
+	g_mix_levels = next;
+	aout_apply(false);
+	return true;
+}
+
 aout_policy aout_load(void)
 {
 	char v[32];
+	int mode = db_get_int(db_dev(), "mixgames", MIX_MUSIC_ONLY);
+	g_mix_levels.mode = mode >= 0 && mode < MIX_MODES ? mode : MIX_MUSIC_ONLY;
+	g_mix_levels.game = level_load("gamelevel");
+	g_mix_levels.player = level_load("mp4level");
 	/* The default follows the cable; only an explicit "speaker" overrides. */
 	db_get_str(db_dev(), "audioout", v, sizeof v, "auto");
 	return !strcmp(v, "speaker") ? AOUT_SPEAKER : AOUT_AUTO;
@@ -44,6 +80,15 @@ aout_policy aout_load(void)
 void aout_save(aout_policy p)
 {
 	db_set_str(db_dev(), "audioout", p == AOUT_SPEAKER ? "speaker" : "auto");
+}
+
+/* Preserve music-only playback for existing cards. Simultaneous play
+ * requires a route with a single output owner, even on reconnect. */
+bool aout_game_quiet(bool playing)
+{
+	/* The shared worker ducks the game at the first playable music
+	 * block. A PLAY request can fail without producing any sound. */
+	return playing && !mix_enabled();
 }
 
 /* Which ears hear what, for a player who hears with one. Chosen once; what
@@ -151,11 +196,13 @@ static void eq_tell(const aout_state *s, const char *diatom_dev, const char *mp4
  * A file rather than asking Bluetooth ourselves: asking means forking
  * bluetoothctl out of a 119 MB process, which is what menu_wifi exists to
  * prevent. The shell loop already knows, so it writes and this reads. */
-static char g_bt_link[32];    /* the published link's ACL handle, see bt_reconnect */
+static btvol_mode g_bt_mode;
+static char g_bt_link[64];    /* ACL handle or USB adapter and BlueALSA generation */
 
 const char *aout_bt_sink(void)
 {
 	static char   sink[128];
+	char mode[16] = "";
 	static unsigned last;
 	static bool   primed;
 	unsigned now = plat_now_ms();
@@ -172,9 +219,20 @@ const char *aout_bt_sink(void)
 		if (fgets(sink, sizeof sink, f)) sink[strcspn(sink, "\r\n")] = '\0';
 		if (fgets(g_bt_link, sizeof g_bt_link, f))
 			g_bt_link[strcspn(g_bt_link, "\r\n")] = '\0';
+		if (!fgets(mode, sizeof mode, f)) mode[0] = '\0';
 		fclose(f);
 	}
-	if (bt_usb_enabled()) bt_usb_follow(sink);
+	g_bt_mode = btvol_route(bt_usb_enabled(), mode);
+	if (bt_usb_enabled()) {
+		/* Sequence numbers belong to one BlueALSA instance. The same
+		 * headphones and sequence on another dongle are a new route. */
+		char controller[BT_MAC_MAX], seq[12];
+		if (sink[0] && bt_usb_controller(controller)) {
+			snprintf(seq, sizeof seq, "%.10s", g_bt_link);
+			snprintf(g_bt_link, sizeof g_bt_link, "%s/%s", controller, seq);
+		}
+		bt_usb_follow(sink);
+	}
 	return sink;
 }
 
@@ -214,7 +272,13 @@ static aout_holder holder_now(void)
 	return aout_headset_holder(mp4c_heard(), g_aout_game || g_game_ticking || g_in_game_menu || g_port_menu);
 }
 
-void aout_on_shelf(void) { g_aout_game = false; }
+void aout_on_shelf(void)
+{
+	if (!g_aout_game) return;
+	g_aout_game = false;
+	/* Release the game's pause here, including after a failed launch. */
+	if (g_mix_levels.mode == MIX_OFF && mix_menu_available()) aout_apply(false);
+}
 
 /* Where Diatom actually IS, which is not always where it was told to go: a
  * sink that will not open, or one that died under it, makes the port fall back
@@ -227,6 +291,8 @@ aout_dest aout_actual(const aout_state *s)
 {
 	char at[128];
 	const char *mp4 = mp4c_sink_now();
+
+	if (mix_enabled()) return aout_resolve(s);
 
 	/* MP4 holding the headset is where the sound is, whatever Diatom says:
 	 * Diatom was moved off it to let MP4 have it. */
@@ -308,15 +374,17 @@ static void aout_tell_diatom(const aout_state *s, const char *dev, bool force,
  * otherwise this side's own. 0..20 onto AVRCP's 0..127, straight, because
  * AVRCP volume is a plain proportion and the headset applies its own curve.
  *
- * Sent on a change, and again for a new connection so a headset starts at
- * the Brick's level. One way only: a headset's own buttons move the headset
- * and not this level. A send that fails - no control yet, right after a
+ * USB BlueALSA scales the outgoing samples itself unless BlueZ exposes
+ * absolute volume on this transport. In that mode a headset has its own
+ * independent gain, so its buttons must not also move this level.
+ * Sent on a change and on each connection. A send that fails right after a
  * connect - waits two seconds before the next, because each is a mixer open. */
 bool g_game_ticking;     /* inside on_game_tick: a game is running */
 
 static void bt_volume_follow(const char *out, bool fresh)
 {
 	static int      sent = -1;
+	static btvol_mode sent_mode;
 	static char     sent_to[64];     /* the headset it went to */
 	static unsigned retry_at, looked, sent_at;
 	static long     seen;            /* the stamp of the last report read */
@@ -353,7 +421,7 @@ static void bt_volume_follow(const char *out, bool fresh)
 
 			seen = stamp;
 			primed = true;
-			if (fresh_report && !strcmp(who, out) && hv >= 0 && hv <= 127) {
+			if (g_bt_mode != BTV_SOFTWARE && fresh_report && !strcmp(who, out) && hv >= 0 && hv <= 127) {
 				bool echo = !strcmp(who, sent_to) && now - sent_at < 1000;
 				int  have = g_game_ticking && level >= 0 ? level : plat_volume_get();
 
@@ -380,15 +448,17 @@ static void bt_volume_follow(const char *out, bool fresh)
 	/* And again for a different headset at the same level: with two connected
 	 * the sound can move between them, and a link handle is no help there - it
 	 * is reused. */
-	if (!fresh && v == sent && !strcmp(out, sent_to)) return;
+	if (!fresh && g_bt_mode == sent_mode && v == sent && !strcmp(out, sent_to)) return;
 	if ((int)(now - retry_at) < 0) return;
-	if (!btvol_set(out, v)) { retry_at = now + 2000; return; }
+	if (!btvol_apply(out, v, g_bt_mode)) { retry_at = now + 2000; return; }
+	sent_mode = g_bt_mode;
 	sent = v;
 	sent_at = now;
 	snprintf(sent_to, sizeof sent_to, "%s", out);
 	/* With its cost, because it is a mixer open on the loop that draws. */
-	fprintf(stderr, "audio: %s volume %d/127 (level %d of %d) in %u ms\n",
-	        out, v, level, count - 1, plat_now_ms() - now);
+	fprintf(stderr, "audio: %s volume %d/127 (level %d of %d, %s) in %u ms\n",
+	        out, v, level, count - 1, g_bt_mode == BTV_SOFTWARE ? "software" : "headset",
+	        plat_now_ms() - now);
 }
 
 /* Where the system's sound goes, for every player.
@@ -457,7 +527,7 @@ static void ui_sounds_route(const aout_state *s, bool ours)
 	/* The menu music in mono as well where the rest is: its tracks are
 	 * stereo, where the interface's sounds are mono already */
 	bool mono = aout_channels_for(g_channels, aout_resolve(s), plat_speaker_mono()) == AOUT_MONO;
-	const char *dev = uisound_device(s, ours);
+	const char *dev = mix_enabled() ? "default" : uisound_device(s, ours);
 
 	/* The headset the launcher's again, the others having let it go */
 	if (ours) pcm_share_take_back();
@@ -495,6 +565,7 @@ static void sound_clocks_follow(void)
 void ui_sounds_follow(void)
 {
 	aout_state s = aout_now();
+	if (mix_enabled()) { aout_apply(false); return; }
 	bool ours = headset_ours(&s);
 
 	ui_sounds_route(&s, ours);
@@ -506,7 +577,7 @@ void ui_sounds_follow(void)
 
 static void aout_apply_now(bool force)
 {
-	static char  link_seen[32];
+	static char  link_seen[sizeof g_bt_link];
 	aout_state  s    = aout_now();
 	const char *out  = aout_device(&s);
 	aout_holder who  = holder_now();
@@ -523,6 +594,24 @@ static void aout_apply_now(bool force)
 	bool        fresh = out[0] && g_bt_link[0] && strcmp(g_bt_link, link_seen);
 
 	sound_clocks_follow();
+
+	/* Off belongs to the whole game session, including its menus.
+	 * An idle emulator and a silent core tell us nothing about that. */
+	bool hold = g_aout_game && g_mix_levels.mode == MIX_OFF && mix_menu_available();
+	mp4c_game_hold(hold);
+	if (mix_enabled()) {
+		bool headset = aout_resolve(&s) == AOUT_BT;
+		mix_levels route = g_mix_levels;
+		if (!hold && route.mode == MIX_OFF) route.mode = MIX_BOTH;
+		/* Set the sink's master before the worker can write its first block. */
+		bt_volume_follow(headset ? out : "", fresh);
+		if (!mix_route(out, headset ? g_bt_link : "", plat_muted(), route)) return;
+		snprintf(link_seen, sizeof link_seen, "%s", headset ? g_bt_link : "");
+		ui_sounds_route(&s, false);
+		channels_tell(&s, out, out);
+		eq_tell(&s, out, out);
+		return;
+	}
 
 	/* A USB-C DAC is mixed (the system's "usb" device), so it is not handed
 	 * over: Diatom, MP4 and the launcher all have it at once, as all have
@@ -621,6 +710,11 @@ static bool aout_fell_back(void)
 	return at[0] == '\0';
 }
 
+bool aout_port_release(void)
+{
+	return !mix_enabled() || mix_release();
+}
+
 /* Just before a game is handed over. Unconditional, because the shelf cannot
  * know whether it is needed and it costs nothing when it is not: Diatom
  * returns early on the device it is already using, without reopening. When
@@ -640,7 +734,7 @@ void aout_before_launch(void)
 	 * it, with its channels and its equalizer there, before the RUN */
 	g_aout_game = true;
 	aout_apply(false);
-	if (!g_aout_ever || !g_aout_sent[0]) return;
+	if (mix_enabled() || !g_aout_ever || !g_aout_sent[0]) return;
 	if (aout_fell_back())
 		fprintf(stderr, "audio: trying %s again before the launch\n", g_aout_sent);
 	aout_send(g_aout_sent);
@@ -652,6 +746,7 @@ void aout_before_launch(void)
  * second is judged. */
 void aout_retry_in_game(void)
 {
+	if (mix_enabled()) return;
 	bool fell = aout_fell_back();
 
 	/* Never in the moment a fallback is noticed. A sink that has just died is

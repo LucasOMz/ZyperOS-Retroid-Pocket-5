@@ -234,6 +234,7 @@
 #include "card2io.h"
 #include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"
+#include "mixbus.h"
 #include "eq.h"         /* eq_share_cut: your PICO-8 quiet while MP4 plays */
 #include "bt_screen.h"
 #include "corner.h"
@@ -4004,7 +4005,7 @@ static void on_game_tick(void)
 	 * ending brings the game's sound back within a tenth of a second. Only a
 	 * change is sent. */
 	mp4_poll();
-	plat_resident_quiet(mp4c_playing());
+	plat_resident_quiet(aout_game_quiet(mp4c_playing()));
 	alone_tick();
 	/* The next pop-up, once the one on screen has had its time */
 	notice_pump();
@@ -7754,12 +7755,34 @@ static unsigned shot_zyper_ms(void)
 	return (shot_press == SHOT_OPEN ? 0u : 1000u) + (anim_now() - shot_t0);
 }
 
+/* Only a console owns this title. Its config and cursor are stable while
+ * MENU is open, and the tab callback also names the panel during close. */
+static const char *console_title;
+
+static const char *console_tab_name(int tab)
+{
+	return tab == 0 ? console_title : T(S_SYSMENU_TAB_SOUND);
+}
+
 /* How the shelf's menu is drawn from `screen`: ZyperOS's own on the systems
  * row, the top one, which is the one Zyper is in, and a system's on a game
  * list, which is where it gains rows that belong to that system. The menu
  * and its --menu shot both take it from here. */
-menu_style zyperos_menu_style(app *a, int screen)
+menu_style zyperos_menu_style(sysmenu_ctx *c)
 {
+	app *a = c->a;
+	int screen = c->screen;
+	menu_tabs *tabs = screen == SCREEN_GAMES ? NULL : &g_tabs;
+
+	if (screen == SCREEN_GAMES && mix_menu_available()) {
+		const system_cfg *sc = &a->sys.systems[a->sys_cursor];
+
+		if (sc->core[0]) {
+			console_title = sc->name;
+			c->console = (menu_tabs){ .count = 2, .name = console_tab_name };
+			tabs = &c->console;
+		}
+	}
 	return (menu_style){
 		/* Measured across every system and every display mode, so the panel
 		 * does not resize while Display Mode is being cycled on it. */
@@ -7769,8 +7792,7 @@ menu_style zyperos_menu_style(app *a, int screen)
 		 * shelf's color - which tick_tint is still moving while it is open. */
 		.follow_tint = screen != SCREEN_SYSTEMS,
 		.zyper       = screen == SCREEN_SYSTEMS,
-		/* The ZyperOS menu's tabs; a system's menu is one list */
-		.tabs        = screen != SCREEN_GAMES ? &g_tabs : NULL,
+		.tabs        = tabs,
 		/* and the themes' chips on Display's Theme row */
 		.row_mark    = screen != SCREEN_GAMES ? look_row_mark : NULL,
 	};
@@ -7779,10 +7801,11 @@ menu_style zyperos_menu_style(app *a, int screen)
 void zyperos_menu_draw(app *a, int sel)
 {
 	menu_row rows[MENU_MAX_ROWS];
-	menu_bufs bufs;
+	sysmenu_ctx c = { .a = a, .screen = a->screen };
+	const menu_style st = zyperos_menu_style(&c);
 	const char *heading;
-	int n = menu_build(a, a->screen, a->sys_cursor, rows, &bufs, &heading);
-	const menu_style st = zyperos_menu_style(a, a->screen);
+	if (c.console.count) c.console.at = c.console.from = shot_console_tab;
+	int n = sysmenu_build(&c, rows, MENU_MAX_ROWS, &heading);
 	unsigned zms = shot_zyper_ms();
 	float k = 1.0f;
 	zr_rig zy;
@@ -7815,8 +7838,16 @@ int sysmenu_build(void *ctx, menu_row *rows, int max,
                   const char **heading)
 {
 	sysmenu_ctx *c = ctx;
-	int n = menu_build(c->a, c->screen, c->a->sys_cursor, rows, &c->bufs,
-	                   heading);
+	int n;
+
+	if (c->console.at) {
+		*heading = console_tab_name(c->console.at);
+		n = mix_menu_rows(g_mix_levels, rows, c->bufs.choice, c->bufs.sound, c->bufs.id);
+		for (int i = 0; i < n; i++) c->bufs.vcol[i] = 0;
+		c->bufs.n_ids = n;
+	} else {
+		n = menu_build(c->a, c->screen, c->a->sys_cursor, rows, &c->bufs, heading);
+	}
 
 	return n > max ? max : n;
 }
@@ -9171,6 +9202,9 @@ int main(int argc, char *argv[])
 	/* The hotspot's end, and Wi-Fi back on, beside the launcher (src/hotend.h) */
 	if (argc > 1 && !strcmp(argv[1], HOTEND_ARG)) return hotend_main(argc, argv);
 	if (argc > 1 && !strcmp(argv[1], STATS_PORT_PLAYED_ARG)) return port_played_main();
+#ifdef __linux__
+	if (argc == 2 && !strcmp(argv[1], "--audio-mix")) return mix_worker(3);
+#endif
 	if (argc > 1 && !strcmp(argv[1], ALSA_TRY_ARG)) return alsa_try_main(argc, argv);
 	if (argc == 1) start_early(soft_first);
 	/* A start of the handheld: the first picture before all that it does not
@@ -9652,7 +9686,7 @@ int main(int argc, char *argv[])
 				i++;
 			}
 		}
-		/* --gm-tab N: 0 Game, 1 Display, 2 Controls, 3 Achievements */
+		/* --gm-tab N: 0 Game, 1 Display, 2 Controls, 3 Achievements, 4 Sound */
 		else if (!strcmp(argv[i], "--gm-tab") && i + 1 < argc) shot_gamemenu_tab = atoi(argv[++i]);
 		/* --dmode NAME: every system's display mode, for a shot of its row
 		 * and its caption (display.<TAG>'s value: stretch, aspect, ...) */
@@ -11763,7 +11797,7 @@ int main(int argc, char *argv[])
 		/* Followed here as well as during a game. Diatom is resident and takes
 		 * SETAUDIO while idle, so a cable plugged in at the shelf moves the
 		 * sound before the next launch rather than at it. */
-		aout_apply(false);
+		if (last_render || !mix_enabled()) aout_apply(false);
 
 		/* An account answer that outlived its game, merged when it lands, and
 		 * then whatever was waiting on it sent. */
@@ -12030,6 +12064,7 @@ int main(int argc, char *argv[])
 					startwrites_add("the start's marker", start_reached_home);
 					startwrites_go();
 					if (!shot_path) start_rcu(false);
+					if (mix_enabled()) aout_apply(false);
 					premap_home_say(&a);
 				}
 				last_render = plat_now_ms();

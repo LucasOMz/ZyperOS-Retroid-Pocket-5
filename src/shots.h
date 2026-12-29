@@ -17,6 +17,7 @@ extern const char *shot_folder;
 extern const char *shot_game;
 extern const char *shot_shelf_press;
 extern int shot_menu_sel;
+extern int shot_console_tab;
 extern int shot_menu;
 extern int shot_menu_steps;
 extern int shot_tab_from;

@@ -166,10 +166,11 @@
 #define MAX_W  512
 #define MAX_H  448
 #define FPS    59.7275
-#define RATE   32040.0
-/* 32040/59.7275 = 536.44, so 1024 is ample headroom, and for a run of up to
- * four frames (STUBCORE_SPAN) four times that. */
-#define AUDIO_MAX_FRAMES 4096
+static double rate = 32040.0, tone = 440.0;
+static bool single_audio, no_audio;
+static retro_audio_sample_t sample_cb;
+/* Up to four frames (STUBCORE_SPAN), including the high-rate fixture. */
+#define AUDIO_MAX_FRAMES (4 * 2195)
 
 static retro_environment_t   env;
 static retro_video_refresh_t video_cb;
@@ -296,7 +297,7 @@ void retro_set_environment(retro_environment_t cb)
 	}
 }
 void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
-void retro_set_audio_sample(retro_audio_sample_t cb)   { (void)cb; }
+void retro_set_audio_sample(retro_audio_sample_t cb)   { sample_cb = cb; }
 void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_cb = cb; }
 void retro_set_input_poll(retro_input_poll_t cb)       { poll_cb = cb; }
 void retro_set_input_state(retro_input_state_t cb)     { input_cb = cb; }
@@ -389,7 +390,11 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
 	info->geometry.max_height   = MAX_H;
 	info->geometry.aspect_ratio = 4.0f / 3.0f;
 	info->timing.fps            = FPS;
-	info->timing.sample_rate    = RATE;
+	rate = getenv("STUBCORE_HIGH_RATE") ? 131072.0 : 32040.0;
+	tone = getenv("STUBCORE_HIGH_TONE") ? 15000.0 : 440.0;
+	single_audio = getenv("STUBCORE_SINGLE_AUDIO") != NULL;
+	no_audio = getenv("STUBCORE_NO_AUDIO") != NULL;
+	info->timing.sample_rate    = rate;
 }
 
 void retro_set_controller_port_device(unsigned port, unsigned device)
@@ -1315,7 +1320,7 @@ void retro_run(void)
 	 * queue. The frontend was behaving correctly on a starved input; the fixture
 	 * was lying. A test core that produces the wrong amount of audio tests
 	 * nothing useful. */
-	audio_accum += RATE / FPS * span;
+	audio_accum += rate / FPS * span;
 	n = (size_t)audio_accum;
 	audio_accum -= (double)n;
 	if (n > AUDIO_MAX_FRAMES) n = AUDIO_MAX_FRAMES;   /* cannot happen; guard anyway */
@@ -1414,7 +1419,7 @@ void retro_run(void)
 	for (i = 0; i < n; i++) {
 		int16_t s = (int16_t)(sin(phase) * 2200.0);
 		audio[i * 2] = audio[i * 2 + 1] = s;
-		phase += 2.0 * M_PI * 440.0 / RATE;
+		phase += 2.0 * M_PI * tone / rate;
 		if (phase > 2.0 * M_PI) phase -= 2.0 * M_PI;
 	}
 	{
@@ -1423,7 +1428,11 @@ void retro_run(void)
 
 		for (b = 0; b < burst_n; b++)
 			if ((long)frame == burst_frame[b]) times = burst_times[b];
-		while (times-- > 0) audio_cb(audio, n);
+		while (!no_audio && times-- > 0) {
+			if (single_audio) {
+				for (i = 0; i < n; i++) sample_cb(audio[2 * i], audio[2 * i + 1]);
+			} else audio_cb(audio, n);
+		}
 	}
 
 	frame++;

@@ -67,7 +67,8 @@ sites = {
     # MENU > Scraper's page: A with no network, and A with too little room
     "scp_page": (0, 2), "album_art": (1, 0),
     # A port whose brought files are gone (your PICO-8's, src/pico8.h) and a
-    # port that could not start; Splore with no network joined; a second
+    # port that could not start, including a failed audio handoff to the
+    # port. Splore with no network joined. A second
     # card's game that is no plain file there (src/card2lib.h), a game whose
     # own file is empty or cut short (src/gamefile.h), a zip packed with a
     # method Diatom cannot read, a game's firmware fixed by itself, the
@@ -77,7 +78,7 @@ sites = {
     # is launch's body, launch the game's own core around it, and
     # launch_on_run is what launch_on runs inside the game's span
     # (src/latework.h)
-    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on_run": (0, 7),
+    "launch_port_core": (0, 3), "splore_open": (0, 1), "launch_on_run": (0, 7),
 }
 for name, counts in sites.items():
     body = function(name)

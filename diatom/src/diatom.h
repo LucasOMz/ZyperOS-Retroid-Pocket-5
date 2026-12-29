@@ -623,6 +623,7 @@ typedef struct {
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
 	char ffspeed[8];
+	bool ffmute;     /* RUN and SETHOTKEYS, only while the game is fast */
 	/* RUN shots=: where a screenshot goes, a path and the start of a file's
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */
@@ -929,13 +930,18 @@ uint64_t diatom_audio_dropped(void);
 /* A push that does not fit waits for room instead of being refused (audio.c,
  * HOLD), for a core paced by its sound; and how long it waited this session,
  * over how many pushes */
-void     diatom_audio_hold(bool on);
+#define DIATOM_FAST_MAX_FRAMES 64
+void     diatom_audio_turn(bool fast, bool mute, bool hold);
+void     diatom_audio_ingest(const int16_t *f, size_t n, bool warmup);
+void     diatom_audio_fast_end(uint64_t begin, uint64_t now, double nominal_us, int step);
+void     diatom_audio_rebase(void);
+void     diatom_audio_fast_report(void);
+bool     diatom_audio_fast(void);
 uint64_t diatom_audio_held_us(void);
 uint64_t diatom_audio_held_pushes(void);
 
 /* Peak absolute sample, and how many of the samples written were non-zero.
  * The first thing to check when nothing is audible. */
-void     diatom_audio_note_input(const int16_t *f, size_t n);
 /* Raw S16 stereo taps either side of the resampler, for offline analysis. */
 void     diatom_audio_tap(const char *in_path, const char *out_path);
 void     diatom_audio_tap_close(void);

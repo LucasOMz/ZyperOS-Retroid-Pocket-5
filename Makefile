@@ -3317,6 +3317,9 @@ build-native/uisound-check: tools/uisound-check.c src/uisound.c src/uisound.h \
 # hand-over make, with no step larger than its own. Plain C, no SDL or ALSA.
 check-pcmmix: build-native/pcmmix-check
 	@./build-native/pcmmix-check
+ifeq ($(shell uname -s),Linux)
+	@./build-native/mixbus-check
+endif
 
 build-native/pcmmix-check: tools/pcmmix-check.c src/pcmmix.c src/pcmmix.h FORCE
 	@mkdir -p build-native
@@ -4870,7 +4873,7 @@ check-bt: build-native/bt-check
 
 BT_CHECK_SRC = tools/bt-check.c src/bt.c src/bt_menu.c src/private.c src/capsay.c src/menu.c src/btjob.c src/btlook.c src/spawnread.c \
                src/keyhints.c src/spawn.c src/atomic.c
-build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
+build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/btvol.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
                       src/spawnread.h src/spawn.h src/atomic.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \

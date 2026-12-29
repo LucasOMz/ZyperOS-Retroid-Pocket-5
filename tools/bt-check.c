@@ -20,6 +20,7 @@
  * Links src/bt.c and NOT SDL.
  */
 #include "../src/bt.h"
+#include "../src/btvol.h"
 #include "../src/bt_menu.h"
 #include "../src/btjob.h"
 #include "../src/btlook.h"
@@ -829,6 +830,12 @@ int main(int argc, char *argv[])
 	setvbuf(stdout, NULL, _IOLBF, 0);   /* the last line said, if the alarm ends it */
 	alarm(120);
 	the_setting();
+	ck(btvol_route(false, NULL) == BTV_KEEP, "UART keeps its existing volume control");
+	ck(btvol_route(true, NULL) == BTV_SOFTWARE && btvol_route(true, "") == BTV_SOFTWARE,
+	   "older USB sink records use BlueALSA software volume");
+	ck(btvol_route(true, "native\n") == BTV_NATIVE && btvol_route(true, "software\n") == BTV_SOFTWARE &&
+	   btvol_route(true, "native") == BTV_SOFTWARE && btvol_route(false, "native\n") == BTV_KEEP,
+	   "only a complete native capability on USB selects pass-through");
 	addresses();
 	device_lines();
 	connections();

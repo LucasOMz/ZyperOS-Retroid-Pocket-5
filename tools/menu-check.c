@@ -31,7 +31,10 @@
  * under the old heading. The tabs themselves are checked in menu_tabs(). */
 static int build_every_row(sys_ui *u, menu_row *out, menu_bufs *b, const char **heading)
 {
-	if (!u->games) u->tab = PT_TABS;
+	if (!u->games) {
+		u->tab = PT_TABS;
+		u->mix.mode = MIX_BOTH; /* Include both levels for checks indexed by pm_row. */
+	}
 	return sys_menu_build(u, out, b, heading);
 }
 #define sys_menu_build(u, out, b, heading) build_every_row(u, out, b, heading)
@@ -2247,6 +2250,7 @@ static void radio_less(void)
 	bool ok;
 
 	memset(&u, 0, sizeof u);
+	u.mix.mode = MIX_BOTH;
 	u.wifi = WIFI_OFF;
 	u.update = "0.1.0";
 	printf("a device with both radios:\n");
@@ -2650,11 +2654,74 @@ static void menu_tabs(void)
 	m = sys_menu_tab_rows(&u, PT_CONNECTIONS, tab);
 	ck(m > 0 && tab[0] == PM_WIFI, "and on Wi-Fi when none does");
 	u.tab = PT_SOUND;
+	u.mix = (mix_levels){ MIX_MUSIC_ONLY, 7, 3 };
 	n = (sys_menu_build)(&u, rows, &b, &heading);
-	ck(n == 6 && !strcmp(heading, "Sound") && !strcmp(rows[0].label, "Audio Output") &&
+	ck(n == 8 && !strcmp(heading, "Sound") && !strcmp(rows[0].label, "Audio Output") &&
 	   !strcmp(rows[2].label, "Equalizer") && !strcmp(rows[4].label, "Menu Music") &&
-	   !strcmp(rows[5].label, "Rumble"),
-	   "a tab's build: its rows, headed by its name");
+	   !strcmp(rows[5].label, "Music in Games") && !strcmp(val(&rows[5]), "Music Only") &&
+	   !has_label(rows, n, "Game Volume") && b.id[6] == PM_MP4_LEVEL &&
+	   !strcmp(rows[6].label, "Music Volume") && !strcmp(val(&rows[6]), "30%") &&
+	   !strcmp(rows[7].label, "Rumble"),
+	   "Music Only hides Game Volume and keeps Music Volume above Rumble");
+	{
+		menu_row sound[MIX_ROWS];
+		menu_choice ch[MIX_ROWS];
+		unsigned char flags[MIX_ROWS], ids[MIX_ROWS];
+		pm_row game[MIX_ROWS];
+		int count = mix_menu_rows(u.mix, sound, ch, flags, ids);
+		ck(count == 2 && mix_menu_ids(u.mix, game) == count &&
+		   ids[0] == PM_MIX && ids[1] == PM_MP4_LEVEL &&
+		   game[0] == ids[0] && game[1] == ids[1] &&
+		   !strcmp(sound[1].label, "Music Volume") && ch[1].n == 11 && ch[1].cur == 3 &&
+		   flags[1] == b.sound[6], "console and game keep the Music Volume picker in Music Only");
+		ck(!mix_menu_step(&u.mix, PM_GAME_LEVEL, 1) && mix_menu_step(&u.mix, ids[1], 1) &&
+		   u.mix.game == 7 && u.mix.player == 4, "only Music Volume can change in Music Only");
+		ck(mix_menu_step(&u.mix, ids[0], 1) && u.mix.mode == MIX_BOTH, "switch to Mix");
+		n = (sys_menu_build)(&u, rows, &b, &heading);
+		ck(n == 9 && !strcmp(val(&rows[5]), "Mix") && !strcmp(rows[6].label, "Game Volume") &&
+		   !strcmp(val(&rows[6]), "70%") && !strcmp(rows[7].label, "Music Volume") &&
+		   !strcmp(val(&rows[7]), "40%") && !strcmp(rows[8].label, "Rumble"),
+		   "Mix restores the saved game level alongside the current music level");
+		count = mix_menu_rows(u.mix, sound, ch, flags, ids);
+		ck(count == 3 && mix_menu_ids(u.mix, game) == count &&
+		   ids[0] == PM_MIX && ids[1] == PM_GAME_LEVEL && ids[2] == PM_MP4_LEVEL &&
+		   ch[0].n == 3 && !strcmp(ch[0].labels[MIX_OFF], "Off") && ch[1].n == 11 && ch[2].n == 11,
+		   "Sound mode and independent level pickers");
+		for (int j = 0; j < count; j++)
+			ck(game[j] == ids[j] && ids[j] == b.id[j + 5] &&
+			   !strcmp(sound[j].label, rows[j + 5].label) &&
+			   !strcmp(ch[j].labels[ch[j].cur], val(&rows[j + 5])) &&
+			   flags[j] == b.sound[j + 5] && ch[j].cur == b.choice[j + 5].cur,
+			   "console and game controls agree with Home");
+		ck(mix_menu_step(&u.mix, ids[1], -1) && u.mix.game == 6 && u.mix.player == 4 &&
+		   mix_menu_step(&u.mix, ids[2], -1) && u.mix.player == 3 && u.mix.game == 6 &&
+		   mix_menu_step(&u.mix, ids[0], -1) && u.mix.mode == MIX_MUSIC_ONLY &&
+		   mix_menu_rows(u.mix, sound, ch, flags, ids) == 2 && ids[1] == PM_MP4_LEVEL &&
+		   u.mix.game == 6 && ch[1].cur == 3, "returning to Music Only keeps both levels");
+		ck(mix_menu_step(&u.mix, PM_MIX, -1) && u.mix.mode == MIX_OFF, "wrap left to Off");
+		n = (sys_menu_build)(&u, rows, &b, &heading);
+		ck(n == 8 && !strcmp(val(&rows[5]), "Off") && b.id[6] == PM_GAME_LEVEL &&
+		   !strcmp(rows[6].label, "Game Volume") && !strcmp(val(&rows[6]), "60%") &&
+		   !has_label(rows, n, "Music Volume") && !strcmp(rows[7].label, "Rumble"),
+		   "Off shows only the game level above Rumble");
+		ck(mix_menu_rows(u.mix, sound, ch, flags, ids) == 2 && mix_menu_ids(u.mix, game) == 2 &&
+		   ch[0].cur == MIX_OFF && !strcmp(val(&sound[0]), "Off") &&
+		   game[1] == PM_GAME_LEVEL && ids[1] == game[1] && ch[1].cur == 6 &&
+		   !mix_menu_step(&u.mix, PM_MP4_LEVEL, 1) && mix_menu_step(&u.mix, ids[1], 1) &&
+		   u.mix.game == 7 && u.mix.player == 3, "only Game Volume can change in Off");
+		ck(mix_menu_step(&u.mix, PM_MIX, 1) && u.mix.mode == MIX_MUSIC_ONLY &&
+		   mix_menu_step(&u.mix, PM_MIX, 1) && u.mix.mode == MIX_BOTH &&
+		   u.mix.game == 7 && u.mix.player == 3, "wrapping right keeps both saved levels");
+		u.mix = (mix_levels){ MIX_BOTH, 0, MIX_LEVELS };
+		ck(!mix_menu_step(&u.mix, PM_GAME_LEVEL, -1) && !mix_menu_step(&u.mix, PM_MP4_LEVEL, 1) &&
+		   !mix_menu_step(&u.mix, PM_MIX, 0) && !mix_menu_step(&u.mix, PM_RUMBLE, 1) &&
+		   u.mix.mode == MIX_BOTH && !u.mix.game && u.mix.player == MIX_LEVELS,
+		   "volume stops at zero and full, other keys and rows do nothing");
+	}
+	u.no_mix = true;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	ck(n == 6 && !strcmp(rows[5].label, "Rumble"), "legacy clients keep their six sound rows");
+	u.no_mix = false;
 	u.tab = PT_DISPLAY;
 	u.theme = "Lime";
 	n = (sys_menu_build)(&u, rows, &b, &heading);
@@ -3221,13 +3288,17 @@ static void ingame_rows(void)
 	u.dmode = "Native"; u.earned = 12; u.total = 40; u.quick = 2;
 
 	printf("in-game menu, the tabs:\n");
-	ck(GT_TABS == 4 && GT_GAME == 0 && GT_DISPLAY == 1 &&
-	   GT_CONTROLS == 2 && GT_ACHIEVEMENTS == 3,
-	   "four tabs, Game first, Achievements last (L1 from Game)");
+	ck(GT_TABS == 5 && GT_GAME == 0 && GT_DISPLAY == 1 &&
+	   GT_CONTROLS == 2 && GT_ACHIEVEMENTS == 3 && GT_SOUND == 4 && gm_tab_count(&u) == 5,
+	   "five tabs, Game first, Sound last (L1 from Game)");
+	u.no_mix = true;
+	ck(gm_tab_count(&u) == 4, "no Sound tab without the shared mixer");
+	u.no_mix = false;
 	ck(!strcmp(gm_tab_name(GT_GAME), "Game") && !strcmp(gm_tab_name(GT_DISPLAY), "Display") &&
 	   !strcmp(gm_tab_name(GT_CONTROLS), "Controls") &&
-	   !strcmp(gm_tab_name(GT_ACHIEVEMENTS), "Achievements"),
-	   "named Game, Display, Controls and Achievements");
+	   !strcmp(gm_tab_name(GT_ACHIEVEMENTS), "Achievements") &&
+	   !strcmp(gm_tab_name(GT_SOUND), "Sound"),
+	   "named Game, Display, Controls, Achievements and Sound");
 	ck(gm_tab_rows(&u, GT_ACHIEVEMENTS, ids) == 0,
 	   "the Achievements tab's rows are src/achtab.c's, none from here");
 	ck(!strcmp(gm_tab_name(-1), "Game") && !strcmp(gm_tab_name(GT_TABS), "Game"),
@@ -4415,12 +4486,12 @@ static void rumble_row(void)
 	u.no_bt = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	printf("the Rumble row:\n");
-	ck(PM_RUMBLE == PM_MUSIC + 1 && sys_menu_tab_of(PM_RUMBLE) == PT_SOUND, "sits under Menu Music, on Sound");
+	ck(PM_RUMBLE == PM_MP4_LEVEL + 1 && sys_menu_tab_of(PM_RUMBLE) == PT_SOUND, "sits under Music Volume, on Sound");
 	for (i = 0; i < n; i++)
 		if (rows[i].label && !strcmp(rows[i].label, "Rumble")) {
 			found++;
 			ck(rows[i].live && !strcmp(val(&rows[i]), "Full"), "is live, and reads Full until it is set");
-			ck(i > 0 && !strcmp(rows[i - 1].label, "Menu Music"), "directly under Menu Music there too");
+			ck(i > 0 && !strcmp(rows[i - 1].label, "Music Volume"), "directly under Music Volume there too");
 			/* Left and Right step it (check-menu-rows): its class says how */
 			ck(b.sound[i] == MENU_SND_NO_A,
 			   "stops at Off and Full, heard after by whether it moved, as Auto Off");
