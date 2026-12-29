@@ -190,6 +190,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "device/profile.h"
 #include "device/evown.h"
 #include "pkdev.h"
+#include "pkdrew.h"
 #include "pkdrm.h"
 #include "pkfb.h"
 #include "pklayer.h"
@@ -219,6 +220,8 @@ struct dma_buf_sync { __u64 flags; };
 #include "portmenu.h"
 #include "capsay.h"
 #include "portstates.h"
+#include "portclosed.h"
+#include "portwhy.h"
 #include "ctl.h"
 #include "recpill.h"
 #include "recproto.h"
@@ -3783,7 +3786,9 @@ static bool their_card(void)
  * frame came, which is when what it was resumed from has done its work
  * (src/portkeep.h), and why a resume did not load. The port may end by itself
  * at any time, and one that played is not one that never did: `seen` */
-static struct { ps_call call; int step; long next, till; bool seen; } FS = { .call = { .fd = -1 } };
+/* `back`: this start went back into it by itself after a power-off, and it
+ * is there: its menu comes up over that frame, as it does over a game */
+static struct { ps_call call; int step; long next, till; bool seen, back; } FS = { .call = { .fd = -1 } };
 enum { FS_CAN, FS_WHY, FS_DONE };
 
 static bool states_tried(void)
@@ -3806,8 +3811,9 @@ static void states_first(const char *ans, char *code, size_t n)
 	code[0] = '\0';
 	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
 	keep_drawn(stem, PORT_STATES_GAME, tried && !strcmp(ans, "none"));
-	fprintf(stderr, "portkeys: the port's first frame%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
+	fprintf(stderr, PORTWHY_FRAME "%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
 	if (tried && !strncmp(ans, "started ", 8)) snprintf(code, n, "%.*s", (int)strcspn(ans + 8, " "), ans + 8);
+	FS.back = tried && !strcmp(ans, "none") && ps_back(PORT_STATES_FILE);
 }
 
 /* `can`'s answer comes from the port as it shows a frame, yes or no: but for
@@ -3837,16 +3843,19 @@ static void states_now(void)
 }
 
 static void menu_why(const char *code);
+static int menu_show_as(const char *extra);
 /* A menu was up that no key opened: this side's keys start again (main loop) */
 static bool keys_again;
 
 /* Every pass until then: how long the next one can wait, -1 for ever. Asked
  * without waiting, so the volume keys go on */
 #define FS_EVERY_MS 500
+/* A port the start goes back into plays on until its menu is up */
+#define FS_BACK_MS 50
 static int states_tick(void)
 {
 	char ans[256], code[32];
-	long now = now_ms();
+	long now = now_ms(), every = FS_EVERY_MS;
 	int  got;
 
 	if (FS.step == FS_DONE) return -1;
@@ -3856,19 +3865,21 @@ static int states_tick(void)
 	}
 	if (FS.call.fd < 0) {
 		if (FS.next - now > 0) return (int)(FS.next - now);
-		FS.next = now + FS_EVERY_MS;
-		if (port_group() <= 0) return FS_EVERY_MS;
+		if (ps_back(PORT_STATES_FILE)) every = FS_BACK_MS;
+		FS.next = now + every;
+		if (port_group() <= 0) return (int)every;
 		FS.seen = true;
-		if (!ps_ask(&FS.call, FS.step == FS_CAN ? "can" : "why")) return FS_EVERY_MS;
+		if (!ps_ask(&FS.call, FS.step == FS_CAN ? "can" : "why")) return (int)every;
 		FS.till = now + PS_CAN_MS;
 	}
 	got = ps_answer(&FS.call, ans, sizeof ans, 0);
 	if (!got && FS.till - now > 0) return 50;
 	ps_end(&FS.call);
-	FS.next = now + FS_EVERY_MS;
-	if (got != 1) return FS_EVERY_MS;
+	if (ps_back(PORT_STATES_FILE)) every = FS_BACK_MS;
+	FS.next = now + every;
+	if (got != 1) return (int)every;
 	if (FS.step == FS_CAN) {
-		if (!states_frame(ans)) return FS_EVERY_MS;
+		if (!states_frame(ans)) return (int)every;
 		FS.step = FS_WHY;
 		FS.next = now;
 		return 0;
@@ -3876,6 +3887,12 @@ static int states_tick(void)
 	states_first(ans, code, sizeof code);
 	if (code[0]) {
 		menu_why(code);
+		keys_again = true;
+		return 0;
+	}
+	if (FS.back) {
+		fprintf(stderr, "portkeys: back after the power-off, its menu first\n");
+		menu_show_as(NULL);
 		keys_again = true;
 		return 0;
 	}
@@ -3901,6 +3918,16 @@ static void port_goes_on(char *lost, size_t n)
 }
 
 static bool port_autosave(char *why, size_t n);
+static bool auto_saved;     /* port_autosave wrote its state, with its name */
+
+/* The handheld turns off with that state on the card: the next start goes
+ * back into the port. Not for Quit, nor for a port with nothing saved */
+static void off_mark(void)
+{
+	if (auto_saved && ps_off(PORT_STATES_FILE))
+		fprintf(stderr, "portkeys: the next start goes back into the port\n");
+	auto_saved = false;
+}
 
 /* The menu has ended, and the display is free: the port goes on. One that
  * ends does not, but for a load that waits for that word: then it goes on
@@ -3917,9 +3944,8 @@ static void menu_went(int how, char *lost, size_t n)
 	if (!ends) return;
 	lost[0] = '\0';
 	port_autosave(why, sizeof why);
+	if (how == PORT_MENU_POWER) off_mark();
 }
-
-static int menu_show_as(const char *extra);
 
 /* A load the port could not go on from, said over the game that plays on */
 static void menu_why(const char *code)
@@ -3942,6 +3968,7 @@ static bool port_autosave(char *why, size_t n)
 	bool took, starting;
 
 	why[0] = '\0';
+	auto_saved = false;
 	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, &took)) return true;
 	if (port_group() <= 0) {
 		/* Still starting, or gone by itself, from its own menu. What it
@@ -3993,6 +4020,7 @@ static bool port_autosave(char *why, size_t n)
 		snprintf(pic, sizeof pic, "%s.auto.bmp", stem);
 		keep_drop_picture(pic);
 		ps_picture(PORT_MENU_STILL, pic);
+		auto_saved = true;
 		return true;
 	}
 	starting = ps_code_of(ans) == PS_starting;
@@ -6266,6 +6294,7 @@ static void save_and_end_port(bool ask)
 		}
 	}
 	end_saved = true;
+	off_mark();
 	end_port();
 }
 
@@ -6368,6 +6397,9 @@ static void awake_look(long now)
 	awake_seen = st.st_mtime;
 	idle_input = true;
 }
+
+/* One queue across all attempts, read only after launch.sh ends the port. */
+static pk_drew graphics = { .fd = -1 };
 
 /* A press, or with MENU > Power Button on Hold a hold of POWERHOLD_MS, as
  * the launcher reads it (src/powerhold.h): PW is the key's state, and the
@@ -6993,6 +7025,11 @@ int main(int argc, char **argv)
 		}
 	}
 	if (d) closedir(d);
+	/* Arm before pc_start tells launch.sh that the port can start. A
+	 * failed watch or an early return never certifies an empty run. */
+	if (!app_mode && access(PORT_RAN, F_OK) == 0 &&
+	    !pk_drew_watch(&graphics, PORT_RAN, "/dev/dri", "/dev/fb0"))
+		perror("portkeys: cannot watch graphics");
 	/* The port's pad, before anything else can read the joypad's first
 	 * presses: launch.sh starts the port once it has the line */
 	usb_start(joypad_fd());
@@ -7019,6 +7056,7 @@ int main(int argc, char **argv)
 		int64_t cutoff;
 
 		if (g_term) {
+			if (pk_drew_empty(&graphics)) fprintf(stderr, PORTWHY_EMPTY "\n");
 			level_back();
 			rumble_end();
 			lights_end();

@@ -36,7 +36,7 @@ def put(path, text, run=True):
         path.chmod(0o755)
 
 
-def run(tmp, device, script, gfx=False):
+def run(tmp, device, script, gfx=False, sync=True, broken=False):
     """One port, `script` its body, then the launcher, then a power-off.
     What the stand-ins said, in order. `gfx`: it asks for Vulkan"""
     d = tmp / 'sh'
@@ -65,18 +65,37 @@ def run(tmp, device, script, gfx=False):
         put(bin_ / c, f'#!/bin/sh\n{does}\n')
     put(bin_ / 'setsid', '#!/usr/bin/env python3\nimport os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])\n')
     put(zy / 'diatom', '#!/bin/sh\nexit 0\n')
-    put(zy / 'portkeys', "#!/bin/sh\ntrap 'exit 0' TERM\nwhile :; do sleep 0.05; done\n")
+    put(zy / 'portkeys', "#!/bin/sh\ntrap 'exit 0' TERM\n"
+        'if [ "$1" = --pad ]; then echo > "$2"; fi\nwhile :; do sleep 0.05; done\n')
     put(lib / 'portroot', '#!/bin/sh\nexec "$@"\n')
     said = f'$(tr "\\\\0" 0 < "{fb}")'
-    put(lib / 'splash', f'#!/bin/sh\ntrap \'echo "gap {said}" >> "{calls}"; exit 0\' TERM\n'
-                        f'echo "held $(cat "$2") over {said}" >> "{calls}"\nwhile :; do sleep 0.02; done\n')
+    # Force the old race: without a handoff the second splash only opens
+    # its card after the port starts. Keep both ends of the gate open so
+    # that the synchronized case never needs a reader for the port's word.
+    gate = d / 'go'
+    os.mkfifo(gate)
+    gate_fd = os.open(gate, os.O_RDWR)
+    put(lib / 'splash', f'''#!/bin/sh
+trap 'echo "gap {said}" >> "{calls}"; exit 0' TERM
+if [ {int(broken)} = 1 ]; then exit 1; fi
+if [ {int(gfx)} = 1 ] && grep -q '^port' "{calls}" && [ "$SPLASH_READY_FD" != 3 ]; then
+    read -r go < "{gate}"
+fi
+echo "held $(cat "$2") over {said}" >> "{calls}"
+if [ "$SPLASH_READY_FD" = 3 ]; then echo ready >&3; exec 3>&-; fi
+while :; do sleep 0.02; done
+''')
     put(fb, 'HOME', False)
     put(d / 'tmp/zyperos_loading.raw', 'LOADING', False)
     put(d / 'tmp/zyperos_back.raw', 'SHELF', False)
-    # The port runs once splash holds its screen
-    put(card / 'Roms/Ports/Short.sh', f'#!/bin/bash\nn=$(grep -c "^port" "{calls}")\n'
-        f'while [ $(grep -c "^held" "{calls}") -le $n ] && [ -x "{lib}/splash" ] && [ $((i++)) -lt {100 if device == "pixel2" else 5} ]; '
-        f'do sleep 0.02; done\necho port >> "{calls}"\n' + script.replace('TMP', f'{d}/tmp') + '\n')
+    put(card / 'Roms/Ports/Short.sh', f'''#!/bin/bash
+if grep -q '^port' "{calls}"; then
+    echo restart >> "{calls}"
+    echo go > "{gate}"
+fi
+echo port >> "{calls}"
+{script.replace('TMP', f'{d}/tmp')}
+''')
     fna = card / 'Roms/Ports/short/libFNA3D.so.0'
     put(fna, 'its own', False)
     put(lib / 'fna3d/libFNA3D.so.0', 'the system\'s', False)
@@ -88,10 +107,12 @@ echo "launcher over {said}" >> "{calls}"
 if [ $n = 1 ]; then printf '%s\\n' '{request}' > "{d}/tmp/zyperos_port"; else : > "{d}/tmp/zyperos_poweroff"; fi
 ''')
     try:
-        subprocess.run(['bash', str(zy / 'launch.sh')], env=dict(os.environ, PATH=f'{bin_}:{os.environ["PATH"]}'),
+        subprocess.run(['bash', str(zy / 'launch.sh')], env=dict(os.environ, SPLASH_STILL_SYNC=str(int(sync)), PATH=f'{bin_}:{os.environ["PATH"]}'),
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
     except subprocess.TimeoutExpired:
         check(False, 'launch.sh ended (it ran 40 s)')
+    finally:
+        os.close(gate_fd)
     return calls.read_text().splitlines(), sorted(p.name for p in (d / 'tmp').glob('zyperos_*.raw'))
 
 
@@ -105,8 +126,12 @@ def main():
               f'a port: the loading screen until it draws, the shelf from its end until the launcher draws ({got})')
         check(left == [], f'and no picture left for the next program ({left})')
         got, _ = run(Path(t), 'pixel2', 'exit 1', gfx=True)
-        check(got == [first] + held + ['gap LOADING'] + held + last,
+        check(got == [first] + held + ['gap LOADING', held[0], 'restart', 'port'] + last,
               f'started again without Vulkan: the loading screen between the two starts ({got})')
+        got, _ = run(Path(t), 'pixel2', 'exit 4', broken=True)
+        check(got == [first, 'port', last[-1]], f'a splash that fails before it is ready releases the port ({got})')
+        got, _ = run(Path(t), 'pixel2', 'exit 0', sync=False)
+        check('port' in got and got[-1] == last[-1], f'an older image needs no ready signal ({got})')
         got, _ = run(Path(t), 'pixel2', ': > TMP/zyperos_poweroff')
         check(got == [first] + held + ['gap 00000'], f'POWER over it: black, no home and no shelf ({got})')
         for dev in sorted(p.parent.name for p in (ROOT / 'sd').glob('*/device.sh')

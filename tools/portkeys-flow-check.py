@@ -60,6 +60,10 @@ for a, b in (("/* MENU+START held while the joypad is held", '/* The joypad gone
              ("/* Once a pass: the joypad held again after the launcher was up", "/* The copy's file, for the port's rumble")):
     i = source.index(a)
     holds.append((i, source.index(b, i)))
+# And what is asked of a port with save states, from its first frame to the
+# menu's end, whole, for the way back into it after a power-off
+states = source.index("/* What there is to say of a port's states once in a start")
+states_end = source.index('/* A load the port could not go on from, said over', states)
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -94,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
                 '-I' + str(root / 'diatom/include'), str(root / 'tools/portkeys-flow-check.c'),
                 str(root / 'tools/pkkeys.c'), str(root / 'src/powerhold.c'), str(root / 'src/battempty.c'),
                 str(root / 'src/status.c'), str(root / 'src/look.c'), str(root / 'src/canvas.c'),
-                str(root / 'tools/pkhot.c'), str(root / 'diatom/src/chord.c'), str(root / 'src/idle.c'),
+                str(root / 'tools/pkhot.c'), str(root / 'tools/pkdrew.c'), str(root / 'diatom/src/chord.c'), str(root / 'src/idle.c'),
                 str(root / 'tools/pkrumble.c'), str(root / 'tools/pkline.c'),
                 str(root / 'src/menukeys.c'), str(root / 'src/menubutton.c'), str(root / 'src/hotkeys.c'),
                 str(root / 'src/throttle.c'), str(root / 'src/thermal.c'),
@@ -112,3 +116,9 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
                          '-I' + str(root / 'diatom/src'), '-I' + str(root / 'diatom/include'),
                          str(root / 'tools/portkeys-hold-check.c'), str(root / 'src/ctl.c'), '-o', held], check=True)
     subprocess.run([held], check=True, timeout=15)
+    (Path(tmp) / 'portkeys-states.inc').write_text(
+        f'#line {source[:states].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[states:states_end])
+    back = str(Path(tmp) / 'back-check')
+    subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, '-I' + str(root / 'src'), '-I' + str(root / 'tools'),
+                         str(root / 'tools/portkeys-back-check.c'), '-o', back], check=True)
+    subprocess.run([back], check=True, timeout=15)

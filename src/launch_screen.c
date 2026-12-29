@@ -427,12 +427,15 @@ static void handover_notices(void)
 }
 
 /* A failed handover cancels the request and returns saves to their owner. */
-static bool output_refused(app *a, const char *request, const char *name)
+static bool output_refused(app *a, const char *request, const char *name, bool listed)
 {
 	fprintf(stderr, "launch: audio handover failed; %s does not start\n", name);
 	unlink(plat_flag(request));
 	unlink(plat_flag(MP4HAND_PATH));
-	port_saves_unhand();
+	if (!strcmp(request, PORT_REQUEST)) {
+		port_saves_unhand();
+		if (listed) playing_clear();
+	}
 	unlink(plat_flag(STATS_PORT_NOTE));
 	unlink(plat_flag(PORT_RETURN));
 	ctl_port_clear(ctl_dir());
@@ -445,6 +448,8 @@ static bool output_refused(app *a, const char *request, const char *name)
  * core the shelf plays its carts on */
 static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,
                              const char *roms, const char *folder);
+/* The start goes back into this port by itself (launch, app.resume_menu) */
+static bool g_port_back;
 
 /* A port, or a game of a shelf run as one: in `roms`/`folder`, its own
  * card's (a second card's game of a system run as a program keeps its file
@@ -460,7 +465,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	char path[LIB_PATH * 2], missing[CFG_STR], pm_ports[LIB_PATH] = "";
 	const char *dmode = DMODES[0].name;
 	FILE *f;
-	bool ok;
+	bool ok, listed;
 
 	/* A port's zip going in by itself: not PortMaster beside it, nor the
 	 * port half there (src/portzip.h) */
@@ -512,7 +517,31 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* Before the request: once that is there launch.sh starts the port, even
 	 * after a crash here, and an Auto state not marked as used would then go
 	 * back over what is played now, at the start after it */
-	port_saves_hand(s, folder, file, g_ctl_fresh);
+	{
+		/* A port with states is in the "playing" record, as a game is
+		 * (src/place.c), and written anew before the port can start: what
+		 * goes wrong in a start back into it leaves a record with no
+		 * "off", and the start after it is the home. With no record on the
+		 * card none may stay from before either */
+		const bool back = g_port_back;
+
+		/* Keep the decision that created the record. The card can change
+		 * before a failed handover needs to undo it. */
+		listed = port_saves_has(s, file);
+		const bool rec = listed && playing_set(a);
+
+		g_port_back = false;
+		if (listed && !rec) playing_clear();
+		if (listed && !port_saves_hand(s, folder, file, g_ctl_fresh, back, rec ? playing_record() : "")) playing_clear();
+		else if (!listed) port_saves_hand(s, folder, file, g_ctl_fresh, false, "");
+		/* Nobody pressed A for it: from its beginning it does not start */
+		if (back && !port_saves_back()) {
+			port_saves_unhand();
+			playing_clear();
+			result_message(a, s->name, port_saves_why(PS_failed, false));
+			return;
+		}
+	}
 	/* Written whole, then renamed into place: launch.sh reads it the moment
 	 * this process is gone, and half a path would run nothing. (In
 	 * ZYPEROS_FLAG_DIR on a computer, plat_flag, where a check reads it.) */
@@ -571,6 +600,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
 		port_saves_unhand();
+		if (listed) playing_clear();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
@@ -601,7 +631,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * identifies a menu that can start music. Roll back on failure. */
 	unlink(plat_flag(MP4HAND_PATH));
 	if (port_keeps_mp4(core)) {
-		if (!mp4_hand_save()) { output_refused(a, PORT_REQUEST, s->name); return; }
+		if (!mp4_hand_save()) { output_refused(a, PORT_REQUEST, s->name, listed); return; }
 	} else resume_clear();
 	/* POWER follows whether MP4 plays, as does the older PICO-8 cut. */
 	port_quiet_hand(port_keeps_mp4(core));
@@ -667,7 +697,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
 	if (port_keeps_mp4(core) ? !aout_port_handoff() : !aout_port_release()) {
-		output_refused(a, PORT_REQUEST, s->name);
+		output_refused(a, PORT_REQUEST, s->name, listed);
 		return;
 	}
 	/* The share into portkeys's hands, or a sender that has not ended yet
@@ -829,7 +859,7 @@ bool launch_app(app *a, const char *id, const char *display)
 		notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
 	}
 	record_words_port(a->r);
-	if (!aout_port_release()) return output_refused(a, APP_REQUEST, id);
+	if (!aout_port_release()) return output_refused(a, APP_REQUEST, id, false);
 	screenshare_leave_finish();
 	a->running = false;
 	return true;
@@ -1349,6 +1379,18 @@ void port_after_run(app *a)
 	cq_id q;
 	int r, i;
 
+	{
+		/* The start that went back into a port by itself after a power-off,
+		 * and could not load its state: nothing ran, and A tries it again */
+		ps_code code;
+
+		if (port_saves_back_failed(&code)) {
+			unlink(plat_flag(PORT_RAN));
+			if (a->screen != SCREEN_GAMES || v->cursor < 0 || v->cursor >= v->list.count) return;
+			result_message(a, sv_game(v, v->cursor)->title, port_saves_why(code, false));
+			return;
+		}
+	}
 	if (!port_ran_read(plat_flag(PORT_RAN), &ran)) return;
 	unlink(plat_flag(PORT_RAN));
 	/* MENU+START went to the home: he left it, whatever it said */
@@ -1944,9 +1986,14 @@ static void launch_on_run(app *a)
 
 		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
 		         game_folder(s, sv_game(v, v->cursor)));
-		if (port_needs_pm(a, s, dir, sv_game(v, v->cursor))) return;
-		launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
-		                 game_folder(s, sv_game(v, v->cursor)));
+		/* Back into it after a power-off: read and cleared here, as a
+		 * game's is below, whatever the start comes to */
+		g_port_back = a->resume_menu;
+		a->resume_menu = false;
+		if (!port_needs_pm(a, s, dir, sv_game(v, v->cursor)))
+			launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
+			                 game_folder(s, sv_game(v, v->cursor)));
+		g_port_back = false;
 		return;
 	}
 

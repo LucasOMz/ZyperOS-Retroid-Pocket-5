@@ -2306,6 +2306,7 @@ FACTS = {
     "usb_port.host_demand": "the port's policy (src/usbport.h)",
     "usb_port.udc_peer": "the port's policy (src/usbport.h)",
     "usb_port.cable_hint": "a line File Transfer says about which cable",
+    "usb_port.no_charge": "a port that is not for charging (src/device/profile.h): which word the cable has",
     "coreopts": "core options measured on it, given under the player's own",
     "HAS_PORT_STILL": "how a port's loading screen is held",
     "HAS_PORT_TURN": "how a port's picture is turned onto its panel",

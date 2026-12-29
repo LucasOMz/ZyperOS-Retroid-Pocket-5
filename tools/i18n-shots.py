@@ -927,6 +927,14 @@ for _k in range(3):
     EXTRA.setdefault("quick-no-wifi-%d" % (_k + 1), ("demo", "PS1", [
         "--quick", str(_k), "no-wifi", "--share", "value-none", "--screen-share", "where",
         "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# and the tile's words with SSH over USB in a Wi-Fi adapter's way, as MENU's row
+EXTRA.setdefault("quick-wifi-ssh-usb", ("demo", "PS1", [
+    "--quick", "0", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# A computer on the cable: what the port does with it, and SSH over USB on
+EXTRA.setdefault("quick-cable", ("demo", "PS1", [
+    "--quick", "0", "cable", "on=cable", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+EXTRA.setdefault("quick-cable-ssh", ("demo", "PS1", [
+    "--quick", "0", "cable", "on=cable", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 # The same with Private Network signed in and a recording that can be made; over
 # a paused Super Nintendo game, whose menu has Player 2; and while one runs
 for _k in range(4):
@@ -1073,7 +1081,7 @@ for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to
 for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
-           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+           "old-port", "bad-library", "bad-runtime", "program", "crash", "error"):
     EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Install App with its rows at their most, which stand in a window (DESIGN.md
 # 11.105): as it opens, the cursor on Cancel and the right answer reading

@@ -4,7 +4,6 @@
 bool usbcable_here(const usbcable_facts *f)
 {
 	if (!f->computer || f->handheld) return false;
-	if (f->host_default && !f->kept) return false;
 	return !f->xfer_on || f->xfer_cable;
 }
 
@@ -24,6 +23,12 @@ int usbcable_list(const usbcable_facts *f, usbcable_choice out[USBCABLE_CHOICES]
 	if (f->drive) out[n++] = USBCABLE_DRIVE;
 	if (f->dev_image) out[n++] = USBCABLE_DEV;
 	return n;
+}
+
+usbcable_choice usbcable_face(const usbcable_facts *f, usbcable_choice c, bool charges, bool ssh)
+{
+	if (c == USBCABLE_CHARGE && usbcable_now(f) == c && ssh && !charges && !f->dev_image) return USBCABLE_DEV;
+	return c;
 }
 
 int usbcable_start(const usbcable_choice *list, int n)
