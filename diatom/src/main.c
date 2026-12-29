@@ -26,6 +26,7 @@
 #include "clip.h"
 #include "rewsave.h"
 #include "rewind.h"
+#include "textadd.h"
 #include "tapelook.h"
 #include "autorate.h"
 #include "cheats.h"
@@ -3853,7 +3854,7 @@ static void say_plain(const tape_look *l)
 		for (k = 0; k < sizeof SAID / sizeof SAID[0]; k++)
 			if (!strcmp(t, SAID[k].tape)) { t = SAID[k].plain; known = true; break; }
 		if (!*t) continue;
-		if (n) n += (size_t)snprintf(out + n, sizeof out - n, i == 2 ? " \xc2\xb7 " : " ");
+		if (n && !text_addf(out, sizeof out, &n, "%s", i == 2 ? " \xc2\xb7 " : " ")) break;
 		for (k = 0; t[k] && n + 1 < sizeof out; k++, n++)
 			out[n] = known || (k == 0 && (n == 0 || i == 2)) ? t[k] : (char)tolower((unsigned char)t[k]);
 		out[n] = 0;

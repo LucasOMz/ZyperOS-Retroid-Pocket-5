@@ -307,18 +307,18 @@ ko = 게임 내 메뉴
 ru = Меню в игре
 
 [controls.turbo_row]
-note = What X/Y/L2/R2 do in a game: turbo (held, the button repeats) of A, B, L1 and R1. The * marks the note under it.
-en = Turbo A/B/L1/R1 *
-zh-Hans = A/B/L1/R1 连发 *
-es = Turbo A/B/L1/R1 *
-pt-BR = Turbo A/B/L1/R1 *
-fr = Turbo A/B/L1/R1 *
-de = Turbo A/B/L1/R1 *
-ja = A/B/L1/R1 連射 *
-it = Turbo A/B/L1/R1 *
-vi = Turbo A/B/L1/R1 *
-ko = A/B/L1/R1 연사 *
-ru = Турбо A/B/L1/R1 *
+note = What X/Y do in a game: turbo (held, the button repeats) of A and B. The * marks the note under it.
+en = Turbo A/B *
+zh-Hans = A/B 连发 *
+es = Turbo A/B *
+pt-BR = Turbo A/B *
+fr = Turbo A/B *
+de = Turbo A/B *
+ja = A/B 連射 *
+it = Turbo A/B *
+vi = Turbo A/B *
+ko = A/B 연사 *
+ru = Турбо A/B *
 
 [controls.save_off]
 note = What POWER does: save the game and turn the handheld off.

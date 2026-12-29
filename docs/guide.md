@@ -1794,10 +1794,10 @@ because their pads use X and Y for real buttons.
 Diatom does the pulsing, not the emulator core, which is why it works the same
 on all ten rather than only on the one core that happens to implement turbo.
 
-**On Game Boy Advance, L2 and R2 are turbo L and turbo R.** That one is the
-emulator's own turbo rather than ZyperOS's, so it is only there on Game Boy
-Advance, on mGBA; on gpSP, which has none, and on Game Boy and Game Boy Color,
-which have no L and R, they do nothing.
+**On Game Boy Advance, L2 rewinds and R2 is fast forward**, as on the other
+systems that leave them free. Turn off **L2 and R2 Alone** in **Controls** >
+**Rewind and Speed** and on mGBA they are turbo L and turbo R again, the
+emulator's own turbo; on gpSP, which has none, they do nothing.
 
 **Rewind, fast forward and slow motion** work as a video recorder's do.
 
@@ -1916,7 +1916,8 @@ the **Core** row (the shelf keeps the choice), or on the game's own Core row
 in its details (X). Both read the same battery save, so a game moved from
 one core to the other keeps its progress, and the clock of a cartridge that
 has one is the time of day on both. A save state is one core's own, so a
-game left on the other core starts from the beginning and says so. On gpSP, L2 and R2 do nothing (they are mGBA's turbo L and R), and
+game left on the other core starts from the beginning and says so. With **L2 and R2
+Alone** off, L2 and R2 do nothing on gpSP (they are mGBA's turbo L and R), and
 the Core Settings are gpSP's own. RetroAchievements lists gpSP as a core
 not to use for achievements, and gpSP does not show them the cartridge's
 save memory, so an achievement that reads it never unlocks there: play on

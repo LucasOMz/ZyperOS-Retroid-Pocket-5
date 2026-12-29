@@ -202,14 +202,13 @@ static int game(menu_row *out)
 	out[n++] = row_menu();
 	out[n++] = row_quit();
 	out[n++] = row_quick();
-	/* X and Y are Diatom's turbo on the nine two-button systems; L2 and R2
-	 * are mGBA's own Turbo L and R, which work on GBA and do nothing on GB and
-	 * GBC, which have no shoulders (found 2026-09-30, choosing a fast-forward
-	 * button). One row for both, since the page is full. */
-	out[n++] = (menu_row){ "X/Y/L2/R2", T(S_CONTROLS_TURBO_ROW), false };
+	/* X and Y are Diatom's turbo on the two-button systems. L2 and R2 were
+	 * here too, for mGBA's own Turbo L and R: alone they rewind and fast
+	 * forward now (Rewind and Speed), and a game's own page says which. */
+	out[n++] = (menu_row){ "X/Y", T(S_CONTROLS_TURBO_ROW), false };
 	out[n++] = row_save_off();
 	/* The exceptions as a note rather than a longer row: X and Y are the pad's
-	 * own buttons on Genesis and SNES, and L2 and R2 only do anything on GBA.
+	 * own buttons on Genesis and SNES.
 	 * Kept short - a note runs the width of the panel and is cut at about
 	 * thirty characters. An asterisk on both ends, the row's value and this
 	 * line, so the two read as a footnote and its mark rather than as two

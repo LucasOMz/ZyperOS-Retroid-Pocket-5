@@ -2704,6 +2704,8 @@ for _name, _row in (("ff", "120"), ("sound", "121"), ("rewind", "122"), ("length
 # Last Time On... with nothing kept to play, and the Button Guide, each row's line
 EXTRA.setdefault("speed-last-off", ("demo", "PS1", ["--hotkeys", "128"]))
 SHOT_LIB["speed-last-off"] = {"hotkeys": "2;rwsaves:0"}
+EXTRA.setdefault("speed-last-always", ("demo", "PS1", ["--hotkeys", "127"]))
+SHOT_LIB["speed-last-always"] = {"hotkeys": "2;lasttime:always"}
 for _row in (140, 141, 142, 143, 146, 147, 148, 149, 150, 151, 152, 153):
     EXTRA.setdefault("speed-guide-%d" % _row, ("demo", "SFC", ["--screen", "games", "--hk-game", "--hotkeys", str(_row)]))
 EXTRA.setdefault("speed-set", ("demo", "PS1", ["--hotkeys", "122"]))

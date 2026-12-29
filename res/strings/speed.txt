@@ -565,20 +565,6 @@ vi = Giữ, thả ra để chơi.
 ko = 누르고 있다가 놓으세요.
 ru = Держите, затем отпустите.
 
-[speed.g_tap_note]
-note = The line under speed.g_slow.
-en = Tap. Tap again to stop.
-zh-Hans = 轻按开启，再按停止。
-es = Toca. Otra vez para parar.
-pt-BR = Toque. De novo para parar.
-fr = Appuyez. Encore pour arrêter.
-de = Antippen, nochmal zum Stoppen.
-ja = 短く押す。もう一度で停止。
-it = Tocca. Di nuovo per fermare.
-vi = Chạm. Chạm lại để dừng.
-ko = 짧게 누르고 다시 눌러 멈춤
-ru = Нажмите. Еще раз - стоп.
-
 [speed.g_ff_on_note]
 note = The line under speed.g_ff_on: each press of its keys is the next speed, and after the last the normal one.
 en = Each tap is faster, then off.
