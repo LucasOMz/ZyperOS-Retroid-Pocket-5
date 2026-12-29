@@ -742,7 +742,9 @@ start() {
 	groups_mount
 	if card_whole; then
 		stage L1
-		sh "$LAUNCH" < /dev/null > /dev/null 2>&1 &
+		# Only this image's splash knows the --still handoff. A newer
+		# launch.sh on an older image must not wait for it.
+		SPLASH_STILL_SYNC=1 sh "$LAUNCH" < /dev/null > /dev/null 2>&1 &
 		echo $! > $PID
 		steady_memory < /dev/null > /dev/null 2>&1 &
 	else

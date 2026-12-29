@@ -177,6 +177,10 @@ static void questions(void)
 #ifdef __linux__
 	watch_checks();
 #endif
+#define OLD_ERROR "port: " P "X.sh\nport: ended, 4\nportkeys: no graphics opened during the run\n"
+	asks("success with a stale log", RAN, OLD_ERROR, CQ_COUNT, "");
+	asks("signal with a stale log", "3 143\n" P "X.sh\n", OLD_ERROR, CQ_COUNT, "");
+	asks("different error in the record", "3 1\n" P "X.sh\n", OLD_ERROR, CQ_COUNT, "");
 	asks("a failed monitor", "2 4\n" P "X.sh\n",
 	     "port: " P "X.sh\nportkeys: MENU Button menu (the launcher's)\nport: ended, 4\n", CQ_COUNT, "");
 	asks("nothing sure", RAN, SAID("./x: no such level"), CQ_COUNT, "");

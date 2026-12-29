@@ -815,6 +815,7 @@ still_end() {
 # 640x480) always, its picture the panel's as it scans. splash shows it only
 # when it is the panel's size
 port_still() {
+	local ready=/dev/null notify= answer=
 	# In the frame buffer first, for the moment between the two
 	fb_put /tmp/zyperos_loading.raw
 	still_end
@@ -824,10 +825,29 @@ port_still() {
 		slater= sout=
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
-		SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
+		# Start the run record only after splash has finished opening
+		# DRM and dropped master. The child opens the pipe on exec, so
+		# a failed start also releases the reader, with EOF.
+		if [ "$1" = port ] && [ "$SPLASH_STILL_SYNC" = 1 ]; then
+			ready=/tmp/zyperos_still_ready
+			rm -f "$ready"
+			if ! mkfifo -m 600 "$ready"; then
+				echo "port: cannot make the loading screen pipe" >> "$LOG"
+				return 1
+			fi
+			notify=3
+		fi
+		SPLASH_READY_FD=$notify SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
 		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
-			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw &
+			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3> "$ready" &
 		still=$!
+		if [ -n "$notify" ]; then
+			if ! IFS= read -r answer < "$ready" || [ "$answer" != ready ]; then
+				echo "port: splash could not hold the loading screen" >> "$LOG"
+				still_end
+			fi
+			rm -f "$ready"
+		fi
 	fi
 }
 # A port's CPU clock, on a handheld whose device.sh asks (HAS_PORT_CLOCKS).
@@ -1128,7 +1148,7 @@ run_port() {
 	# is up over the screen (SPLASH_OUT_PAUSE, there while it is: portkeys's).
 	# One left by a portkeys that ended with its menu up would hold the line
 	# back for the whole start, so none is kept from before.
-	port_still
+	port_still port
 	# MP4 kept playing over it: the launcher's queue handed to a follower
 	# (zyperos.elf --mp4-follow, src/mp4hand.h), which does what the
 	# launcher does beside a Diatom game, and which portkeys stops while the
@@ -1379,7 +1399,7 @@ run_port() {
 				echo "port: Vulkan could not start, drawn with the port's own driver" >> "$LOG"
 			elif [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
 				echo "port: no frame with Vulkan" >> "$LOG"
-				port_still
+				port_still port
 				echo "port: $1 again, with OpenGL" >> "$LOG"
 				continue
 			fi
@@ -1389,7 +1409,7 @@ run_port() {
 		disp=$PORT_AGAIN
 		PORT_AGAIN=
 		echo "port: $1${2:+ $2} again, Display $disp" >> "$LOG"
-		port_still
+		port_still port
 	done
 	PORT_AGAIN=
 	# PortMaster's run, for the launcher that starts next: when it began and
