@@ -304,4 +304,10 @@ the file first.
 Which way the panel's quarter turn goes; which panel module each unit has;
 whether linux-firmware's AIC8800D80 files (v6.9.1.1) suit the BSP's driver,
 whose own firmware in TrimUI's system is another build; how warm the fan's
-curve keeps it.
+curve keeps it, and what warms it on the charger. Off on a charger, it is
+awake on the charging screen, as this kernel has no sleep yet. battery.log
+(in **Download logs**) says which part it is: with the cable in it has a line
+every ten minutes, with the battery's temperature (`temp`, tenths of a
+degree), the power chip's (`chip`, the same), the processor's (`cpub`,
+`cpul`, `gpu`, thousandths), the fan's step, the current into the battery in
+mA, the charger's voltage in mV and its current limit in mA.

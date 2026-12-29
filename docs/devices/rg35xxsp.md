@@ -624,6 +624,12 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
   0166: Charging, then Full at the end of a charge that stops at 4.1 V, and
   still Full after 22 hours on the charger. Not seen: this kernel, a charge to
   ZyperOS's own 4.2 V, and the cable pulled out at Full.
+- Whether the percentage is right at the end of a charge. It is the AXP717's
+  own number, and no battery model is given to the chip. battery.log (in
+  **Download logs**, `/etc/default/battlog`) holds it beside the voltage and
+  the current: at the start, every ten minutes with the cable in, when the
+  charger's status changes, at each step of 3 points and at the power-off.
+  Wanted: a charge to Full, the cable out, and half an hour of play after it.
 - Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
 - That TF2 works as the second card: with a card of games in it, the launcher
