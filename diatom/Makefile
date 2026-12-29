@@ -1066,14 +1066,20 @@ check-fastforward:
 # The PSP's Frame Rate on Auto (src/framerate.h): the rule against seconds
 # of made-up games, then again with each of its numbers taken out, which must
 # fail; and the GPU's time from a made-up /proc and /sys (src/gpubusy.h).
-# Offline: src/framerate.c and src/gpubusy.c alone.
+# Count the GPU reads that Auto requests, including turns in fast forward.
+AUTORATE_TEST := $(BUILD)/autorate-test
 FRAMERATE_TEST := $(BUILD)/framerate-test
 GPUBUSY_TEST   := $(BUILD)/gpubusy-test
 
-check-framerate: $(FRAMERATE_TEST) $(GPUBUSY_TEST)
+check-framerate: $(FRAMERATE_TEST) $(GPUBUSY_TEST) $(AUTORATE_TEST)
 	@./$(FRAMERATE_TEST)
 	@python3 test/framerate_mutate.py $(CC)
 	@./$(GPUBUSY_TEST) $(BUILD)/gpubusy-root
+	@./$(AUTORATE_TEST)
+
+$(AUTORATE_TEST): test/autorate_test.c src/autorate.c src/autorate.h src/diatom_rate.h src/framerate.c src/framerate.h src/gpubusy.h src/diatom.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -Iinclude -Isrc -o $@ test/autorate_test.c src/autorate.c src/framerate.c
 
 $(FRAMERATE_TEST): test/framerate_test.c src/framerate.c src/framerate.h
 	@mkdir -p $(BUILD)

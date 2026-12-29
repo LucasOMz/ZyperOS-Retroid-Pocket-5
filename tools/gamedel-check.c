@@ -276,6 +276,8 @@ static void rows_for(const shelf *s, const char *file, const char *title)
 	/* the rate Frame Rate's Auto left it at (src/gamerate.h) */
 	snprintf(key, sizeof key, "rate.%s.%s", s->tag, file);
 	CHECK(db_set_str(db_lib(), key, "30"));
+	snprintf(key, sizeof key, "n64timing.%s.%s", s->tag, file);
+	CHECK(db_set_str(db_lib(), key, "original"));
 	/* and its cheats that are on (src/cheats.h) */
 	snprintf(key, sizeof key, "cheats.%s.%s", s->tag, file);
 	CHECK(db_set_str(db_lib(), key, "0badf00d"));
@@ -339,6 +341,8 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 	lk = db_has(db_lib(), key);
 	/* the rate goes and stays with it */
 	snprintf(key, sizeof key, "rate.%s.%s", s->tag, file);
+	CHECK(db_has(db_lib(), key) == lk);
+	snprintf(key, sizeof key, "n64timing.%s.%s", s->tag, file);
 	CHECK(db_has(db_lib(), key) == lk);
 	snprintf(key, sizeof key, "cheats.%s.%s", s->tag, file);
 	ck = db_has(db_lib(), key);

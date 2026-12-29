@@ -80,6 +80,12 @@ typedef struct {
 /* A game starts, at `rate` (60 or 30), a refresh of its machine `period_us` */
 void framerate_begin(framerate *f, int rate, double period_us, bool own_wait);
 
+/* Only a possible climb uses GPU time. */
+static inline bool framerate_can_climb(const framerate *f)
+{
+	return f->rate == 30 && !f->stay && f->climbs < FR_CLIMBS;
+}
+
 /* A turn at 1x. True when it closed a second: framerate_second is next */
 bool framerate_turn(framerate *f, const fr_turn *t);
 

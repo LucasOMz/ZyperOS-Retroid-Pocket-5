@@ -551,6 +551,7 @@ typedef struct {
 	                           * once, a minute into play, if not there yet */
 	int         console;
 	const char *cheevos;
+	const char *option_key, *option_value; /* game override before RUN, independent of the Pak */
 } plat_game_run;
 bool plat_resident_send(const plat_game_run *run);   /* shared: resident.c */
 int  plat_resident_wait(void);   /* shared: resident.c */

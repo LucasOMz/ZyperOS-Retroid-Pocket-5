@@ -1252,6 +1252,13 @@ bool db_commit(db *d)
 	return rc == SQLITE_OK;
 }
 
+bool db_rollback(db *d)
+{
+	if (!d || (!sqlite3_get_autocommit(d->h) && !run(d, "ROLLBACK;"))) return false;
+	__atomic_store_n(&d->open_set, 0, __ATOMIC_RELEASE);
+	return true;
+}
+
 bool db_begin_kept(db *d)
 {
 	/* Not to be changed within a transaction: with one of another thread's
