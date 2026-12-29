@@ -5,8 +5,8 @@ plugged in (src/device/evown.h).
 
 Each program's own search for its keys, cut out of its source as it stands and built over a
 handheld with a keyboard, an Xbox pad and a Bluetooth pad on it (tools/ownkeys/world.h), all three
-sending POWER and listed first, then listed last: the launcher's (pixel2.c, brick.c, and the jack's
-in rg35xxsp.c), Diatom's two ports', portkeys's, zyhome's, and plastron's hwdog, powerkey, usbdrive and splash. Then
+sending POWER and listed first, then listed last: the launcher's (pixel2.c, brick.c and
+rg35xxsp.c), Diatom's two ports', portkeys's, zyhome's, and plastron's hwdog, powerkey, usbdrive and splash. Then
 src/device/outdev.c whole: the plugged-in ones read, a plug, an unplug and a flush; and so Diatom's
 diatom/port/usbpad.c and portkeys's part for a USB pad over a port. No copy of any
 of them lives here: a boundary that moved fails loudly."""
@@ -52,6 +52,10 @@ def reading(fd):
 	w_there[W_JACK] = false;
 	input_scan();
 	CHECK({fd} == -1, "no jack of the codec's, and another is taken for it");
+	w_there[W_JACK] = w_link_fails = true;
+	input_scan();
+	CHECK({fd} == -1, "a jack whose place cannot be read is taken for the codec's");
+	w_link_fails = false;
 '''
 
 
@@ -102,7 +106,7 @@ static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; 
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 ''' + OWN),
-    'the launcher, rg35xxsp.c, its jack': (BITS + NOCOPY + '''
+    'the launcher, rg35xxsp.c': (BITS + NOCOPY + '''
 static int fd_pad, pad_node, fd_keys, fd_power, jack_fd;
 static void stick_probe(void) { }
 ''' + function('src/device/rg35xxsp.c', 'static void input_scan(void)\n{')
@@ -110,8 +114,11 @@ static void stick_probe(void) { }
     + function('src/device/rg35xxsp.c', 'static int jack_present(void)\n{'), '''
 	fd_pad = pad_node = fd_keys = fd_power = jack_fd = -1;
 ''' + JACKS + '''	input_scan();
+	CHECK(fd_power == FD(W_POWER), "POWER");
+	CHECK(fd_pad == FD(W_PAD) && pad_node == w_node(W_PAD), "the joypad");
+	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
-''' + reading('jack_fd')),
+''' + OWN + reading('jack_fd')),
     "Diatom, port/pixel2.c": (BITS + '''
 #define RK_JACK 1
 static int g_pad_fd, g_keys_fd, g_jack_fd;
@@ -308,6 +315,7 @@ static ssize_t w_link(const char *path, char *buf, size_t len)
 	return snprintf(buf, len, "../../devices/%s/input/input9/event%d",
 	                virtual_pad && w_at[n] == W_XBOX ? "virtual" : "platform/usb1/1-1", n);
 }
+#undef readlink
 #define readlink w_link
 #include "device/outread.c"
 #undef input_event_sec

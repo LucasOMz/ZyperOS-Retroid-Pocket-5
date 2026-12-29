@@ -62,6 +62,7 @@ static bool w_plug[W_COUNT], w_sw_fails;
 static int  w_at[W_COUNT];
 static bool w_there[W_COUNT], w_open[W_COUNT], w_grab[W_COUNT];
 static bool w_refuse;               /* another program holds what is asked for (EVIOCGRAB) */
+static bool w_link_fails;           /* no node's place in sysfs can be read */
 /* Pulled out and put back since it was opened: that file is dead, the node is there */
 static bool w_stale[W_COUNT];
 static int  w_opens;
@@ -94,7 +95,7 @@ static void w_set(int first)
 		w_qn[i] = 0;
 	}
 	w_opens = 0;
-	w_sw_fails = false;
+	w_sw_fails = w_link_fails = false;
 }
 
 static ssize_t w_readlink(const char *path, char *to, size_t len)
@@ -102,7 +103,7 @@ static ssize_t w_readlink(const char *path, char *to, size_t len)
 	char at[256];
 	int n;
 
-	if (sscanf(path, "/sys/class/input/event%d", &n) != 1 || n < 0 || n >= W_COUNT || !w_there[w_at[n]]) {
+	if (w_link_fails || sscanf(path, "/sys/class/input/event%d", &n) != 1 || n < 0 || n >= W_COUNT || !w_there[w_at[n]]) {
 		errno = ENOENT;
 		return -1;
 	}

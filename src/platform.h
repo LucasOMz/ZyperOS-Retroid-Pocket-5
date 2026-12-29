@@ -1003,8 +1003,10 @@ speaker_quiet_kind plat_speaker_quiet_kind(void);   /* optional: not proven */
 bool plat_headphones_present(void);   /* optional: false */
 
 /* Whether that answer is a reading: false where the jack has no line the
- * handheld can read (the R36S's, the RG35XX SP's), so headphones may be in
- * and nothing says so. */
+ * handheld can read (the R36S's), so headphones may be in and nothing says
+ * so. The RG35XX SP reads its jack and says false here: a yes starts the
+ * tutorial at full volume (src/main.c), and that level was walked by ear on
+ * one unit alone. */
 bool plat_headphones_known(void);   /* optional: false */
 
 /* A USB sound card is plugged in: a USB-C DAC, where the port can be a host.

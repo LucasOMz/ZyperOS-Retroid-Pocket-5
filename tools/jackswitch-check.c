@@ -8,6 +8,7 @@
  * jack says, and so again after events that were lost, a switch that could
  * not be read and a card that refused a change. No device and no ALSA.
  */
+#include <setjmp.h>
 #include "ownkeys/world.h"
 
 /* evown.h and jackswitch.c get this world's calls, after the real header */
@@ -17,9 +18,27 @@
 
 /* A plug moves as its event is read: the switch reads as it was until then */
 static ssize_t w_plugs(void *to, size_t len) { (void)to; (void)len; return -1; }
+/* The kernel's line and the image's file, whose words hold one output */
+static const char *c_cmdline, *c_default;
+#define C_CMDLINE 80
+#define C_DEFAULT 81
+static int c_openf(const char *path, int flags)
+{
+	if (c_cmdline && !strcmp(path, "/proc/cmdline")) return C_CMDLINE;
+	if (c_default && !strcmp(path, "/etc/default/jackswitch")) return C_DEFAULT;
+	return w_openf(path, flags);
+}
 static ssize_t c_read(int fd, void *to, size_t len)
 {
 	const int dev = fd - W_FD;
+
+	if (fd == C_CMDLINE || fd == C_DEFAULT) {
+		const char *text = fd == C_CMDLINE ? c_cmdline : c_default;
+
+		if (len > strlen(text)) len = strlen(text);
+		memcpy(to, text, len);
+		return (ssize_t)len;
+	}
 
 	if (dev >= 0 && dev < W_COUNT && w_qn[dev] &&
 	    (w_q[dev][0].type == EV_SW || w_q[dev][0].code == SYN_DROPPED))
@@ -28,6 +47,8 @@ static ssize_t c_read(int fd, void *to, size_t len)
 }
 #undef read
 #define read(f, t, n) c_read(f, t, n)
+#undef open
+#define open(p, f)    c_openf(p, f)
 
 static bool proven;
 static int  slept;
@@ -37,8 +58,12 @@ static int c_access(const char *path, int mode)
 	return proven && !strcmp(path, "/proc/device-tree/zyperos,jack-proven") ? 0 : -1;
 }
 static unsigned c_sleep(unsigned s) { slept += (int)s; return 0; }
+/* An output held for good waits here for ever: the program is left there */
+static jmp_buf c_held;
+static int c_pause(void) { longjmp(c_held, 1); }
 #define access(p, m) c_access(p, m)
 #define sleep(s)     c_sleep(s)
+#define pause()      c_pause()
 #define main         jackswitch
 #include "../plastron/buildroot/package/jackswitch/src/jackswitch.c"
 #undef main
@@ -67,6 +92,7 @@ static void boot(int card, int first)
 	if (card == CLONE) c_ctls[1] = (c_ctl){ "Internal Speakers Switch", 1, { NULL } };
 	c_writes_left = -1;
 	c_opens = c_writes = slept = 0;
+	c_cmdline = c_default = NULL;
 	proven = true;
 }
 
@@ -81,6 +107,23 @@ static void plug(bool in)
 static void others(void)
 {
 	w_there[W_PSJACK] = w_there[W_CARDJACK] = w_plug[W_PSJACK] = w_plug[W_CARDJACK] = true;
+}
+
+/* A start with one output held for good, headphones in the jack or not, and
+ * the card on the other output before it. Whether it is held */
+static bool held(int card, bool in, const char *want)
+{
+	const bool spk = !strcmp(want, "SPK");
+	volatile bool waits = false;
+
+	w_plug[W_JACK] = in;
+	if (card == SP) c_find("Speaker Switch")->value = !spk;
+	else            c_find("Playback Mux")->value = spk ? 0 : 1;
+	if (!setjmp(c_held)) jackswitch();
+	else waits = true;
+	if (!waits || slept) return false;
+	if (card == SP) return value("Speaker Switch") == spk;
+	return !strcmp(c_find("Playback Mux")->items[value("Playback Mux")], want);
 }
 
 static void cases(int card, int first)
@@ -130,6 +173,32 @@ static void cases(int card, int first)
 	w_there[W_JACK] = false;
 	jackswitch();
 	SAYS(!c_writes && slept, "with no jack of the codec's, another is not taken for it");
+
+	/* The codec's own, but nothing says so: passed over, as one that is not */
+	boot(card, first);
+	w_plug[W_JACK] = w_link_fails = true;
+	jackswitch();
+	SAYS(!c_writes && slept, "a jack whose place cannot be read is not taken for the codec's");
+
+	/* One output for good (the common R36S's OUTPUT=HP), whatever the jack
+	 * reads, and the kernel's line over the image's file */
+	for (int in = 0; in < 2; in++) {
+		boot(card, first);
+		c_default = "# the board's\nOUTPUT=HP\n";
+		SAYS(held(card, in, "HP"), in ? "OUTPUT=HP holds HP, headphones in" : "OUTPUT=HP holds HP");
+		boot(card, first);
+		c_default = "OUTPUT=SPK\n";
+		SAYS(held(card, in, "SPK"), in ? "OUTPUT=SPK holds SPK, headphones in" : "OUTPUT=SPK holds SPK");
+		boot(card, first);
+		c_default = "OUTPUT=HP\n";
+		c_cmdline = "quiet zyaudio=SPK rw\n";
+		SAYS(held(card, in, "SPK"), "zyaudio=SPK wins over OUTPUT=HP");
+	}
+	boot(card, first);
+	c_default = "OUTPUT=HP\n";
+	c_cmdline = "zyaudio=JACK\n";
+	jackswitch();
+	SAYS(on_speaker(card), "zyaudio=JACK follows the jack over OUTPUT=HP");
 
 	/* Events lost: all the kernel tells is that they were */
 	boot(card, first);

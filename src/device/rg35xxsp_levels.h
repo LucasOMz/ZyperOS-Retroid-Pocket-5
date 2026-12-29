@@ -104,6 +104,13 @@
 #define RG35XXSP_LINEOUT_SWITCH_CTL  "Line Out Playback Switch"
 #define RG35XXSP_LINEOUT_EN          1
 
+/* A volume kept while the line out was held at 18 and the window ended at 29
+ * (1.1.2, 1.1.3-rc.1), as the nearest step that is not louder now, moved once
+ * (rg35xxsp_volume.h). Steps 1 to 5 have none: the bottom step is 2 to 9 dB
+ * over them, and still near -43 dB. tools/rg35xxsp-volume-check.c holds each
+ * against both windows. */
+#define RG35XXSP_VOL_FROM_OLD { 0, 1, 1, 1, 1, 1, 1, 1, 2, 3, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 11 }
+
 /* A USB-C DAC's software volume, as on the Pixel 2: the same control name
  * and scale, so the launcher's and Diatom's arithmetic and the ALSA
  * softvol in the SP's own asound.conf agree. The SP's port can be a host
