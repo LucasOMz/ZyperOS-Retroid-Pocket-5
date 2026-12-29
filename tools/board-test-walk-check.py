@@ -119,7 +119,14 @@ def main():
     def begin(w, question='Which color is lit?'):
         """Start Test, from its page, to its first question"""
         did.unlink(missing_ok=True)
-        return w.step('a', question, 'Red')
+        at = len(w.text())
+        if w.step('a', question, 'Red'):
+            return True
+        # What the launcher and the helper had to say about it
+        for line in w.text()[at:].splitlines():
+            if line and not line.startswith('fit: '):
+                print(f'       {line}')
+        return False
 
     def said(w, *words):
         """This launcher has said each of them, whole or over its lines (it
@@ -253,7 +260,7 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
         check(w.step('down', None, 'Blue'), 'down to Blue')
         check(w.step('a', 'Which color is lit?', 'Red', lambda: 'step2' in done()), 'A: the next step\'s question')
         check(w.to('down', 'Not Sure') and w.step('a', 'Your Answers'), 'Not Sure: Your Answers')
-        check(done()[-1] == 'undo', 'everything put back first')
+        check(done()[-1:] == ['undo'], 'everything put back first')
         check(not log.exists(), 'nothing kept yet')
         check(w.step('a', 'Your Answers', None, lambda: 'Kept on the card.' in w.drawn()), 'A Keep: "Kept on the card."')
         text = log.read_text() if log.exists() else ''
