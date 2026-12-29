@@ -532,14 +532,21 @@ if [ -n "$runs" ]; then
 	while [ $i -lt 50 ] && [ ! -s "$T/pad.name" ] && kill -0 "$padpid" 2> /dev/null; do sleep 0.1; i=$((i + 1)); done
 	if [ -s "$T/pad.name" ]; then
 		node=$(cat "$T/pad.name")
+		# As the computer has it: root's, its group and mode the system's
+		# own (Ubuntu's udev gives an input node to the group input, 660,
+		# once it hears of it, a container's stays root's)
+		! command -v udevadm > /dev/null || $AS udevadm settle --timeout=30 || bad "udev is not done with the pad"
+		node_was=$(stat -c '%u %g %a %t:%T %i' "/dev/input/$node" 2>&1)
 		$AS "$Z" --folder "$T/Music" Music --app "$T/app" --data "$T/data" -- \
 			/app/zyrun-probe "$T/outside" nonet "pad=$node"
 		rc=$?
 		[ "$rc" = 0 ] && ok "with a pad: its node in the box read only, and the press made outside read in there" ||
 			bad "the program in the box with a pad ended with $rc"
-		[ "$(stat -c '%u %g' "/dev/input/$node" 2> /dev/null)" = "0 0" ] &&
-			ok "the system's own node of the pad is root's still: the box made one of its own" ||
-			bad "the system's own node of the pad changed: $(stat -c '%u %g %a' "/dev/input/$node" 2>&1)"
+		node_is=$(stat -c '%u %g %a %t:%T %i' "/dev/input/$node" 2>&1)
+		case $node_was in "0 "*) line=1 ;; *) line= ;; esac
+		[ -n "$line" ] && [ "$node_is" = "$node_was" ] &&
+			ok "the system's own node of the pad is root's still, its group and its mode as they were: the box made one of its own" ||
+			bad "the system's own node of the pad changed: $node_is, before the box $node_was"
 		$AS sh -c ': > "$1/data/pad-done"' zyrun-check "$T"
 		wait "$padpid"
 	else
