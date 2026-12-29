@@ -57,12 +57,14 @@
 #define FR_UP_S        60.0
 #define FR_CLIMBS      2
 #define FR_HELD_S      180.0
-/* A fall back to 30 this soon after it went up ends climbing for this play,
- * and the next let go takes FR_AGAIN times the halved seconds: 5, 40, 320.
- * There is always a next one, or a slow load at the wrong moment would leave a
- * game of its own 30 at 15 */
+/* A fall back to 30 this soon after it went up. If it had climbed, that was
+ * the last climb of this play; a let go proves no room, so it ends none. And
+ * the next let go takes FR_AGAIN times the halved seconds, FR_WAIT_S at the
+ * most: 5, 40, 320, 320. There is always a next one, or a slow load at the
+ * wrong moment would leave a game of its own 30 at 15 */
 #define FR_FAIL_S      60.0
 #define FR_AGAIN       8
+#define FR_WAIT_S      320
 /* Seconds not judged after a start or a state */
 #define FR_SETTLE_S    3.0
 /* A turn this long is no picture's work: the handheld slept, or a file */
@@ -86,6 +88,7 @@ typedef struct {
 	const char *why;       /* of the last change */
 	double t, up, settle;  /* seconds of play: now, the last way up, judged from */
 	int    climbs;
+	bool   climbed;        /* the last way up was a climb, not a let go */
 	bool   stay;           /* no climb any more in this play */
 	double room;           /* seconds of it so far */
 	int    halved, wait;   /* seconds that the limit halved, and how many let go */

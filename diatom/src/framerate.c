@@ -85,9 +85,10 @@ static bool to(framerate *f, int rate, const char *why)
 
 static int ones(unsigned v) { int n = 0; for (; v; v &= v - 1) n++; return n; }
 
-static bool up(framerate *f, const char *why)
+static bool up(framerate *f, bool climbed, const char *why)
 {
 	f->up = f->t;
+	f->climbed = climbed;
 	return to(f, 60, why);
 }
 
@@ -96,8 +97,8 @@ static bool down(framerate *f, const char *why)
 	const double held = f->t - f->up;
 
 	if (held < FR_FAIL_S) {
-		f->stay = true;
-		f->wait *= FR_AGAIN;
+		if (f->climbed) f->stay = true;
+		f->wait = f->wait * FR_AGAIN < FR_WAIT_S ? f->wait * FR_AGAIN : FR_WAIT_S;
 	} else if (held >= FR_HELD_S && f->climbs) f->climbs--;
 	return to(f, 30, why);
 }
@@ -136,13 +137,13 @@ static bool judge_30(framerate *f, double speed, double gpu_us)
 	/* Where the kernel does not say what the GPU did, the climb goes by the
 	 * CPU's time and by even pictures at full speed, which prove 30, not 60.
 	 * The limit makes that safe: a GPU that cannot keep 60 shows it within
-	 * seconds, and a fall back that soon ends climbing (FR_FAIL_S). So such
+	 * seconds, and a climb that fails so soon is the last (FR_FAIL_S). So such
 	 * a game has one try a play */
 	const double gpu = gpu_us < 0 ? 0.0 : gpu_us / f->turns;
 	double work;
 
 	/* No climb, and not counted as one: at up to 60 it is not judged */
-	if (halved(f)) return up(f, "the game shows 30 or fewer by itself");
+	if (halved(f)) return up(f, false, "the game shows 30 or fewer by itself");
 	if (!framerate_can_climb(f) || !f->n) return false;
 	/* A 30 that is the game's own there (a film between two scenes), or a
 	 * still screen: the limit left nothing out, and it says nothing of the
@@ -158,7 +159,7 @@ static bool judge_30(framerate *f, double speed, double gpu_us)
 	f->room += f->wall / 1e6;
 	if (f->room < FR_UP_S) return false;
 	f->climbs++;
-	return up(f, "room for 60 for a minute");
+	return up(f, true, "room for 60 for a minute");
 }
 
 bool framerate_second(framerate *f, double gpu_us)

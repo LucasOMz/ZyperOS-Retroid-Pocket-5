@@ -1,5 +1,5 @@
 """Each number of Frame Rate's rule (src/framerate.h) taken out in turn: test/framerate_test.c must fail
-without it, or the number is not checked. Compiles the rule and its test thirty times, in a folder of its own.
+without it, or the number is not checked. Compiles the rule and its test once for each, in a folder of its own.
 
     python3 test/framerate_mutate.py [cc]
 """
@@ -11,12 +11,10 @@ H, C = open(f"{ROOT}/src/framerate.h").read(), open(f"{ROOT}/src/framerate.c").r
 
 def define(name, to):
     out, n = re.subn(rf"(#define {name}\s+)\S+", rf"\g<1>{to}", H, count=1)
-    assert n, name
-    return out, C
+    return (out, C) if n else None
 
 def code(old, new):
-    assert C.count(old) == 1, old
-    return H, C.replace(old, new)
+    return (H, C.replace(old, new)) if C.count(old) == 1 else None
 
 MUTANTS = {
     "as it is": (H, C),
@@ -26,8 +24,11 @@ MUTANTS = {
     "a failed climb ends climbing": define("FR_FAIL_S", "0.0"),
     "a 60 that held gives a climb back": define("FR_HELD_S", "1e9"),
     "minutes of it, not one": define("FR_HELD_S", "61.0"),
+    "a let go that failed is no failed climb": code("if (f->climbed) f->stay = true;", "f->stay = true;"),
     "a longer wait after a let go that failed": define("FR_AGAIN", "1"),
-    "an end to that wait": define("FR_AGAIN", "100000"),
+    "a second wait shorter than the longest": define("FR_AGAIN", "100000"),
+    "an end to that wait": define("FR_WAIT_S", "1000000"),
+    "a longest wait of minutes": define("FR_WAIT_S", "40"),
     "8 bad seconds, not 2": define("FR_BAD", "2"),
     "5 slow seconds, not 2": define("FR_SLOW", "2"),
     "a share of pictures left out": define("FR_BAD_SHARE", "0.05"),
@@ -41,7 +42,7 @@ MUTANTS = {
     "a slow second parted from one minutes later": code("f->slow = (f->slow << 1 | slow)", "if (!own) f->slow = (f->slow << 1 | slow)"),
     "a bad second parted from one minutes later": code("f->bad = (f->bad << 1 | bad)", "if (!own) f->bad = (f->bad << 1 | bad)"),
     "a light game's pictures are its room": code("if (f->own_wait && work < light", "if (work < light"),
-    "a 30 that the limit halves": code('if (halved(f)) return to(f, 60, "the game shows 30 or fewer by itself");', ""),
+    "a 30 that the limit halves": code('if (halved(f)) return up(f, false, "the game shows 30 or fewer by itself");', ""),
     "5 halved seconds, not 1": define("FR_HALVED_S", "1"),
     "the share the limit halves by": define("FR_HALVED", "0.1"),
     "a still screen told from a picture left out": define("FR_STILL", "1e9"),
@@ -55,8 +56,12 @@ MUTANTS = {
 tmp = tempfile.mkdtemp(prefix="diatom-framerate-")
 wrong = []
 try:
-    for name, (h, c) in MUTANTS.items():
-        for f, text in (("framerate.h", h), ("framerate.c", c)):
+    for name, texts in MUTANTS.items():
+        if not texts:        # the rule was written new, and this did not follow
+            print(f"  FAIL without {name}: its text is not in the rule")
+            wrong.append(name)
+            continue
+        for f, text in zip(("framerate.h", "framerate.c"), texts):
             with open(f"{tmp}/{f}", "w") as o: o.write(text)
         subprocess.run(CC + ["-std=gnu11", "-O1", f"-I{tmp}", "-o", f"{tmp}/t",
                              f"{ROOT}/test/framerate_test.c", f"{tmp}/framerate.c", "-lm"], check=True)

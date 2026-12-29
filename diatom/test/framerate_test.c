@@ -196,10 +196,21 @@ int main(void)
 	for (int i = 0; i < 20; i++) { secs += show(14, UNEVEN); show(1.5, STILL); }
 	printf("       %.0f s with a still moment each 14 s\n", secs);
 	ck(changes == 3 && f.rate == 60 && secs < 50, "and with still moments in between");
-	start(30, false); show(20, UNEVEN); load(12); secs = 0;
+	start(30, false); show(20, UNEVEN); load(12); secs = 0; f.stay = true;    /* by the halved seconds, no climb */
 	for (int i = 0; i < 20; i++) { secs += show(14, UNEVEN); show(1, EVEN); }
 	printf("       %.0f s with a second of 60 pictures each 14 s\n", secs);
 	ck(changes == 3 && f.rate == 60 && secs < 90, "or with a second of other pictures");
+	/* The same in a game that shows 60 after it: the let go was no climb */
+	start(30, false); show(20, UNEVEN); load(12); play(70, MENU);
+	ck(changes == 3 && f.rate == 60, "a let go that failed ends no climbing: a minute of room, and 60");
+	/* A slow load after each let go: the wait for the next one has an end */
+	start(30, false);
+	for (int i = 0; i < 3; i++) {
+		for (int j = 0; j < 100 && f.rate == 30; j++) show(5, UNEVEN);
+		load(12);
+	}
+	secs = show(600, UNEVEN); printf("       %.0f s at 15 pictures a second after the third\n", secs);
+	ck(changes == 7 && f.rate == 60 && secs > 318 && secs < 325, "after a third the next let go takes 320 s, not 43 minutes");
 	/* Slow seconds minutes apart in such a game: each one more pictures too */
 	start(60, false);
 	for (int i = 0; i < 30; i++) { show(120, UNEVEN); load(2); }
