@@ -5815,6 +5815,10 @@ static void usb_hold(void)
 static void usb_go(void)
 {
 	if (!pc_held) pc_sticks = false;
+	/* Leave new virtual pads to the port. gptokeyb's Xbox pad mirrors
+	 * the copy: joining that echo would keep a button down until the
+	 * copy sees its release, which usb_own would then withhold. */
+	outdev_port_copy = pc_held;
 	outdev.sticks = pc_sticks || DEV.input.stick[DEV_STICK_L].present;
 	usb_hold();
 }
