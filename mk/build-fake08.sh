@@ -56,7 +56,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-fake08}
 PIN=814991a2571ad3970e386cef48f3b148aa1c27b9   # jtothebell/fake-08 master, 2026-06-13
-SHA=b759621cca521a0a435c14790e1bb2ab548b7bb279efdeb162542235bfaf2f8a
+SHA=8b869f85618d2a77fa6f534e802afee92c05afe545ae36351acea7c43b6f40e0
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 docker build --platform linux/arm64 -q -f "$ROOT/mk/fake08.Dockerfile" -t zyperos-fake08 "$ROOT/mk" >/dev/null
