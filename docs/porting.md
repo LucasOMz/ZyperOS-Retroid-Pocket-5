@@ -209,6 +209,11 @@ OpenGL with `PM_DESKTOP_GL=1` in its `sd/<id>/portmaster.txt`. A port goes
 on the list once it was played both ways on a handheld; `make check-pmlibgl`
 runs the file for each handheld.
 
+gl4es tries the GPU as it is loaded, on EGL's default display. A driver that
+has none (`eglInitialize: EGL_BAD_DISPLAY, default to none` in a port's log:
+ARM's on the Smart Pro S) leaves every frame black, and its handheld exports
+`LIBGL_NOTEST=1` in the same file.
+
 **Ports' other needs.** `board/zyperos/ports-libs.txt` lists the libraries
 ports load from the system, and a board adds its GPU's in its own
 `ports-libs.txt` (the Pixel 2's and the Smart Pro S's).
