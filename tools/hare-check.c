@@ -2590,8 +2590,9 @@ int main(void)
 		g_cookie[0] = '\0';
 		snprintf(b, sizeof b, "%s", hare_pin());
 		CHECK(req("POST", "/api/auth", NULL, b, 4, NULL, 0) == 200 && g_cookie[0], "no session after opening again");
-		CHECK(!exists(stray), "a dead transfer's listed part outlived opening again");
-		CHECK(!listed(stray), "a part the open removed is still listed");
+		/* At once, or after what the close left on the card's line */
+		CHECK(wait_gone(stray), "a dead transfer's listed part outlived opening again");
+		CHECK(wait_listed(stray, false), "a part the open removed is still listed");
 		CHECK(exists(part) && upload_have(K, NULL, NULL) == 300000,
 		      "the kept part did not outlive closing and opening again");
 		CHECK(listed(part), "the kept part is off the list after opening again");
@@ -3509,9 +3510,11 @@ int main(void)
 			snprintf(kpart, sizeof kpart, "%s/roms/psx/Kept.chd.part", c2);
 			do {
 				hare_status(&hs);
-				/* both parts made (their bytes are in the server's buffers
-				 * until it closes them) and the download on its way */
-				if (hs.uploads == 2 && hs.sends == 1 && exists(ppart) && exists(kpart)) break;
+				/* both parts made, the kept one's bytes on the card (what still
+				 * waits for the card at a let go is dropped, for the page to
+				 * send again) and the download on its way */
+				if (hs.uploads == 2 && hs.sends == 1 && exists(ppart) &&
+				    stat(kpart, &sb) == 0 && sb.st_size == 2000) break;
 				usleep(10000);
 			} while ((int)(until - now_ms32()) > 0);
 			CHECK(hs.uploads == 2 && hs.sends == 1, "the transfers did not start: %d up, %d down",
