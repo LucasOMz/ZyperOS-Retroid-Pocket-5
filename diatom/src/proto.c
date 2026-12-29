@@ -378,6 +378,13 @@ static void parse_line(char *line, diatom_msg *out)
 			out->ffmute = !strcmp(v, "1");
 		else if (!strcmp(field, "rewind"))
 			out->rewind = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "slow"))
+			out->slow = !strcmp(v, "0.75") ? 0.75 : !strcmp(v, "0.5") ? 0.5 : !strcmp(v, "0.25") ? 0.25 : 0.0;
+		else if (!strcmp(field, "vhs"))
+			out->vhs = !strcmp(v, "1");
+		else if (!strcmp(field, "alone"))
+			out->alone = (strstr(v, "l2") ? DIATOM_BIT(DIATOM_BTN_L2) : 0) |
+			             (strstr(v, "r2") ? DIATOM_BIT(DIATOM_BTN_R2) : 0);
 		else if (!strcmp(field, "ffspeed"))
 			snprintf(out->ffspeed, sizeof out->ffspeed, "%s", v);
 		else if (!strcmp(field, "shots"))
@@ -696,6 +703,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * ffwd key. Not for Max: SELECT+R2 past 3x reaches it under any
 		 * launcher, and one that reads x as a number says 0x; the two
 		 * ship together. */
+		/* RUN and SETHOTKEYS rewind=, slow=, vhs= and alone= (later): a
+		 * twelfth hotkey, rewind, held to go back and tapped for slow
+		 * motion, SPEED x=0.75, 0.5 or 0.25 while it is on; and ffwd is
+		 * tapped to stay on and held for as long. SPEED with `drawn=1`
+		 * says Diatom has put the speed's words on the picture itself.
+		 * Additive: an old launcher sends none and has none of it, but for
+		 * ffwd held, which it never told from a tap. */
 		/* Later still, the Microphone: an eleventh hotkey, mic, Y from
 		 * the start, held and not pressed: from its chord until its key
 		 * is let go, a core with a microphone open

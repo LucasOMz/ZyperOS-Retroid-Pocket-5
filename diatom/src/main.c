@@ -10,6 +10,7 @@
  * order that varies, so presenting from the callback means committing to a
  * frame before knowing how much audio it produced.
  */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -171,6 +172,11 @@ typedef struct diatom_session {
 	const char   *ffspeed;
 	/* RUN rewind=: seconds kept to rewind into, 0 for none */
 	int           rewind;
+	/* RUN slow=, vhs=, alone=: slow motion's speed, 0 for none; the look
+	 * and the sound of a video tape; L2 and R2 without SELECT */
+	double        slow;
+	bool          vhs;
+	uint32_t      alone;
 	bool          ffmute;
 	/* RUN shots=: a screenshot's folder and name, "" for none */
 	const char   *shots;
@@ -1308,7 +1314,11 @@ static void foreign_pace(void)
 	unsigned waited = 0;
 
 	if (!g_foreign_high) return;
-	while (g_foreign_held && !diatom_audio_fast() && diatom_port_audio_queued() > g_foreign_high &&
+	/* In slow motion the tape is what the speaker plays: two frames of it
+	 * ahead is enough */
+	while (g_foreign_held && !diatom_audio_fast() &&
+	       (diatom_audio_tape_plays() ? diatom_audio_tape_behind() > 3
+	                                  : diatom_port_audio_queued() > g_foreign_high) &&
 	       waited < FOREIGN_WAIT_US) {
 		usleep(FOREIGN_POLL_US);
 		waited += FOREIGN_POLL_US;
@@ -1337,7 +1347,7 @@ void diatom_on_audio_batch_store(const int16_t *data, size_t frames)
 		}
 	}
 	bool warmup = __atomic_load_n(&g_audio_warmup, __ATOMIC_ACQUIRE);
-	if (!warmup && !diatom_audio_fast()) {
+	if (!warmup && !diatom_audio_fast() && !diatom_audio_tape_plays()) {
 		/* Recording and Player 2 take the core's original, normal-speed samples. */
 		rec_sound(data, frames);
 		p2_sound(data, frames);
@@ -1762,6 +1772,18 @@ static void step_report(int half, long frames, double turns_us, uint64_t held_us
 	fflush(stdout);
 }
 
+/* Slow motion (RUN slow=): the game's speed with it on, 0 for none, and
+ * whether it is. The game and its sound wind down to it as a tape does, and up
+ * again: g_wound is where they are. Never on with a step past 1x. */
+static double g_slow, g_wound = 1.0;
+static bool   g_slow_on;
+/* Whether the picture carries the words of the speed, and a tape's look over
+ * it (live_look): the launcher then has none to say */
+static bool   g_vhs;
+static bool   speed_drawn(void);
+static bool   live_look(tape_look *l);
+static void   speeds_set(int rewind, double slow, bool vhs, uint32_t alone);
+
 /* "1", "1.5", "2", "3", "max": the step as SPEED says it */
 static void speed_said(int half, char *out, size_t n)
 {
@@ -1774,8 +1796,9 @@ static void speed_emit(void)
 {
 	char x[8];
 
-	speed_said(speed_half(), x, sizeof x);
-	if (diatom_proto_connected()) diatom_proto_send("SPEED\tx=%s", x);
+	if (g_slow_on) snprintf(x, sizeof x, "%g", g_slow);
+	else speed_said(speed_half(), x, sizeof x);
+	if (diatom_proto_connected()) diatom_proto_send("SPEED\tx=%s%s", x, speed_drawn() ? "\tdrawn=1" : "");
 }
 
 /* What a pause a hotkey asks for is for, "reset" or "quit"; "" for MENU's;
@@ -3097,6 +3120,7 @@ static bool state_plane_msg(const diatom_msg *m)
 	case DIATOM_MSG_SETHOTKEYS:
 		ffspeed_set(m->ffspeed);
 		g_ff_mute = m->ffmute;
+		speeds_set(m->rewind, m->slow, m->vhs, m->alone);
 		hotkeys_set(m->hotkeys, true);
 		return true;
 	case DIATOM_MSG_SETFFWD:    g_ffwd_set = m->on != 0; return true;
@@ -3369,6 +3393,8 @@ static bool rec_moves(bool fresh)
  * still picture moves on the panel too. */
 static void present_frame(bool fresh)
 {
+	static bool was_look;
+	tape_look l;
 	int  bpp = g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4;
 	bool cur = g_dual && sty_on() && frame_px() && g_frame_w > 0;
 	bool again;
@@ -3378,6 +3404,28 @@ static void present_frame(bool fresh)
 		return;
 	}
 	again = rec_moves(fresh);
+	/* Fast and slow, the speed's words and the tape's look, moving over a
+	 * picture that stands still too; and the picture once without them after */
+	if (!cur && live_look(&l) && frame_px() && g_frame_w > 0) {
+		int w, h;
+		const uint32_t *px = tape_draw(frame_px(), g_frame_w, g_frame_h, g_frame_pitch, bpp, &l,
+		                               diatom_port_now_us() / 1000, &w, &h);
+
+		if (px) {
+			diatom_port_present(px, w, h, (size_t)w * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+			was_look = true;
+			if (fresh) border_tick();
+			return;
+		}
+	}
+	if (was_look) {
+		was_look = false;
+		if (!cur && !fresh && frame_px()) {
+			diatom_port_present(frame_px(), g_frame_w, g_frame_h, g_frame_pitch,
+			                    g_policy.pixfmt, g_dst, g_filter);
+			return;
+		}
+	}
 	if (cur || !fresh || !g_frame_buf) {
 		/* The cursor is drawn into the frame and taken out again, so the
 		 * port gets a copy with it in; and a copy of a picture that stands
@@ -3507,6 +3555,29 @@ static void home_pill(bool home)
 	g_home = home;
 }
 
+/* L2 and R2 without SELECT (RUN alone=): rewind and fast forward for as long
+ * as they are held, each only where the system's games have no use for it (the
+ * launcher's to know) and the player's map leaves it as it is. A press under
+ * SELECT or MENU is theirs, and so is one SELECT comes to right after: that is
+ * the chord's from then (chord.h, CHORD_LEAD_MS). */
+static uint32_t g_alone, g_bare, g_bare_went;
+
+static uint32_t bare_poll(uint32_t pad, uint32_t was, uint32_t hid, uint32_t took)
+{
+	const uint32_t down = pad & ~was & g_alone & ~hid;
+
+	g_bare &= pad & ~took;
+	if (down && !g_dual && !(pad & (DIATOM_BIT(DIATOM_BTN_SELECT) | DIATOM_BIT(DIATOM_BTN_MENU)))) {
+		uint32_t b = 0;
+
+		if ((down & DIATOM_BIT(DIATOM_BTN_L2)) && diatom_input_plain(DIATOM_BTN_L2)) b |= DIATOM_BIT(DIATOM_BTN_L2);
+		if ((down & DIATOM_BIT(DIATOM_BTN_R2)) && diatom_input_plain(DIATOM_BTN_R2)) b |= DIATOM_BIT(DIATOM_BTN_R2);
+		g_bare |= b;
+		g_bare_went |= b;
+	}
+	return g_bare;
+}
+
 static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 {
 	uint32_t view;
@@ -3532,6 +3603,8 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	const uint32_t menu_pad = pad | (o.menu_held ? DIATOM_BIT(DIATOM_BTN_MENU) : 0);
 	const uint32_t mine = mchord_poll(&g_mc, menu_pad, pressed, now_ms, &g_mc_acts);
 
+	const uint32_t bare = bare_poll(pad, g_sel_pad, o.hide | mine, o.took);
+
 	g_sel_was = view;
 	g_sel_pad = pad;
 	g_sel_acts |= o.acts;
@@ -3556,7 +3629,7 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	if (o.menu && !g_sel_mc && diatom_proto_active()) g_pause_requested = true;
 	g_sel_held_was = o.menu_held;
 	*give = o.give & ~mine;
-	return o.hide | mine;
+	return o.hide | mine | bare;
 }
 
 /* SELECT's keys for each hotkey (chord.h): the shoulders' four and the
@@ -3576,7 +3649,7 @@ static void sel_live_update(void)
 		g_sel_live &= ~(chord_key_of(&g_sel, CHORD_SAVE) | chord_key_of(&g_sel, CHORD_LOAD));
 	g_sel_mic = diatom_mic_listening();
 	if (!g_sel_mic) g_sel_live &= ~chord_key_of(&g_sel, CHORD_MIC);
-	if (!rw_on()) g_sel_live &= ~chord_key_of(&g_sel, CHORD_REWIND);
+	if (!rw_on() && g_slow <= 0) g_sel_live &= ~chord_key_of(&g_sel, CHORD_REWIND);
 }
 
 /* A fresh start for SELECT: at a game's start and as the menu resumes it,
@@ -3596,6 +3669,7 @@ static void sel_reset(uint32_t pad)
 	g_sel_was = g_sel_pad = pad;
 	g_sel_acts = 0;
 	g_sel_took = 0;
+	g_bare = g_bare_went = 0;
 	diatom_mic_hold(false);
 	mchord_restart(&g_mc, pad);
 	g_mc_acts = 0;
@@ -3684,6 +3758,137 @@ static void quick_ask(const char *key)
 	fflush(stdout);
 }
 
+/* ---- fast and slow ----
+ *
+ * Fast Forward's key and Rewind's each do two things: held, they last as long
+ * as they are held; tapped, fast forward stays on, and slow motion comes on or
+ * the game goes back to normal speed. Which of the two a press is, is known as
+ * it ends, and nothing waits for that: it begins as the key goes down. */
+#define TAP_MS 250
+
+/* The words and the look of a speed that stays on go after 3 s, as nobody
+ * plays under them; the game's name after 2 */
+#define LOOK_MS 3000
+#define LOOK_NAME_MS 2000
+#define LOOK_FADE_MS 400
+
+static struct { bool on, bare, was_slow; uint64_t at; } g_ff_held, g_slow_held;
+static uint64_t g_look_at;      /* when this speed came on, ms */
+static char     g_look_name[64];
+static const char *g_look_rom;
+
+static uint64_t now_ms(void) { return diatom_port_now_us() / 1000; }
+
+/* Only a picture the host has can carry them, and one screen's */
+static bool speed_drawn(void) { return g_slow > 0 && !diatom_hw_active() && !g_dual; }
+
+/* How far a thing that lasts `ms` has faded, 0 to 1 */
+static double faded(uint64_t ms, uint64_t lasts, uint64_t fade)
+{
+	return ms <= lasts ? 0.0 : fmin(1.0, (double)(ms - lasts) / (double)fade);
+}
+
+static const char *slow_word(void) { return g_slow > .7 ? "3/4X" : g_slow > .4 ? "1/2X" : "1/4X"; }
+
+/* The words and the look over a game that plays fast or slow; false for none */
+static bool live_look(tape_look *l)
+{
+	static char x[8];
+	const bool fast = g_speed_ix > 0, held = fast ? g_ff_held.on : g_slow_held.on;
+	const uint64_t ms = now_ms() - g_look_at;
+	const double gone = held ? 0.0 : faded(ms, LOOK_MS, LOOK_FADE_MS);
+	int i;
+
+	if (!speed_drawn() || (!fast && !g_slow_on) || gone >= 1.0) return false;
+	speed_said(speed_half(), x, sizeof x);
+	for (i = 0; x[i]; i++) x[i] = (char)toupper((unsigned char)x[i]);
+	if (fast && g_speed_ix != SPEED_MAX_IX) strcat(x, "X");
+	*l = (tape_look){ .k = !g_vhs ? 0.0 : fast ? .56 * (1.0 - gone) : 1.0, .forward = true,
+	                  .top = fast ? "FF >>" : "SLOW >", .under = fast ? x : slow_word(),
+	                  .slow = !fast, .slow_ms = ms, .gone = gone };
+	if (fast && g_look_rom) {
+		const int most = (g_frame_w * (g_frame_h >= 200 ? 1 : (200 + g_frame_h - 1) / g_frame_h) - 28) / 12;
+
+		tape_name(g_look_rom, g_look_name, sizeof g_look_name, most < 24 ? most : 24);
+		l->foot = g_look_name;
+		l->foot_gone = fmax(gone, faded(ms, LOOK_NAME_MS, LOOK_FADE_MS));
+	}
+	return true;
+}
+
+/* What a worn tape adds to the sound now, as much as the look: all the way
+ * for a speed's first 3 s, better tracked as it settles */
+static void live_worn(void)
+{
+	const bool fast = g_speed_ix > 0;
+	const double t = (double)(now_ms() - g_look_at);
+	const double much = !g_vhs || g_ff_mute || g_slow <= 0 || (!fast && !g_slow_on) ? 0.0 : fmax(0.0, fmin(1.0, 1.0 - (t - LOOK_MS) / 800.0));
+
+	diatom_audio_tape_worn(much, much * (fast ? fmax(.2, .75 - t / 2200.0) : fmax(.25, .8 - t / 2600.0)),
+	                       !fast, false, tape_slips());
+}
+
+static void slow_set(bool on)
+{
+	if (on == g_slow_on || (on && g_slow <= 0)) return;
+	g_slow_on = on;
+	if (on) g_look_at = now_ms();
+	printf("diatom: slow motion %s", on ? "" : "off\n");
+	if (on) printf("%gx\n", g_slow);
+	fflush(stdout);
+}
+
+/* RUN's and SETHOTKEYS' rewind=, slow=, vhs= and alone=. The tape follows at
+ * the game's next turn (rewind_open). */
+static int g_rw_want, g_rw_has;
+
+static void speeds_set(int rewind, double slow, bool vhs, uint32_t alone)
+{
+	g_rw_want = rewind;
+	if (slow <= 0) slow_set(false);
+	else if (g_slow_on && slow != g_slow) g_look_at = now_ms();
+	g_slow = slow;
+	g_vhs = vhs;
+	g_alone = alone;
+}
+
+/* The sound's speed on its way to `to`, as a motor's: 110 ms to most of it */
+static double wind(double at, double to, double us) { return at + (to - at) * (1.0 - exp(-us / 110000.0)); }
+
+/* Slow motion's part of a turn, its frame run and shown: the refreshes the
+ * game stands still for, with the look moving over it, and the tape's sound
+ * through all of them. `turn` is how many refreshes the frame lasts at 1x;
+ * `next_us` ends after the last of them. Back at 1x once it is wound up. */
+static void slow_turn(double turn, double frame_us, double *next_us)
+{
+	static double owed, lead;
+
+	if (!diatom_audio_tape_plays()) {
+		diatom_audio_tape_cue(0, g_ff_mute);
+		owed = lead = 0;
+	}
+	/* The tape is read as fast as the game writes it, and a frame behind, for
+	 * a core that hands two frames' sound over at once. Judged once a turn,
+	 * smoothed, so the pitch does not waver with the frames. */
+	lead += (fmax(-1.0, fmin(1.0, diatom_audio_tape_behind() - turn - 1.0)) * .05 - lead) * .1;
+	for (;;) {
+		g_wound = wind(g_wound, g_slow_on ? g_slow : 1.0, frame_us);
+		diatom_audio_tape_play(g_wound * (1.0 + lead), (turn > 0 ? turn : 1.0) * frame_us);
+		live_worn();
+		if (turn > 0) owed += turn / g_wound - turn;
+		turn = 0;
+		if (owed < 1.0 - 1e-6) break;
+		owed -= 1.0;
+		if (*next_us > (double)diatom_port_now_us()) diatom_port_sleep_us(*next_us - (double)diatom_port_now_us());
+		present_frame(false);
+		*next_us += frame_us;
+	}
+	if (!g_slow_on && g_wound > .98) {
+		g_wound = 1.0;
+		diatom_audio_tape_stop();
+	}
+}
+
 /* ---- rewind (rewind.h, tapelook.h) ----
  *
  * The game's last seconds are kept as it runs. While Rewind's key is held the
@@ -3734,18 +3939,22 @@ static bool rw_core_put(void *ctx, const void *from, size_t n)
 
 /* A game's start: its tape, if the launcher asked for one and the core can.
  * A GPU core's pictures are on the GPU, so there are none to show going back. */
-static void rewind_open(const diatom_session *sn, double fps)
+static void rewind_open(double fps)
 {
 	const rw_core c = { rw_core_size, rw_core_take, rw_core_put, g_core, diatom_port_now_us };
 
 	rw_stop();
-	if (sn->rewind > 0) {
+	/* Its sound too, or a moment of it for slow motion */
+	diatom_audio_tape_close();
+	g_rw_has = g_rw_want;
+	if (g_rw_has > 0 || g_slow > 0) diatom_audio_tape_open(g_rw_has > 0 ? g_rw_has : 1.0, fps);
+	if (g_rw_has > 0) {
 		const char *no = diatom_hw_active() ? "its core draws with the GPU"
 		               : !diatom_state_has(g_core) || diatom_state_has_records(g_core) ? "its core keeps no state in memory"
-		               : !rw_start(&c, sn->rewind, fps, REWIND_ROOM) ? "no memory for the tape" : NULL;
+		               : !rw_start(&c, g_rw_has, fps, REWIND_ROOM) ? "no memory for the tape" : NULL;
 
 		if (no) printf("diatom: no rewind: %s\n", no);
-		else printf("diatom: rewind keeps %d seconds\n", sn->rewind);
+		else printf("diatom: rewind keeps %d seconds\n", g_rw_has);
 	}
 	sel_live_update();
 }
@@ -3762,6 +3971,7 @@ static void rewind_close(void)
 		       s.states_late, s.states, s.pics, s.pics_left);
 	}
 	rw_stop();
+	diatom_audio_tape_close();
 	tape_free();
 }
 
@@ -3791,16 +4001,20 @@ static bool rewind_land(long at)
 	return true;
 }
 
-/* False when the launcher ended the game meanwhile */
-static bool rewind_held(const diatom_session *sn, double fps)
+/* False when the launcher ended the game meanwhile. `bare`: L2 alone, whose
+ * short press is a short rewind; `*tap` says the chord was one, and nothing
+ * was rewound */
+static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *tap)
 {
-	const uint32_t key = chord_key_of(&g_sel, CHORD_REWIND);
+	const uint32_t key = bare ? DIATOM_BIT(DIATOM_BTN_L2) : chord_key_of(&g_sel, CHORD_REWIND);
+	const uint32_t fwd = (DIATOM_BIT(DIATOM_BTN_R2) | chord_key_of(&g_sel, CHORD_FFWD)) & ~key;
+	const uint32_t back = DIATOM_BIT(DIATOM_BTN_Y) & ~(key | fwd);
 	const double frame_us = 1000000.0 / fps;
 	uint64_t t0, began;
-	double next, pos, at, k = 0.0, worn = 0.0;
+	double next, pos, at, k = 0.0, worn = 0.0, heard = .35;
 	uint32_t was = diatom_env_input_state();
 	char name[64], left[16];
-	bool stop = false, undo = false, owed = false, forward = false, ok;
+	bool stop = false, undo = false, owed = false, forward = false, used = false, ended = false, ok;
 	diatom_msg m;
 	rw_pic pic;
 	int cw = 0, ch = 0;
@@ -3809,7 +4023,9 @@ static bool rewind_held(const diatom_session *sn, double fps)
 	if (!rw_hold()) return true;
 	rec_pause();
 	diatom_rumble_hold(true);
-	diatom_port_audio_discard();
+	/* An undo goes back to where the first of the rewinds it undoes began */
+	if (!rw_can_undo()) diatom_audio_tape_moved(DIATOM_TAPE_KEEP, 0);
+	diatom_audio_tape_cue(0, g_ff_mute);
 	tape_begin();
 	began = t0 = diatom_port_now_us();
 	next = (double)t0;
@@ -3825,16 +4041,35 @@ static bool rewind_held(const diatom_session *sn, double fps)
 		down = pad & ~was;
 		was = pad;
 		if (!(pad & key)) break;
-		if (down & DIATOM_BIT(DIATOM_BTN_Y)) { undo = true; break; }
+		if (down & back) { undo = used = true; break; }
+		/* SELECT a moment after L2 is their chord (chord.h) */
+		if (bare && (down & DIATOM_BIT(DIATOM_BTN_SELECT)) && now - began <= CHORD_LEAD_MS * 1000) bare = false;
 		if (down & DIATOM_BIT(DIATOM_BTN_MENU)) { g_pause_requested = diatom_proto_active(); break; }
 
 		/* Forward again while R2 is held; then back from the slow start */
-		if (forward && !(pad & DIATOM_BIT(DIATOM_BTN_R2))) t0 = now;
-		forward = (pad & DIATOM_BIT(DIATOM_BTN_R2)) != 0;
+		if (forward && !(pad & fwd)) {
+			t0 = now;
+			forward = false;
+			heard = .35;
+			diatom_audio_tape_cue((double)rw_last() - pos, g_ff_mute);
+		} else if (down & fwd) {
+			forward = used = true;
+			heard = .35;
+			diatom_audio_tape_cue((double)rw_last() - pos, g_ff_mute);
+		}
 		speed = forward ? TAPE_FORWARD : tape_speed((now - t0) / 1000);
 		pos += forward ? speed : -speed;
 		if (pos < (double)rw_first()) pos = (double)rw_first();
 		if (pos > (double)rw_last()) pos = (double)rw_last();
+		start = !forward && pos <= (double)rw_first();
+		/* Heard at four times its speed at most: past it only a hiss is left
+		 * of a game's sound */
+		if (start && !ended && !g_ff_mute) diatom_audio_tape_clunk();
+		ended = start;
+		heard = wind(heard, fmin(4.0, speed), frame_us);
+		diatom_audio_tape_worn(!g_vhs || g_ff_mute || start ? 0.0 : 1.0, forward ? .1 : .15 + .85 * worn,
+		                       false, !forward, tape_slips());
+		diatom_audio_tape_play(start ? 0.0 : forward ? heard : -heard, frame_us);
 
 		if (rw_show(lround(pos), &pic)) {
 			const uint32_t *px;
@@ -3843,15 +4078,14 @@ static bool rewind_held(const diatom_session *sn, double fps)
 			tape_look l;
 
 			at = (double)pic.at;
-			start = !forward && pos <= (double)rw_first();
 			k += ((start ? .35 : 1.0) - k) * fmin(1.0, frame_us / 60000.0);
 			worn += ((forward || start ? 0.0 : tape_worn(speed)) - worn) * fmin(1.0, frame_us / 60000.0);
 			tape_name(sn->rom ? sn->rom : "", name, sizeof name, most < 24 ? most : 24);
 			snprintf(left, sizeof left, "-%d:%02d", (int)(secs + .5) / 60, (int)(secs + .5) % 60);
-			l = (tape_look){ .k = k * .7, .worn = worn < .004 ? 0.0 : worn, .forward = forward,
+			l = (tape_look){ .k = g_vhs ? k * .7 : 0.0, .worn = worn < .004 ? 0.0 : worn, .forward = forward,
 			                 .top = start ? "START" : forward ? "FF >>" : "REW <<", .under = left,
 			                 .foot = name };
-			px = tape_draw(pic.px, pic.w, pic.h, pic.bpp, &l, now / 1000, &cw, &ch);
+			px = tape_draw(pic.px, pic.w, pic.h, (size_t)pic.w * (size_t)pic.bpp, pic.bpp, &l, now / 1000, &cw, &ch);
 			if (px)
 				diatom_port_present(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
 		}
@@ -3881,14 +4115,30 @@ static bool rewind_held(const diatom_session *sn, double fps)
 	{
 		const uint64_t l0 = diatom_port_now_us();
 
-		if (undo && rw_can_undo()) ok = rw_undo();
-		else ok = rewind_land(undo ? rw_last() : lround(at));
+		/* A tap of the chord: the game goes on from where it was */
+		*tap = !bare && !used && !owed && !stop && g_slow > 0 && l0 - began < TAP_MS * 1000;
+		if (undo && rw_can_undo()) {
+			diatom_audio_tape_moved(DIATOM_TAPE_UNDO, 0);
+			ok = rw_undo();
+		} else {
+			const long to = undo || *tap ? rw_last() : lround(at);
+
+			diatom_audio_tape_moved(DIATOM_TAPE_LAND, rw_last() - to);
+			ok = rewind_land(to);
+		}
 		printf("diatom: rewind held %.1fs, %s in %.0f ms: %ld frames kept\n", (double)(l0 - began) / 1e6,
-		       !ok ? "FAILED" : undo ? "undone" : "landed", (double)(diatom_port_now_us() - l0) / 1000.0,
+		       !ok ? "FAILED" : *tap ? "a tap" : undo ? "undone" : "landed", (double)(diatom_port_now_us() - l0) / 1000.0,
 		       rw_last() - rw_first());
 		fflush(stdout);
 	}
+	/* Nothing of the tape is owed: the game's sound begins anew here */
+	diatom_audio_tape_cue(0, g_ff_mute);
+	diatom_audio_tape_stop();
 	diatom_audio_rebase();
+	diatom_audio_tape_worn(0, 0, false, false, tape_slips());
+	/* A speed that was on goes on, and says so again */
+	g_look_at = now_ms();
+	g_wound = 1.0;
 	diatom_rumble_forget();
 	diatom_rumble_hold(false);
 	autorate_moved();
@@ -4104,11 +4354,19 @@ static int run_session_inner(const diatom_session *sn)
 	size_t q_min = (size_t)-1, q_max = 0;
 	bool stop = false;
 	bool rewinds = false;       /* Rewind's key went down: at this turn's end */
+	bool rewinds_bare = false;  /* and it was L2 alone */
+	bool tapped_back = false, tapped_slow = false;   /* Rewind's chord was tapped */
 	bool left_in_boot = false;  /* ended before a Vulkan core drew its first frame */
 
 	/* Per-game state that must not carry over from the previous session. */
 	g_speed_ix = 0;
 	g_ffwd_set = -1;
+	g_slow_on = false;
+	g_wound = 1.0;
+	memset(&g_ff_held, 0, sizeof g_ff_held);
+	memset(&g_slow_held, 0, sizeof g_slow_held);
+	g_look_rom = sn->rom;
+	speeds_set(sn->rewind, sn->slow, sn->vhs, sn->alone);
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
@@ -4585,7 +4843,7 @@ static int run_session_inner(const diatom_session *sn)
 	autorate_begin(av.timing.fps);
 	hud_hide();
 
-	rewind_open(sn, av.timing.fps);
+	rewind_open(av.timing.fps);
 	g_hold_sn = sn;
 	g_link_held_us = 0;
 	g_link_hold_stop = false;
@@ -4603,6 +4861,9 @@ static int run_session_inner(const diatom_session *sn)
 		 * running average, so a cheaper display mode buys speed by itself. */
 		const int turn_half = speed_half();
 		const bool fast = turn_half > 2;
+		/* Slow, or winding up from it: a turn's frame lasts longer
+		 * (slow_turn, at the turn's end) */
+		const bool slow = !fast && (g_slow_on || diatom_audio_tape_plays());
 		const int periods = fast ? 2 : 1;
 		/* Fast, at the top clock; see diatom_port_fast_clock. Every ceiling
 		 * lifted first, since a minimum held at the top cannot pass the
@@ -4658,7 +4919,13 @@ static int run_session_inner(const diatom_session *sn)
 		int ran = 0;
 		double turn_busy = 0.0, turn_made = 0.0;   /* autorate_turn's */
 
+		if (g_rw_want != g_rw_has) rewind_open(av.timing.fps);
 		g_frame_fresh = false;
+		if (fast && diatom_audio_tape_plays()) {
+			g_wound = 1.0;
+			diatom_audio_tape_stop();
+		}
+		if (fast) live_worn();
 		diatom_audio_turn(fast, g_ff_mute, sound_paced && !fast);
 		/* Only the last frame of a turn is drawn on the panel, so fast, a core
 		 * with a frameskip runs the frames before it unshown and skips their
@@ -4757,6 +5024,7 @@ static int run_session_inner(const diatom_session *sn)
 			g_frame_unseen = false;
 			rw_frame_end(g_frame_pic && shown ? frame_px() : NULL, g_frame_w, g_frame_h, g_frame_pitch,
 			             g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
+			diatom_audio_tape_frame();
 			frames++;
 			ran++;
 			/* A picture is one the panel gets: FPS is those (emumeter.h). A
@@ -4819,7 +5087,7 @@ static int run_session_inner(const diatom_session *sn)
 			                                  g_pictures, run_us);
 
 			diatom_now_turn(t, emumeter_frames(&em, frames), run_us,
-			                g_speed_ix == SPEED_MAX_IX ? 0.0 : speed_half() / 2.0,
+			                g_slow_on ? g_slow : g_speed_ix == SPEED_MAX_IX ? 0.0 : speed_half() / 2.0,
 			                diatom_audio_dropped());
 			if (card_due && t - t_start > paused_us && t - t_start - paused_us >= card_after) {
 				card_due = false;
@@ -4851,6 +5119,13 @@ static int run_session_inner(const diatom_session *sn)
 			rec_fast_t = 0;
 			/* A core paced by its sound turns for as long as that lasts */
 			rec_lasts = sound_paced ? (double)g_turn_sound : core_sound_rate / av.timing.fps;
+			/* Slow, the picture lasts as it is seen to, and as in fast
+			 * forward no sound is kept of it */
+			if (slow) {
+				rec_lasts /= g_wound;
+				rec_sound(NULL, (size_t)rec_lasts);
+				g_rec_fast = true;
+			}
 		}
 
 		/* The rect was locked at load and never moved. That is right when the
@@ -5014,8 +5289,10 @@ static int run_session_inner(const diatom_session *sn)
 		{
 			unsigned acts = g_sel_acts;
 			int step = ((acts >> CHORD_FASTER) & 1) - ((acts >> CHORD_SLOWER) & 1);
+			bool normal = tapped_back, slow_again = false, slow_said = tapped_slow;
 			const int ffwd_set = g_ffwd_set;
 
+			tapped_back = tapped_slow = false;
 			g_sel_acts = 0;
 			sel_took = g_sel_took;
 			g_sel_took = 0;
@@ -5037,19 +5314,86 @@ static int run_session_inner(const diatom_session *sn)
 				         (acts & (1u << CHORD_QUIT)) ? "quit" : "reset");
 				g_pause_requested = true;
 			}
-			if (acts & (1u << CHORD_REWIND)) rewinds = true;
 			g_ffwd_set = -1;
+			{
+				const unsigned went = g_bare_went;
+				const bool rew = acts & (1u << CHORD_REWIND), brew = went & DIATOM_BIT(DIATOM_BTN_L2);
+
+				g_bare_went = 0;
+				if (rw_on()) {
+					rewinds = rew || brew;
+					rewinds_bare = !rew;
+				} else if (rew && g_slow_held.on) {
+					g_slow_held.bare = false;          /* SELECT came a moment after */
+				} else if ((rew || brew) && g_slow > 0) {
+					/* No tape in this game: slow motion while it is held, or
+					 * on and off by a tap; a speed that is on goes first */
+					if (g_speed_ix > 0 || g_slow_on) normal = true;
+					else {
+						slow_set(true);
+						slow_said = true;
+						g_slow_held.on = true;
+						g_slow_held.bare = !rew;
+						g_slow_held.at = now_ms();
+					}
+				}
+				if (g_slow_held.on && !(g_slow_held.bare ? (g_bare & DIATOM_BIT(DIATOM_BTN_L2)) != 0
+				                                         : chord_holding(&g_sel, CHORD_REWIND))) {
+					g_slow_held.on = false;
+					if (g_slow_held.bare || now_ms() - g_slow_held.at >= TAP_MS) normal = true;
+				}
+
+				/* Fast Forward's press, by its chord or R2 alone */
+				if ((acts & (1u << CHORD_FFWD)) && g_ff_held.on) {
+					g_ff_held.bare = false;
+					acts &= ~(1u << CHORD_FFWD);
+				} else if ((acts & (1u << CHORD_FFWD)) || (went & DIATOM_BIT(DIATOM_BTN_R2))) {
+					const bool bare = !(acts & (1u << CHORD_FFWD));
+
+					if (bare || g_speed_ix == 0) {
+						g_ff_held.on = true;
+						g_ff_held.bare = bare;
+						g_ff_held.was_slow = g_slow_on;
+						g_ff_held.at = now_ms();
+						/* On already, R2 alone holds it on, and it is off after */
+						if (g_speed_ix > 0) g_look_at = now_ms();
+						else acts |= 1u << CHORD_FFWD;
+					}
+				}
+				if (g_ff_held.on && !(g_ff_held.bare ? (g_bare & DIATOM_BIT(DIATOM_BTN_R2)) != 0
+				                                     : chord_holding(&g_sel, CHORD_FFWD))) {
+					const bool tapped = !g_ff_held.bare && now_ms() - g_ff_held.at < TAP_MS;
+
+					g_ff_held.on = false;
+					/* A tap leaves it on, or is normal speed again from slow
+					 * motion; a hold gives back what was on before it */
+					if (!tapped || g_ff_held.was_slow) normal = true;
+					slow_again = !tapped && g_ff_held.was_slow;
+				}
+			}
 			if ((acts & ((1u << CHORD_FASTER) | (1u << CHORD_SLOWER) | (1u << CHORD_FFWD))) ||
-			    ffwd_set >= 0) {
+			    ffwd_set >= 0 || normal || slow_said) {
 				int to = g_speed_ix + step;
 
 				/* One press each way, as RetroArch's toggle: from 1x to
 				 * the speed it is given, from any fast step (one SELECT+R2
 				 * reached too) back to 1x. Over a step in the same turn. */
 				if (acts & (1u << CHORD_FFWD)) to = g_speed_ix > 0 ? 0 : g_ff_ix;
+				if (normal) to = 0;
 				/* The launcher's FN switch, over both: Fast Forward's speed
 				 * while it is on, 1x as it goes off (SETFFWD) */
-				if (ffwd_set >= 0) to = ffwd_set ? g_ff_ix : 0;
+				if (ffwd_set >= 0) {
+					to = ffwd_set ? g_ff_ix : 0;
+					g_ff_held.on = false;
+				}
+				/* Slow motion is no step of these: from it, Faster is 1x */
+				if (g_slow_on && !slow_said && step > 0) to = 0;
+				if (!slow_said && (normal || to > 0 || step > 0)) {
+					slow_set(false);
+					g_slow_held.on = false;
+				}
+				if (slow_again) slow_set(true);
+				if (to != g_speed_ix) g_look_at = now_ms();
 				if (to < 0) to = 0;
 				if (to >= SPEED_STEPS) to = SPEED_STEPS - 1;
 				if (to != g_speed_ix) {
@@ -5236,8 +5580,17 @@ static int run_session_inner(const diatom_session *sn)
 				 * its next turn, and a game at 1x its ceiling here. */
 				if (rewinds) {
 					/* The game stands still for it as for a menu */
+					bool tap = false;
+
 					rewinds = false;
-					resumed = rewind_held(sn, av.timing.fps);
+					resumed = rewind_held(sn, av.timing.fps, rewinds_bare, &tap);
+					/* Slow motion, or normal speed again from a speed that
+					 * was on: with the acts of the next turn */
+					if (tap && (g_speed_ix > 0 || g_slow_on)) tapped_back = true;
+					else if (tap) {
+						slow_set(true);
+						tapped_slow = true;
+					}
 				} else if (g_link_held_us) {
 					/* The Link Cable's hold was this pause, inside the
 					 * frame (link_hold): its time and how it ended */
@@ -5313,7 +5666,7 @@ static int run_session_inner(const diatom_session *sn)
 
 					/* Resuming fast is the one moment the speed could surprise,
 					 * so it is said again. At 1x there is nothing to say. */
-					if (g_speed_ix > 0) speed_emit();
+					if ((g_speed_ix > 0 || g_slow_on) && !tapped_slow && !tapped_back) speed_emit();
 
 					/* prev_buttons covers everything edge-triggered, which is
 					 * every consumer except the one that matters: the core reads
@@ -5354,7 +5707,7 @@ static int run_session_inner(const diatom_session *sn)
 			if (q < q_min) q_min = q;
 			if (q > q_max) q_max = q;
 		}
-		diatom_audio_sync();
+		if (!slow) diatom_audio_sync();
 
 		if (sound_paced && !fast && g_turn_sound) {
 			double us = (double)g_turn_sound * 1000000.0 / audio_rate;
@@ -5415,6 +5768,13 @@ static int run_session_inner(const diatom_session *sn)
 					                           PACE_PHASE_GAIN, per * PACE_PHASE_MAX_FRAC);
 				}
 			}
+		}
+		if (slow) {
+			const double lasts = sound_paced && turn_made > 0 ? fmin(turn_made, frame_us * 4.0) : frame_us;
+
+			slow_turn(lasts / frame_us, frame_us, &next_us);
+			turn_made = 0;
+			fw.seen = diatom_port_refreshes_missed();
 		}
 		g_turn_sound = 0;
 		now = diatom_port_now_us();
@@ -6046,6 +6406,9 @@ int main(int argc, char **argv)
 			sn.hotkeys = m.hotkeys;
 			sn.ffspeed = m.ffspeed;
 			sn.rewind = m.rewind;
+			sn.slow = m.slow;
+			sn.vhs = m.vhs;
+			sn.alone = m.alone;
 			sn.ffmute = m.ffmute;
 			sn.shots   = m.shots;
 			sn.rec     = m.rec;

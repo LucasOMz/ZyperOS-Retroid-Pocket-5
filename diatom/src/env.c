@@ -1269,6 +1269,15 @@ uint32_t diatom_input_stick_keys(uint32_t *hold)
 	return g_stick_on ? g_stick_tog_keys : 0;
 }
 
+bool diatom_input_plain(int b)
+{
+	uint32_t hold;
+
+	ensure_identity();
+	return b >= 0 && b < DIATOM_BTN_COUNT && button_map[b] == identity_map[b] && !turbo_period[b] &&
+	       shift_src != b && !shift_set[b] && !((diatom_input_stick_keys(&hold) | hold) & DIATOM_BIT(b));
+}
+
 /* `spec` is the state plane's whole-table form: `a:b,x:none`, or `identity`.
  * Applied whole or not at all - a half-applied map is unplayable in a way that
  * is hard to diagnose, so a single bad pair rejects the message. */

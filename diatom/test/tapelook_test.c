@@ -38,9 +38,9 @@ int main(void)
 			memset(px, 0xff, (size_t)(W * H) * j);
 			tape_begin();
 			for (w = 0; w < 240; w++) {
-				const tape_look l = { .k = (w % 9) / 8.0, .worn = (w % 7) / 6.0, .forward = w & 1,
+				const tape_look l = { .k = (w % 9) / 8.0, .worn = (w % 7) / 6.0, .forward = w & 1, .slow = w % 5 == 0, .slow_ms = (uint64_t)w * 40, .gone = (w % 11) / 10.0,
 				                      .top = "REW <<", .under = "-0:17", .foot = "A GAME WITH A LONG NAME!" };
-				const uint32_t *o = tape_draw(px, W, H, (int)j, &l, w * 50, &ow, &oh);
+				const uint32_t *o = tape_draw(px, W, H, (size_t)W * (size_t)j, (int)j, &l, w * 50, &ow, &oh);
 
 				all = all && o && ow % W == 0 && oh == H * (ow / W) && oh >= 200 && !(o[ow * oh - 1] >> 24);
 			}

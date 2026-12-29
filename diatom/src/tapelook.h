@@ -27,14 +27,22 @@ typedef struct {
 	double worn;          /* 0 to 1: how far the tracking is off */
 	bool   forward;       /* the bars run the other way */
 	const char *top, *under, *foot;   /* the words, NULL for none */
+	/* Over a game that plays: slow motion's own look, how long it has been
+	 * on, and how far it and the words have gone again, 0 to 1 */
+	bool     slow;
+	uint64_t slow_ms;
+	double   gone, foot_gone;
 } tape_look;
 
 /* A rewind begins: the hold it had on its picture is forgotten */
 void tape_begin(void);
+/* How often the picture has lost its hold since: each is a gap in the sound */
+unsigned tape_slips(void);
 /* The picture, XRGB8888, w and h its size, w * 4 a row, good until the next;
- * NULL without the memory. `px` RGB565 (bpp 2) or XRGB8888, rows packed;
+ * NULL without the memory. `px` RGB565 (bpp 2) or XRGB8888, rows
+ * `pitch` bytes apart;
  * `ms` a clock. */
-const uint32_t *tape_draw(const void *px, int w, int h, int bpp, const tape_look *l,
+const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, const tape_look *l,
                           uint64_t ms, int *ow, int *oh);
 void tape_free(void);
 

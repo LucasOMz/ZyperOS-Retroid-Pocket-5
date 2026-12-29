@@ -25,6 +25,7 @@ static struct {
 	/* The vertical hold as it slips */
 	bool   slip, roll;
 	double from, lasts, by, at[10], next;
+	unsigned slips;
 } T;
 
 static double unit(void)
@@ -65,6 +66,8 @@ void tape_begin(void)
 	if (!T.rnd) T.rnd = 1;
 }
 
+unsigned tape_slips(void) { return T.slips; }
+
 /* How far down the picture has slipped at `t` seconds, in rows. A roll is not
  * even: it catches, slips on by uneven steps, and now and then falls back. */
 static double hold_at(double t, double worn, int h)
@@ -78,6 +81,7 @@ static double hold_at(double t, double worn, int h)
 		const double dir = unit() < 0.5 ? -1.0 : 1.0;
 
 		T.slip = true;
+		T.slips++;
 		T.from = t;
 		T.roll = unit() >= 0.5;
 		if (T.roll) {
@@ -115,16 +119,16 @@ static double hold_at(double t, double worn, int h)
  * parts of the picture behind them dimmed, keep them readable on a white
  * game (a Game Boy's); a dark picture is left as it is. Put in the picture before the lines, which
  * bend them with it. */
-static void words(const char *t, int left, int y, int s, int w, int h, uint64_t ms)
+static void words(const char *t, int left, int y, int s, int w, int h, uint64_t ms, double gone)
 {
 	const int n = (int)strlen(t), tick = (int)(ms / 50), shake = (int)(ms / 70);
 	const int f = T.noise[shake & (NOISE - 1)];
-	const float a = f < 31 ? 0.45f : 0.8f + 0.2f * (float)f / 255.0f;
+	const float a = (f < 31 ? 0.45f : 0.8f + 0.2f * (float)f / 255.0f) * (float)(1.0 - clamp(gone, 0.0, 1.0));
 	const int x1 = left + n * LETTER * s, X0 = left - 8 < 8 ? 8 : left - 8;
 	const int X1 = x1 + 10 > w - 8 ? w - 8 : x1 + 10, Y0 = y - 3, Y1 = y + 14 * s + 3;
 	int i, j, q, u, v, x, yy, ch;
 
-	if (Y0 < 1 || Y1 >= h - 1 || X1 <= X0) return;
+	if (a < .01f || Y0 < 1 || Y1 >= h - 1 || X1 <= X0) return;
 	for (yy = Y0 - 2 < 0 ? 0 : Y0 - 2; yy <= Y1 + 1 && yy < h; yy++) memset(T.text + (size_t)yy * (size_t)w, 0, (size_t)w * sizeof *T.text);
 	for (i = 0; i < n; i++)
 		for (j = 0; j < 7; j++)
@@ -255,7 +259,41 @@ static void lines(int w, int h, const tape_look *l, double sec)
 	}
 }
 
-const uint32_t *tape_draw(const void *px, int w, int h, int bpp, const tape_look *l,
+/* Slow motion, as the recorders' own manuals tell of it: a noise bar until the
+ * tracking settles (Hitachi), and a picture that shakes up and down (Sharp).
+ * The bar drifts off the bottom within two seconds. */
+static void slowed(int w, int h, const tape_look *l, uint64_t ms)
+{
+	static const int shakes[8] = { 0, 1, 0, -1, 0, 1, 1, 0 };
+	const double k = l->k * (1.0 - clamp(l->gone, 0.0, 1.0));
+	const int tick = (int)(ms % 3600000u / 33), vy = k < .05 ? 0 : shakes[(tick >> 1) & 7];
+	const double by = h * .45 + pow(fmin(1.0, (double)l->slow_ms / 1700.0), 1.6) * h * .75;
+	int x, y;
+
+	for (y = 0; y < h; y++) {
+		const int sy = y + vy < 0 ? 0 : y + vy >= h ? h - 1 : y + vy;
+		const double m = fmax(0.0, 1.0 - fabs(y - by) / 11.0) * k, foot = y > h - 4 ? .5 * k : 0.0;
+		const int dx = (int)lrint(m * (6.0 + hash(y >> 1, tick) * 22.0) + foot * 8.0);
+		const int light = (int)(256.0 * ((y & 1) ? 1.0 - .14 * k : 1.0)), drain = (int)(256.0 * (.16 * k + .5 * m));
+		const int sp = (int)((m * .45 + foot * .4) * 256.0);
+		const uint32_t *src = T.raw + (size_t)sy * (size_t)w;
+		uint32_t *dst = T.out + (size_t)y * (size_t)w;
+
+		for (x = 0; x < w; x++) {
+			const int p = x + dx < w ? x + dx : w - 1, hi = p + 1 < w ? p + 1 : p, lo = p ? p - 1 : 0;
+			int r = (int)(src[hi] >> 16) & 255, g = (int)(src[p] >> 8) & 255, b = (int)src[lo] & 255;
+			const int even = (r + 2 * g + b) >> 2;
+
+			r += ((even - r) * drain) >> 8;
+			g += ((even - g) * drain) >> 8;
+			b += ((even - b) * drain) >> 8;
+			if (sp && T.noise[((x >> 2) + y * 83 + tick * 977) & (NOISE - 1)] < sp) r = g = b = 225;
+			dst[x] = (uint32_t)((r * light) >> 8) << 16 | (uint32_t)((g * light) >> 8) << 8 | (uint32_t)((b * light) >> 8);
+		}
+	}
+}
+
+const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, const tape_look *l,
                           uint64_t ms, int *ow, int *oh)
 {
 	const int up = h >= 200 ? 1 : (200 + h - 1) / h, W = w * up, H = h * up;
@@ -282,28 +320,33 @@ const uint32_t *tape_draw(const void *px, int w, int h, int bpp, const tape_look
 	}
 	for (y = 0; y < h; y++) {
 		uint32_t *d = T.raw + (size_t)(y * up) * (size_t)W;
+		const uint8_t *row = (const uint8_t *)px + (size_t)y * pitch;
 
 		for (x = 0; x < w; x++) {
 			uint32_t c;
 
 			if (bpp == 2) {
-				const uint32_t v = ((const uint16_t *)px)[y * w + x];
+				const uint32_t v = ((const uint16_t *)(const void *)row)[x];
 				const uint32_t r = v >> 11, g = v >> 5 & 63, b = v & 31;
 
 				c = (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
 			} else {
-				c = ((const uint32_t *)px)[y * w + x] & 0xffffffu;
+				c = ((const uint32_t *)(const void *)row)[x] & 0xffffffu;
 			}
 			for (i = 0; i < up; i++) d[x * up + i] = c;
 		}
 		for (i = 1; i < up; i++) memcpy(d + (size_t)i * (size_t)W, d, (size_t)W * 4);
 	}
-	if (l->top) words(l->top, W - 14 - ((int)strlen(l->top) * LETTER - 2) * s, 14 * s, s, W, H, ms);
-	if (l->under) words(l->under, W - 14 - ((int)strlen(l->under) * LETTER - 2) * s, 36 * s, s, W, H, ms);
-	if (l->foot) words(l->foot, 14, H - 34 * s, s, W, H, ms);
+	if (l->top) words(l->top, W - 14 - ((int)strlen(l->top) * LETTER - 2) * s, 14 * s, s, W, H, ms, l->gone);
+	if (l->under) words(l->under, W - 14 - ((int)strlen(l->under) * LETTER - 2) * s, 36 * s, s, W, H, ms, l->gone);
+	if (l->foot) words(l->foot, 14, H - 34 * s, s, W, H, ms, l->foot_gone);
 	*ow = W;
 	*oh = H;
 	if (l->k < .01) return T.raw;
+	if (l->slow) {
+		slowed(W, H, l, ms);
+		return T.out;
+	}
 	/* Within the hour, so the waves' sines keep their precision */
 	lines(W, H, l, (double)(ms % 3600000u) / 1000.0);
 	return T.out;

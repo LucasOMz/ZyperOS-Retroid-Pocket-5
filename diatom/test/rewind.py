@@ -7,6 +7,13 @@ written down by the stub (STUBCORE_INPUT_LOG, a frame's number and its pad).
   - R2 under it goes forward again: it lands later than it would have
   - Y goes back to the frame the rewind began at
   - with no RUN rewind= nothing is kept and SELECT+L2 is the game's
+  - with RUN slow= a tap of the key is slow motion, on and off, and nothing is
+    rewound; it is normal speed again from fast forward; where there is no tape
+    the key held is slow motion for as long
+  - Fast Forward's key: a tap stays on, a hold lasts as long as it is held, and
+    gives back the slow motion it was held in
+  - RUN alone=: L2 and R2 without SELECT, held only, never seen by the game;
+    without it, or with the button given to another, they are the game's
 
 Needs build/desktop (diatom and stubcore.so) and SKIPS without it, as
 check-hotkeys does. SDL's dummy drivers: no window, no sound.
@@ -45,20 +52,29 @@ def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2"):
     while not os.path.exists(sock) and time.time() < end: time.sleep(0.02)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.connect(sock)
+    said = b""
     s.sendall(f"RUN\tcore={STUB}\t{words}\n".encode())
+    s.setblocking(False)
     text = lambda: open(out, errors="replace").read()
     def ran():
         try: return [tuple(map(int, l.split()[:2])) for l in open(log) if l.endswith("\n")]
         except OSError: return []
     while time.time() < end and p.poll() is None:
+        try: said += s.recv(65536)
+        except BlockingIOError: pass
         if text().count("rewind held") >= rewinds and len(ran()) > frames: break
         time.sleep(0.02)
+    s.setblocking(True)
     s.sendall(b"STOP\n")
     while time.time() < end and p.poll() is None and "frames in" not in text(): time.sleep(0.02)
     s.sendall(b"QUIT\n")
     try: p.wait(20)
     except subprocess.TimeoutExpired: p.kill()
+    global speeds
+    speeds = [l.split("x=")[1].split("\t")[0] for l in said.decode(errors="replace").splitlines() if l.startswith("SPEED")]
+    drawn.update(l.endswith("drawn=1") for l in said.decode(errors="replace").splitlines() if l.startswith("SPEED"))
     return ran(), text()
+speeds, drawn = [], set()
 
 def jumps(ran):
     """Where the frame number is not the last one's next: (from, to)"""
@@ -85,6 +101,38 @@ check("undone, it says", "undone in" in text, text[-600:])
 
 ran, text = run("off", "300:select;303:select+l2;363:", 0, 500, "hotkeys=rewind:l2")
 check("with none asked for, the game's own", not jumps(ran) and any(b & L2 for _, b in ran) and "rewind held" not in text, jumps(ran))
+
+ALL = "rewind=30\tslow=0.5\tvhs=1\thotkeys=rewind:l2,ffwd:r2"
+TAP_L = "%d:select;%d:select+l2;%d:;"
+TAP_R = "%d:select;%d:select+r2;%d:;"
+at = lambda n, long=6: (n, n + 3, n + 3 + long)
+
+ran, text = run("tap", TAP_L % at(200) + TAP_L % at(300), 2, 400, ALL)
+check("a tap is slow motion, and another normal speed", speeds == ["0.5", "1"] and "a tap" in text, (speeds, text[-400:]))
+check("and rewinds nothing", not jumps(ran) and not any(b & (SELECT | L2) for _, b in ran), jumps(ran))
+check("no sound is lost over it", "audio dropped 0 frame" in text, [l for l in text.splitlines() if "dropped" in l])
+check("the words are on the picture, it says", drawn == {True}, drawn)
+
+ran, text = run("ffwd", TAP_R % at(200) + TAP_R % at(500) + TAP_R % at(800, 90), 0, 1100, ALL)
+check("Fast Forward tapped stays on, held it lasts as long", speeds == ["2", "1", "2", "1"], speeds)
+check("the core never saw its keys", not any(b & (SELECT | R2) for _, b in ran))
+
+ran, text = run("both", TAP_R % at(200) + TAP_L % at(400) + TAP_L % at(600) + TAP_R % at(700, 90) + TAP_R % at(900), 2, 1000, ALL)
+check("tapped in fast forward, normal speed; fast forward held in slow motion gives it back, tapped it is normal speed",
+      speeds == ["2", "1", "0.5", "2", "0.5", "2", "1"], speeds)
+
+ran, text = run("bare", "200:l2;290:;500:l2;506:;600:r2;690:;800:r2;806:;", 2, 900, ALL + "\talone=l2r2")
+check("L2 and R2 alone, for as long as they are held", len(jumps(ran)) == 2 and speeds == ["2", "1", "2", "1"], (jumps(ran), speeds))
+check("and the core never saw them", not any(b & (L2 | R2) for _, b in ran))
+ran, text = run("bare-r", "200:l2;290:;300:r2;390:;", 0, 500, ALL + "\talone=r2")
+check("R2 alone's alone: L2 is the game's", speeds == ["2", "1"] and not jumps(ran) and any(b & L2 for _, b in ran) and not any(b & R2 for _, b in ran), (speeds, jumps(ran)))
+ran, text = run("lead", "200:l2;203:l2+select;209:;400:r2;403:r2+select;409:;", 1, 600, ALL + "\talone=l2r2")
+check("SELECT a moment after them is their chord, a tap", speeds[:1] == ["0.5"] and speeds[1:] == ["2", "1"] and not jumps(ran), (speeds, jumps(ran)))
+ran, text = run("bare-off", "200:l2;290:;300:r2;390:;", 0, 500, ALL)
+check("with no alone= both are the game's", not speeds and any(b & L2 for _, b in ran) and any(b & R2 for _, b in ran), speeds)
+
+ran, text = run("no-tape", TAP_L % at(200, 60) + TAP_L % at(300) + TAP_L % at(400), 0, 500, "slow=0.25\tvhs=1\thotkeys=rewind:l2")
+check("with no tape, slow motion while held, and by taps", speeds == ["0.25", "1", "0.25", "1"], speeds)
 
 print(f"rewind: {len(fails)} failed" if fails else "rewind: ok")
 sys.exit(bool(fails))
