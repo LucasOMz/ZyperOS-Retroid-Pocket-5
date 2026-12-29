@@ -342,20 +342,20 @@ class Checks:
         """Share Screen's page from its tile, and back to the sheet"""
         if not check(find(w, 'Share Screen'), f'{where}: the cursor on Share Screen'):
             return
-        # With no network its page says so: no share starts here
+        # A new share opens the connection chooser. The desk card has no
+        # connection, so it shows all three routes and the offline status.
         def page():
-            return any('Share Screen needs Wi-Fi' in s for s in w.drawn_afresh())
+            return {'Share Screen', CABLE, 'Wi-Fi', 'Hotspot', 'Not connected'}.issubset(w.drawn_afresh())
 
         w.afresh()
         w.press('a')
-        check(dw.until(page), f'{where}: A opens its page')
+        check(dw.until(page), f'{where}: A opens the Share Screen connection chooser')
         w.press('x')
         w.state()
         w.state()
         w.afresh()
-        check(dw.until(page), f'{where}: X there does nothing')
-        # The page is no panel with a heading, so the sheet's own cursor says
-        # who has the keys: L1 moves it once the page is gone, not before
+        check(dw.until(page), f'{where}: X leaves the connection chooser open')
+        # L1 moves the sheet's cursor only after B closes the chooser.
         w.press('l1')
         w.state()
         check(w.at(dw.SHEET, 'Share Screen'), f'{where}: the sheet waits under it, the cursor on the tile')

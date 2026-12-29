@@ -172,10 +172,24 @@ code() { grep -v '^[[:space:]]*/\{0,1\}\*' tools/zyapp.c; } # its lines but for 
 	[ "$(code | grep -c '/pids\.max' | tr -d ' ')" = 1 ] && grep -q 'snprintf(path, sizeof path, "%s/pids.max", group);' tools/zyapp.c &&
 	ok "the pids controller alone is handed on, by the root and by the parent, and the one limit set is the run's group's: no other controller named, no setting on the root group" ||
 	bad "tools/zyapp.c hands on something other than +pids from the root and the parent, or a pids.max is set elsewhere than on a run's group"
+# The splash handoff sets a variable on the launcher command. Count the
+# command itself, in either image, and require one earlier mount call.
+groups_before_launch() {
+	awk '
+		/^	groups_mount$/ { mounts++; mount_line = NR }
+		/^		(SPLASH_STILL_SYNC=1[[:blank:]]+)?sh "\$LAUNCH" < \/dev\/null([[:blank:]]|$)/ { launches++; launch_line = NR }
+		END { exit !(mounts == 1 && launches == 1 && mount_line < launch_line) }
+	'
+}
+for start in 'sh "$LAUNCH" < /dev/null' 'SPLASH_STILL_SYNC=1 sh "$LAUNCH" < /dev/null'; do
+	printf '\tgroups_mount\n\t\t%s\n' "$start" | groups_before_launch || bad "missed the launch after groups_mount: $start"
+	if printf '\t\t%s\n\tgroups_mount\n' "$start" | groups_before_launch; then
+		bad "accepted the launch before groups_mount: $start"
+	fi
+done
 ! grep -q 'cgroup2"' tools/zyapp.c tools/zyrun.c src/zyrun.c && ! grep -q 'mount -t cgroup\|umount.*cgroup' sd/zyperos/launch.sh sd/*/device.sh &&
 	[ "$(grep -c 'mount -t cgroup2 ' "$INIT" | tr -d ' ')" = 1 ] && ! grep -q 'umount.*cgroup\|-t cgroup ' "$INIT" &&
-	n1=$(grep -n '^	groups_mount$' "$INIT" | cut -d: -f1) && n2=$(grep -n '^		sh "\$LAUNCH" < /dev/null' "$INIT" | cut -d: -f1) &&
-	[ -n "$n1" ] && [ -n "$n2" ] && [ "$n1" -lt "$n2" ] && [ "$(grep -c '^	groups_mount$' "$INIT" | tr -d ' ')" = 1 ] &&
+	groups_before_launch < "$INIT" &&
 	grep -q "mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 $(sed -n 's/^#define ZYRUN_TASKS_MOUNT  *"\(.*\)"$/\1/p' src/zyrun.h) " "$INIT" &&
 	ok "cgroup2 is mounted in one place, once, by the system's start before launch.sh (plastron's zyperos.init), where src/zyrun.h says; zyapp, zyrun and launch.sh mount none, and nothing unmounts it" ||
 	bad "cgroup2 is not mounted once in zyperos.init's start before launch.sh at ZYRUN_TASKS_MOUNT, or something else mounts or unmounts it"
