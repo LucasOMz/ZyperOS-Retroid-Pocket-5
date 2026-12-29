@@ -5035,12 +5035,14 @@ build-native/p2ws-check: tools/p2ws-check.c src/p2d/ws.c src/p2d/ws.h src/sha1.c
 # itself over the loopback (tools/zystream-check.py): what a stranger gets,
 # the door, two viewers, a viewer gone silent. Each half skips without its
 # libraries (libcrypto; libx264 and Opus for the program).
-check-zystream: build-native/zystream-check build-native/zystream build-native/zystream-hard build-native/zystream-hostile
+check-zystream: build-native/zystream-check build-native/zystream build-native/zystream-pump-check build-native/zystream-hard build-native/zystream-hostile
 	@if [ -x build-native/zystream-check ]; then ./build-native/zystream-check; \
 	 else echo "check-zystream: skipped (no libcrypto)"; fi
 	@$(MAKE) --no-print-directory build-native/zysource-check
 	@if [ -x build-native/zysource-check ]; then ./build-native/zysource-check build-native/zysource-check.cap build-native/zycap-fake 2> build-native/zysource.log; \
 	 else echo "check-zystream: the source's half skipped (no libx264 or Opus)"; fi
+	@if [ -x build-native/zystream-pump-check ]; then ./build-native/zystream-pump-check; \
+	 else echo "check-zystream: the slow encoder check skipped (no sender libraries)"; fi
 	@python3 tools/zystream-check.py
 	@if [ -x build-native/zystream-hostile ]; then ./build-native/zystream-hostile build-native/zystream-hard tools/zystream-test; \
 	 else echo "check-zystream: the hostile half skipped (no OpenSSL)"; fi
@@ -5175,15 +5177,17 @@ build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h)
 		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
 	 else rm -f $@; fi
 
-# zystream under the address and the undefined-behavior sanitizers, and who
-# is hostile to it on the loopback (tools/zystream-hostile.c): a stranger
-# with no code, and a guest that was let in and sends what no browser sends
-build-native/zystream-hard: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+# Two builds under the sanitizers: the sender with a slow encoder for
+# one turn at a time, and the sender itself for tools/zystream-hostile.c.
+build-native/zystream-pump-check: tools/zystream-pump-check.c tools/zycap-write.h
+build-native/zystream-pump-check: ZS_MAIN = tools/zystream-pump-check.c
+build-native/zystream-hard: ZS_MAIN = src/zystream/main.c
+build-native/zystream-hard build-native/zystream-pump-check: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
 		      $$(pkg-config --cflags x264 opus openssl zlib) \
-		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+		      -o $@ $(ZS_MAIN) $(filter-out src/zystream/main.c,$(wildcard src/zystream/*.c)) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
 	 else rm -f $@; fi
 
 build-native/zystream-hostile: tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c $(wildcard src/zystream/*.h) src/sha1.c FORCE

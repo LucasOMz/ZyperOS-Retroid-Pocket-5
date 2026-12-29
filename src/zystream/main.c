@@ -615,7 +615,11 @@ static void pump(void)
 	 * twice). The last one goes again: at once for a viewer who came or
 	 * asked, and once a second so that every viewer knows the share lives. */
 	if (!have && now_ms() - last_picture > (g_want_key ? 50 : 1000)) have = src_again(&p);
-	while (have) {
+	/* One picture per turn. If encoding takes a whole frame or longer,
+	 * another picture is always ready. Sound, viewer requests and the
+	 * check for a smaller size must still run. src_next takes the newest
+	 * picture on the next turn. */
+	if (have) {
 		const uint8_t *au;
 		size_t len;
 
@@ -625,7 +629,6 @@ static void pump(void)
 			for (int i = 0; i < ZS_VIEWERS; i++)
 				if (g_v[i].used && g_v[i].ready) rtp_h264(&g_v[i].video, au, len, video_ts(p.at), send_sealed, &g_v[i]);
 		}
-		have = src_next(&p);
 	}
 	while ((n = src_sound(pcm + fill * 2, ENC_SOUND - fill, &at)) > 0) {
 		uint8_t op[400];
