@@ -11332,7 +11332,7 @@ hold to, so a turn runs frames until the next would not fit its two
 refreshes, the panel still drawn 30 times a second, and the loop never
 sleeps; as fast as the handheld can run the game (12.6x for the stub's 1 ms
 frames), with 32x as a turn's ceiling that no handheld game comes near.
-Muted, as every fast step is. SELECT+R2 reaches it after 3x, SELECT+L2 steps
+SELECT+R2 reaches it after 3x, SELECT+L2 steps
 back to 3x, and the pop-up says **Max**; On-Screen Stats' Speed says what
 it reached. **Fast Forward** is one press each way: from 1x to **Fast
 Forward Speed**, from any fast step, one SELECT+R2 reached too, to 1x; the
@@ -11345,6 +11345,23 @@ the speed does; 2x is the middle step)*, kept with the keys in each scope
 changes with the speed: achievements count every frame at any speed
 (softcore only), there is no rewind, MP4 over a game plays on in its own
 player, and a core that asks (GET_FASTFORWARDING) is told it is fast.
+
+**Fast Forward Sound** applies to the speed keys, the toggle and the FN
+switch. **Follow Speed** is the default. A tone doubles in pitch at 2x.
+**Mute** stores `ffmute:1` in the same scope as the speed and sends
+`ffmute=1` on RUN and SETHOTKEYS. The launcher's SETQUIET still takes
+priority, independently of that choice.
+
+Diatom used to acknowledge a whole batch and throw the samples away, then
+resample zeros for the turn's elapsed time. It now collects the samples from
+all the turn's frames and converts them to the output time available. The
+low-pass follows the observed ratio. The game can run flat out without
+waiting for the speaker. The player's tempo and the menu sounds stay
+independent. Cores that withhold sound when asked to run fast still have no
+samples to play. `make -C diatom check-fastforward` listens at the virtual
+device, including the return to normal speed. See the [shared audio
+tests](audio-testing.md) for playing music over a game and testing output
+changes.
 
 **Microphone** *(1.1.2: a DS game that asks the player to blow or shout,
 Nintendogs or Phantom Hourglass's candles, could not be finished on a
@@ -11604,8 +11621,8 @@ nothing after it. That decides the rest:
 
 - a game the handheld runs under its speed plays at its right speed in the
   file, where the wall clock's would stutter;
-- **Fast Forward** is muted, and silent in the file for as long as it took: as
-  fast there as it was on the screen, with the pictures the panel got;
+- **Fast Forward** keeps the same pictures and elapsed time in the recording.
+  The file stays silent for those turns even when live sound follows speed.
 - a state loaded, or a cheat, is a cut in the picture and nothing to the
   clock. There is no rewind and no slow motion. **Reset Game** asks over a
   pause, and the game goes on in the recording from its start;

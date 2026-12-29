@@ -109,6 +109,14 @@ static void fastforward(void)
 	hk_store(&t, s, sizeof s);
 	ck(!strcmp(s, "1;ffspeed:1.5"), "its speed alone is stored alone");
 	ck(!hk_load("1;ffspeed:4", &u) && !hk_load("1;ffspeed:", &u), "a speed it does not know: refused");
+	ck(!t.ff_mute, "fast sound follows speed by default");
+	t.ff_mute = true;
+	hk_store(&t, s, sizeof s);
+	ck(!strcmp(s, "1;ffspeed:1.5,ffmute:1") && hk_load(s, &u) && hk_equal(&t, &u),
+	   "mute and speed survive together");
+	ck(hk_load("1;ffspeed:1.5", &u) && !u.ff_mute && !hk_equal(&t, &u),
+	   "an old speed entry still plays sound");
+	ck(!hk_load("1;ffmute:2", &u), "a bad mute is refused");
 	/* kept per scope, as the keys: Every Game's Max, a system falls back */
 	hk_default(&t);
 	t.ff = HK_FF_MAX;

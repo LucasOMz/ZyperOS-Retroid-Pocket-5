@@ -18,9 +18,9 @@
  *   At full speed and under it, that is the game's own time: a game the
  *   handheld runs at 50 of 60 frames a second plays at its right speed in the
  *   file, picture and sound together, where the wall clock's would stutter.
- *   Fast forward is muted, and the frame loop makes silence for the time each
- *   fast turn takes (main.c): the file has the same silence, so the game is
- *   as fast in it as it was on the screen.
+ *   For fast turns the recording gets silence for the elapsed wall time,
+ *   so its picture stays at the speed shown on the screen. Live playback
+ *   can still follow the game's speed (Fast Forward Sound).
  *   A state loaded, or a reset, is a cut in the picture and in the sound and
  *   nothing to the clock.
  *   A core that makes no sound at all is given silence for the turns it runs

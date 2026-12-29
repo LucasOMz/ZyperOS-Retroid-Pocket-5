@@ -283,6 +283,8 @@ EXTRA = {
     "menu-network": ("demo", "PS1", ["--menu", "Audio Output"]),
     # Audio Output's value not focused, under the row that is: on the device
     # "auto (alto-falante)" was cut there and nowhere a shot looked
+    "menu-game-mix": ("demo", "PS1", ["--menu", "Music in Games"]),
+    "menu-player-volume": ("demo", "PS1", ["--menu", "Music Volume"]),
     "menu-audio-under": ("demo", "PS1", ["--menu", "Audio Channels"]),
     "menu-clock": ("demo", "PS1", ["--menu", "Language"]),
     # Date & Time's page (src/clock_screen.c's clock_page_rows): Time Zone on Auto
@@ -462,6 +464,8 @@ EXTRA = {
     "ranews-one": ("demo", "PS1", ["--ranews", "1"]),
     "gamemenu-unchecked": ("demo", "PS1", ["--gamemenu", "0", "--cheevos-unchecked"]),
     "info-unchecked": ("demo", "PS1", ["--screen", "games", "--info", "--cheevos-unchecked"]),
+    "console-sound": ("demo", "PS1", ["--screen", "games", "--menu", "0", "--press", "r1"]),
+    "gamemenu-sound": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "4"]),
     "gamemenu-display": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "1"]),
     # Every display mode's name on the Display row (1.0.6; what each does is
     # in its list, beside its picture: gamemenu-display-list-*)
@@ -1198,6 +1202,7 @@ EXTRA.setdefault("screens-lcd-menu", ("demo", "PS1", ["--menu", "Search Games"])
 SOME_HANDHELDS = set()
 # The README's shots' own settings, and these shots'
 SHOT_SETTINGS = {**R.SHOT_SETTINGS,
+                 "menu-player-volume": {"mixgames": "1", "gamelevel": "7", "mp4level": "3"},
                  "menu-shader": {"launcher_shader": "crt-curved", "shader.PS1": "shimmerless"},
                  "screens-crt-curved-home": {"launcher_shader": "crt-curved"},
                  "screens-scanlines-shelf": {"launcher_shader": "scanlines"},
@@ -2683,6 +2688,7 @@ EXTRA.setdefault("hotkeys-menu-keys-hold", ("demo", "PS1", ["--hotkeys", "109", 
 # 2x; set, SELECT+Y and Max, both in the accent-ink, in MENU > System's and a
 # game's; and its capture screen
 EXTRA.setdefault("hotkeys-ffwd", ("demo", "PS1", ["--hotkeys", "8"]))
+EXTRA.setdefault("hotkeys-ff-sound", ("demo", "PS1", ["--hotkeys", "121"]))
 EXTRA.setdefault("hotkeys-ff-speed", ("demo", "PS1", ["--hotkeys", "120"]))
 EXTRA.setdefault("hotkeys-ff-set", ("demo", "PS1", ["--hotkeys", "120"]))
 SHOT_LIB["hotkeys-ff-set"] = {"hotkeys": "1;ffwd:y,ffspeed:max"}

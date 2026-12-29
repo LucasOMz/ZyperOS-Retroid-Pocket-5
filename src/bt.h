@@ -135,6 +135,7 @@ void bt_down(void);
 bool bt_usb_enabled(void);
 /* The path that is there while Bluetooth is on, and only then */
 const char *bt_adapter(void);
+bool bt_usb_controller(char addr[BT_MAC_MAX]);
 bool bt_usb_switch(bool on);
 /* Follow usb-bt's powered controller and real BlueALSA playback sink.
  * One connection request on arrival, never a reconnect loop. */

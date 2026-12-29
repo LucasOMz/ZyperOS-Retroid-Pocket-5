@@ -654,6 +654,13 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * library its script loads before SDL (src/p8fx.h), Off and no border
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
+	if (!port_keeps_mp4(core) && !aout_port_release()) {
+		fprintf(stderr, "port: could not release the shared output\n");
+		unlink(plat_flag(PORT_REQUEST));
+		bgm_hold(BGM_HOLD_GAME, false);
+		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
+		return;
+	}
 	/* The share into portkeys's hands, or a sender that has not ended yet
 	 * ended: none outlives the launcher with nobody to hold it */
 	screenshare_leave_finish();
@@ -1684,6 +1691,8 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 		if (hk.ff != def.ff && strlen(keys) + 16 <= sizeof keys)
 			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sffspeed=%s",
 			         keys[0] ? "\t" : "", hk_ff_word(hk.ff));
+		if (hk.ff_mute && strlen(keys) + 10 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sffmute=1", keys[0] ? "\t" : "");
 		{
 			/* The game's part of the name as src/shotname.h has it,
 			 * which Album reads back */
@@ -2247,7 +2256,7 @@ static void launch_on_run(app *a)
 
 	/* Whether this game should be heard - quiet while MP4 plays, Diatom's
 	 * QUIET. Stated before the RUN goes out, which sends it. */
-	plat_resident_quiet(mp4c_playing());
+	plat_resident_quiet(aout_game_quiet(mp4c_playing()));
 	/* And whether the battery is low, so the disc is over its first frame. */
 	plat_resident_low_battery(battery_level());
 

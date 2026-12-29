@@ -33,7 +33,7 @@ enum { HKR_SCOPE = 100, HKR_HOME, HKR_FOOT_RULE, HKR_RESET, HKR_ALL,
        HKR_MK_RULE, HKR_FOOT, HKR_MK_SHOT, HKR_MK_LOCK, HKR_MK_HOLD,
        /* Which button opens MENU (src/menubutton.h), first of MENU's */
        HKR_MK_BUTTON };
-#define HKR_MAX (HK_ACTS + 12)
+#define HKR_MAX (HK_ACTS + 13)
 
 /* The capture screen's glyphs, as the keyboard's big keys: 11.9's 112 */
 #define HK_CAPTURE_GLYPH 112
@@ -41,7 +41,7 @@ enum { HKR_SCOPE = 100, HKR_HOME, HKR_FOOT_RULE, HKR_RESET, HKR_ALL,
 #define HK_CAPTURE_H     (HK_CAPTURE_GLYPH + DS_GRID * 8)
 
 /* Fast Forward's speed, the row under it (HKR_MAX had a row spare for it) */
-enum { HKR_FF_SPEED = 120 };
+enum { HKR_FF_SPEED = 120, HKR_FF_SOUND };
 
 typedef struct {
 	app              *a;
@@ -71,7 +71,7 @@ typedef struct {
 	 * on A, Left and Right step them in place (DESIGN.md 11.3), and their
 	 * words for the lists */
 	menu_choice       choice[HKR_MAX];
-	const char       *scope_lab[3], *ff_lab[HK_FF_STEPS], *mb_lab[MB_COUNT], *hold_lab[MK_HOLDS];
+	const char       *scope_lab[3], *ff_lab[HK_FF_STEPS], *ff_sound[2], *mb_lab[MB_COUNT], *hold_lab[MK_HOLDS];
 	char              scope_txt[3][CFG_STR], ff_txt[HK_FF_STEPS][16], mb_txt[MB_COUNT][CTL_KEYS_MAX],
 	                  hold_txt[MK_HOLDS][24];
 } hk_page;
@@ -114,7 +114,7 @@ static void send(const hk_page *p)
 	hks_get(HKS_GAME, p->s->tag, p->file, &t);
 	hk_run(&t, run, sizeof run);
 	fprintf(stderr, "hotkeys: %s %s ffspeed=%s\n", p->s->tag, run, hk_ff_word(t.ff));
-	plat_resident_line("SETHOTKEYS\tkeys=%s\tffspeed=%s", run, hk_ff_word(t.ff));
+	plat_resident_line("SETHOTKEYS\tkeys=%s\tffspeed=%s\tffmute=%d", run, hk_ff_word(t.ff), t.ff_mute);
 }
 
 static const char *scope_said(hk_page *p)
@@ -233,6 +233,11 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 			ROW(HKR_FF_SPEED, ((menu_row){ T(S_HOTKEYS_FF_SPEED), p->ff_val, true }),
 			    t.ff != back.ff ? 1u : 0u, MENU_SND_RING);
 			CHOICES(HK_FF_STEPS, t.ff, p->ff_lab);
+			p->ff_sound[0] = T(S_HOTKEYS_FF_FOLLOW);
+			p->ff_sound[1] = T(S_FNSWITCH_MUTE);
+			ROW(HKR_FF_SOUND, ((menu_row){ T(S_HOTKEYS_FF_SOUND), p->ff_sound[t.ff_mute], true }),
+			    t.ff_mute != back.ff_mute ? 1u : 0u, MENU_SND_RING);
+			CHOICES(2, t.ff_mute, p->ff_sound);
 		}
 	}
 	/* Home, the way out of anything, the same on every card: fixed, a quiet
@@ -595,7 +600,7 @@ static menu_result key(app *a, void *ctx, in_button k, int sel)
 	if (id < 0 || (!side && k != IN_ACCEPT)) return MENU_STAY;
 	/* The option rows step on Left and Right alone: A opens their list,
 	 * the runner's (menu_choose), and comes back as those steps */
-	if (!side && (id == HKR_MK_BUTTON || id == HKR_MK_HOLD || id == HKR_SCOPE || id == HKR_FF_SPEED))
+	if (!side && (id == HKR_MK_BUTTON || id == HKR_MK_HOLD || id == HKR_SCOPE || id == HKR_FF_SPEED || id == HKR_FF_SOUND))
 		return MENU_STAY;
 	if (id == HKR_MK_BUTTON) {
 		const mb_choice c = mb_step(plat_profile(), mk_menu_button(), k == IN_LEFT ? -1 : 1);
@@ -624,11 +629,12 @@ static menu_result key(app *a, void *ctx, in_button k, int sel)
 		p->scope = (hks_scope)((p->scope + 3 + d) % 3);
 		return MENU_STAY;
 	}
-	if (id == HKR_FF_SPEED) {
+	if (id == HKR_FF_SPEED || id == HKR_FF_SOUND) {
 		hk_table t, back;
 
 		shown(p, &t, &back, NULL);
-		t.ff = (signed char)((t.ff + HK_FF_STEPS + (k == IN_LEFT ? -1 : 1)) % HK_FF_STEPS);
+		if (id == HKR_FF_SOUND) t.ff_mute = !t.ff_mute;
+		else t.ff = (signed char)((t.ff + HK_FF_STEPS + (k == IN_LEFT ? -1 : 1)) % HK_FF_STEPS);
 		hks_put(p->scope, p->s ? p->s->tag : NULL, p->file, &t);
 		send(p);
 		return MENU_STAY;

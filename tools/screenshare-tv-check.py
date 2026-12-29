@@ -85,6 +85,9 @@ SCRIPTS = {
                       r"^\[ -f \"\$P/zycast\" \] && chmod "),
     "mk/px2-sdk-build.sh": (r"^ZYCAST=$", r"^case .*ZYDEV_HELPERS.*\*\" zycast \"\*\) ZYCAST=zycast ;; esac$", r"^\s*for f in [^;]*\$ZYCAST[^;]*; do$",
                             r"ZYCAST_ELF=\$\{ZYCAST:\+\$B/zycast\}"),
+    # lists_agree compares the manifests of separately built releases. OWN
+    # names programs whose bytes can differ across boards. It copies nothing.
+    "tools/release.sh": (r'^OWN = set\("""zyperos\.elf zyperos-update zyperos-tests zyhome zyrec zycap zycast zystream$',),
     # The switch put on in a copy of the repository, where release.sh has to stop
     "tools/release-offline-check.sh": (r"^tv DEV_HELPER_ZYCAST$",),
     # What restarts for a file that a deploy sent: it sends what the payload has
@@ -373,6 +376,7 @@ PLANTS = [
     ("config/device/smartpro.mk", " zycast", "", "gone from the written list of the Smart Pro"),
     ("mk/payload.sh", "has_helper zycast && cp ", "[ -n \"${ZYCAST_ELF:-}\" ] && cp ", "a payload that takes whatever zycast it is given"),
     ("mk/px2-sdk-build.sh", "zystream $ZYCAST diatom", "zystream zycast diatom", "a kit that names zycast outright"),
+    ("tools/release.sh", None, '\ncp build/zycast "$1/zycast"\n', "a release that copies zycast outside the helper list"),
     ("mk/card-scripts.sh", None, "\ncp build/zycast \"$1/zycast\"\n", "a script that copies it"),
 ]
 
