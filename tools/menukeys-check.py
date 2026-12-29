@@ -732,7 +732,7 @@ def main():
         # Rewind and Fast Forward are each a hold and a tap, and say both
         two = [(r[1], r[2]) for r in rows if r[1] in ('Rewind', 'Fast Forward')]
         check(names[2:4] == ['Rewind', 'Fast Forward'] and
-              [t[1] for t in two] == ['Hold: rewind. Tap: slow motion.', 'Hold: fast. Tap: stays fast.'],
+              [t[1] for t in two] == ['Hold: rewind. Tap: slow motion.', 'Hold: fast. Tap: next speed.'],
               f'Rewind and Fast Forward, after Quick Load, say their hold and tap ({two})')
         keys = [r for r in rows[:-3] if r[1] not in ('Rewind', 'Fast Forward', 'MENU Button', 'Microphone')]
         # The Microphone, last of the game's hotkeys, says its own: held, and

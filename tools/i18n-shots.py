@@ -2701,7 +2701,7 @@ SHOT_LIB["hotkeys-ff-set"] = {"hotkeys": "2;ffwd:y,mic:none"}
 # rewinds from the start, on one the player turns it on for, and on one that
 # cannot
 for _name, _row in (("ff", "120"), ("sound", "121"), ("rewind", "122"), ("length", "123"),
-                    ("slow", "124"), ("vhs", "125"), ("alone", "126"), ("last", "127"), ("saves", "128")):
+                    ("slow", "124"), ("vhs", "125"), ("alone", "126"), ("last", "127"), ("saves", "128"), ("guide", "129")):
     EXTRA.setdefault("speed-" + _name, ("demo", "PS1", ["--hotkeys", _row]))
 # Last Time On... with nothing kept to play, and the Button Guide, each row's line
 EXTRA.setdefault("speed-last-off", ("demo", "PS1", ["--hotkeys", "128"]))
