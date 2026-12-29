@@ -596,10 +596,17 @@ void rw_index(long at, rw_what what)
 
 /* ---- going back ---- */
 
-/* The walk's state is cell `to`'s, one change at a time */
+/* The walk's state is cell `to`'s, one change at a time. The newest one's is
+ * at hand while the tape is held, whatever the way to it. */
 static bool walk_to(int to)
 {
+	if (g.held && to == g.n - 1 && g.cur != to) {
+		if (!grow(&g.walk, g.last_n)) return false;
+		memcpy(g.walk.p, g.last.p, g.last_n);
+		g.cur = to;
+	}
 	while (g.cur != to) {
+		g.st.walked++;
 		const cell *c = g.tape[g.cur > to ? g.cur : g.cur + 1];
 
 		if (!grow(&g.spare, c->x) || !grow(&g.walk, c->x)) return false;
@@ -758,14 +765,16 @@ long rw_kept(long at)
 bool rw_land(long at, int *behind)
 {
 	int c, frames, i;
+	bool ok;
 
 	if (!g.held) return false;
-	g.held = false;
 	if (at < rw_first()) at = rw_first();
 	if (at > g.now) at = g.now;
 	c = cell_of(at);
 	frames = (int)(at - g.tape[c]->at);
-	if (!walk_to(c) || !g.core.put(g.core.ctx, g.walk.p, g.tape[c]->n)) { g.broke = true; return false; }
+	ok = walk_to(c);
+	g.held = false;
+	if (!ok || !g.core.put(g.core.ctx, g.walk.p, g.tape[c]->n)) { g.broke = true; return false; }
 
 	if (at < g.now) {
 		if (g.undo && c >= g.join) {

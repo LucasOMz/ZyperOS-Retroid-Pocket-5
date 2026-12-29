@@ -168,6 +168,7 @@ typedef struct {
 	long   states, pics, states_late, pics_left;
 	double take_ms, take_max_ms;           /* a state, on the game's thread */
 	double pack_ms;                        /* a state, on the tape's */
+	long   walked;                         /* states gone through on the way to others */
 } rw_stats;
 void rw_figures(rw_stats *out);
 

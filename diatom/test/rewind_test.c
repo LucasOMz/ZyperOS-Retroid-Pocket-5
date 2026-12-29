@@ -328,6 +328,28 @@ int main(void)
 	}
 	ck(!bad && land(222), "any moment looked at, and another landed on");
 
+	/* Back at the newest moment from the far end: at once, whatever was kept
+	 * between, and the tape as it was */
+	fresh(30, 64u << 20);
+	play(1500);
+	rw_hold();
+	rw_follow(rw_first());
+	{
+		rw_stats was, now;
+
+		rw_figures(&was);
+		ck(was.walked > 10, "the far end is a walk");
+		ck(land(1500), "the newest moment again");
+		rw_figures(&now);
+		ck(now.walked == was.walked, "without the walk back");
+	}
+	play(40);
+	rw_hold();
+	rw_follow(rw_first());
+	rw_follow(rw_last());
+	rw_follow(700);
+	ck(land(700), "and the way back from it is right");
+
 	/* The practice mark: on the tape, off its end, and gone from it */
 	for (i = 0; i < 3; i++) {
 		uint32_t mark, end;
