@@ -51,6 +51,7 @@ struct input_absinfo { int32_t value, minimum, maximum, fuzz, flat, resolution; 
 #define EVIOCGRAB         OK_REQ(0x102, 0)
 #define EVIOCSCLOCKID     OK_REQ(0x103, 0)
 #define EVIOCGKEY(len)    OK_REQ(0x104, len)
+#define EVIOCGSW(len)     OK_REQ(0x105, len)
 #define EVIOCGBIT(ev, len) OK_REQ(0x200 + (ev), len)
 #define EVIOCGABS(a)      OK_REQ(0x300 + (a), 0)
 

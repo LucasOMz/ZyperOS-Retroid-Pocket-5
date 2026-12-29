@@ -47,10 +47,10 @@ grep -qx 'BR2_PACKAGE_GAUGE=y' "$BR2_CONFIG" ||
 	sed -i -e '/^# The battery on the lights on the side$/d' \
 		-e '\#^::respawn:/usr/sbin/gauge$#d' "$TARGET_DIR/etc/inittab"
 
-# The headphone jack's switch (package jackswitch) the same way: not in the
-# image of a handheld whose device tree has no jack switch (the Anbernic
-# RG35XX SP's, configs/rg35xxsp_defconfig), where it would find no
-# SW_HEADPHONE_INSERT device, wait 10 s, end, and be started again for ever.
+# The headphone jack's switch (package jackswitch) the same way: not in an
+# image whose defconfig leaves the package out, a board with no jack switch
+# in its device tree, where it would find no SW_HEADPHONE_INSERT device,
+# wait 10 s, end, and be started again for ever.
 grep -qx 'BR2_PACKAGE_JACKSWITCH=y' "$BR2_CONFIG" ||
 	sed -i -e '\#^::respawn:/usr/sbin/jackswitch$#d' "$TARGET_DIR/etc/inittab"
 

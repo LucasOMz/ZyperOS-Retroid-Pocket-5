@@ -96,8 +96,7 @@ const device_profile device_profile_rg35xxsp = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_rg35xxsp,
 	.speaker_mono = true,   /* one speaker */
-	/* Its device file cuts nothing for a TV yet, and it has no headphone
-	 * jack to read (src/device/rg35xxsp.c) */
+	/* Its device file cuts nothing for a TV yet (src/device/rg35xxsp.c) */
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.fn_switch = false,     /* no side switch */
 	/* Two card slots on the SP; TF2 holds games beside the system card

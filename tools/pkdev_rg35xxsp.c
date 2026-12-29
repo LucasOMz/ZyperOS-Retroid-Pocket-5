@@ -28,12 +28,12 @@ bool pkdev_muted(void) { return false; }
 
 void pkdev_volume(int mixer, int vol, bool jack, bool quiet)
 {
-	/* The launcher's H700 route currently has a single analog gain window.
-	 * Keep that same window and its separate USB DAC level over a port. The
-	 * speaker is cut while a TV plays the sound, a DAC's level never is. */
-	(void)jack;
+	/* The launcher's windows, the headphones' with a plug in the jack, and
+	 * its separate USB DAC level over a port. The speaker is cut while a TV
+	 * plays the sound, a DAC's level never is. */
 	const long dac = vol == 0 || quiet ? 0 : RG35XXSP_GAIN_RAW_MAX -
-	                 aout_level_to_raw(vol, PK_VOL_MAX, RG35XXSP_SPK_ATT_TOP, RG35XXSP_SPK_ATT_BOTTOM);
+	                 aout_level_to_raw(vol, PK_VOL_MAX, jack ? RG35XXSP_HP_ATT_TOP : RG35XXSP_SPK_ATT_TOP,
+	                                   jack ? RG35XXSP_HP_ATT_BOTTOM : RG35XXSP_SPK_ATT_BOTTOM);
 	const long usb = vol == 0 ? 0 : RG35XXSP_USB_RAW_MAX -
 	                 aout_level_to_raw(vol, PK_VOL_MAX, RG35XXSP_USB_ATT_TOP, RG35XXSP_USB_ATT_BOTTOM);
 
