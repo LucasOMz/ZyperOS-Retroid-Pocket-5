@@ -196,7 +196,7 @@ def main():
 
     def library(w):
         # B from Now Playing goes back to MP4's Library, under it
-        return playing(w) and w.press('b') and dw.until(lambda: 'MP4 / Library' in w.drawn(), 10)
+        return playing(w) and w.press('b') and dw.until(lambda: w.at('MP4 / Library'), 10)
 
     def lyrics(w):
         # Up on the tape: the song's lyrics, its words beside it on the card

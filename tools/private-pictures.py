@@ -21,7 +21,7 @@ for in what was drawn and not in what the launcher says of itself
    one pose, so a watcher that sees nothing fails.
 2. Recordings as a player makes them, in desk mode, with the real capture and
    encoder over the launcher's own frames (tools/private-panel.c): each private
-   page opened and left, a jump from it, the lock over it, blurred, Quick
+   page opened and left, a jump from it, the lock replacing it, Quick
    Settings over one, and the
    launcher killed with the page up. What was typed to search is on the page of
    what it found too, and in no file's name, a screenshot's neither. The
@@ -487,20 +487,20 @@ def pressed(w):
 
 
 def locked(w):
-    """The lock over the keyboard, opened again, and the keyboard left. Its
-    own frames are counted while it is locked: with none that holds the page
-    the walk proves nothing."""
+    """The lock replaces the keyboard, including during the unlock hold.
+    The recording check below still inspects every frame for typed text."""
     keyboard(w)
+    check(w.last(), 'the keyboard marks its frame before the lock')
     w.hold('l2', 0.1)
-    over = mk.until(lambda: w.said('lock: over the screen as it was, blurred'), bool, 10.0)
+    over = mk.until(lambda: w.said('fit: drawn: 2 s to unlock') and not w.last(), bool, 10.0)
     before = w.secrets()
     w.ask('press select+start')
-    time.sleep(1.0)
-    seen, still = w.secrets() - before, not w.said('lock: unlocked')
+    w.ask('wait-frames 3')
+    still = not w.said('lock: unlocked') and not w.last() and w.secrets() == before
     opened = mk.until(lambda: w.said('lock: unlocked'), bool, 20.0)
     w.ask('release select+start')
-    check(over and still and opened and seen > 0,
-          f'the lock over the keyboard: {seen} frames of its own with the page under them, blurred')
+    check(over and still and opened, 'the landscape replaces the private keyboard until unlock')
+    check(mk.until(w.last, bool, 10.0), 'the keyboard marks its frames again after unlock')
     time.sleep(0.7)
     w.tap('start', wait=1.0)
     leave(w)

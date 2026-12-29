@@ -44,6 +44,9 @@ typedef struct {
 /* `px` is w * h of 0xFFRRGGBB */
 void clockscene_draw(uint32_t *px, int w, int h, const clockscene_now *now);
 
+/* The landscape alone for a locked handheld with an unset clock. */
+void clockscene_lock(uint32_t *px, int w, int h, const clockscene_now *now);
+
 /* Now and then Zyper is up to something: one of CLOCKSCENE_EGGS things, once
  * every turn of CLOCKSCENE_TURN_MS, from CLOCKSCENE_EGG_AT into it. Which ones
  * take turns is the hour's, the place's, the season's, the weather's and the
@@ -62,10 +65,13 @@ uint32_t clockscene_egg_ms(int egg);
 uint32_t clockscene_frame_ms(const clockscene_now *now);
 
 
-/* The row under the digits, for the day in words, and its ink over the sky
+/* The row above the digits, for the day in words, and its ink over the sky
  * there: 0xRRGGBB */
 int clockscene_words_row(int h);
 uint32_t clockscene_words_ink(const clockscene_now *now);
+/* The first free cell after the digits and their shadow, and the ink there. */
+int clockscene_below(int h);
+uint32_t clockscene_caption_ink(const clockscene_now *now);
 
 /* The moon's age that day, 0 new to 0.5 full to 1 */
 float clockscene_moon(const struct tm *tm);

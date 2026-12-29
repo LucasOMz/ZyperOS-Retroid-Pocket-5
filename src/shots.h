@@ -222,6 +222,7 @@ extern const char *shot_music;
 extern int shot_music_arg, shot_music_row;
 extern int shot_np;
 extern int shot_np_track;
+enum { SHOT_UNLOCKED, SHOT_LOCK_HOLD, SHOT_LOCK_MUSIC, SHOT_LOCK_IDLE, SHOT_LOCK_PRESS, SHOT_LOCK_POWER };
 extern int shot_locked;
 extern int shot_np_bench;
 extern int shot_video, shot_video_w, shot_video_h, shot_video_trouble;

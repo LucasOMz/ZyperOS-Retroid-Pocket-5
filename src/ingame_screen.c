@@ -3223,7 +3223,7 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		 * (mk_lock_now): here, with the game still paused, and it goes on
 		 * once the lock is opened. Turned off under it, it does not. */
 		if (mk_lock_take()) {
-			const bool off = mk_lock_game(a, bg);
+			const bool off = mk_lock_game(a);
 
 			if (off || want_quit || !a->running) {
 				if (off) {
@@ -3467,9 +3467,7 @@ void game_sheet(app *a)
 /* MENU's lock chord in a game (src/menukeys.h): Diatom paused the game for
  * it (PAUSED for=lock), and the handheld locks as on every screen, the
  * screen dark until SELECT and START are held; then back to the game where
- * it was. Over the paused frame, the preview Diatom wrote before PAUSED as
- * for its menu, read once here: the game under the lock's panel as under the
- * in-game menu, and the frame the resume hands back. Auto Off while it is
+ * it was. Keep Diatom's preview for resume. Auto Off while it is
  * locked stops the game as POWER over its menu does (gm_power), and the
  * handheld turns off after it. */
 void game_lock(app *a)
@@ -3477,7 +3475,7 @@ void game_lock(app *a)
 	const char *pv = plat_resident_last_preview();
 	SDL_Texture *frame = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
 
-	if (mk_lock_game(a, frame))
+	if (mk_lock_game(a))
 		gm_power(a, NULL);
 	else if (want_quit || !a->running)
 		plat_resident_line("STOP");
@@ -3531,18 +3529,13 @@ void game_lid(app *a)
 
 /* MENU's lock chord over a program of its own (src/portmenu.h's
  * PORT_MENU_LOCK_ARG): portkeys stopped it and started this process for the
- * lock alone, which is game_lock's over a Diatom game. Over the frame it
- * stopped on, which portkeys keeps for the lock as for the menu, so the
- * panel shows over the game as the in-game menu does, not over a blank
- * ground. Auto Off while it is locked says POWER, and portkeys ends the
+ * lock alone. Auto Off while locked says POWER, and portkeys ends the
  * program and turns the handheld off as for POWER over its menu; a TERM to
  * this process is no answer, and the program goes on (port_menu's rule). */
 int port_lock(app *a)
 {
-	SDL_Texture *frame = port_still();
-	bool off = mk_lock_port(a, frame);
+	bool off = mk_lock_port(a);
 
-	if (frame) SDL_DestroyTexture(frame);
 	if (off && !want_quit) return PORT_MENU_POWER;
 	return PORT_MENU_CONTINUE;
 }
@@ -3662,7 +3655,7 @@ int port_menu(app *a)
 		if (how == LEAVE_QUIT) c.resume = true;      /* asked to stop: the game goes on */
 	}
 	/* A lock asked for as the menu closed, before the program goes on */
-	if (c.resume && !plat_run_power_pressed() && mk_lock_take() && mk_lock_port(a, c.bg)) gm_power(a, &c);
+	if (c.resume && !plat_run_power_pressed() && mk_lock_take() && mk_lock_port(a)) gm_power(a, &c);
 	mm_leaving_cut();
 	if (c.st.side) ctlscr_close();
 	if (p8) {

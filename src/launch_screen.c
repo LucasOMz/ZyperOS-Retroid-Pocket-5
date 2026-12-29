@@ -70,6 +70,7 @@
 #include "rabadge.h"
 #include "rafetch.h"
 #include "rahashjob.h"
+#include "raplaying.h"
 #include "raqueue.h"
 #include "remap.h"
 #include "rumble.h"
@@ -2170,10 +2171,10 @@ static void launch_on_run(app *a)
 			 * arrives. */
 			if (!first_play) sync_begin(chv_game(), set);
 
-			/* No "startsession" request, deliberately. It drives the "currently
+			/* No "startsession" request here: it drives the "currently
 			 * playing" indicator on the website and nothing on the device, and
-			 * it is another 320ms request - which is the exact trade this whole
-			 * path exists to refuse. */
+			 * it is another 320ms request. It goes out behind the game once
+			 * that runs, on its own thread - see src/raplaying.h. */
 
 			chv_active_path(active, sizeof active);
 			if (chv_write_active(active)) {
@@ -2341,6 +2342,12 @@ static void launch_on_run(app *a)
 			run_at = plat_now_ms();
 			stats_begin(s->tag, romfile, run_at);
 
+			/* The game, told to RetroAchievements once it says RUNNING, from
+			 * a thread of its own (on_game_tick looks). A first play has no
+			 * set yet: on_game_tick gives it when one lands. */
+			if (!first_play && chv_count() > 0)
+				ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
+
 			/* Straight after RUN and the levels, and for the same reason: the
 			 * mode is Diatom's own global and survives from the last game, so
 			 * a system that has never been set would otherwise inherit
@@ -2438,6 +2445,7 @@ static void launch_on_run(app *a)
 					/* The volume keys over it are the game's (src/levels.h):
 					 * a press down empties a cell, as in the game */
 					levels_game_paused(true);
+					ra_playing_pause(true);
 					/* A hotkey's pause (src/hotkeys.h): Quit stops the
 					 * game as MENU then X does, Reset Game asks first;
 					 * MENU's lock chord locks over it (src/menukeys.h);
@@ -2459,12 +2467,14 @@ static void launch_on_run(app *a)
 					else game_menu(a);
 					link_open = false;
 					levels_game_paused(false);
+					ra_playing_pause(false);
 					g_ctl_game.paused = false;
 					continue;
 				}
 				break;
 			}
 			lid_on_save(NULL, NULL);
+			ra_playing_stop();
 			dlq_game(false);
 			record_game_over();
 			g_ctl_game.on = false;

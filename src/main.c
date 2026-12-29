@@ -251,6 +251,7 @@
 #include "loadstate.h"
 #include "tapewords.h"
 #include "powerscreens.h"
+#include "raplaying.h"
 #include "raqueue.h"
 #include "shelfbuild.h"
 #include "shelfdir.h"
@@ -2251,6 +2252,12 @@ static void resume_keep(bool now, bool ran_out)
 	 * will not open, is not what plays: the row stays the last file that did */
 	if (!mp4c_named()) return;
 	if (!mp4resume_due(&g_rs, heard, playing, track, at, now)) return;
+	/* A clip has a current file but no saved position. Keep the live
+	 * time in g_rs for the write interval only. */
+	if (mp4c_is_videos()) {
+		const ml_folder_type type = vidstate_type(track);
+		if (type != ML_FOLDER_FILMS && type != ML_FOLDER_SHOW) r.at = 0;
+	}
 	if (g_rs_queue == MR_LIST && g_rs_list_new) resume_list_keep();
 	snprintf(r.track, sizeof r.track, "%s", track);
 	if (mp4resume_format(&r, v, sizeof v)) db_set_str(db_dev(), MP4RESUME_KEY, v);
@@ -2423,21 +2430,24 @@ void mp4_play_films(const char *const *paths, int n, int start)
 	vplay_from(at);
 }
 
-/* What the row says played when the power went, back on Now Playing, paused
+/* A manual choice on MP4 home restores the matching song's queue without
+ * a hold. With NULL, what played when the power went, back on Now Playing, paused
  * at its second, with no sound (mp4c_hold_next): an album's, a book's or a
- * series' files from the one it was on, or Shuffle All again from that song
+ * series' files from the one it was on, clips from the same file at zero,
+ * or Shuffle All again from that song
  * (the songs after it a new order: the order is not kept, Shuffle All being
  * every song on the card). Nothing when the row says paused - it was not
  * heard - or when its file is not on the card any more, which takes the row
  * away. False when nothing was resumed. */
-static bool resume_start(void)
+bool mp4_resume_queue(const char *manual)
 {
 	char v[MP4RESUME_PATH + 64];
 	const char **paths = NULL;
 	mp4resume r;
 	int al, i, t, n = 0, start = -1;
 
-	if (!db_get_str(db_dev(), MP4RESUME_KEY, v, sizeof v, NULL) || !mp4resume_parse(v, &r) || !r.playing)
+	if (!db_get_str(db_dev(), MP4RESUME_KEY, v, sizeof v, NULL) || !mp4resume_parse(v, &r) ||
+	    (manual ? strcmp(manual, r.track) != 0 : !r.playing))
 		return false;
 	/* A list: its songs from their file, in their order, on the one it was
 	 * on. Songs of a folder outside the library too (Menu Music's). Without
@@ -2451,14 +2461,14 @@ static bool resume_start(void)
 			for (i = 0; i < h.n && start < 0; i++)
 				if (!strcmp(h.track[i], r.track)) start = i;
 			if (start >= 0) {
-				mp4c_hold_next();
+				if (!manual) mp4c_hold_next();
 				mp4_play((const char *const *)h.track, h.n, start, r.at, false, 1.0, NULL, NULL);
 				/* A list still, however many songs it has, and its file
 				 * is the one just read */
 				g_rs_queue = MR_LIST;
 				g_rs_list_new = false;
 				mp4hand_free(&h);
-				fprintf(stderr, "mp4: resumed %s at %.1f in its list, paused, after a power-off\n", r.track, r.at);
+				if (!manual) fprintf(stderr, "mp4: resumed %s at %.1f in its list, paused, after a power-off\n", r.track, r.at);
 				return true;
 			}
 			mp4hand_free(&h);
@@ -2477,6 +2487,13 @@ static bool resume_start(void)
 			if (g_mp4.albums[i].kind == ML_MUSIC)
 				for (t = 0; t < g_mp4.albums[i].n; t++)
 					paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
+	} else if (g_mp4.albums[al].clip) {
+		/* Older rows stored the elapsed time and one clip as an album.
+		 * Rebuild the clip collection and hold the selected clip at zero. */
+		r.at = 0;
+		for (i = 0; i < g_mp4.nalbums; i++)
+			if (g_mp4.albums[i].clip && g_mp4.albums[i].n)
+				paths[n++] = g_mp4.tracks[g_mp4.albums[i].first].path;
 	} else if (g_mp4.albums[al].solo) {
 		/* The list it was opened from is not kept: every film */
 		for (i = 0; i < g_mp4.nalbums; i++)
@@ -2488,7 +2505,7 @@ static bool resume_start(void)
 	for (i = 0; i < n && start < 0; i++)
 		if (!strcmp(paths[i], r.track)) start = i;
 	if (start < 0) { free(paths); resume_clear(); return false; }
-	mp4c_hold_next();
+	if (!manual) mp4c_hold_next();
 	if (r.queue == MR_ALL) {
 		mp4_play(paths, n, start, r.at, false, 1.0, NULL, NULL);
 	} else {
@@ -2500,13 +2517,14 @@ static bool resume_start(void)
 			mp4c_play_films(paths, n, start, r.at, vplay_speed_of(r.track));
 		} else if (b->kind == ML_VIDEOS) {
 			videos_new();
-			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track), artist, b->name);
+			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track),
+			                  b->clip ? NULL : artist, b->clip ? NULL : b->name);
 		} else {
 			mp4_play(paths, n, start, r.at, b->book, b->book ? book_speed(al) : 1.0, artist, b->name);
 		}
 	}
 	free(paths);
-	fprintf(stderr, "mp4: resumed %s at %.1f, paused, after a power-off\n", r.track, r.at);
+	if (!manual) fprintf(stderr, "mp4: resumed %s at %.1f, paused, after a power-off\n", r.track, r.at);
 	return true;
 }
 
@@ -2669,12 +2687,15 @@ void port_quiet_hand(bool pico8)
 
 /* ...and taken on: the queue the file holds made this process's, where the
  * daemon says it is (mp4c_hand_in). True when a queue came with it. */
-bool mp4_hand_take(void)
+static bool take_mp4_queue(bool from_menu)
 {
 	mp4hand h;
 	bool any;
 
 	if (!mp4hand_read(plat_flag(MP4HAND_PATH), &h)) return false;
+	/* The menu can reclassify a video without renaming it. Refresh
+	 * before the queue is adopted or the daemon can report its end. */
+	if (from_menu && h.videos) mp4_follow_library();
 	/* No book_keep first, as a new queue has (mp4_play): this is the same
 	 * queue, and the process that wrote the file kept its places as it did */
 	mp4c_hand_in(&h);
@@ -2696,6 +2717,8 @@ bool mp4_hand_take(void)
 	mp4hand_free(&h);
 	return any;
 }
+
+bool mp4_hand_take(void) { return take_mp4_queue(false); }
 
 /* The cover on the Now Playing screen, kept between visits so that opening it
  * is not a decode: the album it is for and its texture. `done` means this is
@@ -3535,26 +3558,6 @@ void shelf_up(app *a, sysview *v)
 	shelf_open_dir(a, a->sys_cursor, up, was);
 }
 
-/* MP4's shelf onto another kind: all of them, music, books or videos, from
- * the first card. The textures go first, while the count is still the old
- * kind's, since every card is about to be a different album. */
-static const char *const MP4_SHOW[ML_KINDS + 1] = { "music", "books", "videos", "all" };
-
-void mp4_show(sysview *v, ml_kind kind)
-{
-	db_set_str(db_dev(), "mp4.show", MP4_SHOW[kind >= 0 && kind <= ML_ALL ? kind : ML_ALL]);
-	mp4_show_only(v, kind);
-}
-
-void mp4_show_only(sysview *v, ml_kind kind)
-{
-	g_mp4_kind = kind;
-	free_view_textures(v);
-	mp4_order_view(v);
-	v->cursor = 0;
-	cf_reset(&v->cf, 0);
-}
-
 void free_all_textures(app *a)
 {
 	free_shelf_textures(a);
@@ -3956,6 +3959,9 @@ static void on_game_tick(void)
 	quickload_tick();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
+	/* What is played, told to RetroAchievements once it is: the emulator
+	 * said RUNNING (src/raplaying.h) */
+	ra_playing_look(plat_resident_started());
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
 	 * keeps the launcher's right for when it has the display back, and the
 	 * nights in the file Diatom reads (platform.h) */
@@ -4147,6 +4153,7 @@ static void on_game_tick(void)
 
 	if (!chv_load(g_pending_set)) { g_pending_set[0] = '\0'; return; }
 	sync_begin(chv_game(), g_pending_set);   /* read on a later tick - sync_poll */
+	ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
 	if (chv_write_active(g_pending_active)) {
 		plat_resident_line("SETCHEEVOS	path=%s	console=%d",
@@ -6577,11 +6584,6 @@ int panel_base(void)
 	return mm_base(anim_now(), panel_settle(mm_depth()) > 0);
 }
 
-void panel_base_close(int lv)
-{
-	mm_close(lv, anim_now(), 0, false);
-}
-
 /* MENU closed the screens over the one on top, and stops there: MP4's
  * menu, which MENU closes and nothing under it (mp4_menu). The screen on top
  * comes back as after a back (mm_return). */
@@ -8041,8 +8043,7 @@ static char *hand_bytes(const char *path, size_t *n)
 
 static int mp4_follow_main(void)
 {
-	static app a;
-	char path[CFG_STR * 2], hand[CFG_STR * 2];
+	char hand[CFG_STR * 2];
 	char *taken;
 	size_t taken_n;
 	struct stat seen, st;
@@ -8055,17 +8056,14 @@ static int mp4_follow_main(void)
 	follow_log_start();
 	paths_init();
 	{
-		char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2];
+		char dev[CFG_STR * 2], lib[CFG_STR * 2];
 
-		db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
-		if (!db_init(dev, lib, env))
+		db_paths_ready(dev, sizeof dev, lib, sizeof lib, NULL, 0);
+		if (!db_init_follower(dev, lib))
 			fprintf(stderr, "mp4 follow: no settings database; no places kept\n");
 	}
-	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
-	if (!cfg_load_systems(path, &a.sys))
-		fprintf(stderr, "mp4 follow: no usable %s; the queue alone\n", path);
 	mp4_setup(false, false, NULL);
-	mp4_shelf_alone(&a);
+	mp4_follow_library();
 	/* A copy: plat_flag's answer is one of a few it hands out in turn */
 	snprintf(hand, sizeof hand, "%s", plat_flag(MP4HAND_PATH));
 	if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
@@ -8094,7 +8092,7 @@ static int mp4_follow_main(void)
 				taken = now;
 				taken_n = n;
 				fprintf(stderr, "mp4 follow: the queue again, from the in-game menu\n");
-				mp4_hand_take();
+				take_mp4_queue(true);
 				port_quiet_follow(true);
 			} else {
 				free(now);
@@ -9356,9 +9354,12 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--np-tape-said")) npl_tape_said();
 		/* --np-bench N: N frames of the look timed before the shot */
 		else if (!strcmp(argv[i], "--np-bench") && i + 1 < argc) shot_np_bench = atoi(argv[++i]);
-		else if (!strcmp(argv[i], "--locked")) shot_locked = 1;
-		/* ...with music playing: how to turn off under the bar */
-		else if (!strcmp(argv[i], "--locked-music")) shot_locked = 2;
+		else if (!strcmp(argv[i], "--locked")) shot_locked = SHOT_LOCK_HOLD;
+		/* With music, or the video between presses and on a key or POWER. */
+		else if (!strcmp(argv[i], "--locked-music")) shot_locked = SHOT_LOCK_MUSIC;
+		else if (!strcmp(argv[i], "--locked-idle")) shot_locked = SHOT_LOCK_IDLE;
+		else if (!strcmp(argv[i], "--locked-power")) shot_locked = SHOT_LOCK_POWER;
+		else if (!strcmp(argv[i], "--locked-press")) shot_locked = SHOT_LOCK_PRESS;
 		else if (!strcmp(argv[i], "--video")) {
 			/* "controls": with the controls up; "hidden" ("full" before
 			 * the one view) or nothing: the picture alone, as it is 3 s
@@ -11041,6 +11042,7 @@ int main(int argc, char *argv[])
 		snprintf(cp, sizeof cp, "%s/cacert.pem", P_ROOT);
 		net_set_ca_path(cp);
 		ra_creds_load();
+		ra_playing_load();
 		ss_creds_load();
 		sgdb_key_load();
 		ss_run_videos(snap_wanted);
@@ -11595,7 +11597,7 @@ int main(int argc, char *argv[])
 		 * before the power-off. Mine, 1.1.0-rc.3: SELECT in the menu after
 		 * the power-on did not show that video, paused. Before the launch, which only returns when
 		 * the game ends. */
-		if (!shot_path && !hand_back) resume_start();
+		if (!shot_path && !hand_back) mp4_resume_queue(NULL);
 		a.screen = SCREEN_GAMES;
 		/* The game can run for hours, and the start's writes do not wait
 		 * for its end: a power cut in it would leave them all undone. The
@@ -11624,7 +11626,7 @@ int main(int argc, char *argv[])
 	 * (DESIGN.md 11.67). After the tutorial, which comes first; under a
 	 * game resumed at the start, above, it is held with no screen. Not back
 	 * from a program that kept MP4 playing: no power-off came. */
-	else if (a.running && !shot_path && !hand_back && resume_start()) {
+	else if (a.running && !shot_path && !hand_back && mp4_resume_queue(NULL)) {
 		startwrites_go();
 		mp4_resume_open(&a);
 	}
@@ -12131,6 +12133,7 @@ done:
 	art_shrink_stop();
 	/* Told, not waited for - see ra_flush_stop. */
 	ra_flush_stop();
+	ra_playing_quit();
 	for (int i = 0; i < sys_kept(&a); i++) {
 		free(a.view[i].tex); free(a.view[i].tw); free(a.view[i].th);
 		lib_free(&a.view[i].list);

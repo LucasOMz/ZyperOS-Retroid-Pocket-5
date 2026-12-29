@@ -16,18 +16,32 @@ ko = 잠김
 ru = Заблокировано
 
 [mp4.hold_unlock]
-note = The lock screen's panel, under mp4.locked: %s is the pair SELECT + START, drawn as two button glyphs with a + between
-en = Hold %s to unlock
-zh-Hans = 按住 %s 解锁
-es = Mantén %s para desbloquear
-pt-BR = Segure %s para desbloquear
-fr = Maintenez %s pour déverrouiller
-de = Halte %s zum Entsperren
-ja = %s 長押しでロック解除
-it = Tieni premuto %s per sbloccare
-vi = Giữ %s để mở khóa
-ko = %s 길게 눌러 잠금 해제
-ru = Удерживайте %s для разблокировки
+note = First %s is the pair of button glyphs. The second is the configured hold in seconds, with the local decimal mark.
+en = Hold %s for %s s to unlock
+zh-Hans = 按住 %s %s 秒解锁
+es = Mantén %s durante %s s para desbloquear
+pt-BR = Segure %s por %s s para desbloquear
+fr = Maintenez %s pendant %s s pour déverrouiller
+de = Zum Entsperren %s für %s s halten
+ja = %s を %s 秒押してロック解除
+it = Tieni premuto %s per %s s per sbloccare
+vi = Giữ %s trong %s giây để mở khóa
+ko = %s 버튼을 %s초 누르면 잠금 해제
+ru = Удерживайте %s %s с для разблокировки
+
+[mp4.clock_unlock]
+note = Two lines on the lock clock. The first %s ends line 1 with the two key symbols. The second %s gives the configured seconds on line 2.
+en = Hold %s %s s to unlock
+zh-Hans = 按住 %s %s 秒解锁
+es = Mantén %s %s s para desbloquear
+pt-BR = Segure %s %s s para desbloquear
+fr = Maintenez %s %s s pour déverrouiller
+de = Zum Entsperren %s %s s halten
+ja = %s を %s 秒押してロック解除
+it = Tieni premuto %s %s s per sbloccare
+vi = Giữ %s %s giây để mở khóa
+ko = %s 버튼을 %s초 누르면 잠금 해제
+ru = Удерживайте %s %s с для разблокировки
 
 [mp4.hold_off]
 note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music or a video plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.
@@ -462,7 +476,7 @@ note = The Library's first row while something plays or is paused, and SELECT's 
 en = Now Playing
 zh-Hans = 正在播放
 es = Reproduciendo
-pt-BR = Tocando Agora
+pt-BR = Tocando agora
 fr = En lecture
 de = Läuft gerade
 ja = 再生中
@@ -484,6 +498,20 @@ it = Artisti
 vi = Nghệ sĩ
 ko = 아티스트
 ru = Исполнители
+
+[mp4.track_list]
+note = Heading over the numbered tracks of an album.
+en = Track list
+zh-Hans = 曲目列表
+es = Canciones
+pt-BR = Músicas
+fr = Liste des titres
+de = Titelliste
+ja = 収録曲
+it = Brani
+vi = Danh sách bài hát
+ko = 수록곡
+ru = Треки
 
 [mp4.lib_songs]
 note = A row of the Library, and the heading of the page it opens: every song on the card, A to Z. Title Case
@@ -793,12 +821,12 @@ note = A playlist ZyperOS keeps by itself: the songs put on the card last. Title
 en = Recently Added
 zh-Hans = 最近添加
 es = Añadido recientemente
-pt-BR = Recém-adicionadas
+pt-BR = Recentes
 fr = Ajouts récents
 de = Zuletzt hinzugefügt
 ja = 最近追加した曲
 it = Aggiunti di recente
-vi = Mới thêm gần đây
+vi = Mới thêm
 ko = 최근 추가
 ru = Новые
 
@@ -1360,7 +1388,7 @@ note = A row of the Videos page and its page's name: the videos somebody started
 en = Continue Watching
 zh-Hans = 继续观看
 es = Seguir viendo
-pt-BR = Continuar Assistindo
+pt-BR = Continuar assistindo
 fr = Reprendre
 de = Weiterschauen
 ja = 続きを見る
@@ -1443,12 +1471,12 @@ ru.other = Фильмов: %d
 note = Continue Watching with nothing in it: the first line
 en = Nothing started
 zh-Hans = 还没有开始观看
-es = Nada empezado
-pt-BR = Nada iniciado
+es = Nada en curso
+pt-BR = Nada por aqui
 fr = Rien en cours
 de = Nichts angefangen
-ja = 見かけのものはありません
-it = Niente di iniziato
+ja = 視聴中の動画はありません
+it = Nessun video in corso
 vi = Chưa xem gì
 ko = 보던 영상 없음
 ru = Ничего не начато
@@ -1458,7 +1486,7 @@ note = Continue Watching with nothing in it: the line under vid_none
 en = A video you start shows here
 zh-Hans = 开始观看的视频会显示在这里
 es = Aquí sale lo que empieces a ver
-pt-BR = Um vídeo iniciado aparece aqui
+pt-BR = Os vídeos que você começar a ver aparecem aqui.
 fr = Vos vidéos en cours sont ici
 de = Angefangene Videos stehen hier
 ja = 見始めた動画がここに出ます
@@ -1632,13 +1660,13 @@ ru = Отметить сезон просмотренным
 note = A row of the Videos page and its page's name: the videos newest on the card. Title Case; the word for videos may need another form than mp4.pl_added's songs
 en = Recently Added
 zh-Hans = 最近添加
-es = Agregados recientemente
-pt-BR = Recém-adicionados
+es = Añadidos recientemente
+pt-BR = Recentes
 fr = Ajouts récents
 de = Zuletzt hinzugefügt
 ja = 最近追加した動画
 it = Aggiunti di recente
-vi = Mới thêm gần đây
+vi = Mới thêm
 ko = 최근 추가
 ru = Новые
 
@@ -2078,17 +2106,17 @@ ru = Играет
 
 [mp4.vid_search]
 note = The Videos page, Search: what it looks through, a short line under its name
-en = Shows, films and episodes
-zh-Hans = 剧集、电影和单集
-es = Series, películas y episodios
-pt-BR = Séries, filmes e episódios
-fr = Séries, films et épisodes
-de = Serien, Filme und Folgen
-ja = シリーズ、映画、エピソード
-it = Serie, film ed episodi
-vi = Phim bộ, phim lẻ và tập
-ko = 시리즈, 영화, 에피소드
-ru = Сериалы, фильмы и серии
+en = Shows, films, episodes, clips and artists
+zh-Hans = 剧集、电影、单集、音乐视频和艺人
+es = Series, películas, episodios, videoclips y artistas
+pt-BR = Séries, filmes, episódios, clipes e artistas
+fr = Séries, films, épisodes, clips et artistes
+de = Serien, Filme, Folgen, Clips und Künstler
+ja = シリーズ、映画、エピソード、クリップ、アーティスト
+it = Serie, film, episodi, videoclip e artisti
+vi = Phim bộ, phim lẻ, tập phim, clip và nghệ sĩ
+ko = 시리즈, 영화, 에피소드, 뮤직비디오, 아티스트
+ru = Сериалы, фильмы, серии, клипы и исполнители
 
 [mp4.vid_search_none]
 note = A message when no show, film or episode matches what was typed in the Videos page's Search: %s is what was typed
@@ -2131,3 +2159,101 @@ it = Mancano %s
 vi = Còn %s
 ko = %s 남음
 ru = Ещё %s
+
+[mp4.shuffle_clips]
+note = Y on MP4 home and the first Videos shortcut. Play music videos in a random order.
+en = Shuffle Clips
+zh-Hans = 随机播放音乐视频
+es = Mezclar clips
+pt-BR = Clipes aleatórios
+fr = Clips en aléatoire
+de = Clips mischen
+ja = MVをシャッフル
+it = Videoclip casuali
+vi = Phát MV ngẫu nhiên
+ko = 뮤직비디오 셔플
+ru = Перемешать клипы
+
+[mp4.clips]
+note = Videos category and folder type for music videos.
+en = Music Videos
+zh-Hans = 音乐视频
+es = Videoclips
+pt-BR = Videoclipes
+fr = Clips musicaux
+de = Musikvideos
+ja = ミュージックビデオ
+it = Video musicali
+vi = Video nhạc
+ko = 뮤직비디오
+ru = Видеоклипы
+
+[mp4.folders]
+note = Browse the folders on the card under Videos.
+en = Folders
+zh-Hans = 文件夹
+es = Carpetas
+pt-BR = Pastas
+fr = Dossiers
+de = Ordner
+ja = フォルダー
+it = Cartelle
+vi = Thư mục
+ko = 폴더
+ru = Папки
+
+[mp4.folder_type]
+note = X on a video folder. Select the type of videos in this folder.
+en = Folder Type
+zh-Hans = 文件夹类型
+es = Tipo de carpeta
+pt-BR = Tipo de pasta
+fr = Type de dossier
+de = Ordnertyp
+ja = フォルダーの種類
+it = Tipo di cartella
+vi = Loại thư mục
+ko = 폴더 유형
+ru = Тип папки
+
+[mp4.folder_auto]
+note = Read a video folder from its name and its files.
+en = Automatic
+zh-Hans = 自动
+es = Automático
+pt-BR = Automático
+fr = Automatique
+de = Automatisch
+ja = 自動
+it = Automatico
+vi = Tự động
+ko = 자동
+ru = Автоматически
+
+[mp4.folder_error]
+note = The folder setting could not be saved.
+en = Could not save the folder type.
+zh-Hans = 无法保存文件夹类型。
+es = No se pudo guardar el tipo de carpeta.
+pt-BR = Não foi possível salvar o tipo de pasta.
+fr = Impossible d’enregistrer le type de dossier.
+de = Ordnertyp konnte nicht gespeichert werden.
+ja = フォルダーの種類を保存できませんでした。
+it = Impossibile salvare il tipo di cartella.
+vi = Không thể lưu loại thư mục.
+ko = 폴더 유형을 저장할 수 없습니다.
+ru = Не удалось сохранить тип папки.
+
+[mp4.chapters]
+note = X on the audiobook at MP4 home opens its chapters.
+en = Chapters
+zh-Hans = 章节
+es = Capítulos
+pt-BR = Capítulos
+fr = Chapitres
+de = Kapitel
+ja = チャプター
+it = Capitoli
+vi = Chương
+ko = 챕터
+ru = Главы

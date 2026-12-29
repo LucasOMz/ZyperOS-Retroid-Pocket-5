@@ -5,7 +5,7 @@ CHECKS += check-music-pages
 #| artist and an album, A on a song plays the album from it, Up on Now Playing shows its words from
 #| the .lrc file beside it, X's Play Next puts a song after the one
 #| playing, SELECT is Quick Settings on a page and on Now Playing, whose song is Now Playing, never a
-#| second one, Down on Now Playing opens Up Next, Y makes a favorite kept
+#| second one, Down on Now Playing opens Up Next, and Details adds a favorite kept
 #| in Music/Playlists/Favorites.m3u8 that Playlists lists, and B leaves to the home
 #| The Sleep Timer in Details turns from Off to End of Song, Playlists' Menu Music plays that folder's songs,
 #| MENU on a page of the Library is MP4's menu, and Search finds songs by the words typed

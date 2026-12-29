@@ -289,6 +289,9 @@ def now_playing_press(binary, desk, tmp):
             return
         check(music_goes_on(L, mark) and L.daemon.state == 'playing',
               'the music goes on under the lock (no PAUSE or STOP to the daemon)')
+        check(L.waited(lambda: L.drawn('0.5 s to unlock'), 'lock drawn') and not L.drawn('to turn off'),
+              'no turn-off hint before a POWER press under the lock')
+        L.click()
         check(L.waited(lambda: L.drawn('to turn off'), 'how to turn off drawn on the lock'),
               'the lock says how to turn off: "Hold POWER to turn off"')
         check(L.unlock() and music_goes_on(L, mark) and L.daemon.state == 'playing',
@@ -306,28 +309,18 @@ def home_press(binary, desk, tmp):
     try:
         if not (home(L) and lg.to_now_playing(L)):
             return
-        # B closes Now Playing back to the album's page it was opened from,
-        # and from there it is the shelf, the Library and the home
-        # The next frame drawn after each of the first two, as desk mode's
-        # `state` keeps the shelf's name under both, then each screen by its
-        # own: a press read on the pass that closes the screen before is let
-        # go by
-        for k in ('b', 'b'):
-            L.key(k)
-            L.ask('wait-frames 1')
-        for there, what in (('MP4 / Library', 'the Library'), ('systems', 'the home')):
+        # The utility list selected Albums in place. It is no longer on the Back path.
+        for there, what in (('Demo Library / First Light', 'the track list'),
+                            ('MP4 / Music / Albums', 'the album browser'),
+                            ('MP4 / Library', 'MP4 Home'), ('systems', 'the home')):
             L.key('b')
             if not L.waited(lambda: L.state().get('screen') == there, f'B: {what}'):
                 return
         mark, n = len(L.daemon.got), L.count(LOCKED)
         L.click()
-        # the lock says what it is over once its still is blurred, a line
-        # after "locked"
-        locked = L.waited(lambda: L.count(LOCKED) > n and 'lock: over ' in L.log()[L.log().rfind(LOCKED):],
-                          'a click of POWER: locked, over what')
-        check(locked and BY_POWER in L.log() and OFF not in L.log() and
-              'lock: over the screen as it was, blurred' in L.log(),
-              'a click of POWER locks over the home as it was, and nothing turns it off')
+        locked = L.waited(lambda: L.count(LOCKED) > n and L.drawn('0.5 s to unlock'), 'POWER opens the lock')
+        check(locked and BY_POWER in L.log() and OFF not in L.log(),
+              'a click of POWER locks on the home, and nothing turns off')
         if not locked:
             return
         check(music_goes_on(L, mark), 'the music goes on under the lock')
@@ -357,28 +350,11 @@ def now_playing_hold(binary, desk, tmp):
         L.end()
 
 
-def to_shelf(L):
-    """SELECT, then A on the song's tile, opens MP4 on its Library; Albums, its third row with nothing
-    playing (Playlists, Artists, Albums), is the shelf, whose START word only
-    it draws"""
-    ok = (walk.to_mp4(L.sock) and
-          L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT, A on the song: MP4\'s Library drawn'))
-    if ok:
-        # Each row waited for: two presses read in one late pass are one step
-        for row in ('Artists', 'Albums'):
-            L.key('down')
-            ok = ok and L.waited(lambda: L.state().get('focus') == row, f'DOWN: {row}')
-    if ok:
-        L.key('a')
-        ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
-    return ok
-
-
 def to_video(L):
     """The stand-in daemon says its file has a picture (META's video=), so
     A on the first song opens the video player (VIDEO show=1)"""
     L.daemon.video = '640x360'
-    ok = to_shelf(L)
+    ok = lg.to_albums(L)
     if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn')
@@ -407,6 +383,9 @@ def video_press(binary, desk, tmp):
         check(music_goes_on(L, mark) and L.daemon.state == 'playing' and
               'VIDEO\tshow=0' not in L.daemon.got[mark:],
               'the video goes on under the lock (no PAUSE, STOP or VIDEO show=0 to the daemon)')
+        check(L.waited(lambda: L.drawn('Locked'), 'lock drawn') and not L.drawn('to turn off'),
+              'no turn-off hint before a POWER press under the lock')
+        L.click()
         check(L.waited(lambda: L.drawn('to turn off'), 'how to turn off drawn on the lock'),
               'the lock says how to turn off: "Hold POWER to turn off"')
         check(L.state().get('lit') is not False, 'the screen is not dark over the video playing')
@@ -549,18 +528,20 @@ def pico8_lock(binary, desk, tmp):
                     print('    ' + '\n    '.join(text().splitlines()[-15:]))
                     continue
                 if cut:
+                    check(walk.until(lambda: '0.5 s to unlock' in walk.drawn_lines(text())) and
+                          'to turn off' not in walk.drawn_lines(text()), 'POWER hint stays hidden before POWER')
+                    ask(sock, 'press power')
                     check(walk.until(lambda: 'to turn off' in walk.drawn_lines(text()) or proc.poll() is not None)
                           and 'to turn off' in walk.drawn_lines(text()),
                           'MP4 heard behind PICO-8: the lock says how to turn off')
-                    ask(sock, 'press power')
                     ended = walk.until(lambda: proc.poll() is not None)
                     t = text()
                     check(ended and proc.returncode == 12 and 0 <= t.find(PILL) < t.find('port menu: POWER'),
                           'POWER held under it: the pill, then POWER said to portkeys (its program ends, '
                           f'the handheld turns off) (exit {proc.returncode})')
                 else:
-                    walk.until(lambda: 'to unlock' in walk.drawn_lines(text()) or proc.poll() is not None)
-                    check('to unlock' in walk.drawn_lines(text()) and 'to turn off' not in walk.drawn_lines(text()),
+                    walk.until(lambda: '0.5 s to unlock' in walk.drawn_lines(text()) or proc.poll() is not None)
+                    check('0.5 s to unlock' in walk.drawn_lines(text()) and 'to turn off' not in walk.drawn_lines(text()),
                           'no MP4: the lock drawn, with no line of how to turn off')
                     ask(sock, 'tap power 40')
                     ask(sock, 'press select+start')

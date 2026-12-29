@@ -544,7 +544,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
-| **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
+| **MENU+L2** | locks the handheld. A game or port pauses. The clock shows Zyper and the unlock keys. A playing video stays visible and dim. Press a button to see the unlock keys again. Hold **SELECT+START** to unlock. The ring around the padlock shows your progress on the clock. A video uses the hold bar. Change the lock shortcut or the hold time in **MENU > System > Hotkeys**. |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music, a book or a video on the card, **A** right after it opens MP4, their player |
 | **MENU+SELECT** (in game) | pauses the game under Quick Settings; the game goes on as you close it |
@@ -947,7 +947,7 @@ than any one console:
 | **Strength** | right under Shader while it is an old screen: `10%` to `100%`, how dark its lines and grid are on ZyperOS's screens. Left and right step it 10% at a time and stop at the ends. `100%` on a new device and after an upgrade |
 | **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and SSH over USB; on a development image, `On` keeps the USB link to a computer always up, with `Off` a message says when one is plugged in - see **Plugging into a computer** |
 | **ScreenScraper** | in Connections, under USB Accessories: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
-| **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
+| **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list. **Show Game on Profile** is `On` or `Off`: whether your RetroAchievements profile shows the game you are playing, on Wi-Fi and for games with achievements. Signing in turns it `On`, where you have not chosen; on an account that was signed in before ZyperOS had this row it is `Off` until you turn it on. Apps that read your profile, for a Discord status say, see it too. Off, achievements still unlock and still go to your account |
 | **About ZyperOS** | in System, under Update Channel: six tabs: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
 | **Developer Tools** | System's last row, under Developer Mode, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 | **Test This Build** | on a test build (a release candidate or a test card) alone, Help's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
@@ -1240,8 +1240,8 @@ picture of each, and the tutorial asks for it too. Rest on one for two
 seconds and it plays, large, before you pick it: A takes it, B goes back to
 the list.
 
-- **Clock**, to start with: the time and the day over a pixel-art place that
-  keeps the same hour. The sun and the moon cross its sky, windows light up at
+- **Clock** shows the date above the time, as on the lock screen.
+  The landscape follows the time of day. The sun and the moon cross its sky, windows light up at
   dusk, and Zyper sleeps at night. South of the equator the place is Maringá,
   in Brazil, where Zyper is from; elsewhere it is a mountain valley. At night
   its cathedral changes color, as the real one does. Watch it
@@ -3560,14 +3560,45 @@ While the page is open, MP4 keeps only a little sound waiting, so a step is hear
 
 ## MP4
 
-MP4 plays the music, the audiobooks and the videos on the card. Its card at the end of
-the shelf opens MP4,
-the same as **SELECT**, then **A** does: Now Playing when something is playing or paused, and
-otherwise the **Library**, MP4's first page on a card with music. The Library
-is a short list with a picture of what each row holds: **Now Playing** while a
-song plays or is paused, **Playlists**, **Artists**, **Albums**, **Songs**, **Audiobooks**,
-**Videos**, **Search** and **Shuffle All** (a card with no audiobooks or no videos has no
-row for them, and one with no music at all opens on their shelf as before).
+Open **MP4** on the systems row. Home shows the selected song, book,
+or video and its saved position when it has one. **Left** and **Right**
+change the item. **A** plays or resumes it. **X** opens the show's episodes,
+the book's files, or **Up Next** for the current song. **Y** shuffles music
+videos when you have them.
+
+Press **Down** for **Music**, **Videos**, **Audiobooks** and **Search**.
+Only available categories appear. A card with only videos also gives direct
+access to its shows and films. **B** returns to the previous selection.
+
+**SELECT**, then **A** on the Quick Settings song tile, opens MP4 home.
+If a file is playing or paused, the shortcut opens **Now Playing** first.
+Press **B** to return to MP4 home. Press **B** again to return to your
+previous screen.
+
+### Browse music and clips
+
+**Music** opens a row of album covers. Use **Left** and **Right** to
+browse. **L1** and **R1** switch between **Albums**, **Artists** and
+**Music Videos**. Only tabs with media appear.
+
+- **A** opens an album or artist. An artist with one album and no other
+  songs opens that album directly.
+- **X** plays the selected album or artist. **Y** shuffles all your songs.
+- On **Music Videos**, **A** plays a clip. **X** opens **Up Next**.
+  **Y** shuffles only clips.
+- Press **Up** or **Down** on Albums or Artists to open the music library.
+  Select **Albums** or **Artists** to switch tabs. **B** returns to the covers.
+- On a music video, **Up** or **Down** opens the video library.
+  Press **Y** in the clip queue to shuffle the clips.
+
+Add an optional `fanart.jpg` beside an album's `cover.jpg` for the large
+background. Put `artist.jpg` in the artist's folder for a portrait.
+PNG and JPEG files also work. Without a portrait, MP4 uses album artwork.
+
+The browser uses your current **Player Look** and **Tape Style**.
+**START** still changes the look while a song plays.
+
+### Music library
 
 - **Playlists** has **Favorites**, three lists ZyperOS keeps by itself
   (**Recently Added**, **Recently Played**, **Most Played**, fifty songs
@@ -3577,11 +3608,10 @@ row for them, and one with no music at all opens on their shelf as before).
   **Move Down**.
   With songs in the card's **Menu Music** folder, a **Menu Music** row plays
   them here too, so they need not be on the card twice.
-- **Artists** lists who the card's albums are by. An artist opens **All
-  Songs** and its albums, oldest first.
-- **Albums** is the shelf of album covers, the way a console's opens onto its
-  games - in a horizontal row, with Up/Down jumping from one initial to the
-  next. Audiobooks and Videos open the same shelf on theirs.
+- **Artists** opens the artist portraits. Select an artist to see their albums
+  and **All Songs**. A single album opens directly when it contains all their songs.
+- **Albums** returns to the covers. Each tab remembers the last selection.
+- **Search** finds music and videos. Use **L1** and **R1** to switch between the results.
 - **Songs** is every song on the card by title.
 - **A cover** is the picture in the album's songs, or a `cover.jpg`,
   `folder.jpg` or `.png` in its folder. A picture up to 4096 pixels on a side
@@ -3591,9 +3621,9 @@ row for them, and one with no music at all opens on their shelf as before).
 - **An album** opens its page: the cover, the year, how long it plays, and its
   songs in the order they play, each with its number and its length. A on a
   song plays the album from there and opens Now Playing; on the song already
-  playing it just opens Now Playing.
+  playing it just opens Now Playing. **Y** shuffles the songs in the current list.
 
-In the lists by name (Artists, Songs) L1 and R1 jump to the next letter.
+In **Songs**, **L1** and **R1** jump by initial.
 **X on a song opens Details**: **Play Next** puts it right after the song that
 plays, **Add to Up Next** puts it last, **Add to Playlist** adds it to one of
 your playlists or to a new one, **Favorite** marks it, and **Go to Artist**
@@ -3618,13 +3648,7 @@ MENU, anywhere in MP4, opens MP4's menu, with the rows that fit where you
 are. **Player Look** and **Tape Style** come first wherever there are songs,
 then **Sleep Timer**, **Equalizer** and **Lock Screen**, then **Album Art**
 and **Get Lyrics** (below) and **Rescan Folder** for music copied on while
-the Brick was running, and **Quit** last. On a shelf of covers (Albums,
-Audiobooks, Videos) **Sort By** and **View** are over them, and **Repeat**
-is there for videos.
-
-Your albums, audiobooks and videos each have a shelf of their own, a row of
-the Library. A card with only audiobooks, or only videos, opens on its
-shelf.
+the handheld was running, and **Quit** last. Video pages also have **Repeat**.
 
 **Shuffle All**, the Library's last row, plays every song on the card in a
 random order.
@@ -3648,16 +3672,8 @@ own screen.
 picture, and L2 and R2 on a song's Now Playing step round them: R2 the next
 tape, L2 the one before.
 
-**View** shows the shelf as **Covers**, the covers in a row as it always
-was, as a **Grid** of covers, or as a **List** of names with the cover beside
-it, the way a game shelf's View does. START on the shelf turns between them,
-Covers to Grid to List.
-
-**Sort By** puts the shelf in order by artist, the way the folders are, or by
-album title, two of the same title going in their artists' order. The jump
-goes by the initial of whichever it is: an artist's, or an album's. Audiobooks
-go by author or by title; videos by Folder, each film or series by the name
-of the folder it is in (a film on its own by its own name), or by Title.
+Open **Up Next** to see the current queue. **Y** switches between shuffle and
+the original order. The current song keeps playing. **X** opens song details.
 
 **SELECT**, then **A** on the song opens MP4 from anywhere that is not a
 running game: the shelf, every menu, and the in-game menu, where the game
@@ -3665,7 +3681,7 @@ waits paused underneath ([Quick Settings](#quick-settings)). Inside MP4 SELECT
 is Quick Settings too, as you let it go, and **A** on the song there is Now
 Playing, from any page while something plays or is paused. With START, SELECT
 locks the screen instead (below). B goes back one screen: Now Playing to the page it was opened
-from, a page to the one before, and the Library out of MP4. The exceptions are Wi-Fi File Transfer and a
+from, a page to the one before, and MP4 home back to the previous screen. The exceptions are Wi-Fi File Transfer and a
 Box Art fetch, which only keep working while they are on screen.
 
 Albums go in `Music/`, a folder per artist and one inside it per album:
@@ -3693,8 +3709,7 @@ seconds while it plays, whenever it pauses or moves to the next file, and when
 the Brick turns off. B from there is the book's files, and A on one starts it
 from its beginning. A book played to its end says Finished under its cover,
 and A on it starts it over. Books always play in order, so on their Now
-Playing Y changes the speed instead of the play mode, and on books Sort By is
-by author or by title and there is no Album Art. A book's cover is the one its files carry, or the picture in its
+Playing, **Y** changes the speed. In **Audiobooks**, use **L1** and **R1** to jump by author. Press **X** to see the files without starting playback. A book's cover is the one its files carry, or the picture in its
 folder: one named cover or folder, or the only one there.
 
 **After a power-off.** If the handheld turns off while something plays -
@@ -3709,11 +3724,42 @@ and at once when the launcher turns the handheld off, so after a sudden power
 cut it goes back at most half a minute. Something paused when the power went
 stays where it is, and MP4 waits to be opened.
 
-**Videos** go in `Videos/` on the card, in any folders you like. A film is a card of its own and A plays it: `Videos/Where the Light Is.mp4`, or in a folder of its own. A show is one card, whatever seasons it has: a folder with its episodes in it, `Videos/Planet Earth/01 From Pole to Pole.mp4`, or with a folder for each season, `Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.mkv`. MP4 reads the season, the number and the title from the names: `S01E03`, `1x03`, `Episode 3` and numbers that run like a season's at the start all work, and what a download adds, such as `720p` or `x264`, is left out. Videos in a folder that is not clearly a show are films, each with its own card. Two shows with the same name have their years after it, from their folders: `Star Dock (1978)` and `Star Dock (2003)`. A folder named `Specials` comes last. A picture named like the film, `Where the Light Is.jpg`, or `poster.jpg` in a film's or a show's own folder, is its cover; otherwise MP4 takes one from the video itself. Every video remembers where you stopped. On a playing film, **L1** and **R1** go to the film before it or the next one in the list you opened it from.
+### Browse shows and films
 
-The **Videos** page is MP4's first page on a card with only videos, and a row of the **Library** on any other. **Continue Watching** has the videos you started and the next episode of each show you watch, the newest first; **Shows**, **Films** and **Recently Added** are the rest, and **Search** finds a show, a film or an episode by its name. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
+**Videos** opens directly on the posters. If you have shows and films,
+it opens **All**. Use **L1** and **R1** to switch between **All**, **Shows**
+and **Films**. A card with only music videos opens the clip browser.
+Press **Up** or **Down** for **Continue Watching**, **Shuffle Clips**, **Folders**,
+**Recently Added** and **Search**. Choose a category to switch tabs in place.
+Use **Left** and **Right** to browse the posters. **A** opens the
+seasons or film details. **X** plays or resumes the selection directly.
+In film details, press **A** to play or **X** for more actions.
+**B** returns to the poster you selected.
 
-**A show's page** opens with **A** on its row: its episodes by number and title, the picture of the one under the cursor beside them, and a tab for each season, which **L1** and **R1** turn. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Picture** (the same Fit and Fill), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
+For a show, put an optional `description.txt` and `fanart.jpg` in the
+show folder, beside `poster.jpg`. For a film such as `Dawn.mp4`, use
+`Dawn.jpg`, `Dawn.txt` and `Dawn-fanart.jpg` beside the video.
+Use plain UTF-8 text for a short description. MP4 shows up to three
+lines. It reads these files locally. It does not download plot summaries.
+
+**Videos** go in `Videos/` on the card, in any folders you like. A film can go directly in this folder or in a folder of its own. A show is one card, whatever seasons it has: a folder with its episodes in it, `Videos/Planet Earth/01 From Pole to Pole.mp4`, or with a folder for each season, `Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.mkv`. MP4 reads the season, the number and the title from the names: `S01E03`, `1x03`, `Episode 3` and numbers that run like a season's at the start all work, and what a download adds, such as `720p` or `x264`, is left out. Other videos outside a clip folder are films, each with its own card. Two shows with the same name have their years after it, from their folders: `Star Dock (1978)` and `Star Dock (2003)`. A folder named `Specials` comes last. A picture named like the film, `Where the Light Is.jpg`, or `poster.jpg` in a film's or a show's own folder, is its cover; otherwise MP4 takes one from the video itself. Films and episodes remember where you stopped. On a playing film, **L1** and **R1** go to the film before it or the next one in the list you opened it from.
+
+**Music videos** go in `Videos/Music Videos/` or `Videos/Music Clips/`.
+You can use artist folders or names such as `01 Mira Vale - Violet Exit.mp4`.
+These numbers do not make a show. **Shuffle Clips** plays the clips in
+random order. Clips start at the beginning and stay out of **Continue Watching**.
+
+In **Videos**, press **Down** and select **Folders** to browse the card. Select a folder and press
+**X** for **Folder Type**. Choose **Music Videos**, **Shows** or **Films**.
+Choose **Automatic** to remove your choice. The files stay in place.
+
+**Continue Watching** shows the latest film or episode. **A** plays it.
+**X** opens the list of all shows and films in progress, newest first.
+**Recently Added** lists new files. **Search** finds shows, episodes,
+films and clips. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
+
+**A show's page** shows its poster and episodes. **L1** and **R1** switch
+seasons. On narrow screens the current season can appear on its own. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Picture** (the same Fit and Fill), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
 
 **Subtitles** come from a `.srt` file beside the video with the same name (`My Show - S01E01.srt`, or with a language before the end, `My Show - S01E01.en.srt`), and from the text tracks inside an MKV or MP4. **Up** on a playing video opens them: **Off**, the languages, **Size** (Small, Medium or Large) and **Delay**, which moves them a quarter of a second at a time when they do not match the sound. Your language is kept for the next videos. Subtitles that are pictures (PGS and VobSub, from Blu-rays and DVDs) are not shown, nor are the styles of `.ass` tracks, only their words. Arabic, Greek, Hebrew, Hindi, Persian, Thai and Traditional Chinese have no font on the handheld yet.
 
@@ -3723,27 +3769,22 @@ The Pixel 2 has no hardware video decoder that its Linux can use, so its four co
 
 **Repeat**, in **MENU** on the Videos pages and on a playing video, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, the whole show round again (a film plays again). It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
 
-**Lock Screen**, for a pocket: press **SELECT + START** together on
-any MP4 screen while something plays, pick Lock Screen in MP4's menu or in **X**'s Details on a book, on a video and on the cover shelves, or press
-**MENU+L2** there as on any screen: the same lock, over the same picture. With
-music, a book or a video playing, a press of **POWER** locks it too, anywhere, whatever
-**MENU > System > Power Button > Turn Off** says; the video does not pause. With
-music or a book the screen goes dark, which on a book playing measured about 6
-hours of listening becoming 10; a video playing stays in sight, and a paused
-one goes dark as music does. Every button is
-ignored, except the volume keys and a Bluetooth headset's
-play, pause and skip, and each press of an ignored one shows the lock screen
-for four seconds, with how to unlock it. POWER is ignored too, but while music,
-a book or a video plays: then the lock screen also says **Hold POWER to turn off**, and
-POWER held for a second, the bar at the top filling, powers off from the lock. The volume keys
-change the volume in the usual steps and show the volume bar: with music the
-screen lights for as long as the bar shows, about a second and a half after
-the last press, and then goes dark again; over a video the bar shows on the
-picture. Hold **SELECT + START** together for two seconds to unlock: a bar
-with a padlock fills at the top while you hold them, and the padlock opens
-as it unlocks. If the
-music stays paused past Auto Off, the device turns itself off with a book's
-place saved.
+**Lock Screen** prevents accidental button presses. Press **SELECT + START** together on an MP4 screen to lock it.
+You can also use **MENU+L2** or choose **Lock Screen** in the menu or Details.
+A short press of **POWER** locks the handheld while a song, book or video plays.
+
+The date stays above the time on the lock screen and the screensaver.
+During playback, the song title and artist share a line below the clock.
+The two lines beside the padlock show the keys and how long to hold them.
+The screen goes dark after four seconds. Press a button to see the lock again.
+A playing video stays visible and dim. A press shows the unlock keys near the top of the video.
+A paused video goes dark like music.
+
+The volume buttons and Bluetooth headset controls still work.
+During playback, press **POWER** on the lock screen to see how to turn off the handheld.
+Hold **POWER** for one second to turn it off.
+Hold **SELECT + START** to unlock. The default hold time is two seconds.
+The ring around the padlock shows your progress on the clock. A video uses the hold bar. Auto Off saves your place in a paused book.
 
 With something playing or paused, SELECT, then A goes straight to **Now Playing**: the
 cover, the track, where in it you are, and what comes next.

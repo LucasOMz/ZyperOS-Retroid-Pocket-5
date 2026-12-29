@@ -118,6 +118,40 @@ def to_mp4(sock):
     ask(sock, 'release a')
     return True
 
+def mp4_category(sock, name):
+    """From the MP4 Home panel, Down selects the current kind. Visit the
+    available categories once, waiting for each change of focus."""
+    def state():
+        return ask(sock, 'state')
+    if not until(lambda: state().get('screen') == 'MP4 / Library'):
+        return False
+    if not tap(sock, 'down') or not until(lambda: state().get('cursor', 0) > 0):
+        return False
+    first = state().get('cursor')
+    while state().get('focus') != name:
+        was = state().get('cursor')
+        if not tap(sock, 'right') or not until(lambda: state().get('cursor') != was):
+            return False
+        if state().get('cursor') == first:
+            return False
+    if not tap(sock, 'a'):
+        return False
+    if name == 'Videos':
+        # A single type lands on its own tab. There is no menu before the artwork.
+        return until(lambda: state().get('screen') in
+                     ('MP4 / Videos / All', 'MP4 / Videos / Shows', 'MP4 / Videos / Films', 'MP4 / Videos / Music Videos'))
+    if name == 'Music':
+        # Music opens on the albums. The full library is one press below it.
+        if not until(lambda: state().get('screen') == 'MP4 / Music / Albums') or not tap(sock, 'down'):
+            return False
+    return until(lambda: state().get('screen') == 'MP4 / ' + name)
+
+
+def to_mp4_category(sock, name):
+    """Open MP4 through Quick Settings with no player loaded, then choose a category."""
+    return to_mp4(sock) and mp4_category(sock, name)
+
+
 
 CABLE = 'USB Cable'      # the tile, and its list (src/usbcable_screen.c)
 TOLD = 'Computer Connected'

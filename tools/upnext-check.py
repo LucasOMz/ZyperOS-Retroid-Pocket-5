@@ -17,6 +17,8 @@ takes the first row away and the list moves up one. The cursor is on a song:
   that song, not the fifth.
 - The cursor on the first row, the song playing: the song ends, and the
   cursor is on the first row still, on the song that plays now.
+- Y in Up Next changes the order without restarting the song. Y on the
+  album starts a shuffled queue of that album's songs alone.
 
 Every wait is for an event, never a time: what the desk's `state` says is in
 front (the page by its heading, the cursor's row and its song), and what the
@@ -104,6 +106,11 @@ def run(desk, tmp, card):
     def played(n, song):
         return lambda: len(plays()) >= n and plays()[n - 1] == song
 
+    def mode():
+        with closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True)) as db:
+            row = db.execute("SELECT value FROM settings WHERE key='mp4.mode'").fetchone()
+        return row[0] if row else None
+
     def front(row, song):
         """Up Next in front, the cursor on row `row`, which is `song`"""
         def ok():
@@ -118,18 +125,9 @@ def run(desk, tmp, card):
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and dsock.exists() and
                   waited(lambda: 'Open games' in w.drawn(), 'the home drawn'))
             if ok:
-                ok = w.mp4() and waited(lambda: 'MP4 / Library' in w.drawn(), 'SELECT, A on the song: MP4 on its Library')
-            if ok:
-                w.press('down')        # no song plays: Playlists, then Artists
-                w.press('a')
-                ok = waited(lambda: 'Music / Artists' in w.drawn(), 'A on Artists: the artists')
-            if ok:
-                w.press('a')
-                ok = waited(lambda: 'All Songs' in w.drawn(), 'A on an artist: its page, All Songs first')
-            if ok:
-                w.press('down')        # All Songs, then its albums by name: First Light
-                w.press('a')
-                ok = waited(lambda: title(SONGS[3]) in w.drawn(), 'A on its first album: the album of five songs')
+                ok = (walk.to_mp4_category(dsock, 'Music') and quit_check.demo_album(w) and
+                      waited(lambda: w.at('Demo Library / First Light', title(SONGS[0])) and title(SONGS[3]) in w.drawn(),
+                             'A on the first album: the album of five songs'))
             if ok:
                 w.press('a')
                 ok = (waited(played(1, SONGS[0]), 'A on the first song: PLAY sent for it') and
@@ -182,6 +180,26 @@ def run(desk, tmp, card):
                 ok = (waited(played(6, SONGS[0]), 'the last song ends: the first plays again, on Repeat All') and
                       waited(front(0, SONGS[0]), 'the cursor on the first row still, the song that plays'))
             check(ok, 'the cursor on the song playing stays on the first row when the queue goes round')
+
+            # Any permutation is valid, including the original order. Check
+            # membership and the playing row instead of assuming a random draw.
+            expected = [title(song) for song in SONGS]
+            if ok:
+                before = plays()
+                ok = (w.press('y') and waited(lambda: mode() == 'shuffle', 'Y in Up Next: shuffle saved') and
+                      front(0, SONGS[0])() and sorted(w.rows()) == sorted(expected) and plays() == before)
+            check(ok, 'Up Next shuffles all five songs without restarting the current song')
+            if ok:
+                ok = (w.press('y') and waited(lambda: mode() == 'in order', 'Y again: album order saved') and
+                      front(0, SONGS[0])() and w.rows() == expected and plays() == before)
+            check(ok, 'turning shuffle off restores album order without another PLAY')
+            if ok:
+                ok = (w.press('b') and waited(lambda: w.state().get('screen') == 'Now Playing', 'B: Now Playing') and
+                      w.step('b', 'Demo Library / First Light', 'First Light') and
+                      w.step('y', 'Now Playing') and waited(lambda: len(plays()) == len(before) + 1, 'Y: a fresh PLAY') and
+                      mode() == 'shuffle' and plays()[-1] in SONGS and w.step('down', PAGE, title(plays()[-1])) and
+                      sorted(w.rows()) == sorted(expected))
+            check(ok, 'Y on the album plays a new shuffled queue of only that album')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:

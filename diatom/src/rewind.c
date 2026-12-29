@@ -626,6 +626,8 @@ bool rw_hold(void)
 		if (!begin_cell()) return false;
 	}
 	settle();
+	/* With the thread behind, the oldest were left for a later frame */
+	trim();
 	if (!rw_on() || !grow(&g.walk, g.last_n)) return false;
 	memcpy(g.walk.p, g.last.p, g.last_n);
 	g.cur = g.n - 1;
