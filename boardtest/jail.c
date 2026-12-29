@@ -428,6 +428,15 @@ static int look(const char *dir, const char *mark, int *threads)
 		/* Root reads every other. For the check's plain user, another
 		 * user's process is not the script's */
 		if ((errno == EACCES || errno == EPERM) && geteuid() && (stat(dir, &st) || st.st_uid != geteuid())) return NOT_OURS;
+#ifdef ZT_HOST
+		/* Nor is one of its own whose files in /proc are root's: the
+		 * kernel gives those of a program that changed its user or its
+		 * rights to root, and systemd's (sd-pam) is one, there for each
+		 * user who is logged in. The cases start none. A handheld's build
+		 * has no word for it: the helper is root there, and what root
+		 * cannot read is not known */
+		if ((errno == EACCES || errno == EPERM) && geteuid() && !stat(path, &st) && !st.st_uid) return NOT_OURS;
+#endif
 		return NOT_KNOWN;
 	}
 	p = NULL;

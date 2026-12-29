@@ -1389,6 +1389,32 @@ undo) echo undo >> "$out"; for p in $(cat "$top/pids"); do kill -0 $p 2> "$top/n
         yield from expect(f'{state}: and none is left after it', (len(pids), alive(pids)), (6, []))
 
 
+# A program of this user that only root may look into, as systemd's (sd-pam) is
+# for each user who is logged in: PR_SET_DUMPABLE 0. It ends with its input
+CLOSED = """import ctypes, sys
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
+print('closed', flush=True)
+sys.stdin.read()
+"""
+
+
+@case(LINUX)
+def one_that_only_root_may_read():
+    p = subprocess.Popen([sys.executable, '-c', CLOSED], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        p.stdout.readline()
+        try:
+            open(f'/proc/{p.pid}/environ', 'rb').close()
+            shut = False
+        except PermissionError:
+            shut = True
+        yield from expect('a program that only root may look into', shut, os.geteuid() != 0)
+        yield from ended('a run beside it', Run('test) : ;;\n' + UNDO).finish(), 'done', 0)
+        yield from expect('and it is left alone', p.poll(), None)
+    finally:
+        p.communicate('')
+
+
 # Starts what follows as the launcher does: SIGTERM to it when this ends
 LAUNCHER = """import ctypes, os, sys
 pid = os.fork()
@@ -1567,7 +1593,7 @@ def left_check(*args):
     folder = Path(tempfile.mkdtemp(dir=TMP))
     program = folder / 'left'
     subprocess.run([*os.environ.get('CC', 'cc').split(), '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-O1', '-D_GNU_SOURCE',
-                    '-pthread', '-o', program, ROOT / 'tools' / 'board-test-left-check.c'], check=True)
+                    '-DZT_HOST', '-pthread', '-o', program, ROOT / 'tools' / 'board-test-left-check.c'], check=True)
     for a in args:
         p = subprocess.run([program, *a, *([folder] if a == ['journal'] else [])], capture_output=True, text=True, timeout=HANG)
         lines = p.stdout.splitlines()
