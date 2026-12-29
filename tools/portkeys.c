@@ -378,7 +378,8 @@ static const char *headset;
 static void headset_volume(void)
 {
 	if (!headset || L.vol < 0) return;
-	btvol_set(headset, pkdev_muted() ? 0 : (L.vol * 127 + PK_VOL_MAX / 2) / PK_VOL_MAX);
+	if (!btvol_set(headset, (L.vol * 127 + PK_VOL_MAX / 2) / PK_VOL_MAX, pkdev_muted()))
+		fprintf(stderr, "portkeys: cannot set headset volume and mute\n");
 }
 
 static void apply_volume(void)

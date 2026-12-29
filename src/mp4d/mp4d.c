@@ -316,11 +316,20 @@ static void rest(void)
 	pcm_rest();
 }
 
+/* A game stays at Game Volume between songs, even if the player must
+ * skip a broken track. A video, or a player without a launcher to ask
+ * for the next track, has no such handover. */
+static void finish(void)
+{
+	if (S.vw || !S.client) pcm_rest();
+	S.state = ST_STOPPED;
+	S.ev_state = 1;
+}
+
 static void fail(const char *why)
 {
 	snprintf(S.ev_err, sizeof S.ev_err, "%s", why);
-	S.state = ST_STOPPED;
-	S.ev_state = 1;
+	finish();
 	wake();
 }
 
@@ -711,12 +720,8 @@ static void *player(void *arg)
 			 * just asked for, and an episode was skipped and marked watched.
 			 * After a command that lets this one play on the end comes again */
 			if (q_len > 0 && !g_quit) continue;
-			/* A song's end is not the music's: the launcher has a next one,
-			 * or says STOP. A video has none that a game waits for, and with
-			 * nobody to hear this END there is no next either. */
-			if (S.vw || !S.client) pcm_rest();
-			S.state = ST_STOPPED;
-			S.ev_end = S.ev_state = 1;
+			finish();
+			S.ev_end = 1;
 			dec_close(g_dec);
 			g_dec = NULL;
 			vid_clock(S.heard, false, S.speed);

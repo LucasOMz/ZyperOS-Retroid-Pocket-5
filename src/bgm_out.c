@@ -38,8 +38,8 @@
 /* A track comes in over this; a hold, a skip or Off fades it over this */
 #define BGM_FADE_IN_MS  1200
 #define BGM_FADE_OUT_MS 150
-/* After an output would not open, or no track would decode, this long before
- * trying again */
+/* For a private output or a folder with no decodable track. The shared
+ * output signals its own recovery. */
 #define BGM_RETRY_MS 3000
 
 static struct {
@@ -58,6 +58,7 @@ static struct {
 	bool        hear_once;     /* ...until it is open (bgm_hear_back) */
 	unsigned    hold;
 	char        want[64];      /* the device; "" is nowhere */
+	unsigned    ready;         /* last shared output available to the launcher */
 	bool        left, right;   /* the sides that carry it */
 	bool        mono;          /* and both channels on both (bgm_route) */
 	/* The equalizer's bands for where it plays (bgm_eq), and how many times
@@ -107,7 +108,18 @@ typedef struct {
 	unsigned eq_gen;        /* g.eq_gen it was set to */
 	char     last[512];     /* the track opened last, kept past its close */
 	Uint32   retry_at;
+	bool     waiting;
+	unsigned ready;
 } player;
+
+/* Rejoining a failed mix counts as a new source and opens the device
+ * again. Wait for a real event. Keep the generation of the last successful
+ * write: the launcher may replace the worker before we notice its loss. */
+static void output_failed(player *p)
+{
+	if (mix_enabled()) p->waiting = true;
+	else p->retry_at = SDL_GetTicks() + BGM_RETRY_MS;
+}
 
 /* Everything that plays read into g.list (bgm_scan_all), the lock let go
  * meanwhile. True when that is not the list it had: the deck and what was
@@ -349,6 +361,7 @@ static int run(void *unused)
 		                        (want ? strcmp(want, p.file) != 0
 		                              : bgm_find(&g.list, p.file) < 0));
 		Uint32 now = SDL_GetTicks();
+		unsigned ready = g.ready;
 		int n, g0, g1;
 
 		if (g.rescan) {
@@ -362,6 +375,7 @@ static int run(void *unused)
 			continue;
 		}
 		if (!play || change) {
+			p.waiting = false;
 			if (p.open && p.dec && p.gain > 0) fade_out(&p);
 			if (change) close_track(&p);
 			if (!play) {
@@ -372,6 +386,11 @@ static int run(void *unused)
 				continue;
 			}
 		}
+		if (p.waiting && p.ready == ready) {
+			SDL_CondWait(g.wake, g.lock);
+			continue;
+		}
+		p.waiting = false;
 		if ((int)(now - p.retry_at) < 0) {
 			SDL_CondWaitTimeout(g.wake, g.lock, p.retry_at - now);
 			continue;
@@ -387,11 +406,12 @@ static int run(void *unused)
 			bool ok;
 
 			snprintf(dev, sizeof dev, "%s", g.want);
+			p.ready = ready;
 			SDL_UnlockMutex(g.lock);
 			ok = pcm_share_open(&g_pcm, dev);
 			SDL_LockMutex(g.lock);
 			if (!ok) {
-				p.retry_at = SDL_GetTicks() + BGM_RETRY_MS;
+				output_failed(&p);
 				continue;
 			}
 			p.open = true;
@@ -421,8 +441,8 @@ static int run(void *unused)
 		SDL_LockMutex(g.lock);
 		if (n < 0) {
 			close_output(&p, false);
-			p.retry_at = SDL_GetTicks() + BGM_RETRY_MS;
-		}
+			output_failed(&p);
+		} else p.ready = ready;
 	}
 	if (p.open) close_output(&p, false);
 	close_track(&p);
@@ -543,9 +563,11 @@ void bgm_rescan(void)                 { SET(g.rescan = true); }
 void bgm_route(const char *device, bool left, bool right, bool mono)
 {
 	const char *want = device ? device : "";
+	const unsigned ready = mix_ready_generation();
 
 	if (g.lock) SDL_LockMutex(g.lock);
-	if (strcmp(g.want, want) || g.left != left || g.right != right || g.mono != mono) {
+	if (g.ready != ready || strcmp(g.want, want) || g.left != left || g.right != right || g.mono != mono) {
+		g.ready = ready;
 		snprintf(g.want, sizeof g.want, "%s", want);
 		g.left = left;
 		g.right = right;

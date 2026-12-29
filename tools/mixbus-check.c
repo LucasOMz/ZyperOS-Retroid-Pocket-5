@@ -6,13 +6,16 @@
 #include "../src/mixbus.c"
 #include "../src/boost.h"
 #include "../diatom/port/mixgame.h"
+#ifdef MIX_TEST_MENU
+#include "../src/bgm.h"
+#endif
 #include <assert.h>
 #include <limits.h>
 #include <sys/wait.h>
 
 static mix_request on(const char *device, unsigned game, bool mute)
 {
-	mix_request r = { .game = game, .mute = mute };
+	mix_request r = { .game = game, .bt = { .level = 64, .mute = mute } };
 
 	snprintf(r.device, sizeof r.device, "%s", device);
 	return r;
@@ -24,10 +27,29 @@ typedef struct {
 	int  refuse, fail;             /* opens refused; writes failing, until 0 */
 	int  opens, tries, closes, drained, writes, starts, pid, policy;
 	int  last, blocks, other;      /* the last sample; blocks with sound; opens of another device */
+	int  queued;                   /* frames still at the device */
+	int  muted, switches, reject_switch, heard, level;
 	char device[32];
 } fake;
 static fake *F;
 enum { ALWAYS = 1, ONCE };
+
+static bool route_test(const char *device, const char *link, bool mute, unsigned game)
+{
+	return mix_route(device, link, (btvol_target){ .level = 64, .mute = mute }, game);
+}
+
+bool btvol_apply(const char *device, btvol_target target)
+{
+	assert(!aout_device_mixed(device));
+	if (!F) return true;
+	assert(!strcmp(device, F->device));
+	F->switches++;
+	if (F->reject_switch) return false;
+	F->level = target.level;
+	F->muted = target.mute;
+	return true;
+}
 
 static fake *fake_page(bool make)
 {
@@ -84,6 +106,7 @@ bool pcm_out_write(pcm_out *o, const int16_t *buf, int frames)
 		if (F->fail) { if (F->fail == ONCE) F->fail = 0; return false; }
 		usleep((useconds_t)frames * 1000 / 48);    /* a device's own pace */
 		F->last = buf[2 * frames - 2];
+		F->heard += !F->muted && F->last != 0;
 		F->blocks += F->last != 0;
 		F->writes++;
 		return true;
@@ -96,7 +119,7 @@ bool pcm_out_write(pcm_out *o, const int16_t *buf, int frames)
 	return true;
 }
 
-long pcm_out_delay(pcm_out *o) { assert(o->pcm); return latency; }
+long pcm_out_delay(pcm_out *o) { assert(o->pcm); return F ? F->queued : latency; }
 
 static void block(int16_t *buf, int n, int v)
 {
@@ -144,7 +167,7 @@ static void simultaneous(void)
 	assert(samples[0] == 800 && mix_queued(&client[MIX_PLAYER]) == 0);
 	assert(mix_queued(&client[MIX_GAME]) == MIX_CAP - 2 * MIX_PERIOD);
 	assert(render(fds, sources, &out, &prog, &gain, &quiet));
-	assert(!gain && !samples[2 * count - 1]);
+	assert(gain == PCMMIX_UNITY && samples[2 * count - 1] == -800);
 	for (unsigned i = MIX_GAME; i <= MIX_UI; i++) mix_discard(&client[i]);
 	assert(render(fds, sources, &out, &prog, &gain, &near));
 	block(buf, 300, 30000);
@@ -218,7 +241,7 @@ static bool until(volatile int *v, int at_least, int ms)
  * the sources have to connect again */
 static bool tick(void)
 {
-	mix_route(F->device, "", false, 0);
+	route_test(F->device, "", false, 0);
 	return mix_restarted();
 }
 
@@ -336,21 +359,92 @@ static void case_open(void)
 	CK(!F->other, "another device than the route's was opened");
 }
 
-/* A sleep takes the stream from a device that stays: no event comes after
- * the write that finds it */
+#ifdef MIX_TEST_MENU
+/* A failed write used to make the menu player disconnect and start itself
+ * again after three seconds. That masqueraded as a new source. */
+static void case_menu(void)
+{
+	snprintf(F->device, sizeof F->device, "bt_test");
+	F->refuse = 1;
+	tick();
+	bgm_init("res/bgm", NULL);
+	bgm_route("default", true, true, false);
+	bgm_hold(BGM_HOLD_START, false);
+	assert(until(&F->tries, 1, 2000));
+	for (int k = 0; k < 350; k++) {
+		tick();
+		bgm_route("default", true, true, false);
+		usleep(10000);
+	}
+	CK(F->tries == 1 && mix_failed(), "Menu Music tried the failed output %d times", F->tries);
+	F->refuse = 0;
+	mix_event();
+	for (int k = 0; k < 100 && !F->writes; k++) {
+		tick();
+		bgm_route("default", true, true, false);
+		usleep(10000);
+	}
+	CK(F->tries == 2 && F->writes && !mix_failed(), "Menu Music did not resume on a route event");
+	kill_worker();
+	int was = F->writes;
+	for (int k = 0; k < 100 && F->writes == was; k++) {
+		tick();
+		bgm_route("default", true, true, false);
+		usleep(10000);
+	}
+	CK(F->starts == 2 && F->writes > was, "Menu Music stayed on a dead worker");
+	bgm_quit();
+	assert(mix_release());
+}
+#endif
+
+/* A long-running output can fail like a newly opened one. Only a real
+ * event, such as a wake, can say that the device is ready again. */
 static void case_wake(void)
 {
 	mix_client game = { 0 };
 	int k, was;
 
+	snprintf(F->device, sizeof F->device, "%s", AOUT_USB_DEVICE);
 	tick();
 	assert(mix_join(&game, MIX_GAME));
 	for (k = 0; k < 75; k++) frame(&game, tick());
 	F->fail = ONCE;
+	frame(&game, tick());
 	assert(until(&F->closes, 1, 1000));
 	was = F->blocks;
+	for (k = 0; k < 6; k++) frame(&game, tick());
+	CK(F->tries == 1 && F->blocks == was && mix_failed(),
+	   "the worker tried a failed write again without an event (%d opens)", F->tries);
+	mix_wake();
 	for (k = 0; k < 10; k++) frame(&game, tick());
 	CK(F->blocks > was, "the sound stays away after a sleep");
+	/* A wake may reach the worker before the first write fails. */
+	mix_wake();
+	for (k = 0; k < 10; k++) frame(&game, tick());
+	CK(F->opens == 3, "the worker kept a pre-suspend stream (%d opens)", F->opens);
+	CK(!F->other, "a failed DAC went to the speaker");
+}
+
+/* The game's next block arrives after the worker empties its input, while
+ * the previous loud one still plays. Keep the limiter until a real drain. */
+static void case_tail(void)
+{
+	mix_client game = { 0 };
+	int16_t buf[2 * MIX_PERIOD];
+
+	F->queued = MIX_PERIOD;
+	tick();
+	assert(mix_join(&game, MIX_GAME));
+	mix_boost(&game, 9);
+	for (int i = 0; i < 3; i++) {
+		if (i == 2) F->queued = 0;
+		block(buf, MIX_PERIOD, i ? 1000 : 30000);
+		assert(mix_write_all(&game, buf, MIX_PERIOD));
+		assert(until(&F->writes, i + 1, 1000));
+		if (i == 1) CK(F->last > 1000 && F->last < 1500, "limiter lost with PCM pending: %d", F->last);
+		if (i == 2) CK(F->last == 2818, "limiter held after a drain: %d", F->last);
+	}
 }
 
 static void case_quiet(void)
@@ -465,7 +559,41 @@ static void case_mute(void)
 		CK(p == 1000, "muted on %s, the ring has %d of 1000", mixed_at[d], p);
 	}
 	for (k = 0; k < 4; k++) p = over(in, c, false, &bt);
-	CK(!p, "muted on a headset, it is heard at %d", p);
+	CK(p == 1000, "muted on a headset, the recording has %d of 1000", p);
+}
+
+/* The BlueALSA recording tap comes before its playback switch. A mute must
+ * reach the switch before the first write, including after a reconnect. */
+static void case_headset(void)
+{
+	mix_client game = { 0 };
+	snprintf(F->device, sizeof F->device, "bt_test");
+	assert(route_test(F->device, "1", true, 0));
+	assert(mix_join(&game, MIX_GAME));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->switches == 1 && F->muted && F->level == 64 && !F->heard && F->last == 1000,
+	   "FN mute: %d switch writes, %d audible blocks, recorded %d", F->switches, F->heard, F->last);
+	assert(route_test(F->device, "2", true, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->switches == 2 && !F->heard && F->last == 1000, "the replacement headset lost the mute or recording");
+	assert(route_test(F->device, "2", false, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->switches == 3 && !F->muted && F->heard && F->opens == 2, "unmute failed or reopened the PCM");
+	F->reject_switch = 1;
+	assert(route_test(F->device, "2", true, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(mix_failed() && F->switches == 4 && F->closes == 2, "a refused mute did not stop output once");
+	int writes = F->writes, heard_before = F->heard;
+	F->reject_switch = 0;
+	mix_event();
+	assert(route_test(F->device, "2", true, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(!mix_failed() && F->switches == 5 && F->muted && F->last == 1000 &&
+	   F->writes > writes && F->heard == heard_before, "a new play lost the mute or sound at the tap");
+	assert(mix_route(F->device, "2", (btvol_target){ .level = 96, .mute = true }, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->level == 96 && F->muted && F->heard == heard_before && F->last == 1000,
+	   "a volume step leaked sound or changed the recording while muted");
 }
 
 /* A device that refuses for a moment: the launcher is told, and its next try
@@ -556,10 +684,10 @@ static heard measure(const int16_t *s, int n)
 	heard h = { 0 };
 	double sum = 0;
 
+	for (int i = 0; i < 2 * n; i++) if (abs(s[i]) >= 32767) h.clipped++;
 	for (int i = 4800; i < n; i++) {
 		int a = abs(s[2 * i]), d = abs(s[2 * i] - s[2 * i - 2]);
 		if (a > h.peak) h.peak = a;
-		if (a >= 32767) h.clipped++;
 		if (d > h.step) h.step = d;
 		sum += (double)a * a;
 	}
@@ -588,12 +716,19 @@ static void mixed(const int16_t *g, const int16_t *p, int db, const mix_request 
 		mix_boost(&c[k], db);
 	}
 	for (int at = 0; at < SIN_N; at += MIX_PERIOD) {
+		/* A producer gives one period at a time. An empty pass in
+		 * between must be inaudible while that period is still queued. */
+		if (at % (2 * MIX_PERIOD)) {
+			latency = MIX_PERIOD;
+			assert(render(fds, in, &o, &prog, &gain, route));
+		}
 		if (g) assert(mix_write(&c[MIX_GAME], g + 2 * at, MIX_PERIOD) == MIX_PERIOD);
 		if (p) assert(mix_write(&c[MIX_PLAYER], p + 2 * at, MIX_PERIOD) == MIX_PERIOD);
 		assert(render(fds, in, &o, &prog, &gain, route));
 		memcpy(out + 2 * at, samples, sizeof samples);
 	}
 	pcm_out_close(&o, false);
+	latency = 0;
 	opens = closes = opened;
 }
 
@@ -638,12 +773,14 @@ static void case_boost(void)
 			mixed(NULL, p, db, &spk, got);
 			CK(apart(got, was) == 0, "a song alone at %d dB is %d off what MP4 makes", db, apart(got, was));
 			b = measure(was, SIN_N);
+			CK(!b.clipped, "%d samples clipped, song at %d dB", b.clipped, db);
 			mixed(g, p, db, &only, got);
 			CK(apart(got, was) == 0, "a song over a silent game at %d dB is %d off", db, apart(got, was));
 			alone(g, db, 0.7943f, was);
 			mixed(g, NULL, db, &spk, got);
 			CK(apart(got, was) <= 1, "a game alone at %d dB is %d off what its port makes", db, apart(got, was));
 			a = measure(was, SIN_N);
+			CK(!a.clipped, "%d samples clipped, game at %d dB", a.clipped, db);
 			alone(g, db, 1, was);
 			mixed(g, NULL, db, &bt, got);
 			CK(apart(got, was) == 0, "a game alone on a headset at %d dB is %d off", db, apart(got, was));
@@ -670,6 +807,11 @@ static int cases(const char *which)
 		{ "game", case_game }, { "song", case_song }, { "port", case_port }, { "young", case_young },
 		{ "open", case_open }, { "wake", case_wake }, { "quiet", case_quiet }, { "priority", case_priority },
 		{ "boost", case_boost }, { "between", case_between }, { "mute", case_mute },
+		{ "tail", case_tail },
+		{ "headset", case_headset },
+#ifdef MIX_TEST_MENU
+		{ "menu", case_menu },
+#endif
 		{ "told", case_told }, { "thread", case_thread },
 	};
 	char name[64], path[64];
@@ -735,7 +877,7 @@ int main(int argc, char **argv)
 	assert(saved >= 0 && dup2(pipefd[1], STDOUT_FILENO) >= 0);
 	snprintf(name, sizeof name, "mix-test-%ld", (long)getpid());
 	assert(!setenv("ZYPEROS_MIX_V1", name, 1));
-	assert(mix_route("", "", false, MIX_LEVELS));
+	assert(route_test("", "", false, MIX_LEVELS));
 	assert(dup2(saved, STDOUT_FILENO) >= 0);
 	close(saved);
 	assert(mix_join(&game, MIX_GAME));
@@ -755,7 +897,7 @@ int main(int argc, char **argv)
 	 * their cursors survive all three changes. */
 	for (int k = 0; k < 3; k++) {
 		char event;
-		assert(mix_route(k == 2 ? "" : "bt_test", k == 0 ? "1" : k == 1 ? "2" : "", false, MIX_LEVELS));
+		assert(route_test(k == 2 ? "" : "bt_test", k == 0 ? "1" : k == 1 ? "2" : "", false, MIX_LEVELS));
 		assert(read(pipefd[0], &event, 1) == 1 && event == 'C');
 		block(buf, MIX_PERIOD, 1000);
 		assert(mix_write_all(&game, buf, MIX_PERIOD));
@@ -765,7 +907,7 @@ int main(int argc, char **argv)
 	/* Fail the next headset open. Both waiting producers must receive
 	 * the same failure. Neither may send a private block to the codec. */
 	char event;
-	assert(mix_route("bt_refused", "3", false, MIX_LEVELS));
+	assert(route_test("bt_refused", "3", false, MIX_LEVELS));
 	assert(read(pipefd[0], &event, 1) == 1 && event == 'C');
 	MIX_STORE(&game.q->waiting, 1);
 	MIX_STORE(&player.q->waiting, 1);

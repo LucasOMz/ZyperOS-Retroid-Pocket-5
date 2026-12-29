@@ -4064,7 +4064,6 @@ static void on_game_tick(void)
 	g_game_ticking = true;             /* see bt_volume_follow */
 	aout_apply(false);
 	g_game_ticking = false;
-	aout_retry_in_game();
 
 	/* Held on the charger, and while a long task runs behind the game: the
 	 * same answer every screen gets (idle_held; 2026-11-11: Auto Off

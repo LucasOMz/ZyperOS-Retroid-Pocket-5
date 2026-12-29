@@ -29,9 +29,6 @@ aout_policy g_aout_policy;
 static char g_aout_sent[128];      /* the device Diatom was last told to use */
 static bool g_aout_ever;
 static unsigned g_aout_gen;        /* which connection it was told on */
-static unsigned g_aout_retry_at;   /* earliest next in-game retry of a fallback */
-static int      g_aout_retries;    /* spent on the game running now */
-static bool     g_aout_fallen;     /* a fallback already noticed, so not new */
 
 static int g_game_volume = MIX_GAME_DEFAULT;
 
@@ -340,9 +337,6 @@ static void aout_tell_diatom(const aout_state *s, const char *dev, bool force,
 
 	snprintf(g_aout_sent, sizeof g_aout_sent, "%s", dev);
 	g_aout_ever = true;
-	/* Diatom's answer to this lands before a retry judges it. The previous
-	 * device's report is still the one held until then. */
-	g_aout_retry_at = plat_now_ms() + 5000;
 	/* Logged because it only happens on a real change - a cable, a headset,
 	 * or the row - and because "where is the sound going" is otherwise
 	 * invisible after the fact. Diatom logs its own fallback, so the pair of
@@ -366,23 +360,25 @@ static void aout_tell_diatom(const aout_state *s, const char *dev, bool force,
  * USB BlueALSA scales the outgoing samples itself unless BlueZ exposes
  * absolute volume on this transport. In that mode a headset has its own
  * independent gain, so its buttons must not also move this level.
- * Sent on a change and on each connection. A send that fails right after a
- * connect - waits two seconds before the next, because each is a mixer open. */
+ * The worker sets both controls before writing to BlueALSA. Without the
+ * worker the launcher sets them on a change or a new connection. */
 bool g_game_ticking;     /* inside on_game_tick: a game is running */
 
-static void bt_volume_follow(const char *out, bool fresh)
+static btvol_target bt_volume_follow(const char *out, bool fresh)
 {
 	static int      sent = -1;
 	static btvol_mode sent_mode;
+	static bool     sent_mute;
 	static char     sent_to[64];     /* the headset it went to */
-	static unsigned retry_at, looked, sent_at;
+	static unsigned looked, sent_at;
 	static long     seen;            /* the stamp of the last report read */
 	static bool     primed;
 	int count = 0, level = plat_resident_volume(&count), v;
 	unsigned now = plat_now_ms();
 	struct stat st;
 
-	if (!out[0]) { sent = -1; sent_to[0] = '\0'; return; }
+	if (!out[0]) { sent = -1; sent_to[0] = '\0'; return (btvol_target){ 0 }; }
+	btvol_target target = { .mode = g_bt_mode, .mute = plat_muted(), .level = -1 };
 
 	/* The other way first: the headset's OWN buttons, which btplayer passes on
 	 * as `<PCM name> <0..127> <stamp>` (tools/btplayer.c). Adopted as the Brick's
@@ -422,6 +418,8 @@ static void bt_volume_follow(const char *out, bool fresh)
 					else
 						plat_volume_nudge(want - have);
 					sent = (want * 127 + PLAT_VOL_MAX / 2) / PLAT_VOL_MAX;
+					level = want;
+					count = PLAT_VOL_MAX + 1;
 					snprintf(sent_to, sizeof sent_to, "%s", out);
 					fprintf(stderr, "audio: %s's own buttons: %d/127, level %d of %d\n",
 					        out, hv, want, PLAT_VOL_MAX);
@@ -432,22 +430,25 @@ static void bt_volume_follow(const char *out, bool fresh)
 		if (!primed) primed = true;               /* no file yet is a start too */
 	}
 	if (level < 0) { level = plat_volume_get(); count = PLAT_VOL_MAX + 1; }
-	if (level < 0 || count < 2) return;
+	if (level < 0 || count < 2) return target;
 	v = (level * 127 + (count - 1) / 2) / (count - 1);
+	target.level = v;
 	/* And again for a different headset at the same level: with two connected
 	 * the sound can move between them, and a link handle is no help there - it
 	 * is reused. */
-	if (!fresh && g_bt_mode == sent_mode && v == sent && !strcmp(out, sent_to)) return;
-	if ((int)(now - retry_at) < 0) return;
-	if (!btvol_apply(out, v, g_bt_mode)) { retry_at = now + 2000; return; }
+	if (!fresh && g_bt_mode == sent_mode && v == sent && target.mute == sent_mute &&
+	    !strcmp(out, sent_to)) return target;
+	if (!mix_enabled() && !btvol_apply(out, target))
+		fprintf(stderr, "audio: cannot set volume and mute on %s\n", out);
 	sent_mode = g_bt_mode;
+	sent_mute = target.mute;
 	sent = v;
 	sent_at = now;
 	snprintf(sent_to, sizeof sent_to, "%s", out);
-	/* With its cost, because it is a mixer open on the loop that draws. */
-	fprintf(stderr, "audio: %s volume %d/127 (level %d of %d, %s) in %u ms\n",
+	fprintf(stderr, "audio: %s volume %d/127 (level %d of %d, %s)%s\n",
 	        out, v, level, count - 1, g_bt_mode == BTV_SOFTWARE ? "software" : "headset",
-	        plat_now_ms() - now);
+	        target.mute ? ", muted" : "");
+	return target;
 }
 
 /* Where the system's sound goes, for every player.
@@ -520,10 +521,8 @@ static void ui_sounds_route(const aout_state *s, bool ours)
 
 	/* The headset the launcher's again, the others having let it go */
 	if (ours) pcm_share_take_back();
-	/* The mute switch, which the codec's own cut does not carry to a
-	 * headset: the launcher's mix cuts its own sound there, as Diatom's
-	 * SETMUTE does a game's */
-	pcm_share_mute(plat_muted());
+	/* With a shared worker, BlueALSA cuts the sound after capture. */
+	if (!mix_enabled()) pcm_share_mute(plat_muted());
 	uisound_sides(g_channels, aout_resolve(s), &l, &r);
 	uisound_route(dev, l, r);
 	bgm_route(dev, l, r, mono);    /* menu music, the same way */
@@ -586,10 +585,9 @@ static void aout_apply_now(bool force)
 
 	if (mix_enabled()) {
 		bool headset = aout_resolve(&s) == AOUT_BT;
-		/* Set the sink's master before the worker can write its first block. */
-		bt_volume_follow(headset ? out : "", fresh);
+		btvol_target bt = bt_volume_follow(headset ? out : "", fresh);
 		if (force) mix_event();
-		if (!mix_route(out, headset ? g_bt_link : "", plat_muted(), (unsigned)g_game_volume)) return;
+		if (!mix_route(out, headset ? g_bt_link : "", bt, (unsigned)g_game_volume)) return;
 		if (mix_restarted()) {
 			/* Another worker has the output now. The game and MP4 connect
 			 * to it when their device is stated again; the launcher's own
@@ -672,19 +670,6 @@ void mp4_screen_poll(void)
 	else               ui_sounds_follow();
 }
 
-/* A sink that failed once is otherwise never tried again. aout_apply sends on
- * a change of the ASKED-FOR device, and a headset that would not open, then
- * became usable under the same name, is no change at all: 2026-09-24 left
- * Diatom on the speaker through a game with the headset connected and working.
- *
- * Retried where it cannot be seen, and rarely where it can. A failed SETAUDIO
- * is not free: Diatom closes, fails the sink and reopens the default on its
- * main thread. Measured 2026-09-24 in Contra, 17 switches, 15 of them failed
- * fakes: 56.00 fps against 59.95, ~351 frames short, 18 resyncs against 3.
- * About 20 frames - a third of a second of frozen game - per failed try, and
- * that is the lower bound, because a fake name fails before bluealsa is ever
- * asked. A retry a minute would be a stutter a minute. */
-
 /* Whether Diatom is on the default device although it was last told to use a
  * sink. The default and not merely "somewhere else", because the default is
  * the only place a fallback goes, and a report naming another sink is one that
@@ -720,9 +705,6 @@ void aout_before_launch(void)
 	g_sound_said = 0;
 	g_sound_said_at = plat_now_ms();
 	plat_sound_clocks(false);
-	g_aout_retries = 0;
-	g_aout_fallen = false;
-	g_aout_retry_at = plat_now_ms() + 5000;
 	/* The game's from here until the shelf, a headset with it: the
 	 * launcher lets it go, A's accept heard to its end, and Diatom is told
 	 * it, with its channels and its equalizer there, before the RUN */
@@ -733,40 +715,4 @@ void aout_before_launch(void)
 	if (aout_fell_back())
 		fprintf(stderr, "audio: trying %s again before the launch\n", g_aout_sent);
 	aout_send(g_aout_sent);
-}
-
-/* Twice per game at most: for a headset whose A2DP stream was not up yet when
- * the game asked for it, or one that dropped out and came back under the same
- * name. Spaced so that Diatom's answer to the first has arrived before the
- * second is judged. */
-void aout_retry_in_game(void)
-{
-	/* On the shared output no player falls back: its worker says that it
-	 * did not open, or stopped */
-	const bool shared = mix_enabled();
-	bool fell = shared ? mix_failed() : aout_fell_back();
-
-	/* Never in the moment a fallback is noticed. A sink that has just died is
-	 * certainly still dead: a headset disconnected mid-game on 2026-09-24 had
-	 * its first retry fire within the same second and fail, and only the
-	 * second, after bt_reconnect brought it back 18s later, landed. */
-	if (fell && !g_aout_fallen) {
-		unsigned soonest = plat_now_ms() + 5000;
-
-		if ((int)(soonest - g_aout_retry_at) > 0) g_aout_retry_at = soonest;
-	}
-	g_aout_fallen = fell;
-
-	if (!fell || g_aout_retries >= 2) return;
-	if ((int)(plat_now_ms() - g_aout_retry_at) < 0) return;
-	if (shared) {
-		mix_event();
-		aout_apply(false);
-	} else if (!aout_send(g_aout_sent)) {
-		return;
-	}
-	g_aout_retries++;
-	g_aout_retry_at = plat_now_ms() + 25000;
-	if (shared) fprintf(stderr, "audio: the output failed; trying again (%d of 2)\n", g_aout_retries);
-	else        fprintf(stderr, "audio: %s fell back; trying again (%d of 2)\n", g_aout_sent, g_aout_retries);
 }

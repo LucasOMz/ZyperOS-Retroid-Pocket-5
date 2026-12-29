@@ -13,7 +13,7 @@
 static unsigned check_boot_ms(void);
 #define lid_boot_ms check_boot_ms     /* the clock below, not the machine's */
 #include "mixbus.h"
-#define mix_event mix_told
+#define mix_wake mix_told
 static void mix_told(void);
 #include "../src/lidrun.c"
 
@@ -148,6 +148,9 @@ static void ticks(unsigned ms)
 static void check_game(void)
 {
 	printf("  a game under it\n");
+	fresh();
+	lid_woke(NULL, &(lid_slept){ .opened = true });
+	CK(!H.sounds, "a lid opened before sleep triggered an audio restart");
 	/* Paused in time: saved once, asleep, and on */
 	fresh();
 	H.started = true;

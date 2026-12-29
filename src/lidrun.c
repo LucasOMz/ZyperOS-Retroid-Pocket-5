@@ -136,7 +136,7 @@ static void lid_woke(void *ctx, const lid_slept *r)
 {
 	(void)ctx;
 	wdog_feed();
-	mix_event();
+	if (r->slept) mix_wake();
 	if (r->opened)
 		fprintf(stderr, "lid: open again before the sleep\n");
 	else if (r->power && !r->slept)

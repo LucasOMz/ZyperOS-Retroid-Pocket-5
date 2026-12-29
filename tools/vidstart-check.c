@@ -78,6 +78,9 @@ bool pcm_write(const int16_t *f, int n)
 	return true;
 }
 long pcm_queued(void) { return left(); }
+void pcm_rest(void) {}
+bool pcm_lost(void) { return false; }
+bool pcm_boost(int db) { (void)db; return false; }
 void pcm_drop(void) { pthread_mutex_lock(&o_mu); g_plays_to = 0; pthread_mutex_unlock(&o_mu); }
 long pcm_ahead(void) { return 0; }
 bool pcm_open(const char *device) { (void)device; return true; }

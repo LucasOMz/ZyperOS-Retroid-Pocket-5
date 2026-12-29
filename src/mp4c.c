@@ -770,6 +770,9 @@ static void event(const char *line)
 			g_held_sent = g_asked = false;
 			g_now.state = MU_STOPPED;
 			g_over = g_failed = true;
+			/* The decoder may have failed before it saw a picture.
+			 * Tell it no PLAY follows, even then. */
+			sendf("STOP");
 		}
 		else if (g_held_sent) { g_held_sent = false; music_over(); }
 		/* A book's file that failed after it gave sound (the card would

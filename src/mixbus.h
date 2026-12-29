@@ -34,11 +34,14 @@ typedef struct {
 } mix_client;
 
 #include "mixlevels.h"
+#include "btvol.h"
 
 typedef struct {
-	unsigned source, mute;
+	unsigned source;
+	btvol_target bt;
 	unsigned game;    /* Game Volume, 0 to MIX_LEVELS (src/mixlevels.h) */
 	unsigned event;   /* counts what can bring an output back (mix_event) */
+	unsigned wake;    /* a sleep invalidates the open PCM even on the same route */
 	float local_gain;
 	char device[128], link[64];
 } mix_request;
@@ -276,15 +279,20 @@ static inline void mix_leave(mix_client *s, bool drain)
 
 /* The launcher's side. mix_route says where the sound goes and starts the
  * worker when none lives; mix_event says that something happened which can
- * bring back an output that failed (a wake, a game's start, a PLAY), and the
- * next route carries it. mix_restarted is true once after a worker took the
+ * bring back an output that failed (a game's start, a PLAY). A wake also
+ * retires the pre-suspend stream. The next route carries either event.
+ * mix_restarted is true once after a worker took the
  * place of one that ended: the sources have to be told to connect again.
  * mix_failed: the output did not open or stopped taking sound, and nothing is
  * heard until something is tried again (mix_event). */
-bool mix_route(const char *device, const char *link, bool mute, unsigned game);
+bool mix_route(const char *device, const char *link, btvol_target bt, unsigned game);
 void mix_event(void);
+void mix_wake(void);
 bool mix_restarted(void);
 bool mix_failed(void);
+/* Read by the launcher when routing Menu Music. A writer that lost its
+ * connection waits for a new worker or a real recovery, not a timeout. */
+unsigned mix_ready_generation(void);
 int mix_worker(int listener);
 bool mix_release(void);
 
@@ -292,11 +300,13 @@ bool mix_release(void);
 static inline bool mix_enabled(void) { return false; }
 static inline bool mix_release(void) { return true; }
 static inline void mix_event(void) { }
+static inline void mix_wake(void) { }
 static inline bool mix_restarted(void) { return false; }
 static inline bool mix_failed(void) { return false; }
-static inline bool mix_route(const char *device, const char *link, bool mute, unsigned game)
+static inline unsigned mix_ready_generation(void) { return 0; }
+static inline bool mix_route(const char *device, const char *link, btvol_target bt, unsigned game)
 {
-	(void)device; (void)link; (void)mute; (void)game;
+	(void)device; (void)link; (void)bt; (void)game;
 	return false;
 }
 #endif

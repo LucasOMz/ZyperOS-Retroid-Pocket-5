@@ -174,6 +174,16 @@ int main(int argc, char **argv)
 	turn();
 	ck(!strcmp(g_state, "stopped") && !mp4c_heard(), "left in its middle it stops too");
 	ck(mp4c_video_mode() == MUQ_REPEAT_ONE, "Repeat is as it was set");
+	/* A video can fail before the decoder identifies a picture. Only the
+	 * launcher knows it is a video, and will not ask for a next track. */
+	mp4c_aside("Screenshots/SNES/broken.mp4");
+	turn();
+	g_said[0] = '\0';
+	say("ERROR\twhy=no picture\n");
+	turn();
+	ck(mp4c_take_failed() && !mp4c_playing() && asked("STOP"), "a failed video releases Game Volume");
+	mp4c_aside_end();
+	turn();
 	g_said[0] = '\0';
 
 	/* A song in its middle */
