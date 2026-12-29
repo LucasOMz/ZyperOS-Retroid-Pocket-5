@@ -3555,26 +3555,6 @@ void shelf_up(app *a, sysview *v)
 	shelf_open_dir(a, a->sys_cursor, up, was);
 }
 
-/* MP4's shelf onto another kind: all of them, music, books or videos, from
- * the first card. The textures go first, while the count is still the old
- * kind's, since every card is about to be a different album. */
-static const char *const MP4_SHOW[ML_KINDS + 1] = { "music", "books", "videos", "all" };
-
-void mp4_show(sysview *v, ml_kind kind)
-{
-	db_set_str(db_dev(), "mp4.show", MP4_SHOW[kind >= 0 && kind <= ML_ALL ? kind : ML_ALL]);
-	mp4_show_only(v, kind);
-}
-
-void mp4_show_only(sysview *v, ml_kind kind)
-{
-	g_mp4_kind = kind;
-	free_view_textures(v);
-	mp4_order_view(v);
-	v->cursor = 0;
-	cf_reset(&v->cf, 0);
-}
-
 void free_all_textures(app *a)
 {
 	free_shelf_textures(a);
@@ -6595,11 +6575,6 @@ void panel_close(app *a, int lv, bool cut)
 int panel_base(void)
 {
 	return mm_base(anim_now(), panel_settle(mm_depth()) > 0);
-}
-
-void panel_base_close(int lv)
-{
-	mm_close(lv, anim_now(), 0, false);
 }
 
 /* MENU closed the screens over the one on top, and stops there: MP4's
