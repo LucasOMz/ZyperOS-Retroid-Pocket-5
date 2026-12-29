@@ -2109,8 +2109,14 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * the launcher shows that, not its menu. And whether the core asked for
 	 * the motor, for the in-game menu's Rumble row (an old launcher reads
 	 * the verb alone). */
-	diatom_proto_send("PAUSED%s%s%s", g_pause_for[0] ? "\tfor=" : "", g_pause_for,
-	                  diatom_rumble_asked() ? "\trumble=1" : "");
+	{
+		char rec[32] = "";
+
+		/* And how long the recording that rests with it has run */
+		if (rec_on()) snprintf(rec, sizeof rec, "\trecms=%lu", (unsigned long)rec_ms());
+		diatom_proto_send("PAUSED%s%s%s%s", g_pause_for[0] ? "\tfor=" : "", g_pause_for,
+		                  diatom_rumble_asked() ? "\trumble=1" : "", rec);
+	}
 	g_pause_for[0] = '\0';
 	if (link_fd >= 0) diatom_proto_watch_fd(link_fd);
 
