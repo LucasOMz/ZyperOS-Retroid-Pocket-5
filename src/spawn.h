@@ -77,4 +77,11 @@ long spawn_own(char *const argv[], char *const envp[], const char *workdir);
  * `*status` (-1 for one a signal ended). Never waits. */
 bool spawn_ended(long pid, int *status);
 
+/* Wait for the end of the child `pid`, as long as it takes, and reap it: its
+ * exit status, or -1 (one a signal ended, or no child). Nothing else is done
+ * meanwhile: no button is read (plat_run reads POWER's, for a program that
+ * has the screen) and no watchdog fed, so on the main thread the caller holds
+ * it (src/wdog.h). */
+int spawn_wait(long pid);
+
 #endif
