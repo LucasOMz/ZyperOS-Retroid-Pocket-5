@@ -485,10 +485,10 @@ check-levelfeel: $(LEVELFEEL_TEST)
 	@./$(LEVELFEEL_TEST)
 
 $(LEVELFEEL_TEST): test/levelfeel_test.c src/levels.c src/levels.h src/audio.c src/pace.c src/pace.h \
-                   src/eqdsp.h src/diatom.h port/boost.h port/osdbar.h include/diatom_port.h
+                   src/tapesound.c src/tapesound.h src/eqdsp.h src/diatom.h port/boost.h port/osdbar.h include/diatom_port.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
-	      -Iinclude -Isrc -o $@ test/levelfeel_test.c src/levels.c src/audio.c src/pace.c -lm -lpthread
+	      -Iinclude -Isrc -o $@ test/levelfeel_test.c src/levels.c src/audio.c src/pace.c src/tapesound.c -lm -lpthread
 
 # The frames a game emulated, and the pictures it drew, from the calls to
 # retro_run and the sound the core made (src/emumeter.h): Speed is the
