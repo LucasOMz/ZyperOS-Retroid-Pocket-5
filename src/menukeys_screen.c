@@ -846,6 +846,7 @@ void mk_lock_shot(app *a, float k)
 
 	mp4lock_engage(&l, 1000, false);
 	if (k > 0) {
+		l.holding = true;
 		l.held_from = 1000;
 		l.key[0].down = l.key[1].down = true;
 		l.now = 1000 + (unsigned)(k * mp4lock_hold(&l));
