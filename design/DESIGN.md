@@ -13893,21 +13893,23 @@ whose kernel has the USB host and whose AXP2202's Type-C logic says which end
 gives the power; not the Smart Pro, whose Type-C logic is off, so its port is
 never read for a link).
 
-**A port's Graphics** (2026-12-22). A port that is an FNA game (Celeste,
-TMNT: Shredder's Revenge) draws through FNA3D, which has an OpenGL
-renderer and a Vulkan one; every other port draws with OpenGL itself and
-has no choice. On a system with ZyperOS's FNA3D (the GKD Pixel 2, the
-R36S's card and the G350, `src/portgfx.h`) such a port's details page has a **Graphics** row
-in the Core row's place (the Ports shelf has one core, so no page has
-both): **OpenGL** or **Vulkan**, the products' names in every language,
-turned by Left, Right or A, kept at once, for the port's next start.
-`graphics.<TAG>.<file>` in the handheld's database, as a game's own core:
-the card can go to a handheld with another GPU. Only a pick that is not
-the port's start is kept. A port starts with Vulkan unasked only when it
-was measured faster with it, same scene and picture checked (Celeste);
-every other with OpenGL, as its script sets it, since Vulkan takes more
-memory and is not faster everywhere. No row in the in-game menu over the
-port: the choice takes a start, and the page that says so is this one.
+**A port's Graphics** (2026-12-22). Every port has a **Graphics** row
+in place of Core on its details page. The Ports shelf has one core.
+PortMaster itself manages ports and has no Graphics row. The owning
+shelf and card determine the row, including in Favorites and Search.
+
+The row says **Default** in the current language when the launcher
+leaves graphics to the port. The cursor skips it. It has no choices
+and writes no setting. Only an FNA game with a compatible FNA3D library
+on a system with ZyperOS's FNA3D can offer a choice (`src/portgfx.h`).
+For those games, Left, Right or A switches between **OpenGL** and
+**Vulkan** for the next start. The handheld stores only a change from
+the initial renderer in its own database under `graphics.<TAG>.<file>`.
+A different handheld can use a different GPU. A port starts with Vulkan
+by default only where tests showed a speed gain in the same scene and
+a correct picture (Celeste). Other games with a choice start with OpenGL.
+Vulkan takes more memory and can run slower. The in-game menu has no
+Graphics row because a change takes effect at the next start.
 A start with Vulkan that shows no frame, however it ends, keeps OpenGL
 for the port (`src/portgfx.h`), and the row says OpenGL until the player
 turns it back. Where Vulkan cannot start at all, that same start is drawn
@@ -13917,7 +13919,7 @@ and not when the player or POWER ended it). Back on the shelf, Zyper's
 slab (the song pop-up's, 11.12) says it for hold-long, the port's name
 over "Starts with OpenGL now", whatever Song Pop-up is set to (picked
 2026-12-23, with the row on the details page alone and its values the
-names alone). A port with save states (`portstates.txt`) has no row and
+names alone). A port with save states (`portstates.txt`) shows **Default** and
 always starts with OpenGL, whatever was picked before: a state must come
 back, and none was ever saved and loaded with Vulkan.
 

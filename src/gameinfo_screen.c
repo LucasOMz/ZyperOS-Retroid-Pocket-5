@@ -102,11 +102,13 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 			gi->core_live = core_game_choices(s, g->file, ch, GAME_CORES, NULL) > 1;
 		}
 	}
-	/* A port's Graphics, where it has the choice (src/portgfx.h) */
-	{
+	/* The owning shelf says whether this is a port. The launcher says
+	 * only whether it offers a choice on this card (src/portgfx.h). */
+	gi->port = !strcmp(s->core, PORT_CORE) && !is_apps(s) && !pm_is_entry(a, owner, g);
+	if (gi->port) {
 		const char *gfx = port_graphics(s, root, folder, g->file);
 
-		if (gfx[0]) snprintf(gi->graphics, sizeof gi->graphics, "%s", portgfx_name(gfx));
+		if (gfx[0]) gi->graphics = portgfx_name(gfx);
 	}
 	/* Its file, brackets and all (DESIGN.md 11.69), and a set's discs.
 	 * Only a file that is on the card: Install PortMaster's entry and
@@ -278,7 +280,7 @@ static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 
 	memset(c->choice, 0, sizeof c->choice);
 	/* A port's Graphics, in the Core row's place: its two names */
-	if (c->gi.graphics[0]) {
+	if (c->gi.graphics) {
 		static const char *const GFX[] = { "OpenGL", "Vulkan" };
 
 		for (i = 0; i < n; i++)

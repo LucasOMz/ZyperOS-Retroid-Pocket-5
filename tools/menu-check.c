@@ -3084,6 +3084,26 @@ static void info_rows(void)
 		rg.free_notice = true;
 		rn = gi_rows(rr, &rg, true);
 		ck(j + 1 < rn && rr[j + 1].live, "live with one");
+		/* Even at capacity Graphics takes Core's place. A fixed value
+		 * must not take the cursor or hide the footer. */
+		{
+			menu_row full[GI_MAX + GI_FOOT + 1];
+			int gfx;
+
+			rg.core[0] = '\0';
+			rg.port = true;
+			rn = gi_rows(full, &rg, true);
+			for (gfx = 0; gfx < rn && strcmp(full[gfx].label, "Graphics"); gfx++) {}
+			ck(rn == GI_MAX && gfx < rn && !full[gfx].live && !strcmp(val(&full[gfx]), "Default"),
+			   "a fixed port shows Graphics as a fact, in Core's place");
+			ck(gfx < rn && menu_step_sel(full, rn, gfx - 1, 1) != gfx &&
+			   menu_step_sel(full, rn, gfx + 1, -1) != gfx, "the cursor skips fixed Graphics both ways");
+			ck(gi_foot(full, rn, true) == GI_MAX + GI_FOOT, "the full page still fits with its footer");
+			rg.graphics = "Vulkan";
+			rn = gi_rows(full, &rg, true);
+			ck(gfx < rn && full[gfx].live && !strcmp(val(&full[gfx]), "Vulkan") &&
+			   menu_step_sel(full, rn, gfx - 1, 1) == gfx, "a renderer choice is a stop in the same place");
+		}
 	}
 }
 

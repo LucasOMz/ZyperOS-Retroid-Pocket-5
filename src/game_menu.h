@@ -175,12 +175,11 @@ typedef struct {
 	/* ...and steppable (core_game_step): its shelf offers more than one
 	 * core here, so the game can have one of its own (2026-11-27) */
 	bool  core_live;
-	/* What a port draws with, where it has the choice (src/portgfx.h: an
-	 * FNA game on a system with ZyperOS's FNA3D): "OpenGL" or "Vulkan",
-	 * stepped by Left, Right or A, for its next start; "" for no row. In
-	 * the Core row's place: the Ports shelf has one core, so no page has
-	 * both, and the page has no more rows than GI_MAX */
-	char  graphics[16];
+	/* A port has Graphics in Core's place. Only a choice has a name
+	 * (portgfx_name's OpenGL or Vulkan); NULL leaves the port's own
+	 * start alone and the row says Default in the current language. */
+	bool  port;
+	const char *graphics;
 	/* The game's file on the card (lib_file_shown), with the brackets its
 	 * title leaves out, "(USA) (Rev 1)", "(Disc 2)", by which one copy is
 	 * told from another (DESIGN.md 11.69); "" for an entry that is no file

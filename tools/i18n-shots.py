@@ -3369,13 +3369,20 @@ for _name in ("openbor-menu-display", "openbor-colors-page", "ports-menu-display
 for _name in ("ports-menu-display", "ports-menu-controls"):
     PORT_FOCUS[_name] = "Star Farm.sh"
 
-# A port's details page with its Graphics row (src/portgfx.h): Star Farm as
-# an FNA game (a libFNA3D.so.0 in its libs folder, put on the card below) on
-# a system that has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a folder made for the
-# shot); without that folder no other shot of the card has the row
-EXTRA["info-port-graphics"] = ("portdocs", "PRT", ["--screen", "games", "--info"])
-PORT_FOCUS["info-port-graphics"] = "Star Farm.sh"
-FNA3D_SHOTS = {"info-port-graphics"}
+# A port's Graphics (src/portgfx.h): Star Farm with matching FNA3D
+# libraries, and the same game with no system library and a stale pick.
+# Plain has no renderer choice even where the system has FNA3D.
+for _name, _file in (("info-port-graphics", "Star Farm.sh"), ("info-port-no-library", "Star Farm.sh"),
+                     ("card2-info-port-default", "Plain.sh")):
+    EXTRA[_name] = ("portdocs", "PRT", ["--screen", "games", "--info"])
+    PORT_FOCUS[_name] = _file
+FNA3D_SHOTS = {"info-port-graphics", "card2-info-port-default"}
+SHOT_SETTINGS["info-port-no-library"] = {"graphics.PRT.Star Farm.sh": "vulkan"}
+# With a Card row and no synopsis to open, the cursor starts on Favorite.
+EXTRA["card2-info-port-default"][2].extend(["--card2", "system"])
+SHOT_TEXT["card2-info-port-default"] = {"Roms/Ports/gamelist.xml":
+    "<gameList><game><path>./Plain.sh</path><releasedate>20040101T000000</releasedate>"
+    "<genre>Puzzle</genre></game></gameList>"}
 
 
 def fna3d_elf(names=("FNA3D_CreateDevice", "FNA3D_SwapBuffers")):
