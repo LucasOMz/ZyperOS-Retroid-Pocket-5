@@ -23,7 +23,7 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Twelve patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Thirteen patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
@@ -62,6 +62,8 @@
 # mk/patches/parallel-n64-dynarec-vectors.patch: the translator's passes ask
 # about all 29 host registers at once, with the CPU's vectors, not one after
 # another; the code that comes out is the same, byte for byte.
+# mk/patches/parallel-n64-texture-list.patch: a new texture in Glide64 looks
+# at the textures it replaces, not at every texture there is.
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
 # mk/patches/libco-aarch64-fpregs.patch): the dynarec needs libco (the core
@@ -108,7 +110,8 @@ tar -xzf "$TAR" -C "$SRC"
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-defer-textures.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-texture-size.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-dynarec-searches.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/parallel-n64-dynarec-vectors.patch")
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-dynarec-vectors.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-texture-list.patch")
 # What a game's shader programs leave in the GL driver: the source
 # before the glide-programs patch fails here
 sh "$ROOT/mk/n64-glide-programs-check.sh" "$SRC/parallel-n64-$PIN"
