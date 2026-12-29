@@ -43,6 +43,9 @@ extern void (*g_menu_side)(app *a, const menu_side *at);
 extern int    g_menu_side_w;
 extern int    g_menu_side_foot;
 extern bool   g_menu_pin_foot;
+/* A check's ear (--sendto-fit): each row as it is drawn, where it rests, and
+ * the top and bottom it must stand between to be seen whole */
+extern void (*g_menu_row_seen)(int row, int y, int h, int top, int bottom);
 extern bool   g_menu_secret;
 extern bool   g_menu_close;
 extern bool   g_menu_wide;

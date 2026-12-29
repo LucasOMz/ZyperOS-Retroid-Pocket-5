@@ -1393,6 +1393,7 @@ const char *shot_ask_item;
 const char *shot_ask_window;
 const char *shot_ask_rows_spec;
 bool shot_confirm_fit;
+bool shot_sendto_fit;
 int shot_quick_fit;
 int shot_quick = -1;
 bool shot_quick_game;
@@ -2675,6 +2676,10 @@ static void shot_compose_once(app *a)
 	if (shot_gamecontrols >= 0 && a->sys.count > 0) shot_draw_gamecontrols(a);
 	if (shot_controls_fit) controls_fit_report(a);
 	if (shot_ask) shot_ask_draw(a);
+	if (shot_sendto_fit) {
+		share_fit_report(a);
+		shot_sendto_fit = false;   /* once, as below */
+	}
 	if (shot_confirm_fit) {
 		confirm_fit_report(a);
 		shot_confirm_fit = false;   /* once: --flip composes the shot twice */

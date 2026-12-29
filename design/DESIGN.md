@@ -17882,7 +17882,10 @@ panel of the standard width like any other, more rows than fit scroll, A has
 nothing to do in it, and **B** or X closes it. While it is up no handheld is
 asked anything, and Send To is then as it was, the cursor on the same
 handheld (`share_look_rest`). Send To says it with the last row of its panel,
-the hint **X** Details, and before B's while it looks.
+the hint **X** Details, and before B's while it looks. Where more handhelds
+are near than the panel holds, they scroll and what stands under them keeps
+still (`menu_style.pin_foot`): the rule, "Looking for more", what goes and
+the hint.
 
 **Asking.** "Asking Brick 0C11" with the dots, what to do on the other one
 and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. A
@@ -18243,7 +18246,8 @@ offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
 `offer-card-more`, `offer-more` (more rows than fit), `offer-one`,
 `offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
 `offer-files-card`, `offer-port`, `offer-port-game`, `offer-ports`,
-`offer-port-long`; plain files not counted yet `to-list-items-count`,
+`offer-port-long`; that many near `to-list-near4` (`-last`, the cursor on the
+last of them); plain files not counted yet `to-list-items-count`,
 `to-list-item-one-count`; X on Send To `to-details-app`,
 `to-details-games`, `to-details-many`; nobody found for ten seconds
 `to-looking-version`, `to-looking-app-version` (the most lines it has), one of
