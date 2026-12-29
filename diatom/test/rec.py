@@ -493,7 +493,9 @@ if r: check("SETREC end=1 with none is answered", lines(r, "REC") == ["REC\tend=
 MS = "menu+select"
 r = run("the sheet over the game", f"40:{M};43:{ML};{43+HELD}:;150:{M};153:{MS};156:;", 260, keys="\tmenuquick=1", resume=2.0)
 if r:
-    check("it pauses for the sheet", lines(r, "PAUSED") == ["PAUSED\tfor=quick"], r.got)
+    said_ms = [re.fullmatch(r"PAUSED\tfor=quick\trecms=(\d+)", l) for l in lines(r, "PAUSED")]
+    check("it pauses for the sheet, and says how long the recording has run",
+          len(said_ms) == 1 and said_ms[0] and 500 < int(said_ms[0][1]) < 3000, r.got)
     if r.recs:
         g = whole(r)
         check("one recording, and the sheet's two seconds are not in it", len(r.recs) == 1 and g["end"] < 5.5 * RATE,
