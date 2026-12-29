@@ -523,7 +523,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 |---|---|
 | **Left/Right** | move left or right along the shelf |
 | **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
-| **L1/R1** | jump three systems on the systems row, a screenful on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
+| **L1/R1** | jump three systems on the systems row, seven games on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
 | **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
@@ -897,7 +897,7 @@ The standalone Flycast, when a card has it for the Dreamcast, gets the same
 tabs. Its buttons are set in its own menus, so All Controls there has only
 the In a game page.
 
-**About ZyperOS has six pages**, changed with Left/Right. The first shows the
+**About ZyperOS has six tabs**, changed with L1 and R1, or Left and Right. The first shows the
 version, network address, battery charge and awake time. The second shows the
 card's used, available and total storage in decimal GB, then estimated battery
 health, full-charge capacity and design capacity in mAh. On a handheld built
@@ -945,7 +945,7 @@ than any one console:
 | **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and SSH over USB; on a development image, `On` keeps the USB link to a computer always up, with `Off` a message says when one is plugged in - see **Plugging into a computer** |
 | **ScreenScraper** | in Connections, under USB Accessories: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list. **Show Game on Profile** is `On` (as it ships) or `Off`: whether your RetroAchievements profile shows the game you are playing, on Wi-Fi and for games with achievements. Apps that read your profile, for a Discord status say, see it too. Off, achievements still unlock and still go to your account |
-| **About ZyperOS** | in System, under Update Channel: six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
+| **About ZyperOS** | in System, under Update Channel: six tabs: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
 | **Developer Tools** | System's last row, under Developer Mode, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 | **Test This Build** | on a test build (a release candidate or a test card) alone, Help's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
 | **Controls** | in Help: every button and what it does, a page per place |
@@ -3800,7 +3800,7 @@ with no perspective or reflection on these pages.
 
 The shelf always runs horizontally. Left and right move between systems or games.
 L1 and R1 jump three systems on the systems row, coming round past either end
-as a step does, and a screenful on a games shelf.
+as a step does, and seven games on a games shelf's Covers and Video.
 Up and down jump by initial on a games or album shelf. A opens a system or starts a game.
 B returns to the systems row. Fancy Pants and UI Direction are removed.
 Old saved layout and card-style values do not change this behavior.
