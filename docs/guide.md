@@ -2375,8 +2375,8 @@ USB-A to USB-C cable (a USB-C to USB-C one leaves the computer waiting for
 power), and **Computer Connected** comes within about two seconds, with the
 screen on. A computer does not charge the R36S, which charges from its other
 port: its **USB Cable** says **Off** in place of **Charge Only**. The R36S
-Plus, the R36H Pro Max, the R36XX, the R36S-V30 and the RGB20S have no
-message. You can also open **USB File Transfer** first and then plug
+Plus, the R36H Pro Max, the R46H, the R36XX, the R36S-V30 and the RGB20S have
+no message, nor has an R36S with a motor its owner added. You can also open **USB File Transfer** first and then plug
 the computer in; leaving the screen gives the port
 back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
 on the computer, a USB-A to USB-C adapter into it, and a USB-C to USB-C
