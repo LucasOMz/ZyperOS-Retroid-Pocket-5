@@ -9,7 +9,7 @@ import kotlinx.parcelize.Parcelize
  * The card read back isn't the image. Its first byte that differs is [at], of an image of [size]:
  * the [card] has these bytes there (hex) where the [image] has those, and [differ] of the
  * [compared] bytes from its piece on differ. [again] is whether that piece, read again by itself, was
- * the image's; null when the reader didn't answer.
+ * the image's; null when the reader didn't answer or [firstReadStopped] was not confirmed.
  */
 @Parcelize
 class VerificationFailedException(
@@ -20,6 +20,7 @@ class VerificationFailedException(
     val card: String,
     val image: String,
     val again: Boolean?,
+    val firstReadStopped: Boolean = true,
 ) : FatalException("Verification failed") {
     override fun getUiMessage(context: Context): String {
         return context.getString(R.string.zy_err_check)
@@ -34,6 +35,6 @@ class VerificationFailedException(
             when (again) {
                 true -> "right"
                 false -> "wrong"
-                null -> "no answer"
+                null -> if (firstReadStopped) "no answer" else "skipped (first read may still be active)"
             }
 }
