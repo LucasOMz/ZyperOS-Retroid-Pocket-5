@@ -1611,6 +1611,18 @@ def a_card(folder, options):
 DEBUGFS = '/sys/kernel/debug'
 
 
+def no_debugfs():
+    """These mounts as an image without debugfs has them. Ubuntu mounts it as
+    it starts, so what a case says of such an image was said of one with it,
+    and one more on the same place is refused (GitHub's runner, 2026-12-29).
+    What is mounted under it goes along. Only in mounts of this run's own
+    (as_root): the computer keeps its debugfs"""
+    if os.readlink('/proc/self/ns/mnt') == os.readlink('/proc/1/ns/mnt'):
+        raise RuntimeError('these are the computer\'s own mounts, not the check\'s')
+    while DEBUGFS in mounts():
+        subprocess.run(['umount', '-l', DEBUGFS], check=True)
+
+
 @case(MOUNTS)
 def read_only_card():
     top = Path(tempfile.mkdtemp(dir=TMP))
@@ -1643,9 +1655,11 @@ def read_only_card():
             seen.update(helper=mounts(f'/proc/{run.p.pid}/mountinfo'), journal=run.journal(), outside=outside())
             run.say(f'answer {s["seq"]} 0')
 
+    no_debugfs()
     for what in ('', ', with debugfs in the image'):
         if what:
             mount('-t', 'debugfs', 'none', DEBUGFS)
+        yield from expect(f'the image is that one{what}', mounts().get(DEBUGFS, ('none',))[0], 'debugfs' if what else 'none')
         before = outside()
         for f in (top / 'said', top / 'out'):
             f.unlink(missing_ok=True)
