@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Run the image's lib32 recipe with both Mesa builds named after the same CPU."""
 import json
+import os
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -37,6 +39,26 @@ def install(root, on=True, error=None, gl32=False):
         assert result.returncode == 0, result.stderr
 
 
+def check_cache_sync(root, files):
+    # Buildroot applies each enabled global patch directory after the package patches.
+    config = [BR / "configs" / files["DEFCONFIG"]] + [BR / "board" / f for f in files["FRAGMENTS"].split()]
+    paths = [line.split("=", 1)[1].strip('"') for path in config for line in path.read_text().splitlines()
+             if line.startswith("BR2_GLOBAL_PATCH_DIR=")][-1]
+    dirs = [Path(d.replace("$(BR2_EXTERNAL_PX2_PATH)", str(BR))) for d in paths.split()]
+    assert BR / "board/zyperos/patches" in dirs, "armhf Vulkan lost the shared patches"
+    source = root / "src/panfrost/lib/kmod/pan_kmod.c"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(Path("tools/fixtures/panvk/sync-range.c").read_bytes())
+    for directory in dirs:
+        for patch in sorted((directory / "mesa3d-px2").glob("*.patch")):
+            if "+++ b/src/panfrost/lib/kmod/pan_kmod.c" in patch.read_text():
+                subprocess.run(["git", "apply", patch], cwd=root, check=True)
+    exe = root / "sync-range"
+    subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=c11", "-Wall", "-Wextra",
+                    "-Werror", source, "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+
+
 def check_flavors(root):
     # Run the selection that precedes the recursive build, without starting Buildroot.
     select = '. "$1"; flavor_lib32 "$2"'
@@ -50,6 +72,7 @@ def check_flavors(root):
     flavor = (BR / "board/lib32/lib32vk.flavor").read_text()
     files = dict(line.split("=", 1) for line in flavor.splitlines() if line and not line.startswith("#"))
     assert files["DEFCONFIG"] == "lib32_defconfig"
+    check_cache_sync(root, files)
     assert any("BR2_PACKAGE_MESA3D_PX2_PANVK=y" in (BR / "board" / f).read_text().splitlines()
                for f in files["FRAGMENTS"].split())
 
