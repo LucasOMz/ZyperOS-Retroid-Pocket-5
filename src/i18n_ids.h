@@ -1333,6 +1333,7 @@ typedef enum {
 	S_LAUNCH_WHY_BAD_RUNTIME,
 	S_LAUNCH_WHY_PROGRAM,
 	S_LAUNCH_WHY_CRASH,
+	S_LAUNCH_WHY_ERROR,
 	/* res/strings/levels.txt */
 	S_LEVELS_MUTED,
 	/* res/strings/library.txt */
