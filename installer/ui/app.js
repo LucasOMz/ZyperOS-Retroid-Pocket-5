@@ -578,11 +578,15 @@ function stockBoards(device) {
 }
 
 // Whether what was read (`s`) is a card with ZyperOS's own system, also one whose boot file could not be read
-const zyper = (s) => s.found === "zyperos" || state.cards.some((c) => c.device && (s.key ? c.key === s.key : c.id === s.card));
+function zyper(s) {
+	return s.found === "zyperos" || state.cards.some((c) => c.device && (s.key ? c.key === s.key : c.id === s.card));
+}
 
 // Whether the only board a card fits is the one it has: a stock card's tree is that board's, and a ZyperOS card has to name
 // it. One that names only its screen panel never picks a board by itself, even where one board has that panel
-const stockNames = () => !state.stock || state.stock.found !== "zyperos" || state.stock.named;
+function stockNames() {
+	return !state.stock || state.stock.found !== "zyperos" || state.stock.named;
+}
 
 // Whether the board has to be picked: the stock card fits several, and Not
 // sure, which would drive panel 4, is then a choice too, never the default
