@@ -722,8 +722,6 @@ MOTION = [
     ("arm-tap",     40,   "-",     "the motor's one short pulse as any hold on the settings pill is full (POWER's, SELECT's becoming MENU, Hold to Unlock opening, MENU+START's), at MENU > Sound > Rumble's level; none with no motor or with Rumble off"),
     ("hold-record", 600,  "-",     "MENU and the Screenshot button held this long in a game start a recording; let go sooner, the screenshot of the press; while one runs the press ends it (DESIGN.md 11.61)"),
     ("hold-rec-words", 3000, "-",  "the recording pill's words, how to stop it, before they close to its dot and its time"),
-    ("tape-pause",  2600, "-",     "the paused game as a tape on pause over the in-game menu, with VHS Effect on, before it clears (DESIGN.md 11.61)"),
-    ("tape-pause-out", 400, "-",   "...and its noise and its PAUSE going"),
     ("rec-blink",   1000, "-",     "the recording pill's dot, one blink: lit for the first half"),
     ("hold-boost",  1000, "-",     "a level key held this long on the top opens the boost past it; the charging cell fills over it, linearly, and drains back the same way when let go early"),
     ("tap-gap",     1000, "-",     "the most time between two presses on the top that count toward the three that open the boost; the charge drains after it"),

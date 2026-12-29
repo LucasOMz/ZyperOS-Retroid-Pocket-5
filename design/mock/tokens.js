@@ -652,14 +652,6 @@ window.ZYPER_TOKENS = {
       "ms": 3000,
       "curve": "-"
     },
-    "tape-pause": {
-      "ms": 2600,
-      "curve": "-"
-    },
-    "tape-pause-out": {
-      "ms": 400,
-      "curve": "-"
-    },
     "rec-blink": {
       "ms": 1000,
       "curve": "-"
