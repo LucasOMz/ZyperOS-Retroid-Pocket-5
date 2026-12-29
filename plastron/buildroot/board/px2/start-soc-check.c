@@ -18,7 +18,9 @@
  * patches/linux/9-px2-rk817-wear6-external-status.patch) with the launcher's
  * CH_MA_OVER (src/charging.h), a charge while off (rk817_charged_while_off
  * and RK817_OFF_CHARGE_SOC,
- * patches/linux/9-px2-rk817-wear6-off-charge.patch), and the Pixel 2's
+ * patches/linux/9-px2-rk817-wear6-off-charge.patch), a level the voltage rules
+ * out (rk817_sure_level, rk817_sure_most_uv and the RK817_SURE_ limits,
+ * patches/linux/9-px2-rk817-wear7-ruled-out.patch), and the Pixel 2's
  * OCV table, internal resistance, design minimum and maximum and charge's end
  * current, taken out of its device tree (dts/rk3326s-gkd-pixel2.dts), with
  * the R36S's design maximum, resistance and OCV table, and the voltage it
@@ -70,6 +72,8 @@ enum {
 #endif
 
 static int fails, checks;
+
+typedef int (*level_table)(int uv);
 
 #define CHECK(cond, ...) do { \
 	checks++; \
@@ -177,6 +181,146 @@ static int updates(int *run, int n, int rest_true, int ua, int r_uohm, int count
 	while (n-- > 0)
 		due += update(run, rest_true, ua, r_uohm, counter, plugged_in, held);
 	return due;
+}
+
+/* One update of a level the voltage may rule out, as rk817_sure_cal reads the
+ * battery: `mv` and `ma` the reading, `soc` the counter's level in percent,
+ * `table` and `r_uohm` the device tree's. The level it sets, or -1. */
+static int sure(int *run, level_table table, int r_uohm, int mv, int ma, int soc)
+{
+	int uv = mv * 1000, ua = ma * 1000;
+	int to = rk817_sure_level(run, ua, rk817_sure_most_uv(uv, ua, r_uohm), uv - RK817_SURE_SETTLE_UV,
+				  soc * 1000, table(rk817_rest_uv(uv, ua, r_uohm)) * 1000,
+				  table(uv - RK817_SURE_SETTLE_UV) * 1000);
+
+	return to < 0 ? -1 : (to + 500) / 1000;
+}
+
+/* `n` updates in a row with the same reading, the counter following what is
+ * set: the level after them */
+static int sure_after(level_table table, int r_uohm, int mv, int ma, int soc, int n)
+{
+	int run = 0, to;
+
+	while (n--)
+		if ((to = sure(&run, table, r_uohm, mv, ma, soc)) >= 0)
+			soc = to;
+	return soc;
+}
+
+static void ruled_out(void)
+{
+	printf("start-soc-check: a level the voltage rules out (9-px2-rk817-wear7-ruled-out.patch)\n");
+	CHECK(RK817_SURE_LEAST_SOC > ZYPEROS_BATT_EMPTY_PCT * 1000 && RK817_SURE_EMPTY_SOC >= RK817_SURE_LEAST_SOC &&
+	      RK817_SURE_EMPTY_SOC < RK817_SURE_HIGH_SOC,
+	      "the least it says (%d) is over ZyperOS's power-off at %d%%, and what it lowers to is under what it lowers from",
+	      RK817_SURE_LEAST_SOC, ZYPEROS_BATT_EMPTY_PCT);
+	{
+		/* An R36S clone's starts as its logs have them (ZyperOS 1.1.2
+		 * and 1.1.3-rc.1, 2026-12): the kernel's reading right after the
+		 * start, and the level it said. low, high: where three minutes
+		 * of the same reading must leave the level. */
+		static const struct {
+			int mv, ma, said, low, high;
+		} r[] = {
+			/* Empty, on the charger */
+			{ 3417, 1027, 81, 5, 10 },
+			{ 3415, 1656, 80, 5, 10 },
+			/* Charged, on the charger: left alone until it is out */
+			{ 4109, 682, 0, 0, 0 },
+			{ 4164, 824, 1, 1, 1 },
+			{ 3954, 184, 0, 0, 0 },
+			{ 4165, 858, 0, 0, 0 },
+			{ 4166, 684, 3, 3, 3 },
+			/* The same battery with the cable out: its sample then */
+			{ 3965, -44, 0, 80, 90 },
+			{ 3965, -44, 1, 80, 90 },
+			/* Right, or only doubted: left alone */
+			{ 3957, -185, 99, 99, 99 },
+			{ 3940, -183, 88, 88, 88 },
+			{ 3857, -288, 100, 100, 100 },
+			{ 3828, -225, 81, 81, 81 },
+			{ 3939, -170, 90, 90, 90 },
+			{ 3991, 63, 100, 100, 100 },
+			/* An R36S restarted on its charger */
+			{ 3962, 1434, 21, 21, 21 },
+			{ 4049, 1446, 8, 8, 8 },
+			{ 4100, 789, 73, 73, 73 },
+		};
+		int i, got;
+
+		for (i = 0; i < (int)(sizeof r / sizeof r[0]); i++) {
+			got = sure_after(r36s_ocv2cap, R36S_R_UOHM, r[i].mv, r[i].ma, r[i].said, RK817_SURE_LOW_UPDATES);
+			CHECK(got >= r[i].low && got <= r[i].high,
+			      "%d%% said, %d mV read at %d mA: %d to %d%% after three minutes (%d%%)",
+			      r[i].said, r[i].mv, r[i].ma, r[i].low, r[i].high, got);
+		}
+	}
+	CHECK(sure_after(r36s_ocv2cap, R36S_R_UOHM, 3965, -44, 0, 1) == RK817_SURE_LEAST_SOC / 1000 &&
+	      sure_after(r36s_ocv2cap, R36S_R_UOHM, 3965, -44, 0, RK817_SURE_LOW_UPDATES - 1) == RK817_SURE_LEAST_SOC / 1000,
+	      "a charged battery at 0%% reads %d%% from the first update, and that until the last of the three minutes",
+	      RK817_SURE_LEAST_SOC / 1000);
+	CHECK(sure_after(ocv2cap, PX2_R_UOHM, 3300, 900, 60, RK817_SURE_HIGH_UPDATES - 1) == 60 &&
+	      sure_after(ocv2cap, PX2_R_UOHM, 3300, 900, 60, RK817_SURE_HIGH_UPDATES) == RK817_SURE_LEAST_SOC / 1000,
+	      "an empty Pixel 2 on its charger at 60%%: not on the first two updates, %d%% on the third",
+	      RK817_SURE_LEAST_SOC / 1000);
+	CHECK(sure_after(r36s_ocv2cap, R36S_R_UOHM, 3480, 300, 81, RK817_SURE_HIGH_UPDATES) == RK817_SURE_EMPTY_SOC / 1000,
+	      "an empty battery whose rough table gives %d%%: %d%% at most",
+	      r36s_ocv2cap(rk817_rest_uv(3480000, 300000, R36S_R_UOHM)), RK817_SURE_EMPTY_SOC / 1000);
+	{
+		int run = 0, i, set = 0;
+
+		for (i = 0; i < 10; i++) {
+			set += sure(&run, ocv2cap, PX2_R_UOHM, 3300, 900, 60) >= 0;
+			set += sure(&run, ocv2cap, PX2_R_UOHM, 3300, 900, 60) >= 0;
+			set += sure(&run, ocv2cap, PX2_R_UOHM, 3700, 900, 60) >= 0;
+		}
+		CHECK(!set, "a run broken by one reading that allows the level starts again (%d)", set);
+		for (i = 0; i < 100; i++)
+			set += sure(&run, r36s_ocv2cap, R36S_R_UOHM, 3965, i % 20 ? -44 : 300, 20) >= 0;
+		CHECK(!set, "charge going in now and then: a level is never raised (%d)", set);
+	}
+	{
+		/* Batteries whose counter is right, from new to one of four
+		 * times the device tree's resistance (worn, or cold), giving up
+		 * to 1.2 A or taking up to 2 A, not settled by 40 mV either way.
+		 * The cell is the Pixel 2's, read through its own table and
+		 * through the R36S's, which is rougher than any difference
+		 * between two cells. */
+		int pct, times, ma, off, bad = 0, n = 0, run, low = 0;
+
+		for (pct = 0; pct <= 100; pct++)
+			for (times = 1; times <= 4; times++)
+				for (ma = -1200; ma <= 2000; ma += 40)
+					for (off = -40; off <= 40; off += 40) {
+						int mv = (rest_at(pct) + off * 1000) / 1000;
+						int p = mv + (int)((s64)ma * PX2_R_UOHM * times / 1000000);
+						int r = mv + (int)((s64)ma * R36S_R_UOHM * times / 1000000);
+
+						if (ma > 0 && p > 4350) p = 4350;
+						if (ma > 0 && r > 4350) r = 4350;
+						n += 2;
+						bad += sure_after(ocv2cap, PX2_R_UOHM, p, ma, pct, 30) != pct;
+						bad += sure_after(r36s_ocv2cap, R36S_R_UOHM, r, ma, pct, 30) != pct;
+					}
+		CHECK(!bad, "a counter that is right stays, whatever the battery's resistance and load (%d of %d changed)", bad, n);
+
+		/* And any wrong counter: a battery under 30% is never raised over 5%, none is set to the power-off's level */
+		for (bad = 0, n = 0, pct = 0; pct <= 100; pct++)
+			for (times = 1; times <= 4; times++)
+				for (ma = -1200; ma <= 2000; ma += 80)
+					for (run = 0; run <= 100; run += 4) {
+						int r = rest_at(pct) / 1000 + (int)((s64)ma * R36S_R_UOHM * times / 1000000);
+						int to;
+
+						if (ma > 0 && r > 4350) r = 4350;
+						to = sure_after(r36s_ocv2cap, R36S_R_UOHM, r, ma, run, 30);
+						n++;
+						bad += pct < 30 && to > run && to > RK817_SURE_LEAST_SOC / 1000;
+						low += to != run && to <= ZYPEROS_BATT_EMPTY_PCT;
+					}
+		CHECK(!bad && !low, "a wrong counter: an empty battery never gets a high level (%d of %d), and no level is set at the power-off's (%d)", bad, n, low);
+	}
 }
 
 int main(void)
@@ -774,6 +918,8 @@ int main(void)
 	CHECK(!rk817_charged_while_off(100000, -1), "no level kept: nothing to compare");
 	CHECK(!rk817_charged_while_off(95000, 100000) && !rk817_charged_while_off(97000, 100000),
 	      "a Pixel 2 charged full rests under the level kept: no charge while off");
+
+	ruled_out();
 
 	printf("start-soc-check: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

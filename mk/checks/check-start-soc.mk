@@ -33,4 +33,10 @@ CHECKS += check-start-soc
 #| (`9-px2-rk817-wear6-external-status.patch`'s `rk817_external_status`): Charging with current
 #| going in, Discharging with the battery giving, never Not charging under 100% on either, and Full
 #| at 100% while the current stays under 100 mA either way, the launcher's own limit
-#| (`CH_MA_OVER`)
+#| (`CH_MA_OVER`); and a level the voltage rules out (`9-px2-rk817-wear7-ruled-out.patch`'s
+#| `rk817_sure_level`): an R36S clone's starts as its logs have them, 80 and 81% said by an empty
+#| battery on the charger, 5 to 10% on the third 8 s update, and 0% by a charged one, 5% from the
+#| first update and the voltage's after three minutes off the charger; none raised while charge goes
+#| in, none set to the power-off's 2%; and a counter that is right left alone, over every level, up
+#| to four times the device tree's resistance, 1.2 A out to 2 A in, through the Pixel 2's table and
+#| the R36S's
