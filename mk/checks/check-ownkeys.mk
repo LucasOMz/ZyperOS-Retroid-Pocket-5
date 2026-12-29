@@ -3,7 +3,7 @@ CHECKS += check-ownkeys
 #| (`src/device/evown.h`): the launcher's, Diatom's, portkeys's, zyhome's and plastron's own searches
 #| for them, cut out of their sources, over a keyboard and two pads that send POWER and are listed
 #| first, then last; and `src/device/outdev.c` reading those: a plug, an unplug with a button held,
-#| a flush, and the menu over a port; Diatom's reading of them for a game (`diatom/port/usbpad.c`: a tap
+#| a flush, the menu over a port, and a pad a program made (Steam's for its game) left alone; Diatom's reading of them for a game (`diatom/port/usbpad.c`: a tap
 #| between two polls, the sticks as sticks, a pad that comes during a game or goes with a button held);
 #| and portkeys's over a port (`tools/pkusb.h`): a pad's button the joypad's own code for it, one both
 #| hold down once and up with the last, its guide MENU, a keyboard left to the port but for its volume

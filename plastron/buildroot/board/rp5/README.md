@@ -246,6 +246,11 @@ the Mesa ROCKNIX runs, with its patches (`mk/build-steam-mesa.sh`), and the CPU
 runs on `ondemand`, ROCKNIX's, no longer `schedutil` (`S01governor`; `Steam.sh`
 for a card from before). Not tried on the unit yet, nor measured.
 
+In a game the pad did nothing, while Steam's own screens heard it (2026-12-29).
+Steam makes a pad of its own for each game and says it is USB's, and portkeys
+took it for one plugged in and held it alone. What a program made is no longer
+taken (`src/device/outread.c`). Not tried on the unit yet.
+
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
   for `qca/htbtfw20.tlv` and `qca/htnv20.bin`, the files ROCKNIX's image has for

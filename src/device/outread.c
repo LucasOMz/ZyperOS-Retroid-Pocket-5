@@ -32,13 +32,23 @@ static bool outdev_busy;                /* a key of one went down or up, whateve
 
 static void outdev_hush(void *ctx, in_button b, bool down) { (void)ctx; (void)b; (void)down; }
 
-/* Whether eventN is a USB device's */
+/* Whether eventN is a USB device's. Its bus alone does not say so: a program
+ * can make a pad (uinput) and give it any. Steam makes one for each game and
+ * says USB (SDL's name for it begins 03000000de280000), and portkeys took it
+ * for one plugged in and held it, so the game had no pad. The kernel has what
+ * a program made under devices/virtual, which nothing plugged in is. */
 static bool outdev_usb(int node)
 {
-	char path[64];
+	char path[64], at[256];
 	unsigned bus = 0;
+	ssize_t n;
 	FILE *f;
 
+	snprintf(path, sizeof path, "/sys/class/input/event%d", node);
+	if ((n = readlink(path, at, sizeof at - 1)) > 0) {
+		at[n] = '\0';
+		if (strstr(at, "/virtual/")) return false;
+	}
 	snprintf(path, sizeof path, "/sys/class/input/event%d/device/id/bustype", node);
 	if (!(f = fopen(path, "re"))) return false;
 	if (fscanf(f, "%x", &bus) != 1) bus = 0;

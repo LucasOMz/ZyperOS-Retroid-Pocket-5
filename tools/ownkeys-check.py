@@ -655,6 +655,16 @@ const usb_port *plat_usb_port(void) { return &w_port; }
 	w_made[w_nmade++] = w_node(W_XBOX);
 	outdev_poll(&st);
 	CHECK(w_grab[W_KBD] && w_grab[W_XBOX] && !w_grab[W_BT] && !w_grab[W_PAD], "held for the menu over a port");
+
+	/* A pad a program made (Steam's for its game) says USB too, and is the
+	 * game's: never opened to read here, never held */
+	w_there[W_XBOX] = false;
+	outdev_poll(&st);
+	w_there[W_XBOX] = w_made_up[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	outdev_poll(&st);
+	CHECK(!w_open[W_XBOX] && !w_grab[W_XBOX], "a program's own pad left to who it is for");
+	w_made_up[W_XBOX] = false;
 '''),
 }
 
@@ -665,6 +675,17 @@ typedef struct { bool held[IN_COUNT]; int edges; } in_state;
 static void plat_in_out(in_state *st, in_button b, bool down) { st->held[b] = down; st->edges++; }
 static int inotify_init1(int f) { (void)f; return W_WATCH; }
 static int inotify_add_watch(int fd, const char *p, uint32_t m) { (void)fd; (void)p; (void)m; return 1; }
+/* sysfs's link for a node: one plugged in, or one a program made (uinput) */
+static bool w_made_up[W_COUNT];
+static ssize_t w_readlink(const char *path, char *to, size_t len)
+{
+	int n;
+
+	if (sscanf(path, "/sys/class/input/event%d", &n) != 1 || n >= W_COUNT || !w_there[w_at[n]]) return -1;
+	return snprintf(to, len, w_made_up[w_at[n]] ? "../../devices/virtual/input/input%d/event%d"
+	                                            : "../../devices/platform/usb1/1-1/1-1:1.0/input/input%d/event%d", n, n);
+}
+#define readlink(p, t, l) w_readlink(p, t, l)
 static FILE *w_fopen(const char *path, const char *mode)
 {
 	static char text[16];

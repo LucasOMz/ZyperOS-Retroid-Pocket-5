@@ -99,7 +99,8 @@ static int w_openf(const char *path, int flags, ...)
 
 static int w_closef(int fd)
 {
-	if (fd >= W_FD && fd < W_FD + W_COUNT) w_open[fd - W_FD] = false;
+	/* a grab goes with its file (evdev_release) */
+	if (fd >= W_FD && fd < W_FD + W_COUNT) w_open[fd - W_FD] = w_grab[fd - W_FD] = false;
 	return 0;
 }
 
