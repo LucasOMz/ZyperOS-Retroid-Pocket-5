@@ -667,10 +667,13 @@ static void frame_late(void)
 /* STUBCORE_RATE=period:kind:drawn:undrawn,...: the stub as ZyperOS's PPSSPP
  * with Frame Rate on Auto (src/diatom_rate.h), from each of the game's
  * refreshes on: kind 60 for a game that shows a picture at every one, 30 for
- * a film that shows one at every second one by itself; `drawn` and `undrawn`
- * are what a picture costs drawn and left out, us. A picture left out and
- * the drawn one after it come in one call. STUBCORE_RATE_OWN=1: a God of
- * War, whose own wait makes the 30. STUBCORE_RATE_LOG=path: a line a call,
+ * a film that shows one at every second one by itself, 13 for a game that
+ * shows 30 one and three refreshes apart in turn, 6 for a still screen, which
+ * PPSSPP hands over once in ten; `drawn` and `undrawn` are what a picture
+ * costs drawn and left out, us. A picture left out and the drawn one after it
+ * come in one call. The limit leaves out the one after two that came a
+ * refresh apart, and counts it on a still screen too. STUBCORE_RATE_OWN=1: a
+ * God of War, whose own wait makes the 30. STUBCORE_RATE_LOG=path: a line a call,
  * the refresh it began at, how many it lasted, the pictures left out (a for
  * the frontend's late one, l for the limit's, - for none) and the limit. */
 static struct { long from, kind, drawn, undrawn; } rate_at[8];
@@ -700,6 +703,13 @@ static void rate_load(void)
 	if (!env || !env(DIATOM_ENVIRONMENT_GET_RATE, &rate_shared)) rate_shared = NULL;
 }
 
+/* The refreshes to the game's next picture */
+static int rate_next(long kind, bool wait)
+{
+	if (kind == 13) return rate_gap == 1 ? 3 : 1;
+	return kind == 30 || wait ? 2 : 1;
+}
+
 /* A call's cost, and in `span` the refreshes it lasts */
 static long rate_run(void)
 {
@@ -720,9 +730,11 @@ static long rate_run(void)
 	} else if (frame_unshown) {
 		out = 'a';
 	}
-	rate_gap = rate_at[i].kind == 30 || (limit && rate_own) ? 2 : 1;
 	cost = rate_at[i].drawn + (out != '-' ? rate_at[i].undrawn : 0);
-	span = (unsigned)(rate_gap * (out != '-' ? 2 : 1));
+	span = 0;
+	if (rate_at[i].kind == 6) span = 10;
+	else for (int n = out != '-' ? 2 : 1; n > 0; n--)
+		span += (unsigned)(rate_gap = rate_next(rate_at[i].kind, limit && rate_own));
 	if (rate_log) {
 		fprintf(rate_log, "%ld %u %c %d\n", rate_period, span, out, limit);
 		fflush(rate_log);
