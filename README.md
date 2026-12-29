@@ -34,7 +34,7 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Bluetooth: controles | 🧪 Feito, falta confirmar no aparelho |
 | GameCube (Dolphin) | ✅ Funciona |
 | PlayStation 2 (ARMSX2) | ✅ Funciona, com a BIOS do seu próprio console em `Bios/pcsx2/bios` |
-| Steam, como um console na tela inicial | 🧪 Feito, falta confirmar no aparelho |
+| Steam, como um console na tela inicial | ✅ Funciona: login, Wi-Fi e controle nos jogos (testado no Terraria). QR code e desempenho ainda em teste |
 
 ## O aparelho
 
