@@ -24,6 +24,10 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 SHOW = 'Videos/Night Ferry/'

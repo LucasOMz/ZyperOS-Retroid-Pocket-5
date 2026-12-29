@@ -21,6 +21,10 @@ Skips, saying so, without Chrome, without build-native/zystream, or without the
 frame's files."""
 import base64, importlib.util, json, os, shutil, signal, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = os.path.join(HERE, "build-native", "zystream")
 spec = importlib.util.spec_from_file_location("readme_shots", os.path.join(HERE, "tools", "readme-shots.py"))

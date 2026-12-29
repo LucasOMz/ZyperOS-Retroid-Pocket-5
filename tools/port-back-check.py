@@ -30,6 +30,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 loader = importlib.machinery.SourceFileLoader('port_nostates', str(ROOT / 'tools/port-nostates-check.py'))
 ns = importlib.util.module_from_spec(importlib.util.spec_from_loader('port_nostates', loader))

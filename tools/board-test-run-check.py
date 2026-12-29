@@ -41,6 +41,10 @@ import sys
 import tempfile
 import time
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAM = ROOT / 'build-native' / 'zyperos-tests'
 SHORT_UNDO = ROOT / 'build-native' / 'zyperos-tests-undo1'

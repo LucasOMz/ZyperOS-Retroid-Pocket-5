@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
+import scratch
+
 BINARY = ROOT / 'build-native/zyperos'
 # The launcher with a short bound on how long POWER waits for a test's end
 SHORT = ROOT / 'build-native/zyperos-shortoff'
@@ -92,7 +94,7 @@ def main():
             return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-bt-walk-'))
+    tmp = Path(scratch.folder('zyperos-bt-walk-'))
     card, run, did = tmp / 'card', tmp / 'run', tmp / 'did'
     log = card / 'userdata/logs/board-tests.log'
     starts = []

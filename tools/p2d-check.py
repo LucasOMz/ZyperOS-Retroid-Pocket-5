@@ -89,6 +89,10 @@ import threading
 import time
 import zlib
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 P2D = ROOT / 'build-native' / 'p2d'
 FEED = ROOT / 'build-native' / 'p2d-feed'

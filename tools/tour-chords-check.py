@@ -36,6 +36,10 @@ BINARY = ROOT / 'build-native/zyperos'
 # Every handheld in config/handhelds (tools/handhelds.py)
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 DEVICES = tuple(ids())
 # Far beyond the slowest runner's answer: reached only when it never comes
 CEILING = 30

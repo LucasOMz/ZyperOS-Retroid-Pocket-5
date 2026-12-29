@@ -146,6 +146,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 SOON = 1.0
@@ -1420,6 +1422,7 @@ def main():
     subprocess.run([os.environ.get('CC', 'cc'), '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-O1', '-Isrc', '-o',
                     str(LEVEL), 'tools/zyrun-level.c', 'src/zyrun.c'], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as t:
+        scratch.programs()
         for shell, name in shells:
             one_shell(Path(t), shell, name)
             gaps(Path(t), shell, name)

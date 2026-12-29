@@ -55,6 +55,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 RESTART = 14
@@ -678,7 +680,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pico8-display-'))
+    tmp = Path(scratch.folder('zyperos-pico8-display-'))
     try:
         launch_sh(tmp)
         if BINARY.is_file():

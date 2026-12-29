@@ -37,6 +37,10 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 _spec = importlib.util.spec_from_file_location('homekeys', ROOT / 'tools/homekeys-check.py')

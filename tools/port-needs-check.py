@@ -44,6 +44,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
+import scratch
+
 FIX = ROOT / 'tools/fixtures/ports'
 PAGE = 'Install PortMaster'
 fails = []
@@ -96,7 +98,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-portneeds-'))
+    tmp = Path(scratch.folder('zyperos-portneeds-'))
     starts = []
 
     def start(name):
