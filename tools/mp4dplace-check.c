@@ -209,6 +209,26 @@ int main(void)
 	begin("100-cut", 0, false);
 	ends("a video fails after the first sound", "ERROR", "0", 10);
 	CHECK(!playing, "a broken video leaves the next game quiet");
+	/* No announce between the failure and the replacement local PLAY.
+	 * The daemon must not send the old error with the new file's STATE. */
+	command(-1, "PLAY\tpath=50\tpaused=1\tplay=77");
+	for (;;) {
+		pthread_mutex_lock(&S.mu);
+		bool held = S.state == ST_PAUSED && !q_len;
+		pthread_mutex_unlock(&S.mu);
+		if (held || !word()) break;
+	}
+	int pair[2];
+	char response[4096];
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) return 2;
+	announce(pair[0], 0);
+	close(pair[0]);
+	ssize_t bytes = read(pair[1], response, sizeof response - 1);
+	close(pair[1]);
+	if (bytes <= 0) return 2;
+	response[bytes] = 0;
+	CHECK(strstr(response, "STATE\tstate=paused\tpath=50\tplay=77") && !strstr(response, "ERROR"),
+	      "an old error followed a new local PLAY: %s", response);
 	begin("100-song-cut", 0, false);
 	ends("a song fails after the first sound", "ERROR", "0", 10);
 	CHECK(playing, "a broken song lets the game through before the next track");

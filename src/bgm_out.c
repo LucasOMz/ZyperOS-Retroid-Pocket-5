@@ -390,6 +390,11 @@ static int run(void *unused)
 			SDL_CondWait(g.wake, g.lock);
 			continue;
 		}
+#ifdef __linux__
+		/* A failed write does not end the connection. Re-registering
+		 * would itself be another new source and reopen a failed device. */
+		if (p.waiting && p.open && mix_lost(&g_pcm.bus)) close_output(&p, false);
+#endif
 		p.waiting = false;
 		if ((int)(now - p.retry_at) < 0) {
 			SDL_CondWaitTimeout(g.wake, g.lock, p.retry_at - now);
@@ -440,7 +445,7 @@ static int run(void *unused)
 		n = pcm_share_write(&g_pcm, g_out, n) ? 0 : -1;
 		SDL_LockMutex(g.lock);
 		if (n < 0) {
-			close_output(&p, false);
+			if (!mix_enabled()) close_output(&p, false);
 			output_failed(&p);
 		} else p.ready = ready;
 	}

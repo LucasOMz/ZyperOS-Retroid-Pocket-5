@@ -291,7 +291,7 @@ void mix_wake(void);
 bool mix_restarted(void);
 bool mix_failed(void);
 /* Read by the launcher when routing Menu Music. A writer that lost its
- * connection waits for a new worker or a real recovery, not a timeout. */
+ * connection waits for a new worker or permission for a trial write. */
 unsigned mix_ready_generation(void);
 int mix_worker(int listener);
 bool mix_release(void);

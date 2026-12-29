@@ -37,7 +37,7 @@ static struct {
 	bool        stopped;   /* released: the launcher is on its way out */
 	bool        failed;    /* the worker said that its output does */
 	unsigned    event, wake;
-	unsigned    ready;     /* new worker, or the end of an output failure */
+	unsigned    ready;     /* new worker, or permission for a trial write */
 	uint64_t    born;
 } L = { .fd = -1 };
 
@@ -59,8 +59,8 @@ static void hear(void)
 	char byte;
 
 	while (L.fd >= 0 && recv(L.fd, &byte, 1, MSG_DONTWAIT) == 1) {
-		if (byte == 'o') L.ready++;
-		if (byte == 'e' || byte == 'o') L.failed = byte == 'e';
+		if (byte == 'r') L.ready++;
+		if (byte == 'e' || byte == 'o' || byte == 'r') L.failed = byte != 'o';
 	}
 }
 
@@ -190,7 +190,7 @@ typedef struct {
 	int gain;
 	bool started;
 	bool control;   /* a launcher, */
-	bool told;      /* and what it was last told: the output fails */
+	char told;      /* and the last output status it received */
 } input;
 
 static bool receive(int fd, input *in, mix_request *route)
@@ -212,6 +212,7 @@ static bool receive(int fd, input *in, mix_request *route)
 		    !memchr(msg.device, 0, sizeof msg.device) || !memchr(msg.link, 0, sizeof msg.link))
 			return false;
 		*route = msg;
+		if (!in->control) in->told = 'o';
 		in->control = true;
 		return true;
 	}
@@ -329,8 +330,16 @@ static void program_run(program *p, int32_t *acc, unsigned n, int db, bool two, 
 	}
 }
 
-static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *prog, int *gain,
-                   const mix_request *route)
+/* A negative delay means the device cannot tell, not that it drained. */
+static bool drained(const program *prog, long delay)
+{
+	return delay >= 0 && delay <= prog->after;
+}
+
+enum rendered { WRITE_FAILED, NO_FRAMES, WROTE_FRAMES };
+
+static enum rendered render(struct pollfd *fds, input *inputs, pcm_out *out, program *prog, int *gain,
+                            const mix_request *route)
 {
 	const bool local = !strcmp(route->device, "default");
 	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 };
@@ -347,7 +356,7 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
 		input *in = &inputs[i];
 		if (!in->q) continue;
 		unsigned n = available(in, &ends[i]);
-		if (n > MIX_CAP) return false;
+		if (n > MIX_CAP) return WRITE_FAILED;
 		used[i] = n < MIX_PERIOD ? n : MIX_PERIOD;
 		if (used[i] > frames) frames = used[i];
 		/* The song stays in front as long as its play goes on (mix_playing):
@@ -379,7 +388,7 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
 		/* A producer can run one period at a time. Only a gap that
 		 * reached the device starts a new gain and limiter envelope.
 		 * Menu sounds in the device queue do not extend that tail. */
-		if (prog->live && prog->gap && pcm_out_delay(out) <= prog->after)
+		if (prog->live && prog->gap && drained(prog, pcm_out_delay(out)))
 			prog->live = false;
 		program_run(prog, both, sounding, db, music && game, head);
 		for (unsigned i = 0; i < 2 * sounding; i++) acc[i] += both[i];
@@ -397,9 +406,9 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
 	if (*gain > ceiling) *gain = ceiling;
 	/* Both the codec and BlueALSA mute after the recording tap. */
 	pcmmix_out(acc, pcm, (int)frames, gain, ceiling, RAMP_STEP);
-	if (frames && !pcm_out_write(out, pcm, (int)frames)) return false;
+	if (frames && !pcm_out_write(out, pcm, (int)frames)) return WRITE_FAILED;
 	long delay = pcm_out_delay(out);
-	if (!sounding && delay <= prog->after) prog->live = false;
+	if (!sounding && drained(prog, delay)) prog->live = false;
 	uint64_t now = mix_clock();
 	for (int i = 1; i < INPUTS; i++) {
 		mix_ring *q = inputs[i].q;
@@ -413,10 +422,10 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *pro
 		if (__atomic_exchange_n(&q->waiting, 0, __ATOMIC_SEQ_CST) &&
 		    send(fds[i].fd, "r", 1, MSG_NOSIGNAL) != 1 && errno != EPIPE && errno != ECONNRESET) {
 			perror("mix: signalling room");
-			return false;
+			return WRITE_FAILED;
 		}
 	}
-	return true;
+	return frames ? WROTE_FRAMES : NO_FRAMES;
 }
 
 /* MP4's own writer runs at real-time priority 10 (src/mp4d/pcm.c) and
@@ -471,6 +480,7 @@ int mix_worker(int listener)
 	uint64_t last = 0;          /* when the last block was written */
 	int gain = 0, peers = 0;
 	bool busy = false, failed = false, control_failed = false;
+	bool recovering = false;
 
 	worker_priority();
 
@@ -482,12 +492,12 @@ int mix_worker(int listener)
 			uint64_t quiet = (mix_clock() - last) / (MIX_RATE / 1000);
 			wait = quiet < MIX_LINGER_MS ? (int)(MIX_LINGER_MS - quiet) : 0;
 		}
-		/* The launcher learns of a failure as the sources do. It is told of
-		 * the end of one too, which is an output that opened, or nothing
-		 * that plays: a try that is refused again leaves its word standing. */
+		/* A real event lets producers write again ('r'). Only a write
+		 * proves recovery ('o'). An idle ring or an open proves nothing. */
+		char report = failed ? 'e' : recovering ? 'r' : 'o';
 		for (int i = 1; i < INPUTS; i++) {
-			if (!inputs[i].control || inputs[i].told == failed) continue;
-			if (send(fds[i].fd, failed ? "e" : "o", 1, MSG_NOSIGNAL) == 1) inputs[i].told = failed;
+			if (!inputs[i].control || inputs[i].told == report) continue;
+			if (send(fds[i].fd, &report, 1, MSG_NOSIGNAL) == 1) inputs[i].told = report;
 			else if (errno != EPIPE && errno != ECONNRESET) perror("mix: telling the launcher");
 		}
 		int count = poll(fds, INPUTS, busy ? 0 : wait);
@@ -587,15 +597,18 @@ int mix_worker(int listener)
 		}
 		if (!failed) {
 			const bool running = prog.live && !prog.gap;
-			if (render(fds, inputs, &out, &prog, &gain, &route)) {
+			enum rendered result = render(fds, inputs, &out, &prog, &gain, &route);
+			if (result == WROTE_FRAMES) {
+				recovering = false;
 				last = mix_clock();
 				count_dry(&out, &dry_seen, &dry, running, route.device);
-			} else {
+			} else if (result == WRITE_FAILED) {
 				fprintf(stderr, "mix: write to %s failed\n", route.device);
 				failed = true;
 			}
 		}
 		if (failed) {
+			recovering = true;
 			if (out.pcm) pcm_out_close(&out, false);
 			gain = 0;
 			prog.live = false;

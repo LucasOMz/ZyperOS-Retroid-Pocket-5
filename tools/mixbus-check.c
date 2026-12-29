@@ -378,13 +378,31 @@ static void case_menu(void)
 	}
 	CK(F->tries == 1 && mix_failed(), "Menu Music tried the failed output %d times", F->tries);
 	F->refuse = 0;
+	/* The device opens but refuses every write. A new source permits
+	 * one attempt, never a succession of Menu Music registrations. */
+	mix_client ui = { 0 };
+	F->fail = ALWAYS;
+	assert(mix_join(&ui, MIX_UI));
+	int16_t samples[2 * MIX_PERIOD];
+	block(samples, MIX_PERIOD, 500);
+	assert(mix_write_all(&ui, samples, MIX_PERIOD));
+	assert(until(&F->closes, 1, 1000));
+	for (int k = 0; k < 100 && F->tries < 5; k++) {
+		tick();
+		bgm_route("default", true, true, false);
+		usleep(10000);
+	}
+	CK(F->tries == 2 && F->closes == 1 && mix_failed() && !F->writes,
+	   "a failing first write spun Menu Music: %d opens, %d closes", F->tries, F->closes);
+	mix_leave(&ui, false);
+	F->fail = 0;
 	mix_event();
 	for (int k = 0; k < 100 && !F->writes; k++) {
 		tick();
 		bgm_route("default", true, true, false);
 		usleep(10000);
 	}
-	CK(F->tries == 2 && F->writes && !mix_failed(), "Menu Music did not resume on a route event");
+	CK(F->tries == 3 && F->writes && !mix_failed(), "Menu Music did not resume on a route event");
 	kill_worker();
 	int was = F->writes;
 	for (int k = 0; k < 100 && F->writes == was; k++) {
@@ -437,13 +455,15 @@ static void case_tail(void)
 	tick();
 	assert(mix_join(&game, MIX_GAME));
 	mix_boost(&game, 9);
-	for (int i = 0; i < 3; i++) {
-		if (i == 2) F->queued = 0;
+	for (int i = 0; i < 4; i++) {
+		if (i == 2) F->queued = -1;
+		if (i == 3) F->queued = 0;
 		block(buf, MIX_PERIOD, i ? 1000 : 30000);
 		assert(mix_write_all(&game, buf, MIX_PERIOD));
 		assert(until(&F->writes, i + 1, 1000));
 		if (i == 1) CK(F->last > 1000 && F->last < 1500, "limiter lost with PCM pending: %d", F->last);
-		if (i == 2) CK(F->last == 2818, "limiter held after a drain: %d", F->last);
+		if (i == 2) CK(F->last > 1000 && F->last < 1500, "unknown delay reset the limiter: %d", F->last);
+		if (i == 3) CK(F->last == 2818, "limiter held after a drain: %d", F->last);
 	}
 }
 
@@ -610,7 +630,12 @@ static void case_told(void)
 	assert(mix_join(&game, MIX_GAME));
 	for (k = 0; k < 10; k++) frame(&game, tick());
 	CK(mix_failed(), "the launcher is not told that the output did not open");
-	mix_event();
+	/* A new source with no samples has not proven that the output works. */
+	mix_client ui = { 0 };
+	assert(mix_join(&ui, MIX_UI));
+	for (k = 0; k < 100 && MIX_LOAD(&game.q->failed); k++) usleep(1000);
+	CK(!MIX_LOAD(&game.q->failed) && mix_failed(), "reported recovery before any write");
+	mix_leave(&ui, false);
 	for (k = 0; k < 10; k++) frame(&game, tick());
 	CK(F->tries == 2 && mix_failed(), "a second refusal: %d tries, %s", F->tries, mix_failed() ? "told" : "not told");
 	F->refuse = 0;
@@ -719,7 +744,7 @@ static void mixed(const int16_t *g, const int16_t *p, int db, const mix_request 
 		/* A producer gives one period at a time. An empty pass in
 		 * between must be inaudible while that period is still queued. */
 		if (at % (2 * MIX_PERIOD)) {
-			latency = MIX_PERIOD;
+			latency = at % (4 * MIX_PERIOD) == MIX_PERIOD ? -1 : (long)MIX_PERIOD;
 			assert(render(fds, in, &o, &prog, &gain, route));
 		}
 		if (g) assert(mix_write(&c[MIX_GAME], g + 2 * at, MIX_PERIOD) == MIX_PERIOD);
