@@ -1175,6 +1175,9 @@ bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
 /* ...and whether this handheld is one with such a charger, for the words */
 bool plat_charge_needs_off(void);   /* optional: false */
+/* Whether this board charges on its USB port although its profile's usb_port
+ * says no_charge, one profile being for several boards */
+bool plat_usb_port_charges(void);   /* optional: false */
 
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and

@@ -27,12 +27,14 @@ static const char *const MARKS[USBCABLE_CHOICES] = {
 	[USBCABLE_DRIVE] = "stick",   [USBCABLE_DEV] = "ssh",
 };
 
+bool g_usb_cable_shot;
+
 static void facts_now(usbcable_facts *f)
 {
 	usb_power p;
 
 	memset(f, 0, sizeof *f);
-	f->computer = plat_usb_peer() == USB_PEER_COMPUTER;
+	f->computer = plat_usb_peer() == USB_PEER_COMPUTER || g_usb_cable_shot;
 	if (!f->computer) return;
 	f->handheld = plat_usb_power(&p) && p.known && p.fed == USBPOWER_FED_HANDHELD;
 	f->xfer_on = xs_row_value() != NULL;
@@ -63,7 +65,21 @@ usbcable_choice usb_cable_now(void)
 
 bool usb_cable_charges(void)
 {
-	return !plat_profile()->usb_port.no_charge;
+	return !plat_profile()->usb_port.no_charge || plat_usb_port_charges();
+}
+
+/* SSH has the cable, its address there yet or not */
+static bool ssh_kept(const char *host)
+{
+	return (host && host[0]) || usbport_kept() || g_dev_port_kept_shot;
+}
+
+usbcable_choice usb_cable_face_now(void)
+{
+	usbcable_facts f;
+
+	facts_now(&f);
+	return usbcable_face(&f, usbcable_now(&f), usb_cable_charges(), ssh_kept(dev_ssh_cable_host()));
 }
 
 const char *usb_cable_name(usbcable_choice c)
@@ -101,7 +117,7 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 	if (sel >= n) sel = n - 1;
 	for (i = 0; i < n; i++) {
 		const bool has_ssh = ssh && ssh[0];
-		const usbcable_choice face = usbcable_face(f, list[i], usb_cable_charges(), has_ssh);
+		const usbcable_choice face = usbcable_face(f, list[i], usb_cable_charges(), ssh_kept(ssh));
 		const char *under = list[i] == now ? T(S_XFER_CABLE_NOW) : line_of(list[i]);
 
 		/* A release image's Developer Mode has SSH on the cable while it

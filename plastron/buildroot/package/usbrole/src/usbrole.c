@@ -323,11 +323,12 @@ static ur_state rule;
 static void read_mode(void);
 /* fed= in the state line (rule.h, ur_fed_word): fed_look keeps it */
 static const char *fed_word = "-";
-/* there= in the state line (contact.h): there_look keeps it */
-static int there = UC_UNTOLD;
-/* contact= in the state line: which computer it is, the last usbrole's to
- * begin with */
+/* What is on the port, and which computer it is, the last usbrole's to begin
+ * with (contact.h); and both as the launcher is told them, there= and
+ * contact= in the state line. there_look keeps them. */
+static int there = UC_UNTOLD, told = UC_UNTOLD;
 static uc_plugs plugs;
+static unsigned told_plug;
 
 /* RUN_DIR made, or found, and checked to be root's own directory and no
  * link: else nothing is written or read there, and no plug can be powered */
@@ -353,6 +354,7 @@ static void run_dir(void)
 
 		if (read_line(STATE_FILE, was, sizeof was) >= 0)
 			uc_plug_from(&plugs, was);
+		told_plug = plugs.plug;
 	}
 	read_mode();                   /* the setting the launcher left, if any */
 }
@@ -369,7 +371,7 @@ static void write_state(const ur_sense *in, const char *role)
 		return;
 	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s there=%s contact=%u\n",
 	             rule.plug, rule.can_ask, in->pin, in->vbus, rule.computer, role, rule.auto_mode, rule.paused,
-	             fed_word, uc_word(there), plugs.plug);
+	             fed_word, uc_word(told), told_plug);
 	if (n <= 0 || !strcmp(line, last))
 		return;
 	fd = open(STATE_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -1097,7 +1099,7 @@ static void contact_wait(void *ctx, unsigned us)
 }
 
 /* Whether the screen is dark, by the file the board names (CONTACT_LIGHT, the
- * backlight's bl_power): nobody sees a message then, and nothing is looked at */
+ * backlight's bl_power): nobody sees a message then */
 static int dark(void)
 {
 	static char path[96];
@@ -1143,22 +1145,57 @@ static int own_chip(void)
 	return uc_named(names, have);
 }
 
+/* The port's 5 V, by the hub's own switch of the port ("disable"), which the
+ * controller's driver answers with its vbus-supply. Only in host mode: as a
+ * device the driver has them off by itself, and the switch would turn them on
+ * against the computer. */
+static void feed_port(int on)
+{
+	static int said = -1;
+	char path[160], line[200];
+	int bus, fd = -1, ok = 0;
+
+	for (bus = 1; bus < 8 && fd < 0; bus++) {
+		snprintf(path, sizeof path, "/sys/devices/platform/%lx.usb/usb%d/%d-0:1.0/usb%d-port1/disable",
+		         dwc2_base, bus, bus, bus);
+		fd = open(path, O_WRONLY | O_CLOEXEC);
+	}
+	if (fd >= 0) {
+		ok = write(fd, on ? "0" : "1", 1) == 1;
+		close(fd);
+	}
+	if (said == (ok ? on : 2)) return;
+	said = ok ? on : 2;
+	snprintf(line, sizeof line, "usbrole: the port's 5 V %s%s\n", on ? "on" : "off", ok ? "" : ": not switched");
+	log_to_kernel(line);
+}
+
 /* What is on the port, where the board names the PHY that can tell
  * (CONTACT_PX30_USB2PHY) and the controller whose port it is (FACTS_DWC2), at
  * the look this makes at the port each second (FACTS_MS; an event between two
  * makes none, UC_AGAIN_MS): asked of the lines only while no device is on
- * them (uc_may) and the screen is lit, or until the first answer in the dark,
- * and not told while the port is a device, whose far end the gadget
- * controller's state says. Each change is said in the log, and is in the state
- * line at once. */
+ * them (uc_may), and not told while the port is a device, whose far end the
+ * gadget controller's state says. Each change is said in the log.
+ *
+ * A computer or a charger ends the port's 5 V until it is gone (uc_feed), in
+ * the dark too; whether they are on is read each time, as the root hub puts
+ * them on again when it wakes. As the screen lights they come on for two
+ * looks more, for an adapter that took the computer's place unseen. The
+ * launcher is told nothing new in the dark (`told`): nobody would see its
+ * message. */
 static void there_look(const char *role)
 {
 	static volatile unsigned *phy;
 	static int tried;
 	static char why[96];
 	static unsigned at;
+	static int off;           /* the 5 V are off by this */
+	static int dry;           /* looks in a row at a host with no 5 V that this did not end */
+	static int was_dark;
 	const int was = there;
-	unsigned gintsts;
+	const int is_dark = dark();
+	unsigned gintsts, hprt0;
+	int gives;
 	uc_io io = { NULL, contact_rd, contact_wr, contact_wait };
 
 	if (!tried && own_chip()) {
@@ -1184,7 +1221,8 @@ static void there_look(const char *role)
 	if (strcmp(role, "host") || !dwc2_regs || !dwc2_bound(dwc2_base)) {
 		char udc[32];
 
-		there = UC_UNTOLD;
+		there = told = UC_UNTOLD;
+		off = dry = 0;
 		udc_state(udc, sizeof udc);
 		if (!strncmp(udc, "configured", 10))
 			uc_plug_took(&plugs);
@@ -1194,13 +1232,40 @@ static void there_look(const char *role)
 		return;
 	at = now_ms();
 	gintsts = dwc2_regs[0x014 / 4];
-	if (!uc_ready(gintsts, dwc2_regs[0x440 / 4])) {   /* the role's switch still under way */
+	hprt0 = dwc2_regs[0x440 / 4];
+	if (!off && !uc_ready(gintsts, hprt0)) {
+		/* The role's switch still under way; or, a look later, the 5 V
+		 * that the usbrole before this one ended */
+		if ((gintsts & 1) && ++dry > 1) {
+			dry = 0;
+			feed_port(1);
+		}
 		there = UC_UNTOLD;
 		return;
 	}
-	if (there == UC_UNTOLD || there == UC_CONTACT || !dark())
-		there = uc_may(gintsts, dwc2_regs[0x440 / 4], phy[0x120 / 4]) ? uc_look(&io, was) : UC_NOTHING;
-	uc_plug(&plugs, there, there == UC_NOTHING && (dwc2_regs[0x440 / 4] & 1));
+	dry = 0;
+	if (off && was_dark && !is_dark) {
+		was_dark = 0;
+		off = 0;
+		feed_port(1);
+		there = UC_UNTOLD;
+		return;
+	}
+	was_dark = is_dark;
+	there = uc_may(gintsts, hprt0, phy[0x120 / 4]) ? uc_look(&io, was) : UC_NOTHING;
+	hprt0 = dwc2_regs[0x440 / 4];
+	gives = !!(hprt0 & UC_HPRT0_PWR);
+	if (uc_feed(there, gives) != gives)
+		feed_port(!gives);
+	if (there == UC_COMPUTER || there == UC_CHARGER)
+		off = 1;
+	else if (there == UC_NOTHING)
+		off = 0;
+	uc_plug(&plugs, there, there == UC_NOTHING && (hprt0 & 1));
+	if (!is_dark || told == UC_UNTOLD) {
+		told = there;
+		told_plug = plugs.plug;
+	}
 	if (there == was || there == UC_CONTACT)
 		return;
 	if (there == UC_COMPUTER)

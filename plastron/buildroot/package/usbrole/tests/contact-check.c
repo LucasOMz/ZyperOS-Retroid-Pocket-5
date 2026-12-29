@@ -223,10 +223,19 @@ int main(void)
 	      !uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x zyperos.handheld=r36sp vcc_wifi2 vcc_host") &&
 	      !uc_named("", "root=x"), "a board's own chip by its names");
 
+	/* The port's 5 V: off for a computer and for a charger, whose own come
+	 * back into the battery through the port's switch; on again without one;
+	 * as they are until it is known */
+	for (i = 0; i < 2; i++) {
+		CHECK(!uc_feed(UC_COMPUTER, i) && !uc_feed(UC_CHARGER, i), "5 V on against a computer's (they were %s)", i ? "on" : "off");
+		CHECK(uc_feed(UC_NOTHING, i), "no 5 V for the next adapter (they were %s)", i ? "on" : "off");
+		CHECK(uc_feed(UC_UNTOLD, i) == i && uc_feed(UC_CONTACT, i) == i, "the 5 V moved for nothing known");
+	}
+
 	/* Never a look with a device there, or one about to be */
 	CHECK(uc_may(1, 0x1000, 0x00080888), "an empty host port, as the R36S's reads");
 	CHECK(!uc_may(0, 0x1000, 0x00080808), "a look in the device role");
-	CHECK(!uc_may(1, 0x0000, 0x00080888), "a look with the port not powered");
+	CHECK(uc_may(1, 0x0000, 0x00080888), "no look with the 5 V off: the computer's going would not be seen");
 	CHECK(!uc_may(1, 0x1001, 0x00080808) && !uc_may(1, 0x1405, 0x00080808), "a look with a device connected");
 	CHECK(!uc_may(1, 0x1000, 0x00080898), "a look with D+ pulled up by a device");
 	CHECK(!uc_may(1, 0x1000, 0x000808a8), "a look with D- pulled up by a device");

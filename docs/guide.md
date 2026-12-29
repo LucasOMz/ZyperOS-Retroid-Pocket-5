@@ -2358,7 +2358,10 @@ power), and **Computer Connected** comes within about two seconds, with the
 screen on. A computer does not charge the R36S, which charges from its other
 port: its **USB Cable** says **Off** in place of **Charge Only**. The OTG port
 gives no power while the computer is there, and powers an adapter again once
-the cable is out. You can also open **USB File Transfer** first and then plug
+the cable is out. If an adapter that you put straight in its place stays
+dark, turn the screen off and on. A board with a Wi-Fi chip of its own on that
+port (the R36S Plus, the R36H Pro Max, the R36XX, the R36S-V30) has no
+message. You can also open **USB File Transfer** first and then plug
 the computer in; leaving the screen gives the port
 back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
 on the computer, a USB-A to USB-C adapter into it, and a USB-C to USB-C

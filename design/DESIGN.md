@@ -17728,9 +17728,13 @@ cable coming out choose nothing. While files move, a choice that would end
 them asks first (11.14), and Flash Drive asks before it ends SSH. Which of the
 two tiles there is, is settled as the sheet opens: a cable put in or pulled out
 under an open sheet changes what a tile says (Unplugged), and no tile moves
-until the next opening. Not on a port that is a host by default (the R36S's),
-which sees a computer only while File Transfer holds it, unless SSH over USB
-keeps the port. Host shots: `--usb-cable 0` to `2`, and `ssh` after it;
+until the next opening. A port that does not charge (the profile's
+`no_charge`, the R36S's OTG port) says **Off** for Charge Only, with the
+cable's mark, and while SSH over USB has it that row is **Developer (SSH)**,
+with what to type under it, and the tile says **SSH**
+(`usbcable_face`). A Y3506, whose one port charges, keeps Charge Only
+(`plat_usb_port_charges`). Host shots: `--usb-cable 0` to `2`, and `ssh`
+after it; `--quick 0 cable`, and `--port-kept` after it;
 `make check-usbcable` holds the rules. *(My picks, 2026-12-26.)*
 
 **Questions.** Power Off asks as POWER's own power-off does, the cursor on

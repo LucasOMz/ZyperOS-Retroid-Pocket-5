@@ -20,13 +20,16 @@
  * looks, in 0.7 ms at most, in the device role and in the host role with the
  * port's 5 V on; no charger seen on D+; and no contact with D+ pulled up.
  *
- * The role and the port's 5 V are not touched. Off for a computer they would
- * leave an adapter that takes its place unseen with no power, whose lines may
- * read as a computer's from then on, and nothing on the board sees a
- * computer's own 5 V to tell the two apart (docs/devices/r36s.md, "What the
- * port can tell"). A device on the port is never disturbed: with one
- * connected, or a line pulled up by one that is about to, there is no look
- * (uc_may).
+ * The role is not touched. The port's 5 V go off while a computer or a
+ * charger is there, and on again once it is gone (uc_feed): with them on, its
+ * own 5 V come back through the port's switch into the battery, past the
+ * RK817's charger, and nothing on the board ends that at a full one
+ * (docs/devices/r36s.md, "What the port can tell"). The detection runs on the
+ * PHY's own supply and reads the same without them. An adapter that takes the
+ * computer's place between two looks may read as the computer, with no
+ * power: the 5 V come on for a new pair of looks each time the screen
+ * lights. A device on the port is never disturbed: with one connected, or a
+ * line pulled up by one that is about to, there is no look (uc_may).
  */
 #ifndef USBROLE_CONTACT_H
 #define USBROLE_CONTACT_H
@@ -58,8 +61,8 @@ typedef struct {
 /* Whether the port is a host yet, its power on (HPRT0): before that nothing
  * is known of it, not even that nothing is there */
 int uc_ready(unsigned gintsts, unsigned hprt0);
-/* Whether the port may be looked at: the controller in host mode with its
- * port powered and nothing connected (HPRT0), and both lines low (the PHY's
+/* Whether the port may be looked at: the controller in host mode with
+ * nothing connected (HPRT0), its 5 V on or not, and both lines low (the PHY's
  * status), as neither is once a device has pulled one up. `gintsts` and
  * `hprt0` as the controller reads them. */
 int uc_may(unsigned gintsts, unsigned hprt0, unsigned status);
@@ -72,6 +75,12 @@ int uc_may(unsigned gintsts, unsigned hprt0, unsigned status);
  * gives it 1 s from the port's power to that (TSVLD_CON_PWD). The registers
  * are at rest after it. */
 int uc_look(const uc_io *io, int was);
+/* The port's 5 V from now on, from what is there and whether they are on:
+ * never to a computer or a charger, on once there is neither, and as they are
+ * while the lines say nothing */
+int uc_feed(int there, int gives);
+#define UC_HPRT0_PWR  (1u << 12)
+
 /* Which computer is on the port, for a launcher that starts again with it
  * still there (contact= in the state line): a number that is a new one at
  * each new plug alone. `there` is a look's answer (UC_UNTOLD and UC_CONTACT

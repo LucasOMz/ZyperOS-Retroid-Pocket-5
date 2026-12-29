@@ -930,6 +930,11 @@ for _k in range(3):
 # and the tile's words with SSH over USB in a Wi-Fi adapter's way, as MENU's row
 EXTRA.setdefault("quick-wifi-ssh-usb", ("demo", "PS1", [
     "--quick", "0", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+# A computer on the cable: what the port does with it, and SSH over USB on
+EXTRA.setdefault("quick-cable", ("demo", "PS1", [
+    "--quick", "0", "cable", "on=cable", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+EXTRA.setdefault("quick-cable-ssh", ("demo", "PS1", [
+    "--quick", "0", "cable", "on=cable", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 # The same with Private Network signed in and a recording that can be made; over
 # a paused Super Nintendo game, whose menu has Player 2; and while one runs
 for _k in range(4):

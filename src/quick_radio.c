@@ -388,7 +388,7 @@ static void cable_state(app *a, quick_where where, quick_state *out)
 	(void)a; (void)where;
 	if (due(&g_cable.at, 200)) {
 		g_cable.here = usb_cable_here();
-		g_cable.now = usb_cable_now();
+		g_cable.now = usb_cable_face_now();
 	}
 	out->phase = g_cable.here && g_cable.now != USBCABLE_CHARGE ? QUICK_ON : QUICK_OFF;
 	/* Developer (SSH), the list's row, is too long for a tile */

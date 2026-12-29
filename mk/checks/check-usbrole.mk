@@ -35,4 +35,6 @@ CHECKS += check-usbrole
 #| aside first: 3000 back to back from a thread, each answered); and a computer on a port that is a host
 #| (`src/contact.c`, the R36S's), on a stand-in of the RK3326's PHY and the cable's far end: a computer, a
 #| wall charger and open lines told apart, a plug that bounces left for the next look, no look with a
-#| device on the port, the registers at rest after each look and after one killed at any of its writes
+#| device on the port, the registers at rest after each look and after one killed at any of its writes,
+#| the port's 5 V off for a computer or a charger and on again without one, one number for one plug (over
+#| usbrole's own restart too), and the boards with a Wi-Fi chip on the port's lines

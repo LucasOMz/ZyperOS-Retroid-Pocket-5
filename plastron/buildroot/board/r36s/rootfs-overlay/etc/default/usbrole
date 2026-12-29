@@ -55,9 +55,9 @@ FACTS_PX30_USB2PHY=0xff2c0000
 FACTS_DWC2=0xff300000
 
 # A computer on the port at rest (package/usbrole, contact.h): the same PHY's
-# charging detection, written here. No look with the screen dark
-# (CONTACT_LIGHT not 0), and none on a board with a Wi-Fi chip on the port's
-# lines, which may read as one: by its name, or its rail (vcc_wifi).
+# charging detection, written here; the port's 5 V go off while one is
+# there. Nothing told with the screen dark (CONTACT_LIGHT not 0). No look on a
+# board with a Wi-Fi chip on the port's lines: by its name, or its rail.
 CONTACT_PX30_USB2PHY=0xff2c0000
 CONTACT_LIGHT=/sys/class/backlight/backlight/bl_power
 CONTACT_OWN_CHIP="zyperos.handheld=r36splus zyperos.handheld=r36hpromax vcc_wifi"

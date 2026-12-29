@@ -36,13 +36,18 @@ int uc_ready(unsigned gintsts, unsigned hprt0)
 
 int uc_may(unsigned gintsts, unsigned hprt0, unsigned status)
 {
-	return uc_ready(gintsts, hprt0) && !(hprt0 & 1u) && !(status & LINES);
+	return (gintsts & 1u) && !(hprt0 & 1u) && !(status & LINES);
 }
 
 void uc_rest(const uc_io *io)
 {
 	io->wr(io->ctx, DETECT, DET_MASK, 0);
 	io->wr(io->ctx, CONTROL, CTL_MASK, UC_REST);
+}
+
+int uc_feed(int there, int gives)
+{
+	return there == UC_COMPUTER || there == UC_CHARGER ? 0 : there == UC_NOTHING ? 1 : gives;
 }
 
 void uc_plug(uc_plugs *p, int there, int device)

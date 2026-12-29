@@ -1411,6 +1411,7 @@ bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
 	else if (!strcmp(w, "no-wifi")) shot_quick_no_wifi = true;
+	else if (!strcmp(w, "cable")) g_usb_cable_shot = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
 	else if (!strcmp(w, "turning=on")) shot_quick_turning = 1;
