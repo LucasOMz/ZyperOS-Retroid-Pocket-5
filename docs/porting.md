@@ -211,9 +211,10 @@ runs the file for each handheld.
 
 **Ports' other needs.** `board/zyperos/ports-libs.txt` lists the libraries
 ports load from the system, and a board adds its GPU's in its own
-`ports-libs.txt` (the Pixel 2's and the Smart Pro S's). Every library any of
-PortMaster's ports asks for is in `board/zyperos/ports-asked.txt`, with what
-is done about it; the release holds each image to both. In `device.sh`,
+`ports-libs.txt` (the Pixel 2's and the Smart Pro S's).
+`board/zyperos/ports-asked.txt` records the decisions for dependencies of the
+64-bit PortMaster programs. The release checks each image against both lists.
+In `device.sh`,
 `HAS_PORT_STILL` holds the loading screen until a port draws (plastron's
 `splash --still`, which the Brick's framebuffer splash lacks) and has
 launch.sh write the picture for each moment between two programs into the
@@ -231,6 +232,17 @@ inside, and `scripts/ports-own-cxx.py` holds each built image to it. Where
 the GPU driver exists as 64-bit only, as on the TrimUI handhelds, the
 fragment is `zyperos/ports-lib32gl.config`: the same libraries, with `gl32/`
 in the place of Mesa.
+
+**Check both ARM library sets.** Run `python3 tools/portlibs-census.py ROOT`
+on the assembled system root. Run `python3 tools/portlibs-census.py --armhf ROOT`
+on the same root for 32-bit games. This second check reads `usr/lib32`.
+It uses a separate cache for hard-float ARM files. Only the 64-bit check
+can update `ports-asked.txt` with `--write`.
+
+A missing name identifies a candidate for investigation. Check which binary
+the launch script selects and which directories it puts first. Include any
+libraries that the game mounts from a runtime. Test the binary with the
+matching ARM loader and check the first frame on the device.
 
 `HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
 A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU

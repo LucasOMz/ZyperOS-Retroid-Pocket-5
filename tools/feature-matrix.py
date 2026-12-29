@@ -2330,6 +2330,7 @@ PLUMBING = {
     "libudev-zero": "a library PortMaster's ports load",
     "libxml2-compat": "a library PortMaster's ports load",
     "opusfile-compat": "a library PortMaster's ports load",
+    "wildmidi": "a library PortMaster's ports load",
     "powerkey": "the power key",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",

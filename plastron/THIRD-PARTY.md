@@ -208,6 +208,9 @@ Diatom's.
   Westonpack runtime loads; the library alone goes into the image. And
   **Info-ZIP's zip** 3.0 (Info-ZIP license), https://infozip.sourceforge.net,
   which PortMaster's GameMaker ports pack their assets with.
+- **WildMIDI** 0.5.2 (LGPL-3.0+), https://github.com/Mindwerks/wildmidi,
+  provides the MIDI library for Fade to Black. The build excludes the
+  player and the optional SF2 and MA-series synthesizers.
 - **FNA3D** 22.03 (Zlib), https://github.com/FNA-XNA/FNA3D, with
   **MojoShader** (Zlib), https://github.com/icculus/mojoshader, and built
   against **Vulkan-Headers** (Apache-2.0 or MIT),
