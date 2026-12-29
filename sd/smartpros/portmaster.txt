@@ -31,7 +31,7 @@ PM_ANALOG_STICKS=2
 # as its window's first frame goes up.
 export SDL_KMSDRM_REQUIRE_DRM_MASTER=0
 
-# gl4es, which draws desktop OpenGL with OpenGL ES in 116 of PortMaster's
+# gl4es, which draws desktop OpenGL with OpenGL ES in over 100 of PortMaster's
 # ports, tries the GPU as it is loaded, on EGL's default display. ARM's driver
 # has none on this display ("eglInitialize: EGL_BAD_DISPLAY, default to
 # none"), and gl4es then takes the GPU to have no vertex attributes at all: it
