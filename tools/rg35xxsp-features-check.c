@@ -241,6 +241,8 @@ int main(int argc, char **argv)
 	         "sp-features: the headphones mark and Audio Output read the same switch");
 	contains(launch, "void device_levels_forget(void) { jack_was = -1; }",
 	         "sp-features: the jack is read again after a game drove the level");
+	contains(launch, "v = rg35xxsp_volume_once(db_dev(), v);",
+	         "sp-features: a volume kept on the quieter line out is moved before it is used");
 	has_code(root, "tools/pkdev_rg35xxsp.c", "jack ? RG35XXSP_HP_ATT_TOP : RG35XXSP_SPK_ATT_TOP", "(void)jack;",
 	         "sp-features: a port's volume keys take the window of the output in use too");
 
@@ -341,6 +343,14 @@ int main(int argc, char **argv)
 	has_code(root, "plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts",
 	         "\tzyperos,jack-proven;", NULL,
 	         "sp-features: its tree says its jack is proven, which jackswitch asks for");
+	/* The v2 panel's tree is this one with another panel: it takes neither
+	 * line back */
+	has_code(root, "plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dts",
+	         "#include \"sun50i-h700-anbernic-rg35xxsp-zyperos.dts\"", "hp-det-gpios",
+	         "sp-features: the v2 panel's tree has the codec's headphone switch as it is");
+	has_code(root, "plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dts",
+	         "#include \"sun50i-h700-anbernic-rg35xxsp-zyperos.dts\"", "jack-proven",
+	         "sp-features: and says its jack is proven");
 	has_line(root, "plastron/buildroot/board/rg35xxsp/linux-rg35xxsp.config",
 	         "CONFIG_SND_JACK_INPUT_DEV=y", "sp-features: the kernel makes the jack an input device");
 	has_line(root, "plastron/buildroot/configs/rg35xxsp_defconfig",

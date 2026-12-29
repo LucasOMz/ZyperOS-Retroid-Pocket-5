@@ -478,7 +478,14 @@ SP among them). Three parts deal with it:
 - **The level.** The launcher, Diatom and a port's volume keys read the same
   switch for the volume's window, the headphones mark and Audio Output. The
   headphones' window is the speaker's numbers
-  (`src/device/rg35xxsp_levels.h`), so a plug moves no level.
+  (`src/device/rg35xxsp_levels.h`), so a plug moves no level. A volume kept by
+  1.1.2 or 1.1.3-rc.1, whose line out was 19.5 dB lower, is moved once at the
+  first start to the nearest step that is not louder: 20 to 11, 10 to 3, 8 to
+  2, and its boost off (`src/device/rg35xxsp_volume.h`,
+  `make check-rg35xxsp-volume`). Steps 1 to 7 become 1, which is louder than 1
+  to 5 were by 2 to 9 dB, near -43 dB. The older ZyperOS after a Roll Back
+  plays that step quieter, and a volume turned up there is not moved again at
+  the next update.
 - **Whose jack.** A PS5 pad has a headset jack that reports the same switch, so
   jackswitch, the launcher and Diatom take the one of sound card 0 alone
   (`src/device/evown.h`). A reading that fails is not "no headphones": the

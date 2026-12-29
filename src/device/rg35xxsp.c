@@ -73,6 +73,7 @@ static bool link_on;
 #include "db.h"
 #include "device.h"
 #include "evown.h"
+#include "rg35xxsp_volume.h"
 #include "displayback.h"
 #include "fileio.h"
 #include "heldframe.h"
@@ -1985,6 +1986,8 @@ void plat_settings_init(void)
 	 * the panel is already at, to the nearest rung. */
 	v = db_get_int(db_dev(), "volume", -1);
 	b = db_get_int(db_dev(), "brightness", -1);
+	/* A volume kept while the line out was 19.5 dB lower: moved once */
+	v = rg35xxsp_volume_once(db_dev(), v);
 	/* A position kept before 1.0.6 is on the old ladder, 17 at the bottom:
 	 * moved once to the new rung nearest its light, or every player would
 	 * start 1.0.6 two rungs darker, under the floor. "brightness_ladder" says

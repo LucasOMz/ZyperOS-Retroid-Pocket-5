@@ -52,6 +52,10 @@ def reading(fd):
 	w_there[W_JACK] = false;
 	input_scan();
 	CHECK({fd} == -1, "no jack of the codec's, and another is taken for it");
+	w_there[W_JACK] = w_link_fails = true;
+	input_scan();
+	CHECK({fd} == -1, "a jack whose place cannot be read is taken for the codec's");
+	w_link_fails = false;
 '''
 
 

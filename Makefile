@@ -3757,6 +3757,17 @@ check-rg35xxsp-features: build-native/rg35xxsp-features-check
 	./build-native/rg35xxsp-features-check "$(CURDIR)/build-native/rg35xxsp-features-launcher.i" \
 		"$(CURDIR)/build-native/rg35xxsp-features-profile.i" "$(CURDIR)"
 
+# The RG35XX SP's kept volume, moved once to where it is heard on the louder
+# line out (src/device/rg35xxsp_volume.h), over a real database
+check-rg35xxsp-volume: build-native/rg35xxsp-volume-check
+	@./build-native/rg35xxsp-volume-check
+
+build-native/rg35xxsp-volume-check: tools/rg35xxsp-volume-check.c src/device/rg35xxsp_volume.h \
+		src/device/rg35xxsp_levels.h src/audioout.c src/db.c src/db.h src/atomic.c src/strength.c $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -Isrc -O1 -g \
+	      -o $@ tools/rg35xxsp-volume-check.c src/audioout.c src/db.c src/atomic.c src/strength.c $(I18N_SRC) -lsqlite3 -lpthread
+
 build-native/rg35xxsp-features-check: tools/rg35xxsp-features-check.c src/device/rg35xxsp_levels.h \
 		plastron/buildroot/package/jackswitch/src/jackswitch_rule.h FORCE
 	@mkdir -p build-native
