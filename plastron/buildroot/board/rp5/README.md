@@ -239,6 +239,13 @@ stopped it with no menu to be seen: gamescope shows on another plane than the
 menu, above it, and `tools/pkplanes.h` now takes that out of the way. That and a
 game are not tried yet.
 
+It was slower than ROCKNIX on the same unit (2026-12-29). Its log named one
+cause: Ubuntu's driver (Mesa 26.0.3) has no `VK_QCOM_rotated_copy_commands`, so
+gamescope could not turn a picture for this panel with a copy. The driver is now
+the Mesa ROCKNIX runs, with its patches (`mk/build-steam-mesa.sh`), and the CPU
+runs on `ondemand`, ROCKNIX's, no longer `schedutil` (`S01governor`; `Steam.sh`
+for a card from before). Not tried on the unit yet, nor measured.
+
 - The chip is the Wi-Fi's, the QCA6390, its Bluetooth on `uart6`. The driver is
   the kernel's `hci_uart` (its QCA half), which powers the chip itself and asks
   for `qca/htbtfw20.tlv` and `qca/htnv20.bin`, the files ROCKNIX's image has for

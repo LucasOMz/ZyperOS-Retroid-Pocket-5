@@ -222,8 +222,9 @@ it from:
 
 | Part | License | Source |
 |---|---|---|
-| Ubuntu 26.04 packages for arm64 (Mesa, Xwayland, PulseAudio, systemd's udev, bubblewrap, glibc and what they need) | each its own, in `/usr/share/doc/<package>/copyright` inside the file | http://ports.ubuntu.com/ubuntu-ports, `resolute`; the packages and versions are in its `/var/lib/dpkg/status` |
+| Ubuntu 26.04 packages for arm64 (Xwayland, PulseAudio, systemd's udev, bubblewrap, glibc and what they need) | each its own, in `/usr/share/doc/<package>/copyright` inside the file | http://ports.ubuntu.com/ubuntu-ports, `resolute`; the packages and versions are in its `/var/lib/dpkg/status` |
 | gamescope 3.16.31 | BSD-2-Clause | https://github.com/ValveSoftware/gamescope at 6867f50, with ROCKNIX's patches (`mk/patches/gamescope`, from https://github.com/ROCKNIX/distribution), and, built in, wlroots 0.20.2 and libliftoff 0.5.0 (MIT) |
+| Mesa 26.2.4, the Adreno's drivers alone | MIT | https://archive.mesa3d.org/mesa-26.2.4.tar.xz, with ROCKNIX's patches (`mk/patches/mesa-turnip`) and its `01-rocknix-turnip.conf` (GPL-2.0), from https://github.com/ROCKNIX/distribution |
 | `registry.vdf`, the client's first settings | GPL-2.0 | ROCKNIX's `steam` package |
 
 Steam itself is Valve's, under the Steam Subscriber Agreement. None of it is

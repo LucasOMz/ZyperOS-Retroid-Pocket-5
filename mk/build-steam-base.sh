@@ -7,7 +7,8 @@
 # gamescope is the commit ROCKNIX's package pins, with ROCKNIX's patches
 # (mk/patches/gamescope, read 2026-12-28), which turn the picture for this
 # panel. Its wlroots and libliftoff are Ubuntu's source archives of the versions
-# its submodules ask for; libdisplay-info is Ubuntu's own.
+# its submodules ask for; libdisplay-info is Ubuntu's own. The graphics driver is
+# mk/build-steam-mesa.sh's, which this runs.
 #
 # Everything runs as arm64 code, under qemu on another machine: root,
 # mmdebstrap, squashfs-tools, and qemu-aarch64 registered in binfmt_misc.
@@ -29,7 +30,7 @@ SPIRV=d790ced752b5bfc06b6988baadef6eb2d16bdf96
 mkdir -p "$W" && W=$(cd "$W" && pwd)
 cd "$W"
 
-RUN=ca-certificates,xwayland,mesa-vulkan-drivers,libgl1-mesa-dri,libegl1,libegl-mesa0,libgles2,libglx-mesa0,libgl1,vulkan-tools,udev,dbus,pulseaudio,pulseaudio-utils,libasound2-plugins,alsa-utils,curl,xz-utils,unzip,bubblewrap,libluajit-5.1-2,libsdl2-2.0-0,libxres1,libxmu6,libxtst6,libxxf86vm1,libxcomposite1,libxcursor1,libxdamage1,libxrender1,libxi6,libdecor-0-0,libinput10,libxkbcommon0,libpixman-1-0,libxcb-ewmh2,libxcb-icccm4,libxcb-res0,libxcb-composite0,libxcb-errors0,libseat1,libdisplay-info3,libliftoff0,libwayland-server0,libnss3,libnspr4,fonts-noto-core,xdg-user-dirs,zstd,locales,e2fsprogs,libgtk2.0-0t64,libxinerama1,libatk1.0-0t64,libatk-bridge2.0-0t64,libatspi2.0-0t64,libcups2t64,libnm0,libopenal1,libpipewire-0.3-0t64,libusb-1.0-0,libpci3,lsof,pciutils
+RUN=ca-certificates,xwayland,mesa-vulkan-drivers,libgl1-mesa-dri,libegl1,libegl-mesa0,libgles2,libglx-mesa0,libgl1,vulkan-tools,udev,dbus,pulseaudio,pulseaudio-utils,libasound2-plugins,alsa-utils,curl,xz-utils,unzip,bubblewrap,libluajit-5.1-2,libsdl2-2.0-0,libxres1,libxmu6,libxtst6,libxxf86vm1,libxcomposite1,libxcursor1,libxdamage1,libxrender1,libxi6,libdecor-0-0,libinput10,libxkbcommon0,libpixman-1-0,libxcb-ewmh2,libxcb-icccm4,libxcb-res0,libxcb-composite0,libxcb-errors0,libxcb-keysyms1,libseat1,libdisplay-info3,libliftoff0,libwayland-server0,libnss3,libnspr4,fonts-noto-core,xdg-user-dirs,zstd,locales,e2fsprogs,libgtk2.0-0t64,libxinerama1,libatk1.0-0t64,libatk-bridge2.0-0t64,libatspi2.0-0t64,libcups2t64,libnm0,libopenal1,libpipewire-0.3-0t64,libusb-1.0-0,libpci3,lsof,pciutils
 if [ ! -d rootfs ]; then
 	mmdebstrap --variant=minbase --architectures=arm64 --components=main,universe \
 		--aptopt='APT::Install-Recommends "false"' \
@@ -89,7 +90,10 @@ apt-get -y install g++ meson ninja-build pkgconf glslang-tools wayland-protocols
 	libxcomposite-dev libxcursor-dev libxrender-dev libxext-dev libxfixes-dev libxxf86vm-dev \
 	libxtst-dev libxres-dev libxmu-dev libxi-dev libx11-xcb-dev libxcb1-dev libxcb-composite0-dev \
 	libxcb-ewmh-dev libxcb-icccm4-dev libxcb-res0-dev libxcb-xfixes0-dev libxcb-render0-dev \
-	libxcb-shm0-dev libxcb-errors-dev libxcb-xinput-dev libvulkan-dev libgbm-dev libegl-dev libgles-dev libglib2.0-dev git
+	libxcb-shm0-dev libxcb-errors-dev libxcb-xinput-dev libvulkan-dev libgbm-dev libegl-dev libgles-dev libglib2.0-dev git \
+	libglvnd-dev libglvnd-core-dev libwayland-egl-backend-dev libxcb-glx0-dev libxcb-dri2-0-dev libxcb-dri3-dev \
+	libxcb-present-dev libxcb-sync-dev libxcb-randr0-dev libxcb-keysyms1-dev libxcb-shape0-dev \
+	libxshmfence-dev libexpat1-dev libzstd-dev
 unset APT_CONFIG
 [ -d dev/src ] || cp -a gamescope dev/src
 N="-Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=return-type"   # ROCKNIX's
@@ -116,6 +120,8 @@ install -m 644 "$ROOT/sd/rp5/steam/registry.vdf" image/usr/lib/zyperos-steam/
 install -m 644 "$ROOT/sd/rp5/steam/zyperos-pulse.pa" image/etc/
 install -m 755 "$ROOT/sd/rp5/steam/steamos-session-select" image/usr/bin/
 cp gamescope/LICENSE image/usr/share/doc/gamescope/copyright
+# The graphics driver, ROCKNIX's Mesa for this chip and not Ubuntu's
+"$ROOT/mk/build-steam-mesa.sh" "$W"
 : > image/etc/asound.conf
 printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' > image/etc/hosts
 # The locale the client asks for by name

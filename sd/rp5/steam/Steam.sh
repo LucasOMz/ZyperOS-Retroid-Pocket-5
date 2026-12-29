@@ -157,6 +157,13 @@ pad=$(sed -n 's/^PM_SDL_LINE="\(.*\)"$/\1/p' /mnt/SDCARD/ZyperOS/portmaster/devi
 read -r maps < /proc/sys/vm/max_map_count
 echo 2147483642 > /proc/sys/vm/max_map_count
 
+# The CPU as ROCKNIX runs its games (S01governor), for a card whose system still
+# starts it on schedutil. launch.sh puts back what was there (cpu_back)
+for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+	echo ondemand > "$g"
+done
+echo "steam: the CPU on $(cat /sys/devices/system/cpu/cpufreq/policy*/scaling_governor | tr '\n' ' ')"
+
 # The base as the root itself and no chroot: Steam's containers (bubblewrap)
 # make user namespaces, which the kernel refuses to a program in a chroot. And
 # processes of its own, so that whatever a game leaves running ends with it

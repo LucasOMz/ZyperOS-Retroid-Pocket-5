@@ -1,10 +1,13 @@
 #!/bin/sh
 # The CPU's governor on the Retroid Pocket 5, in place of the Pixel 2's
-# (board/px2/rootfs-overlay/etc/init.d/S01governor), which sets ondemand on
-# one policy: the SM8250 has three (cpu0-3, cpu4-6, cpu7), and the kernel's
-# config starts all of them on performance. schedutil, the governor mainline
-# starts arm64 on (drivers/cpufreq/Kconfig).
+# (board/px2/rootfs-overlay/etc/init.d/S01governor), which sets it on one
+# policy: the SM8250 has three (cpu0-3, cpu4-6, cpu7), and the kernel's config
+# starts all of them on performance. ondemand, with the kernel's own settings,
+# is what ROCKNIX runs this kernel and its games on where it has it (its
+# autostart/008-perfmode, read 2026-12-29). It was schedutil here, the one
+# governor under which Linux also places tasks by the energy they take
+# (kernel/sched/topology.c, build_perf_domains).
 [ "$1" = start ] || exit 0
 for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
-	echo schedutil > "$g"
+	echo ondemand > "$g"
 done
