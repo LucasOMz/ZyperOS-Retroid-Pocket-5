@@ -781,6 +781,82 @@ static void shows(void)
 	ml_free(&l);
 }
 
+/* An artist can number a folder of videos just like a season. */
+static void clips(void)
+{
+	char card[320];
+	ml_lib l;
+
+	snprintf(card, sizeof card, "%s/scard", root);
+	for (int i = 1; i <= 6; i++) {
+		char file[128];
+
+		snprintf(file, sizeof file, "Music Videos/Artist/%02d Track %d.mp4", i, i);
+		put(file);
+	}
+	CHECK(ml_scan_card(card, &l), "scan numbered music videos");
+	int al = ml_album_of(&l, "Videos/Music Videos/Artist/01 Track 1.mp4");
+	CHECK(al >= 0 && !l.albums[al].show && l.albums[al].n == 1, "numbered music videos are separate clips");
+	if (al >= 0) {
+		char artist[128];
+		const ml_track *t = &l.tracks[l.albums[al].first];
+
+		ml_clip_artist(t, artist, sizeof artist);
+		CHECK(l.albums[al].clip && !l.albums[al].solo && !strcmp(artist, "Artist") &&
+		      !strcmp(t->name, "Track 1"), "clip title and artist: %s / %s", t->name, artist);
+	}
+	ml_free(&l);
+
+	put("Concert/Season 1/01 Episode.mp4");
+	put("Concert/Season 1/Music Videos/01 Song.mp4");
+	put("Tape Box/01 Echo - Night Train.mp4");
+	put("Tape Box/02 Echo - Moon.mp4");
+	put("Tape Box/Films/01 Film.mp4");
+	put("Tape Box/Films/02 Movie.mp4");
+	put("Tape Box/Ordinary/Deep/Thursday.mp4");
+	put("Tape Box/Ordinary/Deep/Friday.mp4");
+	put("Tape Box/Season 2/Visitor.mp4");
+	put("Tape Box/Season 2/Bonus/Movie.mp4");
+	ml_videos list;
+	ml_folder_rule bonus = { .type = ML_FOLDER_FILMS, .rel = "Videos/Tape Box/Season 2/Bonus" };
+	ml_folder_rule films = { .type = ML_FOLDER_FILMS, .rel = "Videos/Tape Box/Films", .next = &bonus };
+	ml_folder_rule clips = { .type = ML_FOLDER_CLIPS, .rel = "Videos/Tape Box", .next = &films };
+
+	ml_videos_read(card, &list);
+	CHECK(ml_scan_card_typed(card, &list, &l, &clips), "folder choices on a cached list");
+	al = ml_album_of(&l, "Videos/Concert/Season 1/Music Videos/01 Song.mp4");
+	CHECK(al >= 0 && l.albums[al].clip, "a clip subfolder inside a season stays separate");
+	al = ml_album_of(&l, "Videos/Tape Box/01 Echo - Night Train.mp4");
+	CHECK(al >= 0 && l.albums[al].clip && !strcmp(l.albums[al].name, "Night Train"), "explicit music video");
+	if (al >= 0) {
+		char artist[128];
+
+		ml_clip_artist(&l.tracks[l.albums[al].first], artist, sizeof artist);
+		CHECK(!strcmp(artist, "Echo"), "artist from file, got %s", artist);
+	}
+	al = ml_album_of(&l, "Videos/Tape Box/Films/01 Film.mp4");
+	CHECK(al >= 0 && l.albums[al].solo && !l.albums[al].clip, "a child folder overrides its parent");
+	ml_free(&l);
+	clips.type = ML_FOLDER_SHOW;
+	CHECK(ml_scan_card_typed(card, &list, &l, &clips), "change folder type with same files");
+	al = ml_album_of(&l, "Videos/Tape Box/01 Echo - Night Train.mp4");
+	CHECK(al >= 0 && l.albums[al].show && l.albums[al].n == 3, "one show with its season after a folder change");
+	CHECK(al >= 0 && ml_album_of(&l, "Videos/Tape Box/Season 2/Visitor.mp4") == al &&
+	      l.tracks[l.albums[al].first].season == 2, "season belongs to the forced show");
+	al = ml_album_of(&l, "Videos/Tape Box/Ordinary/Deep/Thursday.mp4");
+	CHECK(al >= 0 && l.albums[al].show && l.albums[al].n == 2 &&
+	      ml_album_of(&l, "Videos/Tape Box/Ordinary/Deep/Friday.mp4") == al,
+	      "ordinary descendant folders inherit Shows");
+	al = ml_album_of(&l, "Videos/Tape Box/Season 2/Bonus/Movie.mp4");
+	CHECK(al >= 0 && l.albums[al].solo, "a closer choice takes priority under a season");
+	ml_free(&l);
+	CHECK(ml_scan_card_with(card, &list, &l), "return to automatic");
+	al = ml_album_of(&l, "Videos/Tape Box/01 Echo - Night Train.mp4");
+	CHECK(al >= 0 && !l.albums[al].clip, "no stale override");
+	ml_videos_free(&list);
+	ml_free(&l);
+}
+
 int main(void)
 {
 	char cmd[300];
@@ -796,6 +872,7 @@ int main(void)
 	videos();
 	links();
 	shows();
+	clips();
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
 	if (system(cmd) != 0) { }

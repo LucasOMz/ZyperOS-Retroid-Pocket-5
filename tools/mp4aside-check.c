@@ -250,6 +250,44 @@ int main(int argc, char **argv)
 	turn();
 	ck(!strstr(g_said, "STOP"), "an end with none on does nothing");
 
+	/* A type change can affect a later queue member. A sibling with the
+	 * same prefix does not belong to that folder. */
+	static const char *const VIDEOS[] = { "Videos/Artist Live/a.mp4", "Videos/Artist/Set/b.mp4" };
+	ck(!mp4c_uses_video_folder("Music/A"), "music is independent of video folder types");
+	mp4c_play_videos(VIDEOS, 2, 0, 0, 1.0, NULL, NULL);
+	turn();
+	ck(mp4c_uses_video_folder("Videos/Artist") && mp4c_uses_video_folder("Videos/Artist Live") &&
+	   !mp4c_uses_video_folder("Videos/Art"), "a folder boundary on every queued video");
+	g_said[0] = '\0';
+	unsigned discarded = g_play;
+	mp4c_discard_videos();
+	turn();
+	ck(asked("STOP") && !mp4c_is_videos() && !mp4c_track(0) && !mp4c_track(1) && !mp4c_heard(),
+	   "the changed queue cannot restart");
+	say("END\tpath=/card/Videos/Artist Live/a.mp4\n");
+	turn();
+	ck(!strstr(g_said, "PLAY") && !mp4c_playing(), "a late end cannot start the next video");
+
+	/* Preserve the STOP generation across queue disposal. Neither a late
+	 * end nor a late state belongs to the empty player or a replay. */
+	char late[600], ended[512];
+	mp4c_take_ended(ended, sizeof ended); /* the untagged END above */
+	snprintf(late, sizeof late, "ERROR\twhy=discarded\tpath=/card/%s\tplay=%u\n"
+	         "STATE\tstate=playing\tpath=/card/%s\tplay=%u\nEND\tpath=/card/%s\tplay=%u\n",
+	         VIDEOS[0], discarded, VIDEOS[0], discarded, VIDEOS[0], discarded);
+	say(late);
+	turn();
+	ck(!mp4c_take_ended(ended, sizeof ended) && !mp4c_playing() && !mp4c_take_failed(),
+	   "discarded play cannot report progress, an end or an error");
+	mp4c_play_videos(VIDEOS, 2, 0, 0, 1.0, NULL, NULL);
+	turn();
+	g_said[0] = '\0';
+	say(late);
+	turn();
+	ck(discarded && g_play != discarded && mp4c_playing() && !mp4c_take_ended(ended, sizeof ended) &&
+	   !mp4c_take_failed() && !strstr(g_said, "STOP") && !strstr(g_said, "PLAY"),
+	   "discarded ERROR, STATE and END cannot interrupt the same file on replay");
+
 	printf("mp4aside: %d checks, %d failed\n", checks, fails);
 	return fails != 0;
 }

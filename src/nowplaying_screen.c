@@ -289,7 +289,7 @@ void mp4_ask_lock(void) { g_lock_asked = true; }
 
 /* QUIT: MP4's MENU, its last row or X on any row, as the in-game menu's Quit
  * and its X (2026-11-18). MP4 closes as SELECT closes it - MP4_CLOSE up
- * through every screen of it to mp4_shelf_screen, which puts back what it
+ * through every screen of it to mp4_front, which puts back what it
  * was opened over: the home, a menu, a paused game's menu. What plays keeps
  * playing, as it does after SELECT; A pauses it first for silence. What is
  * paused is let go (mp4_quit): on 1.1.1-test.3 a song paused and quit stayed
@@ -298,16 +298,16 @@ static bool g_quit_asked;                /* MENU's Quit, for mp4_menu */
 
 void mp4_ask_quit(void) { g_quit_asked = true; }
 
-/* SHUFFLE ALL: every song on the card in a random order, the Library's
- * last row. mine, 2026-11-05: shuffle across the whole library, not one
- * album at a time. Music only - a book shuffled is not how anyone listens to
- * one, and a film is not a song - Singles with the rest.
- *
- * The mode becomes shuffle and is kept, as with Y on Now Playing: shuffle is
- * a switch on every player that has one, and the next album played is
- * shuffled too until Y moves it on. One queue of every track, so "3 / 1200"
- * counts the songs heard, and Now Playing names each song's own album and
- * artist (mp4_track_names) where an album's queue names its one. */
+/* Both shuffle actions persist the mode and choose a starting track.
+ * The queue shuffles the remaining tracks after the first pick. */
+int mp4_shuffle_start(int count)
+{
+	if (count <= 0) return -1;
+	mp4_set_mode(MUQ_SHUFFLE);
+	return (int)((plat_now_ms() * 2654435761u >> 7) % (unsigned)count);
+}
+
+/* Keep album queues separate from a shuffle of every song on the card. */
 bool mp4_shuffle_all(void)
 {
 	const char **paths = calloc((size_t)(g_mp4.ntracks > 0 ? g_mp4.ntracks : 1), sizeof *paths);
@@ -319,12 +319,7 @@ bool mp4_shuffle_all(void)
 			for (t = 0; t < g_mp4.albums[i].n; t++)
 				paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
 	if (n > 0) {
-		mp4c_set_mode(MUQ_SHUFFLE);
-		db_set_str(db_dev(), "mp4.mode", MP4_MODES[MUQ_SHUFFLE].key);
-		/* Shuffled, the start plays first and the rest follow in a random
-		 * order (mp4queue.h), so the start is drawn at random too. */
-		mp4_play(paths, n, (int)((plat_now_ms() * 2654435761u >> 7) % (unsigned)n), 0,
-		          false, 1.0, NULL, NULL);
+		mp4_play(paths, n, mp4_shuffle_start(n), 0, false, 1.0, NULL, NULL);
 		fprintf(stderr, "mp4: shuffle all, %d songs\n", n);
 	}
 	free(paths);
@@ -382,8 +377,7 @@ mp4_quicked mp4_quick(app *a, mp4_exit *how)
 	return st == MU_PLAYING || st == MU_PAUSED ? MP4Q_NOW : MP4Q_DRAW;
 }
 
-/* START alone, let go: the screen turns - the shelf's View, Now Playing's
- * Player Look (DESIGN.md 11.67) */
+/* START changes the player style on Now Playing. */
 bool mp4_start(void) { return g_mp4_said == MP4C_START; }
 
 /* A screen of MP4's coming up: a SELECT down already is not its own */
@@ -736,14 +730,8 @@ void mp4_locked(app *a)
 	mk_lock_live(a, &MP4_LIVE);
 }
 
-/* MENU, from any MP4 screen: MP4's own menu, the one its shelf has always
- * had. One button, one meaning, wherever in MP4 it is pressed - it used to
- * close MP4 from Now Playing and the tracks, and open this on the shelf.
- * Eric's call, 2026-09-23.
- *
- * Rescan Folder inside it rebuilds the library, and every album index with it,
- * so a screen holding one cannot carry on: MP4_REBUILT tells it to let go,
- * and the shelf finds itself again the way it does after its own MENU. */
+/* Every MP4 page opens the same menu. A rescan invalidates album indexes,
+ * so MP4_REBUILT unwinds to Home before another frame can use them. */
 static int g_np_depth;                   /* Now Playing is open, under whatever is */
 /* Where the menu is open, for its rows (sys_menu_mp4_rows) */
 static sm_mp4_place g_menu_place = SMP_SHELF;
@@ -1410,7 +1398,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 
 			uisound_play(a->in.pressed[IN_X] ? DS_SOUND_ACCEPT : DS_SOUND_MOVE);
 			got = a->in.pressed[IN_X] ? music_more_now(a, np_under, NULL)
-			    : a->in.pressed[IN_UP] ? music_lyrics(a) : music_up_next(a);
+			    : a->in.pressed[IN_UP] ? music_lyrics(a) : music_up_next(a, true);
 			if (got == MP4_REBUILT || (got == MP4_CLOSE && (g_mp4_gone || !a->running))) { how = got; break; }
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);

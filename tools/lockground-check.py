@@ -289,27 +289,24 @@ class Launcher:
         shutil.rmtree(self.cdir, ignore_errors=True)
 
 
-def to_shelf(L):
-    """SELECT, then A on the song's tile, opens MP4 on its Library; Albums, its third row with nothing
-    playing (Playlists, Artists, Albums), is the shelf, whose START word only
-    it draws"""
-    ok = (walk.to_mp4(L.sock) and
-          L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT, A on the song: MP4\'s Library drawn'))
-    if ok:
-        # Each row waited for: two presses read in one late pass are one step
-        for row in ('Artists', 'Albums'):
-            L.key('down')
-            ok = ok and L.waited(lambda: L.state().get('focus') == row, f'DOWN: {row}')
-    if ok:
-        L.key('a')
-        ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
-    return ok
+def to_albums(L):
+    """Open Albums from the Music utility list on the demo card."""
+    w = walk.Walk(L.sock, L.proc, L.logp)
+    opened = walk.to_mp4_category(L.sock, 'Music')
+    if not L.waited(lambda: opened and w.at('MP4 / Music', 'Playlists'), 'Music: the utility list'):
+        return False
+    for row in ('Artists', 'Albums'):
+        L.key('down')
+        if not L.waited(lambda: w.at('MP4 / Music', row), f'Down: {row}'):
+            return False
+    L.key('a')
+    return L.waited(lambda: w.at('MP4 / Music / Albums', 'First Light'), 'Albums: First Light selected')
 
 
 def to_now_playing(L):
     """SELECT, A on the first album, A on its first song: Now Playing,
     playing"""
-    ok = to_shelf(L)
+    ok = to_albums(L)
     if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn')
@@ -399,29 +396,32 @@ def now_playing(binary, desk, tmp):
         L.end()
 
 
-def shelf_more(binary, desk, tmp):
-    """X where it was the lock itself: Details, with Lock Screen as its row"""
-    print('X on a cover shelf, a song playing:')
-    L = Launcher(binary, desk, tmp, 'shelf-more')
+def album_lock(binary, desk, tmp):
+    """X plays the selected record. Lock Screen stays on MP4's menu."""
+    print('Albums, a song playing:')
+    L = Launcher(binary, desk, tmp, 'album-lock')
     try:
         if not (L.waited(L.sock.exists, 'the launcher up') and L.waited(lambda: L.drawn('Open games'), 'the home drawn')
                 and to_now_playing(L)):
             return
-        # B: the album's page; B: the shelf. The next frame drawn after each,
-        # as desk mode's `state` keeps the shelf's name under both: a press
-        # read on the pass that closes the screen before is let go by
-        for _ in range(2):
-            L.key('b')
-            L.ask('wait-frames 1')
+        w = walk.Walk(L.sock, L.proc, L.logp)
+        albums = 'MP4 / Music / Albums'
         k = L.locks()
-        L.key('x')
-        ok = L.waited(lambda: L.drawn('Lock Screen'), 'X on the shelf: Details, with Lock Screen')
-        check(ok and L.locks() == k, 'X opens Details, with Lock Screen as its row, and locks nothing by itself')
+        ok = (w.step('b', 'Demo Library / First Light', 'First Light') and w.step('b', albums, 'First Light') and
+              w.step('x', 'Now Playing') and w.step('b', albums, 'First Light'))
+        check(ok and L.locks() == k, 'X on the album opens Now Playing and never locks by itself')
+        if not ok:
+            return
+        L.key('menu')
+        ok = (L.waited(lambda: L.state().get('screen') == 'MP4', 'MENU on Albums: MP4 menu') and
+              w.to('down', 'Lock Screen', 'MP4') and L.drawn('Lock Screen'))
+        check(ok and L.locks() == k, 'Selecting the Lock Screen row does not lock until A')
         if not ok:
             return
         L.key('a')
-        check(L.waited(lambda: L.locks() > k, 'A on Lock Screen: locked'), 'Lock Screen in Details locks')
+        check(L.waited(lambda: L.locks() > k, 'A on Lock Screen: locked'), 'Lock Screen in the menu locks')
         check(L.unlock(), 'and SELECT+START opens it')
+        check(L.waited(lambda: w.at(albums, 'First Light'), 'Albums after unlock'), 'unlock returns to the same record')
     finally:
         L.end()
 
@@ -433,7 +433,7 @@ def video(binary, desk, tmp):
     try:
         if not (L.waited(L.sock.exists, 'the launcher up') and L.waited(lambda: L.drawn('Open games'), 'the home drawn')):
             return
-        if not to_shelf(L):
+        if not to_albums(L):
             return
         L.key('a')
         if not L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn'):
@@ -491,7 +491,7 @@ def main():
     try:
         home(binary, desk, tmp)
         now_playing(binary, desk, tmp)
-        shelf_more(binary, desk, tmp)
+        album_lock(binary, desk, tmp)
         video(binary, desk, tmp)
     finally:
         if not fails:

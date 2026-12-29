@@ -312,6 +312,12 @@ int db_first_end(void);
 void db_shutdown(void);
 db  *db_dev(void);      /* per handheld  */
 db  *db_lib(void);      /* per card      */
+/* Keep only the device database open. A follower must not create a
+ * library or hold a stale handle while the port menu changes the card. */
+bool db_init_follower(const char *device_path, const char *library_path);
+/* Walk the current library table, including committed WAL changes. False
+ * if unavailable, incomplete, or the callback stops before the end. */
+bool db_library_prefix_current(const char *prefix, db_each_fn fn, void *ctx);
 
 /* The pages `d` has read so far, from SQLite's cache or from the card
  * (sqlite3_db_status's cache hits and misses): what a screen's frames cost

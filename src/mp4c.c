@@ -1368,6 +1368,27 @@ void mp4c_stop(void)
 	if (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED) g_now.state = MU_STOPPED;
 }
 
+bool mp4c_uses_video_folder(const char *dir)
+{
+	if (!g_videos || !dir || !*dir) return false;
+	const size_t len = strlen(dir);
+	for (int i = 0; i < g_qn; i++)
+		if (!strncmp(dir, g_q[i], len) && g_q[i][len] == '/') return true;
+	return false;
+}
+
+/* STOP alone keeps a queue that the next press can start again. Once a
+ * folder changes type, neither its order nor its end rule is valid. */
+void mp4c_discard_videos(void)
+{
+	if (!g_videos) return;
+	queue_take(NULL);
+	/* Clear the queue before STOP so its late-reply guard survives. */
+	mp4c_stop();
+	g_videos = g_stop_at_end = g_over = g_failed = false;
+	g_now = (mu_now){ .state = MU_STOPPED };
+}
+
 bool mp4c_cover_ask(const char *track, const char *base)
 {
 	if (strpbrk(track, "\t\n") || strpbrk(base, "\t\n")) return false;
@@ -1512,6 +1533,14 @@ void mp4c_shot_videos(const char *const *paths, int n, int index, const mu_now *
 	g_videos = true;
 }
 
+bool mp4c_same_songs(const char *const *paths, int n)
+{
+	if (g_videos || g_book || n != g_qn) return false;
+	for (int i = 0; i < n; ++i)
+		if (strcmp(paths[i], g_q[i])) return false;
+	return true;
+}
+
 const char *mp4c_track(int i)
 {
 	return i >= 0 && i < g_qn ? g_q[g_order.order[i]] : NULL;
@@ -1586,6 +1615,14 @@ bool mp4c_queue_jump(int i)
 {
 	if (g_book || g_videos || i == g_order.pos || muq_jump(&g_order, i) < 0) return false;
 	play_current();
+	return true;
+}
+
+bool mp4c_clip_jump(int i)
+{
+	const int was = muq_current(&g_order);
+	if (!g_videos || g_order.each || i == g_order.pos || muq_jump(&g_order, i) < 0) return false;
+	play_on(was);
 	return true;
 }
 
