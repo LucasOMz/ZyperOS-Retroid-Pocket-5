@@ -219,6 +219,7 @@ int    g_menu_header_h;
 void (*g_menu_side)(app *a, const menu_side *at);
 int    g_menu_side_w;
 int    g_menu_side_foot;  /* menu_style's side_foot, set around its draw */
+void (*g_menu_row_seen)(int row, int y, int h, int top, int bottom);
 bool   g_menu_pin_foot;   /* menu_style's pin_foot, set around its draw */
 bool   g_menu_secret;     /* menu_style's secret, the same: panel_show reads it */
 bool   g_menu_close;      /* ...and its close */
@@ -1184,6 +1185,13 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			                                      y + (row_h - DS_RULE) / 2,
 			                                      content_w, DS_RULE });
 			continue;
+		}
+		if (g_menu_row_seen) {
+			const bool windowed = fk < 0 && vis < n;
+
+			g_menu_row_seen(i, fk < 0 ? y - (int)win_off : y, ROW_H(rows[i]),
+			                windowed ? content_y : panel.y,
+			                windowed ? content_y + list_h : panel.y + panel.h);
 		}
 		/* A page walked by hand draws the rows its window shows and no
 		 * other: the clip hid the rest, whose every text was still

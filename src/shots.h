@@ -256,6 +256,8 @@ extern const char *shot_ask_item;
 extern const char *shot_ask_window;
 extern const char *shot_ask_rows_spec;
 extern bool shot_confirm_fit;
+/* --sendto-fit: Send To's list, laid out with many near (src/share_screen.c) */
+extern bool shot_sendto_fit;
 /* --quick-fit (1) and --quick-fit-red (2): Quick Settings' tiles in every
  * language as the sheet places them here (src/quick.h's quick_fit_report) */
 extern int shot_quick_fit;

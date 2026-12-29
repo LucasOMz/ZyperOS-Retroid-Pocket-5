@@ -9889,6 +9889,7 @@ int main(int argc, char *argv[])
 		 * their most without it */
 		else if (!strcmp(argv[i], "--ask-rows") && i + 1 < argc) shot_ask_rows_spec = argv[++i];
 		else if (!strcmp(argv[i], "--confirm-fit")) shot_confirm_fit = true;
+		else if (!strcmp(argv[i], "--sendto-fit")) shot_sendto_fit = true;
 		else if (!strcmp(argv[i], "--quick") && i + 1 < argc) {
 			shot_quick = atoi(argv[++i]);
 			while (i + 1 < argc && shot_quick_word(argv[i + 1])) i++;

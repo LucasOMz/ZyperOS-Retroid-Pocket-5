@@ -180,6 +180,8 @@ bool share_shelf_due(void);
  * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);
 bool share_shot(app *a, const char *kind);
+/* --sendto-fit (tools/sendto-fit-check.py) */
+void share_fit_report(app *a);
 /* The offer with the most it lists, laid out: its answers, the foot of what
  * is over them, the rule between and the top of the keys (check-confirm's
  * --confirm-fit) */
