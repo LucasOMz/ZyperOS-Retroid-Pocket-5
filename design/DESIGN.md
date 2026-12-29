@@ -11373,10 +11373,9 @@ shoulders that were Faster's and Slower's. Each of the two hotkeys is a
 until it is let go, and the game goes on from there; tapped, slow motion on or
 off, or back to 1x from any speed. **Fast Forward** held is Fast Forward Speed
 until let go, a step faster each 1.2 seconds; tapped, it stays on, and each
-press after is the next speed, then Max, then 1x *(2026-12-29, the test on the
-R36S: "select + R2 should cycle FF modes")*. While Rewind is held, R2 goes forward again
-as far as the game had come and Y puts it back where it was. A table kept from
-before (`1;`) that left the speed's three hotkeys as they came takes the new
+press after is the next speed, then Max, then 1x. While Rewind is held, R2
+goes forward again as far as the game had come and Y puts it back where it
+was. A table kept from before (`1;`) that left the speed's three hotkeys as they came takes the new
 keys; one that changed any keeps the player's, and Rewind is None.
 
 **L2 and R2 alone**, held with no SELECT, rewind and fast forward too, where
@@ -11387,8 +11386,7 @@ button the player gave nothing. A button the player gave a job keeps it.
 Diatom is told which of the two are free (`alone=l2r2`), and the game does not
 see those. The Controls tab and the read-only pages then say Rewind and Fast
 Forward on them. Held only: a tap is nothing. Where a system does not rewind,
-L2 is slow motion while it is held. *(2026-12-29, the test on the R36S: "L2
-and R2 alone are not working in GBA" and in TurboGrafx-16 games.)*
+L2 is slow motion while it is held.
 
 **Rewind and Speed** is their page, the other half of the hotkeys' table, with
 its scopes and its footer: **MENU > System > Rewind and Speed**, and a game's
@@ -11420,7 +11418,11 @@ puts the game back where it was. A Load or a Reset is on the tape too, so a
 rewind right after one undoes it. A mark is a place on the tape and goes with
 it, so B only goes where a rewind shows. It writes Undo Load's state first, as
 each load does, and stays where it is when the game's battery save changed
-since the mark.
+since the mark. Some cores write the save to the card themselves and show
+Diatom none of it (`diatom_core_hides_save`: Handy, Beetle NeoPop, PokeMini,
+FinalBurn Neo, MAME 2003-Plus, blueMSX, Opera, fake-08, and DSperate with a
+GBA game in its second slot), and so may one a player added. A and B say NO
+MARK IN THIS GAME there, as a return could put an older save on the card.
 
 **With a Link Cable in** there is no tape and no slow motion, however the link
 was made: the core's `gambatte_gb_link_mode` says so, which the launcher sets

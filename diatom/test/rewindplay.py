@@ -25,7 +25,7 @@ def read(path):
 
 class Play:
     """One game in `folder`: what it ran and said, and its files after"""
-    def __init__(self, folder, frames, script="", words="", refuse="", apart=False, save=None, then=(), cut=None, link=False):
+    def __init__(self, folder, frames, script="", words="", refuse="", apart=False, save=None, then=(), cut=None, link=False, own="", core=STUB):
         self.dir = f"{TMP}/{folder}"
         os.makedirs(self.dir, exist_ok=True)
         rom = f"{self.dir}/game.gb"
@@ -38,6 +38,8 @@ class Play:
         if apart: env["STUBCORE_SAVE_APART"] = "1"
         if save: env["STUBCORE_SAVE_WRITE"] = save
         if link: env["STUBCORE_LINK"] = "1"
+        # A core by this name that keeps the save to itself, in game.own
+        if own: env.update(STUBCORE_NAME=own, STUBCORE_SAVE_OWN=f"{self.dir}/game.own")
         with open(out, "w") as f:
             p = subprocess.Popen([BIN, "--socket", sock, "--save", self.dir, "--system", self.dir],
                                  env=env, stdout=f, stderr=subprocess.STDOUT)
@@ -46,7 +48,7 @@ class Play:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.connect(sock)
         said = b""
-        s.sendall(f"RUN\tcore={STUB}\trom={rom}\tsaves={self.dir}\texit_state={self.dir}/game.auto.state\t"
+        s.sendall(f"RUN\tcore={core}\trom={rom}\tsaves={self.dir}\texit_state={self.dir}/game.auto.state\t"
                   f"rewind=30\tslow=0.5\thotkeys=rewind:l2\trewsave=1\t{words}\n".encode())
         s.setblocking(False)
         def ran():
@@ -80,6 +82,7 @@ class Play:
         self.text = open(out, errors="replace").read()
         self.given = [l.strip() for l in open(given)] if os.path.exists(given) else []
         self.save, self.state, self.rew = (read(f"{self.dir}/game.{e}") for e in ("srm", "auto.state", "auto.rew"))
+        self.own = read(f"{self.dir}/game.own")
         self.battery = sorted(set(self.save)) if self.save else None
 
 def older(folder):
