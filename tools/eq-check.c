@@ -188,6 +188,12 @@ static void share(void)
 			report(eq_share_gain_get() == -1, "none_while_it_is_being_written");
 			m->seq++;
 			report(eq_share_gain_get() == 4, "and_again_once_written");
+			/* If the previous band writer died mid-update, only a full
+			 * band write can make the file readable again. */
+			m->seq++;
+			report(eq_share_gain(9) && eq_share_gain_get() == -1, "gain_does_not_publish_partial_bands");
+			report(eq_share_write(bass) && eq_share_read(m, got, NULL) && same(got, bass) &&
+			       eq_share_gain_get() == 9, "full_band_write_repairs_an_interrupted_update_even_if_bands_match");
 			munmap(m, sizeof *m);
 		} else {
 			report(0, "a_gain_another_writer_put_is_read_at_once");

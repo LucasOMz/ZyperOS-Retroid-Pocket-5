@@ -8,6 +8,7 @@
 #include "../diatom/port/mixgame.h"
 #ifdef MIX_TEST_MENU
 #include "../src/bgm.h"
+#include "../src/bgm_dec.h"
 #endif
 #include <assert.h>
 #include <limits.h>
@@ -388,6 +389,16 @@ static void case_open(void)
 }
 
 #ifdef MIX_TEST_MENU
+/* Count actual decoder calls. A closed device alone cannot tell us
+ * whether the music is silently advancing in the player thread. */
+static unsigned menu_reads;
+int __real_bgm_dec_read(bgm_dec *d, int16_t *pcm, int frames);
+int __wrap_bgm_dec_read(bgm_dec *d, int16_t *pcm, int frames)
+{
+	__atomic_add_fetch(&menu_reads, 1, __ATOMIC_RELAXED);
+	return __real_bgm_dec_read(d, pcm, frames);
+}
+
 /* A failed write used to make the menu player disconnect and start itself
  * again after three seconds. That masqueraded as a new source. */
 static void case_menu(void)
@@ -405,6 +416,8 @@ static void case_menu(void)
 		usleep(10000);
 	}
 	CK(F->tries == 1 && mix_failed(), "Menu Music tried the failed output %d times", F->tries);
+	const unsigned held = MIX_LOAD(&menu_reads);
+	assert(held > 0);
 	F->refuse = 0;
 	/* The device opens but refuses every write. A new source permits
 	 * one attempt, never a succession of Menu Music registrations. */
@@ -414,6 +427,7 @@ static void case_menu(void)
 	int16_t samples[2 * MIX_PERIOD];
 	block(samples, MIX_PERIOD, 500);
 	assert(mix_write_all(&ui, samples, MIX_PERIOD));
+	assert(!mix_wait(&ui, 1) && MIX_LOAD(&ui.q->failed));
 	assert(until(&F->closes, 1, 1000));
 	for (int k = 0; k < 100 && F->tries < 5; k++) {
 		tick();
@@ -422,15 +436,21 @@ static void case_menu(void)
 	}
 	CK(F->tries == 2 && F->closes == 1 && mix_failed() && !F->writes,
 	   "a failing first write spun Menu Music: %d opens, %d closes", F->tries, F->closes);
+	CK(MIX_LOAD(&menu_reads) == held, "Menu Music decoded %u slices after the trial already failed",
+	   MIX_LOAD(&menu_reads) - held);
 	mix_leave(&ui, false);
 	F->fail = 0;
 	mix_event();
-	for (int k = 0; k < 100 && !F->writes; k++) {
+	/* The fake device counts the write before it returns. The worker
+	 * then acknowledges recovery on the control socket. Wait for both. */
+	for (int k = 0; k < 100 && (!F->writes || mix_failed()); k++) {
 		tick();
 		bgm_route("default", true, true, false);
 		usleep(10000);
 	}
-	CK(F->tries == 3 && F->writes && !mix_failed(), "Menu Music did not resume on a route event");
+	CK(F->tries == 3 && F->writes && !mix_failed(), "Menu Music recovery: %d opens, %d writes, failed=%d",
+	   F->tries, F->writes, mix_failed());
+	CK(MIX_LOAD(&menu_reads) > held, "the decoder did not resume on a new event");
 	kill_worker();
 	int was = F->writes;
 	for (int k = 0; k < 100 && F->writes == was; k++) {

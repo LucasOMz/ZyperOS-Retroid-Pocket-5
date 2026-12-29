@@ -522,8 +522,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * portkeys with --menu (src/portmenu.h). A standalone emulator's script
 	 * gets the game as its argument, the second field; a port's script is
 	 * the game, and its second field is empty (port_menu_for). The fifth,
-	 * "mp4", is for a program MP4 plays on over (port_keeps_mp4: your
-	 * PICO-8): launch.sh stops MP4 for every other. The sixth, PortMaster's
+	 * "mp4", keeps the music playing (port_keeps_mp4). The sixth, PortMaster's
 	 * alone, is the second card's folder it installs ports in. The seventh is
 	 * the Bluetooth headset the sound goes to (aout_port_headset), which the
 	 * system's default never is: launch.sh makes it the port's. The eighth,
@@ -532,7 +531,9 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * as far as the last one that says something */
 	{
 		const aout_state ao = aout_now();
-		const char *headset = aout_port_headset(&ao, port_keeps_mp4(core));
+		const bool keep = port_keeps_mp4(core);
+		const char *music = keep ? PORT_KEEPS_MP4 : "";
+		const char *headset = aout_port_headset(&ao, keep);
 		bool run = !strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX));
 		char lib[LIB_PATH * 4] = "", more[LIB_PATH * 5 + 160] = "";
 		bool vulkan = !run && !strcmp(port_graphics_lib(s, roms, folder, file, lib, sizeof lib), PORTGFX_VULKAN);
@@ -552,12 +553,12 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 				fclose(note);
 			}
 		}
-		if (lib[0])
-			snprintf(more, sizeof more, "\t%s\t%s\t%s\t%s", port_keeps_mp4(core) ? PORT_KEEPS_MP4 : "", pm_ports,
-			         headset, lib);
-		else if (port_keeps_mp4(core)) snprintf(more, sizeof more, "\t%s", PORT_KEEPS_MP4);
-		else if (headset[0])      snprintf(more, sizeof more, "\t\t%s\t%s", pm_ports, headset);
-		else if (pm_ports[0])     snprintf(more, sizeof more, "\t\t%s", pm_ports);
+		/* The last populated field determines the length. MP4 and the
+		 * second card can both be present in the same request. */
+		if (lib[0])           snprintf(more, sizeof more, "\t%s\t%s\t%s\t%s", music, pm_ports, headset, lib);
+		else if (headset[0])  snprintf(more, sizeof more, "\t%s\t%s\t%s", music, pm_ports, headset);
+		else if (pm_ports[0]) snprintf(more, sizeof more, "\t%s\t%s", music, pm_ports);
+		else if (keep)        snprintf(more, sizeof more, "\t%s", music);
 		if (run)
 			ok = f && fprintf(f, "%s/%s\t%s\t%s\t%s%s\n", P_CARD, core + strlen(RUN_PREFIX), path,
 			                  port_menu_for(core) ? s->tag : "", dmode, more) > 0;

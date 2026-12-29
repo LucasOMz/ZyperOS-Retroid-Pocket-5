@@ -113,8 +113,8 @@ typedef struct {
 } player;
 
 /* Rejoining a failed mix counts as a new source and opens the device
- * again. Wait for a real event. Keep the generation of the last successful
- * write: the launcher may replace the worker before we notice its loss. */
+ * again. Wait for a real event. Keep the generation of the last attempt
+ * so a replacement that arrived during the write is still seen. */
 static void output_failed(player *p)
 {
 	if (mix_enabled()) p->waiting = true;
@@ -386,16 +386,20 @@ static int run(void *unused)
 				continue;
 			}
 		}
-		if (p.waiting && p.ready == ready) {
-			SDL_CondWait(g.wake, g.lock);
-			continue;
-		}
+		if (p.waiting) {
+			if (p.ready == ready) {
+				SDL_CondWait(g.wake, g.lock);
+				continue;
+			}
+			/* Consume this permission once, before decoding. Another
+			 * source may already have failed the trial while we slept. */
+			p.ready = ready;
 #ifdef __linux__
-		/* A failed write does not end the connection. Re-registering
-		 * would itself be another new source and reopen a failed device. */
-		if (p.waiting && p.open && mix_lost(&g_pcm.bus)) close_output(&p, false);
+			if (p.open && mix_lost(&g_pcm.bus)) close_output(&p, false);
+			else if (p.open && MIX_LOAD(&g_pcm.bus.q->failed)) continue;
 #endif
-		p.waiting = false;
+			p.waiting = false;
+		}
 		if ((int)(now - p.retry_at) < 0) {
 			SDL_CondWaitTimeout(g.wake, g.lock, p.retry_at - now);
 			continue;
