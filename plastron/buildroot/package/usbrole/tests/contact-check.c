@@ -238,7 +238,7 @@ int main(void)
 {
 	static const int was_all[] = { UC_UNTOLD, UC_NOTHING, UC_CONTACT, UC_COMPUTER, UC_CHARGER };
 	phy p;
-	int i;
+	volatile int i;
 
 	for (i = 0; i < 5; i++) {
 		const int was = was_all[i];

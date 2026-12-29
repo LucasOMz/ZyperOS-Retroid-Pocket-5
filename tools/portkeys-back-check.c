@@ -15,6 +15,7 @@
 
 #include "portmenu.h"
 #include "portstates.h"
+#include "portwhy.h"
 
 static int fails;
 static void ck(bool ok, const char *what)
