@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* POWER pressed while the update channel's change is being finished.
+/* POWER pressed while the launcher waits for the update program.
  *
- * The launcher waits there for the update program, which writes the boot
- * partition: on the start's own thread for a change that a power cut stopped
- * (up_channel_copy), and on its main thread for one made in MENU
- * (up_channel_save), which also waits for the first. Neither wait may take
+ * The program writes the boot partition there: on the start's own thread for a
+ * change of the update channel that a power cut stopped (up_channel_copy), on
+ * the main thread for one made in MENU (up_channel_save), which also waits for
+ * the first, and for System Update's Roll Back (up_go_back). None may take
  * POWER's press: it is the launcher's when it looks at the button again, once.
  * Nor may it end the program halfway, nor leave the watchdog to restart the
  * handheld while the card is slow.
@@ -88,6 +88,7 @@ static bool up_channel_store(bool test, bool change);
 #include "main_slot.c"
 #include "main_copy.c"
 #include "main_save.c"
+#include "main_back.c"
 
 /* The files and the database are check-startwrites' own; here the step that
  * waits for the program is the whole of it */
@@ -224,6 +225,28 @@ static void menu(void)
 	after("MENU", h);
 }
 
+static void *the_page(void *arg) { (void)arg; up_go_back(); return NULL; }
+
+static void back(void)
+{
+	pthread_t m;
+	int h;
+
+	gone("go");
+	gone("said");
+	g_up_read_at = 1;
+	pthread_create(&m, NULL, the_page, NULL);
+	check(until_said("rollback", 20000), "Roll Back waits for the program");
+	h = held;
+	press();
+	check(!until_said("TERM", 1500), "POWER pressed meanwhile does not end it");
+	put("go", "", 0644);
+	pthread_join(m, NULL);
+	check(said("rollback: whole"), "  ...it writes the way back to its end");
+	check(g_up_read_at == 0, "  ...and the page reads at once how that went");
+	after("the page", h);
+}
+
 int main(void)
 {
 	int q[2];
@@ -243,6 +266,7 @@ int main(void)
 	    "[ ! -e code ] || exit \"$(cat code)\"\n", 0700);
 	both();
 	menu();
+	back();
 	put("code", "2\n", 0644);
 	check(!up_channel_slot("finish-channel", true), "a program that says no is a no");
 	gone("code");

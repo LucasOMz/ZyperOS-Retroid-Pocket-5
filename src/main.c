@@ -6284,6 +6284,24 @@ bool up_channel_save(bool test)
 	return true;
 }
 
+/* Roll Back, after its question: the program writes down that the next start
+ * goes back, which system slot that is and what the folder does with it. It
+ * draws nothing, and the page stands until it has said how that went. */
+void up_go_back(void)
+{
+	char prog[512], dev[64];
+	const char *slash = strrchr(P_USERDATA, '/');
+	char *argv[] = { prog, "rollback", "--card", (char *)P_CARD, "--device", dev, NULL };
+
+	snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
+	snprintf(dev, sizeof dev, "%s", slash ? slash + 1 : P_USERDATA);
+	/* As up_channel_slot's wait: POWER's press stays for the page */
+	wdog_hold("Roll Back");
+	spawn_wait(spawn_own(argv, NULL, P_ROOT));
+	wdog_release();
+	g_up_read_at = 0;
+}
+
 /* Everything the screen shows, read again at most four times a second: the
  * build asks every frame, and these files are on the card */
 const su_view *up_view(bool now)

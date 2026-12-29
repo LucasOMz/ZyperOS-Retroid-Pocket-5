@@ -923,6 +923,7 @@ void charge_limit_reset(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);
 bool up_channel_save(bool test);
+void up_go_back(void);        /* System Update's Roll Back: the program told, and waited for */
 bool shot_time(time_t *t);
 wifi_state menu_wifi(char *ssid, int cap);
 bool xfer_link_up(void);

@@ -84,7 +84,6 @@ ELSEWHERE = {
     ("powerscreens.c", "charging_run", "dark", "charging screen dark"): "the handheld is off: power_off ended it, or none was started yet",
     ("powerscreens.c", "chg_send_off", "dark", "charging power off"): "the handheld is off already, as above",
     ("lidrun.c", "lid_run", "dark", "lid shut"): "dark again after POWER's light: lid_shut ended it as the lid shut",
-    ("update_screen.c", "update_screen_body", "a program that has the display", ""): "Go Back's program draws nothing: the page stays up, and the launcher waits for it a moment",
 }
 # Files that become or start a program: each forks first, and the launcher stays
 FORKS = {"bt.c", "crashcode.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "spawnread.c", "sshlink.c",
