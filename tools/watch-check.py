@@ -13,6 +13,8 @@ state read back.
   - full screen on a phone: its button upright and on the side, the page full
     where the browser has that for a page, the video alone where it has only
     that (an iPhone's, a stand-in here), no button with neither
+  - an iPhone's sign-in sheet on the handheld's own network: the way to Safari
+    at the top, and the PIN's boxes and the picture whole under it
 
     watch-check.py [ROOT]     ROOT holds watch/, play/ (the frame) and i18n/, as
                               the card's res/web does; the tree's own by default
@@ -272,6 +274,37 @@ def without_full_screen(page, url):
           "the bar keeps the whole row on a small TV")
     page.call("Emulation.clearDeviceMetricsOverride")
 
+# The iPhone's sheet says no Safari in its name, which is how captive.js knows it
+SHEET = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+NOTE = "document.querySelector('body > [role=note]')"
+
+def sign_in_sheet(page, root, url):
+    """The page in the sheet an iPhone opens as it joins the handheld's own
+    network. zystream gives captive.js there alone and is on the loopback here,
+    so the file is put in by hand, with its tag's mark"""
+    print(" an iPhone's sign-in sheet:")
+    phone(page, 390, 700)
+    page.call("Emulation.setUserAgentOverride", userAgent=SHEET)
+    page.fresh(url)
+    page.until(STATE + " === 'gate'", 8, "a phone that joined meets the PIN's boxes")
+    check(page.js(NOTE + " === null && document.querySelector('script[src=\"captive.js\"]').hasAttribute('data-watch')"), "off the handheld's own network its page has no note")
+    with open(os.path.join(root, "captive.js"), encoding="utf-8") as f: note = f.read()
+    page.js("(() => { const s = document.createElement('script'); s.setAttribute('data-watch', ''); s.textContent = %s; document.body.append(s); })()" % json.dumps(note))
+    page.until(NOTE + " !== null", 3, "on it, the note")
+    said = page.js(NOTE + ".textContent") or ""
+    check("Use Without Internet" in said and "127.0.0.1" in said and "Downloads" not in said, "with the way to Safari alone")
+    boxes = "(() => { const n = %s.getBoundingClientRect(), b = document.querySelector('.gate .panel').getBoundingClientRect(); return n.top === 0 && n.width === innerWidth && b.top >= n.bottom && b.bottom <= innerHeight; })()" % NOTE
+    check(page.js(boxes), "over the PIN's boxes, which all fit under it")
+    type_pin(page, PIN)
+    page.until(STATE + " === 'live'", 10, "the PIN shows the picture there too")
+    under = "(() => { const n = %s.getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect(), v = video.getBoundingClientRect(); return b.top >= n.bottom && v.top >= b.bottom - 1 && v.bottom <= innerHeight && v.width > 100; })()" % NOTE
+    check(page.js(under), "the bar and the picture stand under the note")
+    phone(page, 844, 390)
+    page.until("innerWidth === 844 && " + under, 3, "on the side, too")
+    page.call("Emulation.setUserAgentOverride", userAgent="")
+    page.call("Emulation.clearDeviceMetricsOverride")
+    page.call("Emulation.setTouchEmulationEnabled", enabled=False)
+
 STATE = "document.getElementById('watch').dataset.state"
 def type_pin(page, pin):
     page.js("(() => { const b = [...document.querySelectorAll('.gate .boxes input')]; '%s'.split('').forEach((d, i) => { b[i].focus(); b[i].value = d; b[i].dispatchEvent(new Event('input', { bubbles: true })); }); })()" % pin)
@@ -366,6 +399,7 @@ def main():
         z = sender()
         page.until(STATE + " === 'live' && document.querySelector('.full').hidden", 12, "the sender back: the picture again, by itself")
         without_full_screen(page, base + "#" + KEY)
+        sign_in_sheet(page, root, base)
         # An offer without H.264 reaches the sender but cannot play here.
         page.go(base + "?no-h264")
         page.until(STATE + " === 'gate'", 8, "a fresh page for a browser without H.264")

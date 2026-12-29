@@ -37,7 +37,6 @@
 #include "mp4c.h"
 #include "pace.h"
 #include "panel.h"
-#include "hotspotuse.h"
 #include "place.h"
 #include "posename.h"
 #include "rafetch.h"
@@ -1152,8 +1151,7 @@ static void xfer_stop(bool cable)
 	hare_stop();
 	album_share_card(NULL, false);
 	border_page_card(NULL, false);
-	if (g_xs.hot) hotspot_release(HOT_FILES);
-	if (cable) usblink_after_transfer(db_dev());
+	webway_close(&g_xs.way);
 }
 
 /* FILE TRANSFER'S TWO WAYS (DESIGN.md 11.35; 2026-11-13: the same upload
@@ -2078,19 +2076,29 @@ static bool xs_open(app *a, int way)
 	g_xs.rescan_due = due;
 	g_xs.cable = cable;
 	g_xs.phone = phone;
-	g_xs.hot = hot;
 	g_xs.name = name;
-	g_xs.hs = HOTSPOT_OFF;
 	g_logs_app = a;
-	/* The link on, since USB charges only until asked (usblink.h); and a
+	/* The hotspot begun and never waited on (hotspot.h): the screen's
+	 * loading bar moves while the Wi-Fi goes off, the radio comes on and
+	 * hostapd comes up (xs_tick polls it), and its code is shown once it is
+	 * up. Here it waited, on a still panel, for all of that, up to
+	 * hotspot_poll's fifteen seconds for hostapd (2026-12-03). */
+	/* The cable's link on, since USB charges only until asked (usblink.h); and a
 	 * fresh one when it needs it, since a computer can drop it while the
 	 * device believes it is still up: not whole, or the computer not
 	 * answering over it (plat_cable_reconnect, cablefresh.h). Neither waits
 	 * on the controller for long (hwput.h). That fresh link is for the
 	 * cable as the screen finds it; a computer that comes after the open
 	 * has its own look, in xs_tick (usblink_transfer_watch). */
+	if (!webway_open(&g_xs.way, HOT_FILES, hot ? WEBWAY_HOTSPOT : cable ? WEBWAY_CABLE
+	                                       : phone ? WEBWAY_PHONE : WEBWAY_WIFI)) {
+		menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
+
+		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
+		return false;
+	}
 	/* A second opener must not reconnect a live stream or Player 2. */
-	if (cable && usblink_for_transfer()) plat_cable_reconnect();
+	if (g_xs.way.first) plat_cable_reconnect();
 	t_link = plat_now_ms();
 	hare_set_logs(xfer_logs_pack);
 	hare_set_report(xs_report_info, xs_report_sent);
@@ -2142,28 +2150,11 @@ static bool xs_open(app *a, int way)
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
-	/* The hotspot begun and never waited on (hotspot.h): the screen's
-	 * loading bar moves while the Wi-Fi goes off, the radio comes on and
-	 * hostapd comes up (xs_tick polls it), and its code is shown once it is
-	 * up. Here it waited, on a still panel, for all of that, up to
-	 * hotspot_poll's fifteen seconds for hostapd (2026-12-03). */
-	if (hot) {
-		if (!hotspot_acquire(HOT_FILES)) {
-			menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
-
-			hare_set_folders(NULL, 0);
-			hotspot_release(HOT_FILES);
-			timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
-			return false;
-		}
-		g_xs.hs = HOTSPOT_STARTING;
-	}
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
 
 		hare_set_folders(NULL, 0);
-		if (cable) usblink_after_transfer(db_dev());
-		if (hot) hotspot_release(HOT_FILES);
+		webway_close(&g_xs.way);
 		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
 		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 		return false;
@@ -2175,10 +2166,9 @@ static bool xs_open(app *a, int way)
 		 * phone's check still goes to 80, but a hand-typed address may not) */
 		char self[32];
 
-		if (hare_port() == 80) snprintf(self, sizeof self, "%s", hotspot_addr());
-		else snprintf(self, sizeof self, "%s:%d", hotspot_addr(), hare_port());
+		webway_hot_typed(self, sizeof self, hare_port());
 		hare_set_captive(self);
-		/* zyperos.local there too once it is up (xs_tick) */
+		/* zyperos.local there too once it is up (webway_poll) */
 	}
 	snprintf(g_xs.pin, sizeof g_xs.pin, "%s", hare_pin());
 	/* SSH over the same cable, behind the same PIN (sshlink.h), and its
@@ -2246,7 +2236,7 @@ void xs_tick(app *a)
 					        g_xs.sense.configured, g_xs.sense.carrier, g_xs.sense.address);
 			}
 		}
-	} else if (!g_xs.hot && g_xs.addr[0]) {
+	} else if (!webway_hot(&g_xs.way) && g_xs.addr[0]) {
 		link_steps_wifi(&g_xs.steps, g_xs.joined, g_xs.st.requests, now);
 	}
 	if (g_xs.cable) {
@@ -2281,25 +2271,14 @@ void xs_tick(app *a)
 	}
 	if (g_xs.st.in || g_xs.st.out || hare_inflight() > 0) g_xs.moved_at = now ? now : 1;
 	/* The hotspot's DNS answers and its start, every frame (bounded) */
-	if (g_xs.hot) {
-		g_xs.hs = hotspot_poll();
-		if (g_xs.hs == HOTSPOT_FAILED) g_xs.hot_failed = true;
-		/* Up: zyperos.local there too, for a phone that asks by mDNS
-		 * rather than the hotspot's DNS (which answers every name with
-		 * itself), once its address is on wlan0 */
-		if (g_xs.hs == HOTSPOT_UP && !g_xs.hot_up) {
-			g_xs.hot_up = true;
-			mdns_start("wlan0", hotspot_addr(), true);
-		}
-	}
+	webway_poll(&g_xs.way);
 
 	/* Two seconds, and at each answer of Wi-Fi's look. Over a cable the address
 	 * never changes, so it is always shown, and the browser row says
 	 * whether anyone is on the other end. */
-	if (g_xs.hot) {
-		/* Its own address, which never changes; port 80 needs no colon */
-		if (hare_port() == 80) snprintf(g_xs.addr, sizeof g_xs.addr, "%s", hotspot_addr());
-		else snprintf(g_xs.addr, sizeof g_xs.addr, "%s:%d", hotspot_addr(), hare_port());
+	if (webway_hot(&g_xs.way)) {
+		/* Its own address, which never changes */
+		webway_hot_typed(g_xs.addr, sizeof g_xs.addr, hare_port());
 	} else if (!g_xs.addr[0] || now - g_xs.addr_at > 2000u ||
 	           (!g_xs.cable && !g_xs.phone && wifi_look()->count != g_xs.wifi_seen)) {
 		const wifi_held *w = g_xs.cable || g_xs.phone ? NULL : wifi_look();
@@ -2352,7 +2331,7 @@ void xs_tick(app *a)
 	 * and the countdown resumes. Said as every long task says it
 	 * (src/taskhold.h), where idle_due reads it. */
 	if (g_xs.busy || g_xs.st.clients > 0 || sshlink_sessions() > 0 ||
-	    (g_xs.hot && hotspot_phones() > 0))
+	    webway_phones(&g_xs.way) > 0)
 		task_note(TASK_TRANSFER, now);
 
 	/* The page asked for a restart to install an update (xfer_update): a
@@ -2376,19 +2355,19 @@ void xs_tick(app *a)
 	 * nobody asking anything. On its screen, the screen does these. */
 	if (!xs_in_sight()) {
 		bool quiet = hare_inflight() == 0 && sshlink_sessions() == 0 &&
-		             !(g_xs.hot && hotspot_phones() > 0);
+		             webway_phones(&g_xs.way) == 0;
 
 		/* Nobody is at the screen to read the PIN behind the shelf, so a
 		 * run of wrong ones is somebody else guessing: it ends */
 		bool guessed = hare_wrong_pins() >= XS_WRONG_MAX;
 
-		if ((hare_closing() && hare_inflight() == 0) || g_xs.hot_failed || guessed ||
+		if ((hare_closing() && hare_inflight() == 0) || g_xs.way.failed || guessed ||
 		    /* the link gone, or with an upload paused (hare_paused) as long
 		     * as the page waits for it to come back */
 		    (g_xs.link_lost_at && now - g_xs.link_lost_at > (hare_paused() ? HARE_PAUSE_MS : XS_LINK_MS)) ||
 		    (quiet && hare_quiet_ms() > XS_QUIET_MS)) {
 			fprintf(stderr, "xfer: closed behind the shelf (%s)\n",
-			        hare_closing() ? "after the files" : g_xs.hot_failed ? "the hotspot stopped"
+			        hare_closing() ? "after the files" : g_xs.way.failed ? "the hotspot stopped"
 			        : guessed ? "wrong PINs" : g_xs.link_lost_at ? "the link went"
 			        : "nobody asked for 30 min");
 			xs_stop(a, false);
@@ -2455,10 +2434,10 @@ static void xs_stop(app *a, bool panels)
 	/* Asked before hare_stop, which is what owning the server means: after
 	 * it, there is nobody left to ask. */
 	changed = hare_shelf_changed();
-	if (panels && g_xs.hot) {
+	if (panels && webway_hot(&g_xs.way)) {
 		/* One that never came up did not start; one that did, stopped */
-		if (g_xs.hot_failed) {
-			menu_row row = { T(g_xs.hot_up ? S_XFER_HOTSPOT_STOPPED : S_XFER_HOTSPOT_FAILED),
+		if (g_xs.way.failed) {
+			menu_row row = { T(g_xs.way.came_up ? S_XFER_HOTSPOT_STOPPED : S_XFER_HOTSPOT_FAILED),
 			                 NULL, false };
 
 			timed_message(a, g_xs.name, &row, 1, 0, MENU_ZYPEROS);
@@ -2722,7 +2701,7 @@ bool xs_before_game(app *a)
  * (never the hotspot, whose screen says what it says), and nothing moving */
 static bool xs_steps_shown(void)
 {
-	if (g_xs.hot || !g_xs.steps.started || g_xs.steps.step == LS_DONE || xs_moving()) return false;
+	if (webway_hot(&g_xs.way) || !g_xs.steps.started || g_xs.steps.step == LS_DONE || xs_moving()) return false;
 	/* File Transfer opens on a phone's tethering only once it has an
 	 * address (MENU's row is there only then), so no step before the
 	 * browser is the player's to fix: none shown */
@@ -2804,7 +2783,7 @@ void xfer_screen_way(app *a, int way)
 		 * a game's entry across its frames */
 		game_rename_asked(a);
 		/* The hotspot did not come up: closed, and xs_stop says so */
-		if (g_xs.hot_failed && !g_xs.hot_up) { stop = true; break; }
+		if (g_xs.way.failed && !g_xs.way.came_up) { stop = true; break; }
 
 		/* Every album's embedded cover copied out to .media, where the page
 		 * can show it and Album Art can judge it: an album the shelf never
@@ -2866,7 +2845,7 @@ void xfer_screen_way(app *a, int way)
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
 		 * 11.35). The hotspot's way in is its own screen (hot_show). */
 		view = WAY_NEWS;
-		if (!g_xs.met && !g_xs.hot) {
+		if (!g_xs.met && !webway_hot(&g_xs.way)) {
 			int h = link_steps_hint(&g_xs.steps, now);
 
 			view = xs_steps_shown() && xs_way_hint(h) ? WAY_STEPS : WAY_IN;
@@ -2913,13 +2892,13 @@ void xfer_screen_way(app *a, int way)
 			nrows = 0;
 			/* Starting: its loading bar, until it is up and the bar at
 			 * its end */
-			if (!g_xs.hot_failed && xs_hot_load_step(g_xs.hs, &g_xs.load_k, &g_xs.load_ms, now)) {
+			if (!g_xs.way.failed && xs_hot_load_step(g_xs.way.hs, &g_xs.load_k, &g_xs.load_ms, now)) {
 				view = WAY_HOT_LOAD;
 				nrows = xs_hot_load_rows(rows, g_xs.name, XS_LEGEND);
 			}
 		}
 		if (view == WAY_NEWS) {
-			if (g_xs.hot)
+			if (webway_hot(&g_xs.way))
 				hot_head(head, sizeof head, menu_std_width(a), hotspot_ssid(),
 				         hotspot_password(), g_xs.pin);
 			nrows = xs_page_rows(rows, who, g_xs.cable ? sshlink_status() : NULL, now_line,
@@ -3056,14 +3035,14 @@ void xfer_screen_way(app *a, int way)
 			 * every pass, as before; the dots of the page with the code,
 			 * three steps in 900 ms, only while they move */
 			unsigned nowp = plat_now_ms();
-			const int dots = (int)(nowp / 300 % 3), joined = g_xs.hot ? hotspot_phones() : 0;
+			const int dots = (int)(nowp / 300 % 3), joined = webway_phones(&g_xs.way);
 			const char *legend;
 
 			power_follow();             /* as in the menus' loop */
 			legend = hare_closing() ? XS_LEGEND_END : xs_moving() ? XS_LEGEND_MOV : XS_LEGEND;
 			unsigned key = view == WAY_HOT
 			    ? pace_str(pace_str(pace_str(pace_str(pace_int(pace_rows(NULL, NULL, 0, -1, k, a->tint),
-			               g_xs.hs + 16 * (hot_waits(now_line, joined) ? dots : 3 + joined)), g_xs.name), g_xs.pin), now_line), legend)
+			               g_xs.way.hs + 16 * (hot_waits(now_line, joined) ? dots : 3 + joined)), g_xs.name), g_xs.pin), now_line), legend)
 			    : view == WAY_IN
 			    ? pace_int(pace_str(pace_str(pace_rows(NULL, rows, nrows, -1, k, a->tint), g_way.first),
 			                        g_way.second), g_way.page && g_way.url[0] ? dots : 3)
@@ -3074,7 +3053,7 @@ void xfer_screen_way(app *a, int way)
 			    ? pace_int(pace_int(pace_rows(NULL, NULL, 0, -1, k, a->tint), ask_sel), view)
 			    : xs_move_key(pace_rows(head, rows, nrows, -1, k, a->tint));
 			/* the bar catching up draws every pass; its creep, slow, by its key */
-			bool moving = xs_moving() || (g_xs.hot && g_xs.hs == HOTSPOT_STARTING)
+			bool moving = xs_moving() || webway_starting(&g_xs.way)
 			              || (view == WAY_LOAD
 			                  && xs_load_target(&g_xs.steps, nowp) - g_xs.load_k > 0.002f)
 			              || view == WAY_HOT_LOAD;
@@ -3094,7 +3073,7 @@ void xfer_screen_way(app *a, int way)
 			if (first) pass_at = plat_now_ms();
 			draw_shelf(a);
 			ui_scrim_k(a->r, 0, k);
-			if (view == WAY_HOT) hot_show(a, g_xs.name, g_xs.pin, g_xs.hs == HOTSPOT_STARTING, now_line, legend);
+			if (view == WAY_HOT) hot_show(a, g_xs.name, g_xs.pin, webway_starting(&g_xs.way), now_line, legend);
 			else if (view == WAY_ASK) usb_mode_draw(a, ask_sel);
 			else xs_view_draw(a, view, head, rows, nrows, g_xs.load_k);
 #ifdef ZYPEROS_DESK
@@ -3131,13 +3110,13 @@ void xfer_screen_way(app *a, int way)
 	ram_idle_set(false);
 	panel_close(a, lv, false);
 	g_xs.shown = false;
-	if (under && g_xs.on && !stop && !g_xs.hot_failed) {
+	if (under && g_xs.on && !stop && !g_xs.way.failed) {
 		g_xs.shown = true;
 		g_xs.depth = under_depth;
 	}
 	/* The hotspot failing ends it as Y does; anything else that ended the
 	 * loop left it running behind the shelf */
-	if (g_xs.on && (stop || g_xs.hot_failed)) xs_stop(a, true);
+	if (g_xs.on && (stop || g_xs.way.failed)) xs_stop(a, true);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 }

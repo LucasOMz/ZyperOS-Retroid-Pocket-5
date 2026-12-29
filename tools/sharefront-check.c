@@ -8,6 +8,7 @@ static int g_port80;
 #define SHAREFRONT_PORT g_port80
 #include "../src/sharefront.c"
 #include "../src/httpd.h"
+#include "joins.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -90,6 +91,13 @@ int main(void)
 	said = told(fd);
 	CHECK(!strncmp(said, "HTTP/1.1 302 ", 13) && strstr(said, "\r\nLocation: http://127.0.0.1:81/\r\n") && strstr(said, "\r\nCache-Control: no-store\r\n"));
 	close(fd);
+	/* What a phone and a computer ask as they join, each answer to the byte */
+	for (int k = 0; k < JOINS_N; k++) {
+		static char ask[2048], want[2048];
+
+		CHECK(joins_part("ask", JOINS_ASKED[k], "", 0, ask, sizeof ask) && joins_part("answer", "share", "127.0.0.1", 81, want, sizeof want));
+		fd = dial(); put(fd, ask); CHECK(!strcmp(told(fd), want)); close(fd);
+	}
 	/* ...in pieces too, and nothing said before the request is whole */
 	fd = dial(); put(fd, "GET /etc/passwd HTTP/1.1\r\nHost: x\r"); CHECK(!told(fd)[0]);
 	put(fd, "\n\r"); CHECK(!told(fd)[0]);

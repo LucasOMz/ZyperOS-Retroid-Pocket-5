@@ -31,6 +31,7 @@
 #include "texload.h"
 #include "tour.h"
 #include "uisound.h"
+#include "webway.h"
 #include "wifi.h"
 #include "wifinow.h"
 
@@ -725,13 +726,13 @@ typedef struct {
 	bool        on;             /* the server is up */
 	bool        shown;          /* its screen is open */
 	int         depth;          /* the covered pages under it as it opened (page_depth) */
-	bool        cable, hot;
+	bool        cable;
+	webway      way;            /* the hotspot, when it is the way (webway.h) */
 	/* On a phone's USB tethering (plat_phone_link): the cable's name, the
 	 * address the phone gave, the phone's browser; no SSH, no steps of the
 	 * cable's (the link is the phone's network, as Wi-Fi's is) */
 	bool        phone;
-	bool        hot_failed, ssh_shown;
-	bool        hot_up;         /* the hotspot came up: a failure after is its stop, not its start */
+	bool        ssh_shown;
 	bool        services;       /* the cable's SSH and name, once usb0 has its address */
 	bool        drawn;          /* the page's first frame is up: the cable's services may start */
 	bool        rescan_due;     /* ended behind the shelf with the shelf changed */
@@ -739,7 +740,6 @@ typedef struct {
 	char        pin[32], login[96], addr[96];
 	unsigned long long in, out;
 	hare_stats  st;
-	hotspot_state hs;
 	unsigned    addr_at, moved_at, link_lost_at, restart_at;
 	unsigned    wifi_seen;      /* the answer the address is from (wifi_look's count) */
 	int         busy;

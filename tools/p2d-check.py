@@ -625,6 +625,42 @@ def captive_redirect(tmp):
             check(s == 200, f'GET /play/ for {host} was {s}, wanted the page')
 
 
+def joins(addr, port):
+    """tools/fixtures/phone-joins.txt, each part's bytes, as tools/joins.h reads it"""
+    parts, here = {}, None
+    for line in (ROOT / 'tools' / 'fixtures' / 'phone-joins.txt').read_text().split('\n'):
+        if line[:1] in ('[', '#'):
+            here = parts.setdefault(line.strip('[]'), [b'', True]) if line[0] == '[' else None
+        elif here and line:
+            for mark, text in (('@ADDR@', addr), ('@PORT@', str(port)), ('@AT@', addr if port == 80 else f'{addr}:{port}')):
+                line = line.replace(mark, text)
+            here[0] += line.encode() + (b'\r\n' if here[1] else b'\n')
+        elif here and here[1]:
+            here[0] += b'\r\n'
+            here[1] = False
+    return {name: text for name, (text, _) in parts.items()}
+
+
+@test
+def joins_to_the_byte(tmp):
+    """What a phone and a computer ask as they join, each answer to the byte"""
+    with Rig(tmp) as r:
+        parts = joins('127.0.0.1', r.port)
+        asked = [n for n in parts if n.startswith('ask ')]
+        check(len(asked) == 5, f'the questions are {asked}')
+        want = parts['answer player']
+        for name in asked:
+            with socket.create_connection(('127.0.0.1', r.port), timeout=WAIT) as s:
+                s.sendall(parts[name])
+                got = b''
+                while len(got) < len(want):
+                    more = s.recv(4096)
+                    if not more:
+                        break
+                    got += more
+            check(got == want, f'{name}: answered {got!r}, wanted {want!r}')
+
+
 @test
 def handshake_refused(tmp):
     key = base64.b64encode(os.urandom(16)).decode()

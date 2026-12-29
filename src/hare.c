@@ -3102,8 +3102,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		int n = snprintf(body, sizeof body, "<a href=\"/\">%s</a>\n", T(S_CAPTIVE_LINK));
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-		snprintf(loc, sizeof loc,
-		         "Location: http://%s/\r\nCache-Control: no-store\r\n", g_captive);
+		captive_way(loc, sizeof loc, g_captive, "/");
 		httpd_reply(r, 302, "text/html; charset=utf-8", body,
 		            n > 0 && n < (int)sizeof body ? (size_t)n : 0, loc);
 		return;

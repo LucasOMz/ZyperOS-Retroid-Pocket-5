@@ -2364,10 +2364,10 @@ build-native/zyperrig-check: tools/zyperrig-check.c src/zyperrig.c src/zyperrig.
 check-captive: build-native/captive-check
 	@./build-native/captive-check
 
-build-native/captive-check: tools/captive-check.c src/captive.c src/captive.h FORCE
+build-native/captive-check: tools/captive-check.c src/captive.c src/captive.h src/captivedns.c src/captivedns.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/captive-check.c src/captive.c
+	      -o $@ tools/captive-check.c src/captive.c src/captivedns.c
 
 # zyperos.local (src/mdns.h): the queries a Mac sent, read off the wire, each
 # answered as RFC 6762 says (QU, the group, a one-shot resolver, the NSEC
@@ -5155,10 +5155,24 @@ check-screenshare: build-native/sharehot-check build-native/screenshare-check bu
 	@./build-native/sharebeside-check
 
 # Its address: the name, and port 80 leading to the page (src/sharefront.c)
-build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/mdns.h src/httpd.c src/cardwork.c src/httpd.h FORCE
+build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/captive.c src/captive.h src/mdns.h src/httpd.c src/cardwork.c src/httpd.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-	      -o $@ tools/sharefront-check.c src/httpd.c src/cardwork.c -lz -lpthread
+	      -o $@ tools/sharefront-check.c src/captive.c src/httpd.c src/cardwork.c -lz -lpthread
+
+# A phone that joins a share's hotspot, from its first question to the page:
+# the launcher's own address_look over the real way, DNS and door
+SHAREJOIN_SRC := src/webway.c src/hotspotuse.c src/captive.c src/captivedns.c src/httpd.c src/cardwork.c
+SHAREJOIN_LOOK ?= src/shareview_screen.c
+check-sharejoin: build-native/sharejoin-check
+	@./build-native/sharejoin-check
+
+build-native/sharejoin-check: tools/sharejoin-check.c tools/joins.h src/sharefront.c src/sharefront.h src/webway.h $(SHAREJOIN_SRC) $(SHAREJOIN_LOOK) FORCE
+	@mkdir -p build-native
+	@sed -n '/^static void address_look(/,/^}/p' $(SHAREJOIN_LOOK) > build-native/sharejoin-look.inc
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -DADDRESS_LOOK='"../build-native/sharejoin-look.inc"' $(SHAREJOIN_FLAGS) \
+	      -o $@ tools/sharejoin-check.c $(SHAREJOIN_SRC) -lz -lpthread
 
 # A share to a TV beside one to browsers: a TV that fails touches nothing of the other
 build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE
@@ -5188,9 +5202,9 @@ build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/sharetv-check.c src/sharetv.c
 
-build-native/sharehot-check: tools/sharehot-check.c src/hotspotuse.c src/hotspotuse.h src/hotspot.h FORCE
+build-native/sharehot-check: tools/sharehot-check.c src/hotspotuse.c src/hotspotuse.h src/hotspot.h src/webway.c src/webway.h src/captive.c src/captive.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/sharehot-check.c src/hotspotuse.c
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/sharehot-check.c src/hotspotuse.c src/webway.c src/captive.c
 
 build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/shareusb.h src/latework.h FORCE
 	@mkdir -p build-native
@@ -5306,8 +5320,8 @@ build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.
 # than FORCE, as is p2d-feed below: check-p2d and check-play both run them,
 # and two makes writing one binary at once under make check's parallel run
 # was a race. check-prep builds them first, so neither check builds them then.
-P2D_SRC = $(wildcard src/p2d/*.c) src/httpd.c src/cardwork.c src/captive.c src/sha1.c
-build-native/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p2share.h \
+P2D_SRC = $(wildcard src/p2d/*.c) src/httpd.c src/cardwork.c src/captive.c src/captivedns.c src/sha1.c
+build-native/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/captivedns.h src/p2share.h \
                   src/monoclock.h src/xfer.h
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g \

@@ -12,6 +12,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 
+#include "captive.h"
 #include "mdns.h"
 
 #ifndef SHAREFRONT_PORT
@@ -83,9 +84,12 @@ static void door_open(void)
  * is File Transfer's another time. */
 static void answer(const guest *g)
 {
-	char say[256];
-	const int n = snprintf(say, sizeof say, "HTTP/1.1 302 Found\r\nLocation: http://%s:%d/\r\nCache-Control: no-store\r\n"
-	                       "Content-Length: 0\r\nConnection: close\r\n\r\n", F.addr, F.port);
+	char at[64], way[128], say[256];
+	int n;
+
+	captive_typed(at, sizeof at, F.addr, F.port);
+	captive_way(way, sizeof way, at, "/");
+	n = snprintf(say, sizeof say, "HTTP/1.1 302 Found\r\n%sContent-Length: 0\r\nConnection: close\r\n\r\n", way);
 
 	if (send(g->fd, say, (size_t)n, MSG_NOSIGNAL) != n) fprintf(stderr, "share: port %d: a guest left before the answer\n", SHAREFRONT_PORT);
 }
