@@ -45,6 +45,7 @@ static char g_in[8192], g_file[512], g_said[8192];
 static size_t g_have;
 static const char *g_state = "stopped";
 static double g_at;
+static unsigned g_play;
 
 static void say(const char *l)
 {
@@ -67,6 +68,8 @@ static void heard(const char *l)
 	if (!strncmp(l, "SINK", 4) || !strncmp(l, "CHANNELS", 8) || !strncmp(l, "VIDEO", 5) || !strncmp(l, "BANDS", 5)) return;
 	snprintf(g_said + strlen(g_said), sizeof g_said - strlen(g_said), "%s\n", l);
 	if (!strncmp(l, "PLAY", 4) && path) {
+		const char *id = strstr(l, "\tplay=");
+		g_play = id ? (unsigned)strtoul(id + 6, NULL, 10) : 0;
 		snprintf(g_file, sizeof g_file, "%.*s", (int)strcspn(path + 5, "\t"), path + 5);
 		g_at = at ? atof(at + 4) : 0;
 		g_state = strstr(l, "\tpaused=1") ? "paused" : "playing";
@@ -174,6 +177,27 @@ int main(int argc, char **argv)
 	turn();
 	ck(!strcmp(g_state, "stopped") && !mp4c_heard(), "left in its middle it stops too");
 	ck(mp4c_video_mode() == MUQ_REPEAT_ONE, "Repeat is as it was set");
+	/* The old ERROR and its STATE can already be in the socket when
+	 * another PLAY replaces it, including a replay of the very same file. */
+	for (int same = 0; same <= 1; same++) {
+		char late[512];
+		mp4c_aside("Screenshots/SNES/a.mp4");
+		turn();
+		unsigned old = g_play;
+		mp4c_aside(same ? "Screenshots/SNES/a.mp4" : "Screenshots/SNES/b.mp4");
+		snprintf(late, sizeof late, "ERROR\twhy=old\tpath=%s\tplay=%u\nSTATE\tstate=stopped\tpath=%s\tplay=%u\n",
+		         "/card/Screenshots/SNES/a.mp4", old, "/card/Screenshots/SNES/a.mp4", old);
+		g_said[0] = '\0';
+		say(late);
+		turn();
+		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"),
+		   same ? "a late error cannot stop a replay" : "a late error cannot stop the next video");
+		say(late);
+		turn();
+		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"), "old error after new STATE");
+	}
+	mp4c_aside_end();
+	turn();
 	g_said[0] = '\0';
 
 	/* A song in its middle */
