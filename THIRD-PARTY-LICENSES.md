@@ -117,7 +117,7 @@ that rebuilds it to the same bytes.
 | `mame2003_plus_libretro.so` | MAME | **Non-commercial** (the MAME license) | https://github.com/libretro/mame2003-plus-libretro at 91f2f15 |
 | `mednafen_vb_libretro.so` | Virtual Boy | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-vb-libretro at d5ae54c, built without OpenGL and with ZyperOS's `mk/patches/mednafen_vb-frame-pitch.patch` (its speed on a small CPU) by `mk/build-small-cores.sh`, not the buildbot |
 | `vecx_libretro.so` | Vectrex | GPL-3.0 | https://github.com/libretro/libretro-vecx at dccff54, built with its software renderer by `mk/build-small-cores.sh`, not the buildbot |
-| `parallel_n64_libretro.so` | Nintendo 64 (the default) | GPL-2.0 (Mupen64Plus; Glide64, Rice and gles2n64, GPL-2.0-or-later; angrylion-rdp-plus, MIT) | https://github.com/libretro/parallel-n64 at 334998e (the commit ROGUE OS's core names), for OpenGL ES 2, plus ZyperOS's `mk/patches/parallel-n64-andimm64-genimm.patch`, `mk/patches/parallel-n64-free-rom-on-unload.patch`, `mk/patches/parallel-n64-glide-programs.patch`, `mk/patches/parallel-n64-glide-tables.patch`, `mk/patches/parallel-n64-crc32-armv8.patch`, `mk/patches/parallel-n64-glide64-joined-draws.patch` and `mk/patches/parallel-n64-dynarec-searches.patch` (GPL-2.0, as the code they change), its `libretro-common/libco/aarch64.c` replaced by libretro-common 52781c4's (`mk/patches/libco-aarch64-fpregs.patch`, public domain, as libco); built by `mk/build-parallel-n64.sh`, not the buildbot |
+| `parallel_n64_libretro.so` | Nintendo 64 (the default) | GPL-2.0 (Mupen64Plus; Glide64, Rice and gles2n64, GPL-2.0-or-later; angrylion-rdp-plus, MIT) | https://github.com/libretro/parallel-n64 at 334998e (the commit ROGUE OS's core names), for OpenGL ES 2, plus ZyperOS's `mk/patches/parallel-n64-andimm64-genimm.patch`, `mk/patches/parallel-n64-cop1-delay.patch`, `mk/patches/parallel-n64-free-rom-on-unload.patch`, `mk/patches/parallel-n64-glide-programs.patch`, `mk/patches/parallel-n64-glide-tables.patch`, `mk/patches/parallel-n64-crc32-armv8.patch`, `mk/patches/parallel-n64-glide64-joined-draws.patch`, `mk/patches/parallel-n64-defer-textures.patch`, `mk/patches/parallel-n64-texture-size.patch` and `mk/patches/parallel-n64-dynarec-searches.patch` (GPL-2.0, as the code they change), `mk/patches/parallel-n64-glsm-program.patch` (MIT, libretro-common glsm), its `libretro-common/libco/aarch64.c` replaced by libretro-common 52781c4's (`mk/patches/libco-aarch64-fpregs.patch`, public domain, as libco); built by `mk/build-parallel-n64.sh`, not the buildbot |
 | `mupen64plus_next_libretro.so` | Nintendo 64 | GPL-2.0 (Mupen64Plus, GLideN64) | https://github.com/libretro/mupen64plus-libretro-nx at f275caf (ROCKNIX's mupen64plus-nx-lr pin), for OpenGL ES 3; built by `mk/build-mupen64plus-next.sh`, not the buildbot, with ZyperOS's `mk/patches/mupen64plus-next-new-frame-swap.patch` and `mk/patches/mupen64plus-next-cothread-delete.patch` (GPL-2.0, as the code they change), its `libretro-common/libco/aarch64.c` replaced by libretro-common 52781c4's (`mk/patches/libco-aarch64-fpregs.patch`, public domain, as libco) |
 | `arq_n64_libretro.so` | Nintendo 64 with Vulkan (the GKD Pixel 2) | GPL-2.0-or-later (arqN64, Arqulators, mupen64plus-rsp-hle); in it: paraLLEl-RDP's method, SPIRV-Cross's C API, the Vulkan Memory Allocator and libretro's Vulkan header, MIT; glslang, BSD-3-Clause, MIT and Apache-2.0; SPIRV-Cross, Apache-2.0; the Vulkan headers, Apache-2.0 or MIT; zlib, zlib; the Inter font, OFL-1.1 | https://github.com/Arqulation/arqN64 at 88239f4 (v1.9.3) with its submodule https://github.com/Arqulation/Arqulators at 759487a, plus ZyperOS's `mk/patches/arq_n64-option-names.patch`, `mk/patches/arq_n64-shared-pictures.patch`, `mk/patches/arq_n64-threads.patch` and `mk/patches/arq_n64-z-game-paks.patch` (GPL-2.0-or-later, as the code they change); built by `mk/build-arq-n64.sh` |
 | `ppsspp_libretro.so` | PSP | GPL-2.0-or-later | https://github.com/hrydgard/ppsspp at fa50bb1 (v1.20.4, ROCKNIX's ppsspp-lr pin), its libretro core for OpenGL ES and Vulkan, with the submodules it builds from at the commits the tree records, plus ZyperOS's `mk/patches/ppsspp-serialize-size.patch`, `mk/patches/ppsspp-audio-thread.patch`, `mk/patches/ppsspp-context-null.patch`, `mk/patches/ppsspp-gl-draw-range.patch`, `mk/patches/ppsspp-panfrost-blit.patch`, `mk/patches/ppsspp-tc-float-bounds.patch`, `mk/patches/ppsspp-frontend-frameskip.patch`, `mk/patches/ppsspp-boot-unload.patch`, `mk/patches/ppsspp-gl3-frontend-procs.patch`, `mk/patches/ppsspp-gl3-fallback.patch`, `mk/patches/ppsspp-copy-caps.patch`, `mk/patches/ppsspp-shared-swapchain.patch`, `mk/patches/ppsspp-memory-null.patch`, `mk/patches/ppsspp-vulkan-start-fails.patch`, `mk/patches/ppsspp-frame-rate.patch` and `mk/patches/ppsspp-save-on-card.patch`, and four patches of ARM64 speedups from Deadstation Portable (https://github.com/tyrannotorus/emulator-deadstation-portable, GPL-2.0-or-later, a PPSSPP v1.20.4 fork): `mk/patches/ppsspp-vertex-pairs.patch`, `mk/patches/ppsspp-vfpu-jit.patch`, `mk/patches/ppsspp-vfpu-dot.patch` and `mk/patches/ppsspp-jit-blocks.patch`; built by `mk/build-ppsspp.sh`, not the buildbot. Its assets (`ZyperOS/ppsspp`, copied to `Bios/PPSSPP`: the PSP's fonts, the VFPU tables, the game fixes, the system dialogs' languages) are PPSSPP's, from the same tree |
@@ -128,6 +128,34 @@ that rebuilds it to the same bytes.
 | `scummvm_libretro.so` | ScummVM | GPL-3.0-or-later | https://github.com/scummvm/scummvm at 7d2709d (v2026.4.0), its own libretro backend, without OpenGL; with https://github.com/libretro/libretro-deps at bab7d25 and https://github.com/libretro/libretro-common at 879c8d5, the backend's pins, its `libco/aarch64.c` replaced by libretro-common 52781c4's (`mk/patches/libco-aarch64-fpregs.patch`, public domain, as libco); built by `mk/build-scummvm.sh`, not the buildbot. Its engine data files and GUI themes (`ZyperOS/scummvm`, copied to `Bios/scummvm`) are ScummVM's, from the same tree |
 | `yabasanshiro_libretro.so` | Saturn | GPL-2.0-or-later | https://github.com/libretro/yabause at 39535a6 (its yabasanshiro branch; ROCKNIX's yabasanshiro-lr pin), for OpenGL ES 3 with its ARM64 dynarec, plus ZyperOS's `mk/patches/yabasanshiro-unload.patch`, `yabasanshiro-fastforward.patch`, `yabasanshiro-atlas.patch`, `yabasanshiro-chd-close.patch`, `yabasanshiro-chd-tracks.patch` and `yabasanshiro-two-threads.patch`; built by `mk/build-yabasanshiro.sh`, not the buildbot |
 | `freej2me_plus_libretro.so` | J2ME | GPL-3.0 | https://github.com/TASEmulators/freej2me-plus at bdd5edc, the core and its Java app (`freej2me_plus-lr.jar`, which bundles ObjectWeb ASM, BSD-3-Clause), plus ZyperOS's `mk/patches/freej2me-plus-rumble.patch`, `freej2me-plus-busybox-tar.patch`, `freej2me-plus-close-pipes.patch`, `freej2me-plus-key-repeat.patch`, `freej2me-plus-ended-sounds.patch`, `freej2me-plus-states.patch`, `freej2me-plus-ended-game.patch` and `freej2me-plus-whole-runtime.patch`; built by `mk/build-freej2me.sh` |
+
+### ParallelN64 | RetroArch GL state manager
+
+The following notice applies to `libretro-common/glsm/glsm.c` in `parallel_n64_libretro.so`.
+
+```c
+/* Copyright (C) 2010-2018 The RetroArch team
+ *
+ * ---------------------------------------------------------------------------------------
+ * The following license statement only applies to this libretro SDK code part (glsm).
+ * ---------------------------------------------------------------------------------------
+ *
+ * Permission is hereby granted, free of charge,
+ * to any person obtaining a copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+```
 
 ### The Java runtime J2ME games run on
 
