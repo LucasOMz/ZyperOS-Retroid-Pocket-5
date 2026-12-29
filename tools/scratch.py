@@ -49,7 +49,7 @@ KEEP = 3
 DAYS = 2
 _made = {}                      # each folder of this process: its list entry
 _end = {'failed': False, 'stopped': False}
-_keeper = _writer = None
+_keeper = _writer = _control = None
 _popen = subprocess.Popen
 _tag = os.urandom(16).hex()
 if sys.platform == 'darwin':
@@ -169,37 +169,41 @@ def _drained(read):
 
 def _keep(read, write):
     os.set_blocking(read, False)
-    # The check alone has the other end of stdin. EOF works even on SIGKILL.
+    # This POSIX record lock belongs to the owner process. Unlike a pipe
+    # writer or flock, a fork cannot keep it locked after the owner exits.
     os.write(1, b'+')
-    os.read(0, 1)
+    fcntl.lockf(0, fcntl.LOCK_EX)
     until = time.monotonic() + 20
     while not _drained(read):
         # A writer may fork as it exits. Keep collecting live references
         # until the kernel confirms EOF. No commands or environments.
         rows = subprocess.check_output(['ps', '-U', str(os.getuid()), '-o', 'pid='])
-        found = False
         for pid in map(int, rows.split()):
             handle = _reference(pid, read, write)
             if handle is not None:
                 _signal(handle)
-                found = True
-        if not _drained(read) and (not found or time.monotonic() >= until):
+        # Zero matches is not EOF. A parent may have left between the
+        # snapshot and inspection after passing its writer to a new child.
+        if time.monotonic() >= until and not _drained(read):
             raise RuntimeError('scratch pipe still open after cleanup')
 
 
 def _begin():
     """Start one keeper per check. Give its children a private pipe writer
     across exec, including subprocess.run and a child that calls setsid."""
-    global _keeper, _writer
+    global _keeper, _writer, _control
     if _keeper is not None:
         return
     read, write = os.pipe()
     try:
         # Leave the low numbers for the device scripts' own redirections.
         _writer = fcntl.fcntl(write, fcntl.F_DUPFD_CLOEXEC, 32)
+        _control = tempfile.TemporaryFile()
+        fcntl.lockf(_control, fcntl.LOCK_EX)
+        os.register_at_fork(after_in_child=_control.close)
         _keeper = subprocess.Popen([sys.executable, '-I', '-S', os.path.abspath(__file__),
                                    '--keep', str(read), str(_writer)], cwd='/', pass_fds=(read,),
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+                                   stdin=_control, stdout=subprocess.PIPE, start_new_session=True)
     finally:
         os.close(read)
         os.close(write)
@@ -269,7 +273,7 @@ def _finish(pid):
 def _close():
     subprocess.Popen = _popen
     os.close(_writer)
-    _keeper.stdin.close()
+    _control.close()
     status = _keeper.wait()
     if status:
         _end['failed'] = True

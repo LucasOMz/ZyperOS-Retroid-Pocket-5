@@ -169,6 +169,92 @@ def living(pid):
     return bool(out) and not out.startswith('Z')
 
 
+def forks(top):
+    """A worker forked by Python must not delay cleanup, even on SIGKILL.
+    Keep its input open until the verdict, then release it even on failure."""
+    code = """
+import os, sys, signal
+sys.path.insert(0, "tools")
+import scratch
+scratch.programs()
+ready, started = os.pipe()
+if not os.fork():
+    os.close(ready)
+    print(os.getpid(), flush=True)
+    os.close(started)
+    os.read(0, 1)
+    os._exit(0)
+os.close(started)
+os.read(ready, 1)
+"""
+    for stop in ('pass', 'kill'):
+        body = code + ('os.kill(os.getpid(), signal.SIGKILL)\n' if stop == 'kill' else '')
+        with subprocess.Popen([sys.executable, '-c', body], cwd=ROOT, env=dict(os.environ, TMPDIR=str(top)),
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
+            child = int(p.stdout.readline())
+            try:
+                until = time.monotonic() + 5
+                while living(child) and time.monotonic() < until:
+                    time.sleep(0.02)
+                check(not living(child) and p.wait(timeout=5) == (0 if stop == 'pass' else -signal.SIGKILL),
+                      f'fork worker never holds up cleanup after {stop}')
+            finally:
+                p.stdin.close()
+                p.wait(timeout=10)
+
+
+def between_scans(top):
+    """The first ps snapshot contains the writer. Make it fork and leave
+    before the keeper sees that snapshot. Only the new child holds the pipe."""
+    import shutil
+    with tempfile.TemporaryDirectory(dir=top) as work:
+        d = Path(work)
+        for name in ('go', 'ready'):
+            os.mkfifo(d / name)
+        # Only the first scan pauses. The child sees EOF on its parent's
+        # separate pipe before releasing this snapshot to the keeper.
+        shim = d / 'ps'
+        shim.write_text(f"""#!{sys.executable}
+import os, subprocess, sys
+from pathlib import Path
+d = Path({work!r})
+rows = subprocess.check_output([{shutil.which('ps')!r}, *sys.argv[1:]])
+if not (d / 'pid').exists():
+    with open(d / 'go', 'w') as go:
+        go.write('go')
+    with open(d / 'ready') as ready:
+        assert ready.read() == 'forked'
+sys.stdout.buffer.write(rows)
+""")
+        shim.chmod(0o700)
+        child = f"""
+import os, sys
+from pathlib import Path
+d = Path({work!r})
+with open(d / 'go') as go:
+    assert go.read() == 'go'
+r, w = os.pipe()
+if os.fork():
+    os._exit(0)
+os.close(w)
+assert os.read(r, 1) == b''
+(d / 'pid').write_text(str(os.getpid()))
+with open(d / 'ready', 'w') as ready:
+    ready.write('forked')
+os.read(0, 1)
+"""
+        owner = ('import subprocess, sys\nsys.path.insert(0, "tools")\nimport scratch\nscratch.programs()\n'
+                 f'subprocess.Popen([sys.executable, "-c", {child!r}])\n')
+        env = dict(os.environ, TMPDIR=work, PATH=work + ':' + os.environ['PATH'])
+        with subprocess.Popen([sys.executable, '-c', owner], cwd=ROOT, env=env, stdin=subprocess.PIPE) as p:
+            try:
+                status = p.wait(timeout=30)
+                pid = int((d / 'pid').read_text())
+                check(not living(pid) and status == 0, 'a new writer after the process snapshot is found and stopped')
+            finally:
+                p.stdin.close()
+
+
 def ownership(top):
     """Only a writer of this run's private pipe belongs to it. Simulate a
     recycled PID by presenting a live stand-in after the old reference died."""
@@ -477,6 +563,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='zyperos-scratch-check-') as top:
         helper(Path(top).resolve())
         programs(Path(top).resolve())
+        forks(Path(top).resolve())
+        between_scans(Path(top).resolve())
         ownership(Path(top).resolve())
         shells(Path(top).resolve())
     asks()
