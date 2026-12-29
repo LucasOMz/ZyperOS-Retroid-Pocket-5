@@ -8,6 +8,7 @@
 #include "favorites.h"
 #include "launch_screen.h"
 #include "panel.h"
+#include "mp4_screen.h"
 #include "shelf_draw.h"
 #include "share_screen.h"
 #include "shelfbuild.h"
@@ -135,8 +136,8 @@ void update_systems(app *a)
 {
 	int n = a->sys.count;
 
-	/* No games: the empty home's keys (and MP4 alone is no shelf to move
-	 * on). No systems at all also means the modulo below divides by zero:
+	/* Nothing to open: the empty home's keys.
+	 * No systems at all also means the modulo below divides by zero:
 	 * the first press of left or right took the launcher down with SIGFPE
 	 * the moment empty systems started being hidden. */
 	if (no_games(a)) { empty_keys(a); return; }
@@ -222,7 +223,7 @@ void update_systems(app *a)
 		if (dir) load_later(a);
 		if (sb != IN_NONE) step_sound(a, sb, was, a->sys_cursor);
 		if (a->in.pressed[IN_ACCEPT]) {
-			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
+			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_browse(a);
 			else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
 			else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 			else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
@@ -250,9 +251,9 @@ void update_systems(app *a)
 	if (a->sys_cursor == was) dir = 0;
 	if (dir) load_later(a);
 	if (sb != IN_NONE) step_sound(a, sb, was, a->sys_cursor);
-	/* MP4's card opens MP4, the one SELECT opens - see update_games. */
+	/* The MP4 card opens its home. Quick Settings can go straight to the player. */
 	if (a->in.pressed[IN_ACCEPT]) {
-		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
+		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_browse(a);
 		else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
 		else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 		else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
@@ -490,16 +491,11 @@ void update_games(app *a)
 	sysview *v = &a->view[a->sys_cursor];
 	int n = v->list.count;
 	if (n <= 0) { a->screen = SCREEN_SYSTEMS; return; }
-	/* MP4 HAS ONE DOOR. Its card used to open its shelf HERE, in the main
-	 * loop, as if it were a console: a second MP4 beside the one SELECT
-	 * opens, so SELECT on it opened that one on top, and the two looked
-	 * alike. Eric's call, 2026-09-23: the card opens the same MP4 SELECT
-	 * does. Whatever lands the main loop on MP4's shelf - A on its card, a
-	 * jump to it, a screen put back at boot - hands over to mp4_open, which
-	 * comes back to the card on the systems row. */
+	/* MP4 has its own page runner. A jump to its shelf or a screen
+	 * restored at boot returns to the systems row when that runner exits. */
 	if (is_mp4(&a->sys.systems[a->sys_cursor])) {
 		a->screen = SCREEN_SYSTEMS;
-		mp4_open(a, NULL, NULL);
+		mp4_browse(a);
 		return;
 	}
 	/* Album has one door too (DESIGN.md 11.68): whatever lands the main loop

@@ -1242,13 +1242,15 @@ _WORDS = ("Music/Demo Library/First Light/01 First Light.lrc",
           "[00:08.00]Kettle on, the street is still\n[01:20.00]Blue behind the window sill\n"
           "[01:26.00]Nobody up but the birds and me\n[01:32.00]First light over the factory\n")
 for _name, _args, _files in (
+        ("music-records", ["--music", "browse", "0", "1"], None),
+        ("music-performers", ["--music", "browse", "1"], None),
         ("music-library", ["--music", "library", "0", "0"], None),
         ("music-library-now", ["--music", "library", "0", "0"] + _NOW, None),
         ("music-library-artists", ["--music", "library", "0", "1"], None),
         ("music-library-albums", ["--music", "library", "0", "2"], None),
         ("music-library-songs", ["--music", "library", "0", "3"], None),
-        ("music-library-search", ["--music", "library", "0", "6"], None),
-        ("music-library-shuffle", ["--music", "library", "0", "7"], None),
+        ("music-library-search", ["--music", "library", "0", "4"], None),
+        ("music-library-shuffle", ["--music", "library", "0", "5"], None),
         ("music-artists", ["--music", "artists"], None),
         ("music-artist", ["--music", "artist", "0", "0"], None),
         ("music-album", ["--music", "album", "0", "0"], None),
@@ -1318,6 +1320,21 @@ _ALL = _ALL + [_video_index(_ALL)]
 _ALL = _ALL + [f.rsplit(".", 1)[0] + "." + x + ".srt" for f in _NIGHT for x in ("en", "pt-BR")]
 _SUBBED = dict(_SEEN, videosubs="jpn/", videosound="jpn/")
 for _name, _args, _files, _set in (
+        ("mp4-home", ["--music", "home"], _ALL, _SEEN),
+        ("mp4-home-new", ["--music", "home"], _ALL, {}),
+        ("mp4-home-song", ["--music", "home"] + _NOW, _ALL, _SEEN),
+        ("mp4-home-book", ["--music", "home"], _ALL, {"book.Audiobooks/Treasure Island": "105.0\t01 The Old Sea-dog at the Admiral Benbow.mp3"}),
+        ("mp4-home-clips", ["--music", "home"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-shortcuts", ["--music", "video-library", "1"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        # With both shortcuts present the extra Clips tile also narrows the category labels.
+        ("video-with-clips-shows", ["--music", "video-library", "3"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-with-clips-films", ["--music", "video-library", "4"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-with-clips-search", ["--music", "video-library", "7"], _ALL + ["Videos/Music Videos/01 On the Way.mp4"], _SEEN),
+        ("video-all", ["--music", "browse", "3"], _ALL, _SEEN),
+        ("video-film-detail", ["--music", "film-detail"], _ALL, _SEEN),
+        ("video-clips", ["--music", "video-list", "5"], ["Videos/Music Videos/Dana/01 Sun Road.mp4"], {}),
+        ("video-folders", ["--music", "video-folders"], _ALL, {}),
+        ("video-folder-type", ["--music", "video-folder-type"], _ALL, {}),
         ("video-shelf", ["--screen", "games"], ["Videos/A Night Ferry/" + _f.split("/", 2)[2] for _f in _NIGHT], {}),
         ("video-show", ["--music", "video-show", "0", "2"], _ALL, _SEEN),
         ("video-show-watched", ["--music", "video-show", "0", "1"], _ALL, _SEEN),
@@ -1328,7 +1345,7 @@ for _name, _args, _files, _set in (
         ("video-front", ["--music", "video-library", "0"], _ALL, _SEEN),
         ("video-front-shows", ["--music", "video-library", "1"], _ALL, _SEEN),
         ("video-front-films", ["--music", "video-library", "2"], _ALL, _SEEN),
-        ("video-front-added", ["--music", "video-library", "3"], _ALL, _SEEN),
+        ("video-front-added", ["--music", "video-library", "4"], _ALL, _SEEN),
         ("video-front-none", ["--music", "video-library", "0"], _ALL, {}),
         ("video-continue", ["--music", "video-list", "0", "0"], _ALL, _SEEN),
         ("video-continue-none", ["--music", "video-list", "0", "0"], _ALL, {}),
@@ -1364,7 +1381,7 @@ for _name, _args, _files, _set in (
         ("video-episodes", ["--music", "video-player", "16", "4"], _ALL, _SEEN),
         ("video-fill", ["--music", "video-player", "17", "4"], _ALL, _SUBBED),
         ("video-fill-alone", ["--music", "video-player", "18", "4"], _ALL, _SUBBED),
-        ("video-front-search", ["--music", "video-library", "4"], _ALL, _SEEN),
+        ("video-front-search", ["--music", "video-library", "5"], _ALL, _SEEN),
         ("video-found", ["--music", "video-found", "0", "1"], _ALL, _SEEN),
         ("music-search-both", ["--music", "search", "1"], _ALL, _SEEN),
         ("music-search-videos", ["--music", "search", "2"], _ALL, _SEEN)):

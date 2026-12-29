@@ -194,6 +194,27 @@ int main(void)
 	begin("broken", 5000, false);
 	ends("a card that cannot be read is an error, not a start over", "ERROR", "5000", 0);
 
+	/* No announce between the failure and the replacement local PLAY.
+	 * The daemon must not send the old error with the new file's STATE. */
+	command(-1, "PLAY\tpath=50\tpaused=1\tplay=77");
+	for (;;) {
+		pthread_mutex_lock(&S.mu);
+		bool held = S.state == ST_PAUSED && !q_len;
+		pthread_mutex_unlock(&S.mu);
+		if (held || !word()) break;
+	}
+	int pair[2];
+	char response[4096];
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) return 2;
+	announce(pair[0], 0);
+	close(pair[0]);
+	ssize_t bytes = read(pair[1], response, sizeof response - 1);
+	close(pair[1]);
+	if (bytes <= 0) return 2;
+	response[bytes] = 0;
+	CHECK(strstr(response, "STATE\tstate=paused\tpath=50\tplay=77") && !strstr(response, "ERROR"),
+	      "an old error followed a new local PLAY: %s", response);
+
 	/* Held where it opened (after a power-off), and then let go */
 	begin("100", 5000, true);
 	CHECK(!strcmp(until(true), "held"), "it never opened held");

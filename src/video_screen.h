@@ -8,11 +8,6 @@
 
 /* MP4's video pages (src/video_screen.c, DESIGN.md 11.93) */
 
-/* The Videos page: Continue Watching, Shows, Films, Recently Added, each a
- * list. `now` opens straight onto the player, with the page under it. How it
- * was left. */
-mp4_exit video_library(app *a, bool now);
-
 /* A video of the queue, by its path: whether it is an episode of a show,
  * where it is among the library's tracks (-1 not there), and the name of its
  * season ("Season 2"). False with no season to name. */

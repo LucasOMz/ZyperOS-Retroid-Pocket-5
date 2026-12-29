@@ -309,16 +309,10 @@ def home_press(binary, desk, tmp):
     try:
         if not (home(L) and lg.to_now_playing(L)):
             return
-        # B closes Now Playing back to the album's page it was opened from,
-        # and from there it is the shelf, the Library and the home
-        # The next frame drawn after each of the first two, as desk mode's
-        # `state` keeps the shelf's name under both, then each screen by its
-        # own: a press read on the pass that closes the screen before is let
-        # go by
-        for k in ('b', 'b'):
-            L.key(k)
-            L.ask('wait-frames 1')
-        for there, what in (('MP4 / Library', 'the Library'), ('systems', 'the home')):
+        # The utility list selected Albums in place. It is no longer on the Back path.
+        for there, what in (('Demo Library / First Light', 'the track list'),
+                            ('MP4 / Music / Albums', 'the album browser'),
+                            ('MP4 / Library', 'MP4 Home'), ('systems', 'the home')):
             L.key('b')
             if not L.waited(lambda: L.state().get('screen') == there, f'B: {what}'):
                 return
@@ -356,28 +350,11 @@ def now_playing_hold(binary, desk, tmp):
         L.end()
 
 
-def to_shelf(L):
-    """SELECT, then A on the song's tile, opens MP4 on its Library; Albums, its third row with nothing
-    playing (Playlists, Artists, Albums), is the shelf, whose START word only
-    it draws"""
-    ok = (walk.to_mp4(L.sock) and
-          L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT, A on the song: MP4\'s Library drawn'))
-    if ok:
-        # Each row waited for: two presses read in one late pass are one step
-        for row in ('Artists', 'Albums'):
-            L.key('down')
-            ok = ok and L.waited(lambda: L.state().get('focus') == row, f'DOWN: {row}')
-    if ok:
-        L.key('a')
-        ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
-    return ok
-
-
 def to_video(L):
     """The stand-in daemon says its file has a picture (META's video=), so
     A on the first song opens the video player (VIDEO show=1)"""
     L.daemon.video = '640x360'
-    ok = to_shelf(L)
+    ok = lg.to_albums(L)
     if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn')

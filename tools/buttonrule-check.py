@@ -226,6 +226,13 @@ HINT_X = {
     "S_CONTROLS_DETAILS", "S_CONTROLS_LOCK",   # the Controls pages' rows for the two
     "S_CONTROLS_PM_FILTERS",                   # PortMaster's own keys, as its program has them
 }
+# DESIGN.md 11.4: these MP4 shortcuts name the page X opens. No other
+# screen inherits their labels.
+MP4_X_PAGES = {
+    "src/mp4home_screen.c": {"S_MP4_EPISODES", "S_MP4_CHAPTERS", "S_MP4_UP_NEXT", "S_MP4_VID_CONTINUE"},
+    "src/video_screen.c": {"S_MP4_FOLDER_TYPE"},
+    "src/mp4browse.c": {"S_MP4_HINT_PLAY", "S_MP4_UP_NEXT"},
+}
 # ...and what no hint but A's does: these are rows
 ROWS_ONLY = re.compile(r"S_\w*(FAVORITE|FORGET|UNPAIR|DELETE|REMOVE|SIGN_OUT)\w*")
 
@@ -312,7 +319,7 @@ def hold(files, table=READS, owed=OWED):
         for m in HINT.finditer(bare(text)):
             ids = re.findall(r"\bS_[A-Z0-9_]+\b", m.group(2))
             for i in ids:
-                if m.group(1) == "X" and i not in HINT_X:
+                if m.group(1) == "X" and i not in HINT_X and i not in MP4_X_PAGES.get(path, ()):
                     bad.append("%s: X says %s: X is Details (HINT_X)" % (path, i))
                 if ROWS_ONLY.fullmatch(i):
                     bad.append("%s: %s says %s, which is a row of Details" % (path, m.group(1), i))
@@ -399,7 +406,11 @@ def self_test(files, design, guide):
     said = dict(files, **{"src/zz_screen.c": 'static void f(void)\n{\n\th[0] = (key_hint){ "Y", T(S_CONTROLS_FAVORITE) };\n}\n'})
     return [
         ("a new screen that reads X", any("zz_keys reads X" in b for b in hold(new))),
+        ("a new screen that reads Y", any("zz_keys reads Y" in b for b in hold(dict(new, **{
+            "src/zz_screen.c": new["src/zz_screen.c"].replace("IN_X", "IN_Y")})))),
         ("a second screen where X quits", any('zz_keys: X is "quit"' in b for b in hold(new, second))),
+        ("an MP4 shortcut on an unrelated page", any("X says S_MP4_EPISODES" in b for b in hold(dict(files, **{
+            "src/zz_screen.c": 'static void f(void)\n{\n h[0] = (key_hint){ "X", T(S_MP4_EPISODES) };\n}\n'})))),
         ("a hint that makes Favorite a button", any("S_CONTROLS_FAVORITE" in b for b in hold(said))),
         ("Y on the details page", any("info_key reads Y" in b for b in broken(
             "src/gameinfo_screen.c", "key == IN_ACCEPT && sel < n", "key == IN_Y && sel < n"))),
@@ -418,8 +429,7 @@ def self_test(files, design, guide):
         ("a screen of MP4's SELECT does nothing on", all(
             any("%s: SELECT does nothing" % at in b for b in hold_select(dict(files, **{
                 path: files[path].replace("mp4_quick(a, ", "mp4_nothing(a, ")})))
-            for path, at in (("src/mp4_screen.c", "mp4_tracks"), ("src/mp4_screen.c", "mp4_shelf_run"),
-                             ("src/mpage.c", "mpage_run"), ("src/music_screen.c", "music_lyrics"),
+            for path, at in (("src/mpage.c", "mpage_run"), ("src/music_screen.c", "music_lyrics"),
                              ("src/nowplaying_screen.c", "mp4_now_screen_run")))),
         ("a question SELECT leaves", any("xs_ask asks page_select" in b for b in hold_select(dict(files, **{
             "src/xfer_screen.c": re.sub(r"(\bxs_ask\([^;{}]*\)\s*\n\{\n)", r"\1\tpage_select(a, NULL);\n",
