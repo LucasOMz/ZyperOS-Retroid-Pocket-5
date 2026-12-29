@@ -789,11 +789,12 @@ buttons take no screenshot; with no recording, a short press takes one. Only the
 enough room are recorded this way, the 2D ones for now. In another, holding
 records the whole screen where the handheld can (next), and else takes a
 screenshot, and the pop-up says **ZyperOS does not record this system**. On a
-handheld that records no games, the hold takes a screenshot, as a press does.
+handheld that records neither, the hold takes a screenshot, as a press does.
+A release candidate records games on more handhelds, for players who want to try it.
 
 **To record the whole screen**, a handheld has to pass a test first: its games keep
 their speed while it records. [Every feature on every handheld](feature-matrix.md)
-says which ones passed, in the row Recording the whole screen. None has yet, so only
+says which ones passed, in the row Recording the whole screen. On the others only
 the release candidates have it, for players who want to try it. Hold
 the same buttons on the home, in a menu, over a port or in PICO-8. It goes on as
 you open a game or a port and come back, until you press them again. The red dot
