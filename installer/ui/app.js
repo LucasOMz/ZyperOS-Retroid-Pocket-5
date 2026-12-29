@@ -560,7 +560,7 @@ function stockAgreed(c) {
 function boardFor(device, action) {
 	const boards = state.boards[device];
 	if (action === "games" || !boards || !boards.length) return null;
-	const pick = boards.find((b) => b.id === state.board);
+	const pick = pickedBoard(device, action);
 	if (pick) return pick;
 	// An update with none picked keeps the card's own (boardKept): the row
 	// its boot file picks where this computer has it mounted (cards.rs's
@@ -590,21 +590,28 @@ function zyper(s) {
 }
 
 // A card about to be erased may have been set up for another handheld.
-function installTarget(s) {
-	return state.action === "fresh" && s.found === "zyperos" && !!s.card
+function installTarget(s, action = state.action) {
+	return action === "fresh" && s.found === "zyperos" && !!s.card
 		&& (s.key ? s.key === state.cardKey : s.card === state.cardId);
 }
 
 // A panel alone never picks a board, even where only one board has it.
-function stockNames() {
-	return !state.stock || state.stock.found !== "zyperos" || (state.stock.named && !installTarget(state.stock));
+function stockNames(action = state.action) {
+	return !state.stock || state.stock.found !== "zyperos" || (state.stock.named && !installTarget(state.stock, action));
+}
+
+// The action and the destination can change after Read Card. Check the
+// source at the point of use too, including a migration's New Install.
+function pickedBoard(device, action) {
+	if (state.boardFromRead && !stockNames(action)) return null;
+	return (state.boards[device] || []).find((b) => b.id === state.board) || null;
 }
 
 // Whether the board has to be picked: the stock card fits several, and Not
 // sure, which would drive panel 4, is then a choice too, never the default
 function boardNeeded(device, action) {
-	return stockBoards(device).length > (stockNames() ? 1 : 0) && !boardKept(device, action)
-		&& !state.boards[device].some((b) => b.id === state.board);
+	return stockBoards(device).length > (stockNames(action) ? 1 : 0) && !boardKept(device, action)
+		&& !pickedBoard(device, action);
 }
 
 // An update of a device whose board or screen panel is picked, with none
@@ -613,7 +620,7 @@ function boardNeeded(device, action) {
 // not. An erase never keeps
 function boardKept(device, action) {
 	return !!(BOARDS[device] || PANELS[device]) && action === "update"
-		&& !(state.boards[device] || []).some((b) => b.id === state.board);
+		&& !pickedBoard(device, action);
 }
 
 // Whether a board can take a motor its owner added (r36s.rs, motor_fits): a
@@ -915,6 +922,10 @@ function defaultAction(card) {
 	if (state.want === "update") return updatable(card) ? "drive" : "update";
 	return state.want === "migrate" ? null : state.want;
 }
+function refreshAction(card) {
+	state.action = defaultAction(card);
+	if (state.boardFromRead && !stockNames()) setBoard(null);
+}
 // The first page's answer, or another one (Change)
 function chooseWant(want) {
 	if (state.want === want) return render();
@@ -922,7 +933,7 @@ function chooseWant(want) {
 	state.dark = false;
 	state.eraseFor = null;
 	window.zMig.migrate(want === "migrate");
-	state.action = defaultAction(selected());
+	refreshAction(selected());
 	render();
 }
 // On to adding files to a card this installer just did, whatever was asked for it: never the erase again. A
@@ -1953,7 +1964,7 @@ function pickSaid(card, step = state.step) {
 	case "card": return say(card && (card.device ? (card.os || "ZyperOS") + " card · " + cardGB(card.size_bytes) : cardFull(card)));
 	case "action": return say(WANTS[state.want]);
 	case "board": {
-		const b = (state.boards[state.device] || []).find((x) => x.id === state.board);
+		const b = pickedBoard(state.device, state.action);
 		const p = b && boardParts(b);
 		return say(p && [p.name, p.panel, motorOn() && "Rumble motor"].filter(Boolean).join(" · "));
 	}
@@ -9197,7 +9208,7 @@ function setDevice(id, byHand) {
 	// (the card said its handheld past the handheld page: gone on with it)
 	if (FLOW.indexOf(state.step) > FLOW.indexOf("device")) state.deviceOk = id;
 	state.deviceByHand = byHand;
-	state.action = defaultAction(selected());
+	refreshAction(selected());
 	if (byHand) try { localStorage.setItem(LAST_HANDHELD, id); } catch (_) { /* not kept */ }
 }
 
@@ -9225,7 +9236,7 @@ function cardChanged() {
 	for (const k of Object.keys(state.drive)) if (state.drive[k].error) delete state.drive[k];
 	const d = cardDevice(card);
 	if (d && !state.deviceByHand && offered().includes(d)) state.device = d;
-	state.action = defaultAction(card);
+	refreshAction(card);
 	state.dark = false;
 	render();
 }
@@ -11780,7 +11791,7 @@ function endReview() {
 	if (state.finishedOk) {
 		state.cardId = null;
 		state.stockOk = null;
-		state.action = defaultAction(null);
+		refreshAction(null);
 		state.step = "card";
 		state.reached = FLOW.indexOf("card");
 	} else if (state.finishedOsOn) {

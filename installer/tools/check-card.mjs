@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
 	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard", "zyper", "stockNames",
-	"stockBoards", "boardNeeded", "boardKept", "boardFor", "boardParts", "panelName", "setBoard", "installTarget"];
+	"stockBoards", "boardNeeded", "boardKept", "boardFor", "boardParts", "panelName", "setBoard", "installTarget",
+	"defaultAction", "refreshAction", "chooseWant", "pickedBoard", "pickSaid", "planFor", "boardValue", "gamesFirst"];
 const source = names.map((n) => {
 	const m = page.match(new RegExp(`^(?:async )?function ${n}\\(.*?^}`, "ms"));
 	assert(m, `ui/app.js has no function ${n}`);
@@ -26,7 +27,7 @@ const rest = `
 	const cardDevice = (c) => (c && c.device) || null;
 	const updatable = () => false;
 	const offered = () => [];
-	const defaultAction = () => null;
+	const window = { zMig: { migrate() {} } }, motorOn = () => false;
 	const BOARDS = { r36s: true }, PANELS = {}, DEVICE = { r36s: "R36S" }, DEFAULT_PANEL = "4";
 	let boardTab = null;
 	const boardTabOf = () => "Original Hardware";
@@ -47,7 +48,7 @@ const mine = card("mine"), stock = card("stock");
 function start(more = {}) {
 	Object.assign(state, { cards: [], cardId: null, cardKey: "", cardSize: undefined, cardLeft: false, stocks: [],
 		stockOk: null, eraseFor: null, step: "card", reached: 1, drive: {}, deviceByHand: false, device: null,
-		action: null, screen: "main", finishedOk: false, finishedWrote: false, looking: false, stockReading: false,
+		want: null, action: null, setup: "later", screen: "main", finishedOk: false, finishedWrote: false, looking: false, stockReading: false,
 		board: null, boardFromRead: false, stock: null, cardWrite: null, dark: false, session: {}, games: { paths: [] }, boards: {} }, more);
 }
 // The page's look at the readers (refresh), with these cards listed now
@@ -291,7 +292,7 @@ assert.notStrictEqual(f.eraseKey(card("mine")), f.eraseKey(card("other")), "the 
 // must not inherit the board that the first card selected automatically.
 const models = ["v21", "v22", "v30"].map((id) => ({ id, name: "R36S-" + id.toUpperCase(), panel: "4v22" }));
 const pickBoard = (action, target) => {
-	start({ device: "r36s", action, boards: { r36s: [{ id: "not-sure" }, ...models] }, cards: [target] });
+	start({ device: "r36s", want: action, action, boards: { r36s: [{ id: "not-sure" }, ...models] }, cards: [target] });
 	f.holdCard(target);
 	toBoard();
 };
@@ -348,4 +349,55 @@ await readOurs("named", ["v21"], true);
 await readOurs("panel", panel, false);
 assert(f.boardKept("r36s", "update"), "an ambiguous read leaves Update on the target's own settings");
 assert.strictEqual(f.boardFor("r36s", "update").id, "v22");
+
+// The source can become the destination without another read. Exercise
+// both ways to do that, through the same actions as the page.
+const boardResult = () => {
+	const plan = f.planFor(f.selected());
+	return { needsChoice: !!f.problem("board"), write: f.boardValue(plan.board, plan.motor) };
+};
+const afterChange = async (change, manual) => {
+	const source = card("source", { id: "disk5", device: "r36s", board: "v22" });
+	pickBoard(change === "action" ? "update" : "fresh", change === "action" ? source : mine);
+	if (change === "destination") await look(mine, source);
+	await readOurs(source.key, ["v22"], true, source.id);
+	assert.strictEqual(state.boardFromRead, true);
+	assert.strictEqual(boardResult().write, "v22", "a named source selects its board before the change");
+	if (manual) f.setBoard("v22");
+	if (change === "action") f.chooseWant("fresh");
+	else click(source);
+	assert.strictEqual(f.selected(), source);
+	assert(f.installTarget(state.stock));
+	return { ...boardResult(), fromRead: state.boardFromRead, board: state.board };
+};
+const blocked = { needsChoice: true, write: null, fromRead: false, board: null };
+const chosen = { needsChoice: false, write: "v22", fromRead: false, board: "v22" };
+assert.deepStrictEqual({
+	action: await afterChange("action", false),
+	destination: await afterChange("destination", false),
+	manualAction: await afterChange("action", true),
+	manualDestination: await afterChange("destination", true),
+}, { action: blocked, destination: blocked, manualAction: chosen, manualDestination: chosen });
+
+// An unrelated destination does not invalidate a good read. Moving the
+// source to another reader does not make it a different card.
+pickBoard("update", mine);
+await readOurs("source", ["v22"], true);
+f.chooseWant("fresh");
+assert.deepStrictEqual(boardResult(), { needsChoice: false, write: "v22" });
+const movedSource = card("source", { id: "disk6", device: "r36s", board: "v22" });
+await look(mine, movedSource);
+click(movedSource);
+assert.deepStrictEqual(boardResult(), { needsChoice: true, write: null });
+
+// Migration can select New Install directly, outside the action page.
+pickBoard("update", installed);
+await readOurs(installed.key, ["v22"], true, installed.id);
+assert.strictEqual(f.boardFor("r36s", "fresh"), null, "a New Install preview must use its own action");
+state.action = "fresh";
+assert.deepStrictEqual(boardResult(), { needsChoice: true, write: null }, "the plan checks the current destination too");
+assert.strictEqual(f.pickSaid(installed, "board"), "", "the step cannot claim a board was selected");
+f.setBoard("v22");
+assert.deepStrictEqual(boardResult(), { needsChoice: false, write: "v22" });
+assert.match(f.pickSaid(installed, "board"), /V22/);
 console.log("check-card: the page writes only the card chosen");
