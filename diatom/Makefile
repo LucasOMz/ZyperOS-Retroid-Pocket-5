@@ -254,11 +254,12 @@ RW_SRC := src/rewind.c $(LZ4_DIR)/lz4.c
 RW_INC := -Isrc -I$(LZ4_DIR)
 RW_CC  := $(CC) -std=gnu11 -Wall -Wextra -O1 -g -fno-omit-frame-pointer
 
-check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test
+check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test $(BUILD)/tapeback-test
 	@./$(BUILD)/rewind-asan
 	@./$(BUILD)/rewind-tsan
 	@./$(BUILD)/tapelook-test
 	@./$(BUILD)/tapesound-test
+	@./$(BUILD)/tapeback-test
 	$(FRESH_IF_BUILT)
 	@python3 test/rewind.py
 
@@ -277,6 +278,10 @@ $(BUILD)/tapelook-test: test/tapelook_test.c src/tapelook.c src/tapelook.h src/t
 $(BUILD)/tapesound-test: test/tapesound_test.c src/tapesound.c src/tapesound.h
 	@mkdir -p $(BUILD)
 	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -o $@ test/tapesound_test.c src/tapesound.c -lm
+
+$(BUILD)/tapeback-test: test/tapeback_test.c src/audio.c src/pace.c src/pace.h src/tapesound.c src/tapesound.h src/eqdsp.h src/diatom.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -Wno-unused-parameter -fsanitize=address,undefined -Iinclude $(RW_INC) -o $@ test/tapeback_test.c src/audio.c src/pace.c src/tapesound.c -lm -lpthread
 
 rewind-core: $(BUILD)/rewind-core
 $(BUILD)/rewind-core: test/rewind_core.c src/rewind.c src/rewind.h

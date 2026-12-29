@@ -842,6 +842,15 @@ static void fast_reset(void)
 	fast.step = -1;
 }
 
+/* A fast block goes on from what the resampler holds, at its own centre */
+static void fast_from_here(void)
+{
+	fast_reset();
+	fast.history = g_have;
+	fast.lag = g_have - g_pos;
+	memcpy(fast_buf + FAST_HISTORY - g_have, g_buf, g_have * sizeof *g_buf);
+}
+
 void diatom_audio_rebase(void)
 {
 	pthread_mutex_lock(&g_audio_mx);
@@ -859,12 +868,8 @@ void diatom_audio_turn(bool on, bool mute, bool hold)
 	if (on == diatom_audio_fast() && g_hold == hold && g_fast_mute == (on && mute)) return;
 	pthread_mutex_lock(&g_audio_mx);
 	if (on != diatom_audio_fast()) {
-		if (on) {
-			fast_reset();
-			fast.history = g_have;
-			fast.lag = g_have - g_pos;
-			memcpy(fast_buf + FAST_HISTORY - g_have, g_buf, g_have * sizeof *g_buf);
-		} else {
+		if (on) fast_from_here();
+		else {
 			/* Resume the nominal filter with current history. Never play
 			 * samples that were pending before fast forward again. */
 			size_t n = fast.history < TAPS ? fast.history : TAPS;
@@ -1187,6 +1192,8 @@ void diatom_audio_tape_stop(void)
 		g_pos = HALF;
 		g_ratio = g_base_ratio;
 		g_integral = 0;
+		/* A speed that was on goes on, from the same sound */
+		if (diatom_audio_fast()) fast_from_here();
 		__atomic_store_n(&g_tape_plays, false, __ATOMIC_RELEASE);
 		g_tape_mute = false;
 	}

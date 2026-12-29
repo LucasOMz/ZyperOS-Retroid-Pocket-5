@@ -4386,7 +4386,6 @@ static bool last_time(const diatom_session *sn, double fps)
 	rw_forget_undo();
 	diatom_audio_tape_cue(0, g_ff_mute);
 	diatom_audio_tape_stop();
-	diatom_audio_rebase();
 	diatom_audio_tape_worn(0, 0, false, false, tape_slips());
 	diatom_rumble_forget();
 	diatom_rumble_hold(false);
@@ -4732,10 +4731,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		fflush(stdout);
 	}
 	diatom_port_say(NULL);
-	/* Nothing of the tape is owed: the game's sound begins anew here */
+	/* Nothing of the tape is owed: the game's sound goes on from where it
+	 * landed */
 	diatom_audio_tape_cue(0, g_ff_mute);
 	diatom_audio_tape_stop();
-	diatom_audio_rebase();
 	diatom_audio_tape_worn(0, 0, false, false, tape_slips());
 	/* A speed that was on goes on, and says so again */
 	g_look_at = now_ms();
