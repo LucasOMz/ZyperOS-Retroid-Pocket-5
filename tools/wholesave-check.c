@@ -601,7 +601,7 @@ int main(int argc, char **argv)
 		row(!took, "%s", "no name outside the folder is taken", 0);
 	}
 	for (int i = 0; i < 4; i++) { static const char *const D[] = { "play", "cut", "again", "third" }; snprintf(p, sizeof p, "%s/%s", card, D[i]); blank(p, false);
-		snprintf(root, sizeof root, "%s/SAVEDATA", p); rmdir(root); rmdir(p); }
+		strcat(p, "/SAVEDATA"); rmdir(p); *strrchr(p, '/') = 0; rmdir(p); }
 	rmdir(card);
 	(void)total;
 	if (bad) printf("wholesave-check: %d failed\n", bad); else printf("wholesave-check: all ok, %d cuts\n", cuts);
