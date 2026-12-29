@@ -2088,6 +2088,7 @@ static void np_shot(app *a)
 
 		mp4lock_engage(&l, 1000, false);
 		if (shot_locked == SHOT_LOCK_HOLD || shot_locked == SHOT_LOCK_MUSIC) {
+			l.holding = true;
 			l.held_from = 1000;
 			l.key[0].down = l.key[1].down = true;
 			l.now = 1000 + DS_MS_HOLD_UNLOCK * 3 / 5;

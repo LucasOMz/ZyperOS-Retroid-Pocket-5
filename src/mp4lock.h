@@ -83,7 +83,8 @@ typedef struct {
 	 * Hold to Unlock (src/menukeys.h); 0 for MP4_UNLOCK_MS */
 	unsigned hold_ms;
 	bool     armed;        /* the pair has been let go since locking */
-	unsigned held_from;    /* both down together since then; 0 not */
+	bool     holding;      /* the armed pair is down together */
+	unsigned held_from;    /* start tick while holding; zero is a valid tick */
 	unsigned lit_until;    /* the lock screen is lit until then */
 	unsigned vol_until;    /* the screen is on for the volume bar until then */
 	unsigned power_until;  /* POWER hint only after a press under the lock */

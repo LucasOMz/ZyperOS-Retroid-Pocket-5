@@ -11,6 +11,7 @@
  * while it is, up to Hold to Unlock's time, none again let go or opened.
  * And the pair, unlocked: SELECT + START locks, and SELECT alone is a press
  * as it is let go. */
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -40,12 +41,62 @@ static bool run(mp4lock *l, unsigned from, unsigned to)
 static void press(in_button b) { down[b] = true; pressed[b] = true; }
 static void let_go(in_button b) { down[b] = false; }
 
+/* Tick zero is a real start time. Poll at exact offsets: the ten-ms
+ * run() helper above assumes its endpoints do not straddle a wrap. */
+static void timed_hold(unsigned start)
+{
+	mp4lock l = { .hold_ms = 500 };
+	bool pair[IN_COUNT] = { [MP4_UNLOCK_A] = true, [MP4_UNLOCK_B] = true };
+	bool none[IN_COUNT] = { false };
+
+	mp4lock_engage(&l, start - 200, false);
+	CHECK(!mp4lock_step(&l, start, pair, pair) && mp4lock_held_ms(&l) == 0,
+	      "start at %u: both down, no time elapsed", start);
+	CHECK(!mp4lock_step(&l, start + 250, pair, none) && mp4lock_held_ms(&l) == 250 &&
+	      mp4lock_progress(&l) == .5f && mp4lock_ring(&l) == .5f && mp4lock_moving(&l) && mp4lock_next(&l) == 0,
+	      "start at %u: half full and still moving at 250 ms", start);
+	CHECK(!mp4lock_step(&l, start + 499, pair, none) && l.locked && mp4lock_held_ms(&l) == 499,
+	      "start at %u: still locked at 499 ms", start);
+	CHECK(mp4lock_step(&l, start + 500, pair, none) && !l.locked && mp4lock_held_ms(&l) == -1,
+	      "start at %u: unlock exactly at 500 ms", start);
+	CHECK(!mp4lock_step(&l, start + 501, pair, none), "start at %u: no repeat unlock", start);
+}
+
+static void repeat_at_zero(void)
+{
+	mp4lock l = { .hold_ms = 500 };
+	bool pair[IN_COUNT] = { [MP4_UNLOCK_A] = true, [MP4_UNLOCK_B] = true };
+	bool one[IN_COUNT] = { [MP4_UNLOCK_A] = true };
+	bool none[IN_COUNT] = { false };
+
+	mp4lock_engage(&l, UINT_MAX - 500, false);
+	CHECK(!mp4lock_step(&l, UINT_MAX - 499, pair, pair), "first hold starts before wrap");
+	CHECK(!mp4lock_step(&l, UINT_MAX, one, none) && mp4lock_held_ms(&l) == -1,
+	      "release START at 499 ms cancels the hold");
+	CHECK(!mp4lock_step(&l, 0, pair, none) && mp4lock_held_ms(&l) == 0 &&
+	      mp4lock_progress(&l) == 0 && mp4lock_ring(&l) > 0, "re-press at zero keeps only the visual progress");
+	CHECK(!mp4lock_step(&l, 499, pair, none) && mp4lock_step(&l, 500, pair, none),
+	      "the second hold still takes 500 ms");
+
+	l.hold_ms = 5000;
+	mp4lock_engage(&l, 0, false);
+	CHECK(!mp4lock_step(&l, 0, pair, pair) && !mp4lock_step(&l, MP4_SHOW_MS, pair, none) &&
+	      mp4lock_lit(&l) && mp4lock_awake(&l), "a hold from zero outlasts the wake timer");
+	CHECK(!mp4lock_step(&l, 4999, none, none) && l.locked && !mp4lock_lit(&l),
+	      "release a hold from zero before it finishes");
+}
+
 int main(void)
 {
 	mp4lock l;
 	int b;
 
 	printf("mp4lock: the lock screen's rules\n");
+
+	timed_hold(300);
+	timed_hold(UINT_MAX - 249);  /* the halfway poll is at zero */
+	timed_hold(0);
+	repeat_at_zero();
 
 	memset(&l, 0, sizeof l);
 	mp4lock_engage(&l, 1000, false);

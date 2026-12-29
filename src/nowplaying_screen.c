@@ -662,7 +662,7 @@ static void lock_dial(SDL_Renderer *r, int cx, int cy, const mp4lock *l, SDL_Col
 
 	ds_ring_dashes(r, cx, cy, 46, 6, OSDBAR_HOLD_STEPS, ui_fade(ink, .4f));
 	if (progress > 0) ds_ring_fill(r, cx, cy, 46, 6, progress, accent);
-	lock_mark(r, cx, cy, l->held_from ? accent : ink);
+	lock_mark(r, cx, cy, l->holding ? accent : ink);
 }
 
 /* Never measure sound while the display is off. A paused song, a stale
