@@ -2690,7 +2690,7 @@ Apps are programs and games made for ZyperOS itself, each one file, each in a bo
 
 ## Files and Books
 
-Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps, and none does yet (see that section). Neither asks for the internet.
+Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps (see that section). Neither asks for the internet.
 
 ### Files
 
