@@ -1179,6 +1179,12 @@ run_port() {
 	# (--menu: the launcher, the tag and the game; src/portmenu.h). A port's
 	# game is its script, which its Controls pages are read beside
 	#
+	# Make the run record before portkeys takes the pad. Its read-only
+	# close and its write close bracket each attempt in the same inotify
+	# queue as graphics opens (tools/pkdrew.c). Only a port has a record.
+	local ran=/tmp/zyperos_port_ran
+	rm -f "$ran"
+	if [ -n "$2$pm_start" ] || ! true > "$ran"; then ran=; fi
 	# The port's pad: a port may take the joypad for itself (GTA San
 	# Andreas's does), and then MENU and MENU+START are its alone. So where
 	# the port has a namespace of its own (PORT_ROOT), portkeys holds the
@@ -1302,12 +1308,12 @@ run_port() {
 	# closed as it started (src/portclosed.h): a port's own script alone, no
 	# emulator's (it has a game, $2) and not PortMaster (pm_start)
 	local began=
-	rm -f /tmp/zyperos_port_ran
 	while :; do
 		port_clocks_hold
 		PORT_BY_PLAYER=
 		now_s
 		began=$NOW
+		[ -z "$ran" ] || true < "$ran"
 		( cd "${1%/*}" &&
 		  export PATH="$PATH:$ZYPEROS_DIR/portmaster/bin" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
@@ -1350,8 +1356,8 @@ run_port() {
 		port_ender_off
 		echo "port: ended, $rc" >> "$LOG"
 		now_s
-		[ -z "$2$pm_start" ] &&
-			printf '%s %s\n%s\n' $((NOW - began)) "$rc" "$1" > /tmp/zyperos_port_ran
+		[ -n "$ran" ] &&
+			printf '%s %s\n%s\n' $((NOW - began)) "$rc" "$1" > "$ran"
 		# What the script left running in its group when it ended, a helper
 		# started in the background and never stopped, goes with it
 		port_strays port
@@ -1372,8 +1378,9 @@ run_port() {
 			if [ -s "$PORT_VK_SHOWN" ]; then
 				echo "port: Vulkan could not start, drawn with the port's own driver" >> "$LOG"
 			elif [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
-				echo "port: no frame with Vulkan; $1 again, with OpenGL" >> "$LOG"
+				echo "port: no frame with Vulkan" >> "$LOG"
 				port_still
+				echo "port: $1 again, with OpenGL" >> "$LOG"
 				continue
 			fi
 			echo "port: no frame with Vulkan; its next start is with OpenGL" >> "$LOG"

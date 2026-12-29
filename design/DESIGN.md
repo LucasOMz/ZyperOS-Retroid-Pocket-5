@@ -6802,9 +6802,11 @@ Update's page (11.17) with its own words, and its own art.
   repair: a library ZyperOS does not have, or one too old, on either side, or
   one the port cannot use; a runtime the system cannot open; a program it
   cannot run; a crash; or a port that gave up by itself, with an exit code of
-  its own (1 to 127), no cause in the log and nothing ever drawn, which
-  portkeys sees on every handheld (`tools/pkdrew.c`): "This port closed with
-  an error." Nothing after a port that ran longer than 20 s (the memory's
+  its own (1 to 127), no cause in the log and no sign of a picture:
+  "This port closed with an error." For this last case portkeys must see
+  the whole run with no graphics device opened (`tools/pkdrew.c`). An open,
+  even a probe, leaves it in doubt. A restart with OpenGL counts as a new
+  run. Nothing after a port that ran longer than 20 s (the memory's
   end, a full card and that error apart, at any time), that was quit, or that
   drew and whose log has no sure cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's

@@ -219,6 +219,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "portmenu.h"
 #include "capsay.h"
 #include "portstates.h"
+#include "portclosed.h"
 #include "portwhy.h"
 #include "ctl.h"
 #include "recpill.h"
@@ -3794,7 +3795,7 @@ static void states_first(const char *ans, char *code, size_t n)
 	code[0] = '\0';
 	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
 	keep_drawn(stem, PORT_STATES_GAME, tried && !strcmp(ans, "none"));
-	fprintf(stderr, "portkeys: the port's first frame%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
+	fprintf(stderr, PORTWHY_FRAME "%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
 	if (tried && !strncmp(ans, "started ", 8)) snprintf(code, n, "%.*s", (int)strcspn(ans + 8, " "), ans + 8);
 }
 
@@ -6353,24 +6354,8 @@ static void awake_look(long now)
 	idle_input = true;
 }
 
-/* Whether the port has drawn (tools/pkdrew.h), said in the log once for each
- * run: a port that ended before it did gave up, and the launcher says so
- * (src/portwhy.h). Never an app. ms until the next look, -1 for none. */
-static int drew_tick(long now)
-{
-	static pk_drew d;
-	int pid;
-
-	if (app_mode) return -1;
-	if (pk_drew_wait(&d, now) == 0) {
-		if (pk_drew_on(&d, "/proc")) {
-			d.next = now + PK_DREW_ON_MS;
-		} else if ((pid = pk_drew_look(&d, "/proc", port_group(), now))) {
-			fprintf(stderr, PORTWHY_DRAWS "%d\n", pid);
-		}
-	}
-	return (int)pk_drew_wait(&d, now);
-}
+/* One queue across all attempts, read only after launch.sh ends the port. */
+static pk_drew graphics = { .fd = -1 };
 
 /* A press, or with MENU > Power Button on Hold a hold of POWERHOLD_MS, as
  * the launcher reads it (src/powerhold.h): PW is the key's state, and the
@@ -6995,6 +6980,11 @@ int main(int argc, char **argv)
 		}
 	}
 	if (d) closedir(d);
+	/* Arm before pc_start tells launch.sh that the port can start. A
+	 * failed watch or an early return never certifies an empty run. */
+	if (!app_mode && access(PORT_RAN, F_OK) == 0 &&
+	    !pk_drew_watch(&graphics, PORT_RAN, "/dev/dri", "/dev/fb0"))
+		perror("portkeys: cannot watch graphics");
 	/* The port's pad, before anything else can read the joypad's first
 	 * presses: launch.sh starts the port once it has the line */
 	usb_start(joypad_fd());
@@ -7021,6 +7011,7 @@ int main(int argc, char **argv)
 		int64_t cutoff;
 
 		if (g_term) {
+			if (pk_drew_empty(&graphics)) fprintf(stderr, PORTWHY_EMPTY "\n");
 			level_back();
 			rumble_end();
 			lights_end();
@@ -7069,12 +7060,6 @@ int main(int argc, char **argv)
 		 * found at the end of it and not before, all that time with its file
 		 * and its master kept alive by this copy (see the top of this file). */
 		if (G.fd >= 0 && (wait < 0 || wait > 200)) wait = 200;
-		/* Whether the port has drawn */
-		{
-			int dw = drew_tick(now_ms());
-
-			if (dw >= 0 && (wait < 0 || dw < wait)) wait = dw;
-		}
 		/* A port's first frame, and what its resume came to */
 		{
 			int sw = states_tick();

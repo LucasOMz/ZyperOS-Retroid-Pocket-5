@@ -280,23 +280,24 @@ static void portkeys_line(portwhy *w, const char *l)
 	                  starts(l, "portkeys: MENU, the in-game menu over pid ");
 
 	if (runs) memset(w, 0, sizeof *w);
-	w->watched = true;
-	if (runs || starts(l, PORTWHY_DRAWS)) w->drew = true;
+	if (runs || starts(l, PORTWHY_FRAME) || starts(l, "portkeys: the port draws, pid ")) w->drew = true;
+	if (w->over && !strcmp(l, PORTWHY_EMPTY)) w->no_graphics = true;
 }
 
 /* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
- * Display), and it ends the port itself; or a script of ours beside the port
- * told the player why, on a box of its own, as it ended it ("port: said
+ * Display or a Vulkan fallback), and it ends the port itself; or a script
+ * of ours beside the port told the player why as it ended it ("port: said
  * why"). What comes after that is of the ending, and the kernel's last lines
  * it adds may be older than the run.
- * After "port: ended, N" only a late word of the kernel's about memory is
- * still the port's */
+ * After "port: ended, N" portkeys can still finish its watch and the
+ * kernel can still report an out-of-memory kill. */
 static void launch_line(portwhy *w, const char *l)
 {
 	if (starts(l, "port: /")) {
 		memset(w, 0, sizeof *w);
 	} else if (starts(l, "port: ended, ")) {
 		w->over = true;
+		w->no_graphics = false;
 		w->status = atoi(l + strlen("port: ended, "));
 		w->ended_137 = !strcmp(l, "port: ended, 137");
 		if (!w->ended) memory(w, 0, 0);
@@ -358,5 +359,5 @@ portwhy_cause portwhy_say(const portwhy *w, long seconds)
 	if (w->ended) return PORTWHY_NONE;
 	if (w->cause == PORTWHY_MEMORY || w->cause == PORTWHY_ROOM) return w->cause;
 	if (w->cause != PORTWHY_NONE) return seconds >= 0 && seconds <= PORTWHY_EARLY_S ? w->cause : PORTWHY_NONE;
-	return w->watched && !w->drew && w->status > 0 && w->status < 128 ? PORTWHY_ERROR : PORTWHY_NONE;
+	return w->no_graphics && !w->drew && w->status > 0 && w->status < 128 ? PORTWHY_ERROR : PORTWHY_NONE;
 }

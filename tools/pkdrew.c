@@ -1,88 +1,85 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Whether the port has drawn. See tools/pkdrew.h. */
+/* Whether the port could have drawn. See tools/pkdrew.h. */
 #include "pkdrew.h"
 
-#include <dirent.h>
+#ifdef __linux__
+#include <errno.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <sys/inotify.h>
 #include <unistd.h>
 
-/* The session of process `pid`, 0 when it is gone or over (a zombie) */
-static int session_of(const char *proc, int pid)
+bool pk_drew_watch(pk_drew *d, const char *ran, const char *dri, const char *fb)
 {
-	char path[300], line[512], state, *p;
-	int parent, group, session = 0;
-	size_t n;
-	FILE *f;
+	const unsigned change = IN_MOVE_SELF | IN_DELETE_SELF;
+	int card, frame, error;
 
-	snprintf(path, sizeof path, "%s/%d/stat", proc, pid);
-	if (!(f = fopen(path, "r"))) return 0;
-	n = fread(line, 1, sizeof line - 1, f);
-	fclose(f);
-	line[n] = 0;
-	/* After the name, which may hold spaces and parentheses */
-	if (!(p = strrchr(line, ')')) ||
-	    sscanf(p + 1, " %c %d %d %d", &state, &parent, &group, &session) != 4) return 0;
-	return state == 'Z' || state == 'X' ? 0 : session;
+	d->fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	if (d->fd < 0) goto fail;
+	/* A framebuffer, DRM, or both. A missing node is normal. A watch
+	 * refused on either one leaves the whole observation incomplete. */
+	card = inotify_add_watch(d->fd, dri, IN_OPEN | IN_ONLYDIR | change);
+	if (card < 0 && errno != ENOENT) goto fail;
+	frame = inotify_add_watch(d->fd, fb, IN_OPEN | change);
+	if (frame < 0 && (errno != ENOENT || card < 0)) goto fail;
+	/* Last: no start can be seen before all the graphics watches are up. */
+	d->record = inotify_add_watch(d->fd, ran, IN_CLOSE | change);
+	if (d->record >= 0) return true;
+fail:
+	error = errno;
+	if (d->fd >= 0) close(d->fd);
+	d->fd = -1;
+	errno = error;
+	return false;
 }
 
-static bool has_graphics(const char *proc, int pid)
+/* launch.sh closes the record read-only before starting the script and
+ * after writing it once the script has ended. Unlike two identical events
+ * these cannot coalesce. One portkeys spans a Vulkan to OpenGL restart. */
+static bool last_empty(const pk_drew *d)
 {
-	char dir[300], link[600], target[64];
-	bool has = false;
-	struct dirent *e;
-	DIR *d;
+	char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+	bool running = false, opened = false, empty = false;
 
-	snprintf(dir, sizeof dir, "%s/%d/fd", proc, pid);
-	if (!(d = opendir(dir))) return false;
-	while (!has && (e = readdir(d))) {
-		ssize_t n;
+	for (;;) {
+		ssize_t n = read(d->fd, buf, sizeof buf);
 
-		if (e->d_name[0] == '.') continue;
-		snprintf(link, sizeof link, "%s/%s", dir, e->d_name);
-		if ((n = readlink(link, target, sizeof target - 1)) <= 0) continue;
-		target[n] = 0;
-		has = !strncmp(target, "/dev/dri/", 9) || !strcmp(target, "/dev/fb0");
+		if (n < 0) {
+			if (errno == EAGAIN) return !running && empty;
+			perror("portkeys: reading graphics events");
+			return false;
+		}
+		if (!n) return false;
+		for (ssize_t i = 0; i < n; ) {
+			const struct inotify_event *e = (const struct inotify_event *)(buf + i);
+
+			i += sizeof *e + e->len;
+			if (e->wd == d->record && e->mask == IN_CLOSE_NOWRITE && !running) {
+				running = true;
+				opened = false;
+			} else if (e->wd == d->record && e->mask == IN_CLOSE_WRITE && running) {
+				empty = !opened;
+				running = false;
+			} else if (e->mask & IN_OPEN) {
+				if (running && !(e->mask & IN_ISDIR)) opened = true;
+			} else {
+				/* Overflow, a lost watch or an incomplete pair. */
+				return false;
+			}
+		}
 	}
-	closedir(d);
-	return has;
 }
 
-long pk_drew_wait(const pk_drew *d, long now)
+bool pk_drew_empty(pk_drew *d)
 {
-	return d->next > now ? d->next - now : 0;
+	bool empty;
+
+	if (d->fd < 0) return false;
+	empty = last_empty(d);
+	close(d->fd);
+	d->fd = -1;
+	return empty;
 }
-
-bool pk_drew_on(const pk_drew *d, const char *proc)
-{
-	return d->drew && session_of(proc, d->group) != 0;
-}
-
-int pk_drew_look(pk_drew *d, const char *proc, int group, long now)
-{
-	int pid[PK_DREW_PIDS], n = 0, session, found = 0;
-	struct dirent *e;
-	DIR *p;
-
-	d->next = now + PK_DREW_MS;
-	if (group != d->group) {
-		d->group = group;
-		d->drew = false;
-		d->n = 0;
-	}
-	if (group <= 1 || d->drew || !(session = session_of(proc, group)) || !(p = opendir(proc))) return 0;
-	while (!found && n < PK_DREW_PIDS && (e = readdir(p))) {
-		int one = atoi(e->d_name), i;
-
-		if (one <= 1 || session_of(proc, one) != session || !has_graphics(proc, one)) continue;
-		pid[n++] = one;
-		for (i = 0; i < d->n; i++)
-			if (d->pid[i] == one) found = one;
-	}
-	closedir(p);
-	memcpy(d->pid, pid, sizeof pid[0] * (size_t)n);
-	d->n = n;
-	d->drew = found != 0;
-	return found;
-}
+#else
+/* The Mac's headless portkeys loop has no Linux device events. */
+bool pk_drew_empty(pk_drew *d) { (void)d; return false; }
+#endif

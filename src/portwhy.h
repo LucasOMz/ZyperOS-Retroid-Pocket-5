@@ -45,9 +45,10 @@ typedef enum {
 	                           * exit code says. Never `cause`, portwhy_say's own */
 } portwhy_cause;
 
-/* What portkeys says in the log as the port first draws (tools/pkdrew.h),
- * the program's pid after it */
-#define PORTWHY_DRAWS "portkeys: the port draws, pid "
+/* The state helper saw a frame, or portkeys saw a complete run with
+ * no graphics open (tools/pkdrew.h). Startup chatter proves neither. */
+#define PORTWHY_FRAME "portkeys: the port's first frame"
+#define PORTWHY_EMPTY "portkeys: no graphics opened during the run"
 
 #define PORTWHY_KILLED 4
 
@@ -63,7 +64,7 @@ typedef struct {
 	long oom[PORTWHY_KILLED], killed[PORTWHY_KILLED];
 	unsigned noom, nkilled;
 	bool over, ended_137;
-	bool watched, drew;       /* portkeys ran beside the port; it saw it draw */
+	bool no_graphics, drew;   /* a complete negative watch; independent evidence of a frame */
 	int status;               /* launch.sh's "port: ended, N", 0 before it */
 } portwhy;
 
@@ -83,9 +84,9 @@ typedef struct {
  *     that fails first, may take minutes;
  *   - and an exit code alone is an error from 1 to 127 (from 128 it is a
  *     signal: how a port is quit, too), of a port that never drew, at any
- *     time, as one may unpack for minutes and then give up. One that drew may
- *     be quit with any code, in a second too. With no portkeys beside it,
- *     nobody saw whether it drew.
+ *     time, as one may unpack for minutes and then give up. Only a full
+ *     watch with no graphics open can say so. One that drew may be quit
+ *     with any code, in a second too.
  * The caller alone can see the card: for a PORTWHY_RUNTIME it looks for the
  * runtime's file, and with the file there it says what it says for
  * PORTWHY_BAD_RUNTIME; and a PORTWHY_ROOM it says of a full card alone. */
