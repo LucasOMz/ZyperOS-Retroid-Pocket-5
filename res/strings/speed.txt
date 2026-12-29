@@ -315,31 +315,31 @@ ru = Показывает последние 10 с.
 
 [speed.saves_note]
 note = The line under the list on speed.saves, for a system whose files are small.
-en = Up to 0.3 MB a game. It adds up.
-zh-Hans = 每个游戏最多 0.3 MB。
-es = Hasta 0,3 MB por juego.
-pt-BR = Até 0,3 MB por jogo.
-fr = Jusqu'à 0,3 Mo par jeu.
-de = Bis zu 0,3 MB je Spiel.
-ja = 1本につき最大 0.3 MB。
-it = Fino a 0,3 MB a gioco.
-vi = Tối đa 0,3 MB mỗi game.
-ko = 게임당 최대 0.3 MB
-ru = До 0,3 МБ на игру.
+en = Up to 0.3 MB a save. It adds up.
+zh-Hans = 每个存档最多 0.3 MB。
+es = Hasta 0,3 MB por guardado.
+pt-BR = Até 0,3 MB por save.
+fr = Jusqu'à 0,3 Mo par sauvegarde.
+de = Bis zu 0,3 MB je Spielstand.
+ja = セーブ1つにつき最大 0.3 MB。
+it = Fino a 0,3 MB a salvataggio.
+vi = Tối đa 0,3 MB mỗi bản lưu.
+ko = 저장당 최대 0.3 MB
+ru = До 0,3 МБ на сохранение.
 
 [speed.saves_big_note]
 note = The line under the list on speed.saves, for a system whose files are big.
-en = About 2 MB a game. It adds up.
-zh-Hans = 每个游戏约 2 MB。
-es = Unos 2 MB por juego.
-pt-BR = Cerca de 2 MB por jogo.
-fr = Environ 2 Mo par jeu.
-de = Etwa 2 MB je Spiel.
-ja = 1本につき約 2 MB。
-it = Circa 2 MB a gioco.
-vi = Khoảng 2 MB mỗi game.
-ko = 게임당 약 2 MB
-ru = Около 2 МБ на игру.
+en = About 2 MB a save. It adds up.
+zh-Hans = 每个存档约 2 MB。
+es = Unos 2 MB por guardado.
+pt-BR = Cerca de 2 MB por save.
+fr = Environ 2 Mo par sauvegarde.
+de = Etwa 2 MB je Spielstand.
+ja = セーブ1つにつき約 2 MB。
+it = Circa 2 MB a salvataggio.
+vi = Khoảng 2 MB mỗi bản lưu.
+ko = 저장당 약 2 MB
+ru = Около 2 МБ на сохранение.
 
 [speed.guide]
 note = A row, and the page it opens: every button of rewind and fast forward. Title Case where English writes one.
@@ -541,29 +541,29 @@ ru = Сохранить видео
 note = Button Guide: a loaded save or a reset taken back, by rewinding past it.
 en = Undo a Load or Reset
 zh-Hans = 撤销读档或重置
-es = Deshacer carga o reinicio
+es = Deshacer carga
 pt-BR = Desfazer load ou reset
-fr = Annuler un chargement
+fr = Annuler chargement
 de = Laden rückgängig
 ja = ロードを取り消す
-it = Annulla un caricamento
+it = Annulla caricamento
 vi = Hoàn tác tải
 ko = 불러오기 취소
 ru = Отменить загрузку
 
 [speed.g_rewind_note]
-note = The line under speed.g_rewind.
-en = Hold. Let go to play.
-zh-Hans = 按住倒带，松开继续。
-es = Mantén. Suelta para jugar.
-pt-BR = Segure. Solte para jogar.
-fr = Maintenez, puis relâchez.
-de = Halten, zum Spielen loslassen.
-ja = 押し続け、離すと再開。
-it = Tieni premuto, poi lascia.
-vi = Giữ, thả ra để chơi.
-ko = 누르고 있다가 놓으세요.
-ru = Держите, затем отпустите.
+note = The line under speed.g_rewind: a rewind to before a save made in the game takes that save back too.
+en = Hold. Undoes in-game saves too.
+zh-Hans = 按住。游戏内存档也会撤销。
+es = Mantén. Deshace tus guardados.
+pt-BR = Segure. Desfaz saves também.
+fr = Maintenez. Annule les sauvegardes.
+de = Halten. Nimmt Spielstände zurück.
+ja = 押し続ける。セーブも戻る。
+it = Tieni premuto. Annulla salvataggi.
+vi = Giữ. Hoàn tác cả bản lưu.
+ko = 누르고 있기. 게임 저장도 취소.
+ru = Держите. Отменит и сохранения.
 
 [speed.g_ff_on_note]
 note = The line under speed.g_ff_on: each press of its keys is the next speed, and after the last the normal one.
