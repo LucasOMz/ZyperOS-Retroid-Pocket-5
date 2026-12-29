@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -60,6 +61,9 @@ static struct {
 	atomic_bool done;            /* the thread's last word is in `res` */
 	bool own;                    /* the encoder said that it made its file */
 	rec_result res;
+	rec_feed feed;               /* a clip's (rec_clip) */
+	void   (*drop)(void *);
+	void    *ctx;
 } R = { .mx = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
 
 /* ---- the ring ------------------------------------------------------------ */
@@ -134,6 +138,8 @@ static bool give(int fd, const void *p, size_t n)
 	return true;
 }
 
+bool rec_give(int fd, const void *p, size_t n) { return give(fd, p, n); }
+
 static pid_t go(char *const argv[], int *fd)
 {
 	posix_spawn_file_actions_t fa;
@@ -192,10 +198,20 @@ static void *run(void *unused)
 	char line[512] = "";
 	size_t have = 0;
 	int fd = -1;
-	const pid_t pid = go(argv, &fd);
+	pid_t pid;
 
 	(void)unused;
+#ifdef __linux__
+	/* A clip is in no hurry, and a game runs beside it: this thread's, and
+	 * the encoder's from it */
+	if (R.feed) setpriority(PRIO_PROCESS, 0, 10);
+#endif
+	pid = go(argv, &fd);
 	if (pid < 0) atomic_store(&R.over, 2);
+	if (R.feed) {
+		if (fd >= 0) R.feed(R.ctx, fd, &R.sound);
+		R.drop(R.ctx);
+	}
 	pthread_mutex_lock(&R.mx);
 	for (;;) {
 		size_t at, n;
@@ -236,7 +252,7 @@ static void *run(void *unused)
 
 /* ---- the frame loop's side ----------------------------------------------- */
 
-bool rec_start(const rec_spec *s)
+static bool begin(const rec_spec *s)
 {
 	const size_t px = s->fmt == DIATOM_PIX_RGB565 ? 2 : 4;
 	const size_t one = (size_t)s->w * (size_t)s->h * px, big = (size_t)s->max_w * (size_t)s->max_h * px;
@@ -261,7 +277,7 @@ bool rec_start(const rec_spec *s)
 		return false;
 	}
 	R.head = R.used = 0;
-	R.closing = false;
+	R.closing = R.feed != NULL;
 	R.sound = R.seen = 0;
 	R.pic = 0;
 	R.last = -1;
@@ -271,6 +287,7 @@ bool rec_start(const rec_spec *s)
 	atomic_store(&R.done, false);
 	memset(&R.res, 0, sizeof R.res);
 	R.own = false;
+	R.res.clip = R.feed != NULL;
 	R.res.w = s->w;
 	R.res.h = s->h;
 	R.from = diatom_port_now_us();
@@ -298,8 +315,31 @@ bool rec_start(const rec_spec *s)
 		return false;
 	}
 	R.made = true;
+	return true;
+}
+
+bool rec_start(const rec_spec *s)
+{
+	if (R.made) return false;
+	R.feed = NULL;
+	if (!begin(s)) return false;
 	atomic_store(&rec_running, true);
 	return true;
+}
+
+bool rec_clip(const rec_spec *s, rec_feed feed, void (*drop)(void *), void *ctx)
+{
+	if (R.made) {
+		drop(ctx);
+		return false;
+	}
+	R.feed = feed;
+	R.drop = drop;
+	R.ctx = ctx;
+	if (begin(s)) return true;
+	R.feed = NULL;
+	drop(ctx);
+	return false;
 }
 
 /* Under the lock: a message whole, or false and nothing. `keep` is the room
@@ -435,7 +475,7 @@ bool rec_poll(rec_result *out)
 
 bool rec_finish(rec_result *out)
 {
-	if (!R.made) return false;
+	if (!R.made || R.feed) return false;
 	rec_stop(REC_BY_GAME);
 	taken(out);
 	return true;
