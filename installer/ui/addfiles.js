@@ -706,8 +706,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const scan = zApp.state.games.scan, dups = zApp.duplicates();
 		if (scan && dups.size) {
 			const groups = new Map();
-			for (const g of scan.games) if (dups.has(g.id)) { const k = g.tag + "\n" + g.name; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); }
-			for (const gs of groups.values()) out.push({ where: "This computer", what: "Two copies of the same game", unit: ["game", "games"], dup: true, ids: gs.map((g) => g.id),
+			for (const g of scan.games) if (dups.has(g.id)) { const k = g.tag + "\n" + g.name.toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); }
+			for (const gs of groups.values()) out.push({ where: "This computer", what: "Two copies of the same game", unit: ["game", "games"], dup: true, ids: gs.map((g) => g.id), paths: gs.map((g) => g.path),
 				items: gs.map((g) => ({ name: nm(g.path), note: size(g.bytes || 0) + " · " + dir(g.path) })), fixes: [["Keep the selected copy", "One copy kept", "dup"]] });
 		}
 		const conv = [], cant = [];
@@ -772,15 +772,54 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const real = w.zProblems(), steps = DEMO && !real.length ? PX() : real, res = steps.map(() => null);
 		logPage("fixer opened: " + steps.map((st) => st.where + ": " + st.what + " (" + st.items.length + ")").join("; "));
 		// what was fixed, for Review's Fixes row (not opening the BIOS tab, not keeping things as they are, not failures)
-		const pub = () => { w.__mkFixRes = steps.map((st, k) => res[k] && res[k].fixed && st.where !== "BIOS" && !/^Kept/.test(res[k].text) ? { card: st.where === "SD card", what: st.what, text: res[k].text } : null).filter(Boolean); };
+		// (after those of the times this window was open before, which stay fixed)
+		const had = w.__mkFixRes || [];
+		const pub = () => { w.__mkFixRes = had.concat(steps.map((st, k) => res[k] && res[k].fixed && st.where !== "BIOS" && !/^Kept/.test(res[k].text) ? { card: st.where === "SD card", what: st.what, text: (st.more ? pxCount(st) + " · " : "") + res[k].text } : null).filter(Boolean)); };
 		let i = 0, one = -1, oneRes = [];
 		const box = d.createElement("div"); box.id = "mk-px"; box.className = "mk-px";
-		box.innerHTML = `<div class="mk-px-card" role="dialog" aria-modal="true" aria-labelledby="mk-px-h"><div class="mk-px-top"><span class="mk-pxz-home"></span><h3 id="mk-px-h">Fix problems</h3><span class="mk-px-of"></span><button type="button" class="s-nav mk-px-x" title="Close (Esc)" aria-label="Close">×</button></div><div class="mk-px-body"></div></div>`;
+		box.innerHTML = `<div class="mk-px-card" role="dialog" aria-modal="true" aria-labelledby="mk-px-h"><div class="mk-px-top"><span class="mk-pxz-home"></span><h3 id="mk-px-h">Fix Problems with Dr. Zyper</h3><span class="mk-px-of"></span><button type="button" class="s-nav mk-px-x" title="Close (Esc)" aria-label="Close">×</button></div><div class="mk-px-body"></div></div>`;
 		d.body.append(box);
 		const card = box.querySelector(".mk-px-card"), body = box.querySelector(".mk-px-body"), of = box.querySelector(".mk-px-of");
 		// a fix, made at once
 		const zFix = (then) => { body.querySelectorAll(".mk-px-list .mk-px-f").forEach(zPatch); then(); };
 		const fileRow = (x, k, st) => `<div class="mk-px-f"${x.fail ? ` data-fail="${esc(x.fail)}"` : ""}>${st.dup ? `<input type="radio" name="mk-px-dup" value="${k}"${k ? "" : " checked"}>` : ""}<span class="mk-px-fn"><b>${esc(x.name)}</b><small>${esc(x.note || "")}</small></span>${st.pick ? `<select data-k="${k}"><option value="">Choose a system…</option>${SYSTEMS.map((y) => `<option>${y}</option>`).join("")}</select>` : ""}</div>`;
+		// "Do this for the other N games with two copies": what the copy selected here has that its others do not, its folder
+		// or, in one folder, its ending. A game is only done the same way when exactly one of its copies has that too: which
+		// one to keep is never guessed, and the rest are asked about as before
+		const cut = (p) => { const l = p.split(/[\\/]/); return [l.slice(0, -1), (l[l.length - 1].match(/\.[^.]+$/) || [""])[0].toLowerCase()]; };
+		const sameAs = (st, k) => {
+			const all = st.paths.map(cut), [dir, ext] = all[k], rest = all.filter((x, j) => j !== k);
+			let n = 0; while (n < dir.length && rest.every(([l]) => l[n] === dir[n])) n++;
+			const under = (l, m) => l.length >= m && dir.slice(0, m).every((x, j) => l[j] === x);
+			if (n < dir.length) return { say: "the copies in “" + dir[n] + "”", has: ([l]) => under(l, n + 1) };
+			// (its folder is the one the others are in folders of)
+			if (rest.every(([l]) => l.length > dir.length)) return { say: "the copies directly in “" + (dir[dir.length - 1] || "/") + "”", has: ([l]) => l.length === dir.length && under(l, dir.length) };
+			return rest.every(([, x]) => x !== ext) ? { say: "the " + ext + " copies", has: ([, x]) => x === ext } : null;
+		};
+		// the steps after this one done the same way, each with the copy to keep; -1: every copy (Keep Both)
+		const alike = (st, k) => {
+			const l = steps.slice(i + 1).filter((x) => x.dup);
+			if (k < 0) return l.map((x) => [x, -1]);
+			const by = sameAs(st, k); if (!by) return [];
+			return l.map((x) => { const on = x.paths.map((p, j) => by.has(cut(p)) ? j : -1).filter((j) => j >= 0); return on.length === 1 ? [x, on[0]] : null; }).filter(Boolean);
+		};
+		const dupAt = () => +((body.querySelector('input[name="mk-px-dup"]:checked') || {}).value || 0);
+		const alikeSay = (st) => {
+			const k = dupAt(), by = sameAs(st, k), n = alike(st, k).length, no = steps.slice(i + 1).filter((x) => x.dup).length - n;
+			if (!by) return "These copies are in one folder, so this only works with Keep Both.";
+			if (!n) return "No other game has exactly one of " + by.say + ", so this only works with Keep Both.";
+			return "Keeps " + by.say + "." + (no ? " " + no.toLocaleString() + (no === 1 ? " other game is" : " other games are") + " still asked about." : "");
+		};
+		// they are part of this step from now: Back takes all of them back
+		const alikeTake = (st, l) => {
+			if (!l.length) return;
+			const mine = new Set(l.map(([x]) => x));
+			st.more = steps.map((x, k) => [k, x]).filter(([, x]) => mine.has(x));
+			for (const [k] of [...st.more].reverse()) { steps.splice(k, 1); res.splice(k, 1); }
+			st.sum = (l.length + 1).toLocaleString() + " games";
+			w.zProblemLater([...mine], l[0][1] < 0);
+		};
+		const alikeBack = (st) => { if (!st.more) return; for (const [k, x] of st.more) { steps.splice(k, 0, x); res.splice(k, 0, null); } w.zProblemLater(st.more.map(([, x]) => x), false); st.more = null; st.sum = ""; };
 		const draw = () => {
 			if (i >= steps.length) {
 				const fixed = res.filter((r) => r && r.fixed).length;
@@ -813,13 +852,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				<p class="mk-px-sum">${single ? st.unit[0][0].toUpperCase() + st.unit[0].slice(1) + " " + (one + 1) + " of " + st.items.length : pxCount(st)}</p>
 				${st.note ? `<p class="mk-px-note">${esc(st.note)}</p>` : ""}
 				<div class="mk-px-list">${items.map((x, k) => fileRow(x, single ? one : k, st)).join("")}</div>
+				${st.dup && steps.slice(i + 1).some((x) => x.dup) ? `<label class="mk-px-all"><input type="checkbox"><span><b>${((n) => n === 1 ? "Do this for the other game with two copies" : "Do this for the other " + n.toLocaleString() + " games with two copies")(steps.slice(i + 1).filter((x) => x.dup).length)}</b><small></small></span></label>` : ""}
 				${st.ways ? `<div class="mk-px-ways">${st.ways.map((y, k) => `<div class="mk-px-way"><p><b>${esc(y.b)}</b>${esc(y.p)}${y.del ? ` <span class="del">${esc(y.del)}</span>` : ""}</p><button type="button" class="${k ? "mk-px-alt" : "go"}" data-way="${k}">${esc(y.go)}</button></div>`).join("")}</div>` : ""}
 				${st.none ? `<p class="mk-px-none">${esc(st.none)}</p>` : ""}
 				${st.all && st.items.length > 1 && !single ? `<button type="button" class="link mk-px-one">Go through one at a time</button>` : ""}
 				${st.ways && steps.length === 1 ? "" : `<div class="mk-px-foot"><button type="button" class="mk-px-back"${i || one > 0 ? "" : " disabled"}>‹ Back</button><span></span><button type="button" class="mk-px-skip">${st.must ? "Next" : st.dup ? "Keep Both" : st.none ? "Skip" : "Fix Later"}</button>${fix}</div>`}`;
 			const bk = body.querySelector(".mk-px-back"), sk = body.querySelector(".mk-px-skip");
 			if (bk) bk.onclick = () => go(-1);
-			if (sk) sk.onclick = () => done(null);
+			const all = body.querySelector(".mk-px-all"), rest = () => !!all && all.querySelector("input").checked;
+			if (all) { const say = () => { all.querySelector("small").textContent = alikeSay(st); }; say(); body.querySelectorAll('input[name="mk-px-dup"]').forEach((x) => x.addEventListener("change", say)); }
+			if (sk) sk.onclick = () => { if (st.dup && rest()) alikeTake(st, alike(st, -1)); done(null); };
 			// each way to make it all fit: one made here, or a page to go to
 			body.querySelectorAll("[data-way]").forEach((btn) => btn.onclick = () => {
 				const y = st.ways[+btn.dataset.way];
@@ -884,10 +926,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				}
 				// the copy chosen stays selected, the others don't
 				if (btn.dataset.act === "dup") {
-					const k = +((body.querySelector('input[name="mk-px-dup"]:checked') || {}).value || 0), g = zApp.state.games;
-					const was = st.ids.filter((id) => g.on.has(id));
+					const k = dupAt(), g = zApp.state.games, l = rest() ? alike(st, k) : [], each = [[st, k], ...l];
+					const was = each.flatMap(([x]) => x.ids.filter((id) => g.on.has(id)));
 					st.undo = () => { for (const id of was) g.on.add(id); zApp.render(); };
-					st.ids.forEach((id, j) => { if (j === k) g.on.add(id); else { g.on.delete(id); g.sel.delete(id); } });
+					for (const [x, at] of each) x.ids.forEach((id, j) => { if (j === at) g.on.add(id); else { g.on.delete(id); g.sel.delete(id); } });
+					alikeTake(st, l);
 					zApp.render();
 				}
 				if (DEMO && /…$/.test(btn.textContent)) toast("(mockup) the file picker or editor opens here");
@@ -917,7 +960,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const go = (dir) => {
 			if (one > 0) { one--; return swap(-1); }
 			if (one === 0) { one = -1; return swap(-1); }
-			if (i > 0) { i--; res[i] = null; if (steps[i].undo) { steps[i].undo(); steps[i].undo = null; } w.zProblemLater(steps[i], false); pub(); swap(-1); }
+			if (i > 0) { i--; res[i] = null; if (steps[i].undo) { steps[i].undo(); steps[i].undo = null; } alikeBack(steps[i]); w.zProblemLater(steps[i], false); pub(); swap(-1); }
 		};
 		// a step's change: the old words fade out quickly, the window's height eases to the new step's, the new words
 		// slide in from the side they come from (on the shared spring)
