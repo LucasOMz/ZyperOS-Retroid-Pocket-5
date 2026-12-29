@@ -61,16 +61,22 @@ static inline bool pace_present_undrawn(bool gpu_frame, bool fast, bool late_ski
 }
 
 /* Whether the core is told to leave out the drawing of its next frame
- * (env.c, diatom_env_frame_shown). A frame not shown is. So is a Vulkan
- * core's shown frame in fast forward: PPSSPP, the one there is, ends every
- * call on a drawn picture and leaves out only the frame before it, so the
- * call that is shown can run two frames as the others do. On OpenGL ES its
- * emulation thread, ahead of the calls, reads the flag of the calls before
- * and did that by itself. LocoRoco on the Pixel 2 at Max: 2.30x on OpenGL
- * ES; on Vulkan 1.78x without this and 2.08x with it (2026-12-22). */
-static inline bool pace_leave_out(bool shown, bool fast, bool vulkan)
+ * (env.c, diatom_env_frame_shown). A frame not shown is. So is a shown frame
+ * in fast forward of a core that `ends_drawn`: PPSSPP, the one there is, ends
+ * every call on a drawn picture and leaves out only the frame before it, so
+ * the call that is shown can run two frames as the others do.
+ *
+ * Until 2026-12-29 that was for Vulkan alone. LocoRoco on the Pixel 2 at Max:
+ * 2.30x on OpenGL ES; on Vulkan 1.78x without this and 2.08x with it
+ * (2026-12-22). On OpenGL ES the emulation thread, ahead of the calls, reads
+ * the flag of the calls before, so at Max nearly every call had it anyway.
+ * But a heavy game's fast turn is two calls, one hidden and one shown: three
+ * frames for two pictures drawn, where play at 1x that is late makes five for
+ * three. 1.1.3-rc.1's own core, drawing in software, ran 1.66 frames a call
+ * at 1x and 1.50 fast, and fast was 0.92 of the speed of 1x. */
+static inline bool pace_leave_out(bool shown, bool fast, bool ends_drawn)
 {
-	return !shown || (fast && vulkan);
+	return !shown || (fast && ends_drawn);
 }
 
 /* The queue's depth in frames, for a queue of `capacity`: half its target */

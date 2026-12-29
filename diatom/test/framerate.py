@@ -41,6 +41,7 @@ def at(s): return int(s * FPS)
 # a picture and 13 ms one left out: 0.8x with every one drawn
 FIGHT, EASY = (60, 21000, 13000), (60, 9000, 5000)
 MIDDLE = (60, 15000, 6000)          # keeps 60, with no room to spare
+SLOW = (60, 30000, 5000)            # the GPU is the limit: 0.84x, with two pictures left out of five
 FILM, OWN30 = (30, 3000, 2000), (30, 40000, 12000)
 STILL, UNEVEN = (6, 2000, 0), (13, 3000, 2000)
 
@@ -149,6 +150,8 @@ GAMES = {
                          (40, [f"SAVE\tpath={STATE}.c"])]),
     "fast":   dict(plan=[(0, EASY)], secs=60, acts=[(10, ["SETFFWD\ton=1"]), (40, ["SETFFWD\ton=0"])]),
     "sleep":  dict(plan=[(0, EASY), (10, (60, 9000000, 0)), (10.02, EASY)], secs=40),
+    "slow":   dict(plan=[(0, SLOW)], secs=6),
+    "slow fast": dict(plan=[(0, SLOW)], secs=6, acts=[(0, ["SETFFWD\ton=1"])]),
 }
 with ThreadPoolExecutor(4) as pool:
     G = dict(zip(GAMES, pool.map(lambda k: Game(k, **GAMES[k]), GAMES)))
@@ -194,6 +197,16 @@ g = G["states"]
 check("states saved: one change, and each saved", g.rates() == [30] and g.said.count(b"SAVED\t") == 3,
       (g.changes, g.said.count(b"SAVED\t")))
 check("fast forward changes nothing", G["fast"].rates() == [] and "more frames fast" in G["fast"].out, G["fast"].changes)
+def speed(g):
+    """Of the game, by its refreshes: at 1x, or in fast forward, whose time the log keeps apart"""
+    secs, fast = (re.search(what, g.out) for what in (r"frames in ([\d.]+)s = ", r"more frames fast over ([\d.]+)s"))
+    ran, secs = sum(r[1] for r in g.rows) / FPS, float(secs.group(1))
+    return (ran - secs) / float(fast.group(1)) if fast else ran / secs
+check("a game slower than its clock: fast forward is never slower than play", speed(G["slow fast"]) >= speed(G["slow"]),
+      (round(speed(G["slow fast"]), 3), round(speed(G["slow"]), 3)))
+g = G["slow fast"]
+check("each fast call leaves out one picture and ends on a drawn one", len(g.rows) > 50 and
+      sum(r[1:3] != (2, "a") for r in g.rows) <= 3, g.rows[-4:])
 check("nine seconds asleep in one turn change nothing", G["sleep"].rates() == [], G["sleep"].changes)
 
 # A state loaded a few seconds into a fight: what was judged before is dropped

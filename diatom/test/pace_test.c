@@ -453,9 +453,9 @@ int main(void)
 	   "a frame not shown: its drawing left out");
 	ck(!pace_leave_out(true, false, false) && !pace_leave_out(true, true, false),
 	   "a shown frame: drawn, at 1x and fast");
-	ck(!pace_leave_out(true, false, true), "a Vulkan core's shown frame at 1x: drawn");
+	ck(!pace_leave_out(true, false, true), "a shown frame at 1x of a core that ends every call on a drawn one: drawn");
 	ck(pace_leave_out(true, true, true),
-	   "a Vulkan core's shown frame, fast: one left out before the one it ends on");
+	   "and fast: one left out before the one it ends on");
 
 	printf("%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
