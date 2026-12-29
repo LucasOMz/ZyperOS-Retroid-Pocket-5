@@ -1,0 +1,109 @@
+/* The last half minute of a game, kept to go back into.
+ *
+ * Libretro has no rewind: it has a state, the whole machine at one moment,
+ * and a core that runs forward from it. So what is kept is a tape of cells,
+ * each a few frames long:
+ *
+ *   the state at its start, as what changed since the cell before it, packed.
+ *       A state differs from the last one in a few bytes in a hundred, so a
+ *       SNES's 800 KB is some 7 KB on the tape.
+ *   what the core was told of the pad in each of its frames: every answer
+ *       cb_input_state gave, in the order asked. The state and those answers
+ *       run again are the same frames again, so any frame of the cell can be
+ *       gone back to, not its start alone.
+ *   every second picture, packed (each one, of a game that draws fewer). Going back shows these, so the core runs
+ *       nothing backwards and a heavy game goes back as smoothly as a light
+ *       one: it is asked once, as the player lets go.
+ *
+ * The change between two states is their exclusive or, which is the same
+ * change both ways, so the tape is walked back and forward alike from the one
+ * whole state it keeps, and the oldest cell is dropped without touching the
+ * next.
+ *
+ * On the game's thread: the core's serialize, a copy of a picture and of the
+ * pad's answers. The comparing and packing are a thread's of its own. Where
+ * that thread is behind, a state or a picture is left out rather than waited
+ * for: the cell is longer, or has a picture fewer.
+ *
+ * Pure of the frontend: it calls the core's three state functions, given at
+ * the start, and nothing else, so test/rewind_test.c drives it with no core
+ * and no port. */
+#ifndef DIATOM_REWIND_H
+#define DIATOM_REWIND_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* A moment is a count of frames run since rw_start: 0 before the first */
+typedef struct {
+	size_t (*size)(void *ctx);                     /* a state's bytes now, 0 for none */
+	bool   (*take)(void *ctx, void *to, size_t n);
+	bool   (*put)(void *ctx, const void *from, size_t n);
+	void    *ctx;
+	uint64_t (*now_us)(void);
+} rw_core;
+
+typedef struct { int w, h, bpp; const void *px; long at; } rw_pic;   /* rows packed, w * bpp */
+
+/* A tape of `seconds` at `fps`, never past `room` bytes, for one game; false
+ * (and said by the caller) without the memory or the thread for it. */
+bool rw_start(const rw_core *core, double seconds, double fps, size_t room);
+void rw_stop(void);
+bool rw_on(void);
+
+/* ---- while the game runs ---- */
+
+/* Before a frame: takes a state when one is due. `spare_us` is what the turn
+ * has left over by the last frames' cost; a state that would not fit waits,
+ * for as long again as a cell lasts, for a turn that has the time. */
+void rw_frame_begin(double spare_us);
+/* An answer cb_input_state gave the core in this frame */
+void rw_input(int16_t v);
+/* After it, with the frame's picture, or NULL for none new */
+void rw_frame_end(const void *px, int w, int h, size_t pitch, int bpp);
+/* The game is not where it was by running (a state loaded, a reset, an option
+ * changed): the next frame begins a cell */
+void rw_cut(void);
+
+/* ---- going back ---- */
+
+/* The game stands still: the moment it is at is kept too. False with nothing
+ * to go back to. */
+bool rw_hold(void);
+long rw_first(void);                       /* the oldest moment there is, held */
+long rw_last(void);                        /* the newest, where the hold began */
+/* The picture at a moment, or the nearest before it (after it, at the tape's
+ * start); its `at` is the moment it is of. False where there is none. Good
+ * until the next call. */
+bool rw_show(long at, rw_pic *out);
+/* The state before `at` goes to the core, which is then `*behind` frames
+ * short of it: the caller runs those with rw_replay's answers. The tape goes
+ * on from `at`; what came after is kept for rw_undo. */
+bool rw_land(long at, int *behind);
+/* The frame `i` of those: its answers come from rw_replay_input until the
+ * next call. After the last, rw_replay_end. */
+void rw_replay(int i);
+bool rw_replaying(void);
+int16_t rw_replay_input(void);
+void rw_replay_end(void);
+
+/* Whether there is a rewind to undo: one landed no more than RW_UNDO_SECONDS
+ * of play ago, and not played past where it began. Two of them that close
+ * are one. */
+#define RW_UNDO_SECONDS 10
+bool rw_can_undo(void);
+/* Back to where that rewind began, the tape as it was */
+bool rw_undo(void);
+
+/* For the log: what is kept and what it cost the game's thread */
+typedef struct {
+	long   cells, moments;
+	size_t bytes, state;                   /* on the tape; one state whole */
+	long   states, pics, states_late, pics_left;
+	double take_ms, take_max_ms;           /* a state, on the game's thread */
+	double pack_ms;                        /* a state, on the tape's */
+} rw_stats;
+void rw_figures(rw_stats *out);
+
+#endif

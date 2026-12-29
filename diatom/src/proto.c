@@ -376,6 +376,8 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->hotkeys, sizeof out->hotkeys, "%s", v);
 		else if (!strcmp(field, "ffmute"))
 			out->ffmute = !strcmp(v, "1");
+		else if (!strcmp(field, "rewind"))
+			out->rewind = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "ffspeed"))
 			snprintf(out->ffspeed, sizeof out->ffspeed, "%s", v);
 		else if (!strcmp(field, "shots"))

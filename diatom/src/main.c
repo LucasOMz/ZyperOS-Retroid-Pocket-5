@@ -22,6 +22,8 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
+#include "rewind.h"
+#include "tapelook.h"
 #include "autorate.h"
 #include "cheats.h"
 #include "cheevos.h"
@@ -167,6 +169,8 @@ typedef struct diatom_session {
 	const char   *hotkeys;
 	/* RUN ffspeed=: the speed Fast Forward turns on, "" for 2x */
 	const char   *ffspeed;
+	/* RUN rewind=: seconds kept to rewind into, 0 for none */
+	int           rewind;
 	bool          ffmute;
 	/* RUN shots=: a screenshot's folder and name, "" for none */
 	const char   *shots;
@@ -3234,6 +3238,7 @@ static void bg_report(bool wait, bool apply)
 			diatom_audio_rebase();
 			diatom_rumble_forget();
 			autorate_moved();
+			rw_cut();
 		}
 		/* A state may carry the core's codes away: handed again */
 		if (apply && ok) diatom_cheats_apply(g_core);
@@ -3300,6 +3305,7 @@ static bool game_msg(const diatom_msg *m)
 		 * From the menu the game stays paused - the launcher still owns the
 		 * display and sends RESUME when it is done. */
 		g_core->reset();
+		rw_cut();
 		diatom_port_audio_discard();
 		diatom_audio_rebase();
 		/* Same reason as a state load, one step further: the game is back at
@@ -3327,6 +3333,7 @@ static bool game_msg(const diatom_msg *m)
 		idle_line_down();
 		return true;
 	case DIATOM_MSG_SETOPT:
+		rw_cut();
 		diatom_proto_send(diatom_options_set(m->key, m->value)
 		                  ? "OPTSET\tkey=%s" : "ERROR\tcode=bad_option\tmsg=%s",
 		                  m->key);
@@ -3569,6 +3576,7 @@ static void sel_live_update(void)
 		g_sel_live &= ~(chord_key_of(&g_sel, CHORD_SAVE) | chord_key_of(&g_sel, CHORD_LOAD));
 	g_sel_mic = diatom_mic_listening();
 	if (!g_sel_mic) g_sel_live &= ~chord_key_of(&g_sel, CHORD_MIC);
+	if (!rw_on()) g_sel_live &= ~chord_key_of(&g_sel, CHORD_REWIND);
 }
 
 /* A fresh start for SELECT: at a game's start and as the menu resumes it,
@@ -3674,6 +3682,221 @@ static void quick_ask(const char *key)
 	}
 	printf("diatom: quick %s needs a launcher, which keeps the slot\n", key);
 	fflush(stdout);
+}
+
+/* ---- rewind (rewind.h, tapelook.h) ----
+ *
+ * The game's last seconds are kept as it runs. While Rewind's key is held the
+ * game stands still and the tape runs back under it, faster the longer it is
+ * held; R2 runs it forward again, Y goes to where the rewind began; let go,
+ * and the game plays on from the picture that is up. */
+
+/* The most the tape takes of the memory. The smallest handheld has 1 GB. */
+#define REWIND_ROOM (48u << 20)
+
+/* What is kept of the core: its state, then the achievements' progress, as a
+ * state's file has both (save.c, state_build), after their two lengths */
+#define RW_HEAD 16
+
+static size_t rw_core_size(void *ctx)
+{
+	diatom_core *c = ctx;
+	const size_t n = c->serialize_size();
+
+	return n ? RW_HEAD + n + diatom_cheevos_progress_size() : 0;
+}
+
+static bool rw_core_take(void *ctx, void *to, size_t n)
+{
+	diatom_core *c = ctx;
+	uint8_t *p = to;
+	const uint32_t prog = diatom_cheevos_progress_size(), core = (uint32_t)(n - RW_HEAD - prog);
+
+	memset(p, 0, RW_HEAD);
+	memcpy(p, &core, 4);
+	memcpy(p + 4, &prog, 4);
+	if (!c->serialize(p + RW_HEAD, core)) return false;
+	return !prog || diatom_cheevos_progress_save(p + RW_HEAD + core, prog);
+}
+
+static bool rw_core_put(void *ctx, const void *from, size_t n)
+{
+	diatom_core *c = ctx;
+	const uint8_t *p = from;
+	uint32_t core, prog;
+
+	memcpy(&core, p, 4);
+	memcpy(&prog, p + 4, 4);
+	if ((size_t)RW_HEAD + core + prog != n || !c->unserialize(p + RW_HEAD, core)) return false;
+	diatom_cheevos_progress_restore(p + RW_HEAD + core, prog);
+	return true;
+}
+
+/* A game's start: its tape, if the launcher asked for one and the core can.
+ * A GPU core's pictures are on the GPU, so there are none to show going back. */
+static void rewind_open(const diatom_session *sn, double fps)
+{
+	const rw_core c = { rw_core_size, rw_core_take, rw_core_put, g_core, diatom_port_now_us };
+
+	rw_stop();
+	if (sn->rewind > 0) {
+		const char *no = diatom_hw_active() ? "its core draws with the GPU"
+		               : !diatom_state_has(g_core) || diatom_state_has_records(g_core) ? "its core keeps no state in memory"
+		               : !rw_start(&c, sn->rewind, fps, REWIND_ROOM) ? "no memory for the tape" : NULL;
+
+		if (no) printf("diatom: no rewind: %s\n", no);
+		else printf("diatom: rewind keeps %d seconds\n", sn->rewind);
+	}
+	sel_live_update();
+}
+
+static void rewind_close(void)
+{
+	rw_stats s;
+
+	if (rw_on()) {
+		rw_figures(&s);
+		printf("diatom: rewind: %.1f MB for %ld frames, a state of %zu KB taken in %.1f ms (%.1f at most) "
+		       "and packed in %.1f, %ld of %ld waited, %ld pictures (%ld left out)\n",
+		       (double)s.bytes / 1048576.0, s.moments, s.state / 1024, s.take_ms, s.take_max_ms, s.pack_ms,
+		       s.states_late, s.states, s.pics, s.pics_left);
+	}
+	rw_stop();
+	tape_free();
+}
+
+/* The core at the moment `at` of the tape, with its picture in the frame's
+ * place. The frames between the state and it are run again, unseen and
+ * unheard but for the last one's picture. */
+static bool rewind_land(long at)
+{
+	int behind, i;
+
+	if (!rw_land(at, &behind)) return false;
+	__atomic_store_n(&g_audio_warmup, true, __ATOMIC_RELEASE);
+	for (i = 0; i < behind; i++) {
+		const bool last = i + 1 == behind;
+
+		rw_replay(i);
+		diatom_env_frame_shown(last);
+		diatom_env_frame_begin();
+		g_frame_unseen = !last;
+		g_core->run();
+		g_frame_unseen = false;
+		diatom_cheevos_frame();
+	}
+	rw_replay_end();
+	diatom_env_frame_shown(true);
+	__atomic_store_n(&g_audio_warmup, false, __ATOMIC_RELEASE);
+	return true;
+}
+
+/* False when the launcher ended the game meanwhile */
+static bool rewind_held(const diatom_session *sn, double fps)
+{
+	const uint32_t key = chord_key_of(&g_sel, CHORD_REWIND);
+	const double frame_us = 1000000.0 / fps;
+	uint64_t t0, began;
+	double next, pos, at, k = 0.0, worn = 0.0;
+	uint32_t was = diatom_env_input_state();
+	char name[64], left[16];
+	bool stop = false, undo = false, owed = false, forward = false, ok;
+	diatom_msg m;
+	rw_pic pic;
+	int cw = 0, ch = 0;
+
+	bg_report(true, true);           /* a state on its way is the game's first */
+	if (!rw_hold()) return true;
+	rec_pause();
+	diatom_rumble_hold(true);
+	diatom_port_audio_discard();
+	tape_begin();
+	began = t0 = diatom_port_now_us();
+	next = (double)t0;
+	pos = at = (double)rw_last();
+	while (!diatom_port_should_quit() && !g_terminate && !stop && !owed) {
+		const uint64_t now = diatom_port_now_us();
+		uint32_t pad, down;
+		double speed;
+		bool start;
+
+		diatom_env_input_poll();
+		pad = diatom_env_input_state();
+		down = pad & ~was;
+		was = pad;
+		if (!(pad & key)) break;
+		if (down & DIATOM_BIT(DIATOM_BTN_Y)) { undo = true; break; }
+		if (down & DIATOM_BIT(DIATOM_BTN_MENU)) { g_pause_requested = diatom_proto_active(); break; }
+
+		/* Forward again while R2 is held; then back from the slow start */
+		if (forward && !(pad & DIATOM_BIT(DIATOM_BTN_R2))) t0 = now;
+		forward = (pad & DIATOM_BIT(DIATOM_BTN_R2)) != 0;
+		speed = forward ? TAPE_FORWARD : tape_speed((now - t0) / 1000);
+		pos += forward ? speed : -speed;
+		if (pos < (double)rw_first()) pos = (double)rw_first();
+		if (pos > (double)rw_last()) pos = (double)rw_last();
+
+		if (rw_show(lround(pos), &pic)) {
+			const uint32_t *px;
+			const int most = (pic.w * (pic.h >= 200 ? 1 : (200 + pic.h - 1) / pic.h) - 28) / 12;
+			const double secs = ((double)rw_last() - pos) / fps;
+			tape_look l;
+
+			at = (double)pic.at;
+			start = !forward && pos <= (double)rw_first();
+			k += ((start ? .35 : 1.0) - k) * fmin(1.0, frame_us / 60000.0);
+			worn += ((forward || start ? 0.0 : tape_worn(speed)) - worn) * fmin(1.0, frame_us / 60000.0);
+			tape_name(sn->rom ? sn->rom : "", name, sizeof name, most < 24 ? most : 24);
+			snprintf(left, sizeof left, "-%d:%02d", (int)(secs + .5) / 60, (int)(secs + .5) % 60);
+			l = (tape_look){ .k = k * .7, .worn = worn < .004 ? 0.0 : worn, .forward = forward,
+			                 .top = start ? "START" : forward ? "FF >>" : "REW <<", .under = left,
+			                 .foot = name };
+			px = tape_draw(pic.px, pic.w, pic.h, pic.bpp, &l, now / 1000, &cw, &ch);
+			if (px)
+				diatom_port_present(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+		}
+
+		if (diatom_proto_active()) {
+			switch (diatom_proto_poll(&m, 0, true)) {
+			case DIATOM_MSG_NONE: break;
+			case DIATOM_MSG_QUIT: g_quit_requested = true; stop = true; break;
+			case DIATOM_MSG_STOP: stop = true; break;
+			case DIATOM_MSG_PAUSE: g_pause_requested = true; owed = true; m.kind = DIATOM_MSG_NONE; break;
+			case DIATOM_MSG_FLUSH:
+				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+				break;
+			/* A state saved or loaded is of the moment the player sees: the
+			 * rewind ends there first, and it is done after */
+			default: owed = true; break;
+			}
+		}
+		diatom_levels_frame();
+		levels_tick();
+		audio_tick();
+		next += frame_us;
+		if (next > (double)diatom_port_now_us()) diatom_port_sleep_us(next - (double)diatom_port_now_us());
+		else next = (double)diatom_port_now_us();
+	}
+
+	{
+		const uint64_t l0 = diatom_port_now_us();
+
+		if (undo && rw_can_undo()) ok = rw_undo();
+		else ok = rewind_land(undo ? rw_last() : lround(at));
+		printf("diatom: rewind held %.1fs, %s in %.0f ms: %ld frames kept\n", (double)(l0 - began) / 1e6,
+		       !ok ? "FAILED" : undo ? "undone" : "landed", (double)(diatom_port_now_us() - l0) / 1000.0,
+		       rw_last() - rw_first());
+		fflush(stdout);
+	}
+	diatom_audio_rebase();
+	diatom_rumble_forget();
+	diatom_rumble_hold(false);
+	autorate_moved();
+	diatom_cheats_apply(g_core);
+	idle_restart();
+	rec_goes_on();
+	if (owed && m.kind != DIATOM_MSG_NONE) game_msg(&m);
+	return !stop;
 }
 
 static void power_trouble(const char *why, uint64_t now)
@@ -3880,6 +4103,7 @@ static int run_session_inner(const diatom_session *sn)
 	const uint64_t card_after = card_frame_after();
 	size_t q_min = (size_t)-1, q_max = 0;
 	bool stop = false;
+	bool rewinds = false;       /* Rewind's key went down: at this turn's end */
 	bool left_in_boot = false;  /* ended before a Vulkan core drew its first frame */
 
 	/* Per-game state that must not carry over from the previous session. */
@@ -4361,6 +4585,7 @@ static int run_session_inner(const diatom_session *sn)
 	autorate_begin(av.timing.fps);
 	hud_hide();
 
+	rewind_open(sn, av.timing.fps);
 	g_hold_sn = sn;
 	g_link_held_us = 0;
 	g_link_hold_stop = false;
@@ -4519,11 +4744,19 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_env_frame_shown(!pace_leave_out(shown, fast, diatom_vk_interface() != NULL));
 			last_shown = shown;
 
+			/* What the turn has over by the last frames' cost, for a state
+			 * of a rewind's to be taken in (rewind.h). Fast, there is no
+			 * such time: one is taken when it is due. */
+			rw_frame_begin(fast ? frame_us
+			                    : frame_us - shown_us - ((double)s0 > next_us ? (double)s0 - next_us : 0.0) -
+			                      (g_present_frames ? (double)g_present_us / (double)g_present_frames : 0.0));
 			diatom_env_frame_begin();
 			g_frame_pic = false;
 			g_frame_unseen = !shown;
 			g_core->run();
 			g_frame_unseen = false;
+			rw_frame_end(g_frame_pic && shown ? frame_px() : NULL, g_frame_w, g_frame_h, g_frame_pitch,
+			             g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
 			frames++;
 			ran++;
 			/* A picture is one the panel gets: FPS is those (emumeter.h). A
@@ -4804,6 +5037,7 @@ static int run_session_inner(const diatom_session *sn)
 				         (acts & (1u << CHORD_QUIT)) ? "quit" : "reset");
 				g_pause_requested = true;
 			}
+			if (acts & (1u << CHORD_REWIND)) rewinds = true;
 			g_ffwd_set = -1;
 			if ((acts & ((1u << CHORD_FASTER) | (1u << CHORD_SLOWER) | (1u << CHORD_FFWD))) ||
 			    ffwd_set >= 0) {
@@ -4986,12 +5220,12 @@ static int run_session_inner(const diatom_session *sn)
 		 * the launcher it opens the launcher's menu. On release, and only for a
 		 * press this loop saw, unless that press became a chord: a MENU still
 		 * held when a menu resumes the game was not pressed here. */
-		if (g_link_held_us ||
+		if (rewinds || g_link_held_us ||
 		    (menu_armed && !menu_chorded &&
 		     ((prev_buttons & ~buttons) & DIATOM_BIT(DIATOM_BTN_MENU))) ||
 		    take_pause_request()) {
 			menu_armed = false;
-			if (!diatom_proto_active()) {
+			if (!rewinds && !diatom_proto_active()) {
 				stop = true;
 			} else {
 				uint64_t pause_t0 = diatom_port_now_us();
@@ -5000,7 +5234,11 @@ static int run_session_inner(const diatom_session *sn)
 				/* The menu is the launcher's, at the governor's clock and
 				 * under no ceiling; a fast game takes the top one back on
 				 * its next turn, and a game at 1x its ceiling here. */
-				if (g_link_held_us) {
+				if (rewinds) {
+					/* The game stands still for it as for a menu */
+					rewinds = false;
+					resumed = rewind_held(sn, av.timing.fps);
+				} else if (g_link_held_us) {
 					/* The Link Cable's hold was this pause, inside the
 					 * frame (link_hold): its time and how it ended */
 					pause_t0 -= g_link_held_us;
@@ -5014,6 +5252,8 @@ static int run_session_inner(const diatom_session *sn)
 						card_frame(sn->card, false);
 					}
 					resumed = menu_pause(sn);
+					/* Whatever was done in it, the game did not run there */
+					rw_cut();
 				}
 				diatom_port_power(power_fast ? DIATOM_POWER_FULL : g_power_level);
 				g_power_calm_us = diatom_port_now_us() + 1000000;
@@ -5462,6 +5702,7 @@ static int run_session(const diatom_session *sn)
 	diatom_input_set_usb2(false);
 	rc = run_session_inner(sn);
 	diatom_now_end();
+	rewind_close();
 	/* The game is unloaded and the launcher has its EXIT: what the game
 	 * freed goes back to the system (heap.h) */
 	diatom_heap_release();
@@ -5804,6 +6045,7 @@ int main(int argc, char **argv)
 			border_off();
 			sn.hotkeys = m.hotkeys;
 			sn.ffspeed = m.ffspeed;
+			sn.rewind = m.rewind;
 			sn.ffmute = m.ffmute;
 			sn.shots   = m.shots;
 			sn.rec     = m.rec;

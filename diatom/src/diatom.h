@@ -624,6 +624,9 @@ typedef struct {
 	 * anything else, 2x */
 	char ffspeed[8];
 	bool ffmute;     /* RUN and SETHOTKEYS, only while the game is fast */
+	/* RUN rewind=: how many seconds of the game are kept to rewind into
+	 * (src/rewind.h); absent or 0, none, and rewind is no hotkey */
+	int  rewind;
 	/* RUN shots=: where a screenshot goes, a path and the start of a file's
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */
