@@ -22,7 +22,7 @@
  *
  * The role is not touched, and the port's 5 V are on for whatever comes next.
  * They go off in one case alone (uc_power): a computer there and the battery
- * full. A computer's own 5 V come back through the port's switch into the
+ * full, with current coming back through the port's switch into the
  * battery, past the RK817's charger, and nothing else on the board ends that
  * at a full one (docs/devices/r36s.md, "What the port can tell"). The
  * detection runs on the PHY's own supply and reads the same without them. A
@@ -75,30 +75,19 @@ int uc_may(unsigned gintsts, unsigned hprt0, unsigned status);
 int uc_look(const uc_io *io, int was);
 #define UC_HPRT0_PWR  (1u << 12)
 
-/* The port's 5 V, a look at a time: whether they are on from now on. `there`
- * is the look's answer, and is made UC_NOTHING where the contact is a device
- * of the port's own; `device` that one is connected; `mv` the battery's
- * voltage and `end_mv` the one it is full at, 0 for not read, which is never
- * full.
- *
- * Off only for a contact that reads as a computer with the battery full:
- * both for UC_FULL_LOOKS looks in a row, `end_mv` or more the battery. So a
- * sleeping handheld, whose lines read as a computer's, has the 5 V it wakes
- * and connects with, on a full battery too. On again once the contact
- * is gone, or the battery UC_RECHARGE_MV under full for as many looks.
- *
- * A contact gone at the first look after they went off was held by them: a
- * phone, an accessory. A computer's pull-downs are its own. It is a device of
- * the port's own then (`ours`) and keeps its 5 V for as long as it is in:
- * until the lines are open at two looks in a row with the 5 V on, the time a
- * device has to come up. One gone at a later look was a computer, taken out
- * or missed for a look. */
+/* A pull-down alone can also be a phone waiting for tethering. Only
+ * positive battery current (uA) with both charger inputs known offline
+ * shows that this port is feeding the battery. Never cut power to find out. */
+int uc_backfeed(const char *current, const char *dc, const char *charger);
+
+/* The port may cut power only on sustained backfeed at full voltage.
+ * The current stops at cutoff, so keep power off until the contact leaves
+ * or the battery falls below the recharge voltage. Each new contact has
+ * to qualify on its own, including the first one after cutoff. */
 typedef struct {
-	int off, ours, open, held;
-	int fresh;          /* off since the last look alone */
-	int full, looks;    /* the battery full, and the looks in a row that say otherwise */
+	int off, looks;     /* consecutive samples qualifying for the next change */
 } uc_supply;
-int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv);
+int uc_power(uc_supply *s, int there, int backfeed, int mv, int end_mv);
 /* The kernel's gauge takes three 8 s updates in a row for a full charge
  * (9-px2-rk817-wear5-external-charger.patch); a look a second */
 #define UC_FULL_LOOKS   24

@@ -3,7 +3,9 @@
  * (contact.h) */
 #include "contact.h"
 
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The PX30's GRF, as phy-rockchip-inno-usb2 has it (rk3328_phy_cfgs, which
@@ -45,35 +47,30 @@ void uc_rest(const uc_io *io)
 	io->wr(io->ctx, CONTROL, CTL_MASK, UC_REST);
 }
 
-static void battery(uc_supply *s, int mv, int end_mv)
+int uc_backfeed(const char *current, const char *dc, const char *charger)
 {
-	const int known = mv > 0 && end_mv > 0;
-	const int other = s->full ? !known || mv < end_mv - UC_RECHARGE_MV : known && mv >= end_mv;
+	char *end;
+	long ua;
 
-	if (!other) {
-		s->looks = 0;
-	} else if (++s->looks >= UC_FULL_LOOKS) {
-		s->full = !s->full;
-		s->looks = 0;
-	}
+	if (strcmp(dc, "0") || strcmp(charger, "0")) return 0;
+	errno = 0;
+	ua = strtol(current, &end, 10);
+	return !errno && !*end && ua > 0;
 }
 
-int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv)
+int uc_power(uc_supply *s, int there, int backfeed, int mv, int end_mv)
 {
-	battery(s, mv, end_mv);
-	if (*there == UC_UNTOLD) return !s->off;
-	if (s->off) {
-		s->open = 0;
-		if (*there == UC_NOTHING && s->fresh) s->ours = 1;
-		s->fresh = 0;
-		if (*there == UC_NOTHING || !s->full) s->off = 0;
-		return !s->off;
+	const int known = mv > 0 && end_mv > 0;
+
+	if (there == UC_NOTHING || there == UC_CHARGER) {
+		s->off = s->looks = 0;
+	} else if (!known || there != UC_COMPUTER ||
+	           (s->off ? mv >= end_mv - UC_RECHARGE_MV : !backfeed || mv < end_mv)) {
+		s->looks = 0;
+	} else if (++s->looks >= UC_FULL_LOOKS) {
+		s->off = !s->off;
+		s->looks = 0;
 	}
-	if (*there != UC_NOTHING || device) s->open = 0;
-	else if (s->ours && ++s->open >= 2) s->ours = 0;
-	if (s->ours) *there = UC_NOTHING;
-	s->held = *there == UC_COMPUTER ? s->held + (s->held < UC_FULL_LOOKS) : 0;
-	s->off = s->fresh = s->full && s->held >= UC_FULL_LOOKS;
 	return !s->off;
 }
 

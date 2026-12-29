@@ -36,6 +36,7 @@ CHECKS += check-usbrole
 #| (`src/contact.c`, the R36S's), on a stand-in of the RK3326's PHY and the cable's far end: a computer, a
 #| wall charger and open lines told apart, a plug that bounces left for the next look, no look with a
 #| device on the port, the registers at rest after each look and after one killed at any of its writes,
-#| the port's 5 V off for a computer on a full battery alone (never for a phone that lets go without them,
-#| nor a sleeping handheld) and on again without one or where the charger starts again, one number for one plug (over
+#| the port's 5 V off only for sustained current into a full battery with both charger inputs offline,
+#| no power cut for a phone or a sleeping handheld, power restored on unplug or below the recharge
+#| threshold, a new cutoff after immediate reconnection, one number for one plug (over
 #| usbrole's own restart too), and the boards whose port is left alone

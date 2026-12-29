@@ -434,9 +434,8 @@ static void board_facts(void)
 	      strstr(t, "\"/sys/class/power_supply/dc-charger/online\""),
 	      "the G350's usbdrive.h does not set DEV_VBUS_IN to dc-charger/online");
 	free(t);
-	/* no kernel patch moves dwc2's order (its role switch, its vbus-supply)
-	 * but the one that makes its vbus-supply's enable and disable pair up
-	 * across role switches, so the disable is never skipped. 040 sets only
+	/* The patches that affect dwc2's role and VBUS order. 010 tracks
+	 * the supply state across role changes. 040 sets only
 	 * the Rockchip params' otg_caps.otg_rev (the gadget's OTG descriptor,
 	 * read at bind): no role switch, no vbus-supply (read again 2026-12-02).
 	 * 041 only guards dwc2_enable_acg()/dwc2_hsotg_core_connect() in
@@ -454,10 +453,10 @@ static void board_facts(void)
 	 * before locking hsotg->lock and calling dwc2_force_mode(hsotg, false),
 	 * without reordering or skipping dwc2_vbus_supply_exit() or moving
 	 * device connect earlier (read 2026-12-22).
-	 * 2-rk3326-045-dwc2-vbus-off-once-the-role-is-device puts the supply's
-	 * turn on and off under one mutex, and turns it on only with the ID
-	 * read as A under it: no host path that the role overtook turns it on
-	 * after dwc2_vbus_supply_exit() (read 2026-12-28; check-dwc2-vbus).
+	 * 045 serializes role changes, host resets and the regulator. The
+	 * setter cuts power after child teardown and before forcing device
+	 * mode. A stale enable needs both a host request and host mode
+	 * (check-dwc2-vbus).
 	 * 9-rk3326-card-sooner adds only the option USB_DWC2_ASYNC_PROBE and
 	 * the driver's probe_type: no role switch, no vbus-supply. The kernel
 	 * waits for the probe before it mounts the root

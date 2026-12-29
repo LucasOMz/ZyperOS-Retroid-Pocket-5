@@ -1,10 +1,9 @@
 CHECKS += check-dwc2-vbus
-#| the RK3326 handhelds' USB port as it turns from a host into a device while its root hub wakes
-#| (`tools/dwc2-vbus-check.sh`): the driver's own two functions that turn the port's 5 V on and off,
-#| out of the kernel patch that holds both whole, in two orders the check forces: the role changed
-#| between the resume's look at the mode and its turn on, and while the regulator is on its way on.
-#| The 5 V are off in a device after both, on again in a host, and as before on a port with no role
-#| switch. The driver without the patch must fail at those two orders and nowhere else
+#| the RK3326 USB driver during a software role change (`tools/dwc2-vbus-check.sh`).
+#| The host runs the regulator helpers, role setter, host start and resume from both sides
+#| of patch 045. It checks pending interrupts, the spinlock during host reinitialization,
+#| delayed host calls, concurrent regulator changes, stale connector IDs, actual mode,
+#| default roles and regulator failures. The original driver must fail the named cases.
 
 check-dwc2-vbus:
 	@sh tools/dwc2-vbus-check.sh

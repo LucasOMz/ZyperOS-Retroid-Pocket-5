@@ -113,7 +113,10 @@ static void looks(port *p, int what, int n, int mv)
 		int on;
 
 		p->was = there;
-		on = uc_power(&p->s, &there, device, mv, 4100);
+		/* The Mac sent 352 mA into the battery. With the switch
+		 * open the battery supplied the handheld instead. */
+		on = uc_power(&p->s, there, uc_backfeed(what == IN_COMPUTER && p->on ?
+		              "352000" : "-255000", "0", "0"), mv, 4100);
 		p->offs += p->on && !on;
 		p->off_looks += !on;
 		p->lit = on ? p->lit + 1 : 0;
@@ -127,6 +130,23 @@ static void port_power(void)
 {
 	port p = { .on = 1 };
 
+	CHECK(uc_backfeed("352000", "0", "0"), "backfeed with both chargers offline");
+	CHECK(!uc_backfeed("352000", "1", "0") && !uc_backfeed("352000", "0", "1") &&
+	      !uc_backfeed("352000", "", "0") && !uc_backfeed("352000", "0", "?"),
+	      "another source or an unread charger attributed to the port");
+	CHECK(!uc_backfeed("", "0", "0") && !uc_backfeed("5?", "0", "0") &&
+	      !uc_backfeed("0", "0", "0") && !uc_backfeed("-255000", "0", "0"),
+	      "power cut without measured incoming current");
+
+	/* Same lines and voltage in both directions. After the charger goes,
+	 * a stale positive average must not qualify a phone. */
+	for (int i = 0; i < UC_FULL_LOOKS * 2; i++)
+		uc_power(&p.s, UC_COMPUTER, uc_backfeed("352000", "1", "0"), 4110, 4100);
+	for (int i = 0; i < UC_FULL_LOOKS - 1; i++)
+		CHECK(uc_power(&p.s, UC_COMPUTER, 1, 4110, 4100), "a partial run cut power");
+	CHECK(uc_power(&p.s, UC_COMPUTER, 0, 4110, 4100), "no backfeed after a stale reading");
+	CHECK(uc_power(&p.s, UC_COMPUTER, 1, 4110, 4100), "a new run inherited a stale reading");
+	p = (port){ .on = 1 };
 	looks(&p, IN_COMPUTER, 3600, 3850);
 	CHECK(p.on && !p.offs && p.tells == 1, "a computer with the battery at 60%%: 5 V off %d times, told of %d times", p.offs, p.tells);
 	looks(&p, IN_COMPUTER, UC_FULL_LOOKS - 1, 4105);
@@ -136,8 +156,12 @@ static void port_power(void)
 	CHECK(p.on, "one low reading does not begin the count again");
 	looks(&p, IN_COMPUTER, 1, 4105);
 	CHECK(!p.on && p.offs == 1, "the 5 V on with a computer as the battery becomes full");
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS, 0);
+	CHECK(!p.on, "unread voltage restarted backfeed after cutoff");
 	looks(&p, IN_COMPUTER, 3600, 3990);         /* the current gone, its voltage falls a little */
 	CHECK(!p.on && p.offs == 1, "the 5 V on again just under full");
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS, 3950);
+	CHECK(!p.on, "the 5 V on at the recharge boundary");
 	looks(&p, IN_COMPUTER, UC_FULL_LOOKS, 3949);
 	CHECK(p.on && p.tells == 1, "no 5 V again where the charger starts again (told of %d times)", p.tells);
 	looks(&p, IN_COMPUTER, 3600, 4000);
@@ -157,6 +181,23 @@ static void port_power(void)
 	looks(&p, IN_ADAPTER, 60, 4110);
 	CHECK(p.on && p.offs == 2, "an adapter after a computer without its 5 V");
 
+	/* The computer leaves at the very first sample after cutoff. Its
+	 * return must qualify like any new plug, even after just one gap. */
+	p = (port){ .on = 1 };
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS + 1, 4110);
+	CHECK(!p.on && p.offs == 1, "first cutoff at full");
+	looks(&p, IN_EMPTY, 1, 4110);
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS + 1, 4110);
+	CHECK(!p.on && p.offs == 2 && p.tells == 2, "computer reconnected immediately after cutoff: %d cuts, %d plugs", p.offs, p.tells);
+
+	/* The voltage fell during the gap. The first plug must not leave
+	 * the next one marked full above the recharge threshold. */
+	looks(&p, IN_EMPTY, 1, 0);
+	looks(&p, IN_COMPUTER, 60, 4050);
+	CHECK(p.on && p.offs == 2, "a new plug inherited the last plug's cutoff");
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS, 4100);
+	CHECK(!p.on && p.offs == 3, "no cutoff at exactly the design voltage");
+
 	/* minutes after the 5 V went off, a look that misses the computer, or
 	 * its cable out and in between two looks: it is a computer still */
 	p = (port){ .on = 1 };
@@ -171,10 +212,15 @@ static void port_power(void)
 	CHECK(p.on && !p.offs, "a phone's 5 V off at 60%%");
 	p = (port){ .on = 1 };
 	looks(&p, IN_PHONE, 7200, 4110);
-	CHECK(p.on && p.offs <= 1 && p.off_looks <= 1, "a phone's 5 V went off %d times on a full battery, for %d looks", p.offs, p.off_looks);
+	CHECK(p.on && !p.offs && !p.off_looks, "a phone's 5 V went off %d times on a full battery, for %d looks", p.offs, p.off_looks);
 	looks(&p, IN_EMPTY, 5, 4110);
 	looks(&p, IN_COMPUTER, 60, 4110);
 	CHECK(!p.on, "a computer after the phone taken for the phone");
+
+	p = (port){ .on = 1 };
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS, 4110);
+	looks(&p, IN_ADAPTER, 60, 4110);
+	CHECK(p.on && !p.offs, "a device that connected on the last sample lost power");
 
 	p = (port){ .on = 1 };
 	looks(&p, IN_SLEEPER, 60, 3850);
@@ -346,8 +392,10 @@ int main(void)
 		text[n] = '\0';
 		fclose(f);
 		CHECK(ur_default(text, "CONTACT_PX30_USB2PHY", v, sizeof v) == (i == 0), "%s's detection", boards[i]);
+		if (i != 0) CHECK(!ur_default(text, "CONTACT_DC", v, sizeof v), "%s inherited the power policy", boards[i]);
 		if (i == 0) CHECK(!strcmp(v, "0xff2c0000") && ur_default(text, "FACTS_DWC2", v, sizeof v) &&
-		                  ur_default(text, "CONTACT_LIGHT", v, sizeof v), "the R36S's registers and its screen's light");
+		                  ur_default(text, "CONTACT_LIGHT", v, sizeof v) && ur_default(text, "CONTACT_DC", v, sizeof v) &&
+		                  !strcmp(v, "/sys/class/power_supply/dc-charger/online"), "the R36S's registers and its screen's light");
 		if (i == 0) {
 			char own[200];
 

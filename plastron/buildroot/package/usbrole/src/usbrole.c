@@ -1157,6 +1157,19 @@ static int battery_mv(const char *name)
 	return read_line(path, v, sizeof v) < 0 ? 0 : (int)(strtol(v, NULL, 10) / 1000);
 }
 
+/* The gauge reports net battery current. The two other possible inputs
+ * must both read offline before a positive value identifies this port. */
+static int port_backfeed(void)
+{
+	char path[96], current[24], dc[16], charger[16];
+
+	return ur_default(defaults, "CONTACT_DC", path, sizeof path) &&
+	       read_line(path, dc, sizeof dc) == 0 &&
+	       read_line(vbus_in, charger, sizeof charger) == 0 &&
+	       read_line("/sys/class/power_supply/battery/current_avg", current, sizeof current) == 0 &&
+	       uc_backfeed(current, dc, charger);
+}
+
 /* The root hub kept from its sleep while a contact is there (`on`; its own
  * power/control), and let sleep again without one. Asleep, a look at a
  * contact wakes it, and its waking turns the port's power on, over uc_power's
@@ -1216,7 +1229,7 @@ static void feed_port(int on)
  * them (uc_may), and not told while the port is a device, whose far end the
  * gadget controller's state says. Each change is said in the log.
  *
- * A computer ends the port's 5 V while the battery is full (uc_power), in the
+ * A computer feeding a full battery ends the port's 5 V (uc_power), in the
  * dark too. The launcher is told nothing new in the dark
  * (`told`): nobody would see its message. */
 static void there_look(const char *role)
@@ -1230,7 +1243,7 @@ static void there_look(const char *role)
 	static int dry;           /* looks in a row at a host with no 5 V that this did not end */
 	const int was = there;
 	unsigned gintsts, hprt0;
-	int gives, gave;
+	int gives, gave, measure, backfeed, mv, end_mv;
 	uc_io io = { NULL, contact_rd, contact_wr, contact_wait };
 
 	if (!tried && left_alone()) {
@@ -1257,7 +1270,7 @@ static void there_look(const char *role)
 		char udc[32];
 
 		there = told = seen = UC_UNTOLD;
-		supply.off = supply.ours = supply.open = supply.held = supply.fresh = dry = 0;
+		supply.off = supply.looks = dry = 0;
 		udc_state(udc, sizeof udc);
 		if (!strncmp(udc, "configured", 10))
 			uc_plug_took(&plugs);
@@ -1267,8 +1280,8 @@ static void there_look(const char *role)
 		return;
 	at = now_ms();
 	gintsts = dwc2_regs[0x014 / 4];
-	hprt0 = dwc2_regs[0x440 / 4];
-	if (!supply.off && !uc_ready(gintsts, hprt0)) {
+	hprt0 = (gintsts & 1) ? dwc2_regs[0x440 / 4] : 0;
+	if (!(gintsts & 1) || (!supply.off && !uc_ready(gintsts, hprt0))) {
 		/* The role's switch still under way; or, a look later, the 5 V
 		 * that the usbrole before this one ended */
 		if ((gintsts & 1) && ++dry > 1) {
@@ -1276,20 +1289,30 @@ static void there_look(const char *role)
 			feed_port(1);
 		}
 		there = seen = UC_UNTOLD;
+		supply.looks = 0;
 		return;
 	}
 	dry = 0;
 	seen = there = uc_may(gintsts, hprt0, phy[0x120 / 4]) ? uc_look(&io, seen) : UC_NOTHING;
-	hprt0 = dwc2_regs[0x440 / 4];
 	gave = !supply.off;
-	/* The battery is read only while it may matter; unread, it is not full */
-	gives = there == UC_COMPUTER || supply.off;
-	gives = hub_awake(gives) && gives;
-	gives = uc_power(&supply, &there, hprt0 & 1, gives ? battery_mv("voltage_avg") : 0,
-	                 gives ? battery_mv("voltage_max_design") : 0);
+	measure = there == UC_COMPUTER || supply.off;
+	if (!hub_awake(measure)) measure = 0;
+	backfeed = measure && gave && there == UC_COMPUTER && port_backfeed();
+	mv = measure ? battery_mv("voltage_avg") : 0;
+	end_mv = measure ? battery_mv("voltage_max_design") : 0;
+	/* A device may have connected during detection, hub wake or the reads. */
+	gintsts = dwc2_regs[0x014 / 4];
+	if (!(gintsts & 1)) {
+		there = seen = UC_UNTOLD;
+		supply.looks = 0;
+		return;
+	}
+	hprt0 = dwc2_regs[0x440 / 4];
+	if (!uc_may(gintsts, hprt0, phy[0x120 / 4])) seen = there = UC_NOTHING;
+	gives = uc_power(&supply, there, backfeed, mv, end_mv);
 	if (gives != gave || (!gives && (hprt0 & UC_HPRT0_PWR)))
 		feed_port(gives);
-	uc_plug(&plugs, there, there == UC_NOTHING && ((hprt0 & 1) || supply.ours));
+	uc_plug(&plugs, there, there == UC_NOTHING && (hprt0 & 1));
 	if (!dark() || told == UC_UNTOLD) {
 		told = there;
 		told_plug = plugs.plug;
@@ -1388,7 +1411,7 @@ static unsigned follow_pin(void)
 		if (strcmp(role, want) && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
 			/* to device, the controller's driver turns its vbus-supply (the
 			 * port's 5 V) off before the device role, its own order
-			 * (dwc2's conn_id_status_change); to host, on again */
+			 * (dwc2's role setter); to host, on again */
 			if (write(fd, want, strlen(want)) > 0) {
 				snprintf(line, sizeof line, "usbrole: %s: %s (the gadget controller %s)\n",
 				         want, why, udc[0] ? udc : "-");
