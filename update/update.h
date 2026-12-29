@@ -145,6 +145,7 @@ void up_status_write(up_status *s);
 
 /* The two system slots (update/slots.c, docs/updates.md layer 2) */
 typedef struct { char slot[4], trial[8], try_[8], fell[4], a[32], b[32]; } up_bootstate;
+int up_slots_probe(void);              /* 1 slots, 0 single root, -1 could not tell */
 bool up_slots_init(void);              /* true on a card with slots, booted by them */
 char up_slot_running(void);            /* 'a' or 'b'; 0 when not booted by slots */
 char up_slot_other(void);

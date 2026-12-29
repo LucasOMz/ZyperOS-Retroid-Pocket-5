@@ -6100,12 +6100,12 @@ static bool up_channel_put(int dir, bool test)
 /* U-Boot decides before the launcher's next check. Have the updater
  * disarm a queued Test trial while the marker still excludes new ones.
  * No network, status change or waiting for a running download. */
-static bool up_prepare_stable(void)
+static bool up_channel_slot(const char *cmd, bool test)
 {
 	char prog[512];
 	const char *slash = strrchr(P_USERDATA, '/');
-	char *argv[] = { prog, "prepare-stable", "--card", (char *)P_CARD, "--device",
-	                 (char *)(slash ? slash + 1 : P_USERDATA), NULL };
+	char *argv[] = { prog, (char *)cmd, "--card", (char *)P_CARD, "--device",
+	                 (char *)(slash ? slash + 1 : P_USERDATA), "--channel", test ? "test" : "stable", NULL };
 
 	snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
 	return plat_run(argv, NULL, P_ROOT) == 0;
@@ -6147,7 +6147,7 @@ static bool up_channel_store(bool test, bool change)
 	}
 	ok = match || up_channel_put(dir, test);
 	if (change) {
-		if (ok && !test) ok = up_prepare_stable();
+		if (ok && !test) ok = up_channel_slot("prepare-stable", false);
 		ok = db_commit_kept(db_dev(), ok);
 		if (ok) g_up_test = test;
 	}
@@ -6155,7 +6155,11 @@ static bool up_channel_store(bool test, bool change)
 	 * failed. In that case, or on a failed commit, restore the old choice.
 	 * Leave the marker on any unresolved disagreement. */
 	clean = ok || (change && (up_channel_matches(dir, g_up_test) || up_channel_put(dir, g_up_test)));
-	if (clean && (unlinkat(dir, pending, AT_REMOVEDIR) || fsync(dir))) {
+	/* Only a paused trial needs a second boot write. Finish it from the
+	 * committed choice, including after a rollback or a power cut. */
+	if (clean && ((!fstatat(dir, "update_channel.pending/trial", &st, AT_SYMLINK_NOFOLLOW) &&
+	               !up_channel_slot("finish-channel", g_up_test)) ||
+	              unlinkat(dir, pending, AT_REMOVEDIR) || fsync(dir))) {
 		/* Both stores already committed. Report that choice to the menu.
 		 * A marker left on disk still blocks Test until the next start. */
 		fprintf(stderr, "update: could not finish the channel copy\n");
@@ -6181,15 +6185,7 @@ static void up_channel_load(bool shot)
 	if (!db_sees_wal(db_dev())) {
 		/* A read-only snapshot may predate the last commit. Do not use it
 		 * to grant Test, repair the file or remove an interrupted marker. */
-		char path[512];
-		struct stat st;
-		int dir;
-
-		up_path(path, sizeof path, "");
-		dir = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-		g_up_test = dir >= 0 && up_channel_matches(dir, true) &&
-		            fstatat(dir, "update_channel.pending", &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT;
-		if (dir >= 0) close(dir);
+		g_up_test = false;
 		return;
 	}
 	db_get_str(db_dev(), "update_channel", v, sizeof v, "stable");

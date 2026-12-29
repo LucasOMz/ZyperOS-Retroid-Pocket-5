@@ -268,6 +268,17 @@ printf "%s %s %s\\n" "$1" "$5" "$7" >> "$ZYPEROS_CARD/calls"
             s.end()
         check(copy.read_text() == 'stable\n' and pending.is_dir() and 'update: channel test' not in s.w.text(),
               'read-only fallback cannot publish old Test or clear the marker')
+        # Older launchers could leave the Test copy behind without a marker.
+        pending.rmdir()
+        copy.write_text('test\n')
+        s = start('old-copy')
+        try:
+            w = s.w
+            check(w.up('systems') and 'opened to read only' in w.text() and w.leaves('menu') and
+                  w.tab('System') and w.to('down', 'Update Channel', 'System', 40) and
+                  w.step('a', 'Switch to Test', 'Cancel'), 'old Test copy alone cannot select Test')
+        finally:
+            s.end()
     # Power cut between publishing the file and committing the new row:
     # the launcher repairs the copy from the committed database, then opens the gate.
     copy.write_text('test\n')

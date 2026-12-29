@@ -1844,7 +1844,18 @@ echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
 newcard
 setch stable
 mkdir "$CH.pending"
+(ZYPEROS_UPDATE_CMDLINE="$SL/absent" run prepare-stable --channel stable)
+expect "unknown boot slot blocks the Stable change" "$?:$(bootstate slot):$(bootstate trial)" "2:b:1"
+(ZYPEROS_UPDATE_PART4="$SL/absent" run prepare-stable --channel stable)
+expect "unknown second partition blocks the Stable change" "$?:$(bootstate slot):$(bootstate trial)" "2:b:1"
 run prepare-stable --channel stable
+expect "the next start waits on the running system before commit" "$?:$(bootstate slot):$(bootstate trial)" "0:a:0"
+setch test
+run finish-channel --channel test
+expect "failed commit restores the exact pending trial" \
+    "$?:$(bootstate slot):$(bootstate trial):$(bootstate b):$(bootstate a)" "0:b:1:0.3.0-rc.10:0.1.0"
+setch stable
+run prepare-stable --channel stable && run finish-channel --channel stable
 expect "Stable cancels a pending Test slot before commit, without a check" \
     "$?:$(bootstate slot):$(bootstate trial):$(bootstate b):$(bootstate a)" "0:a:0:-:0.1.0"
 printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.2.0\n' > "$SL/boot/bootstate.txt"
