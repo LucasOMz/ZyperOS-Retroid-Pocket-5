@@ -41,6 +41,9 @@ def at(s): return int(s * FPS)
 # a picture and 13 ms one left out: 0.8x with every one drawn
 FIGHT, EASY = (60, 21000, 13000), (60, 9000, 5000)
 MIDDLE = (60, 15000, 6000)          # keeps 60, with no room to spare
+SLOW = (60, 30000, 5000)            # the GPU is the limit: 0.84x, with two pictures left out of five
+LATE = (60, 30000, 15000)           # and one left out costs half a drawn one
+NOGAIN = (30, 18000, 45000)         # held at 30 by itself: 63 ms for a call with one left out, 18 ms for a drawn one alone
 FILM, OWN30 = (30, 3000, 2000), (30, 40000, 12000)
 STILL, UNEVEN = (6, 2000, 0), (13, 3000, 2000)
 
@@ -149,7 +152,14 @@ GAMES = {
                          (40, [f"SAVE\tpath={STATE}.c"])]),
     "fast":   dict(plan=[(0, EASY)], secs=60, acts=[(10, ["SETFFWD\ton=1"]), (40, ["SETFFWD\ton=0"])]),
     "sleep":  dict(plan=[(0, EASY), (10, (60, 9000000, 0)), (10.02, EASY)], secs=40),
+    "2x":     dict(plan=[(0, EASY)], secs=60, acts=[(10, ["SETFFWD\ton=1"])]),
+    "2x of 30": dict(plan=[(0, FILM)], secs=60, acts=[(10, ["SETFFWD\ton=1"])]),
+    "2x of a still screen": dict(plan=[(0, STILL)], secs=60, acts=[(10, ["SETFFWD\ton=1"])]),
 }
+for tag, game in (("slow", SLOW), ("late", LATE), ("nogain", NOGAIN), ("own", OWN30)):
+    GAMES[f"{tag} play"] = dict(plan=[(0, game)], secs=20)
+    GAMES[f"{tag} fast"] = dict(plan=[(0, game)], secs=20, start="\tffspeed=max", acts=[(0, ["SETFFWD\ton=1"])])
+
 with ThreadPoolExecutor(4) as pool:
     G = dict(zip(GAMES, pool.map(lambda k: Game(k, **GAMES[k]), GAMES)))
 
@@ -194,6 +204,28 @@ g = G["states"]
 check("states saved: one change, and each saved", g.rates() == [30] and g.said.count(b"SAVED\t") == 3,
       (g.changes, g.said.count(b"SAVED\t")))
 check("fast forward changes nothing", G["fast"].rates() == [] and "more frames fast" in G["fast"].out, G["fast"].changes)
+def ran(g, fast=True):
+    """The game's speed by its sound and the pictures a second the panel got, as the log says them of the longest stretch"""
+    rows = [(float(held), float(speed), float(pics)) for step, held, speed, pics in re.findall(
+        r"speed (\S+) held ([\d.]+)s.*\n.*speed \S+: the game ran at ([\d.]+)x by its sound, ([\d.]+) pictures a second", g.out)
+        if (step != "1.0x") == fast]
+    return max(rows)[1:] if rows else (0, 0)
+def play(g):
+    """And of a game that was never fast: its refreshes and its calls, each a picture"""
+    secs = float(re.search(r"frames in ([\d.]+)s = ", g.out).group(1))
+    return sum(r[1] for r in g.rows) / FPS / secs, len(g.rows) / secs
+for tag, what in (("slow", "the GPU is the limit"), ("late", "leaving out gains little"),
+                  ("nogain", "leaving out gains nothing"), ("own", "a slow game of its own 30")):
+    a, b = play(G[f"{tag} play"]), ran(G[f"{tag} fast"])
+    check(f"{what}: fast forward is not slower than play, by more than its tries", b[0] >= a[0] * 0.98, (b, a))
+    check(f"{what}: and shows nine in ten of its pictures, or is a quarter faster",
+          b[1] >= a[1] * 0.9 or b[0] >= a[0] * 1.25, (b, a))
+check("a game with speed to spare is faster in fast forward", ran(G["own fast"])[0] > play(G["own play"])[0] * 1.08 and
+      ran(G["nogain fast"])[0] > 1.5, (ran(G["own fast"]), ran(G["nogain fast"])))
+both = re.search(r"speed \S+: ([\d.]+)x with every picture drawn, ([\d.]+)x with one left out in a call", G["nogain fast"].out)
+check("the log says what each way gives", both and float(both[1]) > 1.5 > float(both[2]), both and both[0])
+for tag, what in (("2x", "a light game"), ("2x of 30", "a film of 30"), ("2x of a still screen", "a still screen")):
+    check(f"{what} at 2x runs at 2x", abs(ran(G[tag])[0] - 2) < 0.06, ran(G[tag]))
 check("nine seconds asleep in one turn change nothing", G["sleep"].rates() == [], G["sleep"].changes)
 
 # A state loaded a few seconds into a fight: what was judged before is dropped
