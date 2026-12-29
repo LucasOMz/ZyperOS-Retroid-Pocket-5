@@ -30,8 +30,9 @@ typedef struct {
  * waited on; every other way is there already. False when it cannot be. */
 bool webway_open(webway *w, hotspot_user user, webway_kind kind);
 /* Each pass of the screen's loop: the hotspot a step on, its questions
- * answered, and zyperos.local on it as soon as it is up (a share's name is
- * its door's, sharefront.h, which knows who else has it). */
+ * answered, and for File Transfer zyperos.local on it as soon as it is up (a
+ * share's name is its door's, sharefront.h, which knows who else has it, and
+ * Player 2's address is a path that is not typed there). */
 void webway_poll(webway *w);
 /* The end, the page's server gone already. A second call does nothing. */
 void webway_close(webway *w);

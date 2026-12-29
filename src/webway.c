@@ -31,7 +31,7 @@ void webway_poll(webway *w)
 	 * its address is on wlan0 */
 	if (w->hs == HOTSPOT_UP && !w->came_up) {
 		w->came_up = true;
-		if (w->user != HOT_WATCH) mdns_start("wlan0", hotspot_addr(), true);
+		if (w->user == HOT_FILES) mdns_start("wlan0", hotspot_addr(), true);
 	}
 }
 

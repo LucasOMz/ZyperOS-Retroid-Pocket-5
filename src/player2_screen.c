@@ -599,12 +599,14 @@ static bool p2op_theme(void)
 	return webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 }
 
+static webway g_p2_via;         /* the hotspot while Player 2 is on it (webway.h) */
+
 static bool p2op_hotspot_start(void)
 {
-	return !screenshare_uses_network() && hotspot_acquire(HOT_PLAYER);
+	return !screenshare_uses_network() && webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_HOTSPOT);
 }
-static int  p2op_hotspot_poll(void)  { return (int)hotspot_poll(); }
-static void p2op_hotspot_stop(void)  { hotspot_release(HOT_PLAYER); }
+static int  p2op_hotspot_poll(void)  { webway_poll(&g_p2_via); return (int)g_p2_via.hs; }
+static void p2op_hotspot_stop(void)  { webway_close(&g_p2_via); }
 static void p2op_cable_up(void)      { usblink_for_transfer(); }
 static void p2op_cable_down(void)    { usblink_after_transfer(db_dev()); }
 
@@ -690,15 +692,7 @@ static const char *p2op_lang(void) { return lang_code(i18n_lang()); }
  * it empty and DHCP has not answered yet */
 static bool p2op_net_addr(char *addr, unsigned n)
 {
-	char ip[48];
-
-	if (!n) return false;
-	addr[0] = '\0';
-	if (!sshlink_if_addr("wlan0", ip, sizeof ip) || !ip[0] || !strcmp(ip, "0.0.0.0") ||
-	    !strcmp(ip, hotspot_addr()))
-		return false;
-	snprintf(addr, n, "%s", ip);
-	return true;
+	return webway_net_addr(addr, n);
 }
 
 /* zyperos.local on the network, probed for first as Wi-Fi File Transfer's

@@ -141,7 +141,7 @@ SIGN = [
     ("src/menu_runner.c", "wifi_screen", "if (hotspot_in_use())", "MENU and Wi-Fi Details leave the hotspot alone"),
     ("src/menu_runner.c", "wifi_join_saved", "if (hotspot_in_use()) return false;", "a saved connection cannot take over the hotspot"),
     ("src/player2_screen.c", "p2_look", "hotspot_available() && !screenshare_uses_network()", "Player 2 cannot offer to replace a Wi-Fi share"),
-    ("src/player2_screen.c", "p2op_hotspot_start", "!screenshare_uses_network() && hotspot_acquire(HOT_PLAYER)", "Player 2 checks again at startup"),
+    ("src/player2_screen.c", "p2op_hotspot_start", "!screenshare_uses_network() && webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_HOTSPOT)", "Player 2 checks again at startup"),
     ("src/shareview_screen.c", "where_page", "if (reopened && !screenshare_on()) break;", "an ended share cannot start again from the TV list"),
     ("src/shareview_screen.c", "poll_at", "address_look(now);", "and the address follows at every look"),
     ("src/shareview_screen.c", "poll_at", "webway_poll(&g_via);", "after the hotspot, whose DNS a phone asks as it joins"),
