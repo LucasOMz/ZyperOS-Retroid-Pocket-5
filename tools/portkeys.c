@@ -170,6 +170,7 @@ struct dma_buf_sync { __u64 flags; };
 
 #include "battempty.h"
 #include "btvol.h"
+#include "eq.h"
 #include "heat.h"
 #include "throttle.h"
 #include "hud.h"
@@ -373,6 +374,7 @@ static bool tv_quiet_look(void);
  * ZYPEROS_PORT_HEADSET), NULL for the codec. Its volume is its own, over
  * AVRCP, as the launcher keeps it (src/aout_route.c's bt_volume_follow): the
  * codec's controls are not in its way, so the level and the mute go to both. */
+static bool shared_pcm;
 static const char *headset;
 
 static void headset_volume(void)
@@ -384,6 +386,7 @@ static void headset_volume(void)
 
 static void apply_volume(void)
 {
+	if (shared_pcm) eq_port_put(BO.share, L.vol, pkdev_muted(), jack_in());
 	if (L.vol < 0) return;
 	pkdev_volume(mixer, L.vol, jack_in() != 0, tv_quiet_look());
 	headset_volume();
@@ -445,10 +448,17 @@ static void level_back(void)
 	tv_quiet_was = false;
 }
 
-static int tv_quiet_wait(void) { return tv_quiet.asked ? (int)SPKQUIET_LOOK_MS : -1; }
+static int tv_quiet_wait(void)
+{
+	/* As in a resident game, sample a physical FN switch at 10 Hz. */
+	if (shared_pcm && ZYPEROS_PROFILE.fn_switch && pkdev_switch_mutes) return 100;
+	return tv_quiet.asked ? (int)SPKQUIET_LOOK_MS : -1;
+}
 
 static void tv_quiet_tick(void)
 {
+	if (shared_pcm && BO.share && ZYPEROS_PROFILE.fn_switch && pkdev_switch_mutes &&
+	    !!(eq_port_get(BO.share) & EQ_PORT_MUTE) != pkdev_muted()) apply_volume();
 	if (tv_quiet.asked && tv_quiet_now() != tv_quiet_was) apply_volume();
 }
 
@@ -2794,7 +2804,10 @@ static void level_pop(int did)
 	int v;
 
 	if (!boost_pops(OSDBAR_VOLUME, bar, did) || (v = pk_pop_voice(db)) < 0 || !pop_pcm[v]) return;
-	pk_pop(&BO, pop_pcm[v], pop_frames[v], boost_pop_scale(boost_pop_db(bar, BOOST_OPEN), pop_peak[v]));
+	const float scale = boost_pop_scale(boost_pop_db(bar, BOOST_OPEN), pop_peak[v]);
+	if (shared_pcm) {
+		if (!pkshutter_pop(pop_pcm[v], pop_frames[v], scale)) fprintf(stderr, "portkeys: volume pop dropped\n");
+	} else pk_pop(&BO, pop_pcm[v], pop_frames[v], scale);
 }
 
 /* The hold the bar shows is done (bar_show, as `kind` is shown full:
@@ -6885,6 +6898,7 @@ int main(int argc, char **argv)
 	/* And the headset at the level saved, or silent under the switch, before
 	 * the port's first sound */
 	headset = getenv("ZYPEROS_PORT_HEADSET");
+	shared_pcm = !app_mode && follow_pid > 0 && getenv("ZYPEROS_MIX_PCM");
 	if (headset && !headset[0]) headset = NULL;
 	headset_volume();
 	pkset_zone_load(argc > 2 ? argv[2] : NULL);

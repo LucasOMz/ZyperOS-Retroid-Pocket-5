@@ -3474,9 +3474,9 @@ FN switch on Mute silences them there as well. MP4, games and menus share one
 connection, so you hear them all, and a game that runs fast leaves the music
 and the menu sounds at their own speed.
 
-**PortMaster and its ports play on the headset too**, from their start: connect
-it before you open one, as a headset that connects while a port runs is used from
-the next start. Your own PICO-8 stays on the speaker, as MP4 can play over it.
+**Ports and standalone PICO-8** use the same output as MP4 when they use
+the default ALSA device. A port that selects its own sound device can bypass
+the mixer.
 
 **The volume keys control the whole mix.** When the Bluetooth connection
 reports absolute volume, the keys set the headset's volume and its buttons
@@ -3775,17 +3775,20 @@ Now Playing, where A turns it. Its row shows the minutes left. The music is
 paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
-**While music plays, a running game is silent**, and you can turn it up. Press
-**SELECT** in the in-game menu for Quick Settings: while a song plays, Volume
-shares its row with **Game Volume**, the pad in front of a speaker. **Left** and
-**Right** set how loud the game is under the music. It starts at **Off**, which
-is the music alone, and it stays where you leave it, for every game.
-**VOL+** and **VOL-** move everything together. Pause the music, or let the
-album end, and the game is heard again at once, at its full level. **Y** in
-Quick Settings pauses the music or plays it, and **A** on the song opens MP4.
+**Game Volume** sets the game level while MP4 plays music.
+Press **MENU** in a game. Press **SELECT** to open Quick Settings.
+The Volume row shows **Game Volume** beside the master volume.
+Use **Left** and **Right** to adjust the game level.
+The initial setting is **Off**. ZyperOS saves the setting for all games.
+**VOL+** and **VOL-** change the master volume.
+Pause the music to hear the game at its normal level.
+Press **Y** in Quick Settings to pause or resume the music.
+Press **A** on the song to open MP4.
 
-Game Volume is for the games Diatom runs. Your own PICO-8 is silent while music
-plays, and other ports have the sound to themselves.
+This setting also applies to FreeJ2ME, standalone PICO-8 and ports that use
+the default ALSA output on a system with the shared mixer.
+Apps use a separate audio path. A port that opens a hardware device directly
+can bypass Game Volume, the equalizer and boost.
 
 A book's files and a series' episodes are a list over their shelf, with what
 is playing under a rule at the foot. A on one plays from there and opens Now

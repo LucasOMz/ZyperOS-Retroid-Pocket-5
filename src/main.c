@@ -2657,7 +2657,8 @@ static void port_quiet_follow(bool force)
 		return;
 	}
 	g_port_quiet_said = q;
-	fprintf(stderr, "quiet: PICO-8 %s\n", q ? "quiet, MP4 plays" : "heard");
+	if (getenv("ZYPEROS_MIX_PCM")) fprintf(stderr, "audio: MP4 %s over the port\n", q ? "playing" : "idle");
+	else fprintf(stderr, "quiet: PICO-8 %s\n", q ? "quiet, MP4 plays" : "heard");
 }
 
 /* THE VOLUME BOOST OVER YOUR PICO-8 (src/boost.h, DESIGN.md 11.6), heard on
@@ -2677,12 +2678,11 @@ static void port_gain_follow(void)
 	if (db >= 0) mp4c_gain(db);
 }
 
-/* As the launcher hands over to a program (launch_port) and as it starts:
- * your PICO-8 quiet from its first sound when MP4 plays (`pico8`), any other
- * program never, MP4 being stopped for it */
-void port_quiet_hand(bool pico8)
+/* The cut also tells portkeys when POWER should lock for MP4.
+ * The shared PCM ignores it: the worker applies Game Volume. */
+void port_quiet_hand(bool keeps_mp4)
 {
-	if (!pico8) {
+	if (!keeps_mp4) {
 		eq_share_cut(false);
 		return;
 	}
@@ -7949,13 +7949,8 @@ static int scan_thread(void *ctx)
 	return 0;
 }
 
-/* MP4 in the in-game menu over a program of its own that keeps it playing
- * (your PICO-8; src/mp4hand.h): SELECT there opens it as over a Diatom
- * game, its shelf and Now Playing. Made ready at the first SELECT, not with
- * the menu, which opens in the time it always did: the daemon, MP4's card
- * read (its albums, the books' places), the covers' loader, where its sound
- * goes, and the queue the file hands over. False over any other program:
- * MP4 is stopped for those (launch.sh), and SELECT stays nothing there. */
+/* Shared ports take over MP4 when their menu opens. Older PICO-8
+ * installations wait until SELECT. Apps have no queue to take over. */
 static bool g_port_mp4;          /* this program keeps MP4 (the file is there) */
 static bool g_port_mp4_up;       /* made ready, so the file is written back */
 
@@ -8085,7 +8080,8 @@ static int mp4_follow_main(void)
 	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
 	if (!cfg_load_systems(path, &a.sys))
 		fprintf(stderr, "mp4 follow: no usable %s; the queue alone\n", path);
-	mp4_setup(false, false, NULL);
+	mp4_setup(false, mix_enabled() && getenv("ZYPEROS_MIX_PCM"), NULL);
+	aout_port_follow(true);
 	mp4_shelf_alone(&a);
 	/* A copy: plat_flag's answer is one of a few it hands out in turn */
 	snprintf(hand, sizeof hand, "%s", plat_flag(MP4HAND_PATH));
@@ -8103,6 +8099,7 @@ static int mp4_follow_main(void)
 		 * and the next word is about the menu's queue. Looked at as this
 		 * goes on after the menu, and whenever stat says it changed. */
 		g_follow_cont = 0;
+		aout_port_follow(look);
 		if (stat(hand, &st) == 0 &&
 		    (look || st.st_ino != seen.st_ino || st.st_mtime != seen.st_mtime ||
 		     st.st_size != seen.st_size)) {
@@ -8372,7 +8369,12 @@ static int port_menu_main(int argc, char **argv)
 		        g_port_net_wanted ? "" : ", which the player did not allow it");
 	}
 	/* MP4 kept over this program (src/mp4hand.h): SELECT opens it */
-	g_port_mp4 = access(plat_flag(MP4HAND_PATH), F_OK) == 0;
+	g_port_mp4 = !app && access(plat_flag(MP4HAND_PATH), F_OK) == 0;
+	if (app) {
+		/* An app owns a private output. Its menu is silent. */
+		unsetenv("ZYPEROS_MIX_V1");
+		unsetenv("ZYPEROS_MIX_PCM");
+	}
 	/* Its buttons when ZyperOS knows them (OpenBOR's); over the standalone
 	 * Flycast, In a game alone (port_menu_pads) */
 	g_port_ctl = (ctl_game){ port_menu_pads(s->tag) ? s->tag : "", s->name,
@@ -8438,6 +8440,9 @@ static int port_menu_main(int argc, char **argv)
 	screenshare_sound_start();   /* no speaker left quiet for a TV of an earlier launcher's */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
+	/* The follower is stopped for the whole menu. Take the queue now so
+	 * a track ending before SELECT still advances, with its timer intact. */
+	if (g_port_mp4 && getenv("ZYPEROS_MIX_PCM")) port_mp4_ready(&a);
 	/* The sticks' gains from their calibration, before any game or port
 	 * reads them (src/stickcal.h): nothing where none was kept, or on a
 	 * handheld whose sticks take none */

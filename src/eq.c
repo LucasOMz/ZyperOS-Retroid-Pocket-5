@@ -234,6 +234,13 @@ int eq_share_gain_get(void)
 	return gain < 0 ? 0 : gain > EQ_GAIN_MAX ? EQ_GAIN_MAX : gain;
 }
 
+void eq_share_port_set(int level, bool muted, bool wired)
+{
+	eq_port_put(share_map(), level, muted, wired);
+}
+
+unsigned eq_share_port_get(void) { return eq_port_get(share_map()); }
+
 bool eq_share_cut(bool cut)
 {
 	eq_share *map = share_map();

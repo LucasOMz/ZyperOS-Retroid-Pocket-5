@@ -31,6 +31,7 @@ static bool g_aout_ever;
 static unsigned g_aout_gen;        /* which connection it was told on */
 
 static int g_game_volume = MIX_GAME_DEFAULT;
+static unsigned g_port_levels; /* only in the follower, while portkeys owns the keys */
 
 /* Desk mode runs the same page and keys without a physical PCM. */
 bool aout_game_volume_here(void)
@@ -242,7 +243,7 @@ aout_state aout_now(void)
 		usb_primed = true;
 	}
 	s.policy  = g_aout_policy;
-	s.wired   = plat_headphones_present();
+	s.wired   = g_port_levels & EQ_PORT_VALID ? (g_port_levels & EQ_PORT_JACK) != 0 : plat_headphones_present();
 	s.usb     = usb;
 	s.bt_sink = aout_bt_sink();
 	return s;
@@ -379,6 +380,12 @@ static btvol_target bt_volume_follow(const char *out, bool fresh)
 
 	if (!out[0]) { sent = -1; sent_to[0] = '\0'; return (btvol_target){ 0 }; }
 	btvol_target target = { .mode = g_bt_mode, .mute = plat_muted(), .level = -1 };
+	if (g_port_levels & EQ_PORT_VALID) {
+		const unsigned saved = g_port_levels & EQ_PORT_LEVEL;
+		target.mute = (g_port_levels & EQ_PORT_MUTE) != 0;
+		if (saved <= PLAT_VOL_MAX) target.level = (int)(saved * 127 + PLAT_VOL_MAX / 2) / PLAT_VOL_MAX;
+		return target;
+	}
 
 	/* The other way first: the headset's OWN buttons, which btplayer passes on
 	 * as `<PCM name> <0..127> <stamp>` (tools/btplayer.c). Adopted as the Brick's
@@ -692,6 +699,26 @@ static bool aout_fell_back(void)
 bool aout_port_release(void)
 {
 	return !mix_enabled() || mix_release();
+}
+
+bool aout_port_handoff(void)
+{
+	if (!mix_enabled() || !getenv("ZYPEROS_MIX_PCM")) return true;
+	eq_share_port_set(plat_volume_get(), plat_muted(), plat_headphones_present());
+	aout_apply_now(true);
+	return mix_handoff();
+}
+
+void aout_port_follow(bool fresh)
+{
+	if (!mix_enabled() || !getenv("ZYPEROS_MIX_PCM")) return;
+	if (fresh) {
+		g_aout_policy = aout_load();
+		g_channels = channels_load();
+		eq_route_changed();
+	}
+	g_port_levels = eq_share_port_get();
+	aout_apply_now(fresh);
 }
 
 /* Just before a game is handed over. Unconditional, because the shelf cannot

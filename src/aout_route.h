@@ -59,6 +59,8 @@ void mp4_screen_poll(void);
  * (src/audioout.h's aout_headset_holder) */
 void aout_before_launch(void);
 bool aout_port_release(void);
+bool aout_port_handoff(void);
+void aout_port_follow(bool fresh);
 void aout_on_shelf(void);
 
 #endif

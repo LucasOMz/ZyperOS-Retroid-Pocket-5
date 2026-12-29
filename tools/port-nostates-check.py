@@ -70,11 +70,11 @@ def tree(folder):
 
 # ---- the launcher ----------------------------------------------------------
 
-def launcher(tmp, desk, listed, old=False, stuck=False):
+def launcher(tmp, desk, listed, old=False, stuck=False, shared=False):
     """A on the port: its request, and whether a hand-over came with it"""
     print(f'the launcher, the port {"on" if listed else "not on"} the list'
           f'{", with states from when it was" if old else ""}{", the output not let go" if stuck else ""}:')
-    d = tmp / ('stuck' if stuck else 'listed' if listed else 'old' if old else 'plain')
+    d = tmp / ('shared' if shared else 'stuck' if stuck else 'listed' if listed else 'old' if old else 'plain')
     card, flags = d / 'card', d / 'flags'
     module('readme_shots', ROOT / 'tools/readme-shots.py').portdocs_card(card)
     desk.card_sounds(card)
@@ -99,6 +99,8 @@ def launcher(tmp, desk, listed, old=False, stuck=False):
                ZYPEROS_PORTSTATE_HELPER=str(d / 'helper'), DIATOM_CRIU=str(d / 'criu'),
                SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
     env.pop('ZYPEROS_HEADLESS', None)
+    if shared:
+        env['ZYPEROS_MIX_PCM'] = '1'
     if stuck:
         env['ZYPEROS_MIX_V1'] = f'mix-nostates-{os.getpid()}'
         held = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
@@ -123,6 +125,12 @@ def launcher(tmp, desk, listed, old=False, stuck=False):
         w.press('a')
         # The hand-over is written before the request (src/launch_screen.c)
         check(on and dw.until(request.exists, 15), 'A: the request is written')
+        if shared:
+            check(dw.until(lambda: w.proc.poll() is not None, 15) and w.proc.returncode == 0,
+                  'the launcher handed over the port')
+            fields = request.read_text().rstrip('\n').split('\t')
+            check(fields[4:5] == ['mp4'] and (flags / 'zyperos_mp4_queue').exists(),
+                  'an ordinary port keeps MP4, including a queue with no song yet')
         if stuck:
             check(dw.until(lambda: not request.exists(), 15) and w.proc.poll() is None,
                   'and taken back, with the launcher still there')
@@ -235,6 +243,7 @@ def main():
             launch_sh(tmp, fields, False)
             launch_sh(tmp, fields, True)
         launcher(tmp, desk, False, old=True)
+        launcher(tmp, desk, False, shared=True)
         if Path('/proc/self/timers').exists():
             launcher(tmp, desk, True)
             launcher(tmp, desk, True, stuck=True)

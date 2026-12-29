@@ -136,6 +136,11 @@ bool mix_release(void)
 	return true;
 }
 
+bool mix_handoff(void)
+{
+	return L.fd >= 0 && send(L.fd, "h", 1, MSG_NOSIGNAL) == 1;
+}
+
 bool mix_route(const char *device, const char *link, btvol_target bt, unsigned game)
 {
 	mix_request req = { .source = MIX_CONTROL, .bt = bt, .game = game, .event = L.event, .wake = L.wake };
@@ -185,7 +190,7 @@ bool mix_route(const char *device, const char *link, btvol_target bt, unsigned g
 
 typedef struct {
 	mix_ring *q;
-	unsigned source, generation;
+	unsigned source, generation, end, used;
 	float local_gain;
 	int gain;
 	bool started;
@@ -193,7 +198,7 @@ typedef struct {
 	char told;      /* and the last output status it received */
 } input;
 
-static bool receive(int fd, input *in, mix_request *route)
+static bool receive(int fd, input *in, mix_request *route, bool *handoff)
 {
 	mix_request msg;
 	struct iovec iov = { .iov_base = &msg, .iov_len = sizeof msg };
@@ -203,16 +208,17 @@ static bool receive(int fd, input *in, mix_request *route)
 	ssize_t n = recvmsg(fd, &m, MSG_CMSG_CLOEXEC);
 	struct cmsghdr *c = CMSG_FIRSTHDR(&m);
 
-	if (n < 0) { perror("mix: receiving request"); return false; }
+	if (n < 0) { if (errno != ECONNRESET) perror("mix: receiving request"); return false; }
 	if (!n) return false;
 	if (!c) {
 		if (n == 1 && in->q) return true;  /* wake */
+		if (n == 1 && in->control && *(char *)&msg == 'h') { *handoff = true; return true; }
 		if (n != sizeof msg || msg.source != MIX_CONTROL || in->q ||
 		    msg.game > MIX_LEVELS || msg.bt.mode > BTV_NATIVE || msg.bt.mute > 1 ||
 		    !memchr(msg.device, 0, sizeof msg.device) || !memchr(msg.link, 0, sizeof msg.link))
 			return false;
 		*route = msg;
-		if (!in->control) in->told = 'o';
+		if (!in->control) { in->told = 'o'; *handoff = false; }
 		in->control = true;
 		return true;
 	}
@@ -338,50 +344,51 @@ static bool drained(const program *prog, long delay)
 
 enum rendered { WRITE_FAILED, NO_FRAMES, WROTE_FRAMES };
 
-static enum rendered render(struct pollfd *fds, input *inputs, pcm_out *out, program *prog, int *gain,
-                            const mix_request *route)
+static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, pcm_out *out,
+                                  program *prog, int *gain, const mix_request *route)
 {
 	const bool local = !strcmp(route->device, "default");
 	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 };
 	int16_t pcm[2 * MIX_PERIOD];
-	unsigned ends[INPUTS] = { 0 }, used[INPUTS] = { 0 };
 	unsigned frames = 0, sounding = 0;
-	bool music = false, game = false;
+	bool music = false;
+	unsigned games = 0;
 	int db = 0, head = PCMMIX_UNITY;
 
 	/* Snapshot every input before deciding what is audible. The player
 	 * can be connected for hours while stopped. Only actual samples
 	 * take the game out of the mix, never a pending PLAY or a failed file. */
-	for (int i = 1; i < INPUTS; i++) {
+	for (int i = 1; i < count; i++) {
 		input *in = &inputs[i];
 		if (!in->q) continue;
-		unsigned n = available(in, &ends[i]);
+		unsigned n = available(in, &in->end);
+		if (in->source == MIX_PCM && !MIX_LOAD(&in->q->playing)) n = 0;
 		if (n > MIX_CAP) return WRITE_FAILED;
-		used[i] = n < MIX_PERIOD ? n : MIX_PERIOD;
-		if (used[i] > frames) frames = used[i];
+		in->used = n < MIX_PERIOD ? n : MIX_PERIOD;
+		if (in->used > frames) frames = in->used;
 		/* The song stays in front as long as its play goes on (mix_playing):
 		 * through a late block, a seek, and from one track to the next. */
 		if (in->source == MIX_PLAYER && (n || MIX_LOAD(&in->q->playing))) music = true;
-		if ((in->source == MIX_PLAYER || in->source == MIX_GAME) && used[i]) {
+		if ((in->source == MIX_PLAYER || in->source == MIX_GAME || in->source == MIX_PCM) && in->used) {
 			int b = MIX_LOAD(&in->q->boost);
 			if (b > db) db = b;
-			if (used[i] > sounding) sounding = used[i];
+			if (in->used > sounding) sounding = in->used;
 		}
 	}
-	for (int i = 1; i < INPUTS; i++) {
+	for (int i = 1; i < count; i++) {
 		input *in = &inputs[i];
-		if (!used[i]) continue;
+		if (!in->used) continue;
 		int own = local ? (int)lrintf(in->local_gain * PCMMIX_UNITY) : PCMMIX_UNITY;
-		if (in->source == MIX_GAME) {
+		if (in->source == MIX_GAME || in->source == MIX_PCM) {
 			/* Alone, a game is whole and its headroom comes after the
 			 * limiter. With a song it takes its level, and the headroom
 			 * is its own: the song has none. */
 			int target = music ? (int)((int64_t)own * route->game / MIX_LEVELS) : PCMMIX_UNITY;
 			if (!music) head = own;
-			game |= target || (in->started && in->gain);
-			add_source(in, &ends[i], used[i], both, target);
+			if (target || (in->started && in->gain)) games++;
+			add_source(in, &in->end, in->used, both, target);
 		} else {
-			add_source(in, &ends[i], used[i], in->source == MIX_PLAYER ? both : acc, own);
+			add_source(in, &in->end, in->used, in->source == MIX_PLAYER ? both : acc, own);
 		}
 	}
 	if (sounding) {
@@ -390,7 +397,7 @@ static enum rendered render(struct pollfd *fds, input *inputs, pcm_out *out, pro
 		 * Menu sounds in the device queue do not extend that tail. */
 		if (prog->live && prog->gap && drained(prog, pcm_out_delay(out)))
 			prog->live = false;
-		program_run(prog, both, sounding, db, music && game, head);
+		program_run(prog, both, sounding, db, games + music > 1, head);
 		for (unsigned i = 0; i < 2 * sounding; i++) acc[i] += both[i];
 		prog->after = frames - sounding;
 	} else if (prog->live) prog->after += frames;
@@ -410,12 +417,12 @@ static enum rendered render(struct pollfd *fds, input *inputs, pcm_out *out, pro
 	long delay = pcm_out_delay(out);
 	if (!sounding && drained(prog, delay)) prog->live = false;
 	uint64_t now = mix_clock();
-	for (int i = 1; i < INPUTS; i++) {
+	for (int i = 1; i < count; i++) {
 		mix_ring *q = inputs[i].q;
 		if (!q) continue;
-		MIX_STORE(&q->read, ends[i]);
-		if (used[i]) {
-			long tail = delay - (long)(frames - used[i]);
+		MIX_STORE(&q->read, inputs[i].end);
+		if (inputs[i].used) {
+			long tail = delay - (long)(frames - inputs[i].used);
 			MIX_STORE(&q->presented, tail > 0 ? now + (uint64_t)tail : 0);
 		}
 		MIX_STORE(&q->accepted, inputs[i].generation);
@@ -470,8 +477,10 @@ int mix_worker(int listener)
 		fprintf(stderr, "mix: no listener\n");
 		return 1;
 	}
-	struct pollfd fds[INPUTS];
-	input inputs[INPUTS] = { 0 };
+	int slots = INPUTS;
+	struct pollfd *fds = calloc((size_t)slots, sizeof *fds);
+	input *inputs = calloc((size_t)slots, sizeof *inputs);
+	if (!fds || !inputs) { free(fds); free(inputs); perror("mix: inputs"); return 1; }
 	mix_request route = { 0 }, playing = { 0 };
 	pcm_out out = { .who = "mix", .rate = 48000, .buffer_us = 40000, .start = 1 };
 	program prog = { 0 };
@@ -480,11 +489,11 @@ int mix_worker(int listener)
 	uint64_t last = 0;          /* when the last block was written */
 	int gain = 0, peers = 0;
 	bool busy = false, failed = false, control_failed = false;
-	bool recovering = false;
+	bool recovering = false, handoff = false;
 
 	worker_priority();
 
-	for (int i = 0; i < INPUTS; i++)
+	for (int i = 0; i < slots; i++)
 		fds[i] = (struct pollfd){ .fd = i ? -1 : listener, .events = POLLIN };
 	for (;;) {
 		int wait = -1;
@@ -495,27 +504,27 @@ int mix_worker(int listener)
 		/* A real event lets producers write again ('r'). Only a write
 		 * proves recovery ('o'). An idle ring or an open proves nothing. */
 		char report = failed ? 'e' : recovering ? 'r' : 'o';
-		for (int i = 1; i < INPUTS; i++) {
+		for (int i = 1; i < slots; i++) {
 			if (!inputs[i].control || inputs[i].told == report) continue;
 			if (send(fds[i].fd, &report, 1, MSG_NOSIGNAL) == 1) inputs[i].told = report;
 			else if (errno != EPIPE && errno != ECONNRESET) perror("mix: telling the launcher");
 		}
-		int count = poll(fds, INPUTS, busy ? 0 : wait);
+		int count = poll(fds, (nfds_t)slots, busy ? 0 : wait);
 		if (count < 0 && errno == EINTR) continue;
-		if (count < 0) { perror("mix: poll"); return 1; }
-		for (int i = 1; i < INPUTS; i++) {
+		if (count < 0) { perror("mix: poll"); goto error; }
+		for (int i = 1; i < slots; i++) {
 			if (!fds[i].revents) continue;
 			const bool known = inputs[i].q != NULL;
-			if ((fds[i].revents & POLLIN) && receive(fds[i].fd, &inputs[i], &route)) {
+			if ((fds[i].revents & POLLIN) && receive(fds[i].fd, &inputs[i], &route, &handoff)) {
 				/* A new source is a reason to try a failed output again */
 				if (!known && inputs[i].q) failed = false;
 				if (!inputs[i].q && !route.device[0]) {
 					if (out.pcm) pcm_out_close(&out, false);
 					if (send(fds[i].fd, "d", 1, MSG_NOSIGNAL) != 1) {
 						perror("mix: releasing output");
-						return 1;
+						goto error;
 					}
-					return 0;
+					goto done;
 				}
 				continue;
 			}
@@ -527,7 +536,7 @@ int mix_worker(int listener)
 		}
 		if (fds[0].revents & POLLIN) {
 			int fd = accept(listener, NULL, NULL);
-			if (fd < 0) { perror("mix: accept"); return 1; }
+			if (fd < 0) { perror("mix: accept"); goto error; }
 			struct ucred cred;
 			socklen_t credlen = sizeof cred;
 			if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &credlen) || cred.uid != geteuid()) {
@@ -535,13 +544,31 @@ int mix_worker(int listener)
 				continue;
 			}
 			int i = 1;
-			while (i < INPUTS && fds[i].fd >= 0) i++;
-			if (i == INPUTS) { fprintf(stderr, "mix: no free input\n"); close(fd); continue; }
+			while (i < slots && fds[i].fd >= 0) i++;
+			if (i == slots) {
+				/* Java Sound opens a PCM for each Clip or SourceDataLine.
+				 * Grow only on registration, never on a sample write. */
+				struct pollfd *more = calloc((size_t)slots * 2, sizeof *more);
+				input *lines = calloc((size_t)slots * 2, sizeof *lines);
+				if (!more || !lines) {
+					perror("mix: adding lines");
+					free(more); free(lines); close(fd);
+					continue;
+				}
+				memcpy(more, fds, (size_t)slots * sizeof *more);
+				memcpy(lines, inputs, (size_t)slots * sizeof *lines);
+				free(fds); free(inputs);
+				fds = more;
+				inputs = lines;
+				slots *= 2;
+				for (int j = i; j < slots; j++)
+					fds[j] = (struct pollfd){ .fd = -1, .events = POLLIN };
+			}
 			fds[i].fd = fd;
 			peers++;
 		}
-		if (!peers) break;
-		bool changed = route.wake != playing.wake ||
+		if (!peers && !handoff) break;
+		bool changed = (route.wake && route.wake != playing.wake) ||
 		               strcmp(route.device, playing.device) || strcmp(route.link, playing.link);
 		bool controls = route.bt.mute != playing.bt.mute || route.bt.level != playing.bt.level ||
 		                route.bt.mode != playing.bt.mode;
@@ -558,12 +585,17 @@ int mix_worker(int listener)
 		if (route.event != playing.event || (control_failed && controls)) failed = false;
 		playing = route;
 		busy = false;
-		for (int i = 1; i < INPUTS; i++) {
+		for (int i = 1; i < slots; i++) {
 			mix_ring *q = inputs[i].q;
 			if (!q) continue;
 			if (changed) MIX_STORE(&q->presented, 0);
+			const bool pcm = inputs[i].source == MIX_PCM;
+			const bool resumed = pcm && MIX_LOAD(&q->failed) && !failed;
 			MIX_STORE(&q->failed, failed);
 			__atomic_exchange_n(&q->sleeping, 1, __ATOMIC_SEQ_CST);
+			if (resumed && send(fds[i].fd, "r", 1, MSG_NOSIGNAL) != 1 &&
+			    errno != EPIPE && errno != ECONNRESET) perror("mix: resuming PCM");
+			if (pcm && !MIX_LOAD(&q->playing)) continue;
 			if (MIX_LOAD(&q->written) != MIX_LOAD(&q->read)) busy = true;
 		}
 		/* One owner for the stream and its playback switch. Apply both
@@ -597,7 +629,7 @@ int mix_worker(int listener)
 		}
 		if (!failed) {
 			const bool running = prog.live && !prog.gap;
-			enum rendered result = render(fds, inputs, &out, &prog, &gain, &route);
+			enum rendered result = render_lines(fds, inputs, slots, &out, &prog, &gain, &route);
 			if (result == WROTE_FRAMES) {
 				recovering = false;
 				last = mix_clock();
@@ -614,7 +646,7 @@ int mix_worker(int listener)
 			prog.live = false;
 			/* One failure for the whole route. Wake all writers. Never
 			 * open a private speaker for one failed headset input. */
-			for (int i = 1; i < INPUTS; i++) {
+			for (int i = 1; i < slots; i++) {
 				mix_ring *q = inputs[i].q;
 				if (!q) continue;
 				MIX_STORE(&q->failed, 1);
@@ -627,7 +659,13 @@ int mix_worker(int listener)
 			busy = false;
 		}
 	}
+done:
 	if (out.pcm) pcm_out_close(&out, true);
+	free(fds); free(inputs);
 	return 0;
+error:
+	if (out.pcm) pcm_out_close(&out, false);
+	free(fds); free(inputs);
+	return 1;
 }
 #endif

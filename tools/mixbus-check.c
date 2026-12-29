@@ -129,6 +129,12 @@ static void block(int16_t *buf, int n, int v)
 	}
 }
 
+static enum rendered render(struct pollfd *fds, input *in, pcm_out *out, program *prog, int *gain,
+                            const mix_request *route)
+{
+	return render_lines(fds, in, INPUTS, out, prog, gain, route);
+}
+
 static void simultaneous(void)
 {
 	static mix_ring rings[MIX_COUNT];
@@ -310,6 +316,28 @@ static void case_port(void)
 	kill_worker();
 	CK(mix_release(), "a port does not start: no worker lives, and its answer is waited for");
 	CK(mix_release(), "a second release is refused");
+}
+
+/* With no MP4 queue and no game yet, there is a time when neither
+ * launcher is connected. The port can open before its follower runs. */
+static void case_handoff(void)
+{
+	mix_client port = { 0 }, cue = { 0 };
+	tick();
+	assert(mix_join(&cue, MIX_UI));
+	frame(&cue, false);
+	assert(until(&F->writes, 1, 2000));
+	assert(mix_handoff());
+	mix_leave(&cue, false);
+	close(L.fd);
+	L.fd = -1;
+	assert(until(&F->closes, 1, 2000));  /* the last click has drained */
+	CK(mix_join(&port, MIX_GAME), "no worker between the launcher and the port");
+	tick();
+	for (int i = 0; i < 6; i++) frame(&port, false);
+	CK(F->starts == 1 && F->blocks > 0, "follower replaced the port's worker");
+	mix_leave(&port, false);
+	assert(mix_release());
 }
 
 /* One that ends as it starts is not started at each pass, and is tried
@@ -834,6 +862,7 @@ static int cases(const char *which)
 		{ "boost", case_boost }, { "between", case_between }, { "mute", case_mute },
 		{ "tail", case_tail },
 		{ "headset", case_headset },
+		{ "handoff", case_handoff },
 #ifdef MIX_TEST_MENU
 		{ "menu", case_menu },
 #endif

@@ -2592,7 +2592,7 @@ and the motor tapped only as the boost opened.)*
   It opens in MP4 (MP4, told with a GAIN line), in a game (Diatom) and
   over a port (the zyperos-eq plugin, now in every port's chain, the gain in
   the shared file that portkeys writes during the port). Over your PICO-8
-  with MP4's music behind it (PICO-8 quiet, 11.55), MP4's follower passes
+  with MP4's music behind it (11.55), MP4's follower passes
   that file's gain on to MP4 ten times a second, so the song follows each
   cell as it does over a Diatom game (`check-pico8-mp4`). Where the game and
   MP4 share one output (src/mixbus.c), neither boosts itself: each says its
@@ -10637,49 +10637,31 @@ when it hangs, the volume keys and **MENU+VOL** over it, **POWER** its end and
 the power-off. No save states: PICO-8 has none, so Save, Load, Undo Load and
 Resume stay fake08's. Full clocks, as every program of its own.
 
-**MP4 over it** *(2026-11-20: MP4 keeps playing while PICO-8
-runs, and MENU and SELECT open MP4 there)*, as over a Diatom game. What plays when a cart opens
-plays on: launch.sh stops MP4 for every other program of its own (a port
-such as Stardew Valley needs the 1 GB) and not for this one, whose request
-says so (`port_keeps_mp4`, src/portmenu.h). Both sounds go into the same
-mix, the system's default being dmix, so neither keeps the other out. The
-queue goes from process to process in a file (src/mp4hand.h): the launcher
-writes it as it ends for PICO-8, a follower beside PICO-8 (`zyperos.elf
---mp4-follow`, started and ended by launch.sh) plays the next track as each
-ends and keeps the resume row and a book's place, and the launcher after
-PICO-8 takes it on, the music going on with no gap and nothing opening by
-itself. **MENU, then SELECT** opens MP4 in the in-game menu as over a game:
-Now Playing of what plays, or MP4's shelf with nothing playing, the whole
-of MP4 there; SELECT let go or B closes it back to the menu, and Continue
-gives PICO-8 its frame and its keys as before (portkeys empties what was
-pressed). portkeys stops the follower while the menu is up, so the menu's
-MP4 is the one that talks to the daemon then, and the follower goes on from
-the queue the menu leaves. Where MP4's sound goes (a headset, a DAC) stays
-where the launcher left it until the menu opens MP4.
+**MP4 over standalone PICO-8 and ports.** The launcher hands the queue,
+current track and Sleep Timer to `--mp4-follow`. The follower holds the
+audio route and advances the queue. Portkeys stops the follower while the
+port menu owns the queue. The menu saves its changes before Continue.
+The follower reads that file and the saved Game Volume on return.
+The launcher takes the queue back when the port ends.
 
-**Quiet while MP4 plays**, as a Diatom game is (QUIET): the equalizer's
-plugin, already in every port's ALSA chain, plays silence while the shared
-file it reads (`/run/zyperos/eq`) says `cut`, faded in and out over 20 ms.
-MP4's follower sets and clears the cut as MP4 plays, pauses or runs out,
-within a tenth of a second; the in-game menu sets it as it closes when MP4
-was opened there, before PICO-8 goes on, as Continue says QUIET over a
-game; the launcher sets it as it hands over and clears it as it starts and
-for any other program. Nothing is added to PICO-8's chain for it: rc.4 put
-a softvol stage there and PICO-8 could not open its sound at its own
-period, so the chain stays the one every port has. A plugin
-from before (an older system image) reads no cut, and PICO-8 is heard.
+**Shared audio.** The default ALSA device for ports and Java Sound uses
+`zymix`. ALSA converts each line to 48 kHz stereo. Each line has its own
+queue. The shared worker applies Game Volume and boosts the mixed sound once.
+It owns the Bluetooth headset, USB DAC or local output. The playback switch
+acts after the recording tap. The volume cue and screenshot shutter use the
+interface input, so Game Volume does not change them.
 
-**A USB-C DAC** takes your PICO-8's sound while it is in, as it takes
-Diatom's and MP4's (a cable wins in every Audio Output policy): its chain
-goes into the system's own `usb` PCM, its volume the "USB Playback Volume"
-that portkeys writes. That PCM has a softvol stage, so launch.sh first opens
-the chain as PICO-8 opens it (`zyperos.elf --alsa-try`: SDL 2's calls for
-22050 Hz, 16-bit mono, 1024 frames a period) and leaves PICO-8 in the mix,
-as before, when that fails, or when the system's ALSA config has no `usb`
-PCM. Other ports stay in the mix: what they ask of ALSA is not known. It is
-chosen as PICO-8 starts; a DAC plugged in or out while it plays is heard at
-its next start. A Bluetooth headset stays MP4's: bluealsa gives a headset
-to one program at a time.
+For a port save, `zyrelay` closes the shared PCM and its mappings.
+FreeJ2ME's `SoundRelay` closes each real Java Sound line.
+On restore the current ALSA configuration supplies the session name.
+The process can then rejoin the current mixer.
+
+**Limits.** A program that opens a private device or replaces the ALSA
+configuration can bypass the mix. Java Sound does not send its samples
+through the libretro audio callback. Whole-screen capture takes the mixed
+output. Diatom's core-only recorder and Player 2 take the core callbacks.
+Apps keep their separate output. Images without the shared PCM keep the
+earlier PICO-8 handover and private port audio.
 
 **The picture** follows the shelf's **Display** row (launch.sh hands the
 row's name to the script), each mode where Diatom puts a 128 x 128 picture,
@@ -17690,7 +17672,7 @@ USB**, off, and A turns that on; it never comes on by itself, as it takes the
 port's power from the adapter that goes in next. **Over a port** SELECT in its menu opens the sheet
 as in a game's: Lock Screen is the port's own lock, with the menu back once it
 is opened, Power Off ends the port as POWER in the menu does, and the song is
-there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
+there over ports with the shared output and over standalone PICO-8. Auto Off, Bluetooth and
 SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.

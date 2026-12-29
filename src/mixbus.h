@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum mix_source { MIX_CONTROL, MIX_GAME, MIX_PLAYER, MIX_MENU, MIX_UI, MIX_PREVIEW, MIX_COUNT };
+enum mix_source { MIX_CONTROL, MIX_GAME, MIX_PLAYER, MIX_MENU, MIX_UI, MIX_PREVIEW, MIX_PCM, MIX_COUNT };
 #define MIX_CAP 4096u
 #define MIX_PERIOD 480u
 typedef struct {
@@ -22,7 +22,7 @@ typedef struct {
 	 * source never applies it: the worker does, once, to the game and the
 	 * music together. */
 	int boost;
-	unsigned playing;    /* the music's: its play goes on (mix_playing) */
+	unsigned playing;    /* music continues, or an ALSA line has started */
 	int16_t data[MIX_CAP * 2];
 } mix_ring;
 
@@ -64,9 +64,8 @@ static inline bool mix_enabled(void)
 	return name && name[0];
 }
 
-static inline int mix_socket(bool server)
+static inline int mix_socket_at(bool server, const char *name)
 {
-	const char *name = getenv("ZYPEROS_MIX_V1");
 	struct sockaddr_un addr = { .sun_family = AF_UNIX };
 	int fd;
 
@@ -78,12 +77,17 @@ static inline int mix_socket(bool server)
 	strcpy(addr.sun_path + 1, name);
 	fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 	if (fd < 0) return -1;
-	if (server ? (!bind(fd, (struct sockaddr *)&addr, sizeof addr) && !listen(fd, MIX_COUNT))
+	if (server ? (!bind(fd, (struct sockaddr *)&addr, sizeof addr) && !listen(fd, SOMAXCONN))
 	           : !connect(fd, (struct sockaddr *)&addr, sizeof addr)) return fd;
 	int err = errno;
 	close(fd);
 	errno = err;
 	return -1;
+}
+
+static inline int mix_socket(bool server)
+{
+	return mix_socket_at(server, getenv("ZYPEROS_MIX_V1"));
 }
 
 static inline int mix_send(int fd, const mix_request *req, int share)
@@ -107,13 +111,13 @@ static inline int mix_send(int fd, const mix_request *req, int share)
 #define MIX_LOAD(p) __atomic_load_n((p), __ATOMIC_ACQUIRE)
 #define MIX_STORE(p, x) __atomic_store_n((p), (x), __ATOMIC_RELEASE)
 
-static inline bool mix_join_gain(mix_client *s, enum mix_source source, float local_gain)
+static inline bool mix_join_at(mix_client *s, enum mix_source source, float local_gain, const char *name)
 {
 	mix_request req = { .source = source, .local_gain = local_gain };
 	int mem;
 
 	if (s->q) return !__atomic_load_n(&s->q->failed, __ATOMIC_ACQUIRE);
-	s->fd = mix_socket(false);
+	s->fd = mix_socket_at(false, name);
 	if (s->fd < 0) goto fail;
 	mem = (int)syscall(SYS_memfd_create, "zyperos-pcm", 1u /* MFD_CLOEXEC */);
 	if (mem < 0) goto fail;
@@ -135,6 +139,11 @@ fail:
 	perror("mix: joining the output");
 	if (s->fd >= 0) close(s->fd);
 	return false;
+}
+
+static inline bool mix_join_gain(mix_client *s, enum mix_source source, float local_gain)
+{
+	return mix_join_at(s, source, local_gain, getenv("ZYPEROS_MIX_V1"));
 }
 
 static inline bool mix_join(mix_client *s, enum mix_source source)
@@ -295,10 +304,14 @@ bool mix_failed(void);
 unsigned mix_ready_generation(void);
 int mix_worker(int listener);
 bool mix_release(void);
+/* Keep the listener between the last launcher and the port follower,
+ * including when no track or other source currently holds the worker. */
+bool mix_handoff(void);
 
 #else
 static inline bool mix_enabled(void) { return false; }
 static inline bool mix_release(void) { return true; }
+static inline bool mix_handoff(void) { return true; }
 static inline void mix_event(void) { }
 static inline void mix_wake(void) { }
 static inline bool mix_restarted(void) { return false; }

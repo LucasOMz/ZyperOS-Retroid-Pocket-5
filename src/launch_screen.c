@@ -426,15 +426,12 @@ static void handover_notices(void)
 	notice_render(&share, PORT_SHARE_DARK, DS_DARK);
 }
 
-/* The last of a hand-over: the output is free for the program that comes, or
- * nothing starts and the launcher stays, with all of the hand-over taken back:
- * the request, the save states, the time that would have counted as played,
- * and what px2-open would say. */
-static bool output_released(app *a, const char *request, const char *name)
+/* A failed handover cancels the request and returns saves to their owner. */
+static bool output_refused(app *a, const char *request, const char *name)
 {
-	if (aout_port_release()) return true;
-	fprintf(stderr, "launch: the shared output is not let go; %s does not start\n", name);
+	fprintf(stderr, "launch: audio handover failed; %s does not start\n", name);
 	unlink(plat_flag(request));
+	unlink(plat_flag(MP4HAND_PATH));
 	port_saves_unhand();
 	unlink(plat_flag(STATS_PORT_NOTE));
 	unlink(plat_flag(PORT_RETURN));
@@ -592,25 +589,20 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		if (!stats_hand_over(s->tag, file, plat_flag(STATS_PORT_NOTE), (long)time(NULL), stats_mono_ms()))
 			fprintf(stderr, "port: couldn't write %s; this play is not timed\n", STATS_PORT_NOTE);
 	}
-	/* The shelf comes back on this game, and an audiobook keeps its place:
-	 * launch.sh stops MP4 too, as the port needs the sound card and the
-	 * memory, but over your PICO-8 (below). */
+	/* The shelf comes back on this game, and an audiobook keeps its place. */
 	remember_place(a);
 	{
 		FILE *r = fopen(plat_flag(PORT_RETURN), "w");
 		if (r) fclose(r);
 	}
 	book_keep(true);
-	/* MP4 kept playing over it (your PICO-8): its queue to the follower
-	 * launch.sh starts beside it, and the resume row kept, for a power-off
-	 * over the program (src/mp4hand.h). Any other port takes the sound
-	 * (launch.sh stops MP4's daemon), and the launcher that comes back after
-	 * it is no start after a power-off: nothing opens MP4 by itself then
-	 * (src/mp4resume.h) */
+	/* A shared port hands MP4 to its follower. Even an empty queue
+	 * identifies a menu that can start music. Roll back on failure. */
 	unlink(plat_flag(MP4HAND_PATH));
-	if (port_keeps_mp4(core)) mp4_hand_save();
-	else                      resume_clear();
-	/* And PICO-8 quiet from its first sound while MP4 plays; never another */
+	if (port_keeps_mp4(core)) {
+		if (!mp4_hand_save()) { output_refused(a, PORT_REQUEST, s->name); return; }
+	} else resume_clear();
+	/* POWER follows whether MP4 plays, as does the older PICO-8 cut. */
 	port_quiet_hand(port_keeps_mp4(core));
 	port_back_screen(a, true);
 	anim_launch(a);
@@ -673,7 +665,10 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * library its script loads before SDL (src/p8fx.h), Off and no border
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
-	if (!port_keeps_mp4(core) && !output_released(a, PORT_REQUEST, s->name)) return;
+	if (port_keeps_mp4(core) ? !aout_port_handoff() : !aout_port_release()) {
+		output_refused(a, PORT_REQUEST, s->name);
+		return;
+	}
 	/* The share into portkeys's hands, or a sender that has not ended yet
 	 * ended: none outlives the launcher with nobody to hold it */
 	screenshare_leave_finish();
@@ -833,7 +828,7 @@ bool launch_app(app *a, const char *id, const char *display)
 		notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
 	}
 	record_words_port(a->r);
-	if (!output_released(a, APP_REQUEST, id)) return false;
+	if (!aout_port_release()) return output_refused(a, APP_REQUEST, id);
 	screenshare_leave_finish();
 	a->running = false;
 	return true;

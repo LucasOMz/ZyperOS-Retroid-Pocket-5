@@ -166,8 +166,8 @@ const quick_tile quick_tile_volume = {
  * stays the output's and is the one with a boost. */
 static bool gamevol_has(app *a, quick_where where)
 {
-	(void)a;
-	return where == QUICK_OVER_GAME && aout_game_volume_here() && mp4c_playing();
+	const bool port = where == QUICK_OVER_PORT && getenv("ZYPEROS_MIX_PCM") && port_mp4_ready(a);
+	return (where == QUICK_OVER_GAME || port) && aout_game_volume_here() && mp4c_playing();
 }
 
 void quick_gamevol_at(int level, quick_state *out)
