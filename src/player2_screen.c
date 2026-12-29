@@ -599,7 +599,7 @@ static bool p2op_theme(void)
 	return webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 }
 
-static webway g_p2_via;         /* the hotspot while Player 2 is on it (webway.h) */
+static webway g_p2_via;         /* the hotspot or the cable while Player 2 is on it (webway.h) */
 
 static bool p2op_hotspot_start(void)
 {
@@ -607,8 +607,8 @@ static bool p2op_hotspot_start(void)
 }
 static int  p2op_hotspot_poll(void)  { webway_poll(&g_p2_via); return (int)g_p2_via.hs; }
 static void p2op_hotspot_stop(void)  { webway_close(&g_p2_via); }
-static void p2op_cable_up(void)      { usblink_for_transfer(); }
-static void p2op_cable_down(void)    { usblink_after_transfer(db_dev()); }
+static void p2op_cable_up(void)      { webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_CABLE); }
+static void p2op_cable_down(void)    { webway_close(&g_p2_via); }
 
 /* The cable's address for p2d (p2.h's cable_ready). The link's bind ends in
  * hwput's child, and only a look at the cable sees that end and hands usb0

@@ -4,11 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "../src/captive.h"
+#include "../src/db.h"
 #include "../src/mdns.h"
+#include "../src/usblink.h"
 #include "../src/webway.h"
 
 static hotspot_state state;
-static int starts, stops, changes, fails, names, phones;
+static int starts, stops, changes, fails, names, phones, cables, plugs;
 static bool dns, refuse;
 static const char *net = "";
 
@@ -27,6 +29,10 @@ void hotspot_dns(bool own) { changes++; dns = own; }
 void hotspot_stop(void) { stops++; state = HOTSPOT_OFF; }
 const char *hotspot_addr(void) { return CAPTIVE_ADDR; }
 int hotspot_phones(void) { return phones; }
+/* The cable's link, counted as src/usblink.c counts its users */
+db *db_dev(void) { return NULL; }
+bool usblink_for_transfer(void) { plugs++; return !cables++; }
+void usblink_after_transfer(db *dev) { (void)dev; CHECK(cables > 0); cables--; }
 bool sshlink_if_addr(const char *ifname, char *addr, size_t n) { (void)ifname; snprintf(addr, n, "%s", net); return *net != '\0'; }
 bool mdns_start(const char *ifname, const char *addr, bool probe)
 {
@@ -82,10 +88,21 @@ static void ways(void)
 	for (webway_kind k = WEBWAY_WIFI; k <= WEBWAY_PHONE; k++) {
 		if (k == WEBWAY_HOTSPOT) continue;
 		CHECK(webway_open(&w, HOT_FILES, k) && w.kind == k);
+		CHECK(cables == (k == WEBWAY_CABLE) && w.first == (k == WEBWAY_CABLE));
 		webway_poll(&w);
 		webway_close(&w);
+		webway_close(&w);
+		CHECK(!cables);
 	}
-	CHECK(!starts && !stops && !names);
+	CHECK(!starts && !stops && !names && plugs == 1);
+	/* The cable shared: only who comes first may make its link fresh, and
+	 * the link stays until the last has gone */
+	CHECK(webway_open(&other, HOT_WATCH, WEBWAY_CABLE) && other.first);
+	CHECK(webway_open(&w, HOT_FILES, WEBWAY_CABLE) && !w.first && cables == 2);
+	webway_close(&other);
+	CHECK(cables == 1);
+	webway_close(&w);
+	CHECK(!cables && !starts && !stops);
 	/* The cable alone leaves port 80 to who else needs it there */
 	w.kind = WEBWAY_CABLE;
 	CHECK(!webway_door(&w));

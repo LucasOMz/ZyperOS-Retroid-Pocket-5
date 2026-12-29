@@ -1118,7 +1118,6 @@ static void xfer_stop(bool cable)
 	album_share_card(NULL, false);
 	border_page_card(NULL, false);
 	webway_close(&g_xs.way);
-	if (cable) usblink_after_transfer(db_dev());
 }
 
 /* FILE TRANSFER'S TWO WAYS (DESIGN.md 11.35; 2026-11-13: the same upload
@@ -2045,15 +2044,27 @@ static bool xs_open(app *a, int way)
 	g_xs.phone = phone;
 	g_xs.name = name;
 	g_logs_app = a;
-	/* The link on, since USB charges only until asked (usblink.h); and a
+	/* The hotspot begun and never waited on (hotspot.h): the screen's
+	 * loading bar moves while the Wi-Fi goes off, the radio comes on and
+	 * hostapd comes up (xs_tick polls it), and its code is shown once it is
+	 * up. Here it waited, on a still panel, for all of that, up to
+	 * hotspot_poll's fifteen seconds for hostapd (2026-12-03). */
+	/* The cable's link on, since USB charges only until asked (usblink.h); and a
 	 * fresh one when it needs it, since a computer can drop it while the
 	 * device believes it is still up: not whole, or the computer not
 	 * answering over it (plat_cable_reconnect, cablefresh.h). Neither waits
 	 * on the controller for long (hwput.h). That fresh link is for the
 	 * cable as the screen finds it; a computer that comes after the open
 	 * has its own look, in xs_tick (usblink_transfer_watch). */
+	if (!webway_open(&g_xs.way, HOT_FILES, hot ? WEBWAY_HOTSPOT : cable ? WEBWAY_CABLE
+	                                       : phone ? WEBWAY_PHONE : WEBWAY_WIFI)) {
+		menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
+
+		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
+		return false;
+	}
 	/* A second opener must not reconnect a live stream or Player 2. */
-	if (cable && usblink_for_transfer()) plat_cable_reconnect();
+	if (g_xs.way.first) plat_cable_reconnect();
 	t_link = plat_now_ms();
 	hare_set_logs(xfer_logs_pack);
 	hare_set_report(xs_report_info, reportsend_card_remove);
@@ -2105,24 +2116,10 @@ static bool xs_open(app *a, int way)
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
-	/* The hotspot begun and never waited on (hotspot.h): the screen's
-	 * loading bar moves while the Wi-Fi goes off, the radio comes on and
-	 * hostapd comes up (xs_tick polls it), and its code is shown once it is
-	 * up. Here it waited, on a still panel, for all of that, up to
-	 * hotspot_poll's fifteen seconds for hostapd (2026-12-03). */
-	if (!webway_open(&g_xs.way, HOT_FILES, hot ? WEBWAY_HOTSPOT : cable ? WEBWAY_CABLE
-	                                       : phone ? WEBWAY_PHONE : WEBWAY_WIFI)) {
-		menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
-
-		hare_set_folders(NULL, 0);
-		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
-		return false;
-	}
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
 
 		hare_set_folders(NULL, 0);
-		if (cable) usblink_after_transfer(db_dev());
 		webway_close(&g_xs.way);
 		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
 		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);

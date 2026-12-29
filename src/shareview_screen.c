@@ -208,10 +208,7 @@ static bool op_browser_addr(char *addr, unsigned n)
 
 static void browser_link_end(void)
 {
-	const bool cable = on_cable();
-
 	webway_close(&g_via);
-	if (cable) usblink_after_transfer(db_dev());
 	g_join_page = false;
 }
 
@@ -1010,7 +1007,6 @@ static code_at browsers_start(watch_way way)
 	if (way == WATCH_USB && !on_cable()) {
 		if (!shareusb_available()) return CODE_USB_GONE;
 		webway_open(&g_via, HOT_WATCH, WEBWAY_CABLE);
-		usblink_for_transfer();
 	}
 	if (way == WATCH_HOTSPOT) {
 		if (!on_hotspot()) {

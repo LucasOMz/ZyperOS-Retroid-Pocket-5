@@ -24,17 +24,21 @@ typedef struct {
 	hotspot_state hs;       /* the hotspot's, at the last look */
 	bool          came_up;  /* it came up: a failure after is its stop, not its start */
 	bool          failed;
+	bool          first;    /* the cable's: nobody had its link before, so it may be made fresh */
 } webway;
 
 /* The hotspot begun, or shared with who has it (hotspotuse.h), and never
- * waited on; every other way is there already. False when it cannot be. */
+ * waited on; the cable's link asked for, or shared too (usblink.h: each open
+ * owes one close); every other way is there already. False when the hotspot
+ * cannot be. */
 bool webway_open(webway *w, hotspot_user user, webway_kind kind);
 /* Each pass of the screen's loop: the hotspot a step on, its questions
  * answered, and for File Transfer zyperos.local on it as soon as it is up (a
  * share's name is its door's, sharefront.h, which knows who else has it, and
  * Player 2's address is a path that is not typed there). */
 void webway_poll(webway *w);
-/* The end, the page's server gone already. A second call does nothing. */
+/* The end, the page's server gone already: the hotspot or the cable's link let
+ * go, for whoever else has it to keep. A second call does nothing. */
 void webway_close(webway *w);
 
 static inline bool webway_hot(const webway *w) { return w->kind == WEBWAY_HOTSPOT; }

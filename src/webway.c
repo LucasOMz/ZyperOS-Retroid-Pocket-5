@@ -6,12 +6,15 @@
 #include <string.h>
 
 #include "captive.h"
+#include "db.h"
 #include "mdns.h"
 #include "sshlink.h"
+#include "usblink.h"
 
 bool webway_open(webway *w, hotspot_user user, webway_kind kind)
 {
 	*w = (webway){ .user = user, .kind = kind, .hs = HOTSPOT_OFF };
+	if (kind == WEBWAY_CABLE) w->first = usblink_for_transfer();
 	if (kind != WEBWAY_HOTSPOT) return true;
 	if (!hotspot_acquire(user)) {
 		w->kind = WEBWAY_WIFI;          /* nothing held, nothing to let go */
@@ -38,6 +41,7 @@ void webway_poll(webway *w)
 void webway_close(webway *w)
 {
 	if (webway_hot(w)) hotspot_release(w->user);
+	if (w->kind == WEBWAY_CABLE) usblink_after_transfer(db_dev());
 	*w = (webway){ .user = w->user, .kind = WEBWAY_WIFI, .hs = HOTSPOT_OFF };
 }
 

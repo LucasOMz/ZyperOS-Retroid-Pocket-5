@@ -14,6 +14,8 @@ static int g_port80;
 #include "../src/captivedns.h"
 #include "../src/httpd.h"
 #include "../src/p2.h"
+#include "../src/db.h"
+#include "../src/usblink.h"
 #include "../src/webway.h"
 #include "joins.h"
 
@@ -38,6 +40,9 @@ hotspot_state hotspot_poll(void)
 void hotspot_stop(void) { captivedns_close(); g_radio = HOTSPOT_OFF; }
 const char *hotspot_addr(void) { return HOME; }
 int hotspot_phones(void) { return 0; }
+db *db_dev(void) { return NULL; }
+bool usblink_for_transfer(void) { return true; }
+void usblink_after_transfer(db *dev) { (void)dev; }
 
 /* ---- the launcher round address_look ---------------------------------------- */
 static struct { bool on; } g_xs;
