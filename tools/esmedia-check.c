@@ -722,6 +722,27 @@ int main(void)
 		CHECK(!es_index_has(NULL, "Ember Keep.gba", "Ember Keep", ES_COVER));
 		CHECK(!es_take(roms, "") && !es_take(NULL, "gba"));
 		es_drop(NULL);
+
+		/* A game with nothing in the folders' listing is not looked for on
+		 * the card again: what is put there later is found once the folder
+		 * is forgotten, as whatever puts it there has it */
+		CHECK(!es_media(roms, "gba", "Salt Runner.gba", "Salt Runner", ES_COVER, true, out, sizeof out));
+		put("Roms/gba/images/Salt Runner-image.png", "png");
+		CHECK(!es_media(roms, "gba", "Salt Runner.gba", "Salt Runner", ES_COVER, true, out, sizeof out));
+		es_forget_folder(roms, "gba");
+		CHECK(es_media(roms, "gba", "Salt Runner.gba", "Salt Runner", ES_COVER, true, out, sizeof out) &&
+		      ends(out, "/images/Salt Runner-image.png"));
+		/* and a rename has it forgotten, with no entry in the list to move */
+		{
+			char from[400], to[400];
+
+			snprintf(from, sizeof from, "%s/gba/images/Salt Runner-image.png", roms);
+			snprintf(to, sizeof to, "%s/gba/images/Salt Run-image.png", roms);
+			CHECK(!rename(from, to));
+			CHECK(!es_list_rename(roms, "gba", "Salt Runner.gba", "Salt Runner", "Salt Run.gba", NULL, NULL, 0));
+			CHECK(es_media(roms, "gba", "Salt Run.gba", "Salt Run", ES_COVER, true, out, sizeof out) &&
+			      ends(out, "/images/Salt Run-image.png"));
+		}
 	}
 
 	printf("details:\n");

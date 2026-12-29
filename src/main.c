@@ -3072,6 +3072,11 @@ static bool es_art_whole_cover(const void *es, const char *file, const char *ste
 	return es_art_listed(es, file, stem, ES_COVER);
 }
 
+static bool es_art_whole_video(const void *es, const char *file, const char *stem)
+{
+	return es_art_listed(es, file, stem, ES_VIDEO);
+}
+
 static void es_art_close(const void *es)
 {
 	es_drop(es);
@@ -3080,7 +3085,7 @@ static void es_art_close(const void *es)
 static void es_art_hooks(void)
 {
 	art_es_media(es_art_cover, es_art_video);
-	art_es_whole(&(art_es_folder){ es_art_open, es_art_whole_cover, es_art_close });
+	art_es_whole(&(art_es_folder){ es_art_open, es_art_whole_cover, es_art_whole_video, es_art_close });
 }
 
 static bool es_cover_late(const char *key, char *path, size_t n)

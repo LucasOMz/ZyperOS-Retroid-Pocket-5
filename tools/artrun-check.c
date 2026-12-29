@@ -461,12 +461,14 @@ static bool part_left(void)
 
 /* EmulationStation's cover, as the launcher looks for it: here only
  * images/<name>-image.jpg */
+static int g_each_asked;
 static bool es_cover(const char *dir, const char *file, const char *stem)
 {
 	char p[700];
 
 	(void)file;
 	snprintf(p, sizeof p, "%s/images/%s-image.jpg", dir, stem);
+	g_each_asked++;
 	return access(p, F_OK) == 0;
 }
 
@@ -481,6 +483,13 @@ static bool whole_cover(const void *media, const char *file, const char *stem)
 {
 	g_whole_asked++;
 	return media == &g_whole_open && !strcmp(stem, "Hit Game") && !strncmp(file, "Hit Game.", 9);
+}
+static bool whole_all(const void *media, const char *file, const char *stem)
+{
+	(void)file;
+	(void)stem;
+	g_whole_asked++;
+	return media == &g_whole_open;
 }
 static void whole_close(const void *media)
 {
@@ -731,11 +740,19 @@ int main(void)
 			int each = art_missing(g_shelf, "gb", NULL, NULL), whole;
 
 			remove(p);      /* the folder's answer, with no look at the file */
-			art_es_whole(&(art_es_folder){ whole_open, whole_cover, whole_close });
+			art_es_whole(&(art_es_folder){ whole_open, whole_cover, whole_cover, whole_close });
 			whole = art_missing(g_shelf, "gb", NULL, NULL);
 			CHECK(whole == each && g_whole_asked > 0 && g_whole_open == 0,
 			      "missing by the folder's answer %d, by each game's %d (%d asked, %d open)",
 			      whole, each, g_whole_asked, g_whole_open);
+			/* A run begins with the folder's answer too: where every
+			 * game has one, no game's files are looked for at all */
+			art_es_whole(&(art_es_folder){ whole_open, whole_all, whole_all, whole_close });
+			g_each_asked = g_whole_asked = 0;
+			CHECK(run(NULL, &st) == 0, "the run did not finish");
+			CHECK(g_each_asked == 0 && g_whole_asked > 0 && g_whole_open == 0 && g_nreq == 0,
+			      "a run on a shelf with every cover: %d games' files looked for, %d asked of the folder "
+			      "(%d open), %d request(s)", g_each_asked, g_whole_asked, g_whole_open, g_nreq);
 			art_es_whole(&(art_es_folder){ 0 });
 		}
 		art_es_media(NULL, NULL);

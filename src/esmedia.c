@@ -786,6 +786,7 @@ static int entry_of(const es_index *x, const char *file, const char *name)
 typedef struct {
 	unsigned dirs;
 	bool     listed;
+	bool     has[2];         /* es_index_has, by es_kind */
 	char     media[M_COUNT][ES_PATH];
 } es_seen;
 
@@ -801,10 +802,12 @@ static bool seen(const char *roms, const char *folder, const char *file, const c
 	pthread_mutex_lock(&g_lock);
 	if (!(x = index_find(roms, folder))) { pthread_mutex_unlock(&g_lock); return false; }
 	s->dirs = x->dirs;
+	s->has[ES_COVER] = es_index_has(x, file, name, ES_COVER);
+	s->has[ES_VIDEO] = es_index_has(x, file, name, ES_VIDEO);
 	if ((i = entry_of(x, file, name)) >= 0) {
 		s->listed = true;
 		for (int k = 0; k < M_COUNT; k++)
-			if (x->g[i].media[k]) snprintf(s->media[k], ES_PATH, "%s", x->g[i].media[k]);
+			if (x->g[i].there & 1u << k) snprintf(s->media[k], ES_PATH, "%s", x->g[i].media[k]);
 	}
 	pthread_mutex_unlock(&g_lock);
 	return true;
@@ -835,7 +838,9 @@ bool es_media(const char *roms, const char *folder, const char *file, const char
 
 	if (!out || !n) return false;
 	out[0] = '\0';
-	if (!seen(roms, folder, file, name, wait, &s) || (!s.dirs && !s.listed)) return false;
+	/* Nothing is looked for on the card that its folders' listing did not
+	 * have: each such look is a read of a whole folder there */
+	if (!seen(roms, folder, file, name, wait, &s) || !s.has[kind]) return false;
 	if (kind == ES_VIDEO)
 		return listed(roms, folder, s.media[M_VIDEO], out, n) ||
 		       by_names(roms, folder, name, s.dirs, VIDEO_NAMES, NAMES(VIDEO_NAMES), out, n) ||
@@ -1264,8 +1269,12 @@ bool es_list_rename(const char *roms, const char *folder, const char *file, cons
 	FILE *f;
 	bool ok = false;
 
-	if (!locate(roms, folder, file, name, &off, &len) || !(buf = list_read(roms, folder, &blen)))
+	if (!locate(roms, folder, file, name, &off, &len) || !(buf = list_read(roms, folder, &blen))) {
+		/* No entry of its own: its pictures found by its name moved all
+		 * the same, and the folder is read again for the new one */
+		es_forget_folder(roms, folder);
 		return false;
+	}
 	if ((size_t)off + (size_t)len > blen || !next_game(buf + off, buf + off + len, &gs, &ge, &bb, &be) ||
 	    !(ed = calloc(ES_EDITS, sizeof *ed))) {
 		free(buf);

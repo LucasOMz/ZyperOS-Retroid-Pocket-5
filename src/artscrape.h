@@ -167,12 +167,14 @@ int art_count_missing(const systems_cfg *sys, const char *roms_dir);
 void art_es_media(bool (*cover)(const char *dir, const char *file, const char *stem),
                   bool (*video)(const char *dir, const char *file, const char *stem));
 
-/* The cover's question for a whole folder of games (art_missing): its media
- * read once by `open`, then `cover` a game with no look at the card. Unset,
- * or with nothing opened, each game is asked by art_es_media's. */
+/* Both questions for a whole folder of games (art_missing, and a run as it
+ * begins with one): its media read once by `open`, then a game is asked about
+ * with no look at the card. Unset, or with nothing opened, each game is asked
+ * by art_es_media's. */
 typedef struct {
 	const void *(*open)(const char *dir);
 	bool (*cover)(const void *media, const char *file, const char *stem);
+	bool (*video)(const void *media, const char *file, const char *stem);
 	void (*close)(const void *media);
 } art_es_folder;
 void art_es_whole(const art_es_folder *how);
