@@ -18,19 +18,25 @@ typedef struct {
 	/* End of this source in the hardware queue, in monotonic 48 kHz
 	 * frames. No other producer can add to this time. */
 	uint64_t presented;
+	/* The volume's boost (src/boost.h) as this source was told it, dB. A
+	 * source never applies it: the worker does, once, to the game and the
+	 * music together. */
+	int boost;
 	int16_t data[MIX_CAP * 2];
 } mix_ring;
 
 typedef struct {
 	mix_ring *q;
 	int fd;
+	int boost;   /* kept here too, for the ring of the next connection */
 } mix_client;
 
 #include "mixlevels.h"
 
 typedef struct {
-	mix_levels levels;
 	unsigned source, mute;
+	unsigned game;    /* Game Volume, 0 to MIX_LEVELS (src/mixlevels.h) */
+	unsigned event;   /* counts what can bring an output back (mix_event) */
 	float local_gain;
 	char device[128], link[64];
 } mix_request;
@@ -93,6 +99,9 @@ static inline int mix_send(int fd, const mix_request *req, int share)
 	return sendmsg(fd, &msg, MSG_NOSIGNAL) == (ssize_t)sizeof *req ? 0 : -1;
 }
 
+#define MIX_LOAD(p) __atomic_load_n((p), __ATOMIC_ACQUIRE)
+#define MIX_STORE(p, x) __atomic_store_n((p), (x), __ATOMIC_RELEASE)
+
 static inline bool mix_join_gain(mix_client *s, enum mix_source source, float local_gain)
 {
 	mix_request req = { .source = source, .local_gain = local_gain };
@@ -106,6 +115,7 @@ static inline bool mix_join_gain(mix_client *s, enum mix_source source, float lo
 	if (!ftruncate(mem, sizeof(mix_ring))) {
 		mix_ring *q = mmap(NULL, sizeof *q, PROT_READ | PROT_WRITE, MAP_SHARED, mem, 0);
 		if (q != MAP_FAILED) {
+			q->boost = s->boost;
 			if (!mix_send(s->fd, &req, mem)) {
 				close(mem);
 				s->q = q;
@@ -126,8 +136,21 @@ static inline bool mix_join(mix_client *s, enum mix_source source)
 	return mix_join_gain(s, source, 1.0f);
 }
 
-#define MIX_LOAD(p) __atomic_load_n((p), __ATOMIC_ACQUIRE)
-#define MIX_STORE(p, x) __atomic_store_n((p), (x), __ATOMIC_RELEASE)
+/* The boost, told to the worker. It is heard from the next block on. */
+static inline void mix_boost(mix_client *s, int db)
+{
+	s->boost = db;
+	if (s->q) MIX_STORE(&s->q->boost, db);
+}
+
+/* The worker of this connection is gone. Nothing takes samples from the ring
+ * any more, and a new connection needs a new worker, which the launcher
+ * starts (mix_route) and then says to every source. */
+static inline bool mix_lost(const mix_client *s)
+{
+	struct pollfd fd = { .fd = s->fd };
+	return s->q && poll(&fd, 1, 0) > 0 && (fd.revents & (POLLHUP | POLLERR));
+}
 
 static inline unsigned mix_queued(const mix_client *s)
 {
@@ -171,6 +194,9 @@ static inline size_t mix_write(mix_client *s, const int16_t *in, size_t n)
 	unsigned at = w % MIX_CAP, first = MIX_CAP - at;
 
 	if (n > room) n = room;
+	/* Asked at each write: a worker that ended in the middle of a block has
+	 * left "sleeping" clear, and no write would ever wake it and find out. */
+	if (mix_lost(s)) MIX_STORE(&q->failed, 1);
 	if (!n || MIX_LOAD(&q->failed)) return 0;
 	if (first > n) first = (unsigned)n;
 	memcpy(q->data + 2 * at, in, first * 2 * sizeof *in);
@@ -234,13 +260,26 @@ static inline void mix_leave(mix_client *s, bool drain)
 	close(s->fd);
 }
 
-bool mix_route(const char *device, const char *link, bool mute, mix_levels levels);
+/* The launcher's side. mix_route says where the sound goes and starts the
+ * worker when none lives; mix_event says that something happened which can
+ * bring back an output that failed (a wake, a game's start, a PLAY), and the
+ * next route carries it. mix_restarted is true once after a worker took the
+ * place of one that ended: the sources have to be told to connect again. */
+bool mix_route(const char *device, const char *link, bool mute, unsigned game);
+void mix_event(void);
+bool mix_restarted(void);
 int mix_worker(int listener);
 bool mix_release(void);
 
 #else
 static inline bool mix_enabled(void) { return false; }
 static inline bool mix_release(void) { return true; }
-static inline bool mix_route(const char *device, const char *link, bool mute, mix_levels levels) { return false; }
+static inline void mix_event(void) { }
+static inline bool mix_restarted(void) { return false; }
+static inline bool mix_route(const char *device, const char *link, bool mute, unsigned game)
+{
+	(void)device; (void)link; (void)mute; (void)game;
+	return false;
+}
 #endif
 #endif

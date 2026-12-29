@@ -787,6 +787,18 @@ void diatom_port_audio_discard(void)
 	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
 }
 
+/* The game's alone, here */
+bool diatom_port_audio_boost(int db) { (void)db; return false; }
+
+bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float right)
+{
+	(void)mono;
+	(void)n;
+	(void)left;
+	(void)right;
+	return false;
+}
+
 size_t diatom_port_audio_queued(void)
 {
 	if (g_vaudio) {

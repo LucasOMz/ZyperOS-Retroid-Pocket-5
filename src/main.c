@@ -7755,34 +7755,12 @@ static unsigned shot_zyper_ms(void)
 	return (shot_press == SHOT_OPEN ? 0u : 1000u) + (anim_now() - shot_t0);
 }
 
-/* Only a console owns this title. Its config and cursor are stable while
- * MENU is open, and the tab callback also names the panel during close. */
-static const char *console_title;
-
-static const char *console_tab_name(int tab)
-{
-	return tab == 0 ? console_title : T(S_SYSMENU_TAB_SOUND);
-}
-
 /* How the shelf's menu is drawn from `screen`: ZyperOS's own on the systems
  * row, the top one, which is the one Zyper is in, and a system's on a game
  * list, which is where it gains rows that belong to that system. The menu
  * and its --menu shot both take it from here. */
-menu_style zyperos_menu_style(sysmenu_ctx *c)
+menu_style zyperos_menu_style(app *a, int screen)
 {
-	app *a = c->a;
-	int screen = c->screen;
-	menu_tabs *tabs = screen == SCREEN_GAMES ? NULL : &g_tabs;
-
-	if (screen == SCREEN_GAMES && mix_menu_available()) {
-		const system_cfg *sc = &a->sys.systems[a->sys_cursor];
-
-		if (sc->core[0]) {
-			console_title = sc->name;
-			c->console = (menu_tabs){ .count = 2, .name = console_tab_name };
-			tabs = &c->console;
-		}
-	}
 	return (menu_style){
 		/* Measured across every system and every display mode, so the panel
 		 * does not resize while Display Mode is being cycled on it. */
@@ -7792,7 +7770,8 @@ menu_style zyperos_menu_style(sysmenu_ctx *c)
 		 * shelf's color - which tick_tint is still moving while it is open. */
 		.follow_tint = screen != SCREEN_SYSTEMS,
 		.zyper       = screen == SCREEN_SYSTEMS,
-		.tabs        = tabs,
+		/* The ZyperOS menu's tabs; a system's menu is one list */
+		.tabs        = screen != SCREEN_GAMES ? &g_tabs : NULL,
 		/* and the themes' chips on Display's Theme row */
 		.row_mark    = screen != SCREEN_GAMES ? look_row_mark : NULL,
 	};
@@ -7801,11 +7780,10 @@ menu_style zyperos_menu_style(sysmenu_ctx *c)
 void zyperos_menu_draw(app *a, int sel)
 {
 	menu_row rows[MENU_MAX_ROWS];
-	sysmenu_ctx c = { .a = a, .screen = a->screen };
-	const menu_style st = zyperos_menu_style(&c);
+	menu_bufs bufs;
 	const char *heading;
-	if (c.console.count) c.console.at = c.console.from = shot_console_tab;
-	int n = sysmenu_build(&c, rows, MENU_MAX_ROWS, &heading);
+	int n = menu_build(a, a->screen, a->sys_cursor, rows, &bufs, &heading);
+	const menu_style st = zyperos_menu_style(a, a->screen);
 	unsigned zms = shot_zyper_ms();
 	float k = 1.0f;
 	zr_rig zy;
@@ -7838,16 +7816,8 @@ int sysmenu_build(void *ctx, menu_row *rows, int max,
                   const char **heading)
 {
 	sysmenu_ctx *c = ctx;
-	int n;
-
-	if (c->console.at) {
-		*heading = console_tab_name(c->console.at);
-		n = mix_menu_rows(g_mix_levels, rows, c->bufs.choice, c->bufs.sound, c->bufs.id);
-		for (int i = 0; i < n; i++) c->bufs.vcol[i] = 0;
-		c->bufs.n_ids = n;
-	} else {
-		n = menu_build(c->a, c->screen, c->a->sys_cursor, rows, &c->bufs, heading);
-	}
+	int n = menu_build(c->a, c->screen, c->a->sys_cursor, rows, &c->bufs,
+	                   heading);
 
 	return n > max ? max : n;
 }
@@ -9686,7 +9656,7 @@ int main(int argc, char *argv[])
 				i++;
 			}
 		}
-		/* --gm-tab N: 0 Game, 1 Display, 2 Controls, 3 Achievements, 4 Sound */
+		/* --gm-tab N: 0 Game, 1 Display, 2 Controls, 3 Achievements */
 		else if (!strcmp(argv[i], "--gm-tab") && i + 1 < argc) shot_gamemenu_tab = atoi(argv[++i]);
 		/* --dmode NAME: every system's display mode, for a shot of its row
 		 * and its caption (display.<TAG>'s value: stretch, aspect, ...) */

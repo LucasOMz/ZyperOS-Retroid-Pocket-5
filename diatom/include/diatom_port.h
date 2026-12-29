@@ -401,6 +401,15 @@ size_t diatom_port_audio_queued(void);
  * Other sources on a shared device keep playing. */
 void diatom_port_audio_discard(void);
 
+/* An output that other sources share with the game boosts what they make
+ * together (the volume past its top): true, and the host leaves the game's
+ * own sound as it is. False from a port whose output is the game's alone. */
+bool diatom_port_audio_boost(int db);
+/* A short sound beside the game's, `n` mono frames at 48 kHz, each side's
+ * share given: true when the port plays it. False, and the host mixes it
+ * into the game's. */
+bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float right);
+
 /* WHERE the sound goes, named the way this port's audio system names a device -
  * an ALSA device string on the Brick, an SDL device name on the desktop.
  *

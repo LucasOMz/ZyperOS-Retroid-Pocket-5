@@ -6,8 +6,47 @@
 #include "pcm_out.h"
 #include "pcmmix.h"
 
+#include "eqdsp.h"
 #include "spawn.h"
+#include "xrunburst.h"
+#include <sched.h>
+#include <signal.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
+
+/* With nothing to play the output is let go after this long, as the
+ * interface sounds let theirs go (UIS_LINGER_MS): a menu's next press finds
+ * it open, and a handheld left alone does not keep the codec awake. */
+#ifndef MIX_LINGER_MS
+#define MIX_LINGER_MS 10000
+#endif
+#define MIX_RATE 48000u
+
+/* ---- the launcher's side -------------------------------------------------- */
+
+static struct {
+	int         fd;        /* the control connection, -1 none */
+	long        pid;       /* the worker this launcher started, 0 none */
+	mix_request sent;      /* what that worker was last told */
+	mix_request asked;     /* the request it was last started or told with */
+	int         early;     /* how many in a row ended right after their start */
+	bool        held;      /* too many: the next waits until something happens */
+	bool        tried;     /* a worker was started before: the next one is another */
+	bool        again;     /* it was, and the sources were not told yet */
+	bool        stopped;   /* released: the launcher is on its way out */
+	unsigned    event;
+	uint64_t    born;
+} L = { .fd = -1 };
+
+void mix_event(void) { L.event++; }
+
+bool mix_restarted(void)
+{
+	const bool again = L.again;
+
+	L.again = false;
+	return again;
+}
 
 /* Bind before spawning. The kernel queues registrations while the worker
  * starts. The launcher never waits for an ALSA open or a worker reply. */
@@ -24,57 +63,93 @@ static int start_worker(void)
 	int err = errno;
 	close(listener);
 	if (pid < 0) { errno = err; return -1; }
+	L.pid = pid;
 	return mix_socket(false);
 }
 
-static int control_fd = -1;
-static bool stopped;
-
-/* A standalone port opens a Bluetooth PCM itself. The launcher exits
- * before that process starts. Only this exclusive transfer needs an
- * acknowledgement. Diatom, MP4 and UI never wait for a handover. */
-bool mix_release(void)
+static bool hung_up(int fd)
 {
-	if (control_fd < 0) return !stopped;
-	struct pollfd pfd = { .fd = control_fd, .events = POLLIN };
-	mix_request end = { .source = MIX_CONTROL };
-	char ack;
-	int r = -1;
-	if (!mix_send(control_fd, &end, -1)) {
-		do r = poll(&pfd, 1, -1); while (r < 0 && errno == EINTR);
-	}
-	bool ok = r > 0 && recv(control_fd, &ack, 1, 0) == 1 && ack == 'd';
-	close(control_fd);
-	control_fd = -1;
-	stopped = true;
-	return ok;
+	struct pollfd p = { .fd = fd };
+	return poll(&p, 1, 0) > 0 && (p.revents & (POLLHUP | POLLERR));
 }
 
-bool mix_route(const char *device, const char *link, bool mute, mix_levels levels)
+/* The launcher is about to end and a port opens the output itself, a
+ * Bluetooth headset for itself alone. Only this exclusive transfer needs an
+ * answer; Diatom, MP4 and UI never wait for a handover. True when the output
+ * is free: the worker let it go, or no worker lives that could hold it. */
+#define MIX_RELEASE_MS 2000
+
+bool mix_release(void)
 {
-	static mix_request sent;
-	mix_request req = { .source = MIX_CONTROL, .mute = mute, .levels = levels };
+	mix_request end = { .source = MIX_CONTROL };
+	struct pollfd p = { .fd = L.fd, .events = POLLIN };
+	bool stuck = false;
+	int r;
+
+	if (L.fd >= 0 && !mix_send(L.fd, &end, -1)) {
+		do r = poll(&p, 1, MIX_RELEASE_MS); while (r < 0 && errno == EINTR);
+		/* An answer or the end of the connection: both are a free output */
+		stuck = r <= 0;
+	}
+	if (stuck && L.pid > 0) {
+		/* Held in a device that does not return. Its own child can be ended,
+		 * which closes the device for certain. */
+		fprintf(stderr, "mix: the worker does not let the output go; ended\n");
+		kill((pid_t)L.pid, SIGKILL);
+		while (!spawn_ended(L.pid, NULL)) usleep(1000);
+		L.pid = 0;
+		stuck = false;
+	}
+	if (stuck) return false;    /* the launcher stays, and its sound with it */
+	if (L.fd >= 0) close(L.fd);
+	L.fd = -1;
+	L.stopped = true;
+	return true;
+}
+
+bool mix_route(const char *device, const char *link, bool mute, unsigned game)
+{
+	mix_request req = { .source = MIX_CONTROL, .mute = mute, .game = game, .event = L.event };
 
 	snprintf(req.device, sizeof req.device, "%s", *device ? device : "default");
 	snprintf(req.link, sizeof req.link, "%s", link);
-	if (stopped) return false;
-	if (control_fd < 0) control_fd = start_worker();
-	if (control_fd < 0) {
-		perror("mix: starting worker");
-		stopped = true;
+	if (L.stopped) return false;
+	if (L.fd >= 0 && hung_up(L.fd)) {
+		close(L.fd);
+		L.fd = -1;
+		fprintf(stderr, "mix: the worker ended\n");
+		/* One that ends as soon as it starts would be started for ever.
+		 * After the second in a row the next waits for another request. */
+		L.early = mix_clock() - L.born < MIX_RATE ? L.early + 1 : 0;
+		L.held = L.early > 1;
+	}
+	if (L.fd < 0) {
+		if (L.pid > 0 && spawn_ended(L.pid, NULL)) L.pid = 0;
+		if (L.held && !memcmp(&req, &L.asked, sizeof req)) return false;
+		L.fd = start_worker();
+		L.again = L.tried;
+		L.tried = true;
+		L.born = mix_clock();
+		memset(&L.sent, 0, sizeof L.sent);
+		L.held = L.fd < 0;
+		L.asked = req;
+		if (L.held) {
+			perror("mix: starting worker");
+			L.again = false;
+			return false;
+		}
+	}
+	if (!memcmp(&req, &L.sent, sizeof req)) return true;
+	if (mix_send(L.fd, &req, -1)) {
+		/* It ended between the look and this: the next route finds that */
+		if (errno != EPIPE && errno != ECONNRESET) perror("mix: sending route");
 		return false;
 	}
-	if (!memcmp(&req, &sent, sizeof req)) return true;
-	if (mix_send(control_fd, &req, -1)) {
-		perror("mix: sending route");
-		close(control_fd);
-		control_fd = -1;
-		stopped = true;
-		return false;
-	}
-	sent = req;
+	L.sent = L.asked = req;
 	return true;
 }
+
+/* ---- the worker ------------------------------------------------------------ */
 
 typedef struct {
 	mix_ring *q;
@@ -99,7 +174,7 @@ static bool receive(int fd, input *in, mix_request *route)
 	if (!c) {
 		if (n == 1 && in->q) return true;  /* wake */
 		if (n != sizeof msg || msg.source != MIX_CONTROL || in->q ||
-		    msg.levels.mode >= MIX_MODES || msg.levels.game > MIX_LEVELS || msg.levels.player > MIX_LEVELS ||
+		    msg.game > MIX_LEVELS ||
 		    !memchr(msg.device, 0, sizeof msg.device) || !memchr(msg.link, 0, sizeof msg.link))
 			return false;
 		*route = msg;
@@ -144,13 +219,16 @@ static unsigned available(input *in, unsigned *read)
 #define INPUTS (2 * MIX_COUNT)   /* old connections may be closing on a new session */
 #define RAMP_STEP ((int)((PCMMIX_UNITY + MIX_PERIOD - 1) / MIX_PERIOD))
 
-/* One scale per stereo frame. A level change takes effect on the next
- * block without a PCM handover, including on an already open headset. */
-static void add_source(input *in, unsigned *r, unsigned n, int32_t *acc,
-                       unsigned level, bool local)
+/* A gain moves by RAMP_STEP a frame at most, so a level that changes is
+ * heard as a turn and never as a step. */
+static int toward(int now, int target)
 {
-	int target = (int)(level * PCMMIX_UNITY / MIX_LEVELS);
-	if (local) target = (int)(target * in->local_gain);
+	int d = target - now;
+	return now + (d > RAMP_STEP ? RAMP_STEP : d < -RAMP_STEP ? -RAMP_STEP : d);
+}
+
+static void add_source(input *in, unsigned *r, unsigned n, int32_t *acc, int target)
+{
 	if (!in->started) { in->gain = target; in->started = true; }
 	if (in->gain == PCMMIX_UNITY && target == PCMMIX_UNITY) {
 		pcmmix_take(in->q->data, MIX_CAP, r, *r + n, acc, (int)n);
@@ -158,21 +236,68 @@ static void add_source(input *in, unsigned *r, unsigned n, int32_t *acc,
 	}
 	for (unsigned k = 0; k < n; k++) {
 		const int16_t *pair = &in->q->data[2 * ((*r)++ % MIX_CAP)];
-		int d = target - in->gain;
-		in->gain += d > RAMP_STEP ? RAMP_STEP : d < -RAMP_STEP ? -RAMP_STEP : d;
+		in->gain = toward(in->gain, target);
 		acc[2*k]     += pair[0] * in->gain / PCMMIX_UNITY;
 		acc[2*k + 1] += pair[1] * in->gain / PCMMIX_UNITY;
 	}
 }
 
-static bool render(struct pollfd *fds, input *inputs, pcm_out *out, int *gain,
-                   bool mute, bool local, mix_levels levels)
+/* What the volume keys mean by the sound: the game and the music, one sum.
+ * The boost (src/boost.h) goes on it here, once, with the limiter it has
+ * always had (src/eqdsp.h), and never on the interface's sounds or the menu
+ * music. A game or a song alone comes out as its own program made it before
+ * there was a mix, sample for sample. */
+typedef struct {
+	eq_state eq;
+	bool     live;    /* it sounded in the block before */
+	int      post;    /* the speaker's headroom for a game alone, after the
+	                   * limiter as its own port applies it, 1/32768ths */
+	int      wet;     /* how much of the limiter is heard without a boost:
+	                   * all of it while two sound, none for one */
+} program;
+
+
+static void program_run(program *p, int32_t *acc, unsigned n, int db, bool two, int post)
 {
-	int32_t acc[2 * MIX_PERIOD] = { 0 };
+	float f[2 * MIX_PERIOD];
+
+	if (!p->eq.rate) eq_init(&p->eq, (int)MIX_RATE);
+	if (p->live) eq_gain(&p->eq, db);
+	else { eq_gain_jump(&p->eq, db); p->post = post; p->wet = 0; p->eq.lim = 0; }
+	p->live = true;
+	if (eq_gain_active(&p->eq)) {
+		for (unsigned i = 0; i < 2 * n; i++) f[i] = (float)acc[i];
+		eq_gain_run(&p->eq, f, (int)n);
+		for (unsigned i = 0; i < 2 * n; i++) acc[i] = eq_s16(f[i]);
+		p->wet = PCMMIX_UNITY;
+	} else if (two || p->wet) {
+		if (!p->wet) p->eq.lim = 0;
+		for (unsigned i = 0; i < 2 * n; i++) f[i] = (float)acc[i];
+		eq_gain_run(&p->eq, f, (int)n);
+		for (unsigned i = 0; i < n; i++) {
+			p->wet = toward(p->wet, two ? PCMMIX_UNITY : 0);
+			for (unsigned c = 2 * i; c < 2 * i + 2; c++)
+				acc[c] += (int)((int64_t)(eq_s16(f[c]) - acc[c]) * p->wet / PCMMIX_UNITY);
+		}
+	}
+	if (p->post == PCMMIX_UNITY && post == PCMMIX_UNITY) return;
+	for (unsigned i = 0; i < n; i++) {
+		p->post = toward(p->post, post);
+		acc[2*i]     = (int32_t)((int64_t)acc[2*i] * p->post / PCMMIX_UNITY);
+		acc[2*i + 1] = (int32_t)((int64_t)acc[2*i + 1] * p->post / PCMMIX_UNITY);
+	}
+}
+
+static bool render(struct pollfd *fds, input *inputs, pcm_out *out, program *prog, int *gain,
+                   const mix_request *route)
+{
+	const bool local = !strcmp(route->device, "default");
+	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 };
 	int16_t pcm[2 * MIX_PERIOD];
 	unsigned ends[INPUTS] = { 0 }, used[INPUTS] = { 0 };
-	unsigned frames = 0;
-	bool music = false;
+	unsigned frames = 0, sounding = 0;
+	bool music = false, game = false;
+	int db = 0, head = PCMMIX_UNITY;
 
 	/* Snapshot every input before deciding what is audible. The player
 	 * can be connected for hours while stopped. Only actual samples
@@ -184,30 +309,48 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, int *gain,
 		if (n > MIX_CAP) return false;
 		used[i] = n < MIX_PERIOD ? n : MIX_PERIOD;
 		if (used[i] > frames) frames = used[i];
-		/* Keep Music Only through a short decoder underrun. A pause,
-		 * stop, seek or end clears started through the discard cursor. */
+		/* Keep the song in front through a short decoder underrun. A
+		 * pause, stop, seek or end clears started through the discard
+		 * cursor. */
 		if (in->source == MIX_PLAYER && (n || in->started)) music = true;
+		if ((in->source == MIX_PLAYER || in->source == MIX_GAME) && used[i]) {
+			int b = MIX_LOAD(&in->q->boost);
+			if (b > db) db = b;
+			if (used[i] > sounding) sounding = used[i];
+		}
 	}
 	for (int i = 1; i < INPUTS; i++) {
 		input *in = &inputs[i];
 		if (!used[i]) continue;
-		/* Fade any music already queued while the player takes its pause. */
-		unsigned level = MIX_LEVELS;
-		if (in->source == MIX_GAME)
-			level = music && levels.mode == MIX_MUSIC_ONLY ? 0 : levels.game;
-		else if (in->source == MIX_PLAYER)
-			level = levels.mode == MIX_OFF ? 0 : levels.player;
-		add_source(in, &ends[i], used[i], acc, level, local);
+		int own = local ? (int)lrintf(in->local_gain * PCMMIX_UNITY) : PCMMIX_UNITY;
+		if (in->source == MIX_GAME) {
+			/* Alone, a game is whole and its headroom comes after the
+			 * limiter. With a song it takes its level, and the headroom
+			 * is its own: the song has none. */
+			int target = music ? (int)((int64_t)own * route->game / MIX_LEVELS) : PCMMIX_UNITY;
+			if (!music) head = own;
+			game |= target || (in->started && in->gain);
+			add_source(in, &ends[i], used[i], both, target);
+		} else {
+			add_source(in, &ends[i], used[i], in->source == MIX_PLAYER ? both : acc, own);
+		}
+	}
+	if (sounding) {
+		program_run(prog, both, sounding, db, music && game, head);
+		for (unsigned i = 0; i < 2 * sounding; i++) acc[i] += both[i];
+	} else {
+		prog->live = false;
 	}
 	/* A short final write must not insert zeros between batches. Keep
 	 * unity for a quiet mix, including a game muted over a song. Limit
-	 * both channels together on simultaneous peaks, before narrowing. */
+	 * both channels together where an interface sound comes on top of a
+	 * full one, before narrowing. */
 	int peak = 0;
 	for (unsigned i = 0; i < frames * 2; i++)
 		if (abs(acc[i]) > peak) peak = abs(acc[i]);
 	int ceiling = peak > 32767 ? (int)(32767LL * PCMMIX_UNITY / peak) : PCMMIX_UNITY;
 	if (*gain > ceiling) *gain = ceiling;
-	pcmmix_out(acc, pcm, (int)frames, gain, mute ? 0 : ceiling, RAMP_STEP);
+	pcmmix_out(acc, pcm, (int)frames, gain, route->mute ? 0 : ceiling, RAMP_STEP);
 	if (frames && !pcm_out_write(out, pcm, (int)frames)) return false;
 	long delay = pcm_out_delay(out);
 	uint64_t now = mix_clock();
@@ -229,6 +372,39 @@ static bool render(struct pollfd *fds, input *inputs, pcm_out *out, int *gain,
 	return true;
 }
 
+/* MP4's own writer runs at real-time priority 10 (src/mp4d/pcm.c) and
+ * Diatom's SDL thread at the highest ordinary one. The one thread that now
+ * writes for both must not have less than either. */
+#define MIX_PRIORITY 10
+
+static void worker_priority(void)
+{
+	struct sched_param sp = { .sched_priority = MIX_PRIORITY };
+
+	if (!sched_setscheduler(0, SCHED_FIFO, &sp)) {
+		fprintf(stderr, "mix: the worker at real-time priority %d\n", MIX_PRIORITY);
+		return;
+	}
+	int err = errno;
+	bool nice_ok = !setpriority(PRIO_PROCESS, 0, -20);
+	fprintf(stderr, "mix: no real-time priority (%s); the worker at %s\n", strerror(err),
+	        nice_ok ? "nice -20" : "the ordinary one");
+}
+
+/* Underruns in the middle of a sound, a line for a burst of them. One after
+ * a quiet spell is ordinary and not counted. */
+static void count_dry(pcm_out *out, unsigned long *seen, xrun_burst *b, bool running, const char *device)
+{
+	const long long ms = (long long)(mix_clock() / (MIX_RATE / 1000));
+	char line[128], sink[32];
+
+	snprintf(sink, sizeof sink, "%.31s", device);
+	if (out->dry != *seen && running && xrun_hit(b, sink, ms, line, sizeof line))
+		fprintf(stderr, "mix: %s\n", line);
+	*seen = out->dry;
+	if (xrun_due(b, ms, line, sizeof line)) fprintf(stderr, "mix: %s\n", line);
+}
+
 int mix_worker(int listener)
 {
 	/* Only a socket passed by the launcher can start this mode. */
@@ -242,18 +418,33 @@ int mix_worker(int listener)
 	input inputs[INPUTS] = { 0 };
 	mix_request route = { 0 }, playing = { 0 };
 	pcm_out out = { .who = "mix", .rate = 48000, .buffer_us = 40000, .start = 1 };
+	program prog = { 0 };
+	xrun_burst dry = { 0 };
+	unsigned long dry_seen = 0;
+	uint64_t played = 0;        /* frames since the open */
+	uint64_t last = 0;          /* when the last block was written */
 	int gain = 0, peers = 0;
 	bool busy = false, failed = false;
+
+	worker_priority();
 
 	for (int i = 0; i < INPUTS; i++)
 		fds[i] = (struct pollfd){ .fd = i ? -1 : listener, .events = POLLIN };
 	for (;;) {
-		int count = poll(fds, INPUTS, busy ? 0 : -1);
+		int wait = -1;
+		if (out.pcm && !busy) {
+			uint64_t quiet = (mix_clock() - last) / (MIX_RATE / 1000);
+			wait = quiet < MIX_LINGER_MS ? (int)(MIX_LINGER_MS - quiet) : 0;
+		}
+		int count = poll(fds, INPUTS, busy ? 0 : wait);
 		if (count < 0 && errno == EINTR) continue;
 		if (count < 0) { perror("mix: poll"); return 1; }
 		for (int i = 1; i < INPUTS; i++) {
 			if (!fds[i].revents) continue;
+			const bool known = inputs[i].q != NULL;
 			if ((fds[i].revents & POLLIN) && receive(fds[i].fd, &inputs[i], &route)) {
+				/* A new source is a reason to try a failed output again */
+				if (!known && inputs[i].q) failed = false;
 				if (!inputs[i].q && !route.device[0]) {
 					if (out.pcm) pcm_out_close(&out, false);
 					if (send(fds[i].fd, "d", 1, MSG_NOSIGNAL) != 1) {
@@ -291,10 +482,14 @@ int mix_worker(int listener)
 			/* Once a route is revoked, never take another source block
 			 * for it. Start the replacement at silence and ramp in. */
 			if (out.pcm) pcm_out_close(&out, false);
-			playing = route;
 			failed = false;
 			gain = 0;
+			prog.live = false;
 		}
+		/* A failure lasts until something happens, and only the route's own
+		 * device is ever opened: a headset that went is never the speaker. */
+		if (route.event != playing.event) failed = false;
+		playing = route;
 		busy = false;
 		for (int i = 1; i < INPUTS; i++) {
 			mix_ring *q = inputs[i].q;
@@ -306,20 +501,37 @@ int mix_worker(int listener)
 		}
 		if (!busy || !route.device[0]) {
 			busy = false;
+			prog.live = false;
+			if (out.pcm && mix_clock() - last >= MIX_LINGER_MS * (uint64_t)(MIX_RATE / 1000))
+				pcm_out_close(&out, true);
 			continue;
 		}
 		if (!failed && !out.pcm) {
 			if (pcm_out_open(&out, route.device)) {
+				played = 0;
+				dry_seen = out.dry;
 				/* Recheck the control socket before taking any samples.
 				 * A replacement route may have arrived during open. */
 				continue;
 			}
 			failed = true;
 		}
-		if (!failed && !render(fds, inputs, &out, &gain, route.mute, !strcmp(route.device, "default"), route.levels)) {
-			fprintf(stderr, "mix: write to %s failed\n", route.device);
-			pcm_out_close(&out, false);
-			failed = true;
+		if (!failed) {
+			const bool running = prog.live;
+			if (render(fds, inputs, &out, &prog, &gain, &route)) {
+				played += MIX_PERIOD;
+				last = mix_clock();
+				count_dry(&out, &dry_seen, &dry, running, route.device);
+			} else {
+				fprintf(stderr, "mix: write to %s failed\n", route.device);
+				pcm_out_close(&out, false);
+				gain = 0;
+				/* A device that played and stops is opened once more, there and
+				 * then: a wake takes the stream away and leaves the device.
+				 * One that has gone refuses, and that is the failure. */
+				if (played >= MIX_RATE) continue;
+				failed = true;
+			}
 		}
 		if (failed) {
 			/* One failure for the whole route. Wake all writers. Never

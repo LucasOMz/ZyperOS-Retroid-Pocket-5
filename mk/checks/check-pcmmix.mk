@@ -7,7 +7,7 @@ CHECKS += check-pcmmix
 ifeq ($(shell uname -s),Linux)
 check-pcmmix: build-native/mixbus-check
 
-build-native/mixbus-check: tools/mixbus-check.c src/mixbus.c src/mixbus.h src/mixlevels.h src/pcmmix.c src/pcmmix.h src/pcm_out.h src/spawn.c src/spawn.h
+build-native/mixbus-check: tools/mixbus-check.c src/mixbus.c src/mixbus.h src/mixlevels.h src/pcmmix.c src/pcmmix.h src/pcm_out.h src/spawn.c src/spawn.h src/eqdsp.h src/xrunburst.h src/boost.h
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O2 -g -o $@ tools/mixbus-check.c src/pcmmix.c src/spawn.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O2 -g -Isrc -o $@ tools/mixbus-check.c src/pcmmix.c src/spawn.c -lm
 endif

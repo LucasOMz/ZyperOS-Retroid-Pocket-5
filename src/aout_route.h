@@ -30,10 +30,16 @@ aout_dest   aout_actual(const aout_state *s);
 
 /* Route Diatom, MP4 and the interface sounds; on a change, or `force` */
 void aout_apply(bool force);
-extern mix_levels g_mix_levels;
-bool mix_menu_available(void);
-bool aout_mix_set(mix_levels levels);
+/* Whether the game goes quiet while MP4 plays: where each has an output of
+ * its own. In a session with one output for both (src/mixbus.h) it is the
+ * mix that has Game Volume, below. */
 bool aout_game_quiet(bool playing);
+/* Game Volume (src/mixlevels.h): how loud a game is while MP4 plays over it,
+ * 0 to MIX_LEVELS; kept on the card. Without one output for both there is
+ * nothing to set it on. */
+bool aout_game_volume_here(void);
+int  aout_game_volume(void);
+bool aout_game_volume_set(int level);
 /* The equalizer (src/eq.h), told with the routes: its settings changed, so
  * the next aout_apply reads them again; the Equalizer page's list heard
  * before it is chosen, the output in use on `db` (NULL: the settings

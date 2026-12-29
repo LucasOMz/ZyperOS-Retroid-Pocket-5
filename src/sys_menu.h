@@ -19,7 +19,6 @@
 #include <stddef.h>
 
 #include "menu.h"
-#include "mixlevels.h"
 #include "config.h"
 #include "wifi.h"
 #include "audioout.h"
@@ -111,7 +110,7 @@
  * settings together, as a phone keeps Language and Region (My pick in
  * the languages lab, 2026-11-07; DESIGN.md 11.30). Its value is the
  * language's own name; A opens the five. */
-/* PM_RUMBLE is Rumble, the Sound tab's last row: how hard
+/* PM_RUMBLE is Rumble, the Sound tab's last row, under Menu Music: how hard
  * the motor runs in every game, Off, Low, Medium or Full (src/rumble.h),
  * Full on a new card; each step buzzes once. Only where the handheld has a
  * motor ZyperOS runs (no_rumble). My picks in the Sound lab, 2026-11-19. */
@@ -203,7 +202,7 @@ typedef enum {
 	PM_SCREEN,
 	PM_NIGHT,
 	/* Sound */
-	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_MIX, PM_GAME_LEVEL, PM_MP4_LEVEL, PM_RUMBLE,
+	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SHARE, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
@@ -344,7 +343,7 @@ int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi,
  * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 61
+#define MENU_MAX_ROWS 58
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -605,8 +604,6 @@ typedef struct {
 	/* Menu Music: "On", "Off" or "no tracks" - bgm_menu_value's. NULL reads
 	 * "Off". A label, for the reason ui_sounds is one. */
 	const char *menu_music;
-	bool no_mix;
-	mix_levels mix;
 	/* Rumble: the level's name, rumble_level_name's. NULL reads Full. And
 	 * no motor ZyperOS runs here (plat_has_rumble): no row. */
 	const char *rumble;
@@ -845,14 +842,6 @@ typedef struct {
 #define HS_COUNTED 4
 #define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
-
-/* Home, consoles and games use the same Sound controls. The mode decides
- * which levels appear, so keys and cursor memory use pm_row. */
-enum { MIX_ROWS = PM_MP4_LEVEL - PM_MIX + 1 };
-int mix_menu_ids(mix_levels levels, pm_row *ids);
-int mix_menu_rows(mix_levels levels, menu_row *out, menu_choice *choices,
-                  unsigned char *sound, unsigned char *ids);
-bool mix_menu_step(mix_levels *levels, pm_row id, int dir);
 
 /* Build whichever menu u->games calls for. Returns the row count, so the input
  * loop never needs to know which of the two it is driving. */

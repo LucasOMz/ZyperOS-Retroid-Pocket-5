@@ -79,8 +79,6 @@ static double (*g_place_fn)(const char *track);   /* see mp4c_places_by */
 static double (*g_speed_fn)(const char *track);   /* see mp4c_speeds_by */
 static bool    g_start_held;        /* and that it opens held, paused (mp4c_hold_next) */
 static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
-static bool    g_can_hold;          /* this daemon supports GAME_HOLD (protocol 10) */
-static bool    g_game_hold;         /* Music in Games is Off and a game is open */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
 static bool    g_stop_at_end;       /* see mp4c_stop_at_end */
 static bool    g_over;              /* see mp4c_take_over */
@@ -189,7 +187,6 @@ static void drop(const char *why, int err)
 		close(g_fd);
 	}
 	g_fd = -1;
-	g_can_hold = false;
 	g_have = 0;
 	if (g_now.state != MU_OFF) g_now.state = MU_OFF;
 	/* A new connection may be a new daemon, so its output is not known
@@ -215,14 +212,6 @@ static void drop(const char *why, int err)
 }
 
 static void sendf(const char *fmt, ...);
-
-void mp4c_game_hold(bool on)
-{
-	if (g_game_hold == on) return;
-	g_game_hold = on;
-	/* Never start MP4 or wait for an answer on the launch path. */
-	if (g_can_hold) sendf("GAME_HOLD\ton=%d", on);
-}
 
 static void show_send(void)
 {
@@ -512,11 +501,6 @@ static void event(const char *line)
 	char v[256];
 
 	if (!strncmp(line, "READY", 5)) {
-		/* Before a queued PLAY, including a new daemon during a game or
-		 * a surviving daemon with the previous launcher's hold. */
-		field(line, "proto", v, sizeof v);
-		g_can_hold = atoi(v) >= 10;
-		if (g_can_hold) sendf("GAME_HOLD\ton=%d", g_game_hold);
 		show_send();
 		if (g_pending) play_current();
 	} else if (!strncmp(line, "LYRICS", 6)) {
@@ -875,7 +859,7 @@ static void headset_keys(void)
 		if (fresh) {
 			fprintf(stderr, "mp4: headset %s\n", act);
 			if (!strcmp(act, "toggle"))     mp4c_toggle();
-			else if (!strcmp(act, "pause")) { if (g_now.state == MU_PLAYING || g_game_hold) sendf("PAUSE"); }
+			else if (!strcmp(act, "pause")) { if (g_now.state == MU_PLAYING) sendf("PAUSE"); }
 			else if (!strcmp(act, "next"))  mp4c_next();
 			else if (!strcmp(act, "prev"))  mp4c_prev();
 		}

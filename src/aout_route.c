@@ -33,10 +33,10 @@ static unsigned g_aout_retry_at;   /* earliest next in-game retry of a fallback 
 static int      g_aout_retries;    /* spent on the game running now */
 static bool     g_aout_fallen;     /* a fallback already noticed, so not new */
 
-mix_levels g_mix_levels = MIX_DEFAULTS;
+static int g_game_volume = MIX_GAME_DEFAULT;
 
-/* Desk mode runs the same menu and player policy without a physical PCM. */
-bool mix_menu_available(void)
+/* Desk mode runs the same page and keys without a physical PCM. */
+bool aout_game_volume_here(void)
 {
 #ifdef ZYPEROS_DESK
 	return true;
@@ -45,22 +45,16 @@ bool mix_menu_available(void)
 #endif
 }
 
-static unsigned level_load(const char *key)
-{
-	int v = db_get_int(db_dev(), key, MIX_LEVELS);
-	return v >= 0 && v <= MIX_LEVELS ? (unsigned)v : MIX_LEVELS;
-}
+int aout_game_volume(void) { return g_game_volume; }
 
-bool aout_mix_set(mix_levels next)
+bool aout_game_volume_set(int level)
 {
-	if (next.mode >= MIX_MODES || next.game > MIX_LEVELS || next.player > MIX_LEVELS) return false;
-	if ((next.mode != g_mix_levels.mode && !db_set_int(db_dev(), "mixgames", next.mode)) ||
-	    (next.game != g_mix_levels.game && !db_set_int(db_dev(), "gamelevel", next.game)) ||
-	    (next.player != g_mix_levels.player && !db_set_int(db_dev(), "mp4level", next.player))) {
-		fprintf(stderr, "audio: saving mix levels failed\n");
+	if (level < 0 || level > MIX_LEVELS || level == g_game_volume) return false;
+	if (!db_set_int(db_dev(), "game_volume", level)) {
+		fprintf(stderr, "audio: saving Game Volume failed\n");
 		return false;
 	}
-	g_mix_levels = next;
+	g_game_volume = level;
 	aout_apply(false);
 	return true;
 }
@@ -68,10 +62,9 @@ bool aout_mix_set(mix_levels next)
 aout_policy aout_load(void)
 {
 	char v[32];
-	int mode = db_get_int(db_dev(), "mixgames", MIX_MUSIC_ONLY);
-	g_mix_levels.mode = mode >= 0 && mode < MIX_MODES ? mode : MIX_MUSIC_ONLY;
-	g_mix_levels.game = level_load("gamelevel");
-	g_mix_levels.player = level_load("mp4level");
+	const int level = db_get_int(db_dev(), "game_volume", MIX_GAME_DEFAULT);
+
+	g_game_volume = level >= 0 && level <= MIX_LEVELS ? level : MIX_GAME_DEFAULT;
 	/* The default follows the cable; only an explicit "speaker" overrides. */
 	db_get_str(db_dev(), "audioout", v, sizeof v, "auto");
 	return !strcmp(v, "speaker") ? AOUT_SPEAKER : AOUT_AUTO;
@@ -82,8 +75,7 @@ void aout_save(aout_policy p)
 	db_set_str(db_dev(), "audioout", p == AOUT_SPEAKER ? "speaker" : "auto");
 }
 
-/* Preserve music-only playback for existing cards. Simultaneous play
- * requires a route with a single output owner, even on reconnect. */
+/* Two sounds at once need one owner of the output, even on a reconnect. */
 bool aout_game_quiet(bool playing)
 {
 	/* The shared worker ducks the game at the first playable music
@@ -274,10 +266,7 @@ static aout_holder holder_now(void)
 
 void aout_on_shelf(void)
 {
-	if (!g_aout_game) return;
 	g_aout_game = false;
-	/* Release the game's pause here, including after a failed launch. */
-	if (g_mix_levels.mode == MIX_OFF && mix_menu_available()) aout_apply(false);
 }
 
 /* Where Diatom actually IS, which is not always where it was told to go: a
@@ -595,17 +584,21 @@ static void aout_apply_now(bool force)
 
 	sound_clocks_follow();
 
-	/* Off belongs to the whole game session, including its menus.
-	 * An idle emulator and a silent core tell us nothing about that. */
-	bool hold = g_aout_game && g_mix_levels.mode == MIX_OFF && mix_menu_available();
-	mp4c_game_hold(hold);
 	if (mix_enabled()) {
 		bool headset = aout_resolve(&s) == AOUT_BT;
-		mix_levels route = g_mix_levels;
-		if (!hold && route.mode == MIX_OFF) route.mode = MIX_BOTH;
 		/* Set the sink's master before the worker can write its first block. */
 		bt_volume_follow(headset ? out : "", fresh);
-		if (!mix_route(out, headset ? g_bt_link : "", plat_muted(), route)) return;
+		if (force) mix_event();
+		if (!mix_route(out, headset ? g_bt_link : "", plat_muted(), (unsigned)g_game_volume)) return;
+		if (mix_restarted()) {
+			/* Another worker has the output now. The game and MP4 connect
+			 * to it when their device is stated again; the launcher's own
+			 * players find out at their next sound. */
+			fprintf(stderr, "audio: the shared output is another worker's; the players told\n");
+			aout_send("");
+			mp4c_sink_again();
+			mp4c_sink("");
+		}
 		snprintf(link_seen, sizeof link_seen, "%s", headset ? g_bt_link : "");
 		ui_sounds_route(&s, false);
 		channels_tell(&s, out, out);
@@ -662,6 +655,7 @@ void aout_apply(bool force)
  * the headset rather than reaching it a tick later. */
 void aout_before_mp4(void)
 {
+	mix_event();       /* a PLAY tries an output again that failed */
 	aout_apply(false);
 }
 
@@ -733,6 +727,7 @@ void aout_before_launch(void)
 	 * launcher lets it go, A's accept heard to its end, and Diatom is told
 	 * it, with its channels and its equalizer there, before the RUN */
 	g_aout_game = true;
+	mix_event();       /* and so does a game's start */
 	aout_apply(false);
 	if (mix_enabled() || !g_aout_ever || !g_aout_sent[0]) return;
 	if (aout_fell_back())

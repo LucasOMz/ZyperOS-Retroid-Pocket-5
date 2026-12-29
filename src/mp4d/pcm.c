@@ -395,4 +395,13 @@ const char *pcm_error(void) { return g_err; }
 
 bool pcm_is_open(void) { return g_pcm != NULL || bus.q != NULL; }
 
+bool pcm_boost(int db)
+{
+	if (!mix_enabled()) return false;
+	if (bus.boost != db) mix_boost(&bus, db);
+	return true;
+}
+
+bool pcm_lost(void) { return bus.q && mix_lost(&bus); }
+
 bool pcm_busy(void) { return g_last == -EBUSY; }

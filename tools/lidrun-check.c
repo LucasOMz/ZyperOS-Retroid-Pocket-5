@@ -12,6 +12,9 @@
 #include "../src/lid.h"
 static unsigned check_boot_ms(void);
 #define lid_boot_ms check_boot_ms     /* the clock below, not the machine's */
+#include "mixbus.h"
+#define mix_event mix_told
+static void mix_told(void);
 #include "../src/lidrun.c"
 
 #include <stdarg.h>
@@ -28,7 +31,7 @@ static int checks, failures;
 static struct {
 	int      lid, pct;
 	unsigned now, slept_ms, away;
-	int      sleeps, saves, paused_asks, stops, locks, shares;
+	int      sleeps, saves, paused_asks, stops, locks, shares, sounds;
 	int      wakes_open;         /* the lid open as this sleep ends */
 	unsigned power_after;        /* POWER wakes the next one after this long, ms */
 	bool     charging, busy, music, click, started, lit, off, says_yes, refuses;
@@ -70,6 +73,7 @@ void bgm_hold(unsigned who, bool on) { (void)who; (void)on; }
 void mk_lock_by_lid(in_state *st) { (void)st; H.locks++; }
 void screenshare_leave(screenshare_way way) { if (way == SCREENSHARE_WAY_LID && !H.lit) H.shares++; }
 void wdog_feed(void) { }
+static void mix_told(void) { H.sounds++; }
 void stats_away(unsigned ms) { H.away += ms; }
 bool long_task_busy(void) { return H.busy; }
 bool link_desk_holds_idle(void) { return false; }
@@ -158,6 +162,7 @@ static void check_game(void)
 	poll(30, -1);
 	poll(30, -1);
 	CK(H.sleeps == 1 && H.lit && !lid_is_shut && H.saves == 1, "opened: %d sleeps, lit %d", H.sleeps, H.lit);
+	CK(H.sounds >= 1, "awake: the sound's output is asked for again (%d)", H.sounds);
 	lid_game_held(false);
 
 	/* Paused late: asleep as it is, then saved as it does pause */
