@@ -2570,6 +2570,9 @@ static void launch_on_run(app *a)
 			resident = (r == RES_EXIT);
 			died = plat_resident_crashed() || (r == RES_DEAD && (plat_resident_started() ||
 			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
+			/* Before any way off, POWER's own or the system's: a game that
+			 * stood still is not the next start's (src/place.c) */
+			playing_ended(!died);
 			/* Its core crashed as it started on Vulkan, which can be after
 			 * RUNNING, in its first frame: no more a game played than one
 			 * that never ran, so it is tried again, on OpenGL ES now */

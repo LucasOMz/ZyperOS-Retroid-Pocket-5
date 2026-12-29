@@ -14,6 +14,9 @@ held, says how far it came. Then the next start, on each record there can be:
   Diatom wrote: back into the game, on that state;
 - no state since the press, as from a game that stood still: the home, and the
   record gone;
+- a game that did stand still, which the launcher itself ended after POWER: its
+  way out is never said to be done, so the next start is the home; and one that
+  wrote its state and then died: back into the game;
 - the way out done, by this launcher or by one from before "asked": back into
   the game, on the state there is;
 - no mark, a crash or a power cut: the home; and the game, opened again, on
@@ -161,6 +164,36 @@ at = (base / 'at-stop').read_text().splitlines() if (base / 'at-stop').exists() 
 check('as Diatom hears STOP the record says the power-off was asked for', at == [TAG, GAME, 'off', 'asked'], at)
 now = record.read_text().splitlines() if record.exists() else None
 check('and once the launcher is done, that too', now == [TAG, GAME, 'off', 'asked', 'off'], now)
+
+print('POWER in a game that ends without a word:')
+
+
+def ends_as(how, new=None):
+    """The record a power-off leaves, the game ending as `how`, with a state
+    from long before and maybe one from this power-off"""
+    state.write_bytes(OLD)
+    os.utime(state, (PRESS - 900,) * 2)
+    if new:
+        state.write_bytes(new)
+        os.utime(state, (time.time() + 20,) * 2)      # in the minute after the press
+    (base / 'root/diatom-idle').write_text('1')
+    (base / 'root/diatom-ends').write_text(how)
+    launch(base, env)
+    (base / 'root/diatom-idle').unlink()
+    (base / 'root/diatom-ends').unlink()
+    return record.read_text().splitlines() if record.exists() else None
+
+
+now = ends_as('stuck')
+check('it stood still, and the launcher ended it: its way out is not said to be done',
+      now == [TAG, GAME, 'off', 'asked'], now)
+got, there = start(base, env)
+check('the next start is the home, not the same stand-still again', got is None and not there, got)
+check('and its state is as it was', state.read_bytes() == OLD)
+now = ends_as('crash', NEW)
+got, _ = start(base, env)
+check('it wrote its state and died after it: back into the game', bool(got), (now, got))
+record.unlink(missing_ok=True)
 
 print('the next start, the handheld dark before the way out was done:')
 left(['off', 'asked'], old=(OLD, -900), new_tmp=(NEW, 1))
