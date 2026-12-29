@@ -142,6 +142,7 @@ time (it runs only where the card has already failed to boot).
 | The launcher's device file and Diatom's port | built and checked on the host; not run on a unit | `src/device/rg35xxsp.c`, `diatom/port/rg35xxsp.c` (the Pixel 2's, with the SP's keys, GPU node and codec) |
 | The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
 | Sound | the H616 codec's route is set at the start; the volume window is unmeasured | `src/device/rg35xxsp_levels.h` |
+| Improved Speaker | a tuning made by ear on a unit on 1.1.2, with the line out at 0 dB. With the jack not read (below), headphones get it too | `res/speaker/rg35xxsp.tune`, [speaker tuning](../speaker-tuning.md) |
 | The headphone jack | not read: the tree has no detect line, so the image has no jackswitch | below, "The hardware" |
 | Wi-Fi, the hotspot | on one unit (2026-12-24) it joined a home network, and the hotspot came up in 1.4 s. On another (2026-12-26, [Board 449](https://zyperos.com/board/449)) a phone joined that hotspot and used Wi-Fi File Transfer on it | `board/rg35xxsp/rg35xxsp.config` |
 | Player 2 (NES and Super Nintendo), the Link Cable over Wi-Fi | built: p2d in the payload, the kernel's `INET_DIAG_DESTROY` for the link's cut; not tried | the profile's `player2` and `link_wifi`; below, "Player 2 and the Link Cable" |

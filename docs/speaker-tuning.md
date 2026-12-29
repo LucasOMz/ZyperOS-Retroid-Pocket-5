@@ -11,7 +11,9 @@ This page says how the tuning chain works, how ZyperOS runs it (MENU >
 Sound > Improved Speaker), and how to make a tuning for a handheld that has
 none.
 
-One handheld has a tuning so far, the TrimUI Smart Pro. "What is left" below
+Two handhelds have a tuning so far, the TrimUI Smart Pro and the Anbernic
+RG35XX SP. The SP's is right only once its headphone jack is read: until
+then headphones get the speaker's tuning too. "What is left" below
 says what is not done.
 
 ## Improved Speaker
@@ -253,4 +255,4 @@ That one file is the whole change: the row appears on that handheld.
   change at once and can click. A profile never does either.
 - The compressor has no look-ahead and no side-chain filter, and the
   limiter no look-ahead.
-- The Smart Pro's profile was tuned by ear and has not been measured.
+- The two profiles were tuned by ear and have not been measured.

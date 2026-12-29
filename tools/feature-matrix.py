@@ -1094,9 +1094,12 @@ def boost(h):
 
 def speaker_tune(h):
     f = HERE / "res" / "speaker" / f"{h.id}.tune"
-    if f.exists():
-        return yes()
-    return no(f"no `{rel(f)}`")
+    if not f.exists():
+        return no(f"no `{rel(f)}`")
+    unread = jack(h)
+    if unread.state == NO:
+        return partly("Headphones too", unread.how)
+    return yes()
 
 
 def equalizer(h):
@@ -1931,7 +1934,8 @@ ROWS = [
         add="`boost_vol_cells` where its speaker takes fewer cells than the rest",
         check="`make check-boost`", guide="past-the-top-the-boost"),
     row("Sound", "Improved Speaker",
-        "Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`)",
+        "Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`); Partly where its jack is not read, so "
+        "headphones get the speaker's tuning too",
         speaker_tune,
         add="its tuning, made by ear or by measure on a unit ([speaker tuning](speaker-tuning.md))",
         check="`make check-eqtune`", guide="improved-speaker", since="1.1.3"),

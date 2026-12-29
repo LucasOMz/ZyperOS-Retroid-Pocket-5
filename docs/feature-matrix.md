@@ -89,7 +89,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
 | Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Not built yet | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
 | Volume boost | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 6 cells | 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells | 4 of 6 cells | 6 cells | 4 of 6 cells | 4 of 6 cells |
-| Improved Speaker | Not built yet | Not built yet | Yes | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
+| Improved Speaker | Not built yet | Not built yet | Yes | Not built yet | Headphones too | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Equalizer over ports | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 ## Power and lights
@@ -968,16 +968,17 @@ The profile's `boost_vol_cells`, or every handheld's 6 where it gives none; Part
 
 ### Improved Speaker
 
-- **GKD Pixel 2, TrimUI Brick, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not built yet): nobody has made a tuning for its speaker yet.
+- **GKD Pixel 2, TrimUI Brick, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not built yet): nobody has made a tuning for its speaker yet.
+- **Anbernic RG35XX SP** (Headphones too): its headphone jack is not read yet, so headphones get the speaker's tuning too.
 
 <details><summary>How the table knows</summary>
 
-Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`).
+Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`); Partly where its jack is not read, so headphones get the speaker's tuning too.
 
 - GKD Pixel 2: docs/speaker-tuning.md says how one is made; no `res/speaker/pixel2.tune`
 - TrimUI Brick: docs/speaker-tuning.md says how one is made; no `res/speaker/brick.tune`
 - R36S: docs/speaker-tuning.md says how one is made; no `res/speaker/r36s.tune`
-- Anbernic RG35XX SP: docs/speaker-tuning.md says how one is made; no `res/speaker/rg35xxsp.tune`
+- Anbernic RG35XX SP: its device file has no `plat_headphones_present`
 - BatleXP G350: docs/speaker-tuning.md says how one is made; no `res/speaker/g350.tune`
 - TrimUI Smart Pro S: docs/speaker-tuning.md says how one is made; no `res/speaker/smartpros.tune`
 - R36S Plus: docs/speaker-tuning.md says how one is made; no `res/speaker/r36splus.tune`

@@ -3516,8 +3516,8 @@ While the page is open, MP4 keeps only a little sound waiting, so a step is hear
 
 It is `On` on a new card. Left, Right or **A** turns it off and on, and you hear the change at once, so it is easy to compare.
 
-- **Only the speaker.** Headphones on the jack, a USB-C adapter and a Bluetooth headset are never changed, whatever the row says.
-- **Only where a tuning was made.** A handheld with no tuning for its speaker has no row. The TrimUI Smart Pro has one.
+- **Only the speaker.** Headphones on the jack, a USB-C adapter and a Bluetooth headset are never changed, whatever the row says. On the RG35XX SP they are while ZyperOS does not notice its headphones: turn the row off with headphones in.
+- **Only where a tuning was made.** A handheld with no tuning for its speaker has no row. The TrimUI Smart Pro and the Anbernic RG35XX SP have one.
 - **With the Equalizer, not in place of it.** Your Equalizer preset is applied first and the speaker's tuning after it.
 - **What it covers:** games, the music and videos in MP4, and the menu music. Not ports and standalone emulators, and not the interface's own sounds.
 
