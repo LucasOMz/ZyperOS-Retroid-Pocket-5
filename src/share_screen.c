@@ -3888,8 +3888,8 @@ static void shot_near(to_view *tv, int n)
 
 	tv->n = n < SHARE_NEAR * 2 ? n : SHARE_NEAR * 2;
 	for (i = 0; i < tv->n; i++)
-		snprintf(tv->t[i].name, sizeof tv->t[i].name, "%s %04X",
-		         i % 3 == 0 ? "Brick" : i % 3 == 1 ? "R36S" : "Pixel 2", 0x0C11 + i * 0x1F3);
+		snprintf(tv->t[i].name, sizeof tv->t[i].name, "%s",
+		         i % 3 == 0 ? "Brick 0C11" : i % 3 == 1 ? "R36S 1A2B" : "Pixel 2 7F2A");
 }
 
 static struct {
