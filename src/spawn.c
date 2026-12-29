@@ -87,7 +87,7 @@ int spawn_capture(char *const argv[], char *out, size_t cap, int timeout_s)
 
 /* Between fork and exec only system calls: the launcher has threads, and
  * nothing else is safe in the child of one (sshlink.c's dropbear the same). */
-long spawn_child(char *const argv[])
+static long child(char *const argv[], int listener)
 {
 	struct sigaction dfl;
 	struct rlimit lim;
@@ -105,21 +105,34 @@ long spawn_child(char *const argv[])
 	if (pid > 0) return (long)pid;
 
 #ifdef __linux__
-	/* It ends with the launcher, whatever ends that */
-	prctl(PR_SET_PDEATHSIG, SIGTERM);
-	if (getppid() == 1) _exit(1);
+	/* A server follows its connected clients across launcher exits. */
+	if (listener < 0) {
+		prctl(PR_SET_PDEATHSIG, SIGTERM);
+		if (getppid() == 1) _exit(1);
+	}
 #endif
 	null = open("/dev/null", O_RDONLY);
 	if (null >= 0) { dup2(null, 0); if (null > 2) close(null); }
-	/* Nothing of the launcher's past stderr: its display, its sockets, a
-	 * port it listens on */
-	for (fd = 3; fd < maxfd; fd++) close(fd);
+	/* Pass only the requested listener, never the display or a client
+	 * connection. dup2 to the same descriptor keeps CLOEXEC. */
+	if (listener >= 0) {
+		if (dup2(listener, 3) < 0 || fcntl(3, F_SETFD, 0) < 0) _exit(127);
+	}
+	for (fd = listener >= 0 ? 4 : 3; fd < maxfd; fd++) close(fd);
 	/* An ignored signal stays ignored across exec, and a blocked one blocked */
 	sigprocmask(SIG_SETMASK, &none, NULL);
 	for (sig = 1; sig < NSIG; sig++)
 		if (sig != SIGKILL && sig != SIGSTOP) sigaction(sig, &dfl, NULL);
 	execv(argv[0], argv);
 	_exit(127);
+}
+
+long spawn_child(char *const argv[]) { return child(argv, -1); }
+
+long spawn_server(char *const argv[], int listener)
+{
+	if (listener < 3) { errno = EINVAL; return -1; }
+	return child(argv, listener);
 }
 
 /* All of n bytes, or fewer at end of file: what was read, -1 on an error */

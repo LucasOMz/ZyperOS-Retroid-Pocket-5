@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <time.h>
 
+#include "aout_route.h"
 #include "device/profile.h"
 #include "fnswitch.h"
 #include "game_menu.h"
@@ -156,6 +157,48 @@ const quick_tile quick_tile_brightness = {
 const quick_tile quick_tile_volume = {
 	.id = QUICK_VOLUME, .kind = QUICK_KIND_LEVEL, .name = S_QUICK_VOLUME, .mark = "speaker",
 	.has = always, .state = volume_state, .step = volume_step,
+};
+
+/* ---- Game Volume ---------------------------------------------------- */
+
+/* While a song plays over a game and the two share the output: how loud the
+ * game is under it, 0 for the music alone. It stands beside Volume, which
+ * stays the output's and is the one with a boost. */
+static bool gamevol_has(app *a, quick_where where)
+{
+	const bool port = where == QUICK_OVER_PORT && getenv("ZYPEROS_MIX_PCM") && port_mp4_ready(a);
+	return (where == QUICK_OVER_GAME || port) && aout_game_volume_here() && mp4c_playing();
+}
+
+void quick_gamevol_at(int level, quick_state *out)
+{
+	osdbar_look_plain(&out->bar, OSDBAR_VOLUME, level, MIX_LEVELS);
+	out->level = out->bar.level;
+	out->max = out->bar.max;
+	out->phase = out->level > 0 ? QUICK_ON : QUICK_OFF;
+	/* no step is lit at 0: the word stands in their place */
+	out->line = out->level ? NULL : T(S_MENU_OFF_TITLE);
+}
+
+static void gamevol_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a;
+	(void)where;
+	quick_gamevol_at(aout_game_volume(), out);
+}
+
+static bool gamevol_step(app *a, int dir, bool held)
+{
+	(void)a;
+	(void)held;
+	return aout_game_volume_set(aout_game_volume() + dir);
+}
+
+static const str_id GAMEVOL_SAYS[] = { S_MENU_OFF_TITLE, S_COUNT };
+
+const quick_tile quick_tile_gamevol = {
+	.id = QUICK_GAMEVOL, .kind = QUICK_KIND_LEVEL, .name = S_QUICK_GAME_VOLUME, .mark = "game-speaker",
+	.says = GAMEVOL_SAYS, .beside = true, .has = gamevol_has, .state = gamevol_state, .step = gamevol_step,
 };
 
 /* ---- Night Mode ----------------------------------------------------- */

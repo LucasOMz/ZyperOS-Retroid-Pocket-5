@@ -235,6 +235,14 @@ for f in "$ROOT"/res/bgm/LICENSE-*.txt; do
 	cp "$f" "$OUT/Licenses/menu-music-${f##*/LICENSE-}"
 done
 cp "$DIATOM_ELF" "$P/diatom"
+# Negotiate the output protocol once, off the handheld's startup path.
+# A card assembled with older binaries keeps its existing output policy.
+rm -f "$P/mix-v1"
+if LC_ALL=C grep -aqF ZYPEROS_MIX_V1 "$P/diatom" &&
+   LC_ALL=C grep -aqF ZYPEROS_MIX_V1 "$P/mp4d" &&
+   LC_ALL=C grep -aqF ZYPEROS_MIX_V1 "$P/zyperos.elf"; then
+	printf '1\n' > "$P/mix-v1"
+fi
 # A core ZyperOS patches goes on the card only as the build of the patches in
 # mk/patches now: the 1.0.1 images carried a Nintendo DS core built before its
 # language patch, and the Game Language row did nothing (mk/core-stamp.sh)

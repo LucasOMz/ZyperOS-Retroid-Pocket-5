@@ -14,7 +14,7 @@
  * the thing it switches, so a new tile is a row here and one struct in its
  * own file, and no file of the sheet changes:
  *
- *     src/quick_tiles.c    the song, the levels, Night Mode, Rumble, LED
+ *     src/quick_tiles.c    the song, the levels, Game Volume, Night Mode, Rumble, LED
  *                          Lights, Record Screen, Lock Screen, Power Off,
  *                          Appearance, Auto Off, Player 2
  *     src/quick_radio.c    Wi-Fi, Bluetooth, USB Cable, File Transfer,
@@ -150,6 +150,7 @@ typedef struct quick_tile {
 	 * it, and where that is still too narrow the line slides while the
 	 * cursor is on the tile, as a name does. NULL none. */
 	int (*slides_w)(app *a);
+	bool beside;         /* a level in the row of the level before it (src/quick_layout.h) */
 	bool hidden_first;   /* not on a new card: Edit shows it */
 
 	/* Whether this handheld has it NOW, where the sheet is open: the part
@@ -195,7 +196,9 @@ extern const quick_tile *const quick_tiles[QUICK_TILES];
 /* src/quick_tiles.c */
 extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volume, quick_tile_night,
        quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
-       quick_tile_auto_off, quick_tile_record, quick_tile_player2;
+       quick_tile_auto_off, quick_tile_record, quick_tile_player2, quick_tile_gamevol;
+/* Game Volume's state at a level: its own, and a picture's */
+void quick_gamevol_at(int level, quick_state *out);
 /* src/quick_radio.c */
 extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
        quick_tile_network, quick_tile_share_games, quick_tile_share_screen;
@@ -249,6 +252,8 @@ typedef struct {
 	int  down;              /* how far down the sheet is, in hundredths, for a frame of its way; 0 at rest */
 	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
+	bool split;             /* a song plays over the game: Volume's row has Game Volume in it */
+	int  game_volume;       /* ...at this level */
 	const char *from, *to;  /* the cursor on its way from one tile of the page to another, by quick_id_word; NULL at rest */
 	const char *on;         /* the cursor at rest on this tile, on whatever page it is; NULL as above */
 	bool paced;             /* and say on stderr how often the sheet is drawn while it stands (tools/quick-slide-check.py) */

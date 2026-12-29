@@ -3258,7 +3258,7 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		/* SELECT in this menu opens Quick Settings, and MP4 from it, so the
 		 * music may have started or stopped while the game was paused. Said before the game moves, not
 		 * a tick after it. */
-		plat_resident_quiet(mp4c_playing());
+		plat_resident_quiet(aout_game_quiet(mp4c_playing()));
 		/* And the volume and the mute switch, both of which this menu had.
 		 *
 		 * On RESUME Diatom forgets its volume and reads it back from the

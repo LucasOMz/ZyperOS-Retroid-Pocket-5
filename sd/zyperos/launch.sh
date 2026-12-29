@@ -497,8 +497,32 @@ diatom_running() {
 	[ "$parent" = $$ ] && [ "$state" != Z ]
 }
 
+# A complete set of matching audio clients, checked at packaging time.
+# The listener belongs to this session across launcher restarts. Nothing
+# opens a device or waits for the worker here.
+unset ZYPEROS_MIX_V1 ZYPEROS_MIX_PCM
+if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
+	export ZYPEROS_MIX_V1="zyperos-mix-$$"
+	# A matching system image supplies the PCM for every ABI it runs.
+	# Only the resident (Java Sound) and the port process inherit a hook.
+	if [ -s /usr/lib/alsa-lib/libasound_module_pcm_zymix.so ] &&
+	   { [ ! -d /usr/lib32 ] || [ -s /usr/lib32/alsa-lib/libasound_module_pcm_zymix.so ]; }; then
+		# Prepare both configurations before accepting any save handover.
+		# A restored port may still name either of the old hook paths.
+		if sh "$ZYPEROS_DIR/eq-port.sh" --mix > /tmp/zyperos_game.conf &&
+		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_game.conf > /tmp/zyperos_game.hook &&
+		   ZYPEROS_RELAY=1 sh "$ZYPEROS_DIR/eq-port.sh" --mix > /tmp/zyperos_port_eq.conf &&
+		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > /tmp/zyperos_port_eq.hook &&
+		   cp /tmp/zyperos_port_eq.hook /tmp/zyperos_port_bt.hook; then
+			export ZYPEROS_MIX_PCM=1
+		else
+			echo "audio: cannot configure the shared ALSA output" >> "$LOG"
+		fi
+	fi
+fi
+
 start_resident() {
-	local lang=en
+	local lang=en alsa=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}
 	diatom_running && return
 	[ -e "$ZYPEROS_DIATOM_SOCKET" ] && rm -f "$ZYPEROS_DIATOM_SOCKET"
 	# MENU > Language's code (src/i18n.h LANG_FILE), for intl core-option labels
@@ -507,7 +531,8 @@ start_resident() {
 		lang=${lang%%[$'\r\n']*}
 		[ -n "$lang" ] || lang=en
 	fi
-	"$ZYPEROS_DIR/diatom" --socket "$ZYPEROS_DIATOM_SOCKET" \
+	[ -z "${ZYPEROS_MIX_PCM:-}" ] || alsa=$alsa:/tmp/zyperos_game.hook
+	ALSA_CONFIG_PATH=$alsa "$ZYPEROS_DIR/diatom" --socket "$ZYPEROS_DIATOM_SOCKET" \
 		--cores "$CORES_PATH" \
 		--save "$SAVES_PATH" --system "$BIOS_PATH" \
 		--language "$lang" >> "$LOG" 2>&1 &
@@ -1041,11 +1066,9 @@ port_screen_end() {
 run_port() {
 	local i rc
 	resident_stop
-	# MP4 too, for every program but one that keeps it playing (the
-	# request's fifth field, "mp4": your PICO-8, src/portmenu.h's
-	# port_keeps_mp4), as a Diatom game keeps it: it plays on, its sound in
-	# the same mix as the program's (the default is dmix), and the follower
-	# below sends the next track as each one ends
+	# A shared port keeps MP4, as does standalone PICO-8 on older images.
+	# The follower owns the route and advances the queue while the
+	# launcher is away. The port opens only the shared ALSA input.
 	local follow=
 	# Before the follower: with a USB DAC it holds the CPU's lowest clock up
 	# while MP4 plays (src/device/pixel2.c), and that is not the clock to go
@@ -1163,7 +1186,10 @@ run_port() {
 	# own path past the equalizer's chain below, which ends in the mix.
 	# portkeys is told, to set the headset's volume and not the codec's alone
 	local eqcfg= headset=
-	if [ -n "$7" ] && command -v bt_port_sound > /dev/null; then
+	if [ "$5" = mp4 ] && [ -n "${ZYPEROS_MIX_PCM:-}" ]; then
+		eqcfg=/tmp/zyperos_game.hook
+		[ -z "$PORT_STATES" ] || eqcfg=/tmp/zyperos_port_eq.hook
+	elif [ -n "$7" ] && command -v bt_port_sound > /dev/null; then
 		if bt_port_sound "$7" /tmp/zyperos_port_bt.hook; then
 			headset=$7
 			eqcfg=/tmp/zyperos_port_bt.hook
@@ -1247,7 +1273,7 @@ run_port() {
 	   grep -q "^pcm\.$EQ_SLAVE_USB[ {]" /etc/asound.conf 2> /dev/null; then
 		into=$EQ_SLAVE_USB
 	fi
-	if [ -z "$headset" ] && [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
+	if [ -z "$eqcfg" ] && [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
 	   sh "$ZYPEROS_DIR/eq-port.sh" --on; then
 		eqcfg=/tmp/zyperos_port_eq.hook
 		if [ "$into" != "$EQ_SLAVE" ] && ! { port_chain "$into" "$eqcfg" &&
@@ -1818,6 +1844,31 @@ gone() {
 	pidof "$1" > /dev/null 2>&1 && killall -KILL "$1" 2> /dev/null
 	return 0
 }
+# The launcher's worker of the shared output (src/mixbus.h) waited for. It ends
+# by itself: at the launcher's word as an app or a port starts, or, where the
+# launcher crashed, once Diatom and MP4 are gone too, whose connections keep
+# it. 3 s at the most, then killed, as above. Nothing where none runs.
+mix_workers() {
+	local p
+	for p in $(grep -l -a -e '-[-]audio-mix' /proc/[0-9]*/cmdline 2> /dev/null); do
+		p=${p%/cmdline}
+		# This session's, by the name launch.sh gave it
+		grep -q -a -F "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
+	done
+}
+mix_gone() {
+	local i=0 p
+	[ -n "${ZYPEROS_MIX_V1:-}" ] || return 0
+	while [ $i -lt 30 ] && [ -n "$(mix_workers)" ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	for p in $(mix_workers); do
+		echo "app: the shared output's worker did not end; killed" >> "$LOG"
+		kill -9 "$p" 2> /dev/null
+	done
+	return 0
+}
 # An app's own group of processes (the kernel's pids controller: src/zyrun.h,
 # "How many processes"), which zyapp makes at each start under this folder
 # where the kernel has the controller: the group of the app whose process
@@ -1898,6 +1949,7 @@ run_app() {
 	# for the launcher alone, by the time the app starts.
 	gone mp4d
 	gone syncthing
+	mix_gone
 	# No System V shared memory or semaphore from before the app: the
 	# sound's mix is made of them (alsa-lib's dmix), they are the whole
 	# system's, and an app that joined one a program of the system's made

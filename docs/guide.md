@@ -1806,8 +1806,11 @@ steps the speed to 1.5x, 2x, 3x and Max, each press of L2 back down to normal, a
 the step shows at the bottom of the screen. Max has no top: the game runs as
 fast as the handheld can, and On-Screen Stats says the speed it reached. The
 **Fast Forward** hotkey (under Hotkeys above) goes to its speed and back in
-one press each way. The game is silent while it's
-fast, and the picture moves in steps rather than smoothly, because the
+one press each way. **Hotkeys > Fast Forward Sound** starts on **Follow Speed**.
+The game's sound gets faster and higher as the game speeds up.
+Game recordings still keep these fast sections silent. Choose **Mute**
+to silence the game while it runs fast. Some cores stop sending sound at fast
+speeds. Music in MP4 keeps its own speed. The picture moves in steps because the
 handheld draws every other frame to give the game more time. Each game starts
 at normal speed, and the speed stays where you left it through the in-game
 menu. MENU+R1 was fast forward until 1.0.2.
@@ -3371,10 +3374,11 @@ Sound can come out of four places, and ZyperOS picks in a fixed order:
 **a USB-C headphone adapter, then wired headphones, then Bluetooth, then the
 speaker.**
 
-The adapter is the Pixel 2's, whose USB-C port powers one once you choose
-**USB Accessory** (see **Plugging something in** below); the TrimUI handhelds
-take none yet. Bluetooth is on the TrimUI Brick, Brick Pro, Smart Pro and Smart
-Pro S; the Pixel 2 has none.
+A USB headphone adapter and a USB Bluetooth radio do different jobs. The
+first takes sound directly. The second needs a connected audio device.
+On a USB radio build, enable **USB Accessories** and connect a compatible
+radio. Pairing just a gamepad leaves the audio output alone. The TrimUI
+Brick, Brick Pro, Smart Pro and Smart Pro S have built-in Bluetooth.
 
 A cable wins outright, in every setting. Someone who physically plugged
 something in has said what they want more plainly than any menu can, and a
@@ -3475,21 +3479,19 @@ included.
 
 **The menu music and the button sounds play on the headset too**, on the
 shelf and in the menus, at the headset's volume like everything else, and the
-FN switch on Mute silences them there as well. A headset plays for one
-program at a time, so it goes to a game from its start until you are back on
-the shelf, and to MP4 while it plays: the button sounds are quiet on the
-headset then, the in-game menu's included.
+FN switch on Mute silences them there as well. MP4, games and menus share one
+connection, so you hear them all, and a game that runs fast leaves the music
+and the menu sounds at their own speed.
 
-**PortMaster and its ports play on the headset too**, from their start: connect
-it before you open one, as a headset that connects while a port runs is used from
-the next start. Your own PICO-8 stays on the speaker, as MP4 can play over it.
+**Ports and standalone PICO-8** use the same output as MP4 when they use
+the default ALSA device. A port that selects its own sound device can bypass
+the mixer.
 
-**The volume keys set the headset's own volume**, through its absolute volume
-control, so there is still one volume and not two in series. The headset's
-volume buttons move the Brick's level the other way. On a few headsets, the
-Brick's buttons set only the starting volume; after that, change it on the
-headset itself. In a game, a press on the headset changes the level without
-showing the bar.
+**The volume keys control the whole mix.** When the Bluetooth connection
+reports absolute volume, the keys set the headset's volume and its buttons
+can move the handheld's level too. With a USB adapter and no confirmed
+absolute volume, the handheld adjusts the audio before sending it. The
+headset's buttons then control its own level separately.
 
 **The headset's play, pause and skip buttons control MP4**, wherever you are,
 a game included.
@@ -3501,10 +3503,10 @@ One thing behaves differently on a Bluetooth sink and is not a bug:
   That is what Bluetooth audio costs on any device and nothing here can tune
   it away.
 
-If a headset is switched off or walks out of range mid-game, sound falls back
-to the speaker within a second or two and the game keeps running. It never ends
-a game to report an audio problem. That fallback is the emulator's own - it
-does not wait for the launcher to notice the headset is gone.
+If a headset goes away, the game keeps running. Once ZyperOS sees the
+disconnect, the whole mix moves to the next available output. A failed
+connection can interrupt audio and pause MP4. Check **Audio Output**
+before resuming playback.
 
 #### Bluetooth from a USB adapter
 
@@ -3782,11 +3784,20 @@ Now Playing, where A turns it. Its row shows the minutes left. The music is
 paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
-**While music plays, a running game is silent.** Only the game's own sound:
-the music, the volume keys and the FN switch on Mute all carry on as before. Pause
-the music, or let the album end, and the game is heard again within a tenth of
-a second. In a game, MENU, then SELECT opens Quick Settings, where Y pauses the
-music or plays it.
+**Game Volume** sets the game level while MP4 plays music.
+Press **MENU** in a game. Press **SELECT** to open Quick Settings.
+The Volume row shows **Game Volume** beside the master volume.
+Use **Left** and **Right** to adjust the game level.
+The initial setting is **Off**. ZyperOS saves the setting for all games.
+**VOL+** and **VOL-** change the master volume.
+Pause the music to hear the game at its normal level.
+Press **Y** in Quick Settings to pause or resume the music.
+Press **A** on the song to open MP4.
+
+This setting also applies to FreeJ2ME, standalone PICO-8 and ports that use
+the default ALSA output on a system with the shared mixer.
+Apps use a separate audio path. A port that opens a hardware device directly
+can bypass Game Volume, the equalizer and boost.
 
 A book's files and a series' episodes are a list over their shelf, with what
 is playing under a rule at the foot. A on one plays from there and opens Now

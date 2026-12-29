@@ -582,12 +582,13 @@ static void keys_load(void) {}
 static int mock_unlink(const char *p) { (void)p; return 0; }
 static int kbd = -1;
 /* The headset a port plays on, its volume set as portkeys sets it */
-static bool muted;
+static bool muted, bt_muted;
 static char bt_to[32];
 static int bt_level = -1, bt_sets;
 static bool pkdev_muted(void) { return muted; }
-static bool btvol_set(const char *sink, int level)
+static bool btvol_set(const char *sink, int level, bool mute)
 {
+	bt_muted = mute;
 	snprintf(bt_to, sizeof bt_to, "%s", sink);
 	bt_level = level;
 	bt_sets++;
@@ -615,8 +616,10 @@ static void headset_checks(void)
 	ck(bt_level == 64, "the middle level is its middle, as the launcher sends it");
 	muted = true;
 	headset_volume();
-	ck(bt_level == 0, "the FN switch on Mute silences it");
+	ck(bt_muted && bt_level == 64, "FN mute uses the playback switch and keeps the level");
 	muted = false;
+	headset_volume();
+	ck(!bt_muted && bt_level == 64, "a port releases a headset muted by the launcher");
 	levels.vol = -1;
 	bt_sets = 0;
 	headset_volume();

@@ -7,5 +7,6 @@ CHECKS += check-quick
 #| hand; the longest name there is stands whole on two lines; the cursor reaches every tile of a
 #| page and a step comes back to its row; up and down from a tile of a whole row go to the first tile of
 #| the next, on every width from 960 to 1920; each tile's word for the card reads back;
-#| and a sheet of one page has its tiles in the middle of its height, while every page of a sheet
+#| Volume's row in two halves with Game Volume moves no other tile, on every card, and up and down go
+#| through both; and a sheet of one page has its tiles in the middle of its height, while every page of a sheet
 #| with pages stays at its place

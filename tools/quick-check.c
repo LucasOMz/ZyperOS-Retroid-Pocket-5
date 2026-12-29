@@ -390,6 +390,70 @@ static void full_row_to_first(void)
 	ck(steps > 1000 && bad == 0, "up and down from a tile of a whole row go to the first tile of the next");
 }
 
+static int at_id(const quick_plan *p, quick_id id)
+{
+	for (int i = 0; i < p->n; i++)
+		if (p->at[i].id == id) return i;
+	return -1;
+}
+
+/* Game Volume beside Volume, on every card and canvas, against the same card
+ * without it: as many pages, every other tile where it was, the two halves
+ * equal and as high as the row, and up and down through both of them */
+static void split_row(void)
+{
+	quick_item it[QUICK_TILES + 1], with[QUICK_TILES + 1];
+	quick_plan a, b;
+	int bad = 0, moved = 0, halves = 0, order = 0, cards = 0, cut = 0;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (unsigned parts = 0; parts <= PARTS_ALL; parts++) {
+			const int n = card(parts, it);
+			int m = 0;
+
+			for (int k = 0; k < n; k++) {
+				with[m++] = it[k];
+				if (it[k].id != QUICK_VOLUME) continue;
+				with[m++] = (quick_item){ .id = QUICK_GAMEVOL, .level = true, .beside = true, .name_w = SHORT_W,
+				                          .two_w = SHORT_W, .say_w = SAY_W };
+			}
+			cards++;
+			if (!quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &a)
+			    || !quick_layout(CANVAS[c][0], CANVAS[c][1], with, m, &b)) { bad++; continue; }
+			moved += a.pages != b.pages || b.n != a.n + 1;
+			for (int i = 0; i < a.n; i++) {
+				const quick_place *was = &a.at[i], *is = &b.at[at_id(&b, was->id)];
+
+				if (was->id == QUICK_VOLUME) continue;
+				moved += was->x != is->x || was->y != is->y || was->w != is->w || was->h != is->h
+				      || was->page != is->page || was->form != is->form || was->row != is->row;
+			}
+			const int l = at_id(&b, QUICK_VOLUME), g = at_id(&b, QUICK_GAMEVOL), w = at_id(&a, QUICK_VOLUME);
+			const int br = at_id(&b, QUICK_BRIGHTNESS), under = quick_step(&a, w, 0, 1);
+			const quick_place *v = &b.at[l], *gv = &b.at[g], *whole = &a.at[w];
+			const int d = v->w - gv->w;
+
+			halves += v->x != whole->x || gv->x + gv->w != whole->x + whole->w || v->y != whole->y || gv->y != whole->y
+			       || v->h != whole->h || gv->h != whole->h || d > 1 || d < -1 || gv->x != v->x + v->w + QUICK_GAP;
+			order += quick_step(&b, br, 0, 1) != l || quick_step(&b, l, 0, 1) != g || quick_step(&b, g, 0, -1) != l
+			      || quick_step(&b, l, 0, -1) != br;
+			if (under < 0) { order += quick_step(&b, g, 0, 1) >= 0; continue; }
+			const int next = quick_step(&b, g, 0, 1);
+			order += next < 0 || b.at[next].row != a.at[under].row;
+			/* from every tile of the row under them */
+			for (int i = 0; next >= 0 && i < b.n; i++)
+				if (b.at[i].page == b.at[next].page && b.at[i].row == b.at[next].row) order += quick_step(&b, i, 0, -1) != g;
+			for (int k = 0; k < m; k++)
+				if (with[k].id == QUICK_GAMEVOL) with[k].say_w = gv->w;
+			cut += quick_plan_fault(CANVAS[c][0], CANVAS[c][1], with, m, &b) == NULL;
+		}
+	ck(cards > 0 && !bad, "Volume's row in two halves lays out on every card");
+	ck(!moved, "...with as many pages, and no other tile moves");
+	ck(!halves, "...the halves equal, with the gap between them, at the row's own place and height");
+	ck(!order, "...and up and down go through both: Brightness, Volume, Game Volume, the tiles, and back the same way");
+	ck(!cut, "red: a level's word cut in its half");
+}
+
 static void words(void)
 {
 	int bad = 0;
@@ -409,6 +473,7 @@ int main(void)
 	every_card();
 	cursor_walks();
 	full_row_to_first();
+	split_row();
 	words();
 	printf("check-quick: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

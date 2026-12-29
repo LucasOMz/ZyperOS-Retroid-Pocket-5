@@ -16,12 +16,17 @@ Then the same port with its name on the list, which shows that the walk would
 see each of them: a hand-over, and the helper started with the script. The
 launcher's half of that needs Linux's /proc, and is left out elsewhere.
 
+And that port where the shared output's worker does not let the output go
+(src/mixbus.h; the check holds its socket and never answers): the port does
+not start, and the hand-over, the request and the play's time are taken back.
+
     python3 tools/port-nostates-check.py     (make check-port-nostates)
 """
 import importlib.machinery
 import importlib.util
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -65,11 +70,11 @@ def tree(folder):
 
 # ---- the launcher ----------------------------------------------------------
 
-def launcher(tmp, desk, listed, old=False):
+def launcher(tmp, desk, listed, old=False, stuck=False, shared=False):
     """A on the port: its request, and whether a hand-over came with it"""
     print(f'the launcher, the port {"on" if listed else "not on"} the list'
-          f'{", with states from when it was" if old else ""}:')
-    d = tmp / ('listed' if listed else 'old' if old else 'plain')
+          f'{", with states from when it was" if old else ""}{", the output not let go" if stuck else ""}:')
+    d = tmp / ('shared' if shared else 'stuck' if stuck else 'listed' if listed else 'old' if old else 'plain')
     card, flags = d / 'card', d / 'flags'
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     rs.portdocs_card(card)
@@ -101,6 +106,14 @@ def launcher(tmp, desk, listed, old=False):
                ZYPEROS_PORTSTATE_HELPER=str(d / 'helper'), DIATOM_CRIU=str(d / 'criu'),
                SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
     env.pop('ZYPEROS_HEADLESS', None)
+    if shared:
+        env['ZYPEROS_MIX_PCM'] = '1'
+    if stuck:
+        env['ZYPEROS_MIX_V1'] = f'mix-nostates-{os.getpid()}'
+        held = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        # The whole field is the name (src/mixbus.h's mix_socket)
+        held.bind(('\0' + env['ZYPEROS_MIX_V1']).ljust(108, '\0'))
+        held.listen(8)
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     if listed:
         env['ZYPEROS_FNA3D'] = str(d / 'system')
@@ -129,6 +142,21 @@ def launcher(tmp, desk, listed, old=False):
         w.press('a')
         # The hand-over is written before the request (src/launch_screen.c)
         check(on and dw.until(request.exists, 15), 'A: the request is written')
+        if shared:
+            check(dw.until(lambda: w.proc.poll() is not None, 15) and w.proc.returncode == 0,
+                  'the launcher handed over the port')
+            fields = request.read_text().rstrip('\n').split('\t')
+            check(fields[4:5] == ['mp4'] and (flags / 'zyperos_mp4_queue').exists(),
+                  'an ordinary port keeps MP4, including a queue with no song yet')
+        if stuck:
+            check(dw.until(lambda: not request.exists(), 15) and w.proc.poll() is None,
+                  'and taken back, with the launcher still there')
+            # The message is up once all of it is
+            dw.until(lambda: 'does not start' in (d / 'launcher.log').read_text(errors='replace'), 5)
+            dw.until(lambda: not (flags / HAND).exists(), 5)
+            left = sorted(p.name for p in flags.glob('zyperos*') if p.name in (HAND, 'zyperos_port_played', 'zyperos_port_return'))
+            check(not left, f'nothing of the hand-over is left ({left})')
+            return None
     finally:
         if w.proc.poll() is None:
             w.proc.kill()
@@ -232,8 +260,10 @@ def main():
             launch_sh(tmp, fields, False)
             launch_sh(tmp, fields, True)
         launcher(tmp, desk, False, old=True)
+        launcher(tmp, desk, False, shared=True)
         if Path('/proc/self/timers').exists():
             launcher(tmp, desk, True)
+            launcher(tmp, desk, True, stuck=True)
         else:
             print('  (no /proc/self/timers here: the launcher with the port on the list is left out)')
         if fails:

@@ -141,16 +141,27 @@ static bool charger(void)
 	return plat_cable_way(NULL, 0);
 }
 
+/* Hidden Sound rows move the visible indices. Find File Transfer by the
+ * same row ID the menu uses when the player presses A. */
+static const char *transfer_label(bool cable, menu_row *rows, menu_bufs *b)
+{
+	sys_ui u = { .tab = PT_TABS, .cable_xfer = cable };
+	const char *heading;
+	int n = sys_menu_build(&u, rows, b, &heading);
+
+	for (int i = 0; i < n; i++)
+		if (b->id[i] == PM_XFER) return rows[i].label;
+	return "";
+}
+
 int main(void)
 {
 	bool comp, chg;
 	eh_state s;
 	eh_text t;
 	char buf[64];
-	sys_ui u;
 	menu_row rows[MENU_MAX_ROWS];
 	menu_bufs b;
-	const char *heading;
 
 	stub_make();
 	ck(cableid_make("rg35xxsp", CABLEID_TEST_SERIAL, &own) && strcmp(own.addr, "10.42.0.1"),
@@ -186,17 +197,9 @@ int main(void)
 	/* MENU's File Transfer row: u.cable_xfer is xfer_link_up(), which is
 	 * plat_cable_way on this port (src/main.c's xfer_cable_first: a device
 	 * first), so the same bool from the real read. */
-	memset(&u, 0, sizeof u);
-	u.tab = PT_TABS;
-	u.cable_xfer = comp;
-	sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(rows[PM_XFER].label, "USB File Transfer"),
+	ck(!strcmp(transfer_label(comp, rows, &b), "USB File Transfer"),
 	   "MENU, a computer: the row is USB File Transfer");
-	memset(&u, 0, sizeof u);
-	u.tab = PT_TABS;
-	u.cable_xfer = chg;
-	sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(rows[PM_XFER].label, "Wi-Fi File Transfer"),
+	ck(!strcmp(transfer_label(chg, rows, &b), "Wi-Fi File Transfer"),
 	   "MENU, a charger: the cable row is not offered");
 
 	/* Developer Mode's SSH over the cable: its gate is

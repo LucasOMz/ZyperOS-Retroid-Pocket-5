@@ -83,12 +83,13 @@ bluetoothctl show
 bluetoothctl devices Connected
 bluealsa-aplay -l
 ls -l /run/usb-bt
-if test -f /tmp/zyperos_btsink; then head -n 2 /tmp/zyperos_btsink; fi
+if test -f /tmp/zyperos_btsink; then head -n 3 /tmp/zyperos_btsink; fi
 ```
 
 - A completed Wi-Fi association, an IP address and `freq=5180`, for example, establish a 5 GHz connection on channel 36. Seeing a network in scan results alone does not establish the connection.
 - If there is no HCI, check for a USB Bluetooth interface (normally `e0/01/01`) and the driver link. If there is an HCI but powering it fails, inspect the exact firmware request and error in `dmesg`.
 - A Bluetooth link alone does not establish audio. The A2DP playback stream should appear in BlueALSA, followed by a sink file. A gamepad alone should never change the speaker route.
+- Test VOL− to zero, then VOL+ at Home and in a game. Check the selected A2DP sink with `bluealsa-cli info`. USB images report `native` on the third line of the sink file only when the matching BlueZ A2DP source transport exposes `Volume`. Expect `SoftVolume: true` with `software` or with the older two-line file. Both channels must follow the level and there should be no BlueZ unknown-property errors. Repeat after reconnecting.
 - Record the build, printed adapter revision, USB ID and interface drivers, cold boot or hotplug, frequency, connection state, and the first error. Redact addresses, network names and personal identifiers. **Never share `bluetooth.json` or the supplicant configuration.** Both contain private credentials.
 
 ## What changed in this branch

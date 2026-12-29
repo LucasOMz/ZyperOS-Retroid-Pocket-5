@@ -40,7 +40,7 @@ const char *bt_adapter(void)
 
 /* A saved bond belongs to the adapter that paired it. USB indices can
  * be reused on the very next plug. */
-static bool usb_controller(char addr[BT_MAC_MAX])
+bool bt_usb_controller(char addr[BT_MAC_MAX])
 {
 	FILE *f = fopen(USB_CONTROLLER, "r");
 	if (!f) return false;
@@ -52,7 +52,7 @@ static bool usb_controller(char addr[BT_MAC_MAX])
 static bool selected_adapter(const char *name)
 {
 	char addr[BT_MAC_MAX];
-	return !bt_usb_enabled() || (usb_controller(addr) && !strcasecmp(name, addr));
+	return !bt_usb_enabled() || (bt_usb_controller(addr) && !strcasecmp(name, addr));
 }
 
 #ifdef __linux__
@@ -496,7 +496,7 @@ static bool arrival_known(void)
 static void audio_clear(const char *mac)
 {
 	char adapter[BT_MAC_MAX], path[512], saved[BT_MAC_MAX];
-	if (usb_controller(adapter) && audio_path(adapter, path, sizeof path) &&
+	if (bt_usb_controller(adapter) && audio_path(adapter, path, sizeof path) &&
 	    audio_read(path, saved) && !strcasecmp(saved, mac) && unlink(path) != 0)
 		perror("bt: clearing audio preference");
 }
@@ -523,7 +523,7 @@ void bt_usb_follow(const char *sink)
 	static long child;
 	static bool begun;
 	char live[BT_MAC_MAX], mac[BT_MAC_MAX], path[512], dir[512], name[BT_NAME_MAX];
-	bool present = usb_controller(live);
+	bool present = bt_usb_controller(live);
 	bool arrived = present && strcasecmp(adapter, live) != 0;
 	int status;
 	if (child > 0 && spawn_ended(child, &status)) {
@@ -763,7 +763,7 @@ bt_err bt_pair(const char *mac)
 	char out[1024], scratch[256], adapter[BT_MAC_MAX] = "";
 
 	if (!bt_mac_valid(mac)) return BT_NOT_ADDRESS;
-	if (bt_usb_enabled() && !usb_controller(adapter)) return BT_PAIR_FAILED;
+	if (bt_usb_enabled() && !bt_usb_controller(adapter)) return BT_PAIR_FAILED;
 
 	/* Bondable for the pairing and no longer. The adapter comes up
 	 * non-bondable, and then the kernel negotiates no-bonding: the pairing

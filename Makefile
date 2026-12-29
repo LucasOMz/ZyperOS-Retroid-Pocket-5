@@ -3289,7 +3289,8 @@ QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rum
               record network share-screen share-games colors saver pad \
               switch-on switch-on-cursor switch-off switch-off-dark \
               sun-0 sun-1 sun-2 sun-3 sun-4 sun-5 sun-boost \
-              speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost)
+              speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost \
+              game-speaker-0 game-speaker-1 game-speaker-2 game-speaker-3 game-speaker-4)
 QUICKART_MAKE = python3 design/tools/pixelart.py c --guard ZYPEROS_QUICKART_ROWS_H $(QUICKART_C)
 
 design:
@@ -3333,6 +3334,9 @@ build-native/uisound-check: tools/uisound-check.c src/uisound.c src/uisound.h \
 # hand-over make, with no step larger than its own. Plain C, no SDL or ALSA.
 check-pcmmix: build-native/pcmmix-check
 	@./build-native/pcmmix-check
+ifeq ($(shell uname -s),Linux)
+	@./build-native/mixbus-check
+endif
 
 build-native/pcmmix-check: tools/pcmmix-check.c src/pcmmix.c src/pcmmix.h FORCE
 	@mkdir -p build-native
@@ -4886,7 +4890,7 @@ check-bt: build-native/bt-check
 
 BT_CHECK_SRC = tools/bt-check.c src/bt.c src/bt_menu.c src/private.c src/capsay.c src/menu.c src/btjob.c src/btlook.c src/spawnread.c \
                src/keyhints.c src/spawn.c src/atomic.c
-build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
+build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/btvol.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
                       src/spawnread.h src/spawn.h src/atomic.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \

@@ -481,8 +481,8 @@ void pk_boost_init(pk_boost *b, const char *share_path)
 
 /* The shared file, as src/eq.c's share_map makes it: its folder at need
  * (/run/zyperos is the launcher's, and is there unless a port was started
- * without it), the file at its size, and a new one, or one a writer left half
- * done, whole and flat. The launcher's file, as it left it, is not touched. */
+ * without it), the file at its size, and a new one whole and flat. An odd
+ * count can belong to a band change in progress in MP4's follower. */
 static void *share_map(const char *path)
 {
 	char dir[256], *slash;
@@ -505,7 +505,7 @@ static void *share_map(const char *path)
 	close(fd);
 	if (m == MAP_FAILED) return NULL;
 	map = m;
-	if (map->magic != EQ_SHARE_MAGIC || (map->seq & 1)) {
+	if (map->magic != EQ_SHARE_MAGIC) {
 		map->seq = 0;
 		memset(map->db, 0, sizeof map->db);
 		map->gain = 0;
@@ -523,8 +523,8 @@ bool pk_boost_share(pk_boost *b)
 
 	if (!b->share) b->share = share_map(b->share_path);
 	if (!(s = b->share)) return false;
-	/* In place with the seqlock, the bands left as the launcher set them */
-	if (s->gain != db) eq_share_put(s, NULL, db);
+	/* The follower owns the band counter. The gain is a separate byte. */
+	if (__atomic_load_n(&s->gain, __ATOMIC_RELAXED) != db) eq_share_put(s, NULL, db);
 	return true;
 }
 

@@ -87,6 +87,7 @@ static char    g_ended[LIB_PATH];   /* the last file that played out, see mp4c_t
 static bool    g_unnamed;           /* a PLAY whose file the daemon has not named yet */
 /* The files of the last PLAY and of the one before it */
 static char    g_played[LIB_PATH], g_before[LIB_PATH];
+static unsigned g_play_id;         /* the PLAY whose answers still apply */
 /* The path the player was given for the track that plays, when the queue's
  * has changed since (the file was moved on the card, mp4c_tracks_moved): the
  * player names the track by this one. "" when they are the same. */
@@ -124,6 +125,7 @@ static void   (*g_before_heard)(void);
 static void seek_to(double t);
 static void line_file(const char *line, char *out, size_t n);
 static void index_unsent(void);
+static unsigned run_new(void);
 
 void mp4c_init(const char *mp4_bin, const char *root)
 {
@@ -369,8 +371,9 @@ static void play_current(void)
 	 * one the queue moved on to, from its beginning. */
 	if (g_videos && g_tracks_fn) g_tracks_fn(q, &sound, &subs);
 	if (sound >= 0 || subs >= 0) snprintf(tracks, sizeof tracks, "\tsound=%d\tsubs=%d", sound, subs);
-	sendf("PLAY\tpath=%s/%s\tat=%.1f\tspeed=%.2f%s%s", g_root, q, g_start_at, g_speed,
-	      g_start_held ? "\tpaused=1" : "", tracks);
+	g_play_id = run_new();
+	sendf("PLAY\tpath=%s/%s\tat=%.1f\tspeed=%.2f%s%s\tplay=%u", g_root, q, g_start_at, g_speed,
+	      g_start_held ? "\tpaused=1" : "", tracks, g_play_id);
 	snprintf(g_before, sizeof g_before, "%s", g_played);
 	snprintf(g_played, sizeof g_played, "%s", q);
 	g_sound_now = sound;
@@ -399,6 +402,15 @@ static void play_on(int was)
 	play_current();
 }
 
+/* Nothing comes after what ended. The daemon is told: to it the end of a song
+ * is not the end of the music, and a game over it stays at its level until
+ * the next one sounds. A video's last picture stays, and its daemon knows. */
+static void music_over(void)
+{
+	g_now.state = MU_STOPPED;
+	if (!g_videos) sendf("STOP");
+}
+
 /* The next track the queue's mode names, or the end. `failed` is a track that
  * would not play rather than one that finished - see muq_failed. */
 static void advance(bool failed)
@@ -407,14 +419,14 @@ static void advance(bool failed)
 
 	if (!failed && g_stop_at_end) {
 		g_stop_at_end = false;
-		g_now.state = MU_STOPPED;
+		music_over();
 		g_ran_out = true;
 		g_over = g_videos;
 	} else if ((failed ? muq_failed(&g_order) : muq_ended(&g_order)) >= 0) {
 		play_on(was);
 		g_advanced = true;
 	} else {
-		g_now.state = MU_STOPPED;
+		music_over();
 		if (!failed) { g_ran_out = true; g_over = g_videos; }
 	}
 }
@@ -500,6 +512,15 @@ static void event(const char *line)
 {
 	char v[256];
 
+	/* ERROR and its stopped STATE can already be in flight when the
+	 * launcher chooses a new video, even the same file a second time.
+	 * Older daemons send no play number. A handover adopts the daemon's. */
+	if (!strncmp(line, "ERROR\t", 6) || !strncmp(line, "STATE\t", 6) || !strncmp(line, "END\t", 4)) {
+		field(line, "play", v, sizeof v);
+		const unsigned play = (unsigned)strtoul(v, NULL, 10);
+		if (play && g_play_id && play != g_play_id) return;
+		if (play && !g_play_id && g_adopt) g_play_id = play;
+	}
 	if (!strncmp(line, "READY", 5)) {
 		show_send();
 		if (g_pending) play_current();
@@ -761,15 +782,18 @@ static void event(const char *line)
 			g_held_sent = g_asked = false;
 			g_now.state = MU_STOPPED;
 			g_over = g_failed = true;
+			/* The decoder may have failed before it saw a picture.
+			 * Tell it no PLAY follows, even then. */
+			sendf("STOP");
 		}
-		else if (g_held_sent) { g_held_sent = false; g_now.state = MU_STOPPED; }
+		else if (g_held_sent) { g_held_sent = false; music_over(); }
 		/* A book's file that failed after it gave sound (the card would
 		 * not read on): the book stops there with its place, where the next
 		 * file would be played from its start and the place written over
 		 * with that */
-		else if (g_book && g_gave) g_now.state = MU_STOPPED;
+		else if (g_book && g_gave) music_over();
 		else if (++g_skips < 8) advance(true);
-		else g_now.state = MU_STOPPED;
+		else music_over();
 	}
 }
 
@@ -1016,6 +1040,7 @@ static bool queue_take(const mp4hand *h)
 	g_qleft++;
 	muq_free(&g_order);
 	g_pending = 0;
+	g_play_id = 0;
 	g_adopt = 0;
 	g_advanced = g_start_held = g_held_sent = g_ran_out = false;
 	g_ended[0] = '\0';
@@ -1344,6 +1369,7 @@ void mp4c_seek_by(double delta)
 void mp4c_stop(void)
 {
 	g_lost.live = false;
+	g_play_id = run_new();  /* disregard late answers to the stopped PLAY */
 	sendf("STOP");
 	/* Stopped here at once rather than when the daemon says so: what reads
 	 * MP4 as heard (the top bar's mark and track, the menu music held quiet,
