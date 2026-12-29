@@ -10,6 +10,8 @@
 #   the list of textures in glitch64_textures.c, nothing else;
 # - tools/n64-texture-list-check.c, built with the list as it was and as it
 #   is, deletes and finds the same textures;
+# - no freed entry is used, with the address sanitizer where the compiler has
+#   it;
 # - a long list makes the old one slow (so the check sees the fault) and does
 #   not make the new one slow.
 #
@@ -75,6 +77,19 @@ done
 done_if_failed
 a=$("$D/check-before" same) b=$("$D/check-after" same)
 [ -n "$a" ] && [ "$a" = "$b" ] && ok "the same textures deleted and found: $b" || bad "the list is not the same: before $a, after $b"
+# The entry looked at last must never be one that is freed: the address
+# sanitizer sees that, and a list that keeps it shows that it does
+san() { ${CC:-cc} -O1 -g -w -fsanitize=address -I"$D" -I"$D/src/glide2gl/src/Glitch64" "-DLIST=\"$1.h\"" -o "$D/check-$1-san" tools/n64-texture-list-check.c 2> "$D/cc.out"; }
+grep -v 'near_tex = above ? above : current->below;' "$D/after.h" > "$D/broken.h"
+if ! san after || ! san broken || ! ASAN_OPTIONS=detect_leaks=0 "$D/check-after-san" none > "$D/san.out" 2>&1; then
+	echo "  --   no address sanitizer here: a freed entry in use was not looked for"
+elif cmp -s "$D/broken.h" "$D/after.h" || (ASAN_OPTIONS=detect_leaks=0 "$D/check-broken-san" same; exit $?) > "$D/san.out" 2>&1 || ! grep -q heap-use-after-free "$D/san.out"; then
+	bad "the address sanitizer does not see a list that keeps a freed entry"
+elif b=$(ASAN_OPTIONS=detect_leaks=0 "$D/check-after-san" same 2> "$D/san.out") && [ "$b" = "$a" ]; then
+	ok "no freed entry is used (address sanitizer), and it sees one in a broken list"
+else
+	head -20 "$D/san.out"; bad "the address sanitizer stopped the list"
+fi
 if a=$("$D/check-before" cost); then bad "the check does not see the old list's cost: $a"; else ok "the old list: $a"; fi
 if b=$("$D/check-after" cost); then ok "the new list: $b"; else bad "the new list is slow when it is long: $b"; fi
 

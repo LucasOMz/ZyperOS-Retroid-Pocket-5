@@ -107,4 +107,8 @@ static int cost(void)
 	return many > 8 * few + 2;
 }
 
-int main(int argc, char **argv) { return argc > 1 && !strcmp(argv[1], "cost") ? cost() : same(); }
+int main(int argc, char **argv)
+{
+	if (argc < 2) return 2;
+	return !strcmp(argv[1], "cost") ? cost() : !strcmp(argv[1], "same") ? same() : 0;
+}
