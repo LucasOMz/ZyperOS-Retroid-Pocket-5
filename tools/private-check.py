@@ -205,7 +205,7 @@ KNOWN = {
     "cheats_screen.c:search": "see cheats_screen.c:heading_now",
     "cheats_screen.c:cheats_page": "no: it wipes it",
     "cheats_screen.c:cheats_page_shot": "see cheats_screen.c:heading_now",
-    "music_screen.c:lib_search": ("private_name(query)", 2),
+    "music_screen.c:music_search": ("private_name(query)", 2),
     "video_screen.c:front_search": "private_name(query)",
     "video_screen.c:list_page": "p.title = private_name(query);",
     # typed, and then the player's own titles, shown as a game's name is
