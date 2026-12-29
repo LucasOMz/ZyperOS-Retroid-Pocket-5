@@ -18,9 +18,9 @@ where the headset has no volume of its own. A bar that moves proves no sound.
 
 ## Try fast forward
 
-Use **Hotkeys > Fast Forward Sound > Follow Speed** (the default). Step
+Use **Rewind and Speed > Sound > Follow Speed** (the default). Step
 through 1.5×, 2×, 3× and Max, then go back to 1×. The pitch should follow
-the speed the game reaches. **Mute** silences the game during fast forward
+the speed the game reaches. **Off** silences the game during fast forward
 and leaves the player's tempo alone. Cores that stop delivering samples
 when they see GET_FASTFORWARDING can still be silent.
 
@@ -58,8 +58,8 @@ file keeps the individual outputs and has no Game Volume.
    SELECT: Volume and Game Volume share a row, and Game Volume is Off.
 2. Turn Game Volume up to the middle and resume. Both are heard. Restart the
    handheld: the setting is kept.
-3. Step the speed. Only the game changes pitch. Repeat with **Fast Forward
-   Sound** on **Mute**.
+3. Step the speed. Only the game changes pitch. Repeat with **Rewind and
+   Speed > Sound** on **Off**.
 4. Pause the song with Y in Quick Settings. The row is Volume's alone at once,
    and the game is at its full level. Play it again, and the row is split.
 5. Hold VOL+ past the top. The boost moves both sources, and nothing breaks up.

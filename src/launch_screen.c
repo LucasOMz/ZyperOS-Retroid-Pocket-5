@@ -10,6 +10,7 @@
 #include "syncd.h"
 #include "immichd.h"
 #include "loadstate.h"
+#include "tapewords.h"
 #include "gamerate.h"
 #include "lstick.h"
 #include "link_screen.h"
@@ -40,6 +41,7 @@
 #include "quick.h"
 #include "cheats_screen.h"
 #include "hudmenu_screen.h"
+#include "hotkeys_screen.h"
 #include "i18n.h"
 #include "mp4c.h"
 #include "net.h"
@@ -1578,6 +1580,9 @@ void keep_refused_resume(const char *st)
 	if (sl > 6 && !strcmp(slash + 1 + sl - 6, ".state")) {
 		snprintf(bmp, sizeof bmp, "%.*s.bmp", (int)(sl - 6), slash + 1);
 		syncconfl_set_aside(dir, vdir, bmp);
+		/* and its saved rewind */
+		snprintf(bmp, sizeof bmp, "%.*s.rew", (int)(sl - 6), slash + 1);
+		syncconfl_set_aside(dir, vdir, bmp);
 	}
 	wdog_release();
 }
@@ -1726,29 +1731,17 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	if (s->exts[0] && strlen(keys) + strlen(s->exts) + 8 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%skinds=%s",
 		         keys[0] ? "\t" : "", s->exts);
-	/* The player's hotkeys for this game (src/hkstore.h), sent only
-	 * when they are not ZyperOS's own, so a player who never set one
-	 * sends what was always sent; and where a screenshot goes,
+	/* The player's hotkeys for this game (src/hkstore.h), and Rewind
+	 * and Speed's half of the same table; and where a screenshot goes,
 	 * Screenshots/<System>/<Game>, Diatom adding the time, with every
 	 * game, so a key given in its Controls tab works at once */
 	{
-		hk_table hk, def;
-		char run[200], name[LIB_NAME];
+		char run[200], speed[160], name[LIB_NAME];
 
-		hks_get(HKS_GAME, s->tag, romfile, &hk);
-		hk_default(&def);
-		if (!hk_equal(&hk, &def)) {
-			hk_run(&hk, run, sizeof run);
-			if (strlen(keys) + strlen(run) + 10 <= sizeof keys)
-				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%shotkeys=%s",
-				         keys[0] ? "\t" : "", run);
-		}
-		/* Fast Forward's speed, where it is not 2x, Diatom's own */
-		if (hk.ff != def.ff && strlen(keys) + 16 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sffspeed=%s",
-			         keys[0] ? "\t" : "", hk_ff_word(hk.ff));
-		if (hk.ff_mute && strlen(keys) + 10 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sffmute=1", keys[0] ? "\t" : "");
+		hotkeys_run(s, romfile, run, sizeof run, speed, sizeof speed);
+		if (strlen(keys) + strlen(run) + strlen(speed) + 12 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%shotkeys=%s\t%s",
+			         keys[0] ? "\t" : "", run, speed);
 		{
 			/* The game's part of the name as src/shotname.h has it,
 			 * which Album reads back */
@@ -1792,6 +1785,8 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	/* Its loading picture's file and times (src/loadstate.h): drawn
 	 * only if Diatom is still loading after hold-load and asks */
 	loadstate_start(a, keys, sizeof keys);
+	/* The words over a rewind in the player's language (src/tapewords.h) */
+	tapewords_run_keys(keys, sizeof keys);
 	/* Paused at once (above): nothing of the game seen or heard before
 	 * the frame it is paused at, the first on the panel; the PAUSE
 	 * after the game's other lines, below, ends them (Diatom's

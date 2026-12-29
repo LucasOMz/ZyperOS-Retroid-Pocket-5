@@ -505,8 +505,8 @@ static void in_a_game(void)
 				ck(pages >= 2 && !strcmp(heads[pages - 2], "Controls: Hotkeys"), msg);
 				/* The speed on every system; a quick save and load where its
 				 * core keeps a state, and nowhere else */
-				snprintf(msg, sizeof msg, "%s: SELECT+R2/L2 are not Faster and Slower", s->tag);
-				ck(says(all, n, "SELECT+R2", "Faster") && says(all, n, "SELECT+L2", "Slower"), msg);
+				snprintf(msg, sizeof msg, "%s: SELECT+L2/R2 are not Rewind and Fast Forward", s->tag);
+				ck(says(all, n, "SELECT+L2", "Rewind") && says(all, n, "SELECT+R2", "Fast Forward"), msg);
 				snprintf(msg, sizeof msg, "%s: quick save %s, its core %s states", s->tag,
 				         says(all, n, "SELECT+R1", "Quick save") ? "said" : "not said",
 				         ctl_has_states(s->tag) ? "keeps" : "keeps no");
@@ -604,7 +604,7 @@ static void in_a_game(void)
 			{ "SFC",  "", "sfc", "SELECT+R1", "Quick save" },
 			{ "SFC",  "", "sfc", "SELECT+L1", "Quick load" },
 			{ "SFC",  "", "sfc", "(note)", "SELECT alone stays the game's" },
-			{ "SCUMMVM", "", "scummvm", "SELECT+R2", "Faster" },
+			{ "SCUMMVM", "", "scummvm", "SELECT+R2", "Fast Forward" },
 			{ "NDS",  "", "nds", "L2", "Other screen" },
 			{ "NDS",  "", "nds", "R2", "Stylus on/off" },
 			/* the Microphone, held: a DS game's hotkey alone */
@@ -707,6 +707,33 @@ static void in_a_game(void)
 			         CORES[c] ? CORES[c] : "its default", gpsp ? "not " : "");
 			ck(offered == !gpsp, msg);
 		}
+	}
+	/* L2 and R2 Alone (hotkeys_alone): the cores that leave the two free,
+	 * and a page that says what they do then in place of the game's */
+	{
+		static const struct { const char *tag, *ext, *core; bool free; } T_[] = {
+			{ "GBA", "gba", "mgba", true }, { "GBA", "gba", "gpsp", true },
+			{ "PCE", "pce", "mednafen_pce_fast", true }, { "PCE", "pce", "mednafen_supergrafx", true },
+			{ "SFC", "sfc", "snes9x", true }, { "32X", "32x", "picodrive", true },
+			{ "PS1", "chd", "pcsx_rearmed", false }, { "NDS", "nds", "dsperate", false },
+			{ "WS", "ws", "mednafen_wswan", false }, { "VB", "vb", "mednafen_vb", false },
+			{ "A5200", "a52", "a5200", false }, { "SATURN", "chd", "yabasanshiro", false },
+		};
+		ctl_game g = { "GBA", "Game Boy Advance", "GBA", "", turbo_of("GBA"), "gba" };
+		seen_row all[64];
+		size_t t;
+		int n;
+
+		for (t = 0; t < sizeof T_ / sizeof T_[0]; t++) {
+			snprintf(msg, sizeof msg, "%s on %s: L2 and R2 are %s", T_[t].tag, T_[t].core,
+			         T_[t].free ? "free" : "the game's");
+			ck(ctl_free_triggers(T_[t].tag, T_[t].ext, T_[t].core) == T_[t].free, msg);
+		}
+		ctl_set_alone("Rewind", "Fast Forward");
+		n = game_rows(&g, all, 64, NULL);
+		ck(!says(all, n, "L2/R2", "Turbo L/R") && !says(all, n, "L2", "Turbo L"),
+		   "GBA with L2 and R2 Alone: no Turbo L or R is said");
+		ctl_set_alone(NULL, NULL);
 	}
 	/* The Saturn's page from systems.cfg's own map|SATURN, not a copy: each
 	 * face cap its letter, and C on R1 and Z on L1 as YabaSanshiro's

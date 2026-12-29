@@ -91,6 +91,9 @@ typedef enum {
 	 * every other game, and in a DS game until it listens, SELECT+Y is the
 	 * game's as it always was. */
 	CHORD_MIC,
+	/* Rewind, for as long as its key is held (src/rewind.h). A hotkey only in
+	 * a game that keeps a tape to go back along (RUN rewind=). */
+	CHORD_REWIND,
 	CHORD_ACTS
 } chord_act;
 

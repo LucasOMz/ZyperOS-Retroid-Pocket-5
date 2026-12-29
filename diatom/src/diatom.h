@@ -624,6 +624,26 @@ typedef struct {
 	 * anything else, 2x */
 	char ffspeed[8];
 	bool ffmute;     /* RUN and SETHOTKEYS, only while the game is fast */
+	/* RUN rewind=: how many seconds of the game are kept to rewind into
+	 * (src/rewind.h); absent or 0, none, and rewind is no hotkey */
+	int  rewind;
+	/* RUN and SETHOTKEYS slow=: slow motion's speed, 0.75, 0.5 or 0.25;
+	 * absent or 0, none. The rewind hotkey tapped turns it on and off, and
+	 * held in a game that cannot be rewound it is on for as long */
+	double slow;
+	/* RUN and SETHOTKEYS vhs=1: the look and the sound of a video tape, in a
+	 * rewind, slow motion and fast forward (src/tapelook.h, tapesound.h) */
+	bool vhs;
+	/* RUN and SETHOTKEYS alone=: the ones of L2 and R2 this system's games
+	 * have no use for ("l2", "r2", "l2r2"), which rewind and fast forward
+	 * without SELECT, for as long as they are held; absent, neither */
+	uint32_t alone;
+	/* RUN and SETHOTKEYS rewsave=1: Rewind Saves, the tape's last seconds
+	 * beside each state (src/rewsave.h). lasttime=always, or =day where the
+	 * state is a day old or more: Last Time On..., those seconds played as
+	 * the game goes on from it; absent, never. */
+	bool rewsave;
+	int  lasttime;             /* 0 never, 1 after a day, 2 always */
 	/* RUN shots=: where a screenshot goes, a path and the start of a file's
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */
@@ -634,6 +654,12 @@ typedef struct {
 	 * system's games: the hold takes the screenshot and says so. Absent, no
 	 * hold at all: the chord is its press, as ever */
 	char rec[1024];
+	/* RUN clip=PATH: the encoder for a video of a rewind's tape, X while
+	 * Rewind is held (clip.h), where the game's own recording is not on too */
+	char clip[1024];
+	/* RUN tapewords=PATH: the words over a rewind and fast forward in the
+	 * player's language (tapewords.h); absent, English */
+	char tapewords[128];
 	/* RUN recgpu=1: a core that draws with the GPU is recorded too, each
 	 * frame read back. Absent, its hold is as rec=off's */
 	int  recgpu;
@@ -722,6 +748,8 @@ void diatom_input_stick_hold(bool held);
 /* The buttons the map gives Stick On/Off, and in *hold those it gives Stick
  * While Held (DIATOM_BIT); none while the stick is off */
 uint32_t diatom_input_stick_keys(uint32_t *hold);
+/* Whether the player's map leaves button `b` as it is */
+bool diatom_input_plain(int b);
 /* RUN lstick=dpad: the handheld's left stick is the d-pad too (stick.h's
  * stick_dpad_of), for a system whose controllers had no stick; off at every
  * RUN that does not say so. SETLSTICK says it again over a game that runs
@@ -936,6 +964,27 @@ void     diatom_audio_ingest(const int16_t *f, size_t n, bool warmup);
 void     diatom_audio_fast_end(uint64_t begin, uint64_t now, double nominal_us, int step);
 void     diatom_audio_fast_report(void);
 bool     diatom_audio_fast(void);
+/* The tape's sound (audio.c): what a rewind and slow motion play. Its frames
+ * are the core's, ended by _frame, in step with the pictures' (rewind.h). */
+bool     diatom_audio_tape_open(double seconds, double fps);
+void     diatom_audio_tape_close(void);
+void     diatom_audio_tape_frame(void);
+/* A rewind began; landed `back` frames before the newest; was undone */
+typedef enum { DIATOM_TAPE_KEEP, DIATOM_TAPE_LAND, DIATOM_TAPE_UNDO } diatom_tape_move;
+void     diatom_audio_tape_moved(diatom_tape_move how, long back);
+/* It plays, in place of what the core makes, from `back` frames before the
+ * newest; `us` of it at a speed, under 0 backwards, 0 silence; and normal
+ * play again */
+void     diatom_audio_tape_cue(double back, bool mute);
+double   diatom_audio_tape_behind(void);
+/* The tape's newest frames' sound (tapesound.h, ts_copy) */
+bool     diatom_audio_tape_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate);
+void     diatom_audio_tape_play(double speed, double us);
+void     diatom_audio_tape_stop(void);
+bool     diatom_audio_tape_plays(void);
+/* The faults of a worn tape over whatever is heard (ts_worn); and its keys */
+void     diatom_audio_tape_worn(double much, double worn, bool slow, bool back, unsigned slips);
+void     diatom_audio_tape_clunk(void);
 uint64_t diatom_audio_held_us(void);
 uint64_t diatom_audio_held_pushes(void);
 

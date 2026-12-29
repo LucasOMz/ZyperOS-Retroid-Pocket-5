@@ -1171,6 +1171,15 @@ void diatom_port_hud(bool on, double fps, double speed)
 		       (unsigned long long)diatom_port_now_us(), fps, speed);
 }
 void diatom_port_hud_style(const diatom_hud_words *w) { (void)w; }
+void diatom_port_say(const char *text)
+{
+	static char was[96];
+
+	if (!strcmp(was, text ? text : "")) return;
+	snprintf(was, sizeof was, "%s", text ? text : "");
+	printf("desktop: the line says \"%s\"\n", was);
+	fflush(stdout);
+}
 /* Nothing here is drawn at the launcher's scale: no level bar, no
  * On-Screen Stats, and a notice at its own pixels */
 void diatom_port_panel(int lit_h_um) { (void)lit_h_um; }

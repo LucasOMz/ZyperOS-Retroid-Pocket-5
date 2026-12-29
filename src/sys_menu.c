@@ -109,7 +109,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SHARE: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
-	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
+	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_SPEED: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
@@ -859,6 +859,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* SELECT held and a button, for every game here (src/hotkeys.h): A
 	 * opens the list, its keys drawn as the buttons */
 	full[PM_HOTKEYS]      = (menu_row){ ctl_page_name(CTL_HOTKEYS), NULL, true };
+	/* Rewind, fast forward and slow motion, for every game here: A opens
+	 * the list (src/hotkeys_screen.h) */
+	full[PM_SPEED]        = (menu_row){ T(S_SPEED_PAGE), NULL, true };
 	/* The sticks' calibration, the Controls tab's row (src/stickcal_screen.h):
 	 * A opens it */
 	full[PM_STICKS]       = (menu_row){ T(S_STICKS_ROW), u->sticks ? u->sticks : T(S_CONTROLS_DEFAULT), true };

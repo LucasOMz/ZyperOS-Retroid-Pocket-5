@@ -28,7 +28,7 @@ void hks_game_key(const char *tag, const char *file, char *out, int n)
  * release cannot read (said once, and read as no key) */
 static bool own(hks_scope scope, const char *tag, const char *file, hk_table *out)
 {
-	char key[KEY_MAX], v[160];
+	char key[KEY_MAX], v[HK_STORE_MAX];
 	hk_table t;
 
 	key_of(scope, tag, file, key, sizeof key);
@@ -61,7 +61,7 @@ bool hks_get(hks_scope scope, const char *tag, const char *file, hk_table *out)
 
 void hks_put(hks_scope scope, const char *tag, const char *file, const hk_table *t)
 {
-	char key[KEY_MAX], v[160];
+	char key[KEY_MAX], v[HK_STORE_MAX];
 	hk_table back;
 
 	key_of(scope, tag, file, key, sizeof key);
@@ -73,7 +73,7 @@ void hks_put(hks_scope scope, const char *tag, const char *file, const hk_table 
 	hk_store(t, v, sizeof v);
 	/* ZyperOS's own under a scope that falls back to another table holds
 	 * no pairs, and still holds its own */
-	db_set_str(db_lib(), key, v[0] ? v : "1;");
+	db_set_str(db_lib(), key, v[0] ? v : "2;");
 }
 
 void hks_reset(hks_scope scope, const char *tag, const char *file)

@@ -2533,7 +2533,7 @@ static void kept_add(const char *root, const char *rel)
 
 /* ---- what was still open as the handheld went off (src/synchold.h) ------- */
 
-#define HOLD_RELS 20
+#define HOLD_RELS 24
 
 static void note_path(char *out, size_t n) { path_of(out, n, P_USERDATA, "sync/open-game"); }
 static void case_note_path(char *out, size_t n) { path_of(out, n, P_USERDATA, "sync/open-rename"); }
@@ -2556,7 +2556,7 @@ typedef struct {
 
 static void files_of(const synchold_names *g_, game_files *f)
 {
-	static const char *const SAVE[] = { ".srm", ".rtc" }, *const PART[] = { "state", "bmp" };
+	static const char *const SAVE[] = { ".srm", ".rtc" }, *const PART[] = { "state", "bmp", "rew" };
 	int i, k;
 
 	f->n[0] = f->n[1] = 0;
@@ -2566,7 +2566,7 @@ static void files_of(const synchold_names *g_, game_files *f)
 		snprintf(f->rel[0][f->n[0]++], SYNCHOLD_NAME, "%.900s%s", g_->b, SAVE[i]);
 	/* the auto state, then slots 1 to 6 (src/game_menu.h's GM_SLOTS) */
 	for (i = 0; g_->c[0] && i <= 6; i++)
-		for (k = 0; k < 2; k++) {
+		for (k = 0; k < 3; k++) {
 			char slot[4] = "";
 
 			if (i) snprintf(slot, sizeof slot, "%d", i);
@@ -2626,7 +2626,7 @@ static bool hold_game(const synchold_names *n)
  * game was open and not which */
 static bool hold_every(void)
 {
-	static const char *const SAVE[] = { ".srm", ".rtc" }, *const STATE[] = { ".state", ".bmp" };
+	static const char *const SAVE[] = { ".srm", ".rtc" }, *const STATE[] = { ".state", ".bmp", ".rew" };
 	char root[800];
 	bool ok = hold_cores(0);
 	int i;
@@ -2637,7 +2637,7 @@ static bool hold_every(void)
 	}
 	ok &= hold_psp(0);
 	snprintf(root, sizeof root, "%s/.zyperos", P_SHARED);
-	return hold_said(root, synchold_all(root, STATE, 2, 1)) && ok;
+	return hold_said(root, synchold_all(root, STATE, 3, 1)) && ok;
 }
 
 /* A folder's ignore lines (`json`, as /rest/db/ignores takes them) written

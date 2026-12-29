@@ -376,10 +376,27 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->hotkeys, sizeof out->hotkeys, "%s", v);
 		else if (!strcmp(field, "ffmute"))
 			out->ffmute = !strcmp(v, "1");
+		else if (!strcmp(field, "rewind"))
+			out->rewind = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "slow"))
+			out->slow = !strcmp(v, "0.75") ? 0.75 : !strcmp(v, "0.5") ? 0.5 : !strcmp(v, "0.25") ? 0.25 : 0.0;
+		else if (!strcmp(field, "vhs"))
+			out->vhs = !strcmp(v, "1");
+		else if (!strcmp(field, "rewsave"))
+			out->rewsave = !strcmp(v, "1");
+		else if (!strcmp(field, "lasttime"))
+			out->lasttime = !strcmp(v, "always") ? 2 : !strcmp(v, "day") ? 1 : 0;
+		else if (!strcmp(field, "alone"))
+			out->alone = (strstr(v, "l2") ? DIATOM_BIT(DIATOM_BTN_L2) : 0) |
+			             (strstr(v, "r2") ? DIATOM_BIT(DIATOM_BTN_R2) : 0);
 		else if (!strcmp(field, "ffspeed"))
 			snprintf(out->ffspeed, sizeof out->ffspeed, "%s", v);
 		else if (!strcmp(field, "shots"))
 			snprintf(out->shots, sizeof out->shots, "%s", v);
+		else if (!strcmp(field, "clip"))
+			snprintf(out->clip, sizeof out->clip, "%s", v);
+		else if (!strcmp(field, "tapewords"))
+			snprintf(out->tapewords, sizeof out->tapewords, "%s", v);
 		else if (!strcmp(field, "rec"))
 			snprintf(out->rec, sizeof out->rec, "%s", v);
 		else if (!strcmp(field, "recgpu")) out->recgpu = (strcmp(v, "1") == 0);
@@ -614,6 +631,10 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * TV plays its sound (port/speakerquiet.h), answered SPEAKERQUIET
 		 * on=. Held across RUN like quiet. Additive: an old Diatom ignores
 		 * it and the speaker plays beside the TV. */
+		/* RUN tapewords=PATH: the words over a rewind and fast forward in
+		 * the player's language, drawn by the launcher (tapewords.h);
+		 * absent, English. Additive, so proto stays 14: an old Diatom
+		 * ignores the key and says them in English. */
 		/* SETHOTKEYS keys= (later, with RUN hotkeys= and shots=): which
 		 * button SELECT is held with for each hotkey, the four the
 		 * shoulders had and five more (shot, shader, display, reset,
@@ -698,6 +719,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * ffwd key. Not for Max: SELECT+R2 past 3x reaches it under any
 		 * launcher, and one that reads x as a number says 0x; the two
 		 * ship together. */
+		/* RUN and SETHOTKEYS rewind=, slow=, vhs= and alone= (later): a
+		 * twelfth hotkey, rewind, held to go back and tapped for slow
+		 * motion, SPEED x=0.75, 0.5 or 0.25 while it is on; and ffwd is
+		 * tapped to stay on and held for as long. SPEED with `drawn=1`
+		 * says Diatom has put the speed's words on the picture itself.
+		 * Additive: an old launcher sends none and has none of it, but for
+		 * ffwd held, which it never told from a tap. */
 		/* Later still, the Microphone: an eleventh hotkey, mic, Y from
 		 * the start, held and not pressed: from its chord until its key
 		 * is let go, a core with a microphone open

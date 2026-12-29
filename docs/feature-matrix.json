@@ -470,6 +470,14 @@
    "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
   },
   {
+   "id": "rewind-and-slow-motion",
+   "group": "Sound",
+   "name": "Rewind and Slow Motion",
+   "rule": "Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say which systems rewind from the start. Not for a system whose cores draw with the GPU",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "works"}],
+   "how": []
+  },
+  {
    "id": "game-volume",
    "group": "Sound",
    "name": "Game Volume",

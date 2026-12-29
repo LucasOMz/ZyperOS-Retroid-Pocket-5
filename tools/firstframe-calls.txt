@@ -381,6 +381,7 @@ system_order_load
 t_mark
 t_step a line in the log
 take_shot
+tapewords_write a check's run alone (--tapewords, tools/tapewords-check.py): writes a file and ends, never on a handheld
 testbuild_offer
 testbuild_offer_due
 texload_ready

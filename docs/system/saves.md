@@ -69,6 +69,8 @@ A save state is one file: a header, the core's own bytes, and two small parts at
 
 A picture with the same name and `.bmp` at its end is beside each one: the frame the state holds, which the menu shows.
 
+With Rewind Saves on, a file with the same name and `.rew` at its end is beside it too: the last 10 seconds before the state, so the game can be rewound as soon as it goes on. It holds the state's size and checksum, and Diatom leaves it alone beside any other state. The state itself does not change, and works without it.
+
 ### The slots
 
 | Slot | What it is |
