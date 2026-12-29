@@ -1804,7 +1804,8 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
 
 - **Rewind:** hold SELECT+L2 and the game goes back; let go and you play on
   from there. While you hold it, R2 goes forward again as far as you came,
-  and Y puts you back where you started.
+  and Y puts you back where you started. Going back past a save that you made
+  in the game undoes that save too, on the card as well: save again after it.
 - **Fast forward:** hold SELECT+R2, and it gets faster while you hold it. Tap
   it and the game stays fast; each tap goes to the next speed, `2x`, `3x`,
   `Max` and then back to normal. It starts at **Fast Forward Speed**.
@@ -1816,7 +1817,9 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   switch; turn **L2 and R2 Alone** off to have those back.
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
   Down jump to a save or a mark, A sets a mark, B goes back to it and times
-  each try, and X saves the tape so far as a video.
+  each try, and X saves the tape so far as a video. A mark lasts as long as the
+  tape does (**Rewind Length**). B keeps the game as it was first, for **Undo
+  Load** in the menu, and does not go back past a save the game made since.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.
@@ -1834,7 +1837,7 @@ system or Every Game:
 | **Sound** | `Follow Speed`, the game's sound faster, slower or backward with the picture, or `Off`, silence at every speed but the normal one |
 | **VHS Effect** | the lines, the jumps and the words of a video tape while a game rewinds, and its words at the other speeds |
 | **L2 and R2 Alone** | whether L2 and R2 work without SELECT. `Not Available` in a game that needs both. A button you set to None in the Controls tab is free for it too |
-| **Last Time On...** | your last 10 seconds, played before a game goes on from its save: `Off`, `After a Day` away or `Always`. Any button skips it. It needs Rewind Saves |
+| **Last Time On...** | your last 10 seconds, played before a game goes on from its save: `Off`, `After a Day` away or `Always`. Any button skips it; with nobody there, the game waits in its menu after half a minute. It needs Rewind Saves |
 | **Rewind Saves** | `Auto`, `On` or `Off`: the last 10 seconds are kept beside each save state, so you can rewind as soon as you go on. Auto is on where Rewind's Auto is. Up to 0.3 MB a save there, about 2 MB on the heavier systems |
 
 Achievements go back with the game: the progress toward one is what it was at
@@ -2955,6 +2958,10 @@ RG35XX SP's Wi-Fi is built in. The game runs on
 4. Both close their menus by themselves and the games go on, linked. A
    notice says **Linked with Pixel 2 ...** (or **Brick ...**) on each. Use the link in the game
    as with a real cable (in Pokémon, the Cable Club).
+
+While two games are linked, neither can rewind or go in slow motion: the other
+one would not go with it, and a trade would break. The screen says so. Rewind
+starts anew once the link is over.
 
 Four digits are quick to type, not strong: someone nearby who records the
 handhelds joining could find the code. So while the link is up, nothing else

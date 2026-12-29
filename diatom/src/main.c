@@ -3836,6 +3836,16 @@ static double faded(uint64_t ms, uint64_t lasts, uint64_t fade)
 	return ms <= lasts ? 0.0 : fmin(1.0, (double)(ms - lasts) / (double)fade);
 }
 
+/* A Link Cable is in this game: the core's own option says so, which the
+ * launcher sets however the link was made (src/link.h). The other game does
+ * not go back or slow down with this one, and a trade or a battle breaks. */
+static bool linked(void)
+{
+	const char *v = diatom_options_get("gambatte_gb_link_mode");
+
+	return v && strcmp(v, "Not Connected");
+}
+
 static const char *slow_word(void) { return g_slow > .7 ? "3/4X" : g_slow > .4 ? "1/2X" : "1/4X"; }
 
 /* Words that come up for a moment, over a game that plays or a tape held */
@@ -3952,7 +3962,7 @@ static void live_worn(void)
 
 static void slow_set(bool on)
 {
-	if (on == g_slow_on || (on && g_slow <= 0)) return;
+	if (on == g_slow_on || (on && (g_slow <= 0 || linked()))) return;
 	g_slow_on = on;
 	if (on) g_look_at = now_ms();
 	printf("diatom: slow motion %s", on ? "" : "off\n");
@@ -3961,8 +3971,11 @@ static void slow_set(bool on)
 }
 
 /* RUN's and SETHOTKEYS' rewind=, slow=, vhs= and alone=. The tape follows at
- * the game's next turn (rewind_open). */
+ * the game's next turn (rewind_open): none while a Link Cable is in, so no
+ * moment of a link is ever gone back to, now or from a saved tape. */
 static int g_rw_want, g_rw_has;
+
+static int rw_wanted(void) { return linked() ? 0 : g_rw_want; }
 
 static void speeds_set(int rewind, double slow, bool vhs, uint32_t alone)
 {
@@ -4148,7 +4161,7 @@ static void rewind_open(double fps)
 	rw_stop();
 	/* Its sound too, or a moment of it for slow motion */
 	diatom_audio_tape_close();
-	g_rw_has = g_rw_want;
+	g_rw_has = rw_wanted();
 	g_tries = 0;
 	g_pop.up = false;
 	if (g_rw_has > 0 || g_slow > 0) diatom_audio_tape_open(g_rw_has > 0 ? g_rw_has : 1.0, fps);
@@ -4240,6 +4253,44 @@ static void replay_lost(const char *state)
 	rs_drop(state);
 }
 
+/* B: whether the game may go back to its mark. Not where it saved since: its
+ * battery save would be the older one again, on the card as well. And as
+ * before each load, the game as it is goes on the card for Undo Load first
+ * (src/main.c, on_quick), beside the state its end is written to. */
+static bool mark_ready(const char *exit_state)
+{
+	static const char AUTO[] = ".auto.state";
+	const size_t n = exit_state ? strlen(exit_state) : 0, k = sizeof AUTO - 1;
+	char path[1024];
+	int behind;
+	long at;
+
+	if (!rw_marked(&at)) {
+		pop_up("NO MARK", "ON THE TAPE", "", 0);
+		return false;
+	}
+	diatom_save_put_back();
+	if (!rw_peek(at, &behind)) {
+		pop_up("RETRY", "FAILED", "", 0);
+		return false;
+	}
+	rewind_rerun(behind, false);
+	if (!diatom_save_same()) {
+		printf("diatom: rewind: the game saved since the mark, and stays\n");
+		pop_up("SAVED SINCE", "THE MARK", "", 0);
+		return false;
+	}
+	if (n <= k || strcmp(exit_state + n - k, AUTO) ||
+	    snprintf(path, sizeof path, "%.*s.undo.state", (int)(n - k), exit_state) >= (int)sizeof path)
+		return true;
+	bg_report(true, true);
+	diatom_save_put_back();
+	if (rw_began() && diatom_state_save_bg(g_core, path, "", NULL, 0)) return true;
+	say_saved(path, false);
+	pop_up("RETRY", "FAILED", "", 0);
+	return false;
+}
+
 /* One picture at a time: whether the frame's place has the very picture of
  * `at`. The tape keeps every second one, and the others are run for. */
 static bool rewind_still(long at)
@@ -4295,9 +4346,12 @@ static void clip_begin(double fps)
 /* Last Time On...: the saved tape played through at 2x, the machine run
  * again with the answers it had, before the game goes on from its end. Any
  * button goes there at once. The pictures and the sound go on the tape, so
- * the game has them to rewind. False for a game to be left. */
+ * the game has them to rewind. Nobody there is counted for Auto Off as in the
+ * game, and a while after its end the game waits in its menu, as nobody plays
+ * it. False for a game to be left. */
 #define LAST_SPEED    2
 #define LAST_BLACK_MS 700
+#define LAST_WAIT_MS  30000
 
 /* A message that is of the game itself, which a tape cannot be in the middle of */
 static bool tape_ends(const diatom_msg *m)
@@ -4317,6 +4371,8 @@ static bool last_time(const diatom_session *sn, double fps)
 	long at, end;
 	int i = 0, left = 0, cw, ch;
 	bool any = false, stop = false, owed = false;
+	unsigned levels_was = diatom_levels_presses();
+	uint64_t alone = 0;              /* played through, and since when with nobody there */
 	diatom_msg m;
 
 	if (!diatom_save_away() || !rw_hold()) {
@@ -4338,15 +4394,26 @@ static bool last_time(const diatom_session *sn, double fps)
 	while (!diatom_port_should_quit() && !g_terminate && !stop && !owed) {
 		const uint64_t ms = (diatom_port_now_us() - t0) / 1000;
 		const bool black = ms < LAST_BLACK_MS;
+		const unsigned levels = diatom_levels_presses();
+		bool there;
 		uint32_t pad;
 		int k, ran = 0;
 
 		diatom_env_input_poll();
 		pad = diatom_env_input_state();
-		if (pad & ~was) any = true;
+		there = (pad | diatom_env_p2_pad() | diatom_env_pressed()) || levels != levels_was || diatom_env_sticks_pushed();
+		levels_was = levels;
+		/* A press that answers Auto Off's line skips nothing */
+		if (!idle_note_input(there, pad != 0) && (pad & ~was)) any = true;
 		was = pad;
 		/* The game's from when all are let go of */
 		if (any && !pad) break;
+		if (at < end || there) alone = ms;
+		else if (ms - alone >= LAST_WAIT_MS) {
+			printf("diatom: last time on: nobody there for %d s\n", LAST_WAIT_MS / 1000);
+			g_pause_requested = diatom_proto_active();
+			break;
+		}
 		if (diatom_proto_active()) {
 			switch (diatom_proto_poll(&m, 0, true)) {
 			case DIATOM_MSG_NONE: break;
@@ -4505,8 +4572,8 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		if (down & back) { undo = used = true; break; }
 		if (down & again) {
 			used = true;
-			if (rw_marked(NULL)) { to_mark = true; break; }
-			pop_up("NO MARK", "YET", "", 0);
+			if (mark_ready(sn->state_exit)) { to_mark = true; break; }
+			run_for = -1;            /* the frame's place has the mark's picture */
 		}
 		if (down & keep) {
 			used = true;
@@ -5576,7 +5643,7 @@ static int run_session_inner(const diatom_session *sn)
 		int ran = 0;
 		double turn_busy = 0.0, turn_made = 0.0;   /* autorate_turn's */
 
-		if (g_rw_want != g_rw_has) rewind_open(av.timing.fps);
+		if (rw_wanted() != g_rw_has) rewind_open(av.timing.fps);
 		g_frame_fresh = false;
 		if (fast && diatom_audio_tape_plays()) {
 			g_wound = 1.0;
@@ -5980,7 +6047,19 @@ static int run_session_inner(const diatom_session *sn)
 				const bool rew = acts & (1u << CHORD_REWIND), brew = went & DIATOM_BIT(DIATOM_BTN_L2);
 
 				g_bare_went = 0;
-				if (rw_on()) {
+				if (linked()) {
+					if (g_slow_on) {
+						slow_set(false);
+						g_slow_held.on = false;
+						slow_said = false;
+						normal = true;
+					}
+					if (rew || brew) {
+						pop_up("NOT WITH A", "LINK CABLE", "", 0);
+						printf("diatom: no rewind and no slow motion with a Link Cable in\n");
+						fflush(stdout);
+					}
+				} else if (rw_on()) {
 					rewinds = rew || brew;
 					rewinds_bare = !rew;
 				} else if (rew && g_slow_held.on) {

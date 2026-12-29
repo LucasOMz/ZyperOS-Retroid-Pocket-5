@@ -53,8 +53,6 @@ typedef struct job {
 
 typedef struct { uint8_t *p; size_t cap; } block;
 
-static void mark_free(void);
-
 static struct {
 	bool    on, held, cut, due_late;
 	rw_what cut_for;                   /* the cut that waits for its cell */
@@ -73,9 +71,6 @@ static struct {
 	long    undo_last, undo_landed, undo_ends;
 	block   undo_state;
 	size_t  undo_n;
-	/* The practice mark: its cell's state whole, and its frames */
-	block   mark_state;
-	cell   *mark;
 
 	/* The walk: the whole state of cell `cur` */
 	block   walk, spare;
@@ -446,7 +441,6 @@ bool rw_start(const rw_core *core, double seconds, double fps, size_t room)
 	g.npfree = PIC_BUFS;
 	g.cut = true;
 	g.cut_for = RW_NONE;
-	g.mark = NULL;
 	g.held = g.quit = g.broke = g.playing = g.undo = false;
 	if (pthread_create(&g.th, NULL, worker, NULL)) return false;
 	g.on = true;
@@ -465,7 +459,6 @@ void rw_stop(void)
 	pthread_join(g.th, NULL);
 	g.on = g.held = g.playing = false;
 	undo_drop();
-	mark_free();
 	while (g.n) cell_free(g.tape[--g.n]);
 	for (i = 0; i < STATE_BUFS; i++) { free(g.sfree[i]); g.sfree[i] = NULL; }
 	for (i = 0; i < PIC_BUFS; i++) { free(g.pfree[i]); g.pfree[i] = NULL; }
@@ -474,8 +467,8 @@ void rw_stop(void)
 	free(g.fut);
 	g.tape = g.fut = NULL;
 	g.cap = g.capfut = 0;
-	for (i = 0; i < 7; i++) {
-		block *b = (block *[]){ &g.walk, &g.spare, &g.shown, &g.last, &g.out, &g.undo_state, &g.mark_state }[i];
+	for (i = 0; i < 6; i++) {
+		block *b = (block *[]){ &g.walk, &g.spare, &g.shown, &g.last, &g.out, &g.undo_state }[i];
 
 		free(b->p);
 		*b = (block){ 0 };
@@ -816,10 +809,15 @@ bool rw_land(long at, int *behind)
 	return true;
 }
 
+bool rw_began(void)
+{
+	return g.last_n && g.core.put(g.core.ctx, g.last.p, g.last_n);
+}
+
 bool rw_return(void)
 {
 	g.held = false;
-	return g.last_n && g.core.put(g.core.ctx, g.last.p, g.last_n);
+	return rw_began();
 }
 
 bool rw_peek(long at, int *behind)
@@ -839,44 +837,41 @@ bool rw_peek(long at, int *behind)
 
 /* ---- the practice mark ---- */
 
-/* Beside the tape, so not a part of what the tape may take */
-static void mark_free(void)
+/* The names of marks go, from the tape and from what an undo brings back */
+static void marks_drop(cell **of, int n)
 {
-	if (!g.mark) return;
-	g.bytes += cell_bytes(g.mark);
-	cell_free(g.mark);
-	g.mark = NULL;
+	int i, k;
+
+	for (i = 0; i < n; i++) {
+		int left = 0;
+
+		for (k = 0; k < of[i]->nix; k++)
+			if (of[i]->ix[k].what != RW_MARK) of[i]->ix[left++] = of[i]->ix[k];
+		of[i]->nix = left;
+	}
 }
 
 bool rw_mark(long at)
 {
-	cell *m;
-	int c, i;
-
 	if (!g.held || at < rw_first() || at > g.now) return false;
-	c = cell_of(at);
-	if (!walk_to(c) || !grow(&g.mark_state, g.tape[c]->n)) return false;
-	if (!(m = cell_part(g.tape[c], (int)(at - g.tape[c]->at)))) return false;
-	memcpy(g.mark_state.p, g.walk.p, g.tape[c]->n);
-	g.bytes -= cell_bytes(m);
-	mark_free();
-	g.mark = m;
-	/* One mark: the last one's place has no name any more */
-	for (i = 0; i < g.n; i++) {
-		int k, n = 0;
-
-		for (k = 0; k < g.tape[i]->nix; k++) if (g.tape[i]->ix[k].what != RW_MARK) g.tape[i]->ix[n++] = g.tape[i]->ix[k];
-		g.tape[i]->nix = n;
-	}
+	marks_drop(g.tape, g.n);
+	marks_drop(g.fut, g.nfut);
 	rw_index(at, RW_MARK);
-	return true;
+	return rw_index_at(at) == RW_MARK;
 }
 
 bool rw_marked(long *at)
 {
-	if (!rw_on() || !g.mark) return false;
-	if (at) *at = g.mark->at + g.mark->frames;
-	return true;
+	int i, k;
+
+	if (!rw_on()) return false;
+	for (i = g.n - 1; i >= 0; i--)
+		for (k = g.tape[i]->nix - 1; k >= 0; k--)
+			if (g.tape[i]->ix[k].what == RW_MARK) {
+				if (at) *at = g.tape[i]->at + g.tape[i]->ix[k].off;
+				return true;
+			}
+	return false;
 }
 
 void rw_forget_undo(void)
@@ -889,7 +884,6 @@ void rw_forget_undo(void)
 bool rw_land_mark(int *behind)
 {
 	long at;
-	cell *c;
 
 	if (!g.held || !rw_marked(&at)) return false;
 	/* The hold's own beginning is what an undo is of */
@@ -900,37 +894,8 @@ bool rw_land_mark(int *behind)
 		g.undo_n = g.last_n;
 		g.undo_last = g.now;
 	}
-	/* On the tape still, it is a rewind to there */
-	if (rw_index_at(at) == RW_MARK) {
-		if (!rw_land(at, behind)) return false;
-		g.undo_ends = at + (long)(RW_UNDO_SECONDS * g.fps);
-		return true;
-	}
-	/* Off it: the tape begins anew with the mark's own cell */
-	if (!(c = cell_part(g.mark, g.mark->frames)) ||
-	    !grown((void **)&g.fut, &g.capfut, g.n, sizeof *g.fut) ||
-	    !grow(&g.walk, c->n) || !g.core.put(g.core.ctx, g.mark_state.p, c->n)) {
-		cell_free(c);
-		g.held = false;
-		g.broke = true;
-		return false;
-	}
-	g.held = false;
-	names_after(c, -1);
-	c->cut = RW_NONE;
-	memcpy(g.walk.p, g.mark_state.p, c->n);
-	memcpy(g.fut, g.tape, (size_t)g.n * sizeof *g.fut);
-	g.nfut = g.n;
-	g.join = 0;
-	g.undo = true;
-	g.tape[0] = c;
-	g.undo_landed = at;
+	if (!rw_land(at, behind)) return false;
 	g.undo_ends = at + (long)(RW_UNDO_SECONDS * g.fps);
-	if (!end_at(0, c->frames)) { g.broke = true; return false; }
-	rw_index(at, RW_MARK);
-	g.play = c;
-	g.play_at = g.play_end = 0;
-	*behind = c->frames;
 	return true;
 }
 

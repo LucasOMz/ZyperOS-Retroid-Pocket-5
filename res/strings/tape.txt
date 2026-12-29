@@ -245,18 +245,18 @@ ko = 버튼을 누르면 건너뛰기
 ru = КНОПКА - ПРОПУСТИТЬ
 
 [tape.no_mark]
-note = Retry pressed with no mark set.
-en = NO MARK\nYET
-zh-Hans = 尚无\n标记
-es = AÚN SIN\nMARCA
-pt-BR = AINDA SEM\nMARCA
-fr = PAS ENCORE\nDE REPÈRE
-de = NOCH KEINE\nMARKE
-ja = 目印は\nまだない
-it = ANCORA\nNESSUN SEGNO
-vi = CHƯA CÓ\nDẤU
-ko = 아직\n표시 없음
-ru = МЕТКИ\nЕЩЕ НЕТ
+note = Retry pressed with no mark on the tape: none was set, or it has left the tape.
+en = NO MARK\nON THE TAPE
+zh-Hans = 磁带上\n没有标记
+es = NO HAY MARCA\nEN LA CINTA
+pt-BR = NÃO HÁ MARCA\nNA FITA
+fr = AUCUN REPÈRE\nSUR LA BANDE
+de = KEINE MARKE\nAUF DEM BAND
+ja = テープに\n目印がない
+it = NESSUN SEGNO\nSUL NASTRO
+vi = KHÔNG CÓ DẤU\nTRÊN BĂNG
+ko = 테이프에\n표시 없음
+ru = НЕТ МЕТКИ\nНА ЛЕНТЕ
 
 [tape.mark_set]
 note = The practice mark was set.
@@ -271,6 +271,48 @@ it = SEGNO\nMESSO
 vi = ĐÃ ĐẶT\nDẤU
 ko = 표시\n완료
 ru = МЕТКА\nПОСТАВЛЕНА
+
+[tape.not_linked]
+note = Rewind or slow motion pressed while a Link Cable joins two handhelds.
+en = NOT WITH A\nLINK CABLE
+zh-Hans = 连接联机线时\n无法使用
+es = NO CON EL\nCABLE LINK
+pt-BR = NÃO COM O\nCABO LINK
+fr = PAS AVEC LE\nCÂBLE LINK
+de = NICHT MIT\nLINK-KABEL
+ja = 通信ケーブル\nでは使えない
+it = NON CON IL\nCAVO LINK
+vi = KHÔNG DÙNG VỚI\nCÁP NỐI
+ko = 통신 케이블\n연결 중 불가
+ru = НЕ РАБОТАЕТ С\nКАБЕЛЕМ СВЯЗИ
+
+[tape.saved_since]
+note = Retry pressed, and the game itself saved after the mark: going back would lose that save.
+en = SAVED SINCE\nTHE MARK
+zh-Hans = 标记之后\n已存档
+es = GUARDADO DESDE\nLA MARCA
+pt-BR = SALVOU DEPOIS\nDA MARCA
+fr = SAUVEGARDE\nAPRÈS LE REPÈRE
+de = GESPEICHERT\nSEIT DER MARKE
+ja = 目印のあとで\nセーブした
+it = SALVATO DOPO\nIL SEGNO
+vi = ĐÃ LƯU SAU\nKHI ĐẶT DẤU
+ko = 표시 뒤에\n저장함
+ru = СОХРАНЕНИЕ\nПОСЛЕ МЕТКИ
+
+[tape.retry_failed]
+note = Retry pressed, and the game could not go back to the mark.
+en = RETRY\nFAILED
+zh-Hans = 重试\n失败
+es = REINTENTO\nFALLIDO
+pt-BR = TENTATIVA\nFALHOU
+fr = ÉCHEC DU\nNOUVEL ESSAI
+de = NEUER VERSUCH\nGESCHEITERT
+ja = やり直し\n失敗
+it = TENTATIVO\nNON RIUSCITO
+vi = THỬ LẠI\nTHẤT BẠI
+ko = 다시 시도\n실패
+ru = ПОВТОР\nНЕ УДАЛСЯ
 
 [tape.no_more]
 note = No save or mark further that way on the tape.
