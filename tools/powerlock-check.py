@@ -289,6 +289,9 @@ def now_playing_press(binary, desk, tmp):
             return
         check(music_goes_on(L, mark) and L.daemon.state == 'playing',
               'the music goes on under the lock (no PAUSE or STOP to the daemon)')
+        check(L.waited(lambda: L.drawn('0.5 s to unlock'), 'lock drawn') and not L.drawn('to turn off'),
+              'no turn-off hint before a POWER press under the lock')
+        L.click()
         check(L.waited(lambda: L.drawn('to turn off'), 'how to turn off drawn on the lock'),
               'the lock says how to turn off: "Hold POWER to turn off"')
         check(L.unlock() and music_goes_on(L, mark) and L.daemon.state == 'playing',
@@ -321,13 +324,9 @@ def home_press(binary, desk, tmp):
                 return
         mark, n = len(L.daemon.got), L.count(LOCKED)
         L.click()
-        # the lock says what it is over once its still is blurred, a line
-        # after "locked"
-        locked = L.waited(lambda: L.count(LOCKED) > n and 'lock: over ' in L.log()[L.log().rfind(LOCKED):],
-                          'a click of POWER: locked, over what')
-        check(locked and BY_POWER in L.log() and OFF not in L.log() and
-              'lock: over the screen as it was, blurred' in L.log(),
-              'a click of POWER locks over the home as it was, and nothing turns it off')
+        locked = L.waited(lambda: L.count(LOCKED) > n and L.drawn('0.5 s to unlock'), 'POWER opens the lock')
+        check(locked and BY_POWER in L.log() and OFF not in L.log(),
+              'a click of POWER locks on the home, and nothing turns off')
         if not locked:
             return
         check(music_goes_on(L, mark), 'the music goes on under the lock')
@@ -407,6 +406,9 @@ def video_press(binary, desk, tmp):
         check(music_goes_on(L, mark) and L.daemon.state == 'playing' and
               'VIDEO\tshow=0' not in L.daemon.got[mark:],
               'the video goes on under the lock (no PAUSE, STOP or VIDEO show=0 to the daemon)')
+        check(L.waited(lambda: L.drawn('Locked'), 'lock drawn') and not L.drawn('to turn off'),
+              'no turn-off hint before a POWER press under the lock')
+        L.click()
         check(L.waited(lambda: L.drawn('to turn off'), 'how to turn off drawn on the lock'),
               'the lock says how to turn off: "Hold POWER to turn off"')
         check(L.state().get('lit') is not False, 'the screen is not dark over the video playing')
@@ -549,18 +551,20 @@ def pico8_lock(binary, desk, tmp):
                     print('    ' + '\n    '.join(text().splitlines()[-15:]))
                     continue
                 if cut:
+                    check(walk.until(lambda: '0.5 s to unlock' in walk.drawn_lines(text())) and
+                          'to turn off' not in walk.drawn_lines(text()), 'POWER hint stays hidden before POWER')
+                    ask(sock, 'press power')
                     check(walk.until(lambda: 'to turn off' in walk.drawn_lines(text()) or proc.poll() is not None)
                           and 'to turn off' in walk.drawn_lines(text()),
                           'MP4 heard behind PICO-8: the lock says how to turn off')
-                    ask(sock, 'press power')
                     ended = walk.until(lambda: proc.poll() is not None)
                     t = text()
                     check(ended and proc.returncode == 12 and 0 <= t.find(PILL) < t.find('port menu: POWER'),
                           'POWER held under it: the pill, then POWER said to portkeys (its program ends, '
                           f'the handheld turns off) (exit {proc.returncode})')
                 else:
-                    walk.until(lambda: 'to unlock' in walk.drawn_lines(text()) or proc.poll() is not None)
-                    check('to unlock' in walk.drawn_lines(text()) and 'to turn off' not in walk.drawn_lines(text()),
+                    walk.until(lambda: '0.5 s to unlock' in walk.drawn_lines(text()) or proc.poll() is not None)
+                    check('0.5 s to unlock' in walk.drawn_lines(text()) and 'to turn off' not in walk.drawn_lines(text()),
                           'no MP4: the lock drawn, with no line of how to turn off')
                     ask(sock, 'tap power 40')
                     ask(sock, 'press select+start')

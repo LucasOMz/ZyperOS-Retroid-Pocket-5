@@ -585,7 +585,7 @@ EXTRA = {
     # ...and Get Lyrics under it (opened, it asks LRCLIB)
     "mp4-menu-lyrics": ("media", "MP4", ["--screen", "games", "--menu", "Get Lyrics"]),
     "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--np-look", "cover", "--locked"]),
-    # ...with music playing: how to turn off, POWER held, under how to unlock
+    # Music and video: only a POWER press reveals the shutdown instruction.
     "mp4-locked-music": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-music"]),
     # MENU+L2's lock on any screen (src/menukeys_screen.h), its unlock held
     # half way (the pill over it); as a press shows it, no hold; and MENU+L1's
@@ -593,6 +593,8 @@ EXTRA = {
     "menu-locked": ("demo", "PS1", ["--menu-lock", ".5"]),
     "menu-locked-press": ("demo", "PS1", ["--menu-lock", "0"]),
     "menu-shot-notice": ("demo", "PS1", ["--screen", "games", "--menu-shot-notice"]),
+    "mp4-locked-power": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-power"]),
+    "mp4-locked-video-power": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden", "--locked-power"]),
     "mp4-locked-video": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden", "--locked"]),
     "tour-lang": ("demo", "PS1", ["--tour", "lang", "3500"]),
     "tour-lang-ja": ("demo", "PS1", ["--tour", "lang", "3000", "--tour-pick", "6"]),

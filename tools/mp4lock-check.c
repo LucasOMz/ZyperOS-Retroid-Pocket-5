@@ -53,6 +53,31 @@ int main(void)
 	run(&l, 1000, 1000 + MP4_SHOW_MS + 20);
 	CHECK(!mp4lock_lit(&l) && !mp4lock_awake(&l), "and it goes dark after a moment");
 
+	/* A release resets the real timer at once. The ring drains in turn,
+	 * even if a second hold interrupts its return. */
+	{
+		mp4lock r = { .hold_ms = 1000 };
+		float left;
+
+		mp4lock_engage(&r, 100, false);
+		press(MP4_UNLOCK_A);
+		run(&r, 100, 180);
+		CHECK(mp4lock_key(&r, 0) == 1 && mp4lock_key(&r, 1) == 0, "independent key feedback");
+		press(MP4_UNLOCK_B);
+		run(&r, 200, 700);
+		CHECK(mp4lock_ring(&r) == .5f, "half a second, half full");
+		let_go(MP4_UNLOCK_A);
+		run(&r, 710, 800);
+		left = mp4lock_ring(&r);
+		CHECK(left > 0 && left < .51f && mp4lock_progress(&r) == 0, "smooth return, timer reset");
+		press(MP4_UNLOCK_A);
+		run(&r, 800, 800);
+		CHECK(mp4lock_ring(&r) == left && mp4lock_progress(&r) == 0, "re-press starts where the ring was");
+		CHECK(!run(&r, 810, 1790) && run(&r, 1800, 1800), "full second still necessary after re-press");
+		let_go(MP4_UNLOCK_A);
+		let_go(MP4_UNLOCK_B);
+	}
+
 	/* Only the volume keys get through. */
 	for (b = 0; b < IN_COUNT; b++)
 		CHECK(mp4lock_passes((in_button)b) == (b == IN_VOLUP || b == IN_VOLDN),
@@ -77,7 +102,7 @@ int main(void)
 	run(&l, 10100, 10100);
 	let_go(IN_VOLUP);
 	CHECK(l.locked && mp4lock_awake(&l), "a volume press lights the screen");
-	CHECK(!mp4lock_lit(&l), "for the volume bar, not the lock panel over a video");
+	CHECK(!mp4lock_lit(&l), "volume uses the lifetime of the bar, not the four-second wake");
 	CHECK(mp4lock_next(&l) == MP4_VOLUME_LIT_MS, "and says when it goes dark: %u",
 	      mp4lock_next(&l));
 	run(&l, 10110, 10100 + MP4_VOLUME_LIT_MS - 10);
@@ -87,6 +112,20 @@ int main(void)
 	CHECK(MP4_VOLUME_LIT_MS == DS_MS_HOLD_BAR + DS_MS_FADE_OUT,
 	      "the light lasts exactly the bar's life: %u ms", MP4_VOLUME_LIT_MS);
 
+	/* A POWER tap can be shorter than a poll. A volume key extends only
+	 * its own bar, never the POWER instruction. */
+	{
+		mp4lock m = { .music = true };
+		mp4lock_engage(&m, 1000, false);
+		mp4lock_power(&m, 6000);
+		run(&m, 6000, 6000);
+		CHECK(mp4lock_power_hint(&m) && mp4lock_awake(&m), "short POWER tap shows the instruction");
+		press(IN_VOLUP);
+		run(&m, 6100, 6100);
+		let_go(IN_VOLUP);
+		run(&m, 6000 + MP4_VOLUME_LIT_MS, 6000 + MP4_VOLUME_LIT_MS);
+		CHECK(!mp4lock_power_hint(&m) && mp4lock_awake(&m), "volume does not prolong the POWER hint");
+	}
 	/* A tap let go inside one pass still counts. */
 	pressed[IN_VOLDN] = true;
 	run(&l, 12000, 12000);
@@ -206,16 +245,17 @@ int main(void)
 	 * hold is done, and it lights the lock screen with how to turn off as
 	 * it goes down, for as long as it is held and the pill's life after */
 	l.music = true;
+	CHECK(!mp4lock_power_hint(&l), "music alone has no power hint");
 	down[IN_POWER] = true;
 	run(&l, 140000, 140000);
-	CHECK(l.locked && mp4lock_awake(&l), "music: POWER down lights the lock screen");
+	CHECK(l.locked && mp4lock_awake(&l) && mp4lock_power_hint(&l), "music: POWER down lights the lock screen");
 	run(&l, 140010, 140000 + 3 * MP4_VOLUME_LIT_MS);
 	CHECK(l.locked && mp4lock_awake(&l), "music: lit for as long as POWER is held");
 	let_go(IN_POWER);
 	run(&l, 140000 + 3 * MP4_VOLUME_LIT_MS + 10, 140000 + 4 * MP4_VOLUME_LIT_MS - 10);
 	CHECK(l.locked && mp4lock_awake(&l), "music: and for the pill's life after it is let go");
 	run(&l, 140000 + 4 * MP4_VOLUME_LIT_MS, 140000 + 4 * MP4_VOLUME_LIT_MS + 10);
-	CHECK(l.locked && !mp4lock_awake(&l), "music: then dark, still locked");
+	CHECK(l.locked && !mp4lock_awake(&l) && !mp4lock_power_hint(&l), "music: then dark, still locked");
 	down[IN_POWER] = true;
 	CHECK(!run(&l, 150000, 150000 + 3 * MP4_UNLOCK_MS) && l.locked, "music: POWER held never unlocks");
 	let_go(IN_POWER);

@@ -348,7 +348,8 @@ mesh.card_full  # an error of the page on a full card
 
 # mp4: no shot draws it yet
 mp4.hold_unlock
-mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-music draws its pieces, and a cut one fails as anywhere
+mp4.clock_unlock  # the two lines are measured separately around SELECT and START in menu-locked
+mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-power draws its pieces, and a cut one fails as anywhere
 
 # mp4: no shot draws it yet
 mp4.chapter_of
