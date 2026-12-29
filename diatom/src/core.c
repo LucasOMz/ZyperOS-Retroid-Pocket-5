@@ -911,6 +911,39 @@ static bool one_game_per_load(const diatom_core *c)
 	                           !strcmp(si.library_name, "Flycast"));
 }
 
+/* The cores that write their game's own save to the card themselves and show
+ * Diatom none of it (RETRO_MEMORY_SAVE_RAM is empty). Beetle NeoPop and
+ * PokeMini write the file as the game is left, and Handy as its next one
+ * starts, from what they hold then, and their states hold the save too: gone
+ * back past a save, the one on the card is the older one again, and nothing
+ * here can see it. The others keep it to themselves as well; what a state of
+ * theirs does to it is not settled for each, and they are taken for the same.
+ * PrBoom, and PCSX-ReARMed and Stella 2014 for the cards they hold, have no
+ * save in a state, so it stays as it is.
+ *
+ * DSperate shows the DS game's own, and not the one of a GBA game in its
+ * second slot (dsperate_gba_game). A core ZyperOS did not ship is one nobody
+ * here has read: main.c asks for a battery it can see there. */
+bool diatom_core_hides_save(const diatom_core *c)
+{
+	static const char *const HIDES[] = {
+		"Handy", "Beetle NeoPop", "PokeMini", "MAME 2003-Plus", "blueMSX", "Opera", "fake-08"
+	};
+	static const char FBNEO[] = "FinalBurn Neo";      /* and its subset, where it has one */
+	struct retro_system_info si;
+	const char *gba;
+	size_t i;
+
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	if (!si.library_name) return false;
+	for (i = 0; i < sizeof HIDES / sizeof *HIDES; i++)
+		if (!strcmp(si.library_name, HIDES[i])) return true;
+	if (!strncmp(si.library_name, FBNEO, sizeof FBNEO - 1)) return true;
+	gba = diatom_options_get("dsperate_gba_game");
+	return gba && *gba && strcmp(gba, "none");
+}
+
 /* retro_deinit, where the core was initialized */
 static void put_down(diatom_core *c)
 {

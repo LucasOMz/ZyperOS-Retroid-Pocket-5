@@ -68,6 +68,11 @@
  * from load (at most 256), and STUBCORE_SAVE_WRITE=F:V writes V into all of
  * them on frame F, a game saving (see save_ram below; test/savemark.py).
  *
+ * With STUBCORE_SAVE_OWN=path the core keeps that RAM to itself, as Handy,
+ * Beetle NeoPop and PokeMini do: read from the file as a game loads, in every
+ * state, written to the file as the game is left, and never shown as SAVE_RAM
+ * (test/rewindkept.py).
+ *
  * And a rumble, STUBCORE_RUMBLE=30:on,60:off: the motor on and off on those
  * frames, as an N64 Rumble Pak game under ParallelN64 asks for it (see
  * rumble_configure below; test/rumble.py).
@@ -195,6 +200,8 @@ static uint8_t  save_val;
  * do, and each write adds N to it, so a frame run twice is one save too many
  * (test/rewindsaves.py) */
 static bool     save_apart;
+/* STUBCORE_SAVE_OWN: the file the core itself keeps the battery RAM in */
+static const char *save_own(void) { return getenv("STUBCORE_SAVE_OWN"); }
 static uint8_t  late_sram[512];
 static long     late_at = -1;          /* STUBCORE_LATE_SRAM, or -1 */
 static void     mbc3_load(void);          /* STUBCORE_MBC3, below */
@@ -843,6 +850,14 @@ bool retro_load_game(const struct retro_game_info *game)
 		save_apart = getenv("STUBCORE_SAVE_APART") != NULL;
 		save_n = k > 0 ? (size_t)(k < (long)sizeof save_ram ? k : (long)sizeof save_ram) : 0;
 		memset(save_ram, 0, sizeof save_ram);
+		if (save_own()) {
+			FILE *f = fopen(save_own(), "rb");
+
+			if (f) {
+				if (fread(save_ram, 1, save_n, f) != save_n) memset(save_ram, 0, sizeof save_ram);
+				fclose(f);
+			}
+		}
 		save_at = w && strchr(w, ':') ? strtol(w, NULL, 10) : -1;
 		save_val = w && strchr(w, ':') ? (uint8_t)strtol(strchr(w, ':') + 1, NULL, 10) : 0;
 	}
@@ -979,6 +994,14 @@ static void heap_give(void)
 
 void retro_unload_game(void)
 {
+	if (save_own()) {
+		FILE *f = fopen(save_own(), "wb");
+
+		if (f) {
+			fwrite(save_ram, 1, save_n, f);
+			fclose(f);
+		}
+	}
 	mic_unload();
 	heap_give();
 	if (shown_log) fclose(shown_log);
@@ -1284,6 +1307,7 @@ void *retro_get_memory_data(unsigned id)
 	if (mbc3_mode() && id == RETRO_MEMORY_RTC)
 		return mbc3_mode() == 1 ? (void *)(mbc3_save + 0x8000) : (void *)&mbc3_base;
 	if (id == RETRO_MEMORY_RTC) return rtc_here() ? rtc_mem : NULL;
+	if (save_own() && id == RETRO_MEMORY_SAVE_RAM) return NULL;
 	if (save_n && id == RETRO_MEMORY_SAVE_RAM) return save_ram;
 	if (id == RETRO_MEMORY_SAVE_RAM) return late_here() ? late_sram : NULL;
 	return id == RETRO_MEMORY_SYSTEM_RAM ? sysram : NULL;
@@ -1294,6 +1318,7 @@ size_t retro_get_memory_size(unsigned id)
 	if (mbc3_mode() && id == RETRO_MEMORY_SAVE_RAM) return 0x8000;
 	if (mbc3_mode() && id == RETRO_MEMORY_RTC) return mbc3_mode() == 1 ? 48 : sizeof mbc3_base;
 	if (id == RETRO_MEMORY_RTC) return rtc_here() ? sizeof rtc_mem : 0;
+	if (save_own() && id == RETRO_MEMORY_SAVE_RAM) return 0;
 	if (save_n && id == RETRO_MEMORY_SAVE_RAM) return save_n;
 	if (id == RETRO_MEMORY_SAVE_RAM) return late_here() ? sizeof late_sram : 0;
 	return id == RETRO_MEMORY_SYSTEM_RAM ? sizeof sysram : 0;

@@ -4250,6 +4250,18 @@ static void replay_lost(const char *state)
 	rs_drop(state);
 }
 
+/* The practice mark is for a game whose own save Diatom can see: B asks whether
+ * it saved since. Where the core keeps the save to itself (core.c), or where
+ * nobody here has read the core and it shows none, a return could put an older
+ * save on the card with nothing to say so. */
+static bool marks_here(void)
+{
+	if (!diatom_core_hides_save(g_core) && (g_core->shipped || diatom_save_seen())) return true;
+	printf("diatom: rewind: no mark, this game's own save is not to be seen\n");
+	pop_up("NO MARK", "IN THIS GAME", "", 0);
+	return false;
+}
+
 /* B: whether the game may go back to its mark. Not where it saved since: its
  * battery save would be the older one again, on the card as well. And as
  * before each load, the game as it is goes on the card for Undo Load first
@@ -4262,6 +4274,7 @@ static bool mark_ready(const char *exit_state)
 	int behind;
 	long at;
 
+	if (!marks_here()) return false;
 	if (!rw_marked(&at)) {
 		pop_up("NO MARK", "ON THE TAPE", "", 0);
 		return false;
@@ -4596,7 +4609,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			const long here = lround(still ? pos : at);
 
 			used = true;
-			if (rw_mark(here)) {
+			if (marks_here() && rw_mark(here)) {
 				pos = (double)here;
 				marked = true;
 				g_tries = 1;

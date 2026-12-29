@@ -1441,6 +1441,8 @@ bool diatom_save_same(void)
 	return !g_away.on || !g_sram_size || !memcmp(g_sram, g_away.ram, g_sram_size);
 }
 
+bool diatom_save_seen(void) { return g_sram_size > 0; }
+
 void diatom_save_home(void)
 {
 	free(g_away.ram);

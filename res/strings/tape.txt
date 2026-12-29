@@ -258,6 +258,20 @@ vi = KHÔNG CÓ DẤU\nTRÊN BĂNG
 ko = 테이프에\n표시 없음
 ru = НЕТ МЕТКИ\nНА ЛЕНТЕ
 
+[tape.no_mark_game]
+note = A or B pressed while Rewind is held, in a game that can have no marks: its emulator keeps the save to itself, and going back could undo it.
+en = NO MARK\nIN THIS GAME
+zh-Hans = 本游戏\n不支持标记
+es = ESTE JUEGO\nNO USA MARCAS
+pt-BR = ESTE JOGO\nNÃO TEM MARCAS
+fr = PAS DE REPÈRE\nDANS CE JEU
+de = KEINE MARKEN\nIN DIESEM SPIEL
+ja = このゲームは\n目印が使えない
+it = QUESTO GIOCO\nNON HA SEGNI
+vi = TRÒ CHƠI NÀY\nKHÔNG CÓ DẤU
+ko = 이 게임은\n표시 불가
+ru = В ЭТОЙ ИГРЕ\nНЕТ МЕТОК
+
 [tape.mark_set]
 note = The practice mark was set.
 en = MARK\nSET

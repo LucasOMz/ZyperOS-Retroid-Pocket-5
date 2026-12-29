@@ -1832,6 +1832,9 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   each try, and X saves the tape so far as a video. A mark lasts as long as the
   tape does (**Rewind Length**). B keeps the game as it was first, for **Undo
   Load** in the menu, and does not go back past a save the game made since.
+  There are no marks where the emulator keeps the save to itself, as ZyperOS
+  cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
+  Neo Geo, MSX2, 3DO and PICO-8.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.

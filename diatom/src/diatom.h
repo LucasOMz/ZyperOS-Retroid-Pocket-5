@@ -146,6 +146,9 @@ void diatom_core_shelf_kinds(const char *kinds);
 /* Whether the running game's kind came from its shelf that way */
 bool diatom_core_kind_from_shelf(void);
 void diatom_core_stop(diatom_core *c);
+/* Whether its game's own save is one Diatom cannot see, written by the core
+ * from what it holds (core.c) */
+bool diatom_core_hides_save(const diatom_core *c);
 /* How many cores the registry holds open now */
 int diatom_cores_open(void);
 
@@ -879,6 +882,8 @@ bool diatom_save_away(void);
 void diatom_save_put_back(void);
 /* The core's battery RAM now is the kept one: no save lies between the two */
 bool diatom_save_same(void);
+/* The core shows battery RAM for this game */
+bool diatom_save_seen(void);
 void diatom_save_home(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 /* Whether that one came to nothing for the card's sake, full or at fault: the
