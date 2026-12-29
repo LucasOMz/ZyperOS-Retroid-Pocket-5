@@ -19,10 +19,16 @@
  * its own choosing, 10 or above, during a redirect, and that number can be the
  * one that is asked for.
  *
+ * And src/ itself is read: each place where a started program takes over a
+ * fork's child has the signals unblocked before it (spawn_unblock), so a new
+ * one without that line is red here and not a card in use at a power-off.
+ *
  * --prove: the pipe's rows on a start that leaves the write end open in the
  * program, which is the fault they are there for. Each must see it. */
 #include "../src/spawn.h"
 
+#include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -168,6 +174,132 @@ static void one_kept(const char *self, const char *path, long (*start)(char *con
 	unlink(path);
 }
 
+/* ---- src/, read -------------------------------------------------------------- */
+
+/* Those that need no line, how many a file has, and why */
+static const struct { const char *file; int n; } FREE[] = {
+	{ "src/crashcode.c", 1 },    /* no fork: spawn_detached started the process that it is in */
+	{ "src/mp4d/mp4d.c", 1 },    /* a program of its own, whose threads block nothing */
+};
+static int places, seen;             /* where a program takes over; and how many are red without their line */
+
+/* Comments, strings and characters of a source blanked, its lines kept */
+static void blank(char *t)
+{
+	for (char in = 0; *t; t++) {
+		char c = *t;
+
+		if (!in && c == '/' && (t[1] == '*' || t[1] == '/')) in = t[1];
+		else if (!in && (c == '"' || c == '\'')) in = c;
+		else if (!in) continue;
+		else if (in == '*' ? c == '*' && t[1] == '/' : c == in && in != '/') {
+			if (in == '*') *t++ = ' ';
+			in = 0;
+		} else if (in == '/' && c == '\n') { in = 0; continue; }
+		else if (in != '*' && in != '/' && c == '\\' && t[1]) *t++ = ' ';
+		if (*t != '\n') *t = ' ';
+	}
+}
+
+/* The call of `name` at or after `t` and before `end`, its arguments beginning with `arg` */
+static char *call_of(char *t, const char *end, const char *name, const char *arg)
+{
+	size_t n = strlen(name);
+
+	for (; (t = strstr(t, name)) && t < end; t += n) {
+		const char *a = t + n;
+
+		if (isalnum((unsigned char)t[-1]) || t[-1] == '_') continue;
+		while (isspace((unsigned char)*a)) a++;
+		if (*a++ != '(') continue;
+		while (isspace((unsigned char)*a)) a++;
+		if (!strncmp(a, arg, strlen(arg))) return t;
+	}
+	return NULL;
+}
+
+/* How many places of one source are red. `text` is blanked, and has a newline before it */
+static int red_in(char *text, const char *file, bool say, bool prove)
+{
+	static const char *const EXEC[] = { "execv", "execve", "execvp", "execvpe", "execl", "execle", "execlp", "fexecve" };
+	static const char *const OTHER[] = { "posix_spawn", "posix_spawnp", "popen", "system", "vfork" };
+	char *all = text + strlen(text);
+	int red = 0, free_ = 0;
+
+	for (size_t i = 0; i < sizeof FREE / sizeof *FREE; i++) if (!strcmp(file, FREE[i].file)) free_ = FREE[i].n;
+	for (size_t k = 0; k < sizeof EXEC / sizeof *EXEC + sizeof OTHER / sizeof *OTHER; k++) {
+		bool other = k >= sizeof EXEC / sizeof *EXEC;
+		const char *name = other ? OTHER[k - sizeof EXEC / sizeof *EXEC] : EXEC[k];
+
+		for (char *p = text + 1; (p = call_of(p, all, name, "")); p++) {
+			char *from = text, *q, *line;
+			int at = 1;
+
+			/* The child is what follows the last fork of the same function */
+			for (q = text + 1; q < p; q++) {
+				if (q[-1] == '\n' && *q == '}') from = q;
+				at += *q == '\n';
+			}
+			for (q = from + 1; (q = call_of(q, p, "fork", "")); q++) from = q;
+			line = call_of(from + 1, p, "spawn_unblock", ")");
+			if (!line) line = call_of(from + 1, p, "sigprocmask", "SIG_SETMASK");
+			if (say) places++;
+			if (!other && !line && free_ > 0) { free_--; continue; }
+			if (other || !line) {
+				red++;
+				if (say) printf("       %s:%d: %s %s\n", file, at, name, other ? "starts a program with no line of ours before it" : "with no spawn_unblock() since the fork");
+			} else if (prove) {
+				char was = *line;
+
+				*line = ' ';
+				seen += red_in(text, file, false, false) > 0;
+				*line = was;
+			}
+		}
+	}
+	return red;
+}
+
+static int red_below(const char *dir)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	int red = 0;
+
+	while (d && (e = readdir(d))) {
+		char path[PATH_MAX], *text;
+		size_t l = strlen(e->d_name), n;
+		struct stat st;
+		FILE *f;
+
+		if (e->d_name[0] == '.' || snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path || stat(path, &st)) continue;
+		if (S_ISDIR(st.st_mode)) { red += red_below(path); continue; }
+		if (l < 3 || (strcmp(e->d_name + l - 2, ".c") && strcmp(e->d_name + l - 2, ".h")) || !(f = fopen(path, "r"))) continue;
+		if ((text = malloc((size_t)st.st_size + 2))) {
+			text[0] = '\n';
+			n = fread(text + 1, 1, (size_t)st.st_size, f);
+			text[n + 1] = '\0';
+			blank(text);
+			red += red_in(text, path, true, true);
+			free(text);
+		}
+		fclose(f);
+	}
+	if (d) closedir(d);
+	return red;
+}
+
+static void sources(void)
+{
+	int red = red_below("src"), n = 0;
+	char what[160];
+
+	for (size_t i = 0; i < sizeof FREE / sizeof *FREE; i++) n += FREE[i].n;
+	snprintf(what, sizeof what, "src/ read: of the %d places where a program takes over, each has the signals unblocked", places);
+	CHECK(places > n && !red, what);
+	CHECK(places > n && seen == places - n, "  ...and is seen without that line");
+}
+
 int main(int argc, char **argv_)
 {
 	char dir[] = "/tmp/spawn-check.XXXXXX", line[PATH_MAX], want[PATH_MAX];
@@ -298,6 +430,7 @@ int main(int argc, char **argv_)
 	if (kept >= 0) close(kept);
 
 	one_kept(argv_[0], path, spawn_detached_with, 20000);
+	sources();
 
 	unlink(path);
 	rmdir(dir);

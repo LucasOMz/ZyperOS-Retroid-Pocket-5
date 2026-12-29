@@ -11,7 +11,8 @@
  * in every thread it makes, so a program started from one never saw the
  * SIGTERM of a power-off: a curl still fetching a game's badges ran on, the
  * card could not be unmounted under it, and the next start checked the whole
- * card. Every program the launcher starts goes through here. */
+ * card. Every program the launcher starts goes through here:
+ * make check-spawn reads src/ for one that does not. */
 static inline void spawn_unblock(void)
 {
 	sigset_t none;

@@ -8,4 +8,6 @@ CHECKS += check-spawn
 #| leaves the write end open in the program, where they must come out red;
 #| and `spawn_own`, the same as the launcher's own child (Syncthing): its pid is nobody
 #| else's until its end is seen; and SIGTERM ends each of them, also one started from a thread
-#| with the signals blocked that SDL blocks in its threads
+#| with the signals blocked that SDL blocks in its threads; then `src/` itself, read: each place
+#| where a started program takes over a fork's child unblocks the signals first, and one without
+#| that line is red
