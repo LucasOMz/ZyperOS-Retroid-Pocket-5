@@ -43,6 +43,7 @@
 #include "../src/card2io.h"
 #include "../src/card2.h"
 #include "../src/card2lib.h"
+#include "../src/cardwork.h"
 #include "../src/gamern_ask.h"
 #include "../src/hare.h"
 #include "../src/httpd.h"
@@ -812,6 +813,27 @@ static void polls_pause(void)
 {
 	if (g_thread) { g_stop = 1; pthread_join(g_thread, NULL); g_thread = 0; }
 }
+
+/* What is on a card once its line comes to a job added now, as cardslot finds it
+ * at Eject (src/storage_screen.c's store_let_go) */
+typedef struct {
+	cardwork    w;
+	const char *plain, *kept;
+	bool        plain_there;
+	long long   kept_size;
+	bool        over;
+} seen_at;
+
+static void seen_job(cardwork *w)
+{
+	seen_at *at = (seen_at *)w;
+	struct stat st;
+
+	at->plain_there = exists(at->plain);
+	at->kept_size = stat(at->kept, &st) == 0 ? (long long)st.st_size : -1;
+}
+
+static void seen_over(cardwork *w) { ((seen_at *)w)->over = true; }
 
 /* File Transfer opened, and signed in to */
 static bool open_in(void)
@@ -3468,8 +3490,25 @@ int main(void)
 			CHECK(hs.uploads == 0 && hs.sends == 0, "let go of, the card still has %d up, %d down",
 			      hs.uploads, hs.sends);
 			CHECK(hare_paused() == 1, "the upload that said which file it is did not pause: %d", hare_paused());
-			CHECK(!exists(ppart), "a plain upload's part is still on the card");
-			CHECK(stat(kpart, &sb) == 0 && sb.st_size == 2000, "the paused upload's part is not kept on the card");
+			/* What the two still had to do on the card is done on its line,
+			 * ahead of the next job there, as Eject's request is */
+			{
+				static seen_at at;
+				unsigned end = now_ms32() + WAIT_MS;
+
+				at.plain = ppart;
+				at.kept = kpart;
+				CHECK(stat(c2, &sb) == 0, "the second card's folder is not there");
+				cardwork_add(cardwork_line(sb.st_dev), &at.w, seen_job, seen_over);
+				while (!at.over && (int)(end - now_ms32()) > 0) {
+					cardwork_poll();
+					usleep(1000);
+				}
+				CHECK(at.over, "the card's line did not come to its end");
+				CHECK(!at.plain_there, "a plain upload's part is still on the card");
+				CHECK(at.kept_size == 2000, "the paused upload's part is not kept on the card: %lld", at.kept_size);
+				CHECK(cardwork_idle(), "the let go of card still has a job on its line");
+			}
 			serve_polls();
 			{
 				char c;

@@ -451,12 +451,12 @@ HARE_GAME_MEDIA = src/esmedia.c src/library.c src/snaps.c src/db.c
 HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src/gamedel.c \
                  src/portinfo.c src/favorites.c src/stats.c src/mediafile.c src/artsrc.c
 
-build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DHARE_RENAME_WAIT_MS=500 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
-	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c \
+	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
 
 # The File Transfer page on the host, over a scratch card: the same routes and
@@ -484,13 +484,13 @@ check-mesh-walk: native
 check-select-walk: native
 	@python3 tools/select-walk-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
 	      -DBORDER_TMP='"$(CURDIR)/build-native/portal-serve-border"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
+	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -499,10 +499,10 @@ build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_sha
 check-httpd: build-native/httpd-check
 	@./build-native/httpd-check
 
-build-native/httpd-check: tools/httpd-check.c src/httpd.c src/httpd.h src/xfer.h FORCE
+build-native/httpd-check: tools/httpd-check.c src/httpd.c src/cardwork.c src/httpd.h src/xfer.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/httpd-check.c src/httpd.c -lz
+	      -o $@ tools/httpd-check.c src/httpd.c src/cardwork.c -lz -lpthread
 
 # Hare's path safety: can a browser on the LAN climb out of the three roots?
 # Every other check in here protects a feature; this one protects the device.
@@ -5155,10 +5155,10 @@ check-screenshare: build-native/sharehot-check build-native/screenshare-check bu
 	@./build-native/sharebeside-check
 
 # Its address: the name, and port 80 leading to the page (src/sharefront.c)
-build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/mdns.h src/httpd.c src/httpd.h FORCE
+build-native/sharefront-check: tools/sharefront-check.c src/sharefront.c src/sharefront.h src/mdns.h src/httpd.c src/cardwork.c src/httpd.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-	      -o $@ tools/sharefront-check.c src/httpd.c -lz
+	      -o $@ tools/sharefront-check.c src/httpd.c src/cardwork.c -lz -lpthread
 
 # A share to a TV beside one to browsers: a TV that fails touches nothing of the other
 build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE
@@ -5200,11 +5200,11 @@ build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/
 # zystream itself on the host (src/zystream/main.c), with its test picture:
 # for tools/zystream-check.py and for a browser on this computer. Needs
 # libx264, Opus and OpenSSL; no file without them.
-build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/cardwork.c src/httpd.h src/sha1.c FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags x264 opus openssl zlib) \
-		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/cardwork.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm -lpthread; \
 	 else rm -f $@; fi
 
 # Two builds under the sanitizers: the sender with a slow encoder for
@@ -5212,12 +5212,12 @@ build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h)
 build-native/zystream-pump-check: tools/zystream-pump-check.c tools/zycap-write.h
 build-native/zystream-pump-check: ZS_MAIN = tools/zystream-pump-check.c
 build-native/zystream-hard: ZS_MAIN = src/zystream/main.c
-build-native/zystream-hard build-native/zystream-pump-check: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+build-native/zystream-hard build-native/zystream-pump-check: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/cardwork.c src/httpd.h src/sha1.c FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
 		      $$(pkg-config --cflags x264 opus openssl zlib) \
-		      -o $@ $(ZS_MAIN) $(filter-out src/zystream/main.c,$(wildcard src/zystream/*.c)) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+		      -o $@ $(ZS_MAIN) $(filter-out src/zystream/main.c,$(wildcard src/zystream/*.c)) src/zycap/card.c src/httpd.c src/cardwork.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm -lpthread; \
 	 else rm -f $@; fi
 
 build-native/zystream-hostile: tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c $(wildcard src/zystream/*.h) src/sha1.c FORCE
@@ -5306,12 +5306,12 @@ build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.
 # than FORCE, as is p2d-feed below: check-p2d and check-play both run them,
 # and two makes writing one binary at once under make check's parallel run
 # was a race. check-prep builds them first, so neither check builds them then.
-P2D_SRC = $(wildcard src/p2d/*.c) src/httpd.c src/captive.c src/sha1.c
+P2D_SRC = $(wildcard src/p2d/*.c) src/httpd.c src/cardwork.c src/captive.c src/sha1.c
 build-native/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p2share.h \
                   src/monoclock.h src/xfer.h
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g \
-	      -o $@ $(P2D_SRC) -lz
+	      -o $@ $(P2D_SRC) -lz -lpthread
 
 # Frames into a share file as Diatom writes them (tools/p2d-feed.c): a moving
 # picture, or a fixture's frames in order, for p2d's check and the play

@@ -20,6 +20,7 @@
 #include "captive.h"
 #include "card2.h"
 #include "card2lib.h"
+#include "cardwork.h"
 #include "clients.h"
 #include "esmedia.h"
 #include "fileio.h"
@@ -129,6 +130,7 @@ static clients g_clients;            /* browsers, not sockets (clients.h) */
 /* The second card's place (below, "the second card") */
 static void card2_why(char *out, size_t n);
 static bool card2_part_away(const char *path);
+static bool     g_parts_unsure;     /* a listed part may have gone since (PARTS_LIST) */
 
 /* ---- randomness ------------------------------------------------------ */
 
@@ -734,6 +736,48 @@ static int part_drop(const char *part)
 	close(dir);
 	errno = err;
 	return r;
+}
+
+/* The same for a part whose last bytes may still be on their way to the card,
+ * and whose delete waits for them: a job after them on the card's line
+ * (src/cardwork.h), so nobody here does. What is under its name until then goes
+ * with it, so a part of that name is made only once the line rests */
+typedef struct {
+	cardwork w;
+	int      dir;
+	char     leaf[NAME_MAX + 1];
+} part_going;
+
+static void part_go(cardwork *w)
+{
+	part_going *g = (part_going *)w;
+
+	part_free(g->dir, g->leaf);
+	close(g->dir);
+}
+
+static void part_gone(cardwork *w)
+{
+	free(w);
+	g_parts_unsure = true;          /* its line comes off (parts_settle) */
+}
+
+static void part_let_go(const char *part)
+{
+	part_going *g = calloc(1, sizeof *g);
+	const char *leaf;
+	int dir = parent_of(part, &leaf);
+	struct stat st;
+
+	if (g && dir >= 0 && fstat(dir, &st) == 0 &&
+	    snprintf(g->leaf, sizeof g->leaf, "%s", leaf) < (int)sizeof g->leaf) {
+		g->dir = dir;
+		cardwork_add(cardwork_line(st.st_dev), &g->w, part_go, part_gone);
+		return;
+	}
+	/* It stays, and so does its line, for the next open to take */
+	if (dir >= 0) close(dir);
+	free(g);
 }
 
 /* A part-file in place under its file's name, in the one folder both are in,
@@ -1804,7 +1848,6 @@ static char **g_parts;                  /* the parts it names that may be there 
 static int    g_nparts, g_parts_cap;
 static int    g_plines;                 /* lines in the file: g_nparts, or more */
 static bool   g_parts_whole;            /* g_parts holds every part the file names */
-static bool   g_parts_unsure;           /* a listed part may have gone since */
 
 /* The walk of a card with no list yet (walk_step): the folders open on the
  * way down, a root and three below it as the walk at every open reached,
@@ -2093,12 +2136,14 @@ static kept_up *kept_writing(const httpd_req *r)
 }
 
 /* Its writer ended by someone else - the PUT that goes on from it, the page
- * stopping it, a part pushed out: the connection closed with what arrived
- * kept (httpd_drop), and counted out as on_end would have */
-static void kept_unwrite(kept_up *k)
+ * stopping it, a part pushed out: the connection closed, with what arrived
+ * kept (httpd_drop) or, `wanted` no more, only what is on the card, and counted
+ * out as on_end would have */
+static void kept_unwrite(kept_up *k, bool wanted)
 {
 	if (!k->writer) return;
-	httpd_drop(k->writer);
+	if (wanted) httpd_drop(k->writer);
+	else httpd_discard(k->writer);
 	k->writer = NULL;
 	k->last = kept_now();
 	if (g_uploads > 0) g_uploads--;
@@ -2109,10 +2154,9 @@ static void kept_forget(kept_up *k)
 {
 	char part[XFER_PATH_MAX];
 
-	kept_unwrite(k);
-	if (!k->done && part_of(k->abs, part, sizeof part)) part_drop(part);
+	kept_unwrite(k, false);
+	if (!k->done && part_of(k->abs, part, sizeof part)) part_let_go(part);
 	memset(k, 0, sizeof *k);
-	g_parts_unsure = true;          /* its line comes off (parts_settle) */
 }
 
 /* A place for one more: a free one, or the one that goes - a file in place
@@ -2243,7 +2287,7 @@ static void card2_end(httpd_req *r, void *ctx)
 	(void)ctx;
 	if (!xfer_card2_out(httpd_query(r, "p", raw, sizeof raw))) return;
 	if (tag == TAG_RECEIVING && (k = kept_writing(r))) {
-		kept_unwrite(k);
+		kept_unwrite(k, false);
 		note(T(S_HARE_PAUSED), base_of(k->abs));
 		return;
 	}
@@ -2253,7 +2297,7 @@ static void card2_end(httpd_req *r, void *ctx)
 		if (xfer_decode(raw, dec, sizeof dec)) note(T(S_HARE_FAILED), base_of(dec));
 	}
 	if (tag == TAG_SENDING && g_sends > 0) g_sends--;
-	httpd_drop(r);
+	httpd_discard(r);
 }
 
 /* cardslot's state, into the place's: in with its games folder while it is
@@ -2467,6 +2511,12 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 		/* The whole of it again (the browser lost the answer): the file it
 		 * put there is still its own to replace */
 		if (k->size == size && k->mod == mod && kept_in_place(k)) placed = k->placed;
+		/* Its part goes before one of that name is made (part_let_go) */
+		if (!k->done) {
+			kept_forget(k);
+			httpd_again(r);
+			return;
+		}
 		kept_forget(k);
 		k = NULL;
 	}
@@ -2478,7 +2528,11 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 	 * tools/portal-check.py). That one is refused with what is here, so the
 	 * page asks and goes on from there, rather than the part going back to
 	 * nothing. */
-	if (k) kept_unwrite(k);
+	if (k && k->writer) {
+		kept_unwrite(k, true);
+		httpd_again(r);
+		return;
+	}
 	if (from != (k ? kept_have(k) : 0)) {
 		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		reply_have(r, k ? kept_have(k) : 0);
@@ -2782,9 +2836,15 @@ static void route_upload(httpd_req *r, bool del)
 			g_stopped[g_stopped_at] = run;
 			g_stopped_at = (g_stopped_at + 1) % KEPT_MAX;
 		}
-		if (k && !k->done) {
+		/* In its first call: one there later is the same file, sent anew */
+		if (k && !k->done && !httpd_waited(r)) {
 			note(T(S_HARE_FAILED), base_of(abs));
 			kept_forget(k);
+		}
+		/* "ok" once it is gone */
+		if (!cardwork_rest()) {
+			httpd_again(r);
+			return;
 		}
 		httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
 		return;
@@ -2931,7 +2991,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	(void)ctx;
 	/* A browser asked: File Transfer's last step (linksteps.h), and who it
 	 * is, by its address and its session, for the count of browsers */
-	if (!done) {
+	if (!done && !httpd_waited(r)) {
 		const char *c = httpd_header(r, "Cookie"), *p = c ? strstr(c, "hare=") : NULL;
 		char key[CLIENTS_KEY] = "";
 
@@ -3118,6 +3178,21 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	/* The second card's place while the card is not in: why, whatever was
 	 * asked of it */
 	if (card2_refused(r, done)) return;
+
+	/* What a request writes to a card itself is small: a name, a folder, a line
+	 * of a list. It is on the card before the answer says so, and with a file's
+	 * bytes on their way there it would wait for all of those too, and the
+	 * launcher's loop with it. So it is made with nothing on its way; an upload
+	 * goes on after it. How much of a broken upload is there is known then, too.
+	 * Stop sending waits for nothing: it ends what is on its way. */
+	{
+		const bool upload = !strcmp(path, "/api/upload");
+
+		if ((strcmp(m, "GET") ? !upload : upload) && !cardwork_rest()) {
+			httpd_again(r);
+			return;
+		}
+	}
 
 	if (!strcmp(path, "/api/list")) {
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); }
@@ -4427,6 +4502,7 @@ static void walk_step(void)
  * list's path does not fit. */
 static bool parts_open(const char *shared_dir)
 {
+	const bool rests = cardwork_idle();
 	char *line = NULL;
 	size_t cap = 0;
 	ssize_t len;
@@ -4474,6 +4550,13 @@ static bool parts_open(const char *shared_dir)
 		if (!S_ISREG(st.st_mode)) { changed = true; continue; }
 		/* One the page may go on with stays, and so does one that would not
 		 * go, for the next open; the rest go */
+		if (!rests && !kept_part(line)) {
+			/* A file stopped a moment ago may be on its way out still, and
+			 * this one is let go of after it: its line at a settle */
+			part_let_go(line);
+			if (!parts_keep(line)) g_parts_whole = false;
+			continue;
+		}
 		if (kept_part(line) || (part_drop(line) != 0 && errno != ENOENT)) {
 			if (!parts_keep(line)) g_parts_whole = false;
 			continue;
@@ -4496,7 +4579,10 @@ static bool parts_open(const char *shared_dir)
 	}
 	if (parts_list_kept()) changed = true;
 	g_plines = lines;
-	if ((changed || lines != g_nparts) && !parts_write()) {
+	if ((changed || lines != g_nparts) && !rests) {
+		g_plines = INT_MAX;          /* written at a settle, once the card rests */
+		g_parts_unsure = true;
+	} else if ((changed || lines != g_nparts) && !parts_write()) {
 		fprintf(stderr, "hare: the list of part-files was not written: %s\n", strerror(errno));
 		g_plines = INT_MAX;          /* not what g_parts has: written again at a settle */
 	}
@@ -4578,6 +4664,7 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	 * shared folder holds the states' root and the list of part-files. EEXIST
 	 * is the usual answer and is ignored with the rest. Never the second
 	 * card's: its top is its mount, cardslot's to make. */
+	cardwork_poll();
 	kept_tick();
 	mkdir(shared_dir, 0777);
 	for (i = 0; i < xfer_root_count(); i++)
@@ -4623,8 +4710,9 @@ void hare_stop(void)
 	 * open walks it again (walk_step) */
 	walk_stop();
 	/* The list of part-files down to the paused ones, which the next open
-	 * reads again (parts_open) */
-	parts_settle();
+	 * reads again (parts_open). With a stopped file's end still on its way to
+	 * the card it stays as it is, and that open does it */
+	if (cardwork_idle()) parts_settle();
 	parts_clear();
 	g_captive[0] = '\0';   /* the next screen says again whether it is one */
 	g_cable = false;       /* and which link it is */
@@ -4659,11 +4747,11 @@ int hare_poll(void)
 	kept_tick();
 	/* The lines of the parts that are gone off the list (parts_settle): once
 	 * after uploads, when none is being received, so no part on it is still
-	 * to be made */
+	 * to be made, and nothing is on its way to the card */
 	if (g_uploads > 0) g_parts_unsure = true;
-	else if (g_parts_unsure) parts_settle();
+	else if (g_parts_unsure && cardwork_idle()) parts_settle();
 	/* A card with no list of part-files: its walk, a slice at a time */
-	if (g_walk.on) walk_step();
+	if (g_walk.on && cardwork_idle()) walk_step();
 	httpd_traffic(&in, &out);
 	g_in += in;
 	g_out += out;
