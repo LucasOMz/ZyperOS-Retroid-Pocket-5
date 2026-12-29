@@ -129,6 +129,34 @@ that rebuilds it to the same bytes.
 | `yabasanshiro_libretro.so` | Saturn | GPL-2.0-or-later | https://github.com/libretro/yabause at 39535a6 (its yabasanshiro branch; ROCKNIX's yabasanshiro-lr pin), for OpenGL ES 3 with its ARM64 dynarec, plus ZyperOS's `mk/patches/yabasanshiro-unload.patch`, `yabasanshiro-fastforward.patch`, `yabasanshiro-atlas.patch`, `yabasanshiro-chd-close.patch`, `yabasanshiro-chd-tracks.patch` and `yabasanshiro-two-threads.patch`; built by `mk/build-yabasanshiro.sh`, not the buildbot |
 | `freej2me_plus_libretro.so` | J2ME | GPL-3.0 | https://github.com/TASEmulators/freej2me-plus at bdd5edc, the core and its Java app (`freej2me_plus-lr.jar`, which bundles ObjectWeb ASM, BSD-3-Clause), plus ZyperOS's `mk/patches/freej2me-plus-rumble.patch`, `freej2me-plus-busybox-tar.patch`, `freej2me-plus-close-pipes.patch`, `freej2me-plus-key-repeat.patch`, `freej2me-plus-ended-sounds.patch`, `freej2me-plus-states.patch`, `freej2me-plus-ended-game.patch` and `freej2me-plus-whole-runtime.patch`; built by `mk/build-freej2me.sh` |
 
+### ParallelN64 | RetroArch GL state manager
+
+The following notice applies to `libretro-common/glsm/glsm.c` in `parallel_n64_libretro.so`.
+
+```c
+/* Copyright (C) 2010-2018 The RetroArch team
+ *
+ * ---------------------------------------------------------------------------------------
+ * The following license statement only applies to this libretro SDK code part (glsm).
+ * ---------------------------------------------------------------------------------------
+ *
+ * Permission is hereby granted, free of charge,
+ * to any person obtaining a copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+```
+
 ### The Java runtime J2ME games run on
 
 `freej2me_plus_runtime_linux-arm64.tar.gz`, which FreeJ2ME-Plus's core
