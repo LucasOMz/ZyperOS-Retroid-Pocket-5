@@ -151,8 +151,8 @@ does not say `#@ handhelds`.
 **The suite on GitHub.** The account runs 20 jobs at once, and the ten Linux
 parts are 214 of the 235 minutes a push would cost, so they run on `main`, on
 a pull request from a fork, and by hand. This repository's own pull requests
-get `devices`, `x86_64` (Diatom's checks and every check built with a
-sanitizer, about 8 minutes), `check-macos`, CodeQL and what their paths ask
+get `devices`, `x86_64` (Diatom's checks in one part, every check built with a
+sanitizer in the other, 6 to 14 minutes each), `check-macos`, CodeQL and what their paths ask
 for, and a
 skipped line, "Linux suite (if skipped: see the merge train, or run it by
 hand)". Green beside it says nothing of the rest of the suite on Linux. The merge
