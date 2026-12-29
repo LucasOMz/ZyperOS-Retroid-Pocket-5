@@ -557,6 +557,23 @@ def closed(lines, d):
 
 
 def gates(tmp, shell, name):
+    # A failed first start on the Brick image (also the Brick Pro). The
+    # result belongs to that image, even when the next one uses the same
+    # kernel. Never discard a refusal on the image that recorded it.
+    why = 'this system holds no box (zyrun --probe: 17): zyrun: /proc was not mounted'
+    old = IMAGE.replace('9.9.9', '9.9.9-rc.1')
+    new = IMAGE.replace('9.9.9', '9.9.9-rc.2')
+    opts = dict(device='brick', tried='', files='pack', request='files\taspect', mode='ends')
+    lines, log, d = run(tmp, shell, None, image=old, probe=(17, 'zyrun: /proc was not mounted'), **opts)
+    kept = d / 'card/.userdata/brick/apps-box'
+    refusal = f'{KERNEL}|version 9.9.9-rc.1|1\nno {why}\n'
+    check(closed(lines, d) and kept.read_text() == refusal, 'the failed procfs probe closes Apps for this image')
+    lines, log, d = run(tmp, shell, None, image=old, kept=refusal, **opts)
+    check(ASKED not in lines and closed(lines, d), 'the same image still honors the refusal')
+    lines, log, d = run(tmp, shell, None, image=new, kept=refusal, **opts)
+    check(lines.count(ASKED) == 1 and ran(lines) and back(lines) and
+          kept.read_text() == f'{KERNEL}|version 9.9.9-rc.2|1\nyes\n',
+          'the next image asks once and starts Files only after the new probe succeeds')
     print(f'launch.sh run by {name}, the kernel\'s level and the first app, on each handheld with the tools:')
     for dev in tools_for_apps():
         lines, log, d = run(tmp, shell, None, mode='ends', device=dev)
