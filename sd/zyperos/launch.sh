@@ -1365,10 +1365,12 @@ run_port() {
 		fi
 	fi
 	# The port's own libraries that cannot load here: the system's over them,
-	# as with FNA3D above. Not for a port with save states, for which the
-	# launcher leaves no list
+	# as with FNA3D above. Only in mounts of the port's own (PORT_ROOT):
+	# port_unmount looks at the first card alone, and a port can be on the
+	# second. Not for a port with save states, for which the launcher leaves
+	# no list
 	local own=
-	[ -s "$PORT_LIBS" ] && [ -z "$PORT_STATES" ] && own=$PORT_LIBS
+	[ -n "$root" ] && [ -s "$PORT_LIBS" ] && [ -z "$PORT_STATES" ] && own=$PORT_LIBS
 	# And the system's Display row ("integer" for Sharp Pixels, its
 	# display.<TAG> name), fourth: a "run:" script that draws to it reads
 	# ZYPEROS_DISPLAY (your PICO-8's, sd/zyperos/PICO-8.sh). Started again

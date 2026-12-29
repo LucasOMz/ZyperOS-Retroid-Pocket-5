@@ -329,6 +329,11 @@ exit 0
         lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'exits', 'draws', 'libs'), keys=':')
         check(mounts == binds + [f'mount --bind {ours} {theirs}'] and gfx == ['graphics 1 Vulkan 1'],
               f'a port that starts with Vulkan too: both ({mounts})')
+        # port_unmount looks at the first card alone, so nothing is laid where
+        # it would outlive the port
+        lines, log, gfx, mounts = vulkan(('exits', 'libs'), request=plain, keys=':')
+        check(not mounts and 'its own' not in log and 'program 1 display=stretch' in lines and not left.exists(),
+              f'a system without mounts of a port\'s own: the port starts as it is ({mounts})')
         lines, log, gfx, mounts = vulkan(('portroot', 'exits'), request=plain, keys=':')
         check(not mounts and 'its own' not in log and 'program 1 display=stretch' in lines,
               f'no list: nothing is covered ({mounts})')
