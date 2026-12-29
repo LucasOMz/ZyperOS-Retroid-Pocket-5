@@ -20,6 +20,11 @@ from rewindplay import NOW, OLD, Play, RESUME, TMP, check, ended, fresh, last, o
 
 H = "select+l2"
 on = lambda p: [l.split("slow motion ")[1] for l in p.text.splitlines() if "slow motion " in l and "Link" not in l]
+def goes_on(p):
+    """The frame the game went on from the last time it was anywhere else"""
+    n = len(p.ran) - 1
+    while n > 0 and p.ran[n - 1] == p.ran[n] - 1: n -= 1
+    return p.ran[n] if p.ran else -1
 def straight(ran): return ran == list(range(ran[0], ran[0] + len(ran))) if ran else False
 
 # ---- a Link Cable
@@ -83,15 +88,16 @@ p = Play("since", 0, MARK + BACK, save=f"400:{NOW}",
 check("the game saved since the mark: it stays, and so does its save on the card",
       "FLUSHED" in p.said and p.battery == [NOW] and "back at the mark" not in p.text, (p.battery, p.text[-300:]))
 p = Play("still", 700, MARK + BACK, save=f"400:{NOW}")
-check("and the game goes on from where it was", straight(p.ran[p.ran.index(400):]) if 400 in p.ran else False, (p.ran[-3:], p.text[-300:]))
-p = Play("gone", 800, MARK + BACK, "rewind=2")
+check("and the game goes on from where it was", "back at the mark" not in p.text and goes_on(p) > 440, (goes_on(p), p.text[-300:]))
+p = Play("gone", 900, MARK + BACK.replace("50", "70").replace("51", "71"), "rewind=2")
 check("a mark that left the tape is none", "rewind held" in p.text and "back at the mark" not in p.text, p.text[-400:])
-p = Play("before", 800, f"300:select;303:{H};310:{H}+a;313:{H};320:;500:select;503:{H};623:;640:select;643:{H};650:{H}+b;653:;", "rewind=30")
-check("nor is one that a rewind went to before", p.text.count("rewind held") == 3 and "back at the mark" not in p.text or
-      min(p.ran[500:], default=0) > 300, (p.text.count("rewind held"), min(p.ran[500:], default=0), p.text[-500:]))
+p = Play("before", 800, f"{MARK}500:select;503:{H};703:;740:select;743:{H};750:{H}+b;753:;")
+check("nor is one that a rewind went to before", p.text.count("rewind held") == 3 and "back at the mark" not in p.text and
+      min(p.ran[p.ran.index(400):]) < 290, (p.text.count("rewind held"), min(p.ran[p.ran.index(400):]), p.text[-500:]))
 older("nocard")
 os.makedirs(f"{TMP}/nocard/game.undo.state/full")
 p = Play("nocard", 700, MARK + BACK)
-check("a card that does not take Undo Load's state is said", "code=save_failed" in p.said, p.said[-300:])
+check("a card that does not take Undo Load's state: the game stays", "code=save_failed" in p.said and
+      "back at the mark" not in p.text and goes_on(p) > 440, (p.said[-300:], goes_on(p), p.text[-400:]))
 
 ended("rewindlimits")

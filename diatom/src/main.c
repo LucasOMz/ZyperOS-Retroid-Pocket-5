@@ -4282,8 +4282,12 @@ static bool mark_ready(const char *exit_state)
 		return true;
 	bg_report(true, true);
 	diatom_save_put_back();
-	if (rw_began() && diatom_state_save_bg(g_core, path, "", NULL, 0)) return true;
-	say_saved(path, false);
+	if (rw_began() && diatom_state_save_bg(g_core, path, "", NULL, 0)) bg_report(true, true);
+	else say_saved(path, false);
+	if (!g_undo_lost) return true;
+	/* The card has not taken it: the game stays, and so does the file */
+	g_undo_lost = false;
+	printf("diatom: rewind: Undo Load's state was not written, and the game stays\n");
 	pop_up("RETRY", "FAILED", "", 0);
 	return false;
 }
