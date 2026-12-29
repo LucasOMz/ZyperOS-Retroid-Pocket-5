@@ -223,6 +223,10 @@ void dev_ssh_tick(void)
 		g_dv.spent = false;
 		g_dv.retry = 0;
 		if (g_dv.run) dev_ssh_poll(now);
+		/* A failed Wi-Fi start has no listener to stop. Its notice must
+		 * still leave with the switch. Cable File Transfer owns its status. */
+		else if (!g_xs.cable && sshlink_needs_key() && !devmode_wifi(db_dev()))
+			sshlink_clear_missing_key();
 		return;
 	}
 	if (g_dv.run) {
@@ -282,6 +286,10 @@ void dev_ssh_tick(void)
 		}
 		return;
 	}
+	/* An empty key list prevented a Wi-Fi start, not a cable start.
+	 * Drop just that notice and its retry time when leaving Wi-Fi. */
+	if (!g_dv.run && want != SSHLINK_NET && sshlink_clear_missing_key())
+		g_dv.retry = 0;
 	if (g_dv.run || want == SSHLINK_OFF) return;
 	if (g_dv.retry && now - g_dv.retry < 15000u) return;
 	g_dv.nkeys = dev_keys_read();
