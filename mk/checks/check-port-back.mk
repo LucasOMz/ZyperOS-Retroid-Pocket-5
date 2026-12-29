@@ -6,4 +6,3 @@ CHECKS += check-port-back
 #| list are the home too; a state that did not load is said over the shelf and is the next press of
 #| A's again (this half on Linux, for its /proc); and launch.sh's run_port gives the helper `--back`
 #| for such a start alone, and leaves its word for the launcher after it
-
