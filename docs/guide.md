@@ -928,7 +928,7 @@ than any one console:
 | **Audio Output** | `Auto` or `Speaker`, and where Auto landed - see **Audio** below |
 | **Audio Channels** | `Auto`, `Stereo`, `Mono`, `Mono left` or `Mono right` - see **Audio** below. `Auto` on a new device and after an upgrade |
 | **Equalizer** | the preset of the output in use, `Off` on a new card; **A** opens its page: the speaker's or the headphones' preset and five bands - see [Equalizer](#equalizer) |
-| **Improved Speaker** | `On` or `Off`: the handheld's own speaker tuned to sound fuller and clearer. Only on a handheld a tuning was made for, and only for the speaker - see [Improved Speaker](#improved-speaker). `On` on a new card |
+| **Improved Speaker** | `On` or `Off`: the handheld's own speaker tuned to sound fuller and clearer. Only on a handheld a tuning was made for, and only for the speaker - see [Improved Speaker](#improved-speaker). `Off` until you turn it on |
 | **Rumble** | `Off`, `Low`, `Medium` or `Full` for every game, each step felt as you choose it - see [Rumble](#rumble). `Full` on a new card |
 | **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Immich** | your own photo server: `Off`, `On`, `Backup off`, or `Sign in again` - see [Immich](#immich) |
@@ -3547,12 +3547,12 @@ While the page is open, MP4 keeps only a little sound waiting, so a step is hear
 
 **MENU > Sound > Improved Speaker**, under Equalizer, makes the handheld's own speaker sound fuller and clearer. A handheld's speaker is tiny: it plays no bass, rings in the low mids and is dull at the top. A tuning made for that one speaker takes away what it cannot play, evens out what it can, and holds the level steady so nothing clips.
 
-It is `On` on a new card. Left, Right or **A** turns it off and on, and you hear the change at once, so it is easy to compare.
+It is `Off` until you turn it on, on a new card and after an update, because it changes how loud the speaker is. Left, Right or **A** turns it on and off, and you hear the change at once, so it is easy to compare.
 
-- **Only the speaker.** Headphones on the jack, a USB-C adapter and a Bluetooth headset are never changed, whatever the row says. On the RG35XX SP they are while ZyperOS does not notice its headphones: turn the row off with headphones in.
+- **Only the speaker.** Headphones on the jack, a USB-C adapter and a Bluetooth headset are never changed, whatever the row says.
 - **Only where a tuning was made.** A handheld with no tuning for its speaker has no row. The TrimUI Smart Pro and the Anbernic RG35XX SP have one.
 - **With the Equalizer, not in place of it.** Your Equalizer preset is applied first and the speaker's tuning after it.
-- **What it covers:** games, the music and videos in MP4, and the menu music. Not ports and standalone emulators, and not the interface's own sounds.
+- **What it covers:** games, ports and standalone emulators, the music and videos in MP4, and the menu music. Not the interface's own sounds, not apps, and not a port that opens the sound chip by itself.
 
 A tuning is a small text file, and making one for another handheld is described in [speaker tuning](speaker-tuning.md).
 
