@@ -20,16 +20,14 @@
  * looks, in 0.7 ms at most, in the device role and in the host role with the
  * port's 5 V on; no charger seen on D+; and no contact with D+ pulled up.
  *
- * The role is not touched. The port's 5 V go off while a computer or a
- * charger is there, and on again once it is gone (uc_feed): with them on, its
- * own 5 V come back through the port's switch into the battery, past the
- * RK817's charger, and nothing on the board ends that at a full one
- * (docs/devices/r36s.md, "What the port can tell"). The detection runs on the
- * PHY's own supply and reads the same without them. An adapter that takes the
- * computer's place between two looks may read as the computer, with no
- * power: the 5 V come on for a new pair of looks each time the screen
- * lights. A device on the port is never disturbed: with one connected, or a
- * line pulled up by one that is about to, there is no look (uc_may).
+ * The role is not touched, and the port's 5 V are on for whatever comes next.
+ * They go off in one case alone (uc_power): a computer there and the battery
+ * full. A computer's own 5 V come back through the port's switch into the
+ * battery, past the RK817's charger, and nothing else on the board ends that
+ * at a full one (docs/devices/r36s.md, "What the port can tell"). The
+ * detection runs on the PHY's own supply and reads the same without them. A
+ * device on the port is never disturbed: with one connected, or a line pulled
+ * up by one that is about to, there is no look (uc_may).
  */
 #ifndef USBROLE_CONTACT_H
 #define USBROLE_CONTACT_H
@@ -75,11 +73,36 @@ int uc_may(unsigned gintsts, unsigned hprt0, unsigned status);
  * gives it 1 s from the port's power to that (TSVLD_CON_PWD). The registers
  * are at rest after it. */
 int uc_look(const uc_io *io, int was);
-/* The port's 5 V from now on, from what is there and whether they are on:
- * never to a computer or a charger, on once there is neither, and as they are
- * while the lines say nothing */
-int uc_feed(int there, int gives);
 #define UC_HPRT0_PWR  (1u << 12)
+
+/* The port's 5 V, a look at a time: whether they are on from now on. `there`
+ * is the look's answer, and is made UC_NOTHING where the contact is a device
+ * of the port's own; `device` that one is connected; `mv` the battery's
+ * voltage and `end_mv` the one it is full at, 0 for not read, which is never
+ * full.
+ *
+ * Off only for a contact that reads as a computer with the battery full:
+ * both for UC_FULL_LOOKS looks in a row, `end_mv` or more the battery. So a
+ * sleeping handheld, whose lines read as a computer's, has the 5 V it wakes
+ * and connects with, on a full battery too. On again once the contact
+ * is gone, or the battery UC_RECHARGE_MV under full for as many looks.
+ *
+ * A contact that goes with the 5 V was held by them: a phone, an accessory,
+ * and no computer, whose pull-downs are its own. It is a device of the
+ * port's own then (`ours`) and keeps its 5 V for as long as it is in: until
+ * the lines are open at two looks in a row with the 5 V on, the time a device
+ * has to come up. */
+typedef struct {
+	int off, ours, open, held;
+	int full, looks;    /* the battery full, and the looks in a row that say otherwise */
+} uc_supply;
+int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv);
+/* The kernel's gauge takes three 8 s updates in a row for a full charge
+ * (9-px2-rk817-wear5-external-charger.patch); a look a second */
+#define UC_FULL_LOOKS   24
+/* Where the R36S's own charger starts again, a Microne ME4057: 150 mV under
+ * its end (its datasheet's VFLOAT - VRECHRG, 70 to 240) */
+#define UC_RECHARGE_MV  150
 
 /* Which computer is on the port, for a launcher that starts again with it
  * still there (contact= in the state line): a number that is a new one at

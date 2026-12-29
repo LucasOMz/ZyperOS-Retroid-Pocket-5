@@ -1111,11 +1111,12 @@ static int dark(void)
 	return got > 0 && read_line(path, v, sizeof v) >= 0 && atoi(v) != 0;
 }
 
-/* Whether the board has a Wi-Fi chip of its own on the port's lines: one of
- * CONTACT_OWN_CHIP's words is on the kernel's line (the handheld's name) or
- * names a regulator of its tree (the chip's rail). Such a chip, turned off,
- * may hold the lines as a computer does. */
-static int own_chip(void)
+/* Whether the board's port is left alone: one of CONTACT_LEAVE's words is on
+ * the kernel's line (the handheld's name, the board's) or names a regulator
+ * of its tree. A Wi-Fi chip of the board's own on the port's lines, turned
+ * off, may hold them as a computer does (vcc_wifi and vcc_cam are such chips'
+ * rails), and a port's 5 V with no switch cannot go off (vbus_otg). */
+static int left_alone(void)
 {
 	char names[200], have[4096];
 	struct dirent *e;
@@ -1124,7 +1125,7 @@ static int own_chip(void)
 	DIR *d;
 	int fd;
 
-	if (!ur_default(defaults, "CONTACT_OWN_CHIP", names, sizeof names))
+	if (!ur_default(defaults, "CONTACT_LEAVE", names, sizeof names))
 		return 0;
 	if ((fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC)) >= 0) {
 		got = read(fd, have, 2048);
@@ -1143,6 +1144,43 @@ static int own_chip(void)
 	}
 	if (d) closedir(d);
 	return uc_named(names, have);
+}
+
+/* The battery's voltage, as its gauge has it (`name` voltage_avg) or the most
+ * its design gives (voltage_max_design, which the kernel's gauge takes for the
+ * end of another charger's charge), in mV; 0 not read */
+static int battery_mv(const char *name)
+{
+	char path[96], v[24];
+
+	snprintf(path, sizeof path, "/sys/class/power_supply/battery/%s", name);
+	return read_line(path, v, sizeof v) < 0 ? 0 : (int)(strtol(v, NULL, 10) / 1000);
+}
+
+/* The root hub kept from its sleep while a contact is there (`on`; its own
+ * power/control), and let sleep again without one. Asleep, a look at a
+ * contact wakes it, and its waking turns the port's power on, over uc_power's
+ * "off" (my R36S-V21 with a Mac, 2026-12-28). False: not done. */
+static int hub_awake(int on)
+{
+	const char *want = on ? "on" : "auto";
+	char path[160], now[16];
+	int bus, fd, ok;
+
+	for (bus = 1; bus < 8; bus++) {
+		snprintf(path, sizeof path, "/sys/devices/platform/%lx.usb/usb%d/power/control", dwc2_base, bus);
+		if (read_line(path, now, sizeof now) < 0)
+			continue;
+		if (!strcmp(now, want))
+			return 1;
+		fd = open(path, O_WRONLY | O_CLOEXEC);
+		if (fd < 0)
+			return 0;
+		ok = write(fd, want, strlen(want)) == (ssize_t)strlen(want);
+		close(fd);
+		return ok;
+	}
+	return 0;
 }
 
 /* The port's 5 V, by the hub's own switch of the port ("disable"), which the
@@ -1177,30 +1215,26 @@ static void feed_port(int on)
  * them (uc_may), and not told while the port is a device, whose far end the
  * gadget controller's state says. Each change is said in the log.
  *
- * A computer or a charger ends the port's 5 V until it is gone (uc_feed), in
- * the dark too; whether they are on is read each time, as the root hub puts
- * them on again when it wakes. As the screen lights they come on for two
- * looks more, for an adapter that took the computer's place unseen. The
- * launcher is told nothing new in the dark (`told`): nobody would see its
- * message. */
+ * A computer ends the port's 5 V while the battery is full (uc_power), in the
+ * dark too. The launcher is told nothing new in the dark
+ * (`told`): nobody would see its message. */
 static void there_look(const char *role)
 {
 	static volatile unsigned *phy;
 	static int tried;
 	static char why[96];
 	static unsigned at;
-	static int off;           /* the 5 V are off by this */
+	static uc_supply supply;
+	static int seen;          /* the last look's own answer */
 	static int dry;           /* looks in a row at a host with no 5 V that this did not end */
-	static int was_dark;
 	const int was = there;
-	const int is_dark = dark();
 	unsigned gintsts, hprt0;
-	int gives;
+	int gives, gave;
 	uc_io io = { NULL, contact_rd, contact_wr, contact_wait };
 
-	if (!tried && own_chip()) {
+	if (!tried && left_alone()) {
 		tried = 1;
-		log_to_kernel("usbrole: a Wi-Fi chip of the board's own on the port's lines: no computer told while a host\n");
+		log_to_kernel("usbrole: a port left alone (CONTACT_LEAVE): no computer told while a host, its 5 V always on\n");
 	}
 	if (!tried) {
 		char line[160];
@@ -1221,8 +1255,8 @@ static void there_look(const char *role)
 	if (strcmp(role, "host") || !dwc2_regs || !dwc2_bound(dwc2_base)) {
 		char udc[32];
 
-		there = told = UC_UNTOLD;
-		off = dry = 0;
+		there = told = seen = UC_UNTOLD;
+		supply.off = supply.ours = supply.open = supply.held = dry = 0;
 		udc_state(udc, sizeof udc);
 		if (!strncmp(udc, "configured", 10))
 			uc_plug_took(&plugs);
@@ -1233,36 +1267,29 @@ static void there_look(const char *role)
 	at = now_ms();
 	gintsts = dwc2_regs[0x014 / 4];
 	hprt0 = dwc2_regs[0x440 / 4];
-	if (!off && !uc_ready(gintsts, hprt0)) {
+	if (!supply.off && !uc_ready(gintsts, hprt0)) {
 		/* The role's switch still under way; or, a look later, the 5 V
 		 * that the usbrole before this one ended */
 		if ((gintsts & 1) && ++dry > 1) {
 			dry = 0;
 			feed_port(1);
 		}
-		there = UC_UNTOLD;
+		there = seen = UC_UNTOLD;
 		return;
 	}
 	dry = 0;
-	if (off && was_dark && !is_dark) {
-		was_dark = 0;
-		off = 0;
-		feed_port(1);
-		there = UC_UNTOLD;
-		return;
-	}
-	was_dark = is_dark;
-	there = uc_may(gintsts, hprt0, phy[0x120 / 4]) ? uc_look(&io, was) : UC_NOTHING;
+	seen = there = uc_may(gintsts, hprt0, phy[0x120 / 4]) ? uc_look(&io, seen) : UC_NOTHING;
 	hprt0 = dwc2_regs[0x440 / 4];
-	gives = !!(hprt0 & UC_HPRT0_PWR);
-	if (uc_feed(there, gives) != gives)
-		feed_port(!gives);
-	if (there == UC_COMPUTER || there == UC_CHARGER)
-		off = 1;
-	else if (there == UC_NOTHING)
-		off = 0;
-	uc_plug(&plugs, there, there == UC_NOTHING && (hprt0 & 1));
-	if (!is_dark || told == UC_UNTOLD) {
+	gave = !supply.off;
+	/* The battery is read only while it may matter; unread, it is not full */
+	gives = there == UC_COMPUTER || supply.off;
+	gives = hub_awake(gives) && gives;
+	gives = uc_power(&supply, &there, hprt0 & 1, gives ? battery_mv("voltage_avg") : 0,
+	                 gives ? battery_mv("voltage_max_design") : 0);
+	if (gives != gave || (!gives && (hprt0 & UC_HPRT0_PWR)))
+		feed_port(gives);
+	uc_plug(&plugs, there, there == UC_NOTHING && ((hprt0 & 1) || supply.ours));
+	if (!dark() || told == UC_UNTOLD) {
 		told = there;
 		told_plug = plugs.plug;
 	}

@@ -93,6 +93,92 @@ static int look(phy *p, int was)
 	return got;
 }
 
+/* A port with something in it, a look a second: its 5 V, what is told of it */
+enum { IN_COMPUTER, IN_PHONE, IN_SLEEPER, IN_ADAPTER, IN_EMPTY };
+typedef struct {
+	uc_supply s;
+	int on, was, there, lit;     /* the 5 V, the last look's answer, told, looks with the 5 V on */
+	int offs, tells;             /* times they went off, times a computer was told of */
+	int off_looks;
+} port;
+
+static void looks(port *p, int what, int n, int mv)
+{
+	for (; n > 0; n--) {
+		/* a phone holds D+ low a look after it has power; a sleeping
+		 * handheld holds it as it is, and wakes and connects with power */
+		const int device = (what == IN_ADAPTER && p->on) || (what == IN_SLEEPER && p->lit > 3);
+		const int held = !device && (what == IN_COMPUTER || what == IN_SLEEPER || (what == IN_PHONE && p->lit > 1));
+		int there = !held ? UC_NOTHING : p->was == UC_CONTACT || p->was == UC_COMPUTER ? UC_COMPUTER : UC_CONTACT;
+		int on;
+
+		p->was = there;
+		on = uc_power(&p->s, &there, device, mv, 4100);
+		p->offs += p->on && !on;
+		p->off_looks += !on;
+		p->lit = on ? p->lit + 1 : 0;
+		p->on = on;
+		p->tells += there == UC_COMPUTER && p->there != UC_COMPUTER;
+		if (there != UC_CONTACT) p->there = there;
+	}
+}
+
+static void port_power(void)
+{
+	port p = { .on = 1 };
+
+	looks(&p, IN_COMPUTER, 3600, 3850);
+	CHECK(p.on && !p.offs && p.tells == 1, "a computer with the battery at 60%%: 5 V off %d times, told of %d times", p.offs, p.tells);
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS - 1, 4105);
+	CHECK(p.on, "the 5 V off before the battery is full for long enough");
+	looks(&p, IN_COMPUTER, 1, 4090);
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS - 1, 4105);
+	CHECK(p.on, "one low reading does not begin the count again");
+	looks(&p, IN_COMPUTER, 1, 4105);
+	CHECK(!p.on && p.offs == 1, "the 5 V on with a computer as the battery becomes full");
+	looks(&p, IN_COMPUTER, 3600, 3990);         /* the current gone, its voltage falls a little */
+	CHECK(!p.on && p.offs == 1, "the 5 V on again just under full");
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS, 3949);
+	CHECK(p.on && p.tells == 1, "no 5 V again where the charger starts again (told of %d times)", p.tells);
+	looks(&p, IN_COMPUTER, 3600, 4000);
+	CHECK(p.on && p.offs == 1, "the 5 V off again before full");
+
+	p = (port){ .on = 1 };
+	looks(&p, IN_EMPTY, 60, 4110);
+	CHECK(p.on, "an empty port with no 5 V at a full battery");
+	looks(&p, IN_COMPUTER, 60, 4110);
+	CHECK(!p.on && p.offs == 1 && p.tells == 1, "a computer on a full battery: off %d times, told of %d times", p.offs, p.tells);
+	looks(&p, IN_EMPTY, 1, 4110);
+	CHECK(p.on, "no 5 V at the first look without the computer");
+	looks(&p, IN_EMPTY, 3, 4110);
+	looks(&p, IN_COMPUTER, 60, 4110);
+	CHECK(!p.on && p.offs == 2 && p.tells == 2, "the next computer is not a computer: off %d times, told of %d times", p.offs, p.tells);
+	looks(&p, IN_EMPTY, 3, 4110);
+	looks(&p, IN_ADAPTER, 60, 4110);
+	CHECK(p.on && p.offs == 2, "an adapter after a computer without its 5 V");
+
+	p = (port){ .on = 1 };
+	looks(&p, IN_PHONE, 7200, 3850);
+	CHECK(p.on && !p.offs, "a phone's 5 V off at 60%%");
+	p = (port){ .on = 1 };
+	looks(&p, IN_PHONE, 7200, 4110);
+	CHECK(p.on && p.offs <= 1 && p.off_looks <= 1, "a phone's 5 V went off %d times on a full battery, for %d looks", p.offs, p.off_looks);
+	looks(&p, IN_EMPTY, 5, 4110);
+	looks(&p, IN_COMPUTER, 60, 4110);
+	CHECK(!p.on, "a computer after the phone taken for the phone");
+
+	p = (port){ .on = 1 };
+	looks(&p, IN_SLEEPER, 60, 3850);
+	CHECK(p.on && !p.offs && p.lit > 3, "a sleeping handheld without 5 V to wake with");
+	p = (port){ .on = 1 };
+	looks(&p, IN_SLEEPER, 60, 0);
+	CHECK(p.on && !p.offs, "5 V off with the battery not read");
+	p = (port){ .on = 1 };
+	looks(&p, IN_EMPTY, 60, 4110);
+	looks(&p, IN_SLEEPER, 60, 4110);
+	CHECK(p.on && !p.offs && p.lit > 3, "a sleeping handheld without 5 V to wake with on a full battery");
+}
+
 int main(void)
 {
 	static const int was_all[] = { UC_UNTOLD, UC_NOTHING, UC_CONTACT, UC_COMPUTER, UC_CHARGER };
@@ -216,21 +302,14 @@ int main(void)
 		uc_plug(&n, UC_COMPUTER, 0);
 		CHECK(n.plug == 1, "the first plug after a restart is number %u", n.plug);
 	}
-	/* The boards with a Wi-Fi chip on the port's lines: by the handheld's
+	/* The boards whose port is left alone: by the handheld's
 	 * name on the kernel's line, or its rail in the tree */
 	CHECK(uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x zyperos.handheld=r36splus\n vcc_host") &&
 	      uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x\n vcc_host vcc_wifi") &&
 	      !uc_named("zyperos.handheld=r36splus vcc_wifi", "root=x zyperos.handheld=r36sp vcc_wifi2 vcc_host") &&
 	      !uc_named("", "root=x"), "a board's own chip by its names");
 
-	/* The port's 5 V: off for a computer and for a charger, whose own come
-	 * back into the battery through the port's switch; on again without one;
-	 * as they are until it is known */
-	for (i = 0; i < 2; i++) {
-		CHECK(!uc_feed(UC_COMPUTER, i) && !uc_feed(UC_CHARGER, i), "5 V on against a computer's (they were %s)", i ? "on" : "off");
-		CHECK(uc_feed(UC_NOTHING, i), "no 5 V for the next adapter (they were %s)", i ? "on" : "off");
-		CHECK(uc_feed(UC_UNTOLD, i) == i && uc_feed(UC_CONTACT, i) == i, "the 5 V moved for nothing known");
-	}
+	port_power();
 
 	/* Never a look with a device there, or one about to be */
 	CHECK(uc_may(1, 0x1000, 0x00080888), "an empty host port, as the R36S's reads");
@@ -263,10 +342,12 @@ int main(void)
 		if (i == 0) {
 			char own[200];
 
-			CHECK(ur_default(text, "CONTACT_OWN_CHIP", own, sizeof own) &&
+			CHECK(ur_default(text, "CONTACT_LEAVE", own, sizeof own) &&
 			      uc_named(own, "zyperos.handheld=r36splus") && uc_named(own, "zyperos.handheld=r36hpromax") &&
-			      uc_named(own, "vcc_wifi") && !uc_named(own, "zyperos.handheld=r36ultrax zyperos.handheld=rgb20s vcc_host"),
-			      "the boards with a chip of their own on the port's lines");
+			      uc_named(own, "zyperos.handheld=rgb20s") && uc_named(own, "zyperos.board=v30") &&
+			      uc_named(own, "zyperos.board=r36xx-v21") && uc_named(own, "vcc_wifi") && uc_named(own, "vbus_otg") &&
+			      !uc_named(own, "zyperos.handheld=r36ultrax zyperos.board=v21 vcc_host usb_midu otg_switch LDO_REG9"),
+			      "the boards whose port is left alone");
 			CHECK(strlen(text) < 4095, "a file longer than usbrole reads");
 		}
 	}

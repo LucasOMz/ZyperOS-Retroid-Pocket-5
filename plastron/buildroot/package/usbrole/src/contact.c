@@ -45,9 +45,35 @@ void uc_rest(const uc_io *io)
 	io->wr(io->ctx, CONTROL, CTL_MASK, UC_REST);
 }
 
-int uc_feed(int there, int gives)
+static void battery(uc_supply *s, int mv, int end_mv)
 {
-	return there == UC_COMPUTER || there == UC_CHARGER ? 0 : there == UC_NOTHING ? 1 : gives;
+	const int known = mv > 0 && end_mv > 0;
+	const int other = s->full ? !known || mv < end_mv - UC_RECHARGE_MV : known && mv >= end_mv;
+
+	if (!other) {
+		s->looks = 0;
+	} else if (++s->looks >= UC_FULL_LOOKS) {
+		s->full = !s->full;
+		s->looks = 0;
+	}
+}
+
+int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv)
+{
+	battery(s, mv, end_mv);
+	if (*there == UC_UNTOLD) return !s->off;
+	if (s->off) {
+		s->open = 0;
+		if (*there == UC_NOTHING) s->ours = 1;
+		if (*there == UC_NOTHING || !s->full) s->off = 0;
+		return !s->off;
+	}
+	if (*there != UC_NOTHING || device) s->open = 0;
+	else if (s->ours && ++s->open >= 2) s->ours = 0;
+	if (s->ours) *there = UC_NOTHING;
+	s->held = *there == UC_COMPUTER ? s->held + (s->held < UC_FULL_LOOKS) : 0;
+	s->off = s->full && s->held >= UC_FULL_LOOKS;
+	return !s->off;
 }
 
 void uc_plug(uc_plugs *p, int there, int device)
