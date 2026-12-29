@@ -180,6 +180,9 @@ static retro_input_state_t   input_cb;
 static uint16_t fb[MAX_W * MAX_H];
 static int      cur_w = BASE_W, cur_h = BASE_H;
 static unsigned frame;
+/* STUBCORE_GB: hand over only a Game Boy's 160x144 of the pattern, with
+ * the original row pitch. STUBCORE_ROTATION: the game's quarter turns. */
+static bool gb;
 /* STUBCORE_SAVE: battery RAM there from load, in every state; and
  * STUBCORE_SAVE_WRITE, the frame and the byte a game saves */
 static uint8_t  save_ram[256];
@@ -383,11 +386,11 @@ void retro_get_system_info(struct retro_system_info *info)
 void retro_get_system_av_info(struct retro_system_av_info *info)
 {
 	memset(info, 0, sizeof *info);
-	info->geometry.base_width   = cur_w;
-	info->geometry.base_height  = cur_h;
+	info->geometry.base_width   = gb ? 160 : cur_w;
+	info->geometry.base_height  = gb ? 144 : cur_h;
 	info->geometry.max_width    = MAX_W;
 	info->geometry.max_height   = MAX_H;
-	info->geometry.aspect_ratio = 4.0f / 3.0f;
+	info->geometry.aspect_ratio = gb ? 10.0f / 9.0f : 4.0f / 3.0f;
 	info->timing.fps            = FPS;
 	info->timing.sample_rate    = RATE;
 }
@@ -822,6 +825,12 @@ bool retro_load_game(const struct retro_game_info *game)
 	{
 		const char *e = getenv("STUBCORE_LATE_SRAM");
 		late_at = e && *e ? strtol(e, NULL, 10) : -1;
+	}
+	gb = getenv("STUBCORE_GB") != NULL;
+	if (env && getenv("STUBCORE_ROTATION")) {
+		unsigned rot = (unsigned)atoi(getenv("STUBCORE_ROTATION"));
+
+		env(RETRO_ENVIRONMENT_SET_ROTATION, &rot);
 	}
 	mbc3_load();
 	rumble_configure();
@@ -1350,7 +1359,7 @@ void retro_run(void)
 	 * when a game opens a menu. This is the path 3 of 6 measured cores take and
 	 * the one most likely to be broken by an implementation that computes the
 	 * destination rect once at load. */
-	if (frame && frame % 300 == 0 && !image_on) {
+	if (frame && frame % 300 == 0 && !image_on && !gb) {
 		struct retro_game_geometry g;
 		cur_w = (cur_w == BASE_W) ? WIDE_W : BASE_W;
 		memset(&g, 0, sizeof g);
@@ -1406,10 +1415,8 @@ void retro_run(void)
 
 	if (image_on) memcpy(fb, image, sizeof image);
 	/* A repeat is a NULL frame, as libretro has a core say it drew nothing new */
-	if (frame % dupe_every)
-		video_cb(NULL, (unsigned)cur_w, (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
-	else
-		video_cb(fb, (unsigned)cur_w, (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
+	video_cb(frame % dupe_every ? NULL : fb, gb ? 160 : (unsigned)cur_w,
+	         gb ? 144 : (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
 
 	for (i = 0; i < n; i++) {
 		int16_t s = (int16_t)(sin(phase) * 2200.0);
