@@ -178,6 +178,14 @@ static inline void wholesave_places(wholesave *w)
 	w->grew = false;
 }
 
+/* Before a file of `size` bytes grows. A cut after wholesave_places leaves it
+ * more places on a FAT32 card than its length has, and Linux shuts the card
+ * when such a file grows. Cut to the length it has, it gives them back */
+static inline void wholesave_grows(int fd, off_t size)
+{
+	if (size && ftruncate(fd, size)) { }
+}
+
 static inline void wholesave_close(wholesave *w)
 {
 	int i, err = errno;
@@ -284,7 +292,10 @@ static inline bool wholesave_put(wholesave *w)
 		if (fd < 0) return false;
 		w->out[i] = fd;
 		if (fstat(fd, &st)) return false;
-		if (left > (uint64_t)st.st_size) w->grew = true;
+		if (left > (uint64_t)st.st_size) {
+			wholesave_grows(fd, st.st_size);
+			w->grew = true;
+		}
 		while (left) {
 			size_t k = left < sizeof b ? (size_t)left : sizeof b;
 
@@ -407,7 +418,7 @@ static inline void wholesave_start(wholesave *w, const char *root)
 static inline bool wholesave_copy(wholesave *w, const char *root, const wholesave_file *f, int n)
 {
 	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
-	uint64_t more = 0, unit;
+	uint64_t more = 0, unit, all = WHOLESAVE_DATA;
 	off_t at = WHOLESAVE_DATA, was;
 	struct statvfs fs;
 	struct stat st;
@@ -443,6 +454,8 @@ static inline bool wholesave_copy(wholesave *w, const char *root, const wholesav
 	}
 	if (fstat(w->fd, &st)) goto no;
 	was = st.st_size;
+	for (i = 0; i < n; i++) all += f[i].len;
+	if (all > (uint64_t)was) wholesave_grows(w->fd, was);
 	unit = st.st_blksize > 0 ? (uint64_t)st.st_blksize : 4096;   /* on FAT32 and exFAT a place of the card */
 	memset(&w->head, 0, sizeof w->head);
 	memset(w->named, 0, sizeof w->named);
