@@ -71,7 +71,8 @@ def launcher(tmp, desk, listed, old=False):
           f'{", with states from when it was" if old else ""}:')
     d = tmp / ('listed' if listed else 'old' if old else 'plain')
     card, flags = d / 'card', d / 'flags'
-    module('readme_shots', ROOT / 'tools/readme-shots.py').portdocs_card(card)
+    rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
+    rs.portdocs_card(card)
     desk.card_sounds(card)
     pm = card / 'Roms/Ports/PortMaster'
     pm.mkdir(parents=True, exist_ok=True)
@@ -79,6 +80,12 @@ def launcher(tmp, desk, listed, old=False):
     flags.mkdir()
     shutil.copy(LIST, card / 'ZyperOS/portstates.txt')
     if listed:
+        # This port would offer Vulkan without save states. Even a choice
+        # kept before it got them must not make the Graphics row live.
+        elf = module('i18n_shots', ROOT / 'tools/i18n-shots.py').fna3d_elf()
+        for folder in (d / 'system', card / 'Roms/Ports/starfarm/libs'):
+            folder.mkdir(exist_ok=True)
+            (folder / 'libFNA3D.so.0').write_bytes(elf)
         with open(card / 'ZyperOS/portstates.txt', 'a') as f:
             f.write(PORT + '\n')
     states = card / 'shared/.zyperos/Ports'    # beside it is the launcher's library.db
@@ -95,6 +102,9 @@ def launcher(tmp, desk, listed, old=False):
                SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
     env.pop('ZYPEROS_HEADLESS', None)
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
+    if listed:
+        env['ZYPEROS_FNA3D'] = str(d / 'system')
+        rs.set_settings(card, {f'graphics.PRT.{PORT}': 'vulkan'}, True)
     before = tree(states)      # {} for none
 
     def run(name, args):
@@ -109,6 +119,13 @@ def launcher(tmp, desk, listed, old=False):
         on = (w.up('systems') and w.to('right', 'PRT', 'systems', most=40) and w.step('a', 'games') and
               (w.at('games', 'Star Farm') or w.to('right', 'Star Farm', 'games', most=40)))
         check(on, 'on the port')
+        if listed and on:
+            w.afresh()
+            check(w.step('x', 'Star Farm', 'Favorite') and
+                  dw.until(lambda: {'Graphics', 'Default'} <= set(w.drawn_afresh())),
+                  'save states: Graphics stays on Default with a previous Vulkan pick')
+            check(w.step('b', 'games', 'Star Farm') and tree(states) == before,
+                  'the details leave the saves alone')
         w.press('a')
         # The hand-over is written before the request (src/launch_screen.c)
         check(on and dw.until(request.exists, 15), 'A: the request is written')
@@ -227,7 +244,7 @@ def main():
     if fails:
         print(f'check-port-nostates: {len(fails)} failed')
         return 1
-    print('ok port-nostates: a port that is not on the list has no row, no helper and no file of save states')
+    print('ok port-nostates: an unlisted port has no save rows, helper or state file')
     return 0
 
 

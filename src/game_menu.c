@@ -54,8 +54,9 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	if (gi->core[0])
 		out[n++] = (menu_row){ T(S_SYSMENU_CORE), gi->core, gi->core_live };
 	/* A port's Graphics, in that row's place (src/portgfx.h) */
-	else if (gi->graphics[0])
-		out[n++] = (menu_row){ T(S_GAMEMENU_GRAPHICS), gi->graphics, true };
+	else if (gi->port)
+		out[n++] = (menu_row){ T(S_GAMEMENU_GRAPHICS),
+		                       gi->graphics ? gi->graphics : T(S_CONTROLS_DEFAULT), gi->graphics != NULL };
 	/* The file, brackets and all, the last fact (DESIGN.md 11.69): the
 	 * shelf's title stops at the first bracket, and the brackets are how
 	 * one copy is told from another - "(USA)" from "(Europe)", "(Rev 1)",
