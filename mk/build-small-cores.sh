@@ -37,9 +37,11 @@
 #                (src/d_main.c at the pin), so no file of it goes in Bios/.
 #                Patched: prboom-turn-speed.patch, the d-pad's turn at the
 #                original game's keyboard speed rather than half of it,
-#                prboom-sticks.patch, the two sticks in the classic layout, and
+#                prboom-sticks.patch, the two sticks in the classic layout,
 #                prboom-draw-tables.patch, the drawing tables freed when a
-#                game ends (mk/prboom-check.sh).
+#                game ends, and prboom-state-title.patch, a level's save
+#                state that the title no longer covers (mk/prboom-check.sh
+#                checks these two).
 #   snes9x       SNES (libretro's Snes9x 1.63, its libretro/ folder), the
 #                second core of the SNES shelf beside snes9x2010, which
 #                stays the default (config/systems.cfg). C++, as gambatte,
