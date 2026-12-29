@@ -112,7 +112,7 @@ static bool logs_wifi(app *a)
 	if (reportsend_way() != RS_WAY_FREE) return false;
 	fprintf(stderr, "report: online now, the logs go to the Board\n");
 	g_rl.tried = true;
-	reportsend_start();
+	reportsend_start(!g_rl.saved_here);
 	return true;
 }
 
@@ -147,7 +147,7 @@ static void logs_step(void)
 	if (g_rl.idea) return;
 	if (!g_rl.tried && was == RS_NONE && reportsend_way() == RS_WAY_FREE) {
 		g_rl.tried = true;
-		reportsend_start();
+		reportsend_start(true);
 	}
 	if (reportsend_step() == RS_SENT && was != RS_SENT) {
 		/* the link with its ticket, and the code drawn again from it */
@@ -159,6 +159,10 @@ static void logs_step(void)
 		if (g_rl.saved_here) {
 			reportsend_card_remove();
 			g_rl.saved_here = false;
+		} else if (reportsend_has_saved()) {
+			/* a visit's before, which went in these: File Transfer's
+			 * page offers it no more */
+			reportsend_card_aside();
 		}
 	}
 	/* USB File Transfer's way, for Y, looked at twice a second while the
@@ -405,7 +409,7 @@ static void code_screen(app *a, bool idea)
 				cq_text(CQ_REPORT_METERED, text, sizeof text);
 				if (confirm_ask(a, CQ_REPORT_METERED, text)) {
 					fprintf(stderr, "report: the logs go over the phone's data, as asked\n");
-					reportsend_start();
+					reportsend_start(true);
 				} else if (a->running) {
 					fprintf(stderr, "report: not over the phone's data\n");
 					logs_save(WHY_PHONE);

@@ -3615,9 +3615,10 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* Report a Bug's logs on the card (hare_set_report): whether they are
 	 * there, with the link and the Board's address the page sends them to;
-	 * the pack itself, for the page to send or to download; and that the
-	 * Board has them, so the handheld removes its copy. The page posts them
-	 * to the Board itself: the handheld has no way out, the computer has. */
+	 * and that the Board has them, so the handheld removes its copy. The
+	 * page posts them to the Board itself: the handheld has no way out, the
+	 * computer has. The pack it sends, or downloads, is Download logs' own,
+	 * below. */
 	if (!strcmp(path, "/api/report") && !strcmp(m, "GET")) {
 		hare_report rp;
 		hj j = { .max = 2048 };
@@ -3638,23 +3639,6 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		free(j.p);
 		return;
 	}
-	if (!strcmp(path, "/api/report/pack") && !strcmp(m, "GET")) {
-		hare_report rp;
-
-		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-		memset(&rp, 0, sizeof rp);
-		if (!g_report_info || !g_report_info(&rp)) {
-			httpd_reply_status(r, 404, T(S_HARE_LOGS_FAILED));
-			return;
-		}
-		if (httpd_reply_file(r, rp.path, "application/gzip",
-		                     "Content-Disposition: attachment; filename=\"zyperos-logs.tar.gz\"\r\n"
-		                     "Cache-Control: no-store\r\n")) {
-			httpd_set_tag(r, TAG_SENDING);
-			g_sends++;
-		}
-		return;
-	}
 	if (!strcmp(path, "/api/report/sent") && !strcmp(m, "POST")) {
 		if (!done) {
 			httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -3665,10 +3649,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		return;
 	}
 
-	/* Download logs: packed when asked, named for the day, and sent. The
+	/* Download logs, and the two buttons of Report a Bug's box: packed when
+	 * asked, named for the day, and sent. Never the pack on the card by
+	 * itself: a player pressed the box's button after each of three crashes
+	 * and got the logs of the day before each time (2026-12-29). The
 	 * pack is removed as soon as it is open - the stream keeps it alive - so
 	 * nothing is left in /tmp however the download ends. */
-	if (!strcmp(path, "/api/logs") && !strcmp(m, "GET")) {
+	if ((!strcmp(path, "/api/logs") || !strcmp(path, "/api/report/pack")) && !strcmp(m, "GET")) {
 		char pack[XFER_PATH_MAX], name[128], extra[256];
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -3677,7 +3664,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			return;
 		}
 		snprintf(extra, sizeof extra,
-		         "Content-Disposition: attachment; filename=\"%s\"\r\n", name);
+		         "Content-Disposition: attachment; filename=\"%s\"\r\nCache-Control: no-store\r\n", name);
 		if (httpd_reply_file(r, pack, "application/gzip", extra)) {
 			note("%s", T(S_HARE_LOGS));
 			httpd_set_tag(r, TAG_SENDING);

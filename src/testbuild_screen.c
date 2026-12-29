@@ -161,7 +161,7 @@ static void tb_send(void)
 {
 	g_tb.err = RS_NONE;
 	g_tb.sending = true;
-	reportsend_start();
+	reportsend_start(false);
 	if (reportsend_stage() == RS_FAILED) {
 		g_tb.err = RS_FAILED;
 		g_tb.sending = false;

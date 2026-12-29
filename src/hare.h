@@ -65,17 +65,18 @@ void hare_before_start(void (*fn)(void));
 /* Download logs: how the launcher packs them, which this file cannot do by
  * itself - the masking needs names only the launcher knows (see logpack.h).
  * The hook writes a .tar.gz somewhere temporary and says where, and what the
- * download should be called. Unset, the route answers that there are none. */
+ * download should be called. Unset, the route answers that there are none.
+ * Both of the page's downloads are this one, made when they are asked for:
+ * what Report a Bug saved goes in with the logs of now (xfer_screen.h). */
 void hare_set_logs(bool (*pack)(char *path, size_t pn, char *name, size_t nn));
 
 /* Report a Bug's logs on the card (src/reportsend.h's reportsend_save): the
  * page sends them to the Board through the computer's internet and opens the
  * form the handheld's code opens, with them. `info` fills in the pack's
- * path, size and time, the code's link and the Board's address, false with
+ * size and time, the code's link and the Board's address, false with
  * none on the card; `sent` removes them once the Board has them. Unset, the
  * page shows nothing of it. */
 typedef struct {
-	char      path[512];     /* the pack, on the card */
 	char      link[400];     /* the link the code had, with no ticket */
 	char      board[160];    /* the Board's address: its tickets are under it */
 	long      bytes;
