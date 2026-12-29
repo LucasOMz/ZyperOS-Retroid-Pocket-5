@@ -1692,9 +1692,11 @@ static mp4_exit mp4_now_screen_run(app *a)
 			if (vw_minute_passed(&fine, tr == MPF_FINE && mn->state == MU_PLAYING && fabs(mp4c_speed() - 1.0) <= 0.01,
 			                     mn->index, mp4c_video_shown(), now))
 				vidstate_judged(mp4c_path(), false);
-			/* Any key shows them and does what it does */
+			/* Any key shows them and does what it does, but the volume's
+			 * and the brightness's: their bar comes alone, over the picture */
 			for (b = 0; b < IN_COUNT; b++)
-				if (a->in.pressed[b]) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
+				if (a->in.pressed[b] && b != IN_VOLUP && b != IN_VOLDN &&
+				    b != IN_BRIGHTUP && b != IN_BRIGHTDN) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
 			want = mn->state != MU_PLAYING || (int)(ctl_until - now) > 0;
 			grows = np_video_grows();
 			dt = (float)(now - ctl_at);
