@@ -141,7 +141,7 @@ static const char *follows(void)
 {
 	const char *now = mp4c_track(mp4c_now()->index), *next = mp4c_upcoming();
 
-	return now && next && strcmp(now, next) && !music_sleep_at_end() ? next : NULL;
+	return now && next && strcmp(now, next) && !music_sleep_at_end() && !vidstate_clip(now) ? next : NULL;
 }
 
 /* Over a video a toast has no sound of its own: the film has the ear */

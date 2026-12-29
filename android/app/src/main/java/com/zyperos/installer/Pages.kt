@@ -207,6 +207,8 @@ data class Finished(
     /** Anything went on the card */
     val wrote: Boolean = false,
     val message: Words? = null,
+    /** A small line under the message, for a report of it */
+    val technical: String? = null,
     val plan: Plan? = null,
 )
 

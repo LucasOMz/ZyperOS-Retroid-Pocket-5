@@ -38,7 +38,6 @@
     <string name="an_unknown_error_occurred">Произошла неизвестная ошибка: %1$s</string>
     <string name="the_usb_drive_was_unplugged">USB-накопитель отключён</string>
     <string name="the_usb_drive_stopped_responding">USB-накопитель перестал отвечать</string>
-    <string name="the_usb_device_content_does_not_match_the_image">Содержимое USB-устройства не совпадает с образом</string>
     <string name="service_timeout_message">Похоже, запись зависла. Попробуйте ещё раз.</string>
     <string name="worker_null_device_error">Попытка записи началась, но часть данных потерялась по пути. Попробуйте ещё раз.</string>
 </resources>

@@ -224,7 +224,7 @@ def mp4_closes(w, base, ck):
     """MP4's Search, a row of its Library: what it finds, and B with nothing
     left to delete back on the Library, the words not in it the next time"""
     ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 on its Library ({brief(w)})")
-    ck(w.to('down', 'Search', 'MP4 / Library'), f'Down to Search ({brief(w)})')
+    ck(w.step('down', 'MP4 / Library') and w.to('right', 'Search', 'MP4 / Library'), f'Down, then Right to Search ({brief(w)})')
     was = foot(w, base)
 
     def gone():

@@ -16,12 +16,8 @@ asked for with no chord, as a tile does, is the same one. And the
 tutorial, pressed through to its lock lessons: MENU+L2 locks only the stage,
 SELECT+START held opens it, and Music takes SELECT alone. And in a game:
 RUN carries menukeys= to Diatom, and its PAUSED for=lock locks the
-handheld over the paused game until SELECT+START opens it (RESUME): over
-the paused frame Diatom's PREVIEW names (a green one here), as the in-game
-menu is, the frame round the pop-up as it locks and when a press lights it
-again, the pop-up over it; with no preview, the theme's ground. On the
-launcher's own screens the lock is over the screen as it was, blurred
-(tools/lockground-check.py looks at that picture).
+handheld over the paused game until SELECT+START opens it (RESUME). The
+landscape replaces the paused frame whether Diatom sent a preview or not.
 build-native/zyperos must be built (make native)."""
 import json
 import os
@@ -174,10 +170,14 @@ def green(png, top, bottom, left=0.0, right=1.0):
     return sum(1 for r, g, b in px if g > 25 and g > 2 * r + 8 and g > 2 * b + 8) / max(len(px), 1)
 
 
-def over_frame(png):
-    """The frame round the pop-up (the band under it), and the pop-up over
-    it (its middle row, no frame there)"""
-    return green(png, 0.80, 0.96) > 0.9 and green(png, 0.48, 0.52, 0.25, 0.75) < 0.05
+def lock_landscape(png):
+    """The green game is hidden. The sky and the ground differ."""
+    from PIL import Image
+    im = Image.open(png).convert('RGB')
+    w, h = im.size
+    return (green(png, 0.80, 0.96) == 0 and
+            im.getpixel((w // 2, h // 3)) != im.getpixel((w // 2, h - 5)) and
+            len(im.crop((0, 0, w, h // 2)).getcolors(1000000)) > 12)
 
 
 def preview_bmp(path, w, h):
@@ -417,11 +417,11 @@ def in_game(tmp, off=None):
         diatom.push('PAUSED\tfor=lock')
         locked = until_step(lambda: "lock: locked (MENU's chord, over a game)" in logfile.read_text(), bool, p)
         check(locked, 'PAUSED for=lock: the handheld locks over the paused game')
-        # no PREVIEW from this Diatom yet: the theme's ground, as before
+        # No PREVIEW from this Diatom yet.
         until_step(lambda: ask(sock, 'state', timeout=None).get('lit'), lambda x: x is True, p)
         f = frames(sock, tmp, 'game-lock-ground', None)
-        check('lock: over the frame' not in logfile.read_text() and green(f, 0.80, 0.96) == 0,
-              'with no preview from Diatom, over the theme\'s ground')
+        check(lock_landscape(f),
+              'a landscape with no preview from Diatom')
         time.sleep(0.5)
         ask(sock, 'press select+start', timeout=None)
         time.sleep(1.0)
@@ -462,15 +462,15 @@ def in_game(tmp, off=None):
         locked = until_step(lambda: logfile.read_text().count("lock: locked (MENU's chord, over a game)"),
                             lambda x: x > n, p)
         lit = until_step(lambda: ask(sock, 'state', timeout=None).get('lit'), lambda x: x is True, p)
-        check(locked > n and lit is True and 'lock: over the frame the program stopped on' in logfile.read_text()
-              and over_frame(frames(sock, tmp, 'game-lock-lit', None)),
-              'with Diatom\'s preview, over the paused frame as the in-game menu: the frame round it, the pop-up over it')
+        check(locked > n and lit is True
+              and lock_landscape(frames(sock, tmp, 'game-lock-lit', None)),
+              'the landscape hides Diatom\'s green preview')
         dark = until_step(lambda: ask(sock, 'state', timeout=None).get('lit'), lambda x: x is False, p)
         check(dark is False, 'then the screen dark, by itself, still locked')
         ask(sock, 'tap a 80', timeout=None)
         woke = until_step(lambda: ask(sock, 'state', timeout=None), lambda s: s.get('lit') is True and s.get('dim') is True, p)
-        check(woke.get('lit') is True and over_frame(frames(sock, tmp, 'game-lock-again', None)),
-              'a press while dark: the pop-up again at the lowest rung, over the same frame')
+        check(woke.get('lit') is True and lock_landscape(frames(sock, tmp, 'game-lock-again', None)),
+              'a press while dark: the landscape again at the lowest rung')
         back = hold_open(2)
         check(back >= 3, 'held past Hold to Unlock: open again, and the game goes on (RESUME)')
         # A recording of the game stopped in its menu, which closes at once:
@@ -612,18 +612,12 @@ def main():
         chord(sock, 'l2')
         locked = until(lambda: 'lock: locked' in logfile.read_text(), lambda x: x, CEILING)
         check(locked, 'MENU+L2 locks')
-        # What it is over is said once the picture under it is blurred,
-        # after "locked" (src/menukeys_screen.c lock_run): waited for, as a
-        # slow runner blurs it well after the lock came
-        over = until(lambda: [l for l in logfile.read_text().splitlines() if l.startswith('lock: over ')],
-                     lambda l: l, 10.0)
-        check(over == ['lock: over the screen as it was, blurred'],
-              f'on the launcher\'s own screen, over the screen as it was, blurred (no game\'s frame under it) ({over})')
+        check(until(lambda: '2 s to unlock' in dw.drawn_lines(logfile.read_text()), bool, CEILING)
+              and lock_landscape(frames(sock, tmp, 'lock-landscape')), 'landscape and default hold on the launcher')
         if keep:
             shutil.copy(frames(sock, tmp, 'locked'), Path(keep) / 'locked.png')
         ask(sock, 'press select+start')
-        # The hold fills the settings pill at the top (src/osdbar.h's
-        # OSDBAR_UNLOCK, desk's `osd`), where the panel had its own bar
+        # The ring follows the shared OSDBAR_UNLOCK hold state.
         # Let go as it is seen there: the lock times the hold by its own
         # frames, so a fixed second here is another share of it there
         end = time.time() + CEILING
@@ -800,14 +794,12 @@ def main():
               'Hold to Unlock at 0.5 s: SELECT+START held opens the lock, at 0.5 s')
 
         # A tile's lock (mk_lock_now, desk's `lock`), with no chord held: the
-        # same lock, over the screen as it was, and asked twice it is one
+        # same landscape, and asked twice it is one
         n0 = logfile.read_text().count('lock: unlocked')
         mark = len(logfile.read_text().splitlines())
         check(ask(sock, 'lock').get('ok') is True, 'a tile asks for the lock')
-        over = until(lambda: [l for l in logfile.read_text().splitlines()[mark:]
-                              if l.startswith(('lock: locked', 'lock: over '))], lambda l: len(l) >= 2, 10.0)
-        check(over == ['lock: locked (Quick Settings)', 'lock: over the screen as it was, blurred'],
-              f'and it locks over the screen as it was, blurred ({over})')
+        check(until(lambda: 'lock: locked (Quick Settings)' in logfile.read_text().splitlines()[mark:],
+                    bool, CEILING) and lock_landscape(frames(sock, tmp, 'lock-tile')), 'the tile opens the same landscape')
         check(ask(sock, 'lock').get('ok') is False, 'locked already, it is refused')
         ask(sock, 'press select+start')
         opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, 2.8)
