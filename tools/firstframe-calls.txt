@@ -18,7 +18,6 @@ apps_closed back from a port, whether Apps has a shelf to come back to: two look
 apps_no_say why an app did not start, said once: only after a frame of the home (last_render), so none of it is before the first
 apps_tick before the start is over it only compares the look's number in memory: the store, the card and the packs' files wait for late_work_start_over() inside it
 art_begin
-art_es_media
 art_status
 art_step
 atof
@@ -100,6 +99,7 @@ dlq_wait
 downloads_test
 ds_keys_set
 empty_watch
+es_art_hooks Box Art's questions about EmulationStation's pictures, handed over before texload_start's threads can ask: function pointers kept in memory, no look at the card
 fav_load
 fclose
 fgetc
