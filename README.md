@@ -16,6 +16,7 @@ Não é o ZyperOS oficial. O projeto original, de Tarik Caramanico, não fez, n�
 | Parte | Situação no RP5 |
 |---|---|
 | Iniciar pelo cartão SD | ✅ Funciona |
+| Abertura animada, sem menu nem linhas de texto | ✅ Funciona no painel 1 |
 | Tela e menu inicial | ✅ Funciona |
 | Botões, analógicos e gatilhos | ✅ Funciona |
 | Brilho (HOME + Volume) | ✅ Funciona |

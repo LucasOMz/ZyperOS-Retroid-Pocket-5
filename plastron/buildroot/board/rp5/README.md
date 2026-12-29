@@ -286,7 +286,7 @@ named `boot-menu` brings a menu with both (`loader/EFI/BOOT/grub.cfg`). From
 there on the first picture is ZyperOS's boot animation (`package/splash`), in
 the theme, language and brightness `theme.txt` keeps; the kernel writes nothing
 but a panic. A start that has to be read takes `quiet loglevel=1` off
-grub.cfg's `zy_line`.
+grub.cfg's `zy_line`. Seen on the unit, panel 1 (2026-12-29).
 
 **Open, for the maintainer to decide:** ZyperOS's two system slots, their
 trial starts and the way back are U-Boot script (`board/zyperos/bootstate.cmd`).
