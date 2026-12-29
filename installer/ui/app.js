@@ -11604,7 +11604,7 @@ function finish(f) {
 	if (f.ok) {
 		say.title = job.action === "drive" ? "ZyperOS is ready to update" : job.action === "fresh" ? "ZyperOS Installed" : "ZyperOS is updated";
 		if (job.action === "drive") say.notes.push("The games, music and saves are kept.");
-		if (job.action === "fresh" && job.later) say.notes.push("After the first start, insert the card here again and choose Add games and files.");
+		if (job.action === "fresh" && job.later) say.notes.push("After the first start, insert the card here again and choose Add or manage games.");
 		if (job.board) say.notes.push("If the screen stays black, pick another " + (PANELS[job.device] ? "panel" : "board") + " and install again.");
 	} else if (f.cancelled && onlyCopies) {
 		say.title = "Stopped";
@@ -13390,7 +13390,7 @@ function demo() {
 				// (as main.rs refuses it; one mounted again while the password is asked is busy, and is not opened)
 				if (demo.writing) { console.error("open_games while a card is written"); return Promise.reject("A card is being written."); }
 				if (q.get("open") === "fail")
-					return Promise.reject("This computer cannot see the card's ZYPEROS partition. Remove the card, insert it again, and choose Add games and files.");
+					return Promise.reject("This computer cannot see the card's ZYPEROS partition. Remove the card, insert it again, and choose Add or manage games.");
 				if (q.get("open") === "wait") return new Promise(() => {});
 				if (c) Object.assign(c, { os: "ZyperOS", version: "1.1.1", volume: "/Volumes/ZYPEROS", free_bytes: c.size_bytes - 2e9 });
 				return Promise.resolve();
