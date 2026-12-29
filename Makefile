@@ -1142,6 +1142,7 @@ build-native/battempty-check: tools/battempty-check.c src/battempty.c src/battem
 # time to full through CC and CV, and its rules. Plain C, no device.
 check-charging: build-native/charging-check
 	@./build-native/charging-check
+	@CC="$(CC)" python3 tools/charge-restore-check.py
 
 # The charging screen's z's are Zyper's pixel z's (tools/charging-zees-check.py):
 # the real launcher's shot as the Brick, its panel the screen's pixels, in

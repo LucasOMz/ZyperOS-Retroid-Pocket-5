@@ -136,7 +136,7 @@ PLAT_DEFAULT bool plat_charge_over(const struct ch_reading *r) { (void)r; return
 PLAT_DEFAULT bool plat_charge_needs_off(void) { return false; }
 PLAT_DEFAULT bool plat_usb_port_charges(void) { return false; }
 PLAT_DEFAULT bool plat_charge_limit_supported(void) { return false; }
-PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
+PLAT_DEFAULT bool plat_charge_limit_set(int pct) { (void)pct; return false; }
 
 /* ---- the radio ---- */
 

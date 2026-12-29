@@ -3705,15 +3705,16 @@ const int CHARGE_LIMITS[] = { 0, 80, 85, 90 };
  * survives a launcher restart, but not a new boot. */
 #define CHG_FULL_ONCE plat_flag("/tmp/zyperos_charge_full")
 #define CHG_LOCK      plat_flag("/tmp/zyperos_charge_lock")
+#define CHG_RESTORE   plat_flag("/tmp/zyperos_charge_full.restore")
 int g_charge_limit;
 
 static int charge_limit_load(void)
 {
 	int v = db_get_int(db_dev(), "chargelimit", 0), k;
 
-	/* A limit kept where none can hold is none: no "Kept at" and no time
-	 * to it on the charging screen, no plug in the corner */
-	if (!charge_limit_offered()) return 0;
+	/* A missing driver at startup is not the player's Off setting. Keep
+	 * the preference unless this board has a separate, uncontrolled input. */
+	if (plat_profile()->no_charge_limit) return 0;
 	for (k = 0; k < CHARGE_LIMITS_COUNT; k++)
 		if (CHARGE_LIMITS[k] == v) return v;
 	return 0;
@@ -3731,6 +3732,7 @@ bool charge_limit_offered(void)
 int charge_limit_now(void)
 {
 	if (!g_charge_limit || access(CHG_FULL_ONCE, F_OK) == 0) return 0;
+	if (!charge_limit_offered()) return 0;
 	return g_charge_limit;
 }
 
@@ -3746,31 +3748,108 @@ static int charge_lock(void)
 	return -1;
 }
 
-/* With the charge lock held. Only a process that loaded or edited the
- * preference can interpret zero as Off. The separate menus never call this. */
-void charge_limit_apply(void)
+/* Gauge may already have restored this limit between loading the
+ * preference and taking the lock. Check the battery's end threshold
+ * under the lock before writing it again. */
+static bool charge_limit_matches(int limit)
 {
-	int l = charge_limit_now();
+	const char *dir = plat_battery_info_path();
+	char path[512];
+	int current;
+	FILE *f;
 
-	if (charge_limit_offered()) plat_charge_limit_set(l ? l : 100);
+	if (!dir || snprintf(path, sizeof path, "%s/charge_control_end_threshold", dir) >= (int)sizeof path)
+		return false;
+	f = fopen(path, "r");
+	if (!f) return false;
+	bool match = fscanf(f, "%d", &current) == 1 && current == limit;
+	fclose(f);
+	return match;
 }
 
-/* Startup and deliberate edits use the database preference. Keep the
- * marker change and the corresponding driver write in one transaction. */
-static void charge_limit_sync(bool reset)
+/* Startup only. An app menu without a loaded preference never comes here. */
+void charge_limit_apply(void)
 {
-	int guard;
+	int l = access(CHG_FULL_ONCE, F_OK) == 0 ? 100 : g_charge_limit ? g_charge_limit : 100;
 
-	if (!charge_limit_offered()) return;
-	guard = charge_lock();
+	if (charge_limit_matches(l)) return;
+	if (charge_limit_offered()) plat_charge_limit_set(l);
+}
+
+static bool charge_record(const char *path, int limit, unsigned long long seq)
+{
+	FILE *f = atomic_open(path, 0600);
+
+	if (!f) return false;
+	if (fprintf(f, "%d %llu\n", limit, seq) < 0) {
+		atomic_abort(f, path);
+		return false;
+	}
+	return atomic_commit(f, path);
+}
+
+/* With charge_lock held. Move the record out of Y's name on unplug,
+ * even if the driver is absent. A later observation can finish the same
+ * restore, without ever treating it as a new cable's 100% request.
+ * True means there was work (or an error), so no default is written. */
+static bool charge_restore_locked(bool unplug)
+{
+	const char *pending = CHG_RESTORE;
+	int limit;
+	unsigned long long seq;
+
+	if (unplug && rename(CHG_FULL_ONCE, pending) != 0 && errno != ENOENT) {
+		fprintf(stderr, "charging: cannot retire the full charge\n");
+		return true;
+	}
+	int fd = open(pending, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	if (fd < 0) {
+		if (errno == ENOENT) return false;
+		fprintf(stderr, "charging: cannot read the saved limit: %s\n", strerror(errno));
+		return true;
+	}
+	FILE *f = fdopen(fd, "r");
+	bool valid = f && fscanf(f, "%d %llu", &limit, &seq) == 2 &&
+	             (limit == 80 || limit == 85 || limit == 90 || (limit == 100 && !seq));
+
+	if (f) fclose(f);
+	else close(fd);
+	if (!valid || !charge_limit_offered() || !plat_charge_limit_set(limit))
+		fprintf(stderr, "charging: saved charge limit still pending\n");
+	/* plat_charge_limit_set may have reused plat_flag's path buffer. */
+	else if (unlink(CHG_RESTORE) != 0)
+		fprintf(stderr, "charging: cannot clear the restored limit: %s\n", strerror(errno));
+	else
+		fprintf(stderr, "charging: the full charge is over, the limit back\n");
+	return true;
+}
+
+static void charge_limit_sync(bool unplug)
+{
+	int guard = charge_lock();
+
 	if (guard < 0) return;
-	if (reset && unlink(CHG_FULL_ONCE) != 0 && errno != ENOENT)
-		fprintf(stderr, "charging: cannot clear the full charge: %s\n", strerror(errno));
-	charge_limit_apply();
+	if (!charge_restore_locked(unplug)) charge_limit_apply();
 	close(guard);
 }
 
-void charge_limit_reset(void) { charge_limit_sync(true); }
+/* The database already holds the new preference. An older request must
+ * not survive a failed record replacement. Apply the choice directly and
+ * queue it only if the driver cannot take it. */
+void charge_limit_reset(void)
+{
+	int guard = charge_lock();
+	int limit = g_charge_limit ? g_charge_limit : 100;
+
+	if (guard < 0) return;
+	if ((unlink(CHG_FULL_ONCE) != 0 && errno != ENOENT) ||
+	    (unlink(CHG_RESTORE) != 0 && errno != ENOENT))
+		fprintf(stderr, "charging: cannot clear the previous choice\n");
+	else if ((!charge_limit_offered() || !plat_charge_limit_set(limit)) &&
+	         !charge_record(CHG_RESTORE, limit, 0))
+		fprintf(stderr, "charging: could not queue the saved limit\n");
+	close(guard);
+}
 
 /* Record the limit to restore without opening the settings database from
  * gauge. A disconnect already queued before Y belongs to an older cable. */
@@ -3795,15 +3874,15 @@ void charge_full_once(void)
 		close(guard);
 		return;
 	}
-	const char *path = CHG_FULL_ONCE;
-	f = atomic_open(path, 0600);
-	if (!f) goto fail;
-	if (fprintf(f, "%d %llu\n", g_charge_limit, seq) < 0) {
-		atomic_abort(f, path);
+	/* Keep an outstanding restore until both the new record and the
+	 * driver's 100% request succeeded. A failed Y must not become active. */
+	if (!charge_record(CHG_FULL_ONCE, g_charge_limit, seq)) goto fail;
+	if (!charge_limit_offered() || !plat_charge_limit_set(100) ||
+	    (unlink(CHG_RESTORE) != 0 && errno != ENOENT)) {
+		if (unlink(CHG_FULL_ONCE) != 0 && errno != ENOENT)
+			fprintf(stderr, "charging: cannot cancel the failed full charge\n");
 		goto fail;
 	}
-	if (!atomic_commit(f, path)) goto fail;
-	charge_limit_apply();
 	close(guard);
 	fprintf(stderr, "charging: a full charge, this time\n");
 	return;
@@ -3814,40 +3893,16 @@ fail:
 
 bool g_full_shot;          /* --charging N tofull: asked for, in a shot */
 bool charge_full_active(void) { return g_full_shot || access(CHG_FULL_ONCE, F_OK) == 0; }
-int  charge_limit_saved(void) { return g_charge_limit; }
+int  charge_limit_saved(void) { return g_charge_limit && charge_limit_offered() ? g_charge_limit : 0; }
 
-/* The first observer of an unplug owns the restore. The app and port
- * menus also poll the battery, but their g_charge_limit is uninitialized.
- * Read the recorded limit under the same lock as gauge, and only the
- * process that took the flag writes it. Never turn a missing value into
- * 100% or a second observation into a second write. */
+/* The menu also observes unplug, without loading the preference.
+ * Use only the recorded value. A second observer has no work after success. */
 void charge_full_end(void)
 {
-	unsigned long long seq;
-	int guard, limit;
+	int guard = charge_lock();
 
-	if (access(CHG_FULL_ONCE, F_OK) != 0 || !charge_limit_offered()) return;
-	guard = charge_lock();
 	if (guard < 0) return;
-	const char *path = CHG_FULL_ONCE;
-	int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-
-	if (fd >= 0) {
-		FILE *f = fdopen(fd, "r");
-		bool valid = f && fscanf(f, "%d %llu", &limit, &seq) == 2 &&
-		             (limit == 80 || limit == 85 || limit == 90);
-
-		if (f) fclose(f);
-		else close(fd);
-		if (!valid || unlink(path) != 0) {
-			fprintf(stderr, "charging: cannot take the recorded charge limit\n");
-		} else {
-			plat_charge_limit_set(limit);
-			fprintf(stderr, "charging: the full charge is over, the limit back\n");
-		}
-	} else if (errno != ENOENT) {
-		fprintf(stderr, "charging: cannot read the recorded charge limit: %s\n", strerror(errno));
-	}
+	charge_restore_locked(true);
 	close(guard);
 }
 

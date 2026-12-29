@@ -1186,7 +1186,7 @@ bool plat_usb_port_charges(void);   /* optional: false */
  * (charge_control_start_threshold). The fake gauge above has one, written to
  * /tmp/zyperos_fake_charge_limit. */
 bool plat_charge_limit_supported(void);   /* optional: false */
-void plat_charge_limit_set(int pct);   /* optional: nothing */
+bool plat_charge_limit_set(int pct);   /* optional: false; true once the end threshold was accepted */
 
 /* Whether the device has a Wi-Fi or Bluetooth radio at all - not whether it
  * is on. A radio that is off is the player's to turn on; a device without one

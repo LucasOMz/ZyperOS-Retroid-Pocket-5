@@ -2644,18 +2644,18 @@ bool plat_charge_limit_supported(void)
 }
 
 /* A number into a sysfs file that is there already, whole in one write */
-static void write_sysfs(const char *path, const char *v)
+static bool write_sysfs(const char *path, const char *text)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
-	size_t n = strlen(v);
+	size_t n = strlen(text);
 
-	if (fd < 0) return;
-	if (write(fd, v, n) != (ssize_t)n)
-		fprintf(stderr, "charge limit: %s: %s\n", path, strerror(errno));
+	if (fd < 0) return false;
+	bool ok = write(fd, text, n) == (ssize_t)n;
 	close(fd);
+	return ok;
 }
 
-void plat_charge_limit_set(int pct)
+bool plat_charge_limit_set(int pct)
 {
 	char v[8];
 	FILE *f;
@@ -2663,17 +2663,20 @@ void plat_charge_limit_set(int pct)
 	if (pct < 50 || pct > 100) pct = 100;
 	snprintf(v, sizeof v, "%d\n", pct);
 	if (access(CHARGE_LIMIT, W_OK) == 0) {
-		write_sysfs(CHARGE_LIMIT, v);
+		if (!write_sysfs(CHARGE_LIMIT, v)) return false;
 		/* After the end: the driver checks the start against it, and
 		 * writing the end moves the start too. 100 is no limit. */
 		if (pct < 100) {
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
-			write_sysfs(CHARGE_START, v);
+			if (!write_sysfs(CHARGE_START, v))
+				fprintf(stderr, "charge limit: could not set the start threshold\n");
 		}
+		return true;
 	} else if (access(plat_flag(FAKE_CHARGE), F_OK) == 0 && (f = fopen(plat_flag(CHARGE_LIMIT_FAKE), "w"))) {
-		fputs(v, f);
-		fclose(f);
+		bool ok = fputs(v, f) >= 0;
+		return fclose(f) == 0 && ok;
 	}
+	return false;
 }
 
 /* The gauge for the charging screen and the corner's time left
