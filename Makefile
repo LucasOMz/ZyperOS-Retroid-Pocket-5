@@ -5713,6 +5713,12 @@ pico8-shots: native
 check-gamenames-shots: native
 	@'$(PYIMG)' tools/gamenames-shot-check.py
 
+# The Core row's list on the real launcher (tools/corelist-check.py): every
+# core it offers by name, as every handheld
+.PHONY: check-corelist
+check-corelist: native
+	@'$(PYIMG)' tools/corelist-check.py
+
 # The battery with its charge in it and the time left beside it, as every
 # handheld in both themes, and MENU > Battery Icon's four values (DESIGN.md
 # 11.12)
