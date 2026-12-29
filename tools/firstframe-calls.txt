@@ -184,6 +184,7 @@ mp4_follow_main
 mp4_hand_take
 mp4_poll
 mp4_resume_open
+mp4_resume_queue restore the paused queue before the game starts or Now Playing opens
 mp4_setup
 mp4keys_last_migrate
 mp4keys_migrate
@@ -294,7 +295,6 @@ render
 restart_said_keys a key of the home, no work
 restore_place
 result_message
-resume_start
 saver_load
 saver_pass
 scan_thread
