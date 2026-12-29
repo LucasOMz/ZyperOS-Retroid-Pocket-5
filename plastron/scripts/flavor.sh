@@ -56,3 +56,15 @@ flavor_of_device() {
 flavor_get() {
 	sed -n "s/^$2=//p" "$1"
 }
+
+# flavor_lib32 CONFIG: use Mesa's PanVK only where the image has it too.
+# The gl32 bridge implements OpenGL ES alone and has no 32-bit Mesa driver.
+flavor_lib32() {
+	if grep -q '^BR2_PACKAGE_LIB32_GL32=y' "$1"; then
+		echo lib32gl
+	elif grep -q '^BR2_PACKAGE_MESA3D_PX2_PANVK=y' "$1"; then
+		echo lib32vk
+	else
+		echo lib32
+	fi
+}

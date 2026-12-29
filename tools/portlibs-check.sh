@@ -1094,7 +1094,7 @@ if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$
 else
 	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
 fi
-grep -q "lib32_flavor=lib32gl" plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
+grep -q 'lib32_flavor=$(flavor_lib32 "$OUTPUT/.config")' plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
 	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32" || fail "$F32 does not set BR2_PACKAGE_LIB32"
@@ -1276,6 +1276,8 @@ if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'
 else
 	fail "a root without the armhf loader: $out"
 fi
+
+python3 -I tools/lib32-vulkan-check.py || fail "lib32: PanVK loader, driver and ICD"
 
 echo "plastron's scripts/ports-own-cxx.py over made-up roots"
 python3 -I tools/portcxx-check.py "$D.cxx" || fail "scripts/ports-own-cxx.py: the lines above"
