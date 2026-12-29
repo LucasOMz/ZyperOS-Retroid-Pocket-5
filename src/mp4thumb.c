@@ -9,9 +9,13 @@
 
 #include <SDL_image.h>
 #include <string.h>
+#include <stdio.h>
+#include <sys/stat.h>
 
-typedef enum { TH_SQUARE, TH_WIDE, TH_WHOLE } th_shape;
+typedef enum { TH_SQUARE, TH_WIDE, TH_WHOLE, TH_FEATURE, TH_ARTIST } th_shape;
 typedef enum { TH_FREE, TH_WAIT, TH_READY } th_state;
+
+#define TH_TEXT 512
 
 typedef struct {
 	th_state     st;
@@ -19,10 +23,11 @@ typedef struct {
 	th_shape     shape;
 	unsigned     gen, serial, used;
 	SDL_Texture *tex;
+	char description[TH_TEXT];
 } th_slot;
 
 typedef struct { int slot, side; th_shape shape; unsigned serial; char path[LIB_PATH * 2 + 8]; } th_job;
-typedef struct { int slot; unsigned serial; SDL_Surface *s; } th_done;
+typedef struct { int slot; unsigned serial; SDL_Surface *s; char description[TH_TEXT]; } th_done;
 
 #define TH_QUEUE 16
 /* The covers that can be done before they are taken: every one that waits,
@@ -95,12 +100,84 @@ static SDL_Surface *decode(const char *path, int side, th_shape shape)
 	return small;
 }
 
+/* Construct paths on the UI thread, before a rescan can replace the
+ * library. A shared folder uses a filename stem, never a sibling's text. */
+static bool companion_base(int al, th_shape shape, char *out, size_t n)
+{
+	const ml_album *b = &g_mp4.albums[al];
+	const char *path = g_mp4.tracks[b->first].path;
+	const char *slash = strrchr(path, '/');
+	if (!slash) return false;
+	if (b->kind == ML_VIDEOS) {
+		if (b->show && b->own && b->dir > 0)
+			return snprintf(out, n, "%s/%.*s/", g_mp4_root, b->dir, path) < (int)n;
+		if (b->show) return snprintf(out, n, "%s/%.*s/%s", g_mp4_root, b->dir, path, b->name) < (int)n;
+		const char *dot = strrchr(slash, '.');
+		return dot && snprintf(out, n, "%s/%.*s", g_mp4_root, (int)(dot - path), path) < (int)n;
+	}
+	if (shape == TH_ARTIST) {
+		const char *parent = slash;
+		while (parent > path && parent[-1] != '/') parent--;
+		if (parent > path + sizeof "Music/" - 1) slash = parent - 1;
+	}
+	return snprintf(out, n, "%s/%.*s/", g_mp4_root, (int)(slash - path), path) < (int)n;
+}
+
+static bool regular(const char *path)
+{
+	struct stat st;
+	return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+static SDL_Surface *job_decode(const th_job *j, char *text)
+{
+	if (j->shape != TH_FEATURE && j->shape != TH_ARTIST)
+		return decode(j->path, j->side, j->shape);
+	const bool dir = j->path[strlen(j->path) - 1] == '/';
+	const char *stem = j->shape == TH_ARTIST ? "artist" : dir ? "fanart" : "-fanart";
+	const char *desc = j->shape == TH_ARTIST ? "artist.txt" : dir ? "description.txt" : ".txt";
+	char path[sizeof j->path + 32];
+	snprintf(path, sizeof path, "%s%s", j->path, desc);
+	if (regular(path)) {
+		FILE *f = fopen(path, "rb");
+		if (f) {
+			char raw[TH_TEXT];
+			size_t len = fread(raw, 1, sizeof raw - 1, f);
+			fclose(f);
+			raw[len] = 0;
+			char *from = !strncmp(raw, "\xef\xbb\xbf", 3) ? raw + 3 : raw;
+			size_t n = 0;
+			for (const unsigned char *p = (const unsigned char *)from; *p; p++) {
+				if (*p <= ' ') {
+					if (n && text[n-1] != ' ') text[n++] = ' ';
+				} else text[n++] = (char)*p;
+			}
+			while (n && text[n-1] == ' ') n--;
+			text[n] = 0;
+			/* Do not leave half a UTF-8 character at the read limit. */
+			if (len == sizeof raw - 1 && n) {
+				size_t k = n-1;
+				while (k && ((unsigned char)text[k] & 0xc0) == 0x80) k--;
+				const unsigned char lead = (unsigned char)text[k];
+				const size_t bytes = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+				if (n-k < bytes) text[k] = 0;
+			}
+		}
+	}
+	static const char *ext[] = { "jpg", "png", "jpeg", "JPG", "PNG", "JPEG" };
+	for (int i = 0; i < (int)SDL_arraysize(ext); i++) {
+		snprintf(path, sizeof path, "%s%s.%s", j->path, stem, ext[i]);
+		if (regular(path)) return decode(path, j->side, TH_WHOLE);
+	}
+	return NULL;
+}
+
 static int worker(void *arg)
 {
 	(void)arg;
 	for (;;) {
 		th_job j;
-		SDL_Surface *s;
+		th_done result = { 0 };
 
 		SDL_LockMutex(g_mu);
 		while (g_njobs == 0) SDL_CondWait(g_cond, g_mu);
@@ -108,21 +185,24 @@ static int worker(void *arg)
 		memmove(&g_jobs[0], &g_jobs[1], (size_t)(--g_njobs) * sizeof g_jobs[0]);
 		SDL_UnlockMutex(g_mu);
 
-		s = decode(j.path, j.side, j.shape);
+		result.slot = j.slot;
+		result.serial = j.serial;
+		result.s = job_decode(&j, result.description);
 
 		SDL_LockMutex(g_mu);
-		if (g_nout < TH_DONE) g_out[g_nout++] = (th_done){ j.slot, j.serial, s };
-		else if (s) SDL_FreeSurface(s);
+		if (g_nout < TH_DONE) g_out[g_nout++] = result;
+		else if (result.s) SDL_FreeSurface(result.s);
 		SDL_UnlockMutex(g_mu);
 	}
 	return 0;
 }
 
-static void land(app *a, int slot, unsigned serial, SDL_Surface *s)
+static void land(app *a, int slot, unsigned serial, SDL_Surface *s, const char *text)
 {
 	th_slot *t = &g_slot[slot];
 
 	if (t->st != TH_WAIT || t->serial != serial) { if (s) SDL_FreeSurface(s); return; }
+	SDL_strlcpy(t->description, text, sizeof t->description);
 	t->tex = s ? SDL_CreateTextureFromSurface(a->r, s) : NULL;
 	if (s) SDL_FreeSurface(s);
 	/* There, and not a picture: the cover ZyperOS draws */
@@ -148,7 +228,7 @@ static void collect(app *a)
 	memcpy(out, g_out, (size_t)n * sizeof out[0]);
 	g_nout = 0;
 	SDL_UnlockMutex(g_mu);
-	for (i = 0; i < n; i++) land(a, out[i].slot, out[i].serial, out[i].s);
+	for (i = 0; i < n; i++) land(a, out[i].slot, out[i].serial, out[i].s, out[i].description);
 }
 
 void mp4thumb_forget(void)
@@ -211,7 +291,7 @@ SDL_Texture *mp4thumb_in(int al, int side)
 	return NULL;
 }
 
-static SDL_Texture *thumb(app *a, int al, int side, th_shape shape)
+static SDL_Texture *thumb(app *a, int al, int side, th_shape shape, char *text, size_t n)
 {
 	char path[LIB_PATH * 2 + 8];
 	th_slot *t;
@@ -230,22 +310,28 @@ static SDL_Texture *thumb(app *a, int al, int side, th_shape shape)
 			continue;
 		}
 		t->used = g_clock;
+		if (text && n) SDL_strlcpy(text, t->description, n);
 		return t->st == TH_READY ? t->tex : NULL;
 	}
-	if (al < 0 ? video_picture(-1 - al, path, sizeof path) : cover_file(al, path, sizeof path)) {
+	if (shape == TH_FEATURE || shape == TH_ARTIST ? companion_base(al, shape, path, sizeof path) :
+	    al < 0 ? video_picture(-1 - al, path, sizeof path) : cover_file(al, path, sizeof path)) {
 		if ((k = slot_for(side)) < 0) return NULL;
 		t = &g_slot[k];
-		*t = (th_slot){ TH_WAIT, al, side, shape, g_mp4_gen, ++g_serial, g_clock, NULL };
-		if (shot_path) {
-			land(a, k, t->serial, decode(path, side, shape));
-			return t->st == TH_READY ? t->tex : NULL;
-		}
-		if (!g_mu) {
+		*t = (th_slot){ TH_WAIT, al, side, shape, g_mp4_gen, ++g_serial, g_clock, NULL, { 0 } };
+		if (!shot_path && !g_mu) {
 			g_mu = SDL_CreateMutex();
 			g_cond = SDL_CreateCond();
 			if (g_mu && g_cond) g_thread = SDL_CreateThread(worker, "mp4thumb", NULL);
 		}
-		if (!g_thread) { land(a, k, t->serial, decode(path, side, shape)); return t->st == TH_READY ? t->tex : NULL; }
+		if (shot_path || !g_thread) {
+			th_job j = { .side = side, .shape = shape };
+			char desc[TH_TEXT] = "";
+			SDL_strlcpy(j.path, path, sizeof j.path);
+			SDL_Surface *surface = job_decode(&j, desc);
+			land(a, k, t->serial, surface, desc);
+			if (text && n) SDL_strlcpy(text, desc, n);
+			return t->st == TH_READY ? t->tex : NULL;
+		}
 		SDL_LockMutex(g_mu);
 		if (g_njobs < TH_QUEUE) {
 			th_job *j = &g_jobs[g_njobs++];
@@ -270,7 +356,7 @@ static SDL_Texture *thumb(app *a, int al, int side, th_shape shape)
 
 		if ((k = slot_for(side)) < 0) return NULL;
 		t = &g_slot[k];
-		*t = (th_slot){ TH_READY, al, side, shape, g_mp4_gen, ++g_serial, g_clock, NULL };
+		*t = (th_slot){ TH_READY, al, side, shape, g_mp4_gen, ++g_serial, g_clock, NULL, { 0 } };
 		t->tex = ui_make_cover(a->r, g_mp4.albums[al].name, ZYPEROS_ACCENT, &w, &h);
 		if (!t->tex) { t->st = TH_FREE; return NULL; }
 		return t->tex;
@@ -280,21 +366,28 @@ static SDL_Texture *thumb(app *a, int al, int side, th_shape shape)
 
 SDL_Texture *mp4thumb(app *a, int al, int side)
 {
-	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_SQUARE);
+	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_SQUARE, NULL, 0);
 }
 
 SDL_Texture *mp4thumb_wide(app *a, int al, int w)
 {
-	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, w, TH_WIDE);
+	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, w, TH_WIDE, NULL, 0);
 }
 
 SDL_Texture *mp4thumb_video(app *a, int track, int w)
 {
-	return track < 0 || track >= g_mp4.ntracks ? NULL : thumb(a, -1 - track, w, TH_WIDE);
+	return track < 0 || track >= g_mp4.ntracks ? NULL : thumb(a, -1 - track, w, TH_WIDE, NULL, 0);
 }
 
 
 SDL_Texture *mp4thumb_whole(app *a, int al, int side)
 {
-	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_WHOLE);
+	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_WHOLE, NULL, 0);
+}
+
+SDL_Texture *mp4thumb_feature(app *a, int al, bool artist, int side, char *text, size_t n)
+{
+	if (text && n) *text = 0;
+	if (al < 0 || al >= g_mp4.nalbums || !g_mp4.albums[al].n) return NULL;
+	return thumb(a, al, side, artist ? TH_ARTIST : TH_FEATURE, text, n);
 }

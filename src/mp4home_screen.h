@@ -6,7 +6,7 @@
 #include "mp4home.h"
 
 /* MP4's resume panel and the two shortcuts at the head of Videos. */
-mp4_exit mp4_home(app *a, bool videos);
+mp4_exit mp4_home(app *a);
 /* The existing lists own their item numbers. For a clip, picked is its
  * track number, or -1 for Shuffle Clips. changed returns the folder path
  * to restore when a change requires the library to be read again. */

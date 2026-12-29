@@ -15,6 +15,7 @@
 #include "levels.h"
 #include "mp4_screen.h"
 #include "mp4c.h"
+#include "mp4browse.h"
 #include "mp4idx.h"
 #include "mp4songs.h"       /* ms_initial: the letter a name is filed under */
 #include "mp4thumb.h"
@@ -91,16 +92,14 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	desk_note_focus(p->heading, p->cursor,
 	                p->n > 0 && p->cursor < p->n && p->name_of ? p->name_of(p->ctx, p->cursor) : "");
 #endif
-	if (p->body) {
-		p->body(a, p, &sf, wait);
-	} else if (p->tabs) {
+	if (p->tabs && (!p->body || p->title)) {
 		const float at = ds_tabs_p(p->tabs, now);
 		int bar_cx, bar_w = ds_tabs_draw(r, p->tabs, at, sf.sys.x + sf.sys.w / 2, sys_cy, sf.sys.x,
 		                                 sf.sys.x + sf.sys.w, 0, &bar_cx);
 
 		ds_tabs_bar(r, bar_cx, sys_cy + DS_LINE_LABEL / 2 + DS_BAR / 2, bar_w);
 		if (at < 1) *wait = 0;
-	} else {
+	} else if (!p->body) {
 		/* The heading and the place, as the List view has them */
 		snprintf(count, sizeof count, "%d / %d", p->n ? p->cursor + 1 : 0, p->n);
 		cw = ui_text_tabular_width(chrome, count);
@@ -109,12 +108,14 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 		ui_text_tabular(r, chrome, count, sf.sys.x + sf.sys.w, ui_cap_y(chrome, sys_cy), 1, UI_TEXT_DIM);
 	}
 
-	if (!p->body) {
+	if (p->body) {
+		p->body(a, p, &sf, wait);
+	} else {
 		w = ds_rows_draw(&p->m, r, &(ds_rows){
 			.col = p->col, .rows = p->rows, .row_h = p->row_h, .count = p->n, .cursor = p->cursor,
 			.every = in_held_every(&a->in), .name_of = p->name_of, .end_of = p->end_of,
 			.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
-			.tone_of = p->tone_of, .done_of = p->done_of,
+			.tone_of = p->tone_of, .done_of = p->done_of, .accent = true,
 		}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
 		if (w < *wait) *wait = w;
 		if (p->n == 0 && p->empty)
@@ -208,7 +209,7 @@ static int letter_jump(mpage *p, int dir)
 
 /* The page under a panel opened from it (g_base_page): MENU, a song's details,
  * the keyboard and a run's count are over the page they came from, not over
- * MP4's shelf */
+ * MP4 Home */
 static void page_base(app *a, void *ctx)
 {
 	mpage_behind(a, ctx);
@@ -298,6 +299,15 @@ mp4_exit mpage_run(app *a, mpage *p)
 				dirty = true;
 			}
 		if (p->turned) break;
+		if (p->down_open && (a->in.pressed[IN_DOWN] || a->in.pressed[IN_UP])) {
+			uisound_play(DS_SOUND_ACCEPT);
+			if (p->down_open(a, p, &how)) break;
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
 		if (p->navigate) {
 			if (p->navigate(a, p)) dirty = true;
 		} else if (p->n > 0) {
@@ -435,6 +445,95 @@ void mpage_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 {
 	p->col = (SDL_Rect){ sf->sys.x, b->list.y, sf->sys.w, 0 };
 	p->rows = b->media.h / p->row_h;
+}
+
+/* A clip preview and a live queue resolve their order differently. Only the
+ * visible rows ask the thumbnail cache for art. */
+typedef struct {
+	mpage *page;
+	int (*track)(void *, int);
+} queue_rows;
+
+static void queue_row(void *ctx, SDL_Renderer *r, int i, SDL_Rect row, bool focus, unsigned phase, uint32_t *wait)
+{
+	const queue_rows *q = ctx;
+	mpage *p = q->page;
+	const int tr = q->track(p->ctx, i);
+	const char *path = tr >= 0 && tr < g_mp4.ntracks ? g_mp4.tracks[tr].path : NULL;
+	const int cy = row.y + row.h / 2, side = DS_LINE_LABEL;
+	const bool active = p->mark_of && p->mark_of(p->ctx, i) == UI_GLYPH_PLAY;
+	const SDL_Color ink = focus ? ui_col(theme()->on_accent, 255) : UI_TEXT;
+	const SDL_Color soft = focus ? ink : UI_TEXT_SOFT;
+	TTF_Font *small = page_font(PAGE_CHROME);
+	char by[256] = "", time[32] = "";
+	int ms = 0;
+	SDL_Rect art = {row.x, cy - side / 2, p->videos ? side * 16 / 9 : side, side};
+	SDL_Texture *pic = NULL;
+	if (path && p->videos) {
+		const mi_video *v = mp4idx_video(path);
+		if (v) ms = v->ms;
+		ml_clip_artist(&g_mp4.tracks[tr], by, sizeof by);
+		pic = mp4thumb_video(p->a, tr, art.w * 2);
+	} else if (path) {
+		const ms_lib *m = music_model();
+		const int song = m ? ms_song_at(&g_mp4, m, path) : -1;
+		if (song >= 0) {
+			const ms_song *s = &m->songs[song];
+			ms = s->ms;
+			SDL_strlcpy(by, s->artist, sizeof by);
+			pic = mp4thumb(p->a, s->album, MPAGE_THUMB_PX);
+		}
+	}
+	if (!by[0] && p->end_of) SDL_strlcpy(by, p->end_of(p->ctx, i), sizeof by);
+	if (pic) mb_image_in(r, pic, art, DS_RELATED, true);
+	else mpage_thumb_mark(r, art, p->videos ? UI_GLYPH_FILM : UI_GLYPH_NOTE, focus);
+	int end = row.x + row.w;
+	if (active) {
+		const bool playing = mp4c_playing();
+		for (int bar = 0; bar < 3; ++bar) {
+			int h = playing ? (bar == 0 ? 22 : bar == 1 ? 32 : 14) : DS_RELATED;
+			const SDL_Rect level = {end - DS_HINT_GLYPH + bar * DS_HINT_GAP, cy - h / 2, DS_RELATED, h};
+			ui_round_rect(r, &level, DS_RELATED / 2, focus ? ink : ui_col(theme()->accent_ink, 255));
+		}
+		end -= DS_HINT_GLYPH + DS_SECTION;
+	} else if (ms > 0) {
+		mmss(time, sizeof time, ms / 1000.0);
+		ui_text_tabular(r, small, time, end, ui_cap_y(small, cy), 1, soft);
+		end -= ui_text_tabular_width(small, time) + DS_SECTION;
+	}
+	const int x = art.x + art.w + DS_ROWS_LEAD_GAP, room = end - x;
+	const char *name = p->name_of(p->ctx, i);
+	char fit[LB_LINE];
+	if (!focus) {
+		ui_fit_text(page_font(PAGE_META), name, fit, sizeof fit, room);
+		name = fit;
+	}
+	mb_text_line(r, page_font(PAGE_META), name, x, cy - (by[0] ? DS_LINE_CHROME / 2 : 0),
+	             room, ink, phase, wait);
+	if (by[0]) {
+		ui_fit_text(small, by, fit, sizeof fit, room);
+		ui_text(r, small, fit, x, ui_cap_y(small, cy + DS_LINE_META / 2), -1, soft);
+	}
+}
+
+void mpage_queue_body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait, int (*track_of)(void *, int))
+{
+	char title[LB_LINE], fit[LB_LINE];
+	TTF_Font *head = page_font(PAGE_ACTION);
+	const int top = sf->sys.y - DS_HINT_GAP, pitch = DS_LIST_ROW + DS_SECTION;
+	const int height = sf->keys.y - DS_SECTION - top;
+	p->rows = SDL_max(1, height / pitch);
+	snprintf(title, sizeof title, "%s · %d / %d", T(S_MP4_UP_NEXT), p->n ? p->cursor + 1 : 0, p->n);
+	ui_fit_text(head, title, fit, sizeof fit, 2 * header_half());
+	if (!hometoast_on()) ui_text(a->r, head, fit, ZYPEROS_SCREEN_W / 2, ui_cap_y(head, TOPBAR_MID), 0, UI_TEXT);
+	queue_rows data = {p, track_of};
+	const ds_rows rows = {
+		.col = {sf->sys.x + DS_ROWS_PLATE_OUT, top, sf->sys.w - 2 * DS_ROWS_PLATE_OUT, height},
+		.rows = p->rows, .row_h = pitch, .count = p->n, .cursor = p->cursor,
+		.accent = true, .draw_row = queue_row, .every = in_held_every(&a->in),
+	};
+	const uint32_t next = ds_rows_draw(&p->m, a->r, &rows, &data, plat_now_ms(), mq_phase(MQ_ROWS, p->cursor, p->n));
+	if (next < *wait) *wait = next;
 }
 
 /* ---- the bottom menu over a page ------------------------------------------------ */

@@ -3,10 +3,11 @@
 #define ZYPEROS_MP4_SCREEN_H
 
 /* MP4 (DESIGN.md 11.21): the covers asked for and loaded, the play mode,
- * what MP4 is open over, an album's tracks, MP4's shelf, Album Art, and
+ * what MP4 is open over, audiobooks and their chapters, Album Art, and
  * album covers sent from the web page. The screens are src/mp4_screen.c;
  * Now Playing is src/nowplaying_screen.c. */
 #include "mp4art.h"
+#include "mp4queue.h"
 #include "app.h"
 #include "panel.h"
 
@@ -21,15 +22,11 @@ void cover_shape(SDL_Surface **ps);
 void mp4_card_want(app *a, int s, int i);
 /* A on the MP4 system card opens the resume panel without starting playback. */
 void mp4_browse(app *a);
-void mp4_shelf_screen(app *a, bool now);
-/* MP4's screens are over one of its music pages (src/music_screen.h). Over
- * your PICO-8, where SELECT is not Quick Settings (mp4_select): SELECT on Now
- * Playing, or on a book's or a series' list, closes that screen alone, back to
- * the page; false, SELECT closes all of MP4, as it opened it */
+void mp4_set_mode(muq_mode mode);
+/* A player opened over a page returns to that page on SELECT over PICO-8. */
 extern bool g_mp4_paged;
-/* MP4's shelf of one kind, opened from the Library (src/music_screen.h):
- * B goes back to it */
-mp4_exit mp4_shelf_kind(app *a, ml_kind kind);
+/* The list of books, and the home panel's direct play and chapter actions. */
+mp4_exit mp4_books(app *a);
 mp4_exit mp4_home_book(app *a, int al, bool chapters);
 char *albums_wanted(size_t *len, char *why, size_t wn);
 char *album_pick(int id, const char *json, size_t n, size_t *len,

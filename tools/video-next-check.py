@@ -156,20 +156,26 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        view = walk.Walk(dsock, p, logp)
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
-                ok = walk.to_mp4(dsock) \
-                    and waited(lambda: drawn('MP4 / Videos'), 'A: the Videos page') and waited(on_screen('front'), 'it stands')
+                ok = (walk.to_mp4_category(dsock, 'Videos') and
+                      waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'A on Videos: Shows'))
+            if ok:
+                key('down')
+                ok = (waited(lambda: view.at('MP4 / Videos', 'Continue Watching'), 'Down: the video library') and
+                      waited(on_screen('front'), 'it stands'))
             if ok:
                 key('down')
                 key('a')
-                ok = waited(lambda: drawn('MP4 / Videos / Shows'), 'A on Shows')
+                ok = waited(lambda: view.at('MP4 / Videos / Shows', 'Night Ferry'), 'A on Shows: the poster again')
             if ok:
                 key('a')
-                ok = waited(lambda: drawn('Low Tide') and drawn('The Lamp Room'), 'A on the show: its episodes')
+                ok = waited(lambda: view.at('MP4 / Videos / Night Ferry', 'The Lamp Room') and
+                            drawn('Low Tide') and drawn('The Lamp Room'), 'A on the show: its episodes')
                 ok = ok and waited(on_screen('show'), 'its page stands')
 
             # The fourth, the last one started, is under the cursor

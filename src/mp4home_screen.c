@@ -3,6 +3,7 @@
  * It owns neither a player nor a scan. Only the destination of an explicit
  * press may start playback. */
 #include "mp4home_screen.h"
+#include "mp4browse.h"
 #include "db.h"
 #include "ds/layout.h"
 #include "ds/pixel.h"
@@ -45,6 +46,8 @@ typedef struct {
 	int nclips, sample, playing, nshows, nfilms, watching;
 	unsigned library, index, seen, queue;
 	bool built, loaded, videos;
+	mb_kind *target;
+	tween selection, category;
 	char path[LIB_PATH], changed[LIB_PATH];
 	SDL_Texture *icon[MH_COUNT];
 	bool tried[MH_COUNT];
@@ -244,6 +247,8 @@ static int build(mpage *p)
 		for (i = 0; i < h->n; ++i)
 			if (was == h->item[i]) p->cursor = i;
 	}
+	tween_snap(&h->selection, h->selected);
+	tween_snap(&h->category, p->cursor);
 	h->built = true;
 	return h->n;
 }
@@ -259,12 +264,16 @@ static bool navigate(app *a, mpage *p)
 		if (i < 2 && h->item[p->cursor] == MH_FEATURE) {
 			const int to = menu_step_index(h->nfeatures, h->selected, dir, a->in.pressed[b]);
 			step_sound(a, b, h->selected, to);
+			mh_slide(&h->selection, h->selected, to, in_glide_ms(&a->in, DS_MS_QUICK), plat_now_ms());
 			h->selected = to;
 		} else {
 			const mh_item kind = h->nfeatures ? h->f[h->selected].kind : MH_VIDEO;
 			const int next = mh_step(h->item, p->n, p->cursor, i < 2 ? dir : 0, i >= 2 ? dir : 0,
 			                         !a->in.pressed[b], kind);
 			step_sound(a, b, p->cursor, next);
+			if (i < 2 && p->cursor >= mh_first_row(h->item, p->n))
+				mh_slide(&h->category, p->cursor, next, in_glide_ms(&a->in, DS_MS_QUICK), plat_now_ms());
+			else tween_snap(&h->category, next);
 			p->cursor = next;
 		}
 		return true;
@@ -307,7 +316,9 @@ static void icon(SDL_Renderer *r, hub *h, mh_item item, int cx, int cy, int side
 	if (item == MH_MIX) glyph = DS_PIXEL_MP4_SHUFFLE;
 	if (item == MH_SHOWS) glyph = DS_PIXEL_MP4_TV;
 	if (glyph != DS_PIXEL_NONE) {
-		ds_pixel_draw(r, glyph, cx - side / 2, cy, side, 255);
+		/* The sprite uses whole panel pixels per cell, so its actual
+		 * width can differ from the requested box. */
+		mb_glyph(r, glyph, cx, cy, side);
 		return;
 	}
 	if (!key[item]) return;
@@ -336,8 +347,9 @@ static void cover(app *a, hub *h, const feature *f, SDL_Rect box)
 {
 	SDL_Texture *t = mp4thumb_whole(a, f->al, MPAGE_COVER_PX);
 	if (!t && f->kind == MH_VIDEO) t = mp4thumb_video(a, f->track, MPAGE_QUAD_PX);
+	if (!t) t = mp4thumb(a, f->al, MPAGE_QUAD_PX);
 	if (t)
-		contained(a->r, t, box);
+		mb_image_in(a->r, t, box, DS_RADIUS_CARD, false);
 	else
 		icon(a->r, h, f->kind, box.x + box.w / 2, box.y + box.h / 2, SDL_min(box.w, box.h) * 3 / 4);
 }
@@ -374,38 +386,63 @@ static const char *action(const hub *h)
 	return T(f->at > 0 ? S_GAMES_RESUME : S_MP4_HINT_PLAY);
 }
 
+static float motion_at(const tween *motion, int target, uint32_t *wait)
+{
+	const unsigned now = plat_now_ms();
+	if (g_mpage_shot >= 0 || motion->to != target || !tween_moving(motion, now)) return target;
+	*wait = 0;
+	return tween_at(motion, now);
+}
+
 static void panel(app *a, mpage *p, SDL_Rect box, unsigned phase, uint32_t *wait)
 {
 	hub *h = p->ctx;
-	feature *f = &h->f[h->selected];
+	const feature *f = &h->f[h->selected];
+	const ml_album *album = &g_mp4.albums[f->al];
 	SDL_Renderer *r = a->r;
 	const bool focus = p->cursor == 0;
-	const int art = SDL_min(320, box.w * 35 / 100);
-	const int x = box.x + art + 2 * DS_SECTION, w = box.w - art - 3 * DS_SECTION;
-	const int cy = box.y + box.h / 2;
-	const mh_item label = g_mp4.albums[f->al].clip ? MH_CLIPS : f->kind;
+	const mh_item label = album->clip ? MH_CLIPS : f->kind;
 	const char *word = action(h);
-	TTF_Font *meta = page_font(PAGE_META), *small = page_font(PAGE_CHROME);
-	SDL_Rect button = { x, cy + 70, SDL_min(w, ui_text_width(meta, word) + 108), DS_LIST_ROW };
-	SDL_Color ink = focus ? ui_col(theme()->on_accent, 255) : UI_TEXT;
-	ui_round_rect(r, &box, DS_RADIUS_CARD, ui_col(theme()->surface, 255));
-	cover(a, h, f, (SDL_Rect){ box.x + DS_SECTION, cy - 156, art, 312 });
-	line(r, small, T(LABEL[label]), (SDL_Rect){ x, cy - 150, w - 100, 36 }, UI_TEXT_DIM, phase, wait, false);
-	for (int i = 0; i < h->nfeatures; i++) {
-		SDL_Rect dot = { x + w - (h->nfeatures - i) * 24, cy - 138, 12, 12 };
-		ui_round_rect(r, &dot, 6, ui_col(i == h->selected ? theme()->accent_ink : theme()->track, 255));
+	const int x = box.x, cy = box.y + box.h / 2;
+	const int art = SDL_min(box.h - DS_SECTION, box.w * 38 / 100);
+	const int w = box.w - art - 2 * DS_SECTION;
+	const int edge = box.x + box.w;
+	TTF_Font *meta = page_font(PAGE_META);
+	TTF_Font *title = ui_face_at(DS_TYPE_TITLE, true);
+	if (!title || ui_text_width(title, f->title) > w) title = ui_font(UI_F_LABEL);
+
+	/* Use only the selected record's own artwork. A plain folder still
+	 * gets a complete layout, with a locally generated sleeve or poster. */
+	const int side = f->kind == MH_VIDEO && !album->clip ? art * 2 / 3 : art;
+	const SDL_Rect sleeve = {edge - side, cy - art / 2, side, art};
+	cover(a, h, f, sleeve);
+	const int step = DS_SECTION, mid = cy - 2 * DS_LINE_TITLE;
+	const int badge = DS_HINT_GLYPH_FOCUS;
+	icon(r, h, label, x + badge / 2, mid, badge);
+	mb_text_line(r, meta, T(LABEL[label]), x + badge + DS_HINT_GAP, mid,
+	             w - badge - DS_HINT_GAP - step * h->nfeatures, UI_TEXT_SOFT, phase, wait);
+	if (h->nfeatures > 1) {
+		const float at = motion_at(&h->selection, h->selected, wait);
+		const int first = x + w - h->nfeatures * step;
+		for (int i = 0; i < h->nfeatures; ++i) {
+			SDL_Rect dot = {first + i * step, mid - DS_HINT_GAP / 2, DS_HINT_GAP, DS_HINT_GAP};
+			ui_round_rect(r, &dot, dot.h / 2, ui_col(theme()->track, 255));
+		}
+		SDL_Rect dot = {first + (int)SDL_roundf(at * step), mid - DS_HINT_GAP / 2, DS_HINT_GAP, DS_HINT_GAP};
+		ui_round_rect(r, &dot, dot.h / 2, ui_col(theme()->accent_ink, 255));
 	}
-	/* Keep the title still when the next type size can show it whole. */
-	TTF_Font *title = ui_font(UI_F_TITLE);
-	if (ui_text_width(title, f->title) > w) title = ui_font(UI_F_LABEL);
-	line(r, title, f->title, (SDL_Rect){ x, cy - 112, w, 68 }, UI_TEXT, phase, wait, false);
-	line(r, page_font(PAGE_ACTION), f->by, (SDL_Rect){ x, cy - 40, w, 40 }, UI_TEXT_SOFT, phase, wait, false);
-	position(r, f, (SDL_Rect){ x, cy + 10, w, 44 });
+	mb_text_line(r, title, f->title, x, cy - DS_LINE_TITLE, w, UI_TEXT, phase, wait);
+	mb_text_line(r, meta, f->by, x, cy - DS_RELATED, w, UI_TEXT_SOFT, phase, wait);
+	position(r, f, (SDL_Rect){x, cy + DS_SECTION, w, DS_LINE_META});
+	const int bw = SDL_min(w, ui_text_width(meta, word) + DS_LINE_MENU + 2 * DS_SECTION);
+	const SDL_Rect button = {x, cy + DS_LINE_TITLE + DS_RELATED, bw, DS_LIST_ROW};
 	ui_round_rect(r, &button, DS_RADIUS_ROW, ui_col(focus ? theme()->accent : theme()->raised, 255));
-	ui_button(r, "A", x + 40, button.y + button.h / 2, 40, focus ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
-	line(r, meta, word, (SDL_Rect){ x + 76, button.y, button.w - 90, button.h }, ink, phase, wait, false);
-	if (h->nfeatures > 1 && w - button.w > 100)
-		ui_button(r, KEYHINT_LEFT_RIGHT, x + w - 38, button.y + button.h / 2, 48, UI_BUTTON_PLAIN);
+	ui_button(r, "A", x + DS_SECTION + badge / 2, button.y + button.h / 2, badge,
+	          focus ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
+	mb_text_line(r, meta, word, x + DS_SECTION + DS_LINE_MENU, button.y + button.h / 2,
+	             bw - DS_LINE_MENU - 2 * DS_SECTION, focus ? ui_col(theme()->on_accent, 255) : UI_TEXT, phase, wait);
+	if (h->nfeatures > 1 && w - bw > DS_LINE_TITLE)
+		ui_button(r, KEYHINT_LEFT_RIGHT, x + w - DS_SECTION, button.y + button.h / 2, DS_HINTS_ROW, UI_BUTTON_PLAIN);
 }
 
 static void shortcuts(app *a, mpage *p, SDL_Rect box, unsigned phase, uint32_t *wait)
@@ -425,7 +462,7 @@ static void shortcuts(app *a, mpage *p, SDL_Rect box, unsigned phase, uint32_t *
 		if (item == MH_MIX) {
 			SDL_Texture *pic = mp4thumb_video(a, h->sample, MPAGE_COVER_PX);
 			if (pic)
-				contained(r, pic, (SDL_Rect){ x, inner.y + 12, w, inner.h - 94 });
+				mb_image_in(r, pic, (SDL_Rect){ x, inner.y + 12, w, inner.h - 94 }, DS_RADIUS_CELL, true);
 			else
 				icon(r, h, MH_CLIPS, inner.x + inner.w / 2, inner.y + (inner.h - 70) / 2, 180);
 			ds_pixel_draw(r, DS_PIXEL_MP4_SHUFFLE, x, inner.y + inner.h - 42, 54, 255);
@@ -473,15 +510,22 @@ static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 	hub *h = p->ctx;
 	const int n = mh_first_row(h->item, p->n);
 	const int count = p->n - n;
-	const int y = h->videos ? 438 : 510;
+	const int y = sf->keys.y - (h->videos ? 266 : 194);
 	const unsigned phase = mq_phase(MQ_HEAD, p->cursor, h->selected);
 	SDL_Renderer *r = a->r;
-	SDL_Rect box = { sf->sys.x, 112, sf->sys.w, y - 132 };
+	/* Extend the panel half a shelf line above the heading. Leave the
+	 * same space between the panel and the category row. */
+	const int panel_gap = sf->sys.h / 2;
+	const SDL_Rect box = { sf->sys.x, sf->sys.y - panel_gap, sf->sys.w, y - sf->sys.y };
 	const int center = ZYPEROS_SCREEN_W / 2;
 	if (!p->n) return;
 	if (h->nfeatures && h->f[h->selected].track == h->playing) {
 		h->f[h->selected].at = mp4c_at_live();
 		if (mp4c_now()->len > 0) h->f[h->selected].len = mp4c_now()->len;
+	}
+	if (h->item[0] == MH_FEATURE) {
+		SDL_Texture *pic = mp4thumb_feature(a, h->f[h->selected].al, false, MP4THUMB_FEATURE_PX, NULL, 0);
+		if (pic) mb_backdrop(r, pic, y, .38f);
 	}
 	/* The player's From / Start Over pill can still own the middle of
 	 * the top bar on a quick B. Never put the page title under its key. */
@@ -491,7 +535,7 @@ static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 			ui_text(r, page_font(PAGE_META), "MP4", center + 12, ui_cap_y(page_font(PAGE_META), TOPBAR_MID), 0,
 			        UI_TEXT);
 		} else
-			line(r, page_font(PAGE_META), p->heading, (SDL_Rect){ center - 220, TOPBAR_MID - 24, 440, 48 }, UI_TEXT,
+			line(r, page_font(PAGE_ACTION), T(S_SYSMENU_MP4_VIDEOS), (SDL_Rect){ center - 220, TOPBAR_MID - 24, 440, 48 }, UI_TEXT,
 			     phase, wait, true);
 	}
 	if (h->item[0] == MH_FEATURE)
@@ -499,35 +543,25 @@ static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 	else
 		shortcuts(a, p, box, phase, wait);
 	if (count <= 0) return;
-	/* Share unused label space with longer translations before resorting
-	 * to a second line. Both a Japanese title and a one-word German label
-	 * can be wider than one sixth of the screen. */
+	/* Divide the entire row, including the last few units, so both
+	 * edges match the panels above it. Long labels wrap inside a tile. */
 	const int gap = DS_RELATED, available = sf->sys.w - (count - 1) * gap;
 	TTF_Font *font = page_font(count > 4 ? PAGE_CHROME : PAGE_ACTION);
-	int need[MH_COUNT], sum = 0, x = sf->sys.x;
+	for (int i = 0; i < count && count <= 4; i++)
+		if (ui_text_width(font, T(LABEL[h->item[n + i]])) > available / count - gap)
+			font = page_font(PAGE_CHROME);
+	int need[MH_COUNT], widths[MH_COUNT], x = sf->sys.x;
 	for (int i = 0; i < count; i++) {
-		need[i] = SDL_max(88, ui_text_width(font, T(LABEL[h->item[n + i]])) + 12);
-		sum += need[i];
-	}
-	if (sum > available) {
-		font = page_font(PAGE_CHROME);
-		sum = 0;
-		for (int i = 0; i < count; i++) {
-			const char *label = T(LABEL[h->item[n + i]]);
-			const char *space = strchr(label, ' ');
-			int w = ui_text_width(font, label);
-			if (space) {
-				char first[LB_LINE];
-				snprintf(first, sizeof first, "%.*s", (int)(space - label), label);
-				w = SDL_max(ui_text_width(font, first), ui_text_width(font, space + 1));
-			}
-			need[i] = SDL_max(88, w + 12);
-			sum += need[i];
+		const char *label = T(LABEL[h->item[n + i]]);
+		int w = ui_text_width(font, label);
+		for (const char *s = strchr(label, ' '); s; s = strchr(s + 1, ' ')) {
+			char first[LB_LINE];
+			snprintf(first, sizeof first, "%.*s", (int)(s - label), label);
+			w = SDL_min(w, SDL_max(ui_text_width(font, first), ui_text_width(font, s + 1)));
 		}
+		need[i] = SDL_max(w + gap, 88);
 	}
-	bool even = true;
-	for (int j = 0; j < count; j++)
-		if (need[j] > available / count) even = false;
+	mh_widths(widths, need, count, available);
 	if (h->videos && p->cursor >= n) {
 		char note[160] = "";
 		switch (h->item[p->cursor]) {
@@ -543,29 +577,35 @@ static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 		default:
 			break;
 		}
-		if (note[0])
-			line(r, page_font(PAGE_CHROME), note, (SDL_Rect){ sf->sys.x, 644, sf->sys.w, 40 }, UI_TEXT_DIM,
-			     phase, wait, true);
+		if (note[0]) {
+			const int note_y = sf->keys.y - DS_PAGE_FOOT_GAP_TIGHT - DS_LINE_META;
+			const SDL_Rect text = { sf->sys.x, note_y, sf->sys.w, DS_LINE_META };
+			line(r, page_font(PAGE_CHROME), note, text, UI_TEXT_DIM, phase, wait, true);
+		}
 	}
+	const int height = sf->keys.y - y - (h->videos ? 66 : 36);
+	const float at = motion_at(&h->category, p->cursor, wait) - n;
+	/* Transfer the highlight between fixed tiles. A moving rectangle
+	 * across a label would leave half of the letters without contrast. */
 	for (int i = 0; i < count; i++) {
 		const mh_item item = h->item[n + i];
-		const bool on = p->cursor == n + i;
-		const int width = even || sum > available ? available / count : need[i] + (available - sum) / count;
-		SDL_Rect tile = { x, y, width, sf->keys.y - y - (h->videos ? 66 : 36) };
-		if (on) ui_round_rect(r, &tile, DS_RADIUS_ROW, ui_col(theme()->accent, 255));
-		icon(r, h, item, x + width / 2, y + tile.h / 2 - 24, SDL_min(106, width - 20));
+		const float amount = SDL_max(0.0f, 1.0f - SDL_fabsf(at - i));
+		const bool on = amount >= .48f;
+		const int width = widths[i];
+		if (amount > 0) {
+			SDL_Rect tile = { x, y, width, height };
+			ui_round_rect(r, &tile, DS_RADIUS_ROW, ui_col(theme()->accent, (Uint8)SDL_roundf(255 * amount)));
+		}
+		icon(r, h, item, x + width / 2, y + height / 2 - 34, SDL_min(106, width - 20));
 		const char *label = T(LABEL[item]);
 		const SDL_Color ink = on ? ui_col(theme()->on_accent, 255) : UI_TEXT_SOFT;
-		if (ui_text_width(font, label) > width - 12) {
-			char lines[2][LB_LINE];
-			const int many = ui_balance_lines(font, label, width - 12, 2, lines);
-			for (int k = 0; k < many; k++)
-				line(r, font, lines[k],
-				     (SDL_Rect){ x + 6, y + tile.h / 2 + 26 + k * 32, width - 12, 32 }, ink, phase,
-				     wait, true);
-		} else
-			line(r, font, label, (SDL_Rect){ x + 6, y + tile.h / 2 + 24, width - 12, 52 }, ink, phase, wait,
-			     true);
+		const int space = width - gap;
+		const int lines_y = y + height / 2 + 26;
+		char lines[2][LB_LINE];
+		const int many = need[i] <= width && ui_text_width(font, label) > space ? ui_balance_lines(font, label, space, 2, lines) : 0;
+		for (int k = 0; k < (many ? many : 1); k++)
+			line(r, font, many ? lines[k] : label,
+			     (SDL_Rect){ x + gap / 2, lines_y + k * 32, space, 32 }, ink, phase, wait, true);
 		x += width + gap;
 	}
 }
@@ -653,13 +693,15 @@ static bool accept(app *a, mpage *p, mp4_exit *how)
 
 	switch (k) {
 	case MH_MUSIC:
-		got = music_library(a, false);
+		got = mp4_browser(a, MBR_ALBUMS);
 		break;
 	case MH_VIDEO:
-		got = video_library(a, false);
+		/* One press opens the artwork. Only expose tabs which exist. */
+		got = mp4_browser(a, h->nshows && h->nfilms ? MBR_ALL : h->nshows ? MBR_SHOWS
+		                     : h->nfilms ? MBR_FILMS : MBR_CLIPS);
 		break;
 	case MH_BOOKS:
-		got = mp4_shelf_kind(a, ML_BOOKS);
+		got = mp4_books(a);
 		break;
 	case MH_SEARCH:
 		got = h->videos ? video_destination(a, k) : music_search(a);
@@ -667,6 +709,18 @@ static bool accept(app *a, mpage *p, mp4_exit *how)
 	case MH_MIX:
 		got = video_clips(a, -1);
 		break;
+	case MH_SHOWS:
+	case MH_FILMS:
+	case MH_CLIPS: {
+		const mb_kind type = k == MH_SHOWS ? MBR_SHOWS : k == MH_FILMS ? MBR_FILMS : MBR_CLIPS;
+		if (h->target) {
+			*h->target = type;
+			*how = MP4_BACK;
+			return true;
+		}
+		got = mp4_browser(a, type);
+		break;
+	}
 	case MH_FOLDERS:
 		got = video_folders(a, h->changed, false);
 		break;
@@ -724,9 +778,9 @@ static void rebuild_folders(app *a, const char *changed)
 	if (video && !direct && !queue_matches(before)) discard_video_queue();
 }
 
-mp4_exit mp4_home(app *a, bool videos)
+static mp4_exit home_page(app *a, bool videos, mb_kind *target)
 {
-	hub h = { .videos = videos };
+	hub h = { .videos = videos, .target = target };
 	mpage p = {
 		.ctx = &h,
 		.videos = videos,
@@ -741,6 +795,7 @@ mp4_exit mp4_home(app *a, bool videos)
 		.y_open = mix,
 	};
 	const bool paged = g_mp4_paged;
+	const unsigned gen = g_mp4_gen;
 	mp4_exit how;
 
 	snprintf(p.heading, sizeof p.heading, "MP4 / %s", T(videos ? S_SYSMENU_MP4_VIDEOS : S_MP4_LIB_TITLE));
@@ -759,5 +814,15 @@ mp4_exit mp4_home(app *a, bool videos)
 	g_mp4_paged = paged;
 	for (int i = 0; i < MH_COUNT; i++)
 		if (h.icon[i]) SDL_DestroyTexture(h.icon[i]);
-	return how;
+	return how == MP4_BACK && gen != g_mp4_gen && target ? MP4_REBUILT : how;
+}
+
+mp4_exit mp4_home(app *a)
+{
+	return home_page(a, false, NULL);
+}
+
+mp4_exit mp4_video_library(app *a, mb_kind *target)
+{
+	return home_page(a, true, target);
 }

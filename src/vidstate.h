@@ -32,6 +32,8 @@ void vidstate_place(const char *track, const char *value);
 ml_folder_type vidstate_type(const char *track);
 /* A clip starts at zero. Its former position is left alone if the folder type changes back. */
 bool vidstate_clip(const char *track);
+/* Index for a clip queue row, including the uncached fallback. */
+int vidstate_track(const char *track);
 double vidstate_place_of(const char *track);
 /* `track` watched to its end, or marked by hand; false takes its mark and
  * its place away. `n` videos from the library's `first` on at once. */

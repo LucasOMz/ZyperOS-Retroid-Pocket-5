@@ -7,9 +7,6 @@
 
 /* MP4's music pages (src/music_screen.c, DESIGN.md 11.92) */
 
-/* The Library, also the Music category on MP4 home: `now` opens straight
- * onto Now Playing when something plays or is paused. How MP4 was left. */
-mp4_exit music_library(app *a, bool now);
 mp4_exit music_search(app *a);
 mp4_exit music_play_track(app *a, int track);
 

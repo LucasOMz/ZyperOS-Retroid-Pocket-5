@@ -294,6 +294,8 @@ void mp4c_on_before_heard(void (*fn)(void));
 /* The queue's track `i` in PLAY order - shuffled, the i-th to be heard -
  * relative to the music root, or NULL past either end. */
 const char *mp4c_track(int i);
+/* The exact source list before the player's shuffle permutation. */
+bool mp4c_same_songs(const char *const *paths, int n);
 /* Files of the queue have other paths on the card now: `now` gives a
  * track's new path (true, into `out`) or says it has none (false). Every
  * track takes it, the one that plays too: the player goes on naming that one
@@ -314,6 +316,8 @@ bool mp4c_queue_remove(int i);
 unsigned mp4c_queue_left(void);
 /* ...played now, the queue going on from it */
 bool mp4c_queue_jump(int i);
+/* Change position within the clip queue without reshuffling. */
+bool mp4c_clip_jump(int i);
 
 /* What plays when this track finishes, or NULL when that is nothing or not yet
  * decided - see muq_upcoming. For "Next:", which has to follow the mode. */

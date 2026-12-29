@@ -814,28 +814,28 @@ static const char *const PIXEL_PARTS_LOCK[] = {
 	"YYYYYY",
 };
 
-/* parts/mp4-artist: 16 x 18 cells */
-#define PIXEL_PARTS_MP4_ARTIST_W 16
+/* parts/mp4-artist: 18 x 18 cells */
+#define PIXEL_PARTS_MP4_ARTIST_W 18
 #define PIXEL_PARTS_MP4_ARTIST_H 18
 static const char *const PIXEL_PARTS_MP4_ARTIST[] = {
-	"......ssssss....",
-	"....ssWWZZZZss..",
-	"...sWWZaaaaaacs.",
-	"...sWZaVaVaVacs.",
-	"...sZaVaVaVaacs.",
-	"...sZaVaVaVaacs.",
-	".s.sZaaaaaaaacs.",
-	"s1s.scaaaaaacs1s",
-	"s0s..ssccccss.0s",
-	".s0s...ssss..s0s",
-	"..s00sssssss00s.",
-	"...ss0000000ss..",
-	".....sss00ss....",
-	".......s10s.....",
-	".......s10s.....",
-	"....ssss00ssss..",
-	"...s1111111100s.",
-	"....ssssssssss..",
+	"......ssssss......",
+	".....sWCCC56s.....",
+	"....sW5DDDD66s....",
+	"....sCffDDff6s....",
+	"....s5DDDDDD6s....",
+	".ss.sCffDDff6s.ss.",
+	"sZcss5DDDDDDAssacs",
+	"sZcss5ffDDffAssacs",
+	"sZcs.s66666As.scas",
+	"sZas..sAAAAs..sacs",
+	".saas..ssss..sacs.",
+	"..sZaassssssaacs..",
+	"...ssZaaaaaacss...",
+	".....sssZZsss.....",
+	".......sZas.......",
+	"....ssssZassss....",
+	"...sZaaaaaaaacs...",
+	"...ssssssssssss...",
 };
 
 /* parts/mp4-chapters: 16 x 15 cells */

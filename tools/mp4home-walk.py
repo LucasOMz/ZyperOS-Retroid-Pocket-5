@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Walk the MP4 card (not the Quick Settings shortcut) on the dummy display.
+"""Walk the MP4 card and the Quick Settings shortcut on the dummy display.
 The player's socket, the card, the two databases and every setting are temporary.
 """
 import importlib.machinery
 import importlib.util
 import os
 import sqlite3
+import shutil
 from contextlib import ExitStack, closing
 from pathlib import Path
 import subprocess
@@ -52,6 +53,10 @@ class Player(video.Daemon):
 
 
 def run(tmp, device, only=False, saved_song=False, case=None):
+    entry = case and case.startswith('entry-')
+    if entry:
+        saved_song = case in ('entry-saved', 'entry-playing', 'entry-paused')
+        only = case == 'entry-video'
     fault = case if case in ('locked', 'missing', 'absent', 'held') else None
     if fault:
         case = 'follow'
@@ -66,9 +71,15 @@ def run(tmp, device, only=False, saved_song=False, case=None):
     if not only:
         paths += ['Music/Mira Vale/Evening Mile/01 Violet Exit.mp3',
                   'Audiobooks/Eva Shaw/The Signal House/01 Signal.mp3']
+    if case == 'artist-queue':
+        paths.append('Music/Mira Vale/Sunrise/01 Glass Moon.mp3')
     if case in ('playlist', 'quick'):
         paths.append('Music/Other/Elsewhere/01 Road.mp3')
-    for name in (paths[3:5] if case == 'clip' else paths):
+    media = paths[3:5] if case == 'clip' else paths[-1:] if case == 'entry-book' else paths
+    if case == 'books':
+        second_file = 'Audiobooks/Eva Shaw/The Signal House/02 Dawn.mp3'
+        media = [paths[-1], second_file, 'Audiobooks/Tim Bay/North/01 North.mp3']
+    for name in media:
         path = card / name
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_bytes(b'fixture')
@@ -76,6 +87,22 @@ def run(tmp, device, only=False, saved_song=False, case=None):
                            'video.' + paths[3]: '76.0', 'video.' + paths[4]: '77.0',
                            'videoseen.' + paths[3]: '9', 'videoseen.' + paths[4]: '10',
                            'book.Audiobooks/Eva Shaw/The Signal House': '75.0\t01 Signal.mp3'}, True)
+    if case == 'books':
+        rs.set_settings(card, {'book.Audiobooks/Eva Shaw/The Signal House': '75.0\t02 Dawn.mp3',
+                               'bookspeed.Audiobooks/Eva Shaw/The Signal House': '1.25'}, True)
+    if case in ('film-restart', 'film-cancel'):
+        (card / 'Videos/Zulu.mp4').touch()
+        rs.set_settings(card, {'video.' + paths[5]: '120.0', 'videoseen.' + paths[5]: '4'}, True)
+    if case in ('cinema', 'records'):
+        art = ROOT / 'design/illustrations/mp4'
+        shutil.copyfile(art / 'posters/cloud-post.jpg', card / 'Videos/Cloud Post/poster.jpg')
+        (card / 'Videos/Cloud Post/description.txt').write_text('Ira delivers the mail above the clouds.')
+        (card / 'Videos/Tape Box/Ferry Ride.txt').write_text('One last trip across the bay.')
+        shutil.copyfile(art / 'albums/evening-mile.jpg', card / 'Music/Mira Vale/Evening Mile/cover.jpg')
+        shutil.copyfile(art / 'clips/violet-exit.jpg', (card / paths[3]).with_suffix('.jpg'))
+        rs.set_settings(card, {'mp4.look': 'cassette'}, True)
+    if case == 'pt-BR':
+        rs.set_settings(card, {'language': 'pt-BR'}, True)
     if saved_song:
         rs.set_settings(card, {'mp4.resume': 'paused\talbum\t67.0\t' + paths[-2]}, True)
     if case in ('playlist', 'quick'):
@@ -166,10 +193,14 @@ def run(tmp, device, only=False, saved_song=False, case=None):
         def position():
             return float(setting('video.' + paths[5]))
 
+        def video_tools():
+            step('a', VIDEOS + ' / All')
+            step('down', VIDEOS, 'Shuffle Clips')
+
         def folder(name):
             if not w.at(HOME, 'Videos'):
                 step('down', HOME, 'Videos')
-            step('a', VIDEOS, 'Shuffle Clips')
+            video_tools()
             step('down', VIDEOS, 'Music Videos')
             assert w.to('right', 'Folders', VIDEOS)
             step('a', 'MP4 / Folders / Videos')
@@ -243,6 +274,252 @@ def run(tmp, device, only=False, saved_song=False, case=None):
             assert w.up('systems'), (w.state(), w.text()[-500:])
             assert w.to('right', 'MP4', 'systems'), w.state()
             assert 'No games yet' not in w.drawn(), w.drawn()
+            if case == 'books':
+                books = 'MP4 / Audiobooks'
+                chapters = 'Audiobooks / The Signal House'
+                step('a', HOME, 'The Signal House')
+                step('x', chapters, 'Dawn')
+                step('b', HOME, 'The Signal House')
+                step('down', HOME, 'Audiobooks')
+                step('a', books, 'The Signal House')
+                step('down', books, 'North')
+                step('up', books, 'The Signal House')
+                step('x', chapters, 'Dawn')
+                step('b', books, 'The Signal House')
+                assert not plays()
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 1)
+                assert plays()[0]['path'].endswith(second_file) and float(plays()[0]['at']) == 75
+                assert float(plays()[0]['speed']) == 1.25
+                step('b', chapters, 'Dawn')
+                step('a', 'Now Playing')
+                step('b', chapters, 'Dawn')
+                assert len(plays()) == 1
+                step('up', chapters, 'Signal')
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 2)
+                assert plays()[1]['path'].endswith(paths[-1]) and float(plays()[1]['at']) == 0
+                assert w.press('r1') and dw.until(lambda: len(plays()) == 3)
+                step('b', chapters, 'Dawn')
+                step('b', books, 'The Signal House')
+                step('b', HOME, 'Audiobooks')
+                step('b', 'systems', 'MP4')
+                return
+            if case in ('film-restart', 'film-cancel'):
+                films = VIDEOS + ' / Films'
+                step('a', HOME, 'Ferry Ride')
+                step('down', HOME, 'Videos')
+                video_tools()
+                step('down', VIDEOS, 'Music Videos')
+                step('right', VIDEOS, 'Shows')
+                step('right', VIDEOS, 'Films')
+                step('a', films, 'Ferry Ride')
+                if case == 'film-cancel':
+                    step('x', 'Now Playing')
+                    step('b', films, 'Ferry Ride')
+                    step('right', films, 'Zulu')
+                    step('a', VIDEOS + ' / Zulu')
+                    step('b', films, 'Zulu')
+                    assert len(plays()) == 1
+                else:
+                    step('a', VIDEOS + ' / Ferry Ride')
+                    assert w.press('x') and dw.until(lambda: w.at(focus='Play from Start')), w.state()
+                    step('a', 'Now Playing')
+                    assert dw.until(lambda: len(plays()) == 1) and float(plays()[0]['at']) == 0
+                    assert w.press('r1') and dw.until(lambda: len(plays()) == 2), plays()
+                    assert plays()[1]['path'].endswith('/Zulu.mp4')
+                    step('b', films, 'Zulu')
+                return
+            if case == 'clip-ended':
+                clips = VIDEOS + ' / Music Videos'
+                step('a', HOME, SHOW)
+                step('down', HOME, 'Videos')
+                video_tools()
+                step('down', VIDEOS, 'Music Videos')
+                step('a', clips, 'Static Bloom')
+                step('right', clips, 'Violet Exit')
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 1 and setting('mp4.resume'))
+                step('b', clips, 'Violet Exit')
+                step('x', 'Music Videos / Up Next', 'Violet Exit')
+                daemon.end()
+                assert dw.until(lambda: setting('mp4.resume') is None)
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 2), plays()
+                assert plays()[1]['path'].endswith(paths[3]) and float(plays()[1]['at']) == 0
+                return
+            if case == 'direct-resume':
+                step('a', HOME, SHOW)
+                step('down', HOME, 'Videos')
+                step('a', VIDEOS + ' / All', SHOW)
+                for key, tab, focus in [('r1', 'Shows', SHOW), ('r1', 'Films', 'Ferry Ride')]:
+                    step(key, VIDEOS + ' / ' + tab, focus)
+                    step('x', 'Now Playing')
+                    assert dw.until(lambda: daemon.state == 'playing')
+                    assert w.press('a') and dw.until(lambda: daemon.state == 'paused')
+                    before = len(plays())
+                    step('b', VIDEOS + ' / ' + tab, focus)
+                    step('x', 'Now Playing')
+                    assert dw.until(lambda: daemon.state == 'playing'), daemon.got
+                    assert len(plays()) == before, daemon.got
+                    step('b', VIDEOS + ' / ' + tab, focus)
+                return
+            if case == 'artist-queue':
+                albums, artists = MUSIC + ' / Albums', MUSIC + ' / Artists'
+                step('a', HOME, SHOW)
+                step('down', HOME, 'Videos')
+                step('left', HOME, 'Music')
+                step('a', albums, 'Evening Mile')
+                for tab, total in ((albums, 1), (artists, 2), (albums, 1)):
+                    w.afresh()
+                    step('x', 'Now Playing')
+                    step('down', 'Now Playing / Up Next', 'Violet Exit')
+                    assert dw.until(lambda: f'Up Next · 1 / {total}' in w.drawn_afresh()), (total, w.drawn_afresh())
+                    if total == 2:
+                        step('down', 'Now Playing / Up Next', 'Glass Moon')
+                    step('b', 'Now Playing')
+                    step('b', tab)
+                    if total == 1:
+                        step('r1', artists, 'Mira Vale')
+                    else:
+                        step('l1', albums, 'Evening Mile')
+                return
+            if case == 'records':
+                albums = MUSIC + ' / Albums'
+                artists = MUSIC + ' / Artists'
+                clips = VIDEOS + ' / Music Videos'
+                step('a', HOME, SHOW)
+                step('down', HOME, 'Videos')
+                step('left', HOME, 'Music')
+                assert w.press('a') and dw.until(lambda: w.at(MUSIC))
+                assert w.at(albums, 'Evening Mile'), w.state()
+                step('r1', artists, 'Mira Vale')
+                step('r1', clips, 'Static Bloom')
+                step('right', clips, 'Violet Exit')
+                assert not plays()
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 1)
+                assert plays()[0]['path'].endswith(paths[3]) and float(plays()[0]['at']) == 0
+                step('b', clips, 'Violet Exit')
+                step('left', clips, 'Static Bloom')
+                step('x', 'Music Videos / Up Next', 'Violet Exit')
+                step('b', clips, 'Static Bloom')
+                step('x', 'Music Videos / Up Next', 'Violet Exit')
+                step('up', 'Music Videos / Up Next', 'Static Bloom')
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 2)
+                assert plays()[1]['path'].endswith(paths[4]) and float(plays()[1]['at']) == 0
+                step('b', clips, 'Static Bloom')
+                step('r1', albums, 'Evening Mile')
+                step('a', 'Mira Vale / Evening Mile', 'Violet Exit')
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 3)
+                assert plays()[2]['path'].endswith(paths[6]) and setting('mp4.look') == 'cassette'
+                assert w.press('start') and dw.until(lambda: setting('mp4.look') == 'vinyl')
+                step('b', 'Mira Vale / Evening Mile', 'Violet Exit')
+                step('b', albums, 'Evening Mile')
+                step('x', 'Now Playing')
+                assert setting('mp4.look') == 'vinyl' and len(plays()) == 3
+                step('b', albums, 'Evening Mile')
+                step('down', MUSIC)
+                step('b', albums, 'Evening Mile')
+                # Previewing clips does not replace the song queue until Y.
+                step('l1', clips, 'Static Bloom')
+                step('x', 'Music Videos / Up Next', 'Static Bloom')
+                assert len(plays()) == 3
+                step('y', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 4)
+                assert '/Music Videos/' in plays()[-1]['path'] and float(plays()[-1]['at']) == 0
+                step('b', clips)
+                assert w.state()['focus'] in ('Static Bloom', 'Violet Exit')
+                step('b', HOME, 'Music')
+                return
+            if case == 'cinema':
+                step('a', HOME, SHOW)
+                step('down', HOME, 'Videos')
+                video_tools()
+                step('down', VIDEOS, 'Music Videos')
+                step('right', VIDEOS, 'Shows')
+                step('a', VIDEOS + ' / Shows', SHOW)
+                assert dw.until(lambda: any('Ira delivers' in x for x in w.drawn())), w.drawn()[-20:]
+                step('a', VIDEOS + ' / ' + SHOW, 'The Blue Parcel')
+                step('l1', VIDEOS + ' / ' + SHOW, 'Wind Map')
+                step('b', VIDEOS + ' / Shows', SHOW)
+                step('r1', VIDEOS + ' / Films', 'Ferry Ride')
+                step('a', VIDEOS + ' / Ferry Ride')
+                assert dw.until(lambda: any('One last trip' in x for x in w.drawn())), w.drawn()[-20:]
+                assert not plays()
+                step('a', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 1) and plays()[0]['path'].endswith(paths[5])
+                step('b', VIDEOS + ' / Films', 'Ferry Ride')
+                step('r1', VIDEOS + ' / All')
+                step('r1', VIDEOS + ' / Shows', SHOW)
+                step('x', 'Now Playing')
+                assert dw.until(lambda: len(plays()) == 2)
+                assert plays()[1]['path'].endswith(EP) and float(plays()[1]['at']) == 81
+                step('b', VIDEOS + ' / Shows', SHOW)
+                step('b', HOME, 'Videos')
+                return
+            if case == 'spacing':
+                step('a', HOME, SHOW)
+                step('down', HOME, 'Videos')
+                video_tools()
+                step('down', VIDEOS, 'Music Videos')
+                for tile in ('Shows', 'Films', 'Folders', 'Recently Added', 'Search'):
+                    step('right', VIDEOS, tile)
+                issues = [line for line in w.text().splitlines() if 'fit: overflow:' in line]
+                assert not issues, issues
+                return
+            if case == 'pt-BR':
+                home, music, videos = 'MP4 / Biblioteca', 'MP4 / Música', 'MP4 / Vídeos'
+                step('a', home, SHOW)
+                step('down', home, 'Vídeos')
+                step('a', videos + ' / Tudo', SHOW)
+                step('down', videos, 'Clipes aleatórios')
+                step('down', videos, 'Videoclipes')
+                assert w.to('right', 'Recentes', videos), w.state()
+                step('a', videos + ' / Recentes')
+                step('b', videos, 'Recentes')
+                step('b', videos + ' / Tudo', SHOW)
+                step('b', home, 'Vídeos')
+                step('left', home, 'Música')
+                step('a', music + ' / Álbuns')
+                step('down', music, 'Playlists')
+                step('a', 'Música / Playlists')
+                step('down', 'Música / Playlists', 'Recentes')
+                return
+            if entry:
+                expected = 'Violet Exit' if saved_song else 'The Signal House' if case == 'entry-book' else SHOW
+                direct = case in ('entry-playing', 'entry-paused', 'entry-episode', 'entry-clip')
+                step('a', HOME, expected)
+                if direct:
+                    step('y' if case == 'entry-clip' else 'a', 'Now Playing')
+                    assert dw.until(lambda: len(plays()) == 1)
+                    if case == 'entry-paused':
+                        assert w.press('a') and dw.until(lambda: daemon.state == 'paused')
+                    if case == 'entry-clip':
+                        expected = 'Violet Exit' if plays()[0]['path'].endswith(paths[3]) else 'Static Bloom'
+                    step('b', HOME, expected)
+                step('b', 'systems', 'MP4')
+                # A fresh opening from the card must show the same item as
+                # Back from the shortcut, without restarting or pausing it.
+                step('a', HOME, expected)
+                reference = w.state()
+                step('b', 'systems', 'MP4')
+                prior = daemon.state, len(plays()), daemon.got.count('STOP')
+                step('select', dw.SHEET)
+                if direct:
+                    step('a', 'Now Playing')
+                    assert w.press('b')
+                else:
+                    assert w.press('a')
+                assert dw.until(lambda: w.state().get('screen') not in ('', None, dw.SHEET, 'Now Playing'))
+                actual = w.state()
+                keys = ('screen', 'focus', 'cursor')
+                assert all(reference.get(k) == actual.get(k) for k in keys), (case, reference, actual)
+                assert (daemon.state, len(plays()), daemon.got.count('STOP')) == prior
+                step('b', 'systems', 'MP4')
+                return
             if case in ('quick', 'playlist'):
                 step('a', HOME, 'Violet Exit')
                 step('a', 'Now Playing')
@@ -375,18 +652,17 @@ def run(tmp, device, only=False, saved_song=False, case=None):
             assert plays()[0]['path'].endswith(EP) and float(plays()[0]['at']) == 81.0, plays()
             step('b', HOME, SHOW)
             step('down', HOME, 'Videos')
-            step('a', VIDEOS, 'Shuffle Clips')
+            video_tools()
             shot('videos')
             step('right', VIDEOS, 'Continue Watching')
             step('x', VIDEOS + ' / Continue Watching', SHOW)
             step('b', VIDEOS, 'Continue Watching')
             step('down', VIDEOS, 'Shows')
             step('a', VIDEOS + ' / Shows', SHOW)
-            step('b', VIDEOS, 'Shows')
-            step('left', VIDEOS, 'Music Videos')
+            step('down', VIDEOS, 'Shuffle Clips')
+            step('down', VIDEOS, 'Music Videos')
             step('a', VIDEOS + ' / Music Videos')
             assert w.state()['focus'] in ('Static Bloom', 'Violet Exit'), w.state()
-            step('b', VIDEOS, 'Music Videos')
             step('b', HOME, 'Videos')
             step('y', 'Now Playing')
             assert dw.until(lambda: len(plays()) == 2)
@@ -399,7 +675,7 @@ def run(tmp, device, only=False, saved_song=False, case=None):
             assert plays()[1]['path'] == plays()[3]['path']
             step('b', HOME, 'Videos')
             print(device, 'episode at 81 s, Back, both shortcuts and clip queue passed', flush=True)
-            step('a', VIDEOS, 'Shuffle Clips')
+            video_tools()
             step('down', VIDEOS, 'Music Videos')
             assert w.to('right', 'Folders', VIDEOS), w.state()
             step('a', 'MP4 / Folders / Videos')
@@ -416,17 +692,24 @@ def run(tmp, device, only=False, saved_song=False, case=None):
             assert daemon.got.count('STOP') == stops, daemon.got
             assert (card / paths[5]).read_bytes() == b'fixture'
             step('b', VIDEOS, 'Folders')
+            # A folder change rebuilds the library. An explicit tab choice
+            # still opens that tab without reusing the old browser's IDs.
+            if only:
+                step('left', VIDEOS, 'Films')
+                step('a', VIDEOS + ' / Films', 'Ferry Ride')
+                assert len(plays()) == 4
             step('b', HOME, 'Videos')
             if not only:
                 step('left', HOME, 'Music')
-                step('a', MUSIC)
+                step('a', MUSIC + ' / Albums', 'Evening Mile')
+                step('down', MUSIC, 'Playlists')
                 assert w.to('down', 'Artists', MUSIC)
-                step('a', 'Music / Artists')
-                step('b', MUSIC, 'Artists')
+                step('a', MUSIC + ' / Artists', 'Mira Vale')
+                step('l1', MUSIC + ' / Albums', 'Evening Mile')
                 step('b', HOME, 'Music')
                 step('left', HOME, 'Search')
                 step('left', HOME, 'Audiobooks')
-                step('a', 'mp4')
+                step('a', 'MP4 / Audiobooks', 'The Signal House')
                 step('b', HOME, 'Audiobooks')
             step('menu', 'MP4')
             step('b', HOME, 'Videos' if only else 'Audiobooks')
@@ -449,7 +732,17 @@ def run(tmp, device, only=False, saved_song=False, case=None):
 
 
 if __name__ == '__main__':
-    for case in ['follow', 'locked', 'missing', 'absent', 'held', 'parent', 'position', 'rules', 'playlist', 'quick', 'clip', 'boot']:
+    with tempfile.TemporaryDirectory(prefix='mp4h-') as d:
+        run(Path(d), 'r36s', case='books')
+        print('PASS audiobook resume, file selection, speed and Back', flush=True)
+    with tempfile.TemporaryDirectory(prefix='mp4h-') as d:
+        run(Path(d), 'r46h', case='spacing')
+        print('PASS video labels and counts on a tall panel', flush=True)
+    for case in ['idle', 'saved', 'playing', 'paused', 'episode', 'clip', 'video', 'book']:
+        with tempfile.TemporaryDirectory(prefix='mp4h-') as d:
+            run(Path(d), 'r36s', case='entry-' + case)
+            print('PASS entry', case, flush=True)
+    for case in ['records', 'artist-queue', 'direct-resume', 'cinema', 'clip-ended', 'film-cancel', 'film-restart', 'pt-BR', 'follow', 'locked', 'missing', 'absent', 'held', 'parent', 'position', 'rules', 'playlist', 'quick', 'clip', 'boot']:
         with tempfile.TemporaryDirectory(prefix='mp4h-') as d:
             run(Path(d), 'pixel2', case=case)
             print('PASS', case, flush=True)

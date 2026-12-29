@@ -3,6 +3,16 @@
 #define ZYPEROS_MP4HOME_H
 
 #include <stdbool.h>
+#include "tween.h"
+
+/* Only adjacent items share a glide. Wraps and changes of row land
+ * immediately. The next input can take over a move in progress. */
+static inline void mh_slide(tween *motion, int from, int to, unsigned ms, unsigned now)
+{
+	if (motion->to != from) tween_snap(motion, from);
+	if (to == from + 1 || to == from - 1) tween_to(motion, to, ms, now);
+	else if (to != from) tween_snap(motion, to);
+}
 
 /* Each page keeps a compact array of the destinations present on this card.
  * The first row contains the feature or the available video shortcuts. */
@@ -21,6 +31,32 @@ typedef enum {
 	MH_ADDED,
 	MH_COUNT
 } mh_item;
+
+/* Equal widths where possible. Reserve only what a word that cannot
+ * wrap needs, then divide the rest equally. Spread the rounding error. */
+static inline void mh_widths(int *widths, const int *need, int count, int available)
+{
+	int left = available, remaining = count, total = 0;
+	for (int i = 0; i < count; i++) { widths[i] = 0; total += need[i]; }
+	if (total <= available) {
+		for (;;) {
+			int widest = -1;
+			for (int i = 0; i < count; i++)
+				if (!widths[i] && (widest < 0 || need[i] > need[widest])) widest = i;
+			if (widest < 0 || need[widest] <= left / remaining) break;
+			widths[widest] = need[widest];
+			left -= need[widest];
+			remaining--;
+		}
+	}
+	int k = 0, edge = 0;
+	for (int i = 0; i < count; i++) {
+		if (widths[i]) continue;
+		const int next = (++k * left + remaining / 2) / remaining;
+		widths[i] = next - edge;
+		edge = next;
+	}
+}
 
 static inline int mh_first_row(const mh_item *items, int n)
 {

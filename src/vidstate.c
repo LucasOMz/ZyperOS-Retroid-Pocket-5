@@ -161,6 +161,15 @@ void vidstate_place(const char *track, const char *value)
 	}
 }
 
+int vidstate_track(const char *track)
+{
+	load();
+	if (V.by_path) return find(track);
+	const int al = ml_album_of(&g_mp4, track);
+	if (al >= 0 && g_mp4.albums[al].clip) return g_mp4.albums[al].first;
+	return -1;
+}
+
 ml_folder_type vidstate_type(const char *track)
 {
 	load();
