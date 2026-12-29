@@ -486,7 +486,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
         else -> Res(R.string.zy_err_other, e.message ?: e.javaClass.simpleName)
     }
 
-    /** What earlier writes left in the cache (Preparer.clean: nothing while a write goes on) */
+    /** What earlier writes left (Preparer.clean: nothing while a write goes on) */
     fun clean() {
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) { Preparer.clean(app) }

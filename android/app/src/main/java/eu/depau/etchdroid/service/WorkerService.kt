@@ -1,6 +1,5 @@
 package eu.depau.etchdroid.service
 
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -82,7 +81,9 @@ import me.jahnen.libaums.core.driver.scsi.commands.sense.SenseException
 import me.jahnen.libaums.core.usb.PipeException
 import me.jahnen.libaums.libusbcommunication.ErrNoIOException
 import java.io.BufferedInputStream
+import java.io.EOFException
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.util.Random
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
@@ -521,31 +522,32 @@ class WorkerService : LifecycleService() {
 
                 val bufferSize = BUFFER_BLOCKS * blockDev.blockSize
 
+                // A job that only reads back goes on after its reader dropped: everything was
+                // written by then, and Android had the card meanwhile (writeImage)
+                if (verifyOnly) currentOffset = imageSize
+
                 // Write image
-                if (!verifyOnly) {
-                    try {
-                        rawSourceStream = contentResolver.openInputStream(mSourceUri)!!
-                    } catch (e: Exception) {
-                        Telemetry.warning("Failed to open image file: ${e.message}")
-                        throw OpenFileException("Failed to open image file", e)
-                    }
-
-                    Telemetry.info("Writing image to USB drive", "worker")
-
-                    writeImage(
-                        rawSourceStream,
-                        blockDev,
-                        imageSize,
-                        bufferSize,
-                        currentOffset,
-                        { currentOffset = it },
-                        coroScope,
-                        ::ensureWakelock,
-                        ::sendProgressUpdate
-                    )
-                } else {
-                    Telemetry.info("Skipping write, only verifying image on USB drive", "worker")
+                try {
+                    rawSourceStream = contentResolver.openInputStream(mSourceUri)!!
+                } catch (e: Exception) {
+                    Telemetry.warning("Failed to open image file: ${e.message}")
+                    throw OpenFileException("Failed to open image file", e)
                 }
+
+                Telemetry.info("Writing image to USB drive", "worker")
+
+                writeImage(
+                    rawSourceStream,
+                    blockDev,
+                    imageSize,
+                    bufferSize,
+                    currentOffset,
+                    { currentOffset = it },
+                    coroScope,
+                    ::ensureWakelock,
+                    ::sendProgressUpdate,
+                    startOffset = verifyStart,
+                )
 
                 // The whole card read back and compared, always, as the desktop installer does: the
                 // closed files and the board line are proven by it too
@@ -757,12 +759,29 @@ object WorkerServiceFlowImpl {
             if (s > 0) {
                 left -= s
             } else {
-                if (input.read() < 0) throw java.io.EOFException("Image ended while skipping")
+                if (input.read() < 0) throw EOFException("Image ended while skipping")
                 left--
             }
         }
     }
 
+    /** [n] bytes of [input] into [into], or an error when the image ends before */
+    private fun readFully(input: InputStream, into: ByteArray, n: Int) {
+        var got = 0
+        while (got < n) {
+            val k = input.read(into, got, n - got)
+            if (k < 0) throw EOFException("The image ended early")
+            got += k
+        }
+    }
+
+    /**
+     * Writes the image from [initialOffset] to [imageSize]. [startOffset] is where the job's range
+     * starts: what is between the two was written before the card reader dropped, and Android had
+     * the card until this job claimed the reader again. It mounts a card it finds and writes to it
+     * (its boot partition's dirty mark, its own folders), so that part is read first, and each
+     * piece that is no longer the image's is written again.
+     */
     suspend fun writeImage(
         rawSourceStream: InputStream,
         blockDev: BlockDeviceDriver,
@@ -781,7 +800,9 @@ object WorkerServiceFlowImpl {
         startOffset: Long = initialOffset,
     ) {
         val buffer = ByteArray(bufferSize.toInt())
-        var currentOffset = initialOffset
+        val blockSize = blockDev.blockSize
+        var currentOffset = startOffset
+        val written = initialOffset - initialOffset % blockSize
 
         val src = BufferedInputStream(rawSourceStream, (bufferSize * 4).toInt())
         val dst =
@@ -792,6 +813,33 @@ object WorkerServiceFlowImpl {
                 Thread.currentThread().name = "writeImage coroutine scope"
 
                 skipFully(src, currentOffset)
+
+                val onCard = ByteArray((blockSize * BUFFER_BLOCKS / QUEUE_SIZE).toInt())
+                while (currentOffset < written) {
+                    ensureActive()
+                    grabWakeLock()
+                    val n = minOf(onCard.size.toLong(), written - currentOffset).toInt()
+                    readFully(src, buffer, n)
+                    watchdog.bump()
+                    try {
+                        withContext(Dispatchers.IO) {
+                            blockDev.read(currentOffset / blockSize, ByteBuffer.wrap(onCard, 0, n))
+                            watchdog.bump()
+                            if ((0 until n).any { buffer[it] != onCard[it] }) {
+                                blockDev.write(currentOffset / blockSize, ByteBuffer.wrap(buffer, 0, n))
+                            }
+                        }
+                        watchdog.bump()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Telemetry.warning("Failed to put right what was written: ${e.message}")
+                        throw UsbCommunicationException(e)
+                    }
+                    currentOffset += n
+                    sendProgressUpdate(n, currentOffset, imageSize, false)
+                }
+
                 dst.seekAsync(currentOffset)
 
                 while (currentOffset < imageSize) {
@@ -800,7 +848,7 @@ object WorkerServiceFlowImpl {
 
                     // Never read past imageSize: for an update it is the end of the root partition
                     val read = src.read(buffer, 0, minOf(buffer.size.toLong(), imageSize - currentOffset).toInt())
-                    if (read == -1) break
+                    if (read == -1) throw EOFException("The image ended at byte $currentOffset of $imageSize")
 
                     watchdog.bump()
                     try {
@@ -837,7 +885,12 @@ object WorkerServiceFlowImpl {
         }
     }
 
-    @SuppressLint("WrongSdkInt")
+    /**
+     * Reads the card back from [startOffset] to [endOffset] and compares it with the image. A card
+     * that differs in one byte fails. The error says where, how much of what follows differs too
+     * ([MISMATCH_WINDOW] is compared for it), and whether that place, read again by itself, is the
+     * image's: then the card reader answered a long read wrong. That changes only what is said.
+     */
     suspend fun verifyImage(
         rawSourceStream: InputStream,
         blockDev: BlockDeviceDriver,
@@ -861,12 +914,14 @@ object WorkerServiceFlowImpl {
         val dst = BlockDeviceInputStream(
             blockDev, coroutineScope = lifecycleScope, BUFFER_BLOCKS / QUEUE_SIZE, QUEUE_SIZE
         )
+        var mismatch: Mismatch? = null
 
         try {
             timeoutWatchdog(IO_TIMEOUT) { watchdog ->
                 Thread.currentThread().name = "verifyImage coroutine scope"
 
                 var currentOffset = startOffset
+                var end = minOf(endOffset, imageSize)
 
                 skipFully(src, currentOffset)
                 dst.skipAsync(currentOffset)
@@ -876,13 +931,12 @@ object WorkerServiceFlowImpl {
                 val fileBuffer = ByteArray(1024)
                 val deviceBuffer = ByteArray(1024)
 
-                while (!isVerificationCanceled()) {
+                while (currentOffset < end && !isVerificationCanceled()) {
                     grabWakeLock()
                     watchdog.bump()
 
-                    if (currentOffset >= endOffset) break
-                    val read = src.read(fileBuffer, 0, minOf(fileBuffer.size.toLong(), endOffset - currentOffset).toInt())
-                    if (read == -1) break
+                    val read = src.read(fileBuffer, 0, minOf(fileBuffer.size.toLong(), end - currentOffset).toInt())
+                    if (read == -1) throw EOFException("The image ended at byte $currentOffset of $imageSize")
 
                     watchdog.bump()
                     try {
@@ -898,19 +952,18 @@ object WorkerServiceFlowImpl {
                         throw UsbCommunicationException(e)
                     }
 
-                    val mismatch = if (read == fileBuffer.size) {
-                        !fileBuffer.contentEquals(deviceBuffer)
+                    val same = if (read == fileBuffer.size) {
+                        fileBuffer.contentEquals(deviceBuffer)
                     } else {
-                        !fileBuffer.copyOf(read).contentEquals(deviceBuffer.copyOf(read))
+                        fileBuffer.copyOf(read).contentEquals(deviceBuffer.copyOf(read))
                     }
-                    if (mismatch) {
-                        if (Build.VERSION.SDK_INT > 999999) {
-                            // Prevent the compiler from optimizing out the buffers, for debugging
-                            // purposes
-                            print(deviceBuffer)
-                            print(fileBuffer)
-                        }
-                        throw VerificationFailedException()
+                    if (!same && mismatch == null) {
+                        mismatch = Mismatch(currentOffset, fileBuffer.copyOf(read), deviceBuffer.copyOf(read))
+                        end = minOf(end, currentOffset + MISMATCH_WINDOW)
+                    }
+                    mismatch?.let { m ->
+                        m.compared += read
+                        if (!same) m.differ += (0 until read).count { fileBuffer[it] != deviceBuffer[it] }
                     }
                     currentOffset += read
                     notifyCurrentOffset(currentOffset)
@@ -918,6 +971,10 @@ object WorkerServiceFlowImpl {
                     sendProgressUpdate(read, currentOffset, imageSize, true)
                 }
             }
+        } catch (e: Exception) {
+            // The card is known to differ by then: a reader that drops while the rest is counted
+            // doesn't make it a job that can go on. A stop does end it
+            if (mismatch == null || e is CancellationException && e !is TimeoutExpiredException) throw e
         } finally {
             src.close()
             try {
@@ -926,8 +983,47 @@ object WorkerServiceFlowImpl {
                 throw e
             } catch (e: Exception) {
                 Telemetry.warning("Failed to read from USB drive: ${e.message}")
-                throw UsbCommunicationException(e)
+                if (mismatch == null) throw UsbCommunicationException(e)
             }
+        }
+        mismatch?.let { throw it.toException(blockDev, imageSize) }
+    }
+
+    /** How much is compared from the first difference on, to say how much of it differs */
+    private const val MISMATCH_WINDOW = 16L shl 20
+
+    /** The first piece of the card, at byte [offset], that isn't the image's, and how much from it on isn't */
+    private class Mismatch(val offset: Long, val image: ByteArray, val card: ByteArray) {
+        var differ = 0
+        var compared = 0
+
+        suspend fun toException(blockDev: BlockDeviceDriver, imageSize: Long): VerificationFailedException {
+            val first = image.indices.first { image[it] != card[it] }
+            fun hex(b: ByteArray) = b.copyOfRange(first, minOf(first + 4, b.size)).joinToString("") { "%02x".format(it) }
+            val again = try {
+                withContext(Dispatchers.IO) { readAlone(blockDev) }.contentEquals(image)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Telemetry.warning("Failed to read the difference again: ${e.message}")
+                null
+            }
+            return VerificationFailedException(offset + first, imageSize, differ, compared, hex(card), hex(image), again)
+        }
+
+        /** The same piece of the card, a block at a time */
+        private fun readAlone(blockDev: BlockDeviceDriver): ByteArray {
+            val size = blockDev.blockSize
+            val from = offset / size
+            val through = (offset + image.size - 1) / size
+            val blocks = ByteArray(((through - from + 1) * size).toInt())
+            for (i in from..through) {
+                val block = ByteArray(size)
+                blockDev.read(i, ByteBuffer.wrap(block))
+                block.copyInto(blocks, ((i - from) * size).toInt())
+            }
+            val skip = (offset - from * size).toInt()
+            return blocks.copyOfRange(skip, skip + image.size)
         }
     }
 }
