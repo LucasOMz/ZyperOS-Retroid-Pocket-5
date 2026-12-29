@@ -3988,6 +3988,13 @@ static void dl_page(app *a, const char *only)
 			}
 			dirty = true;
 		}
+		/* A count of no games stands until the next one begins: that one may
+		 * find some (the second card's have just joined), so the page counts,
+		 * as with none before. A card still being read has its own words. */
+		if (v->c && !v->c->n && dl_counting() && card2_shelf_coming() == CARD2_COMING_NONE) {
+			v->c = NULL;
+			dirty = true;
+		}
 		if (f->v == V_RUN) {
 			dlq_tick();
 			if (take_arrivals(v)) dirty = true;
