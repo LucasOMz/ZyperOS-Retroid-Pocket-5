@@ -1625,6 +1625,88 @@ log_has 'the staged test build 0.3.0-rc.10 goes' && ok "  ...said in the log" ||
 # says stable at once, and the candidate never goes in
 CH=$CARD/.userdata/pixel2/update/update_channel
 setch() { mkdir -p "${CH%/*}" && echo "$1" > "$CH"; }
+# The cable is a local source, so it does not use GitHub's release picker.
+# Its candidate still requires both the requested channel and the saved one.
+RC_SOURCE="file://$GH/download/v0.3.0-rc.10/"
+newcard
+setch test
+run check --channel stable --source "$RC_SOURCE"
+expect "a stale Test copy cannot offer a cable candidate to Stable" "$?:$(state)" "2:error"
+newcard
+setch stable
+run check --channel test --source "$RC_SOURCE"
+expect "a stale Test command cannot offer a cable candidate on Stable" "$?:$(state)" "2:error"
+newcard
+setch test
+run check --channel test --source "$RC_SOURCE"
+expect "a confirmed Test choice can check the cable candidate" "$?:$(state)" "0:available"
+run download --channel test --source "$RC_SOURCE"
+expect "a confirmed Test choice can stage the cable candidate" "$?:$(state)" "0:ready"
+# The supplied system image's matching seed is never a downloaded candidate.
+printf 'version 0.3.0-rc.10\nupdate 1\n' > "$T/system"
+setch stable
+mkdir "$CH.pending"
+apply
+expect "the matching system seed still installs with a pending channel" "$(cat "$CARD/ZyperOS/VERSION")" "0.3.0-rc.10"
+printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+# A missing copy on an old card still follows the chosen channel. A bad
+# one must not be read as permission just because its first line says Test.
+newcard
+setch test
+printf 'test\nextra\n' > "$CH"
+run check --channel test --source "$RC_SOURCE"
+expect "a torn channel file cannot offer Test" "$?:$(state)" "2:error"
+newcard
+run check --channel test --source "$RC_SOURCE"
+expect "legacy launcher with no channel file can still use Test" "$?:$(state)" "0:available"
+# A stale Test file cannot override the channel the launcher asked for,
+# even when the computer supplied a signed candidate directly.
+newcard
+setch test
+run download --channel stable --source "file://$GH/download/v0.3.0-rc.10/"
+expect "Stable command with a stale Test copy refuses the candidate" "$?:$(state)" "2:error"
+[ ! -e "$CARD/ZyperOS.next/.ready" ] || bad "stale Test copy allowed staging"
+
+# An interrupted channel change leaves the commit marker until the next
+# launcher verifies its database and the copy agree.
+newcard
+setch test
+mkdir "$CH.pending"
+test_run download --channel test
+expect "an unfinished channel change cannot authorize a candidate" "$?:$(state)" "2:error"
+[ ! -e "$CARD/ZyperOS.next/.ready" ] || bad "unfinished channel change allowed staging"
+newcard
+setch test
+test_run download --channel test > /dev/null
+mkdir "$CH.pending"
+apply
+expect "wait for channel reconciliation before a boot switch" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+[ -f "$CARD/ZyperOS.next/.ready" ] || bad "a pending choice discarded the checked candidate"
+rmdir "$CH.pending"
+setch stable
+apply
+expect "Stable after reconciliation still refuses the candidate" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+[ ! -d "$CARD/ZyperOS.next" ] || bad "reconciled Stable left a staged candidate"
+newcard
+setch test
+test_run download --channel test > /dev/null
+mkdir "$CH.pending"
+mv "$CARD/ZyperOS" "$CARD/ZyperOS.prev"
+apply
+expect "an interrupted boot switch also respects a pending choice" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+rmdir "$CH.pending"
+apply
+expect "a reconciled Test choice allows the checked candidate" "$(cat "$CARD/ZyperOS/VERSION")" "0.3.0-rc.10"
+newcard
+setch broken
+test_run download --channel test
+expect "a malformed channel copy cannot authorize Test" "$?:$(state)" "2:error"
+newcard
+setch test
+test_run download --channel test > /dev/null
+setch broken
+apply
+expect "a malformed channel copy cannot authorize the boot switch" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
 newcard
 setch test
 test_run download --channel test > /dev/null

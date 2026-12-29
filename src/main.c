@@ -6057,49 +6057,104 @@ bool g_up_test;
  * once it is free (tick_update_daily) */
 static bool g_up_channel_due;
 
-/* The setting's copy in the update folder (update_channel: stable or test),
- * for the update program and the image's switch at the next start
- * (update/apply.sh), which cannot read the settings database: a download
- * started on Test may end after the player went back to Stable, and what
- * makes a test build installable asks this copy, so Stable never installs
- * one. Written whole, synced and renamed, and only when it changes: every
- * start asks, and a rewrite at every start is a rename on the card that a
- * power cut soon after can leave half done (db_write_boot_env). */
-static void up_channel_copy_once(void);
-/* From the start's list, on its thread, and from MENU when the player
- * changes the channel: one at a time, so two never write the same file */
-static void up_channel_copy(void)
-{
-	static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+/* The menu and the first-frame worker share the database choice and the
+ * updater's copy. During a change neither a download nor the next boot
+ * may take an uncommitted Test choice for permission. A durable directory
+ * covers the two commits. After a cut the database decides which copy to
+ * finish. No marker or write on an ordinary start with a matching file. */
+static pthread_mutex_t up_channel_lock = PTHREAD_MUTEX_INITIALIZER;
 
-	pthread_mutex_lock(&one);
-	up_channel_copy_once();
-	pthread_mutex_unlock(&one);
-}
-static void up_channel_copy_once(void)
+static bool up_channel_matches(int dir, bool test)
 {
-	char p[512], tmp[520], was[16] = "";
-	const char *now = g_up_test ? "test" : "stable";
-	FILE *f;
+	const char *want = test ? "test\n" : "stable\n";
+	char buf[16];
+	int fd = openat(dir, "update_channel", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+	ssize_t n;
+
+	if (fd < 0) return false;
+	n = read(fd, buf, sizeof buf);
+	close(fd);
+	return n == (ssize_t)strlen(want) && !memcmp(buf, want, (size_t)n);
+}
+
+static bool up_channel_put(int dir, bool test)
+{
+	const char *tmp = "update_channel.tmp", *value = test ? "test\n" : "stable\n";
+	struct stat st;
+	int fd;
 	bool ok;
 
-	up_path(p, sizeof p, "update_channel");
-	if ((f = fopen(p, "r"))) {
-		if (!fgets(was, sizeof was, f)) was[0] = 0;
-		fclose(f);
-		was[strcspn(was, "\r\n")] = 0;
-		if (!strcmp(was, now)) return;
+	/* A plain temporary file may remain after a cut. Never truncate a
+	 * link or remove a directory in its place. */
+	if (!fstatat(dir, tmp, &st, AT_SYMLINK_NOFOLLOW) &&
+	    (!S_ISREG(st.st_mode) || unlinkat(dir, tmp, 0))) return false;
+	fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+	if (fd < 0) return false;
+	ok = write(fd, value, strlen(value)) == (ssize_t)strlen(value) && !fsync(fd);
+	if (close(fd)) ok = false;
+	if (ok && safemove_synced_at(dir, tmp, dir, "update_channel") == SAFEMOVE_DONE) return true;
+	unlinkat(dir, tmp, 0);
+	return false;
+}
+
+/* With the lock held. A menu change holds its database transaction open
+ * through the file write. The start only reconciles the committed choice. */
+static bool up_channel_store(bool test, bool change)
+{
+	const char *pending = "update_channel.pending";
+	struct stat st;
+	int parent, dir;
+	bool ok = false, clean, match;
+
+	parent = open(P_USERDATA, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (parent < 0) return false;
+	dir = openat(parent, "update", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (dir < 0 && errno == ENOENT && !safemove_mkdirat(parent, "update", 0755))
+		dir = openat(parent, "update", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	close(parent);
+	if (dir < 0) return false;
+	match = up_channel_matches(dir, test);
+	if (!change && match && fstatat(dir, pending, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) {
+		close(dir);
+		return true;
 	}
-	up_path(tmp, sizeof tmp, "");
-	mkdir(tmp, 0755);
-	snprintf(tmp, sizeof tmp, "%s.tmp", p);
-	if (!(f = fopen(tmp, "w"))) return;
-	fprintf(f, "%s\n", now);
-	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
-	ok = fclose(f) == 0 && ok;
-	/* The rename too, before a power cut, and not the whole card with it: MENU
-	 * comes here on the launcher's own thread */
-	if (!ok || safe_rename(tmp, p) != SAFEMOVE_DONE) remove(tmp);
+	if (change) {
+		if (!db_begin_kept(db_dev())) goto out;
+		if (!db_set_str(db_dev(), "update_channel", test ? "test" : "stable")) {
+			db_commit_kept(db_dev(), false);
+			goto out;
+		}
+	}
+	/* Only startup may finish an earlier, interrupted transaction. */
+	if ((mkdirat(dir, pending, 0700) && (change || errno != EEXIST ||
+	     fstatat(dir, pending, &st, AT_SYMLINK_NOFOLLOW) || !S_ISDIR(st.st_mode))) || fsync(dir)) {
+		if (change) db_commit_kept(db_dev(), false);
+		goto out;
+	}
+	ok = match || up_channel_put(dir, test);
+	if (change) {
+		ok = db_commit_kept(db_dev(), ok);
+		if (ok) g_up_test = test;
+	}
+	/* A failed rename can have published the file before its last sync
+	 * failed. In that case, or on a failed commit, restore the old choice.
+	 * Leave the marker on any unresolved disagreement. */
+	clean = ok || (change && (up_channel_matches(dir, g_up_test) || up_channel_put(dir, g_up_test)));
+	if (clean && (unlinkat(dir, pending, AT_REMOVEDIR) || fsync(dir))) {
+		fprintf(stderr, "update: could not finish the channel copy\n");
+		ok = false;
+	}
+out:
+	close(dir);
+	return ok;
+}
+
+static void up_channel_copy(void)
+{
+	pthread_mutex_lock(&up_channel_lock);
+	if (!up_channel_store(g_up_test, false))
+		fprintf(stderr, "update: could not reconcile the saved channel\n");
+	pthread_mutex_unlock(&up_channel_lock);
 }
 
 static void up_channel_load(bool shot)
@@ -6120,15 +6175,16 @@ static void up_channel_load(bool shot)
  * test build staged and not yet in) */
 bool up_channel_save(bool test)
 {
+	bool ok;
+
 	if (test == g_up_test) return true;
-	/* The next start reads the database. Do not tell the updater or
-	 * the portal to use a choice the card refused to keep. */
-	if (!db_set_str(db_dev(), "update_channel", test ? "test" : "stable")) {
-		fprintf(stderr, "update: could not save the channel, keeping %s\n", g_up_test ? "test" : "stable");
+	pthread_mutex_lock(&up_channel_lock);
+	ok = up_channel_store(test, true);
+	pthread_mutex_unlock(&up_channel_lock);
+	if (!ok) {
+		fprintf(stderr, "update: could not save the channel, current choice %s\n", g_up_test ? "test" : "stable");
 		return false;
 	}
-	g_up_test = test;
-	if (up_have()) up_channel_copy();
 	fprintf(stderr, "update: channel %s, chosen in MENU\n", test ? "test" : "stable");
 	g_up_read_at = 0;
 	if (!up_have()) return true;

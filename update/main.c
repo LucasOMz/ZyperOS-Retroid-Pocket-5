@@ -1640,22 +1640,32 @@ static bool channel_switch(void)
 	return true;
 }
 
-/* MENU > Update Channel as the launcher has it now: its copy of the
- * setting in the state folder ("update_channel", stable or test), written
- * at every change and at a start when it differs. A download started on
- * Test may end after the player went back to Stable, so what makes a test
- * build installable asks this, not the --channel it was started with. No
- * copy (a launcher from before it): --channel. */
+/* Neither a stale Test copy nor an older Test command may grant permission
+ * alone. A launcher from before the copy passes only --channel. */
 static bool channel_test_now(void)
 {
-	char p[PATH_MAX], v[16];
+	char p[PATH_MAX], pending[PATH_MAX], buf[8];
+	struct stat st, current;
+	int fd;
+	bool allowed = false;
 
+	if (!C.test) return false;
 	snprintf(p, sizeof p, "%s/update_channel", C.state);
-	if (read_small(p, v, sizeof v)) {
-		if (!strcmp(v, "test")) return true;
-		if (!strcmp(v, "stable")) return false;
+	snprintf(pending, sizeof pending, "%s/update_channel.pending", C.state);
+	fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (fd < 0) {
+		/* Legacy card: still no copy after checking for a change. */
+		return errno == ENOENT && lstat(pending, &st) && errno == ENOENT &&
+		       lstat(p, &st) && errno == ENOENT;
 	}
-	return C.test;
+	/* Keep the descriptor until the last comparison. A whole change can
+	 * come and go during the read, leaving no marker but a new file. */
+	if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size == 5 &&
+	    read(fd, buf, sizeof buf) == 5 && !memcmp(buf, "test\n", 5) &&
+	    lstat(pending, &current) && errno == ENOENT && !lstat(p, &current) &&
+	    st.st_dev == current.st_dev && st.st_ino == current.st_ino) allowed = true;
+	close(fd);
+	return allowed;
 }
 
 /* A test build (a version with a suffix) goes in only on Test. On Stable a
@@ -1740,6 +1750,13 @@ static int do_check(up_manifest *m, bool keep)
 		}
 		say("uptodate", "%s is the newest release", m->version);
 		return 1;
+	}
+	/* A cable supplies its own list, and the channel can also have
+	 * changed during a look. Never offer a candidate we cannot stage. */
+	if (channel_refuses(m->version)) {
+		free(b.p);
+		say("error", "the saved update channel does not allow %s", m->version);
+		return 2;
 	}
 	if (!G_SYS && up_version_cmp(m->min_system, C.sys_version) > 0) {
 		free(b.p);
