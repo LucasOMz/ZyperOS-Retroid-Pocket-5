@@ -2,10 +2,15 @@
 # The card script's half of the device's late work (sd/zyperos/launch.sh): its own lines, taken from the script,
 # with a stand-in device_late and stand-ins for the launcher (its word on the FIFO, its home's mark).
 # device_late runs once a boot: on the launcher's word, or when a launcher ends with no home drawn; never twice.
+if [ "${1-}" != --scratch-child ]; then
+    exec python3 "$(dirname "$0")/scratch.py" --shell "$0" "$@"
+fi
+shift
 set -u
 cd "$(dirname "$0")/.."
 T=$(mktemp -d "${TMPDIR:-/tmp}/latehook.XXXXXX") || exit 1
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "$T" || exit 1' EXIT
+trap 'exit 1' HUP INT TERM
 fails=0
 ck() { if [ "$1" = "$2" ]; then :; else echo "  FAIL $3 (got '$1', want '$2')"; fails=$((fails + 1)); fi; }
 # launch.sh's own lines: from LATE= to the last function's end, the FIFO's place given by each case

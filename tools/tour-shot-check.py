@@ -88,6 +88,10 @@ _spec.loader.exec_module(zc)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from handhelds import ids  # noqa: E402
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 EAR, TONGUE = zc.EAR, zc.TONGUE
 ACCENT = (190, 242, 60)                       # **accent**, both themes
 TEXT = {"light": (26, 28, 26), "dark": (228, 226, 216)}         # **text**

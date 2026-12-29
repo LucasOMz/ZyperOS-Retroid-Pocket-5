@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
+import scratch
+
 BINARY = ROOT / 'build-native/zyperos'
 LIST = ROOT / 'sd/zyperos/portstates.txt'
 PORT = 'Star Farm.sh'
@@ -282,7 +284,7 @@ def main():
     if PORT in LIST.read_text().splitlines():
         print(f'check-port-nostates: {PORT}, a made-up port, is on {LIST.relative_to(ROOT)}')
         return 1
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-nostates-')).resolve()
+    tmp = Path(scratch.folder('zyperos-nostates-')).resolve()
     desk = module('desk', ROOT / 'tools/desk')
     try:
         fields = launcher(tmp, desk, False)

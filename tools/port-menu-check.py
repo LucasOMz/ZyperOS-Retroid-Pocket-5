@@ -60,6 +60,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 QUIT, CONTINUE, POWER, RECORD = 11, 10, 12, 15
@@ -563,7 +565,7 @@ def main():
     dw = module('deskwalk', ROOT / 'tools/deskwalk.py')
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-port-menu-'))
+    tmp = Path(scratch.folder('zyperos-port-menu-'))
     card, flags = tmp / 'card', tmp / 'flags'
     flags.mkdir()
     rs.portdocs_card(card)

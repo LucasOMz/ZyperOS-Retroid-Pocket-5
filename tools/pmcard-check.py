@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
+import scratch
+
 fails = []
 
 
@@ -300,7 +302,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pmcard-')).resolve()
+    tmp = Path(scratch.folder('zyperos-pmcard-')).resolve()
     try:
         launch_sh(tmp)
         launcher(tmp)

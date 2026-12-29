@@ -113,6 +113,8 @@ _spec = importlib.util.spec_from_file_location('charging_zees_check', ROOT / 'to
 _zees = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_zees)
 png_pixels = _zees.png_pixels
+
+import scratch
 # The ceiling of a wait for something that is to come (deskwalk's): every
 # wait ends as soon as what it waits for is there, and this is reached only
 # when that never comes. Then until() says so in a line of its own, and the
@@ -1705,7 +1707,7 @@ def main():
     if not BINARY.exists():
         print(f'store-ui: {BINARY} is not built (make native)')
         return 1
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-store-ui-'))
+    tmp = Path(scratch.folder('zyperos-store-ui-'))
     try:
         if len(sys.argv) > 2 and sys.argv[1] == '--shots':
             run_shots(tmp, Path(sys.argv[2]), set(sys.argv[3:]) or None)

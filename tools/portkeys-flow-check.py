@@ -13,6 +13,10 @@ import shlex
 import subprocess
 import tempfile
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 root = Path(__file__).resolve().parents[1]
 source = (root / 'tools/portkeys.c').read_text()
 # Fail loudly if these boundaries move. No copied production statements live here.

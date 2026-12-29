@@ -90,6 +90,8 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 import fakediatom  # noqa: E402
 
+import scratch
+
 ASK = 'A second card is in TF2'
 # The line for a card put in while the handheld runs, its first line as the
 # pill breaks it
@@ -192,7 +194,7 @@ def main():
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     storage = module('storage_walk', ROOT / 'tools/storage-walk-check.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-card2-'))
+    tmp = Path(scratch.folder('zyperos-card2-'))
     starts, fifos = [], []
 
     def start(device, name, other=None):

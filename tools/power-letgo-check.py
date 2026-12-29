@@ -40,6 +40,10 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

@@ -199,7 +199,11 @@ def prove(real):
     each form it must catch, and each must come out red. A check that cannot
     fail says nothing."""
     import concurrent.futures, queue, shutil, subprocess, tempfile
+    # Only --prove starts children. Its isolated readers need no keeper.
     me = os.path.abspath(__file__)
+    sys.path.insert(0, os.path.dirname(me))
+    import scratch
+    scratch.programs()
     plants = [(k[0], "screenshare_leave(SCREENSHARE_WAY_%s)" % w, "(void)0", "%s in %s: its call taken out" % (w, k[0]))
               for k, (w, _) in sorted(WAYS.items())]
     plants = list({(f, a, b): (f, a, b, t) for f, a, b, t in plants}.values())

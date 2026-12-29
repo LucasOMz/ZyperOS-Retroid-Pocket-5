@@ -63,6 +63,8 @@ import threading
 import time
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 ALBUM = 'Music/Demo Library/First Light/'
@@ -534,7 +536,7 @@ def boost_db_cell():
         f = line.split()
         if len(f) >= 3 and f[:2] == ['#define', 'BOOST_DB_CELL']:
             return int(f[2])
-    raise SystemExit('pico8-mp4: no BOOST_DB_CELL in src/boost.h')
+    sys.exit('pico8-mp4: no BOOST_DB_CELL in src/boost.h')
 
 
 def hand_text(card, pos, sleep=0, due=0):
@@ -894,7 +896,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pico8-mp4-'))
+    tmp = Path(scratch.folder('zyperos-pico8-mp4-'))
     try:
         eq_port(tmp)
         launch_sh(tmp)
