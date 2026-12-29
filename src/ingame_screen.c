@@ -6,7 +6,6 @@
 #include "hotkeys_screen.h"
 #include "hudmenu_screen.h"
 #include "dmodepreview.h"
-#include "../diatom/src/tapelook.h"
 #include "menu_pick.h"
 #include "p8draw.h"
 #include "p8pad.h"
@@ -2308,74 +2307,14 @@ static int gm_menu_build(void *ctx, menu_row *rows, int max,
 	return n;
 }
 
-/* VHS Effect: the picture as a video recorder's pause has it, a bar of noise
- * running down out of it and PAUSE at its corner, clean after
- * tape-pause
- * (diatom/src/tapelook.h). Drawn here, not into Diatom's picture, which is
- * also a save's. */
-static struct { SDL_Surface *sf; SDL_Texture *tx; Uint32 at; int w, h; } g_pause;
-
-static void pause_end(void)
-{
-	if (g_pause.sf) SDL_FreeSurface(g_pause.sf);
-	if (g_pause.tx) SDL_DestroyTexture(g_pause.tx);
-	if (g_pause.sf) tape_free();
-	memset(&g_pause, 0, sizeof g_pause);
-}
-
-static void pause_begin(app *a, SDL_Surface *sf)
-{
-	sysview *sv = &a->view[a->sys_cursor];
-	hk_table hk;
-
-	pause_end();
-	if (g_port_menu || sv->cursor < 0 || sv->cursor >= sv->list.count) return;
-	hks_get(HKS_GAME, a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)].tag, sv_game(sv, sv->cursor)->file, &hk);
-	if (!hk.vhs || sf->w > 720 || sf->h > 576) return;
-	if (!(g_pause.sf = SDL_ConvertSurfaceFormat(sf, SDL_PIXELFORMAT_RGB888, 0))) return;
-	g_pause.at = SDL_GetTicks();
-	tape_begin();
-}
-
-/* Its picture now, NULL for the plain one */
-static SDL_Texture *pause_picture(app *a)
-{
-	const Uint32 ms = SDL_GetTicks() - g_pause.at;
-	const double gone = ms <= DS_MS_TAPE_PAUSE ? 0.0 : (double)(ms - DS_MS_TAPE_PAUSE) / DS_MS_TAPE_PAUSE_OUT;
-	const uint32_t *px;
-	tape_look l;
-	int w, h;
-
-	if (!g_pause.sf) return NULL;
-	if (gone >= 1.0) {
-		pause_end();
-		return NULL;
-	}
-	l = (tape_look){ .k = 1.0, .forward = true, .top = "PAUSE", .slow = true, .slow_ms = ms,
-	                 .still = DS_MS_TAPE_PAUSE, .still_y = .12, .gone = gone, .foot_gone = gone };
-	px = tape_draw(g_pause.sf->pixels, g_pause.sf->w, g_pause.sf->h, (size_t)g_pause.sf->pitch, 4, &l, ms, &w, &h);
-	if (!px) return NULL;
-	if (g_pause.tx && (g_pause.w != w || g_pause.h != h)) {
-		SDL_DestroyTexture(g_pause.tx);
-		g_pause.tx = NULL;
-	}
-	if (!g_pause.tx) g_pause.tx = SDL_CreateTexture(a->r, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING, w, h);
-	if (!g_pause.tx) return NULL;
-	g_pause.w = w;
-	g_pause.h = h;
-	SDL_UpdateTexture(g_pause.tx, NULL, px, w * 4);
-	return g_pause.tx;
-}
-
 /* The paused game, not the shelf. Diatom reports its rect with every DISPLAY
  * message, so the preview lands where the game actually is. */
 void gm_backdrop(app *a, void *ctx, float k)
 {
 	gm_ctx *c = ctx;
-	SDL_Texture *tape = pause_picture(a);
 
 	/* the corner with it (paused_backdrop) */
-	paused_backdrop(a, tape ? tape : c->bg, k);
+	paused_backdrop(a, c->bg, k);
 }
 
 /* Power here stops the GAME. The device is not going anywhere, and the wait
@@ -2749,7 +2688,6 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			SDL_Surface *sf = pv && *pv ? IMG_Load(pv) : NULL;
 
 			if (sf) {
-				pause_end();
 				if (c->bg) SDL_DestroyTexture(c->bg);
 				c->bg = SDL_CreateTextureFromSurface(a->r, sf);
 				SDL_FreeSurface(sf);
@@ -3144,12 +3082,10 @@ void game_menu(app *a)
 {
 	gm_ctx c = { 0 };
 	const char *pv = plat_resident_last_preview();
-	bool unasked;
 
 	/* The menu opening over the paused game: MENU was pressed in it - unless
 	 * the launcher asked for it, at a resume from a shutdown. */
 	if (!g_menu_unasked) uisound_play(DS_SOUND_ACCEPT);
-	unasked = g_menu_unasked;
 	g_menu_unasked = false;
 	c.a = a;
 	g_p2_was = (int)p2_choice_now();
@@ -3158,7 +3094,6 @@ void game_menu(app *a)
 
 		if (sf) {
 			c.bg = SDL_CreateTextureFromSurface(a->r, sf);
-			if (!unasked) pause_begin(a, sf);
 			SDL_FreeSurface(sf);
 		}
 	}
@@ -3234,7 +3169,6 @@ void game_menu(app *a)
 		if (how == LEAVE_POWER) gm_power(a, &c);
 		if (how != LEAVE_GONE) c.resume = false;
 	}
-	pause_end();
 	mm_leaving_cut();
 	/* The handheld's kept texture, which the game has no use for, and the
 	 * Achievements tab's badges */

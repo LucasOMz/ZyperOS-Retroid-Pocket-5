@@ -250,8 +250,6 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_ARM_TAP 40
 #define DS_MS_HOLD_RECORD 600
 #define DS_MS_HOLD_REC_WORDS 3000
-#define DS_MS_TAPE_PAUSE 2600
-#define DS_MS_TAPE_PAUSE_OUT 400
 #define DS_MS_REC_BLINK 1000
 #define DS_MS_HOLD_BOOST 1000
 #define DS_MS_TAP_GAP 1000
