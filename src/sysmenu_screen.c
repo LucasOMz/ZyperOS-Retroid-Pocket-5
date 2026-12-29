@@ -1241,7 +1241,8 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.xfer_cable = xs_row_cable();
 	u.sticks = stickcal_row_value();
 	u.fnswitch = fns_job_name(fns_job_get());
-	u.charge_limit = g_charge_limit;
+	/* Show the target for this cable. The list still edits the saved limit. */
+	u.charge_limit = g_charge_limit && charge_full_active() ? 100 : g_charge_limit;
 	u.throttle = g_throttle_c;
 	u.usb_auto = g_usb_auto;
 	u.tab = g_tabs.at;
@@ -3213,7 +3214,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		at = (at + (d ? d : 1) + CHARGE_LIMITS_COUNT) % CHARGE_LIMITS_COUNT;
 		g_charge_limit = CHARGE_LIMITS[at];
 		db_set_int(db_dev(), "chargelimit", g_charge_limit);
-		charge_limit_apply();
+		/* An explicit change here supersedes Y on the charging screen. */
+		charge_limit_reset();
 		redraw_now();
 		return MENU_CHANGED;
 	}
@@ -3305,8 +3307,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			cq_text(CQ_UPDATE_TEST, q, sizeof q);
 			answer = confirm_ask(a, CQ_UPDATE_TEST, q) ? CQ_RIGHT : CQ_LEFT;
 		}
-		up_channel_save(su_channel_next(g_up_test, answer));
-		return MENU_CHANGED;
+		return up_channel_save(su_channel_next(g_up_test, answer)) ? MENU_CHANGED : MENU_FAILED;
 	}
 	/* A plug waiting: the question again, for that plug */
 	if (sel == PM_USB_WAIT && key == IN_ACCEPT) {

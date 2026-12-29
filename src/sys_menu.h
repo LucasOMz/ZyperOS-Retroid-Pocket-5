@@ -855,6 +855,10 @@ int mix_menu_rows(mix_levels levels, menu_row *out, menu_choice *choices,
                   unsigned char *sound, unsigned char *ids);
 bool mix_menu_step(mix_levels *levels, pm_row id, int dir);
 
+/* Find a translated label in this build, or -1 when the row is absent.
+ * Call before changing language (T strings have stable addresses within it). */
+int sys_menu_find(const menu_row *rows, int n, str_id label);
+
 /* Build whichever menu u->games calls for. Returns the row count, so the input
  * loop never needs to know which of the two it is driving. */
 int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,

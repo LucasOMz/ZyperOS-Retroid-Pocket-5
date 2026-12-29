@@ -5336,8 +5336,48 @@ static void sizes(void)
 	i18n_set(was);
 }
 
+/* The width pass must try the other values on the row that shows them.
+ * In particular, Random Game and Rename never carry a sort order. */
+static void shelf_value_rows(void)
+{
+	static const struct {
+		sys_ui u;
+		int sort, view, first;
+		const char *name;
+	} cases[] = {
+		{ { .fav = true }, 2, 3, -1, "Favorites and Apps" },
+		{ { .fav = true, .recents = true }, 2, 3, -1, "Recents" },
+		{ { .all = true }, 3, 5, 4, "All Games" },
+		{ { .coll = true }, 0, 1, -1, "Collections" },
+		{ { .coll = true, .coll_inside = true }, 2, 3, -1, "inside a collection" },
+		{ { .mp4 = true, .mp4_place = SMP_SHELF }, 0, 1, -1, "MP4 shelf" },
+		{ { .mp4 = true, .mp4_place = SMP_NOW, .mp4_music = true }, -1, -1, -1, "Now Playing" },
+		{ { .no_strength = true }, 4, 6, 5, "console without optional rows" }
+	};
+	lang was = i18n_lang();
+	static menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	const char *heading;
+
+	printf("shelf menu value rows in each language:\n");
+	for (int l = 0; l < LANG_COUNT; l++) {
+		i18n_set((lang)l);
+		for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+			sys_ui u = cases[i].u;
+			u.games = true;
+			int n = sys_menu_build(&u, rows, &b, &heading);
+
+			ck(sys_menu_find(rows, n, S_SYSMENU_SORT_BY) == cases[i].sort &&
+			   sys_menu_find(rows, n, S_SYSMENU_VIEW) == cases[i].view &&
+			   sys_menu_find(rows, n, S_SYSMENU_FAVORITES_FIRST) == cases[i].first, cases[i].name);
+		}
+	}
+	i18n_set(was);
+}
+
 int main(void)
 {
+	shelf_value_rows();
 	sizes();
 	option_choices();
 	off_state();

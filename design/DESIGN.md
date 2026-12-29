@@ -5490,13 +5490,17 @@ kernel to keep the limit, charges it.
 On the charging screen (11.25), with a limit: the time is to the limit, "85%
 in about 40 min" ("Working out the time to 85%", "Almost at 85%"); held at
 it, the speed line is "Kept at 85% · wall charger", the time line "Charge
-Limit in MENU", and the battery mark has the plug (11.12). With a limit
-saved and the battery short of full, charging up to the limit or held at
-it, the hint grows to "(Y) Charge to 100% · Hold (POWER) to start"; Y, on a
-lit screen, is a full charge this time only: the hint says "Charging to 100%
-this time" in its place, the time goes to full, and the saved limit is back
-when the cable comes out or the battery is full (a file in /tmp, so a
-restart ends it too). A Y that lights a dark screen only lights it.
+Limit in MENU", and the battery mark has the plug (11.12).
+
+With a saved limit and a battery below full charge, the hint reads
+"(Y) Charge to 100% · Hold (POWER) to start". On a dark screen, Y only
+wakes the screen. On a lit screen, Y selects 100% for this charge. The hint
+reads "Charging to 100% this time" until the battery is full. The time
+shows how long a full charge will take. **Charge Limit** shows **100%**.
+Its list still shows the saved limit. The temporary choice stays in effect
+when you hold POWER and when the battery reaches 100%. The saved limit
+returns when you unplug the cable or start a new boot. If you change the
+limit in MENU, the new limit takes effect immediately.
 *(2026-11-11: until then it was "Hold (A) for a full charge", and only
 once held at the limit.)* A battery charged full before the limit was set is
 held at 100%: the screen says "Charged" and "Fully charged" as any full one,
