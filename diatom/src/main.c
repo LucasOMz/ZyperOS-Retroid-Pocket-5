@@ -57,7 +57,6 @@ static const char *share_state(void)
 	return p && *p ? p : "/tmp/zyperos-share.state";
 }
 #define SHARESIGN_STREAM share_state()
-#define SHARESIGN_TV     "/tmp/zyperos-sharetv.state"
 #endif
 #include "../port/sharesign.h"
 #include "../../src/crashcode.h"   /* the code of a crash, kept for the launcher */
