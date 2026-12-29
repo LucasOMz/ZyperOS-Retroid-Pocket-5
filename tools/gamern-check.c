@@ -1456,6 +1456,7 @@ static void game(const char *name)
 	static const struct { const char *in, *end, *what; } F[] = {
 		{ GBS, ".srm", "save" }, { GBS, ".rtc", "clock" }, { GBT, ".gb.auto.state", "auto" },
 		{ GBT, ".gb.auto.bmp", "picture" }, { GBT, ".gb.1.state", "slot" },
+		{ GBT, ".gb.auto.rew", "rewind" }, { GBT, ".gb.1.rew", "slot rewind" },
 	};
 	char rel[400], text[200];
 
@@ -1468,11 +1469,11 @@ static void game(const char *name)
 	}
 }
 
-/* Whether the name `at` has all five, as `of` had them */
+/* Whether the name `at` has all seven, as `of` had them */
 static bool whole(const char *at, const char *of)
 {
-	char rel[5][400], text[5][200];
-	static const char *const WHAT[] = { "save", "clock", "auto", "picture", "slot" };
+	char rel[7][400], text[7][200];
+	static const char *const WHAT[] = { "save", "clock", "auto", "picture", "slot", "rewind", "slot rewind" };
 	bool ok = true;
 
 	snprintf(rel[0], sizeof rel[0], GBS "%s.srm", at);
@@ -1480,7 +1481,9 @@ static bool whole(const char *at, const char *of)
 	snprintf(rel[2], sizeof rel[2], GBT "%s.gb.auto.state", at);
 	snprintf(rel[3], sizeof rel[3], GBT "%s.gb.auto.bmp", at);
 	snprintf(rel[4], sizeof rel[4], GBT "%s.gb.1.state", at);
-	for (int i = 0; i < 5; i++) {
+	snprintf(rel[5], sizeof rel[5], GBT "%s.gb.auto.rew", at);
+	snprintf(rel[6], sizeof rel[6], GBT "%s.gb.1.rew", at);
+	for (int i = 0; i < 7; i++) {
 		snprintf(text[i], sizeof text[i], "%s %s", of, WHAT[i]);
 		if (reads(rel[i], text[i])) continue;
 		printf("  (%s is not \"%s\")\n", rel[i], text[i]);
@@ -2039,6 +2042,8 @@ static void with_sync_on(void)
 	put_ago(GBT "Iris Two.gb.auto.state", "Iris auto", 7200);
 	put_ago(GBT "Iris Two.gb.auto.bmp", "Iris picture", 7200);
 	put_ago(GBT "Iris Two.gb.1.state", "Iris slot", 7200);
+	put_ago(GBT "Iris Two.gb.auto.rew", "Iris rewind", 7200);
+	put_ago(GBT "Iris Two.gb.1.rew", "Iris slot rewind", 7200);
 	CHECK(rename_game(&GB, "Iris.gb", "Iris Two", &why, &done) && !done.failed && !done.copied);
 	CHECK(whole("Iris", "Iris") && whole("Iris Two", "Iris") && !with(GBS, "Iris Two.sync", NULL));
 	/* the states under one name, the save under the other, as an older version
@@ -2047,8 +2052,8 @@ static void with_sync_on(void)
 	{
 		char a[1200], b[1200];
 
-		static const char *const T[] = { "auto.state", "auto.bmp", "1.state" };
-		for (int i = 0; i < 3; i++) {
+		static const char *const T[] = { "auto.state", "auto.bmp", "1.state", "auto.rew", "1.rew" };
+		for (int i = 0; i < 5; i++) {
 			snprintf(a, sizeof a, "%s/" GBT "Yew.gb.%s", root, T[i]);
 			snprintf(b, sizeof b, "%s/" GBT "Yew Two.gb.%s", root, T[i]);
 			rename(a, b);
@@ -2337,6 +2342,7 @@ int main(int argc, char **argv)
 	put("Saves/Tetris (World) (Rev 1).srm", "rev1");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.state", "st");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.bmp", "bmp");
+	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew", "rew");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.3.state", "st");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.undo.state", "st");   /* Undo Load's */
 	put("shared/.zyperos/Game Boy/Tetris (World) (Rev 1).gb.auto.state", "st");
@@ -2434,6 +2440,8 @@ int main(int argc, char **argv)
 	CHECK(there("Cheats/Game Boy/Tetris (World) (Rev 1).cht"));
 	CHECK(there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.state") &&
 	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.bmp") &&
+	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.rew") &&
+	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew") &&
 	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.3.state") &&
 	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.auto.state"));
 	CHECK(there("shared/.zyperos/Game Boy/Tetris DX Test.gb.undo.state") &&

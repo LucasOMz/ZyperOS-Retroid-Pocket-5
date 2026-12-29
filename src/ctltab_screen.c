@@ -185,6 +185,7 @@ static void refresh(const ctlscr_game *g)
 		m->lstick_own = lstick_own(g->s->tag, lf, &own);
 	}
 	m->pak = g->pak;
+	hotkeys_alone(g->s, file, &m->alone[0], &m->alone[1]);
 	/* The scope's level: the system's under Applies To's system, else the
 	 * game's; each falls back as src/rumble.h says */
 	if (g->rumble) {
@@ -296,6 +297,8 @@ static void put(const ctlscr_game *g, const rm_table *t)
 {
 	rms_put(g->s, g_cs.m.scope_all ? NULL : g->file, t);
 	send_all(g);
+	/* A button given nothing, or its own again, is rewind's or not (alone=) */
+	if (g->running) hotkeys_send(g->s, g->file);
 	g_cs.stale = true;
 }
 
@@ -1063,6 +1066,7 @@ static void reset(app *a, const ctlscr_game *g)
 		rms_stick_put(g->s, g->file, rms_stick_default(g->s, g->file));
 	}
 	send_all(g);
+	if (g->running) hotkeys_send(g->s, g->file);
 	g_cs.stale = true;
 	g_cs.base_row = -1;
 }

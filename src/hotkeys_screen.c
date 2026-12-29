@@ -2,6 +2,7 @@
 /* See hotkeys_screen.h. The Hotkeys list, its capture screen and its swap
  * question, and Rewind and Speed's list, the other half of the same table; the rules are src/hotkeys.c's and what is kept src/hkstore.c's. */
 #include "hotkeys_screen.h"
+#include "ctltab.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -122,10 +123,26 @@ static void free_triggers(const system_cfg *s, const char *file, bool *l2, bool 
 	if (!s) return;
 	if (!file || !file[0] || !core_game_get(s, file, core, sizeof core)) snprintf(core, sizeof core, "%s", s->core);
 	idle = ctl_free_triggers(s->tag, dot ? dot + 1 : NULL, core);
-	if (!idle) return;
 	rms_sent(s, file ? file : "", rms_stick_get(s, file ? file : ""), &sent);
-	*l2 = sent.b[RM_L2].to == RM_NONE || (sent.b[RM_L2].to == rm_own(RM_L2) && !sent.b[RM_L2].turbo);
-	*r2 = sent.b[RM_R2].to == RM_NONE || (sent.b[RM_R2].to == rm_own(RM_R2) && !sent.b[RM_R2].turbo);
+	*l2 = sent.b[RM_L2].to == RM_NONE || (idle && sent.b[RM_L2].to == rm_own(RM_L2) && !sent.b[RM_L2].turbo);
+	*r2 = sent.b[RM_R2].to == RM_NONE || (idle && sent.b[RM_R2].to == rm_own(RM_R2) && !sent.b[RM_R2].turbo);
+	/* A DS game's are Diatom's own (ct_held_of) */
+	if (ct_held_of(s->tag)) *l2 = *r2 = false;
+}
+
+void hotkeys_alone(const system_cfg *s, const char *file, const char **l2, const char **r2)
+{
+	hk_table t;
+	bool f2, b2;
+
+	*l2 = *r2 = NULL;
+	if (!s) return;
+	hks_get(HKS_GAME, s->tag, file, &t);
+	if (!t.alone) return;
+	free_triggers(s, file, &b2, &f2);
+	/* With no tape L2 is slow motion while it is held */
+	if (b2) *l2 = T(hk_rewinds(&t, s->rewind_on) && !s->needs_gpu_frames ? S_HOTKEYS_REWIND : S_SPEED_G_SLOW);
+	if (f2) *r2 = T(S_HOTKEYS_FFWD);
 }
 
 void hotkeys_run(const system_cfg *s, const char *file, char *keys, size_t kn, char *speed, size_t sn)
@@ -208,7 +225,6 @@ static str_id foot_id(int id)
 static str_id speed_foot_id(const hk_page *p, int id)
 {
 	hk_table t, back;
-	bool l2, r2;
 
 	shown(p, &t, &back, NULL);
 	switch (id) {
@@ -221,10 +237,9 @@ static str_id speed_foot_id(const hk_page *p, int id)
 	case HKR_FF_SOUND: return S_SPEED_SOUND_NOTE;
 	case HKR_VHS:      return S_SPEED_VHS_NOTE;
 	case HKR_ALONE:
-		free_triggers(p->s, p->file, &l2, &r2);
-		return p->s && !l2 && !r2 ? S_SPEED_ALONE_USED_NOTE : S_SPEED_ALONE_NOTE;
+		return S_SPEED_ALONE_NOTE;
 	case HKR_LAST:
-		return hk_saves(&t, !p->s || p->s->rewind_on) ? S_SPEED_LAST_NOTE : S_SPEED_LAST_NEEDS_NOTE;
+		return S_SPEED_LAST_NOTE;
 	case HKR_GUIDE:    return S_SPEED_GUIDE_NOTE;
 	case HKR_G_REWIND: return S_SPEED_G_REWIND_NOTE;
 	case HKR_G_SLOW:
@@ -343,9 +358,14 @@ static str_id speed_row(hk_page *p, int id, const hk_table *t, const hk_table *b
 	case HKR_LAST:
 		/* Nothing to play where no rewind is saved */
 		name = S_SPEED_LAST;
-		*count = gpu ? 0 : hk_saves(t, !p->s || p->s->rewind_on) ? HK_LT_STEPS : 1;
-		*cur = *count == HK_LT_STEPS ? t->last : 0;
-		*was = *count == HK_LT_STEPS ? back->last : 0;
+		if (gpu) *count = 0;
+		else if (!hk_saves(t, !p->s || p->s->rewind_on)) {
+			*count = 1;
+			snprintf(txt[0], sizeof txt[0], "%s", T(S_SPEED_NEEDS_SAVES));
+			break;
+		} else *count = HK_LT_STEPS;
+		*cur = t->last;
+		*was = back->last;
 		snprintf(txt[HK_LT_OFF], sizeof txt[0], "%s", T(S_MENU_OFF_TITLE));
 		snprintf(txt[HK_LT_DAY], sizeof txt[0], "%s", T(S_SPEED_LAST_DAY));
 		snprintf(txt[HK_LT_ALWAYS], sizeof txt[0], "%s", T(S_SPEED_LAST_ALWAYS));
@@ -368,6 +388,17 @@ static str_id speed_row(hk_page *p, int id, const hk_table *t, const hk_table *b
 		break;
 	default:
 		name = S_SPEED_ALONE;
+		if (p->s) {
+			bool l2, r2;
+
+			/* A game that plays with both: nothing to turn on */
+			free_triggers(p->s, p->file, &l2, &r2);
+			if (!l2 && !r2) {
+				*count = 1;
+				snprintf(txt[0], sizeof txt[0], "%s", T(S_SPEED_NOT_HERE));
+				break;
+			}
+		}
 		*cur = t->alone;
 		*was = back->alone;
 		break;

@@ -222,6 +222,9 @@ static int game(menu_row *out)
 static hk_table g_hotkeys;
 static bool g_hotkeys_set;
 
+/* What L2 and R2 do alone in the game the pages are of, NULL for the game's own */
+static const char *g_alone[2];
+
 void ctl_set_hotkeys(const hk_table *t)
 {
 	if (t) g_hotkeys = *t;
@@ -769,20 +772,32 @@ bool ctl_game_known(const char *tag)
 bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
 {
 	/* What each core says it reads (RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS)
-	 * and reads, on RetroPad's L2 and R2: nothing. mGBA's are a turbo of L
-	 * and R, buttons no Game Boy has. */
+	 * and reads, on RetroPad's L2 and R2: nothing (TIC-80's are a mouse's,
+	 * with a mouse) */
 	static const char *const FREE[] = {
 		"snes9x2010", "snes9x", "snes9x_beehive", "genesis_plus_gx", "genesis_plus_gx_beehive",
-		"fceumm", "gambatte", "gpsp", "mednafen_ngp", "handy", "prosystem"
+		"picodrive", "fceumm", "gambatte", "gpsp", "mednafen_ngp", "handy", "prosystem",
+		"pokemini", "vecx", "fake08", "tic80",
+		/* Something the console's own pad does with no button of these
+		 * names: mGBA's a turbo of L and R, Beetle PCE's the switch of a
+		 * six-button pad. L2 and R2 Alone takes them, and Off gives them
+		 * back (2026-12-29). */
+		"mgba", "mednafen_pce_fast", "mednafen_pce_fast_beehive", "mednafen_supergrafx",
+		"mednafen_supergrafx_beehive"
 	};
 	const ctl_pad *pd = pad_for(tag, ext, core);
 	int i;
 
-	if (!pd || !core || label_set(&pd->pad[P_L2]) || label_set(&pd->pad[P_R2])) return false;
-	if (!strcmp(core, "mgba")) return !strcmp(tag, "GB") || !strcmp(tag, "GBC");
+	if (!pd || !core) return false;
 	for (i = 0; i < (int)(sizeof FREE / sizeof FREE[0]); i++)
 		if (!strcmp(core, FREE[i])) return true;
 	return false;
+}
+
+void ctl_set_alone(const char *l2, const char *r2)
+{
+	g_alone[0] = l2;
+	g_alone[1] = r2;
 }
 
 bool ctl_has_mic(const char *tag)
@@ -1044,6 +1059,12 @@ static int pad_rows(const ctl_game *g, crow *r)
 		const ctl_label *lab = i == P_DPAD && !g->doc ? dpad_label(g, pd) : &pd->pad[to[i]];
 		char said[sizeof r[n].val];
 
+		if ((i == P_L2 || i == P_R2) && g_alone[i - P_L2]) {
+			snprintf(r[n].key, sizeof r[n].key, "%s", KEY[i]);
+			snprintf(r[n].val, sizeof r[n].val, "%s", g_alone[i - P_L2]);
+			r[n++].pair = PAIR[i];
+			continue;
+		}
 		if (!label_set(lab)) continue;
 		label_say(lab, said, sizeof said);
 		snprintf(r[n].key, sizeof r[n].key, "%s", KEY[i] ? KEY[i] : T(S_CONTROLS_KEY_DPAD));

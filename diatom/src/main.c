@@ -4052,7 +4052,11 @@ static void rewsave_take(const char *path)
 
 static void rewsave_give(const char *path, bool ok, bool at_once)
 {
-	if (!g_rs.p || strcmp(path, g_rs.path)) return;
+	if (!g_rs.p) {
+		if (ok) rs_drop(path);
+		return;
+	}
+	if (strcmp(path, g_rs.path)) return;
 	if (ok) rs_write(path, g_rs.p, g_rs.n, at_once);
 	else free(g_rs.p);
 	g_rs.p = NULL;

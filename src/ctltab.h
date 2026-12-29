@@ -84,6 +84,9 @@ typedef struct {
 	bool        lstick_offered, lstick_on, lstick_own;
 	/* The Pak row's value, as gm_pak_name says it; NULL for no row */
 	const char *pak;
+	/* What L2 and R2 do with no SELECT held (hotkeys_alone), NULL for
+	 * what the table says */
+	const char *alone[2];
 	/* The Rumble row's value, the scope's level by name (rumble_scope);
 	 * NULL for no row. And whether the scope has a level of its own. */
 	const char *rumble;

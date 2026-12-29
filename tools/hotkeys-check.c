@@ -218,7 +218,7 @@ static void speeds(void)
 	   "from the start: Rewind by the system, 30 seconds, 1/2x, the tape's look, L2 and R2 alone");
 	ck(hk_rewinds(&t, true) && !hk_rewinds(&t, false), "Auto is the system's answer");
 	hk_run_speed(&t, true, true, true, s, sizeof s);
-	ck(!strcmp(s, "ffspeed=2\tslow=0.5\trewind=30\tvhs=1\talone=l2r2"), "what an SNES game is told");
+	ck(!strcmp(s, "ffspeed=2\tslow=0.5\trewind=30\tvhs=1\trewsave=1\tlasttime=day\talone=l2r2"), "what an SNES game is told");
 	hk_run_speed(&t, false, false, true, s, sizeof s);
 	ck(!strcmp(s, "ffspeed=2\tslow=0.5\tvhs=1\talone=r2"), "a heavier system's: no rewind=, and only the button it has free");
 	hk_run_speed(&t, false, false, false, s, sizeof s);

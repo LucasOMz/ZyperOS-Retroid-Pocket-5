@@ -2699,8 +2699,13 @@ SHOT_LIB["hotkeys-ff-set"] = {"hotkeys": "2;ffwd:y,mic:none"}
 # rewinds from the start, on one the player turns it on for, and on one that
 # cannot
 for _name, _row in (("ff", "120"), ("sound", "121"), ("rewind", "122"), ("length", "123"),
-                    ("slow", "124"), ("vhs", "125"), ("alone", "126")):
+                    ("slow", "124"), ("vhs", "125"), ("alone", "126"), ("last", "127"), ("saves", "128")):
     EXTRA.setdefault("speed-" + _name, ("demo", "PS1", ["--hotkeys", _row]))
+# Last Time On... with nothing kept to play, and the Button Guide, each row's line
+EXTRA.setdefault("speed-last-off", ("demo", "PS1", ["--hotkeys", "128"]))
+SHOT_LIB["speed-last-off"] = {"hotkeys": "2;rwsaves:0"}
+for _row in (140, 141, 142, 143, 146, 147, 148, 149, 150, 151, 152, 153):
+    EXTRA.setdefault("speed-guide-%d" % _row, ("demo", "SFC", ["--screen", "games", "--hk-game", "--hotkeys", str(_row)]))
 EXTRA.setdefault("speed-set", ("demo", "PS1", ["--hotkeys", "122"]))
 SHOT_LIB["speed-set"] = {"hotkeys": "2;ffspeed:max,ffmute:1,rwon:1,rwsecs:60,slow:0.25,vhs:0,alone:0"}
 for _name, _tag, _row in (("game", "SFC", "122"), ("game-alone", "SFC", "126"), ("game-heavy", "PS1", "122"),

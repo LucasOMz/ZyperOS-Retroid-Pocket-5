@@ -1808,8 +1808,16 @@ which have no L and R, they do nothing.
   tap it again.
 - **Slow motion:** tap SELECT+L2, and again to end it. While the game is fast
   or slow, a tap of SELECT+L2 is always back to normal speed.
-- **L2 and R2 alone:** in a game that does not use them, hold L2 or R2 without
-  SELECT for the same rewind and fast forward.
+- **L2 and R2 alone:** hold L2 or R2 without SELECT for the same rewind and
+  fast forward, in a game that does not need them. On Game Boy Advance and
+  TurboGrafx-16 they take the place of Turbo L and R and of the six-button
+  switch; turn **L2 and R2 Alone** off to have those back.
+- **While you hold Rewind:** Left and Right step one picture at a time, Up and
+  Down jump to a save or a mark, A sets a mark, B goes back to it and times
+  each try, and X saves the tape so far as a video.
+- **After a Load or a Reset:** rewind to before it, and it is undone.
+
+**Rewind and Speed > Button Guide** lists all of these with your own buttons.
 
 **MENU > System > Rewind and Speed** has the settings for every game, and the
 Controls tab's **Rewind and Speed** row in a game has them for This Game, the
@@ -1823,7 +1831,9 @@ system or Every Game:
 | **Slow Motion Speed** | `3/4x`, `1/2x` or `1/4x` |
 | **Sound** | `Follow Speed`, the game's sound faster, slower or backward with the picture, or `Off`, silence at every speed but the normal one |
 | **VHS Effect** | the lines, the jumps and the words of a video tape while a game rewinds, and its words at the other speeds |
-| **L2 and R2 Alone** | whether L2 and R2 work without SELECT. A game that uses them keeps them, whatever this says |
+| **L2 and R2 Alone** | whether L2 and R2 work without SELECT. `Not Available` in a game that needs both. A button you set to None in the Controls tab is free for it too |
+| **Last Time On...** | your last 10 seconds, played before a game goes on from its save: `Off`, `After a Day` away or `Always`. Any button skips it. It needs Rewind Saves |
+| **Rewind Saves** | `Auto`, `On` or `Off`: the last 10 seconds are kept beside each save state, so you can rewind as soon as you go on. Auto is on where Rewind's Auto is. Up to 0.3 MB a save there, about 2 MB on the heavier systems |
 
 Achievements go back with the game: the progress toward one is what it was at
 that moment, and one already won stays won.

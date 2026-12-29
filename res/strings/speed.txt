@@ -231,31 +231,17 @@ ru = Как на видеокассете.
 
 [speed.alone_note]
 note = The line under the list on speed.alone. SELECT is the button.
-en = Without SELECT, if unused.
-zh-Hans = 无需 SELECT，限游戏未使用时。
-es = Sin SELECT, si están libres.
-pt-BR = Sem SELECT, se estão livres.
-fr = Sans SELECT, s'ils sont libres.
-de = Ohne SELECT, wenn sie frei sind.
-ja = 空いていれば SELECT は不要。
-it = Senza SELECT, se sono liberi.
-vi = Không cần SELECT, nếu rảnh.
-ko = 쓰지 않는 게임에서 SELECT 없이
-ru = Без SELECT, если свободны.
-
-[speed.alone_used_note]
-note = The line under the list on speed.alone for a game that plays with L2 and R2 itself, so they stay its own.
-en = This game uses L2 and R2 itself.
-zh-Hans = 此游戏本身使用 L2 和 R2。
-es = Este juego usa L2 y R2.
-pt-BR = Este jogo usa L2 e R2.
-fr = Ce jeu se sert de L2 et R2.
-de = Dieses Spiel nutzt L2 und R2 selbst.
-ja = このゲームは L2 と R2 を使います。
-it = Questo gioco usa L2 e R2.
-vi = Trò chơi này dùng L2 và R2.
-ko = 이 게임은 L2와 R2를 사용합니다.
-ru = Эта игра сама использует L2 и R2.
+en = Without holding SELECT.
+zh-Hans = 无需按住 SELECT。
+es = Sin mantener SELECT.
+pt-BR = Sem segurar SELECT.
+fr = Sans maintenir SELECT.
+de = Ohne SELECT zu halten.
+ja = SELECTを押さずに使えます。
+it = Senza tenere SELECT.
+vi = Không cần giữ SELECT.
+ko = SELECT 없이 사용합니다.
+ru = Без удержания SELECT.
 
 [speed.last]
 note = A row: as a game goes on from its save, its last seconds are played first as a tape, as a TV series begins. Title Case where English writes one.
@@ -264,9 +250,9 @@ zh-Hans = 前情回顾
 es = Anteriormente...
 pt-BR = Anteriormente...
 fr = Précédemment...
-de = Was bisher geschah
+de = Rückblick
 ja = 前回のあらすじ
-it = Nelle puntate precedenti
+it = Riassunto
 vi = Lần trước...
 ko = 지난 이야기
 ru = В прошлый раз...
@@ -326,20 +312,6 @@ it = Mostra gli ultimi 10 s.
 vi = Phát lại 10 giây cuối.
 ko = 마지막 10초를 보여 줍니다.
 ru = Показывает последние 10 с.
-
-[speed.last_needs_note]
-note = The line under the list on speed.last while speed.saves is off.
-en = Turn on Rewind Saves to use this.
-zh-Hans = 需要先打开“保存倒带”。
-es = Activa Guardar rebobinado.
-pt-BR = Ative Salvar rebobinagem.
-fr = Activez Garder le rembobinage.
-de = Braucht Rückspulen sichern.
-ja = 「巻き戻しを保存」が必要。
-it = Attiva Salva riavvolgimento.
-vi = Cần bật Lưu tua lại.
-ko = 되감기 저장을 켜세요.
-ru = Включите сохранение перемотки.
 
 [speed.saves_note]
 note = The line under the list on speed.saves, for a system whose files are small.
@@ -732,3 +704,17 @@ it = Riavvolgi a prima e lascia.
 vi = Tua về trước đó rồi thả.
 ko = 그 전까지 되감고 놓기
 ru = Перемотайте до нее.
+
+[speed.needs_saves]
+note = The value of speed.last while speed.saves is off: a quiet row.
+en = No Rewind Saves
+zh-Hans = 未保存倒带
+es = Nada guardado
+pt-BR = Nada salvo
+fr = Rien de gardé
+de = Nichts gesichert
+ja = 保存なし
+it = Nulla salvato
+vi = Không lưu tua
+ko = 저장 안 함
+ru = Не сохраняется

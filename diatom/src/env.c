@@ -1274,7 +1274,8 @@ bool diatom_input_plain(int b)
 	uint32_t hold;
 
 	ensure_identity();
-	return b >= 0 && b < DIATOM_BTN_COUNT && button_map[b] == identity_map[b] && !turbo_period[b] &&
+	/* As it comes, or given nothing (-1) by the player */
+	return b >= 0 && b < DIATOM_BTN_COUNT && (button_map[b] == identity_map[b] || button_map[b] < 0) && !turbo_period[b] &&
 	       shift_src != b && !shift_set[b] && !((diatom_input_stick_keys(&hold) | hold) & DIATOM_BIT(b));
 }
 

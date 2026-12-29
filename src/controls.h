@@ -141,6 +141,8 @@ typedef struct {
  * Game's on the home's page, the game's in force on a game's. NULL is
  * ZyperOS's own, as before it is set. */
 void ctl_set_hotkeys(const hk_table *t);
+/* And what L2 and R2 do with no SELECT in the game they are of (hotkeys_alone) */
+void ctl_set_alone(const char *l2, const char *r2);
 
 /* ---------- the pages in glyphs (DESIGN.md 11.9) ----------------------------
  *

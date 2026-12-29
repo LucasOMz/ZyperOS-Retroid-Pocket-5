@@ -3,6 +3,7 @@
 #include "shareview_screen.h"
 #include "menukeys_screen.h"
 #include "hkstore.h"
+#include "hotkeys_screen.h"
 #include "hudmenu_screen.h"
 #include "dmodepreview.h"
 #include "../diatom/src/tapelook.h"
@@ -1551,13 +1552,19 @@ static void controls_pages(app *a, SDL_Texture *bg, const menu_style *over, void
 		/* The hotkeys this game plays with (src/hkstore.h) */
 		sysview *sv = &a->view[a->sys_cursor];
 		hk_table hk;
+		const char *l2 = NULL, *r2 = NULL;
 
-		if (sv->list.count > 0 && sv->cursor >= 0 && sv->cursor < sv->list.count)
-			hks_get(HKS_GAME, a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)].tag,
-			        sv_game(sv, sv->cursor)->file, &hk);
-		else
+		if (sv->list.count > 0 && sv->cursor >= 0 && sv->cursor < sv->list.count) {
+			const system_cfg *s = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
+			const char *file = sv_game(sv, sv->cursor)->file;
+
+			hks_get(HKS_GAME, s->tag, file, &hk);
+			hotkeys_alone(s, file, &l2, &r2);
+		} else {
 			hks_get(HKS_EVERY, NULL, NULL, &hk);
+		}
 		ctl_set_hotkeys(&hk);
+		ctl_set_alone(l2, r2);
 	}
 	pages = ctl_game_pages(&g);
 	width = game_controls_width(a, &g);
@@ -2278,11 +2285,10 @@ static int gm_menu_build(void *ctx, menu_row *rows, int max,
 }
 
 /* VHS Effect: the picture as a video recorder's pause has it, a bar of noise
- * running down out of it and PAUSE at its corner, clean after 2.6 s
+ * running down out of it and PAUSE at its corner, clean after
+ * tape-pause
  * (diatom/src/tapelook.h). Drawn here, not into Diatom's picture, which is
  * also a save's. */
-#define PAUSE_MS   2600
-#define PAUSE_FADE 400
 static struct { SDL_Surface *sf; SDL_Texture *tx; Uint32 at; int w, h; } g_pause;
 
 static void pause_end(void)
@@ -2311,7 +2317,7 @@ static void pause_begin(app *a, SDL_Surface *sf)
 static SDL_Texture *pause_picture(app *a)
 {
 	const Uint32 ms = SDL_GetTicks() - g_pause.at;
-	const double gone = ms <= PAUSE_MS ? 0.0 : (double)(ms - PAUSE_MS) / PAUSE_FADE;
+	const double gone = ms <= DS_MS_TAPE_PAUSE ? 0.0 : (double)(ms - DS_MS_TAPE_PAUSE) / DS_MS_TAPE_PAUSE_OUT;
 	const uint32_t *px;
 	tape_look l;
 	int w, h;
@@ -2322,7 +2328,7 @@ static SDL_Texture *pause_picture(app *a)
 		return NULL;
 	}
 	l = (tape_look){ .k = 1.0, .forward = true, .top = "PAUSE", .slow = true, .slow_ms = ms,
-	                 .still = PAUSE_MS, .still_y = .12, .gone = gone, .foot_gone = gone };
+	                 .still = DS_MS_TAPE_PAUSE, .still_y = .12, .gone = gone, .foot_gone = gone };
 	px = tape_draw(g_pause.sf->pixels, g_pause.sf->w, g_pause.sf->h, (size_t)g_pause.sf->pitch, 4, &l, ms, &w, &h);
 	if (!px) return NULL;
 	if (g_pause.tx && (g_pause.w != w || g_pause.h != h)) {

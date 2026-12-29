@@ -15,6 +15,8 @@
 /* `raw` (rw_pack's, freed here) goes beside the state at `state`, which is
  * whole on the card: on a thread, or at once. */
 void rs_write(const char *state, uint8_t *raw, size_t n, bool at_once);
+/* The state at `state` was written with none: one from before goes */
+void rs_drop(const char *state);
 /* The one on its way is on the card */
 void rs_wait(void);
 /* What is beside the state, malloc'd, and how many seconds ago it was

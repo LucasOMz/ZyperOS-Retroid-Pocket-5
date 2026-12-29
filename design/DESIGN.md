@@ -1013,6 +1013,8 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **arm-tap** | 40 | - | the motor's one short pulse as any hold on the settings pill is full (POWER's, SELECT's becoming MENU, Hold to Unlock opening, MENU+START's), at MENU > Sound > Rumble's level; none with no motor or with Rumble off |
 | **hold-record** | 600 | - | MENU and the Screenshot button held this long in a game start a recording; let go sooner, the screenshot of the press; while one runs the press ends it (DESIGN.md 11.61) |
 | **hold-rec-words** | 3000 | - | the recording pill's words, how to stop it, before they close to its dot and its time |
+| **tape-pause** | 2600 | - | the paused game as a tape on pause over the in-game menu, with VHS Effect on, before it clears (DESIGN.md 11.61) |
+| **tape-pause-out** | 400 | - | ...and its noise and its PAUSE going |
 | **rec-blink** | 1000 | - | the recording pill's dot, one blink: lit for the first half |
 | **hold-boost** | 1000 | - | a level key held this long on the top opens the boost past it; the charging cell fills over it, linearly, and drains back the same way when let go early |
 | **tap-gap** | 1000 | - | the most time between two presses on the top that count toward the three that open the boost; the charge drains after it |
@@ -11337,11 +11339,16 @@ as far as the game had come and Y puts it back where it was. A table kept from
 before (`1;`) that left the speed's three hotkeys as they came takes the new
 keys; one that changed any keeps the player's, and Rewind is None.
 
-**L2 and R2 alone**, held with no SELECT, rewind and fast forward too, in a
-game that uses neither: a core looked at and found to read neither
-(`ctl_free_triggers`), and no button the player gave them. Diatom is told which
-of the two are free (`alone=l2r2`), so a game never loses a button. Held only:
-a tap is nothing.
+**L2 and R2 alone**, held with no SELECT, rewind and fast forward too, where
+the game leaves them free: on a core found to read neither, or to read them for
+something the console's own pad has no such button for (`ctl_free_triggers`:
+mGBA's Turbo L and R, Beetle PCE's six-button switch), and on any system a
+button the player gave nothing. A button the player gave a job keeps it.
+Diatom is told which of the two are free (`alone=l2r2`), and the game does not
+see those. The Controls tab and the read-only pages then say Rewind and Fast
+Forward on them. Held only: a tap is nothing. Where a system does not rewind,
+L2 is slow motion while it is held. *(2026-12-29, the test on the R36S: "L2
+and R2 alone are not working in GBA" and in TurboGrafx-16 games.)*
 
 **Rewind and Speed** is their page, the other half of the hotkeys' table, with
 its scopes and its footer: **MENU > System > Rewind and Speed**, and a game's
@@ -11350,12 +11357,34 @@ its list: **Rewind** (Auto, On, Off; a system's and a game's On or Off, what
 Auto comes to there), **Rewind Length** (10, 30, 60 Seconds), **Fast Forward
 Speed** (1.5x, 2x, 3x, Max), **Slow Motion Speed** (3/4x, 1/2x, 1/4x),
 **Sound** (Off, Follow Speed), **VHS Effect** and **L2 and R2 Alone** (Off,
-On). Auto is on for the systems with a `rewind|` line in config/systems.cfg,
+On), **Last Time On...** (Off, After a Day, Always) and **Rewind Saves** (Auto,
+On, Off). A row that can do nothing here is quiet and says why in its value,
+as everywhere: L2 and R2 Alone **Not Available** where the game plays with
+both, Last Time On... **No Rewind Saves** while those are off. Auto is on for the systems with a `rewind|` line in config/systems.cfg,
 measured on the slowest handheld, and off for the rest, where the footer says
 the games may stutter. A system whose cores draw with the GPU cannot rewind:
 its row is quiet and says **Not Available**, and Rewind Length and VHS Effect
 are not there; slow motion and Fast Forward are. Reset Hotkeys puts the keys
 back and leaves these.
+
+**Button Guide**, the list's row under those, opens a list of every button of
+these, the buttons at the right as the Hotkeys list has them and one line on
+the row under the cursor at the foot: the player's own keys, those that work
+while Rewind is held under a line of their own, and only what this game can do.
+It is a list and not a read-only page (11.28) because each row needs its line.
+
+**While Rewind is held:** R2 goes forward again, Left and Right step a
+picture at a time, A sets a mark and B goes back to it and times the try, Up
+and Down jump to a save or a mark, X keeps the tape so far as a video and Y
+puts the game back where it was. A Load or a Reset is on the tape too, so a
+rewind right after one undoes it.
+
+**Rewind Saves** puts the last 10 seconds beside a save state, as
+`<state less .state>.rew` (diatom/src/rewsave.h): the changes and the pad, no
+pictures. It is bound to its state's own bytes and left alone beside another;
+the state is the same file with it and without it. It goes with its state in a
+rename, a delete and Sync. **Last Time On...** plays those seconds as a game
+goes on from its save, and any button ends it.
 
 **How it goes back** is Diatom's (diatom/src/rewind.h): a state of the game a
 few times a second, each kept as what changed, with the pictures and the sound

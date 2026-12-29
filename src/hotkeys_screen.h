@@ -40,6 +40,9 @@ void speed_ingame(app *a, const menu_style *over, void *ctx, const system_cfg *s
  * hk_run and hk_run_speed), for its RUN; and sent to the game that runs, as
  * SETHOTKEYS, after a change to it or to what its buttons do */
 void hotkeys_run(const system_cfg *s, const char *file, char *keys, size_t kn, char *speed, size_t sn);
+/* What L2 and R2 do in a game with no SELECT held, by name: NULL where the
+ * button is the game's */
+void hotkeys_alone(const system_cfg *s, const char *file, const char **l2, const char **r2);
 void hotkeys_send(const system_cfg *s, const char *file);
 
 /* A speed as the speed pop-up says it, in the language, from quarters of the

@@ -3,6 +3,8 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <unistd.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -98,6 +100,15 @@ void rs_write(const char *state, uint8_t *raw, size_t n, bool at_once)
 	W.n = n;
 	if (!at_once && !pthread_create(&W.th, NULL, run, NULL)) W.busy = true;
 	else run(NULL);
+}
+
+void rs_drop(const char *state)
+{
+	char path[1024];
+
+	rs_wait();
+	if (name_of(state, path, sizeof path) && unlink(path) && errno != ENOENT)
+		fprintf(stderr, "diatom: %s stays: %s\n", path, strerror(errno));
 }
 
 uint8_t *rs_read(const char *state, size_t *n, long *age)

@@ -1523,6 +1523,9 @@ void keep_refused_resume(const char *st)
 	if (sl > 6 && !strcmp(slash + 1 + sl - 6, ".state")) {
 		snprintf(bmp, sizeof bmp, "%.*s.bmp", (int)(sl - 6), slash + 1);
 		syncconfl_set_aside(dir, vdir, bmp);
+		/* and its saved rewind */
+		snprintf(bmp, sizeof bmp, "%.*s.rew", (int)(sl - 6), slash + 1);
+		syncconfl_set_aside(dir, vdir, bmp);
 	}
 	wdog_release();
 }
