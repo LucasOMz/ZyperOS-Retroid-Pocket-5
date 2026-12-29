@@ -142,6 +142,9 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    before going on. Where the name printed on a board and its tree disagree
    about the panel, the tree is right, as it drives that screen. The stock
    card is never the card written unless its own checkbox is selected.
+   A ZyperOS card is read by its own `r36s-boot.txt`: the board it names is
+   selected, and one that names only its screen panel shows the boards that
+   have it. It can still be the card written.
 6. **Choose your ZyperOS.** **Latest release**, downloaded from GitHub and
    checked against the release's `SHA256SUMS`; or **Image file**, an
    `.img.xz` or `.img` on this computer. A file with a `SHA256SUMS` beside
@@ -150,7 +153,7 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
 7. **Erase and install** (New Install). Says what will be erased, and waits
    for **Erase this card** to be selected. **Verify data after writing**, on
    to start with, reads back everything written. An Update is always read
-   back.
+   back. Its last page is **Ready to update**.
 
    An R36S card's update has **Fix a dark screen** here, for a handheld that
    shows nothing since an update: the same update, with `zy_start=plain` and
