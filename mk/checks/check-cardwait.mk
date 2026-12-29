@@ -2,9 +2,10 @@ CHECKS += check-cardwait
 #| an upload to a card that stops taking bytes: the launcher's loop, which File Transfer's server
 #| is a slice of, never waits for it - not while the file comes, not at its end, and not at Cancel
 #| Now, the page's Stop sending, a broken connection or the close, which all come back at once; the
-#| page still answers; and once the card takes bytes again the stopped file's part is gone, a file
-#| sent again or gone on with is whole, and one it would replace is as it was. The card's calls go
-#| through the check's own gate
+#| page still answers, how much of a file is here too, at once and with what has arrived, so on a
+#| slow card it does not take the handheld for gone; and once the card takes bytes again the stopped
+#| file's part is gone, a file sent again or gone on with is whole, and one it would replace is as
+#| it was. The card's calls go through the check's own gate
 check-cardwait: build-native/cardwait-check
 	@./build-native/cardwait-check
 

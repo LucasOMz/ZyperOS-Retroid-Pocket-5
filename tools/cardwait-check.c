@@ -12,9 +12,9 @@
  *
  * A real server, a real client and a real folder, and a gate in the card's
  * calls (the Makefile's -D of each): shut, the card takes nothing until it is
- * opened again. No time is measured. The loop's own thread in a card's call
- * while the gate is shut is the fault, and it is let through so that the check
- * can say where. */
+ * opened again; slow, it takes one write in so many turns of the loop. No time
+ * is measured. The loop's own thread in a card's call while the gate is shut is
+ * the fault, and it is let through so that the check can say where. */
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <errno.h>
@@ -38,6 +38,8 @@
 /* A wait below ends as soon as what it waits for holds; this long only when it never does */
 #define WAIT_MS 20000
 #define FILE_BYTES (12u << 20)
+#define HALF       (6L << 20)       /* sent before the card stops */
+#define AFTER      (2L << 20)       /* sent once it has: no more than the server takes in without the card */
 
 static int failures;
 #define CHECK(cond, ...)                                                      \
@@ -57,14 +59,17 @@ static pthread_t       g_loop;              /* the launcher's thread */
 static pthread_mutex_t g_m = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_c = PTHREAD_COND_INITIALIZER;
 static bool            g_shut;
-static int             g_held;              /* calls that wait at the gate now */
 static int             g_loop_waits;        /* the loop's own, in this part of the check */
 static char            g_where[64];
+static long            g_turns, g_slow;     /* the loop's turns, and how many of them a write of a file's bytes takes */
 static atomic_bool     g_lose;              /* the next write of a file's bytes fails */
 
+/* `fd` is a file or a folder of the card's; g_is_part: a part-file */
+static _Thread_local bool g_is_part;
 static bool on_card(int fd)
 {
 	char p[PATH_MAX];
+	size_t len;
 #ifdef __APPLE__
 	if (fcntl(fd, F_GETPATH, p) != 0) return false;
 #else
@@ -75,25 +80,39 @@ static bool on_card(int fd)
 	if ((n = readlink(l, p, sizeof p - 1)) < 0) return false;
 	p[n] = '\0';
 #endif
+	len = strlen(p);
+	g_is_part = len > 5 && !strcmp(p + len - 5, ".part");
 	return !strncmp(p, g_card, strlen(g_card));
 }
+
+/* A card that takes the length and loses the bytes, and says so once */
+static bool loses(int fd) { return g_lose && on_card(fd) && g_is_part && atomic_exchange(&g_lose, false); }
 
 static void gate(int fd, const char *what)
 {
 	int err = errno;
+	bool loop = pthread_equal(pthread_self(), g_loop), write = strstr(what, "write") != NULL;
 
 	pthread_mutex_lock(&g_m);
-	if (g_shut && on_card(fd)) {
-		if (pthread_equal(pthread_self(), g_loop)) {
+	if ((g_shut || (g_slow && write)) && on_card(fd) && (g_shut || g_is_part)) {
+		if (loop) {
 			if (!g_loop_waits++) snprintf(g_where, sizeof g_where, "%s", what);
 		} else {
-			g_held++;
-			while (g_shut) pthread_cond_wait(&g_c, &g_m);
-			g_held--;
+			long due = g_turns + g_slow;
+
+			while (g_shut || (g_slow && write && g_turns < due)) pthread_cond_wait(&g_c, &g_m);
 		}
 	}
 	pthread_mutex_unlock(&g_m);
 	errno = err;
+}
+
+static void slower(long turns)
+{
+	pthread_mutex_lock(&g_m);
+	g_slow = turns;
+	pthread_cond_broadcast(&g_c);
+	pthread_mutex_unlock(&g_m);
 }
 
 static void shut(bool on)
@@ -130,8 +149,7 @@ ssize_t gate_pwrite(int fd, const void *b, size_t n, off_t at);
 ssize_t gate_pwrite(int fd, const void *b, size_t n, off_t at)
 {
 	gate(fd, "pwrite");
-	/* A card that takes the length and loses the bytes, and says so once */
-	if (on_card(fd) && atomic_exchange(&g_lose, false)) {
+	if (loses(fd)) {
 		void *no = calloc(1, n);
 
 		(void)!pwrite(fd, no, n, at);
@@ -142,7 +160,19 @@ ssize_t gate_pwrite(int fd, const void *b, size_t n, off_t at)
 	return pwrite(fd, b, n, at);
 }
 size_t gate_fwrite(const void *b, size_t s, size_t n, FILE *f);
-size_t gate_fwrite(const void *b, size_t s, size_t n, FILE *f) { gate(fileno(f), "fwrite"); return fwrite(b, s, n, f); }
+size_t gate_fwrite(const void *b, size_t s, size_t n, FILE *f)
+{
+	gate(fileno(f), "fwrite");
+	if (loses(fileno(f))) {
+		void *no = calloc(s, n);
+
+		(void)!fwrite(no, s, n, f);
+		free(no);
+		errno = EIO;
+		return 0;
+	}
+	return fwrite(b, s, n, f);
+}
 int gate_fclose(FILE *f);
 int gate_fclose(FILE *f)
 {
@@ -182,6 +212,7 @@ typedef struct {
 	char         head[1024];
 	const char  *body;
 	size_t       len;
+	_Atomic long upto;          /* so much of the body may go by now */
 	int          fd;
 	char         said[4096];
 	int          status;
@@ -198,8 +229,18 @@ static void *asking(void *u)
 	ssize_t w;
 
 	while (at < n && (w = send(q->fd, q->head + at, n - at, QUIET)) > 0) at += (size_t)w;
-	while ((size_t)q->sent < q->len &&
-	       (w = send(q->fd, q->body + q->sent, q->len - (size_t)q->sent, QUIET)) > 0) q->sent += w;
+	while ((size_t)q->sent < q->len) {
+		char c;
+
+		if (q->sent >= q->upto) {
+			/* Held back, unless the server has said something or is gone */
+			if (recv(q->fd, &c, 1, MSG_PEEK | MSG_DONTWAIT) >= 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) break;
+			usleep(1000);
+			continue;
+		}
+		if ((w = send(q->fd, q->body + q->sent, (size_t)(q->upto - q->sent), QUIET)) <= 0) break;
+		q->sent += w;
+	}
 	while (got + 1 < sizeof q->said && (w = recv(q->fd, q->said + got, sizeof q->said - 1 - got, 0)) > 0) {
 		long cl = 0;
 
@@ -214,8 +255,9 @@ static void *asking(void *u)
 	return NULL;
 }
 
-/* A request on a thread of its own, as a browser's is beside the loop */
-static ask *start(const char *method, const char *path, const char *body, size_t len)
+/* A request on a thread of its own, as a browser's is beside the loop: the first `upto` bytes of its body
+ * for now */
+static ask *start_to(const char *method, const char *path, const char *body, size_t len, long upto)
 {
 	ask *q = calloc(1, sizeof *q);
 
@@ -223,9 +265,15 @@ static ask *start(const char *method, const char *path, const char *body, size_t
 	         method, path, g_cookie, len);
 	q->body = body;
 	q->len = len;
+	q->upto = upto;
 	q->fd = dial();
 	pthread_create(&q->th, NULL, asking, q);
 	return q;
+}
+
+static ask *start(const char *method, const char *path, const char *body, size_t len)
+{
+	return start_to(method, path, body, len, (long)len);
 }
 
 static int end(ask *q, char *said, size_t n)
@@ -250,7 +298,17 @@ static void hang_up(ask *q)
 /* ---- the loop --------------------------------------------------------------- */
 
 static hare_stats g_st;
-static void turn(void) { hare_poll(); hare_status(&g_st); usleep(300); }
+static void turn(void)
+{
+	hare_poll();
+	hare_status(&g_st);
+	pthread_mutex_lock(&g_m);
+	g_turns++;
+	if (g_slow) pthread_cond_broadcast(&g_c);
+	pthread_mutex_unlock(&g_m);
+	usleep(300);
+}
+static void turns(int n) { while (n-- > 0) turn(); }
 
 /* The loop goes round until `cond` holds: false when it never did */
 #define UNTIL(cond) ({ unsigned t0_ = now_ms32(); while (!(cond) && now_ms32() - t0_ < WAIT_MS) turn(); (bool)(cond); })
@@ -317,6 +375,46 @@ static ask *about(const char *method, const char *name)
 	return start(method, p, NULL, 0);
 }
 
+/* The page's question about a file, and what it was told */
+typedef struct {
+	bool answered, busy, stopping;
+	long have;
+} here;
+static here told(const char *said)
+{
+	const char *h = strstr(said, "\"have\":");
+
+	return (here){ h != NULL, strstr(said, "\"busy\":true") != NULL, strstr(said, "\"stopping\":true") != NULL,
+	               h ? atol(h + 7) : -1 };
+}
+
+/* The same while the card stands, which it may do for as long as it likes: the answer is not to wait for it */
+static here asked(const char *name, const char *when)
+{
+	ask *r = about("GET", name);
+	char said[4096] = "";
+
+	if (UNTIL(r->over)) (void)end(r, said, sizeof said);
+	else hang_up(r);
+	CHECK(told(said).answered, "%s: how much is here of it had no answer while the card stood", when);
+	return told(said);
+}
+
+/* ...until all that was sent of it is counted, and its connection seen as it is */
+static here asked_until(const char *name, long have, bool busy, const char *when)
+{
+	here h;
+	int i = 0;
+
+	do {
+		h = asked(name, when);
+		turns(20);
+	} while (h.answered && (h.have != have || h.busy != busy) && ++i < 200);
+	CHECK(!h.answered || (h.have == have && h.busy == busy), "%s: %ld bytes of it had come, and %ld are said to be here%s",
+	      when, have, h.have, h.busy == busy ? "" : busy ? ", with nobody writing it" : ", still being written");
+	return h;
+}
+
 static bool open_up(void)
 {
 	char said[4096], *c;
@@ -334,13 +432,13 @@ static bool open_up(void)
 /* As the page does after a break: how much is there, and the rest of it, until it is in */
 static void go_on(const char *name, long least)
 {
-	char said[4096], rel[64], *h;
+	char said[4096], rel[64];
 
 	for (int tries = 0; tries < 5; tries++) {
-		long have = -1;
+		long have;
 
 		CHECK(run(about("GET", name), said, sizeof said) == 200, "what is there of %s: %.40s", name, said);
-		if ((h = strstr(said, "\"have\":"))) have = atol(h + 7);
+		have = told(said).have;
 		CHECK(have >= least && have < (long)FILE_BYTES, "%s: %ld bytes kept", name, have);
 		if (have < 0) break;
 		if (run(start("PUT", put_path(name, have), g_bytes + have, sizeof g_bytes - (size_t)have), said, sizeof said) == 200) break;
@@ -357,20 +455,25 @@ static void never_waited(const char *when)
 	      g_where);
 }
 
-/* A file on its way, and the card stops taking bytes in the middle of it */
-static ask *stalled(const char *name)
+/* A file on its way, `upto` bytes of it on the card, and the card stops taking any: then `after` more come */
+static ask *stalled(const char *name, const char *path, long upto, long after)
 {
-	ask *q = start("PUT", put_path(name, 0), g_bytes, sizeof g_bytes);
+	ask *q = start_to("PUT", path, g_bytes, sizeof g_bytes, upto);
 	struct stat st;
 	char part[64];
 
 	snprintf(part, sizeof part, "PSP/%s.part", name);
-	CHECK(UNTIL(there(part, &st) && st.st_size >= (2 << 20)), "%s did not begin", name);
+	CHECK(UNTIL(q->sent >= upto && there(part, &st) && st.st_size >= upto - (1 << 20)), "%s did not begin", name);
+	/* ...all of them, but for what an older server keeps in a buffer of its own */
+	for (int i = 0; i < 2000 && there(part, &st) && st.st_size < upto; i++) turn();
+	turns(20);
 	shut(true);
-	for (int i = 0; i < 500; i++) turn();
-	CHECK(!q->over, "%s ended with the card shut", name);
+	q->upto = upto + after;
+	(void)UNTIL(q->sent >= upto + after);
+	turns(500);
 	return q;
 }
+static ask *stands(const char *name) { return stalled(name, put_path(name, 0), HALF, AFTER); }
 
 static void rm(const char *dir)
 {
@@ -395,6 +498,8 @@ int main(void)
 	char tmp[] = "/tmp/zyperos-cardwait-XXXXXX", p[PATH_MAX * 2], said[4096];
 	struct stat st;
 	ask *q, *r;
+	here h;
+	bool was_let;               /* the loop came through the gate: what follows is not the card's doing */
 
 	printf("cardwait-check: an upload never makes the launcher's loop wait for the card\n");
 	if (!mkdtemp(tmp) || !realpath(tmp, g_root)) return 2;
@@ -417,10 +522,11 @@ int main(void)
 
 	/* The card stops in the middle: the page still answers, and Cancel Now and the close come back at once */
 	begin();
-	q = stalled("cancel.iso");
+	q = stands("cancel.iso");
 	r = start("GET", "/api/list?p=roms", NULL, 0);
 	CHECK(run(r, said, sizeof said) == 200, "the page did not answer while the card stood: %.40s", said);
 	never_waited("receiving");
+	was_let = g_loop_waits > 0;
 	begin();
 	hare_drop_paused();
 	never_waited("Cancel Now");
@@ -428,7 +534,7 @@ int main(void)
 	hare_stop();
 	never_waited("closing after Cancel Now");
 	(void)end(q, NULL, 0);
-	CHECK(there("PSP/cancel.iso.part", NULL), "the part went with the card shut: the gate does not hold what it should");
+	CHECK(was_let || there("PSP/cancel.iso.part", NULL), "the part went with the card shut: the gate does not hold what it should");
 	/* Opened again at once, with the card still shut */
 	begin();
 	{
@@ -445,39 +551,94 @@ int main(void)
 
 	/* The page's Stop sending, answered once the part is gone, and the same file sent anew meanwhile: the
 	 * old part's end never takes the new one */
+	q = stands("stop.iso");
 	begin();
-	q = stalled("stop.iso");
 	hang_up(q);
 	r = about("DELETE", "stop.iso");
-	for (int i = 0; i < 300; i++) turn();
+	turns(300);
 	never_waited("Stop sending");
+	h = asked("stop.iso", "a file that was stopped");
+	CHECK(!h.answered || (h.have == 0 && !h.busy), "a stopped file is said to be here, %ld bytes of it", h.have);
+	CHECK(!h.answered || h.stopping == there("PSP/stop.iso.part", NULL), "a stopped file's part is %s, and that is not said",
+	      h.stopping ? "gone" : "still to go");
+	begin();
 	q = start("PUT", put_path("stop.iso", 0), g_bytes, sizeof g_bytes);
-	for (int i = 0; i < 300; i++) turn();
+	turns(300);
 	never_waited("the same file sent again");
 	shut(false);
 	CHECK(run(r, said, sizeof said) == 200, "Stop sending: %.40s", said);
 	CHECK(run(q, said, sizeof said) == 200, "sent again: %.40s", said);
 	CHECK(whole("PSP/stop.iso"), "the file sent again is not what was sent");
+	h = asked("stop.iso", "a file in place");
+	CHECK(!h.stopping && h.have == (long)FILE_BYTES, "a file in place is said to be stopping, or not here");
 
 	/* The card stops at the end: no name and no answer before the file is on it */
 	begin();
-	q = start("PUT", put_path("end.iso", 0), g_bytes, sizeof g_bytes);
-	CHECK(UNTIL(there("PSP/end.iso.part", &st) && st.st_size >= (FILE_BYTES - (3 << 20))), "end.iso did not come");
-	shut(true);
-	for (int i = 0; i < 2000; i++) turn();
-	CHECK(!q->over && !there("PSP/end.iso", NULL), "a file took its name before it was on the card");
+	q = stalled("end.iso", put_path("end.iso", 0), (long)FILE_BYTES - 1, 1);
+	turns(1500);
 	never_waited("the end of a file");
+	CHECK(g_loop_waits || (!q->over && !there("PSP/end.iso", NULL)), "a file took its name before it was on the card");
 	shut(false);
 	CHECK(run(q, said, sizeof said) == 200 && whole("PSP/end.iso"), "the end: %.40s", said);
 
-	/* A connection that breaks with the card shut, and goes on from what is there */
+	/* A connection that breaks with the card shut. The page asks how much is here while the file comes, after
+	 * the break and about another file: told at once each time, and what it is told is so - it goes on from
+	 * there and nowhere else, once the card has it */
+	q = stands("broken.iso");
 	begin();
-	q = stalled("broken.iso");
+	(void)asked_until("broken.iso", HALF + AFTER, true, "a file on its way");
+	h = asked("other.iso", "another file meanwhile");
+	CHECK(!h.answered || (h.have == 0 && !h.busy && !h.stopping), "a file never sent is said to be here, or on its way");
+	never_waited("a page that asks");
+	begin();
 	hang_up(q);
-	for (int i = 0; i < 300; i++) turn();
+	turns(300);
 	never_waited("a broken connection");
+	h = asked_until("broken.iso", HALF + AFTER, false, "a file whose connection broke");
 	shut(false);
-	go_on("broken.iso", 2 << 20);
+	if (h.answered) {
+		CHECK(run(start("PUT", put_path("broken.iso", h.have), g_bytes + h.have, sizeof g_bytes - (size_t)h.have), said,
+		          sizeof said) == 200, "the file does not go on from where it was said to be: %.40s", said);
+		CHECK(whole("PSP/broken.iso"), "broken.iso went on, and is not what was sent");
+	} else go_on("broken.iso", HALF);
+
+	/* A card that takes a file, a write in WRITE turns, slower than the file comes. The page asks as it does
+	 * after a pause (res/web/app.js, askAgain): it waits as long as two writes, then as long as one, and asks
+	 * again; ten minutes with no answer and it lets go of the file. A second browser's file begins meanwhile */
+	{
+#define WRITE 1000
+		int asks = 0, answers = 0;
+		long had;
+
+		begin();
+		slower(WRITE);
+		q = start("PUT", put_path("slow.iso", 0), g_bytes, sizeof g_bytes);
+		CHECK(UNTIL(there("PSP/slow.iso.part", &st) && st.st_size > 0), "slow.iso did not begin");
+		for (; asks < 3 && !q->over; asks++) {
+			had = there("PSP/slow.iso.part", &st) ? (long)st.st_size : 0;
+			r = about("GET", "slow.iso");
+			for (int i = 0; i < 2 * WRITE && !r->over; i++) turn();
+			if (r->over) {
+				answers++;
+				(void)end(r, said, sizeof said);
+				h = told(said);
+				CHECK(h.have >= had && h.have <= (long)FILE_BYTES, "a slow file: %ld bytes are said to be here, and the card has %ld",
+				      h.have, had);
+			} else hang_up(r);
+			turns(WRITE);
+		}
+		never_waited("a slow card");
+		CHECK(g_loop_waits || (answers > 0 && answers >= asks - 1), "a slow card: the page asked %d times how much is here, and had %d answers",
+		      asks, answers);
+		if (answers) {
+			r = start("PUT", put_path("second.iso", 0), g_bytes, sizeof g_bytes);
+			CHECK(UNTIL(there("PSP/second.iso.part", NULL)) && !q->over, "a second file waited for the end of a slow one");
+			slower(0);
+			CHECK(run(r, said, sizeof said) == 200 && whole("PSP/second.iso"), "the second file: %.40s", said);
+		}
+		slower(0);
+		CHECK(run(q, said, sizeof said) == 200 && whole("PSP/slow.iso"), "the slow file: %.40s", said);
+	}
 
 	/* A write the card refuses: said, and what is kept ends before it, so the file that goes on is whole */
 	q = start("PUT", put_path("lost.iso", 0), g_bytes, sizeof g_bytes);
@@ -496,10 +657,7 @@ int main(void)
 		char rep[256];
 
 		snprintf(rep, sizeof rep, "%s&replace=1", put_path("plain.iso", 0));
-		q = start("PUT", rep, g_bytes, sizeof g_bytes);
-		CHECK(UNTIL(there("PSP/plain.iso.part", &st) && st.st_size >= (2 << 20)), "the new one did not begin");
-		shut(true);
-		for (int i = 0; i < 300; i++) turn();
+		q = stalled("plain.iso", rep, HALF, AFTER);
 	}
 	begin();
 	hare_stop();
@@ -511,7 +669,17 @@ int main(void)
 	hare_drop_paused();
 	CHECK(UNTIL(!there("PSP/plain.iso.part", NULL)), "the dropped part stayed");
 	CHECK(whole("PSP/plain.iso"), "the file there before went");
+
+	/* One that does not say which file it is, all of it here and its end not on the card yet at the close:
+	 * nobody goes on with it, and its part goes by itself */
+	q = stalled("bare.iso", "/api/file?p=roms/PSP/bare.iso", (long)FILE_BYTES - 1, 1);
+	begin();
 	hare_stop();
+	never_waited("closing at the end of a file");
+	(void)end(q, NULL, 0);
+	shut(false);
+	for (unsigned t0 = now_ms32(); there("PSP/bare.iso.part", NULL) && now_ms32() - t0 < WAIT_MS;) usleep(300);
+	CHECK(!there("PSP/bare.iso.part", NULL) && !there("PSP/bare.iso", NULL), "a file closed at its end stayed");
 
 	rm(g_root);
 	if (failures) { printf("cardwait-check: %d FAILED\n", failures); return 1; }

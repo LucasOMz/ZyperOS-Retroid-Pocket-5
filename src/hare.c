@@ -742,11 +742,15 @@ static int part_drop(const char *part)
  * and whose delete waits for them: a job after them on the card's line
  * (src/cardwork.h), so nobody here does. What is under its name until then goes
  * with it, so a part of that name is made only once the line rests */
-typedef struct {
-	cardwork w;
-	int      dir;
-	char     leaf[NAME_MAX + 1];
+typedef struct part_going {
+	cardwork           w;
+	int                dir;
+	char               path[XFER_PATH_MAX];
+	const char        *leaf;        /* its name, in `path` */
+	struct part_going *more;
 } part_going;
+
+static part_going *g_going;             /* let go of and not gone yet */
 
 static void part_go(cardwork *w)
 {
@@ -758,8 +762,21 @@ static void part_go(cardwork *w)
 
 static void part_gone(cardwork *w)
 {
+	part_going **at = &g_going;
+
+	while (*at && &(*at)->w != w) at = &(*at)->more;
+	if (*at) *at = (*at)->more;
 	free(w);
 	g_parts_unsure = true;          /* its line comes off (parts_settle) */
+}
+
+static bool part_goes(const char *part)
+{
+	const part_going *g;
+
+	for (g = g_going; g; g = g->more)
+		if (!strcmp(g->path, part)) return true;
+	return false;
 }
 
 static void part_let_go(const char *part)
@@ -770,8 +787,11 @@ static void part_let_go(const char *part)
 	struct stat st;
 
 	if (g && dir >= 0 && fstat(dir, &st) == 0 &&
-	    snprintf(g->leaf, sizeof g->leaf, "%s", leaf) < (int)sizeof g->leaf) {
+	    snprintf(g->path, sizeof g->path, "%s", part) < (int)sizeof g->path) {
 		g->dir = dir;
+		g->leaf = g->path + (leaf - part);
+		g->more = g_going;
+		g_going = g;
 		cardwork_add(cardwork_line(st.st_dev), &g->w, part_go, part_gone);
 		return;
 	}
@@ -2085,6 +2105,8 @@ typedef struct {
 	unsigned   last;           /* kept_now() at its last byte, or when placed */
 	httpd_req *writer;         /* the request writing it now, or NULL: paused */
 	long long  from;           /* where that request's body starts in it */
+	long long  coming;         /* what had arrived when that request ended, while
+	                            * the card may not have it all yet; 0 after */
 	time_t     placed;         /* mtime of the file it put under its name, which
 	                            * a PUT of it again may replace; 0: none */
 } kept_up;
@@ -2135,17 +2157,29 @@ static kept_up *kept_writing(const httpd_req *r)
 	return NULL;
 }
 
+/* Its writer is over: what had arrived of it goes onto the card after this */
+static void kept_left(kept_up *k)
+{
+	k->coming = k->from + httpd_body_got(k->writer);
+	k->writer = NULL;
+	k->last = kept_now();
+}
+
 /* Its writer ended by someone else - the PUT that goes on from it, the page
  * stopping it, a part pushed out: the connection closed, with what arrived
  * kept (httpd_drop) or, `wanted` no more, only what is on the card, and counted
  * out as on_end would have */
 static void kept_unwrite(kept_up *k, bool wanted)
 {
-	if (!k->writer) return;
-	if (wanted) httpd_drop(k->writer);
-	else httpd_discard(k->writer);
-	k->writer = NULL;
-	k->last = kept_now();
+	httpd_req *r = k->writer;
+
+	if (!r) return;
+	kept_left(k);
+	if (wanted) httpd_drop(r);
+	else {
+		httpd_discard(r);
+		k->coming = 0;
+	}
 	if (g_uploads > 0) g_uploads--;
 }
 
@@ -2181,16 +2215,22 @@ static kept_up *kept_slot(void)
 }
 
 /* How much of it is here: all of it once in place; what its writer has had,
- * or the part's size with nobody writing it; never past the file's size (a
- * break can leave part of the page's trailer after the file's last byte) */
-static long long kept_have(const kept_up *k)
+ * and what a writer that ended had had, while its last bytes may still be on
+ * their way to the card; or the part's size once nothing is. Never past the
+ * file's size (a break can leave part of the page's trailer after the file's
+ * last byte). It waits for nothing. A card that then refuses one of those last
+ * bytes leaves a shorter part: the PUT that goes on is made with nothing on its
+ * way, so it is refused with the size there is */
+static long long kept_have(kept_up *k)
 {
 	char part[XFER_PATH_MAX];
 	struct stat st;
 	long long have = 0;
 
 	if (k->done) return k->size;
+	if (cardwork_idle()) k->coming = 0;
 	if (k->writer) have = k->from + httpd_body_got(k->writer);
+	else if (k->coming) have = k->coming;
 	else if (part_of(k->abs, part, sizeof part) && card_lstat(part, &st) == 0 && S_ISREG(st.st_mode))
 		have = (long long)st.st_size;
 	return have < k->size ? have : k->size;
@@ -2360,12 +2400,12 @@ static bool card2_refused(httpd_req *r, bool done)
  * screen's bar while nothing arrives. False with none. */
 static bool kept_newest(long long *got, long long *total)
 {
-	const kept_up *best = NULL;
+	kept_up *best = NULL;
 	unsigned now = kept_now();
 	int i;
 
 	for (i = 0; i < KEPT_MAX; i++) {
-		const kept_up *k = &g_kept[i];
+		kept_up *k = &g_kept[i];
 
 		if (!k->used || k->done || k->writer || now - k->last >= HARE_PAUSE_MS) continue;
 		if (!best || now - k->last < now - best->last) best = k;
@@ -2801,7 +2841,7 @@ static void refuse_write(httpd_req *r, const char *raw)
 /* GET: how much of that file is here; DELETE: its part, gone */
 static void route_upload(httpd_req *r, bool del)
 {
-	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160], yes[4];
+	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], part[XFER_PATH_MAX], json[160], yes[4];
 	long long size, mod, have = 0, from;
 	struct stat st;
 	kept_up *k;
@@ -2854,8 +2894,9 @@ static void route_upload(httpd_req *r, bool del)
 		busy = k->writer != NULL;
 		done = k->done;
 	}
-	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s",
-	             have, size, busy ? "true" : "false", done ? "true" : "false");
+	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s,\"stopping\":%s",
+	             have, size, busy ? "true" : "false", done ? "true" : "false",
+	             part_of(abs, part, sizeof part) && part_goes(part) ? "true" : "false");
 	hj_put(&o, json, (size_t)n);
 	/* The name got a file, and the PUT would be refused: said here, in the
 	 * same words, for a page that never heard the PUT's own answer */
@@ -2890,8 +2931,7 @@ static void on_end(httpd_req *r, bool whole, void *ctx)
 	if (!tag) return;
 	/* An upload that says which file it is broke: kept to go on with */
 	if (tag == TAG_RECEIVING && (k = kept_writing(r))) {
-		k->writer = NULL;
-		k->last = kept_now();
+		kept_left(k);
 		if (g_uploads > 0) g_uploads--;
 		note(T(S_HARE_PAUSED), base_of(k->abs));
 		return;
@@ -3183,15 +3223,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * of a list. It is on the card before the answer says so, and with a file's
 	 * bytes on their way there it would wait for all of those too, and the
 	 * launcher's loop with it. So it is made with nothing on its way; an upload
-	 * goes on after it. How much of a broken upload is there is known then, too.
-	 * Stop sending waits for nothing: it ends what is on its way. */
-	{
-		const bool upload = !strcmp(path, "/api/upload");
-
-		if ((strcmp(m, "GET") ? !upload : upload) && !cardwork_rest()) {
-			httpd_again(r);
-			return;
-		}
+	 * goes on after it. What only asks waits for nothing, how much of an upload
+	 * is here too (kept_have): a page with no answer takes the handheld for gone.
+	 * Nor does Stop sending: it ends what is on its way. */
+	if (strcmp(m, "GET") && strcmp(path, "/api/upload") && !cardwork_rest()) {
+		httpd_again(r);
+		return;
 	}
 
 	if (!strcmp(path, "/api/list")) {
@@ -4691,10 +4728,7 @@ void hare_stop(void)
 	/* The uploads being written pause with their connections, which
 	 * httpd_stop closes with their parts kept and no httpd_end */
 	for (i = 0; i < KEPT_MAX; i++)
-		if (g_kept[i].used && g_kept[i].writer) {
-			g_kept[i].writer = NULL;
-			g_kept[i].last = kept_now();
-		}
+		if (g_kept[i].used && g_kept[i].writer) kept_left(&g_kept[i]);
 	httpd_stop();
 	/* What the launcher was asked and has not done dies with the screen */
 	g_ask.state = ASK_NONE;

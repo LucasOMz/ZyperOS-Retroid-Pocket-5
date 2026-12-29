@@ -97,7 +97,7 @@ typedef struct sink {
 	int         out;            /* blocks on the line */
 	bool        ending, ended;  /* its last job added, and run */
 	bool        left;           /* its request is gone */
-	atomic_bool broken;         /* ...before the whole body was here */
+	atomic_bool broken;         /* ...before the file was whole on the card */
 	atomic_bool unwanted;       /* httpd_discard */
 	atomic_int  err;            /* errno of what did not go onto the card */
 } sink;
@@ -323,14 +323,15 @@ static void block_over(cardwork *w)
 static void end_job(cardwork *w)
 {
 	sink *s = (sink *)w;
-	bool gone = !s->keep && (s->broken || s->unwanted);
+	bool gone;
 
 	if (!s->err && !s->unwanted && fsync(s->fd) != 0) {
 		s->err = errno;
 		s->good = s->from;
 	}
-	if (s->err && (!s->keep || ftruncate(s->fd, s->good) != 0)) gone = true;
+	gone = s->err && (!s->keep || ftruncate(s->fd, s->good) != 0);
 	if (close(s->fd) != 0 && !s->err) s->err = errno;
+	if (!s->keep && (s->broken || s->unwanted)) gone = true;
 	if (gone || (s->err && !s->keep)) unlinkat(s->dir, s->name, 0);
 	close(s->dir);
 }
@@ -406,8 +407,7 @@ static void sink_end(sink *s)
  * closed, without anybody waiting for it */
 static void sink_leave(sink *s)
 {
-	s->left = true;
-	if (!s->ending) s->broken = true;
+	s->left = s->broken = true;
 	if (s->ended) sink_free(s);
 	else sink_end(s);
 }
