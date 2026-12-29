@@ -134,9 +134,9 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | 32-bit ports | Yes | Not tried yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not tried yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Vulkan for ports | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
-| App store | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Files, with its text editor | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Book reader | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| App store | Not tried yet | Not tried yet | Not tried yet | Yes | Not built yet | Not tried yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
+| Files, with its text editor | Not tried yet | Not tried yet | Not tried yet | Yes | Not built yet | Not tried yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
+| Book reader | Not tried yet | Not tried yet | Not tried yet | Yes | Not built yet | Not tried yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
 | Video in apps | Not tried yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Save states for Java games | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Save states in ports | 1 port | Not built yet | Not built yet | Not tried yet (1 port) | Not built yet | Not tried yet (1 port) | Not built yet | Not tried yet (1 port) | Not tried yet (1 port) | Not tried yet (1 port) | Not built yet | Not tried yet (1 port) | Not tried yet (1 port) |
@@ -1442,7 +1442,7 @@ Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a por
 
 ### App store
 
-- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is built in, and is off until somebody has started a first app on one. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, BatleXP G350, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it is built in, and is off until somebody has started a first app on one. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **Anbernic RG35XX SP** (Not built yet): its image cannot start apps yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 
 <details><summary>How the table knows</summary>
@@ -1452,7 +1452,6 @@ Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_
 - GKD Pixel 2: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/pixel2/device.sh`)
 - TrimUI Brick, TrimUI Brick Pro: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/brick/device.sh`)
 - TrimUI Smart Pro: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/smartpro/device.sh`)
-- R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/r36s/device.sh`)
 - Anbernic RG35XX SP: `HAS_APPS=0` in `sd/rg35xxsp/device.sh`: no apps yet: nobody has started one on it
 - BatleXP G350: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/g350/device.sh`)
 - TrimUI Smart Pro S: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/smartpros/device.sh`)
@@ -1461,7 +1460,7 @@ Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_
 
 ### Files, with its text editor
 
-- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is built in, and is off until somebody has started a first app on one. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, BatleXP G350, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it is built in, and is off until somebody has started a first app on one. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **Anbernic RG35XX SP** (Not built yet): it is an app, and its image cannot start apps yet. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 
 <details><summary>How the table knows</summary>
@@ -1471,7 +1470,6 @@ Yes where it starts apps, as for the App store: Files is one.
 - GKD Pixel 2: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/pixel2/device.sh`)
 - TrimUI Brick, TrimUI Brick Pro: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/brick/device.sh`)
 - TrimUI Smart Pro: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/smartpro/device.sh`)
-- R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/r36s/device.sh`)
 - Anbernic RG35XX SP: `HAS_APPS=0` in `sd/rg35xxsp/device.sh`: no apps yet: nobody has started one on it
 - BatleXP G350: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/g350/device.sh`)
 - TrimUI Smart Pro S: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/smartpros/device.sh`)
@@ -1480,7 +1478,7 @@ Yes where it starts apps, as for the App store: Files is one.
 
 ### Book reader
 
-- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is built in, and is off until somebody has started a first app on one. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, BatleXP G350, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it is built in, and is off until somebody has started a first app on one. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **Anbernic RG35XX SP** (Not built yet): it is an app, and its image cannot start apps yet. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 
 <details><summary>How the table knows</summary>
@@ -1490,7 +1488,6 @@ Yes where it starts apps, as for the App store: Books is one.
 - GKD Pixel 2: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/pixel2/device.sh`)
 - TrimUI Brick, TrimUI Brick Pro: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/brick/device.sh`)
 - TrimUI Smart Pro: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/smartpro/device.sh`)
-- R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/r36s/device.sh`)
 - Anbernic RG35XX SP: `HAS_APPS=0` in `sd/rg35xxsp/device.sh`: no apps yet: nobody has started one on it
 - BatleXP G350: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/g350/device.sh`)
 - TrimUI Smart Pro S: a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/smartpros/device.sh`)
