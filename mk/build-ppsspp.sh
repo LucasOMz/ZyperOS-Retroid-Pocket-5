@@ -41,7 +41,7 @@
 # The source is PPSSPP's git tree at the release's commit with its
 # submodules, at the commits the tree records: git checks every object by its
 # hash, so the commit names all of it. The build itself reads nothing from
-# the network. Twenty-two patches of ours, and mk/core-stamp.sh holds the core
+# the network. Twenty-three patches of ours, and mk/core-stamp.sh holds the core
 # to them (each patch says why):
 #   mk/patches/ppsspp-serialize-size.patch  the emulation thread runs again
 #                                           after the core measures a state,
@@ -128,6 +128,9 @@
 #                                           an even 30, or Diatom judges
 #   mk/patches/ppsspp-hook-wait.patch       a system call keeps its result
 #                                           after a God of War's frame limit
+#   mk/patches/ppsspp-left-out-wait.patch   no wait for PPSSPP's own clock
+#                                           after a frame left undrawn: it
+#                                           held fast forward at 1x
 # And for saves:
 #   mk/patches/ppsspp-save-on-card.patch    a save is on the card before the
 #                                           game hears that it is done
@@ -211,6 +214,7 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frame-rate.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-hook-wait.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-on-card.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-whole.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-left-out-wait.patch"
 
 GOT_DATA=$(cd "$SRC/assets" && find . -type f ! -name .git | LC_ALL=C sort |
 	while IFS= read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1)
