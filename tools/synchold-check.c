@@ -1050,11 +1050,12 @@ static void check_psp(void)
 		static const char SFO[20] = { 0, 'P', 'S', 'F', 1, 1, 0, 0, 20, 0, 0, 0, 20 };
 		const wholesave_file f[] = { { "SAVEDATA/PART[1]/PARAM.SFO", SFO, sizeof SFO }, { "SAVEDATA/PART[1]/DATA.BIN", "new data", 8 }, { "SAVEDATA/PART[1]/ICON0.PNG", "icon", 4 } };
 		wholesave w;
+		char cmd[900];
 
 		psp = 1;
 		fresh();
-		snprintf(l, sizeof l, "Saves/PSP/SAVEDATA/PART[1]");
-		mkdir(in(card, "Saves/PSP"), 0777); mkdir(in(card, "Saves/PSP/SAVEDATA"), 0777); mkdir(in(card, l), 0777);
+		cmdf(cmd, sizeof cmd, "cd '%s/Saves' && rm -rf PSP && mkdir -p 'PSP/SAVEDATA/PART[1]'", card);
+		if (system(cmd)) { }
 		psp_write("PART[1]", "old data", 7200, false);
 		boot();
 		psp_play();
