@@ -68,9 +68,6 @@ int main(void)
 	fast();
 	for (int i = 0; i < 300; i++) autorate_turn(25000, 25000, 16667, false);
 	check(rate->limit && changes == 1 && counting, "a drop starts GPU measurement");
-	gpu = -1;
-	play(70, false);
-	check(rate->limit && changes == 1, "unknown GPU load prevents a climb");
 	gpu = 600000;
 	play(70, false);
 	check(rate->limit && changes == 1, "a busy GPU prevents a climb");
@@ -93,6 +90,12 @@ int main(void)
 	rate->judged = 0;
 	play(1, false);
 	check(!counting && stops == 1, "leaving Auto restores profiling");
+	autorate_end();
+
+	gpu = -1;
+	start(30);
+	play(70, false);
+	check(!rate->limit && changes == 1 && !counting, "a minute of room climbs where the GPU's time is not known");
 	autorate_end();
 	return failures ? 1 : 0;
 }
