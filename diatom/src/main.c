@@ -1785,6 +1785,7 @@ static bool   g_slow_on;
 static bool   g_vhs;
 static bool   speed_drawn(void);
 static bool   live_look(tape_look *l);
+static void   say_plain(const tape_look *l);
 static void   pop_up(const char *top, const char *under, const char *foot, unsigned longer);
 static void   tape_cut(rw_what what);
 static void   tape_saved(const char *path);
@@ -3418,7 +3419,13 @@ static void present_frame(bool fresh)
 	again = rec_moves(fresh);
 	/* Fast and slow, the speed's words and the tape's look, moving over a
 	 * picture that stands still too; and the picture once without them after */
-	if (!cur && live_look(&l) && frame_px() && g_frame_w > 0) {
+	const bool looks = !cur && live_look(&l) && frame_px() && g_frame_w > 0;
+
+	if (!g_vhs || !looks) {
+		if (looks) say_plain(&l);
+		else diatom_port_say(NULL);
+	}
+	if (looks && g_vhs) {
 		int w, h;
 		const uint32_t *px = tape_draw(frame_px(), g_frame_w, g_frame_h, g_frame_pitch, bpp, &l,
 		                               diatom_port_now_us() / 1000, &w, &h);
@@ -3817,6 +3824,34 @@ static void pop_up(const char *top, const char *under, const char *foot, unsigne
 	g_pop.up = true;
 }
 
+/* With VHS Effect off: the same words as plain ones on ZyperOS's own small
+ * line (diatom_port_say), and nothing on the picture */
+static void say_plain(const tape_look *l)
+{
+	static const struct { const char *tape, *plain; } SAID[] = {
+		{ "REW <<", "Rewind" }, { "FF >>", "Fast Forward" }, { "SLOW >", "Slow Motion" },
+		{ "<<", "" }, { ">>", "" }
+	};
+	const char *part[3] = { l->gone < .5 ? l->top : NULL, l->gone < .5 ? l->under : NULL, l->foot_gone < .5 ? l->foot : NULL };
+	char out[96] = "";
+	size_t n = 0, i, k;
+
+	for (i = 0; i < 3; i++) {
+		const char *t = part[i];
+		bool known = false;
+
+		if (!t || !*t) continue;
+		for (k = 0; k < sizeof SAID / sizeof SAID[0]; k++)
+			if (!strcmp(t, SAID[k].tape)) { t = SAID[k].plain; known = true; break; }
+		if (!*t) continue;
+		if (n) n += (size_t)snprintf(out + n, sizeof out - n, i == 2 ? " \xc2\xb7 " : " ");
+		for (k = 0; t[k] && n + 1 < sizeof out; k++, n++)
+			out[n] = known || (k == 0 && (n == 0 || i == 2)) ? t[k] : (char)tolower((unsigned char)t[k]);
+		out[n] = 0;
+	}
+	diatom_port_say(n ? out : NULL);
+}
+
 /* They are the look's words while they last */
 static bool pop_look(tape_look *l)
 {
@@ -3851,7 +3886,7 @@ static bool live_look(tape_look *l)
 	*l = (tape_look){ .k = !g_vhs ? 0.0 : fast ? .56 * (1.0 - gone) : 1.0, .forward = true,
 	                  .top = fast ? "FF >>" : "SLOW >", .under = fast ? x : slow_word(),
 	                  .slow = !fast, .slow_ms = ms, .gone = gone };
-	if (fast && g_look_rom) {
+	if (fast && g_look_rom && g_vhs) {
 		const int most = (g_frame_w * (g_frame_h >= 200 ? 1 : (200 + g_frame_h - 1) / g_frame_h) - 28) / 12;
 
 		tape_name(g_look_rom, g_look_name, sizeof g_look_name, most < 24 ? most : 24);
@@ -4347,7 +4382,8 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			k += ((start ? .35 : 1.0) - k) * fmin(1.0, frame_us / 60000.0);
 			worn += ((forward || start || stands || ms < catch_ms ? 0.0 : seek >= 0 ? 1.0 : tape_worn(speed)) - worn) *
 			        fmin(1.0, frame_us / 60000.0);
-			tape_name(sn->rom ? sn->rom : "", name, sizeof name, most < 24 ? most : 24);
+			if (g_vhs) tape_name(sn->rom ? sn->rom : "", name, sizeof name, most < 24 ? most : 24);
+			else name[0] = 0;
 			snprintf(ago, sizeof ago, "-%d:%02d", (int)(secs + .5) / 60, (int)(secs + .5) % 60);
 			l = (tape_look){ .k = g_vhs ? k * .7 : 0.0, .worn = worn < .004 ? 0.0 : worn, .forward = forward,
 			                 .top = start ? "START" : forward ? "FF >>" : "REW <<", .under = ago,
@@ -4370,6 +4406,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 				l.under = "TO UNDO";
 			}
 			(void)pop_look(&l);
+			if (!g_vhs) {
+				say_plain(&l);
+				l = (tape_look){ .forward = true };
+			}
 			if (exact) px = tape_draw(frame_px(), w, h, g_frame_pitch, g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
 			else px = tape_draw(pic.px, w, h, (size_t)w * (size_t)pic.bpp, pic.bpp, &l, ms, &cw, &ch);
 			if (px)
@@ -4450,6 +4490,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		       !ok ? "FAILED" : how, (double)(diatom_port_now_us() - l0) / 1000.0, rw_last() - rw_first());
 		fflush(stdout);
 	}
+	diatom_port_say(NULL);
 	/* Nothing of the tape is owed: the game's sound begins anew here */
 	diatom_audio_tape_cue(0, g_ff_mute);
 	diatom_audio_tape_stop();
