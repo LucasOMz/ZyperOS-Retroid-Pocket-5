@@ -2,6 +2,7 @@
  * test's own: its memory is a function of every button it was ever told, so
  * one wrong bit, one frame too many or one answer out of place is another
  * machine, and shows. Links src/rewind.c and LZ4 and nothing else. */
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,10 +50,18 @@ static bool put(void *c, const void *from, size_t n)
 	memcpy(M.mem, (const uint8_t *)from + 16, M.n);
 	return true;
 }
+/* `slow`: the packing thread, which asks the time before each job, takes this
+ * much longer over it, as on a machine that is busy with something else */
+static pthread_t player;
+static long slow;
 static uint64_t now_us(void)
 {
 	struct timespec t;
 
+	if (slow && !pthread_equal(pthread_self(), player)) {
+		t = (struct timespec){ 0, slow };
+		nanosleep(&t, NULL);
+	}
 	clock_gettime(CLOCK_MONOTONIC, &t);
 	return (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
 }
@@ -126,6 +135,7 @@ int main(void)
 	uint32_t live, first;
 	rw_pic p;
 
+	player = pthread_self();
 	srand(7);
 	/* Every distance back, one after another from a new game each */
 	for (i = 0; i < 40; i++) {
@@ -135,6 +145,14 @@ int main(void)
 		bad += !land(200 - i);
 	}
 	ck(!bad, "any of the last 40 frames is landed on exactly");
+
+	/* The packing far behind at the moment of the hold: no more is kept */
+	fresh(10, 64u << 20);
+	slow = 1000000;
+	play(900);
+	ck(rw_hold(), "it holds with the packing behind");
+	slow = 0;
+	ck(rw_last() - rw_first() >= 600 && rw_last() - rw_first() < 700, "10 seconds are kept with the packing behind");
 
 	/* Long play, many rewinds, sizes that change, undone or not */
 	for (vary = 0; ; vary = 1) {
