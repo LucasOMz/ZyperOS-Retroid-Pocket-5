@@ -470,6 +470,23 @@ static bool es_cover(const char *dir, const char *file, const char *stem)
 	return access(p, F_OK) == 0;
 }
 
+/* The same for a folder of games at once (art_es_whole) */
+static int g_whole_open, g_whole_asked;
+static const void *whole_open(const char *dir)
+{
+	g_whole_open++;
+	return dir[0] ? &g_whole_open : NULL;
+}
+static bool whole_cover(const void *media, const char *file, const char *stem)
+{
+	g_whole_asked++;
+	return media == &g_whole_open && !strcmp(stem, "Hit Game") && !strncmp(file, "Hit Game.", 9);
+}
+static void whole_close(const void *media)
+{
+	if (media == &g_whole_open) g_whole_open--;
+}
+
 /* A whole run, to the end. Bounded, so a step machine that never finishes is a
  * failing check rather than a hung one. */
 /* MENU > Scraper's covers switch, off for Game Boy alone */
@@ -710,6 +727,17 @@ int main(void)
 		CHECK(!strstr(g_urls, "Hit%20Game"), "it was asked for:\n%s", g_urls);
 		CHECK(run("Hit Game", &st) == 0, "the run did not finish");
 		CHECK(!strcmp(cover(), "(gone)"), "a PNG that hides it was put there: \"%s\"", cover());
+		{
+			int each = art_missing(g_shelf, "gb", NULL, NULL), whole;
+
+			remove(p);      /* the folder's answer, with no look at the file */
+			art_es_whole(&(art_es_folder){ whole_open, whole_cover, whole_close });
+			whole = art_missing(g_shelf, "gb", NULL, NULL);
+			CHECK(whole == each && g_whole_asked > 0 && g_whole_open == 0,
+			      "missing by the folder's answer %d, by each game's %d (%d asked, %d open)",
+			      whole, each, g_whole_asked, g_whole_open);
+			art_es_whole(&(art_es_folder){ 0 });
+		}
 		art_es_media(NULL, NULL);
 		remove(p);
 		rmdir(d);

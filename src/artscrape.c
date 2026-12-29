@@ -699,6 +699,13 @@ void art_es_media(bool (*cover)(const char *dir, const char *file, const char *s
 	g_es_video = video;
 }
 
+static art_es_folder g_es_whole;
+
+void art_es_whole(const art_es_folder *how)
+{
+	g_es_whole = *how;
+}
+
 /* Whether game `i` of g_roms has a cover, its own or EmulationStation's: not
  * one to fetch for */
 static bool cover_at(const char *dir, int i);
@@ -812,10 +819,11 @@ static void rom_file(int i, char *out, size_t n)
 	else snprintf(out, n, "%s%s", g_roms[i], g_rext[i]);
 }
 
-/* Synchronous callers consume one stem at a time. Only a run or a
- * resumable count needs a whole table after the directory walk. */
+/* A count takes one stem at a time. Only a run needs a whole table after the
+ * directory walk. */
 typedef struct {
 	char **have;
+	const void *es;      /* art_es_whole's */
 	int nhave, missing;
 	void (*fn)(const char *, void *);
 	void *ctx;
@@ -1498,12 +1506,13 @@ static char **cover_stems(const char *dir, int *n)
 	return v;
 }
 
-/* Which games have no cover, by name: one listing of the folder and one of
- * its .media, where each game's cover used to be opened for its first four
- * bytes. On my card (8,800 games, 2026-11-06) that froze MENU > Scraper
- * for seconds as it opened, each open a read from the card. An empty file
- * or a link's text (mf_file_there's case) counts as a cover here; the run
- * itself still asks art_has_cover, game by game, and fetches for it. */
+/* Which games have no cover, by name: one listing of the folder, one of its
+ * .media and one of EmulationStation's media (art_es_whole), where each
+ * game's cover used to be opened for its first four bytes. On my card (8,800
+ * games, 2026-11-06) that froze MENU > Scraper for seconds as it opened, each
+ * open a read from the card. An empty file or a link's text
+ * (mf_file_there's case) counts as a cover here; the run itself still asks
+ * art_has_cover, game by game, and fetches for it. */
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx)
 {
@@ -1516,7 +1525,9 @@ int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *
 	missing_walk walk = { .fn = fn, .ctx = ctx };
 
 	walk.have = cover_stems(dir, &walk.nhave);
+	walk.es = g_es_whole.open ? g_es_whole.open(dir) : NULL;
 	list_roms(dir, exts, apart, NULL, NULL, NULL, NULL, &walk);
+	if (walk.es) g_es_whole.close(walk.es);
 	for (int i = 0; i < walk.nhave; i++) free(walk.have[i]);
 	free(walk.have);
 	return walk.missing;
@@ -1525,59 +1536,14 @@ int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *
 static void missing_visit(missing_walk *walk, const char *dir, const char *stem, const char *ext)
 {
 	if (walk->nhave && bsearch(&stem, walk->have, (size_t)walk->nhave, sizeof *walk->have, cmp_name)) return;
-	if (es_cover_at(dir, stem, ext)) return;
+	if (walk->es) {
+		char file[NAME_MAX_ + 16];
+
+		snprintf(file, sizeof file, "%s%s", stem, ext);
+		if (g_es_whole.cover(walk->es, file, stem)) return;
+	} else if (es_cover_at(dir, stem, ext)) return;
 	if (walk->fn) walk->fn(stem, walk->ctx);
 	walk->missing++;
-}
-
-/* A page can count while a run uses g_roms, and stop between two games.
- * Its listing, including the rule for which files make the cut, is the
- * run's own but the storage belongs to the count alone. */
-struct art_missing_list {
-	char stems[ENTRIES_MAX][NAME_MAX_], extensions[ENTRIES_MAX][12];
-	char dirs[RDIRS_MAX][LIB_PATH];
-	char **have;
-	int at, n, nhave;
-};
-
-art_missing_list *art_missing_open(const char *dir, const char *exts, const dl_apart *apart)
-{
-#ifdef ZYPEROS_DESK
-	/* dl-empty-check: deny just the chosen listing, then let the next
-	 * opening recover. Only the scripted desktop launcher uses this. */
-	static int lists;
-	const char *deny = getenv("ZYPEROS_TEST_DL_NO_LIST");
-
-	if (deny && getenv("ZYPEROS_DOWNLOADS_TEST") &&
-	    __atomic_add_fetch(&lists, 1, __ATOMIC_RELAXED) == atoi(deny)) return NULL;
-#endif
-	art_missing_list *l = malloc(sizeof *l);
-
-	if (!l) return NULL;
-	l->at = 0;
-	l->n = list_roms(dir, exts, apart, l->stems, l->extensions, l->dirs, NULL, NULL);
-	l->have = cover_stems(dir, &l->nhave);
-	return l;
-}
-
-bool art_missing_next(art_missing_list *l, const char *dir, void (*fn)(const char *, void *), void *ctx, int *n)
-{
-	int i;
-
-	if (!l || l->at >= l->n) return false;
-	i = l->at++;
-	missing_walk walk = { .fn = fn, .ctx = ctx, .have = l->have, .nhave = l->nhave };
-	missing_visit(&walk, dir, l->stems[i], l->extensions[i]);
-	*n += walk.missing;
-	return true;
-}
-
-void art_missing_close(art_missing_list *l)
-{
-	if (!l) return;
-	for (int i = 0; i < l->nhave; i++) free(l->have[i]);
-	free(l->have);
-	free(l);
 }
 
 /* ---- the checksum ------------------------------------------------------- */

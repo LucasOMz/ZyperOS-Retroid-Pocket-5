@@ -10410,6 +10410,15 @@ page said 61 MB, and Download got nothing. Cheats counted the second
 card's 12,317 games, and Covers and Videos the Ports shelf's and Splore's;
 `make check-dl-count` holds it on a card like that one.)*
 
+**The count looks at no game's file.** What a shelf's folders hold is read
+once each, away from the page, and every game's cover and video is looked up
+in that list; the page draws and takes keys all the while. *(An R36S on
+1.1.3-rc.1, a second card of 9,785 games from another system: the page stood
+still as it opened, and after a minute the screen went dark. Each game's
+cover and video were looked for by every name EmulationStation gives one, and
+exFAT reads the whole folder for a name that is not there. `make
+check-dl-shelf` holds it.)*
+
 **A kind's page** (A on Covers, Videos, Names and Details): the kind's name
 as the heading, the time under it; each system's icon over a tick (lit when
 it lacks nothing, the icon dim when the system's switch is off; nine at

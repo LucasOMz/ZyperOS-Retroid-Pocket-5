@@ -167,6 +167,16 @@ int art_count_missing(const systems_cfg *sys, const char *roms_dir);
 void art_es_media(bool (*cover)(const char *dir, const char *file, const char *stem),
                   bool (*video)(const char *dir, const char *file, const char *stem));
 
+/* The cover's question for a whole folder of games (art_missing): its media
+ * read once by `open`, then `cover` a game with no look at the card. Unset,
+ * or with nothing opened, each game is asked by art_es_media's. */
+typedef struct {
+	const void *(*open)(const char *dir);
+	bool (*cover)(const void *media, const char *file, const char *stem);
+	void (*close)(const void *media);
+} art_es_folder;
+void art_es_whole(const art_es_folder *how);
+
 /* Whether what was fetched to `path` is a cover: a file that starts as a PNG or
  * a JPEG does. For the runs here and SteamGridDB's (src/sgdbrun.c). */
 bool art_is_cover(const char *path);
@@ -240,13 +250,6 @@ int art_missing(const char *dir, const char *exts,
 struct dl_apart;
 int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *apart,
                       void (*fn)(const char *stem, void *ctx), void *ctx);
-
-/* The same count one game at a time. Open reads the folder into a private
- * list. Next returns false at the end; close also drops a partial count. */
-typedef struct art_missing_list art_missing_list;
-art_missing_list *art_missing_open(const char *dir, const char *exts, const struct dl_apart *apart);
-bool art_missing_next(art_missing_list *l, const char *dir, void (*fn)(const char *, void *), void *ctx, int *n);
-void art_missing_close(art_missing_list *l);
 
 /* Whether a run looks for a shelf's missing covers at all: libretro has a
  * collection for it, or SteamGridDB a key to ask (src/sgdb.h). A run passes

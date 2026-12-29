@@ -1446,13 +1446,14 @@ static bool listed(char **v, int n, const char *name, const char *ext)
 }
 
 /* One card's folder of a system, read once for its games' marks: its sets',
- * its videos' and its covers' folders, and its titles (kept under the
- * folder the games are in) */
+ * its videos' and its covers' folders, EmulationStation's (es_take: the
+ * count has read them already), and its titles (kept under the folder the
+ * games are in) */
 typedef struct {
 	const char *root, *folder;
-	char dir[LIB_PATH * 2];
 	char **sets, **mp4, **png;
 	int nset, nmp4, npng;
+	const es_index *es;
 	db_titles titles;
 } card_lists;
 
@@ -1467,12 +1468,13 @@ static void card_lists_load(card_lists *l, const char *root, const char *folder)
 	l->sets = list_dir(dir, &l->nset);
 	l->mp4 = snaps_stems(root, folder, &l->nmp4);
 	l->png = snaps_cover_stems(root, folder, &l->npng);
+	l->es = es_take(root, folder);
 	db_titles_load(db_lib(), folder, &l->titles);
-	snprintf(l->dir, sizeof l->dir, "%s/%s", root, folder);
 }
 
 static void card_lists_free(card_lists *l)
 {
+	es_drop(l->es);
 	db_titles_free(&l->titles);
 	snaps_stems_free(l->mp4, l->nmp4);
 	snaps_stems_free(l->png, l->npng);
@@ -1527,9 +1529,9 @@ static void sysgames_load(dl_view *v, const char *folder)
 		d->card = g->card;
 		d->sib = g->sib;
 		d->st[DLK_COVERS] = (l->npng && bsearch(&stem, l->png, (size_t)l->npng, sizeof *l->png, name_cmp)) ||
-		                    es_art_cover(l->dir, g->file, g->name) ? GS_HAVE : GS_MISS;
+		                    es_art_listed(l->es, g->file, g->name, ES_COVER) ? GS_HAVE : GS_MISS;
 		if ((l->nmp4 && bsearch(&stem, l->mp4, (size_t)l->nmp4, sizeof *l->mp4, name_cmp)) ||
-		    es_art_video(l->dir, g->file, g->name))
+		    es_art_listed(l->es, g->file, g->name, ES_VIDEO))
 			d->st[DLK_VIDEOS] = GS_HAVE;
 		else d->st[DLK_VIDEOS] = dl_sys_on(DLK_VIDEOS, folder) ? GS_MISS : GS_OFF;
 		t = db_titles_find(&l->titles, g->file);
@@ -3501,6 +3503,9 @@ static void sysgames_keys(dl_view *v, dl_frame *f, unsigned now)
  * card2=in|out: until the page has seen the second card come in or go out
  * (cardslot's state file, which the check writes) and counted again.
  * slice=FOLDER: test a single step within that shelf, then count again.
+ * reading: until the count has waited 300 ms for its reader (a slow card's
+ * folder). letgo: what Eject does first (card2_let_go), and how long it took.
+ * POWER: the button, with whatever is being read.
  * sums: each kind's numbers as the count has them, whatever an account or
  * the network says (a host build has no ScreenScraper account), and what
  * Download would get with every kind in (dl_plan_of).
@@ -3511,7 +3516,8 @@ static const char *g_dl_test;
 static unsigned g_dl_until, g_dl_wait_end;
 static bool g_dl_count_wait, g_dl_run_wait, g_dl_hold_wait, g_dl_pics_wait, g_dl_gone_wait, g_dl_counted_wait;
 static bool g_dl_music_wait;
-static bool g_dl_card2_wait;
+static bool g_dl_card2_wait, g_dl_reading_wait;
+static unsigned g_dl_reading_since;
 static int g_dl_card2_is = -1;   /* card2=in|out: until the page counts it so (1, 0) */
 static char g_dl_gone[512];
 #define DL_TEST_WAIT_MS 30000
@@ -3718,6 +3724,7 @@ static void dl_test(dl_view *v, app *a)
 	static const struct { const char *name; in_button b; } BTN[] = {
 		{ "A", IN_ACCEPT }, { "B", IN_BACK }, { "X", IN_X }, { "Y", IN_Y }, { "START", IN_START },
 		{ "UP", IN_UP }, { "DOWN", IN_DOWN }, { "LEFT", IN_LEFT }, { "RIGHT", IN_RIGHT },
+		{ "POWER", IN_POWER },
 	};
 	char tok[512];
 	unsigned now = plat_now_ms();
@@ -3738,6 +3745,10 @@ static void dl_test(dl_view *v, app *a)
 	g_dl_counted_wait = false;
 	if (g_dl_run_wait && dl_live()) return;
 	g_dl_run_wait = false;
+	if (!dl_count_waiting()) g_dl_reading_since = now;
+	if (g_dl_reading_wait && now - g_dl_reading_since < 300 && now < g_dl_wait_end) return;
+	if (g_dl_reading_wait) fprintf(stderr, "downloads-test: reading=%d\n", dl_count_waiting());
+	g_dl_reading_wait = false;
 	if (g_dl_music_wait && mus_todo(NULL) < 0 && now < g_dl_wait_end) return;
 	g_dl_music_wait = false;
 	if (g_dl_hold_wait && g_fake.on && !g_fake.held && now < g_dl_wait_end) return;
@@ -3801,6 +3812,15 @@ static void dl_test(dl_view *v, app *a)
 	if (!strncmp(tok, "card2=", 6)) {
 		g_dl_card2_is = !strcmp(tok + 6, "in");
 		g_dl_wait_end = now + DL_TEST_WAIT_MS;
+	}
+	if (!strcmp(tok, "reading")) {
+		g_dl_reading_wait = true;
+		g_dl_reading_since = now;
+		g_dl_wait_end = now + DL_TEST_WAIT_MS;
+	}
+	if (!strcmp(tok, "letgo")) {
+		card2_let_go();
+		fprintf(stderr, "downloads-test: let go ms=%u reading=%d\n", plat_now_ms() - now, dl_count_waiting());
 	}
 	if (!strcmp(tok, "sums")) test_sums(v);
 	if (!strncmp(tok, "hold=", 5)) {

@@ -10,6 +10,7 @@
 #include "confirmq.h"
 #include "ds/confirm.h"
 #include "dslang.h"
+#include "esmedia.h"
 #include "pacing.h"
 #include "sys_menu.h"
 #include "sgbmode.h"
@@ -535,6 +536,8 @@ extern const systems_cfg *g_snap_sys;
 extern bool g_snap_run_off;
 bool es_art_cover(const char *dir, const char *file, const char *stem);
 bool es_art_video(const char *dir, const char *file, const char *stem);
+/* Both for a whole shelf, from its folder's index (es_take): no look at the card */
+bool es_art_listed(const es_index *es, const char *file, const char *stem, es_kind kind);
 void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
                  const int *marks, int n, int sel, mm_pose pose);
 

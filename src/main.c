@@ -3051,6 +3051,38 @@ bool es_art_video(const char *dir, const char *file, const char *stem)
 	return es_art_has(dir, file, stem, ES_VIDEO);
 }
 
+bool es_art_listed(const es_index *es, const char *file, const char *stem, es_kind kind)
+{
+	return (kind == ES_COVER && cart_label_file(file)) || es_index_has(es, file, stem, kind);
+}
+
+/* Box Art's question for a whole folder of games (art_es_whole) */
+static const void *es_art_open(const char *dir)
+{
+	char roms[LIB_PATH * 2];
+	const char *slash = strrchr(dir, '/');
+
+	if (!slash) return NULL;
+	snprintf(roms, sizeof roms, "%.*s", (int)(slash - dir), dir);
+	return es_take(roms, slash + 1);
+}
+
+static bool es_art_whole_cover(const void *es, const char *file, const char *stem)
+{
+	return es_art_listed(es, file, stem, ES_COVER);
+}
+
+static void es_art_close(const void *es)
+{
+	es_drop(es);
+}
+
+static void es_art_hooks(void)
+{
+	art_es_media(es_art_cover, es_art_video);
+	art_es_whole(&(art_es_folder){ es_art_open, es_art_whole_cover, es_art_close });
+}
+
 static bool es_cover_late(const char *key, char *path, size_t n)
 {
 	char k[LIB_PATH * 4], *folder, *file, *name;
@@ -10948,7 +10980,7 @@ int main(int argc, char *argv[])
 		/* The folders the shelves read, EmulationStation's where they read
 		 * one, and its covers and videos counted as covers and videos */
 		shelf_folders_from_card(&all);
-		art_es_media(es_art_cover, es_art_video);
+		es_art_hooks();
 		db_paths_ready(dev, sizeof dev, lib, sizeof lib, NULL, 0);
 		if (!db_init(dev, lib, NULL)) {
 			fprintf(stderr, "cannot open the databases\n");
@@ -11409,7 +11441,7 @@ int main(int argc, char *argv[])
 	 * one. */
 	IMG_Init(IMG_INIT_PNG);
 	texload_set_late(es_cover_late);
-	art_es_media(es_art_cover, es_art_video);
+	es_art_hooks();
 	if (!shot_path) texload_start();
 	/* This boot's zyperos.log held to about 2 MB (src/logcap.h) */
 	if (!shot_path && !early) logcap_start();

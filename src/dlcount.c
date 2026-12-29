@@ -2,6 +2,7 @@
 /* What MENU > Downloads counts: src/dlcount.h */
 #include "dlcount.h"
 
+#include "card2.h"
 #include "card2_shelf.h"
 #include "cheatsdl.h"
 #include "db.h"
@@ -45,6 +46,8 @@ static dl_card2 g_c2;
  * own result; a new count can start without waiting on the card. */
 enum { IDLE, READING, READY, DROPPED };
 static atomic_int g_state;
+static pthread_t g_reader;
+static bool g_reads;          /* g_reader is to be joined */
 static struct {
 	system_cfg sc;
 	dl_card2 c2;
@@ -74,6 +77,9 @@ static void release_list(void)
 	atomic_store(&g_state, IDLE);
 }
 
+/* The count that asked still wants it */
+static bool wanted(void) { return atomic_load(&g_state) == READING; }
+
 static void *read_list(void *unused)
 {
 	const system_cfg *sc = &g_read.sc;
@@ -83,18 +89,33 @@ static void *read_list(void *unused)
 	(void)unused;
 	if (!g_read.card && !g_read.folder) {
 		radl_plan_one(sc, P_ROMS, &g_read.sets[0]);
-		if (atomic_load(&g_state) == READING) radl_plan_card2(sc, &g_read.c2, &g_read.sets[1]);
+		if (wanted()) radl_plan_card2(sc, &g_read.c2, &g_read.sets[1]);
 	}
-	if (g_read.cheats && atomic_load(&g_state) == READING)
+	if (g_read.cheats && wanted())
 		g_read.checked = cheats_checked_names(g_read.name, &g_read.nn);
-	if (g_read.media && atomic_load(&g_state) == READING &&
+	if (g_read.media && wanted() &&
 	    dl_apart_of(&apart, sc, g_read.card ? &g_read.c2 : NULL, g_read.folder))
-		scraper_part_list(&g_read.part, g_read.card ? g_read.c2.root : P_ROMS, g_read.name, sc->exts, &apart);
+		scraper_part_list(&g_read.part, g_read.card ? g_read.c2.root : P_ROMS, g_read.name, sc->exts, &apart, wanted);
 	else g_read.media = false;
 	/* The release of READY publishes all the lists. A concurrent
 	 * cancellation instead gives this thread the cleanup. */
 	if (!atomic_compare_exchange_strong(&g_state, &state, READY)) release_list();
 	return NULL;
+}
+
+static void reader_join(void)
+{
+	if (g_reads) pthread_join(g_reader, NULL);
+	g_reads = false;
+}
+
+/* What stops the count's use of the second card before Eject or Flash Drive
+ * takes it (card2_on_let_go): the reader's end waited for, as the listing's
+ * in card2_shelf.c. A dropped one reads no folder after the one it is in. */
+static void let_go(void)
+{
+	dl_count_cancel();
+	reader_join();
 }
 
 void dl_count_cancel(void)
@@ -123,6 +144,7 @@ void dl_count_again(app *a, const char *only)
 	g_next = 0;
 	g_t0 = plat_now_ms();
 	card2_shelf_dl(&g_c2);
+	if (g_c2.n) card2_on_let_go(let_go);
 	/* A card with no system (no games yet) is counted too, at once: its
 	 * count is one of nothing. It was never counted, so the page said
 	 * Counting until it closed (my R36S, 1.1.1-rc.1, an empty card) */
@@ -201,7 +223,6 @@ static bool count_next(app *a, int i)
 	state = atomic_load(&g_state);
 	if (state == READING || state == DROPPED) return false;
 	if (state == IDLE) {
-		pthread_t thread;
 		int err;
 		int sib = 0;
 		const char *f = g_sys.card ? dl_card2_folder(&g_c2, sc->tag, g_sys.folder) :
@@ -225,9 +246,10 @@ static bool count_next(app *a, int i)
 		g_read.media = g_sys.has[g_sys.card];
 		g_read.cheats = !g_sys.card && g_sys.cheats.mapped;
 		snprintf(g_read.name, sizeof g_read.name, "%s", f);
+		reader_join();       /* idle: it has ended, or is about to */
 		atomic_store(&g_state, READING);
-		err = pthread_create(&thread, NULL, read_list, NULL);
-		if (!err) pthread_detach(thread);
+		err = pthread_create(&g_reader, NULL, read_list, NULL);
+		if (!err) g_reads = true;
 		else {
 			fprintf(stderr, "downloads: cannot start listing: %s\n", strerror(err));
 			read_list(NULL);
@@ -237,7 +259,7 @@ static bool count_next(app *a, int i)
 	/* A missing list means allocation failed. An empty folder still has
 	 * a list. Discard the entire count, keeping the last complete one
 	 * and its generation. Never borrow an active run's ROM storage. */
-	if (g_read.media && !g_read.part.covers) {
+	if (g_read.media && !g_read.part.es) {
 		fprintf(stderr, "downloads: no memory for cover list, count discarded\n");
 		dl_count_cancel();
 		g_no_memory = true;
