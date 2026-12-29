@@ -1585,12 +1585,16 @@ enum trial_step { TRIAL_DROP, TRIAL_PAUSE, TRIAL_FINISH };
 static bool channel_trial(enum trial_step step, int pending)
 {
 	char err[200], id[48], saved[48], path[PATH_MAX];
-	const char *boot = step == TRIAL_DROP ? up_boot_open(err, sizeof err) : up_boot_try_open(err, sizeof err);
+	const char *boot;
 	up_bootstate bs;
 	char other = up_slot_other();
 	bool ok = false;
 	int fd, n;
 
+	/* U-Boot borrowed the other slot for this start only. The normal
+	 * start decides which trial the channel change belongs to. */
+	if (up_slot_once()) return false;
+	boot = step == TRIAL_DROP ? up_boot_open(err, sizeof err) : up_boot_try_open(err, sizeof err);
 	if (!boot) { logf_("%s", err); return false; }
 	if (!up_bootstate_read(boot, &bs)) {
 		/* Without bootstate.txt U-Boot starts slot A, with no trial. */

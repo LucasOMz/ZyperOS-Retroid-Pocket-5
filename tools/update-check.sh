@@ -1851,6 +1851,11 @@ expect "unknown second partition blocks the Stable change" "$?:$(bootstate slot)
 run prepare-stable --channel stable
 expect "the next start waits on the running system before commit" "$?:$(bootstate slot):$(bootstate trial)" "0:a:0"
 setch test
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0 zyperos.once=1" > "$SL/cmdline"
+run finish-channel --channel test
+expect "a one-time fallback defers trial recovery" "$?:$(bootstate slot):$(bootstate trial)" "2:a:0"
+[ -f "$CH.pending/trial" ] && ok "the trial record waits for the normal boot" || bad "lost the paused trial"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
 run finish-channel --channel test
 expect "failed commit restores the exact pending trial" \
     "$?:$(bootstate slot):$(bootstate trial):$(bootstate b):$(bootstate a)" "0:b:1:0.3.0-rc.10:0.1.0"

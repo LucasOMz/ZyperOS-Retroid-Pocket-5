@@ -295,7 +295,8 @@ download it starts (`--channel stable|test`).
   The pending directory records the paused slot and version. After a
   failed commit or interrupted save, the launcher uses the committed
   setting to restore that same trial or finish removing it. A replacement
-  system never inherits the recorded trial.
+  system never inherits the recorded trial. A one-time fallback boot
+  leaves that decision for the next normal start.
 - The updater requires Test on the command line and in the saved copy for
   a candidate. This includes the USB cable. It checks again before the
   staged folder becomes ready and before it selects the other system slot.
