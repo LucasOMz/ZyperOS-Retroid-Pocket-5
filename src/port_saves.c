@@ -126,6 +126,7 @@ void port_saves_off(void)
 void port_saves_unhand(void)
 {
 	unlink(plat_flag(PORT_STATES_FILE));
+	unlink(plat_flag(PORT_STATES_GAME));
 	if (g_taken[0]) keep_give(g_taken);
 	g_taken[0] = '\0';
 }

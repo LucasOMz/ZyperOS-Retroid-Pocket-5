@@ -427,12 +427,15 @@ static void handover_notices(void)
 }
 
 /* A failed handover cancels the request and returns saves to their owner. */
-static bool output_refused(app *a, const char *request, const char *name)
+static bool output_refused(app *a, const char *request, const char *name, bool listed)
 {
 	fprintf(stderr, "launch: audio handover failed; %s does not start\n", name);
 	unlink(plat_flag(request));
 	unlink(plat_flag(MP4HAND_PATH));
-	port_saves_unhand();
+	if (!strcmp(request, PORT_REQUEST)) {
+		port_saves_unhand();
+		if (listed) playing_clear();
+	}
 	unlink(plat_flag(STATS_PORT_NOTE));
 	unlink(plat_flag(PORT_RETURN));
 	ctl_port_clear(ctl_dir());
@@ -462,7 +465,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	char path[LIB_PATH * 2], missing[CFG_STR], pm_ports[LIB_PATH] = "";
 	const char *dmode = DMODES[0].name;
 	FILE *f;
-	bool ok;
+	bool ok, listed;
 
 	/* A port's zip going in by itself: not PortMaster beside it, nor the
 	 * port half there (src/portzip.h) */
@@ -520,7 +523,12 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		 * goes wrong in a start back into it leaves a record with no
 		 * "off", and the start after it is the home. With no record on the
 		 * card none may stay from before either */
-		const bool back = g_port_back, listed = port_saves_has(s, file), rec = listed && playing_set(a);
+		const bool back = g_port_back;
+
+		/* Keep the decision that created the record. The card can change
+		 * before a failed handover needs to undo it. */
+		listed = port_saves_has(s, file);
+		const bool rec = listed && playing_set(a);
 
 		g_port_back = false;
 		if (listed && !rec) playing_clear();
@@ -592,7 +600,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
 		port_saves_unhand();
-		if (port_saves_has(s, file)) playing_clear();
+		if (listed) playing_clear();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
@@ -623,7 +631,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * identifies a menu that can start music. Roll back on failure. */
 	unlink(plat_flag(MP4HAND_PATH));
 	if (port_keeps_mp4(core)) {
-		if (!mp4_hand_save()) { output_refused(a, PORT_REQUEST, s->name); return; }
+		if (!mp4_hand_save()) { output_refused(a, PORT_REQUEST, s->name, listed); return; }
 	} else resume_clear();
 	/* POWER follows whether MP4 plays, as does the older PICO-8 cut. */
 	port_quiet_hand(port_keeps_mp4(core));
@@ -689,7 +697,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
 	if (port_keeps_mp4(core) ? !aout_port_handoff() : !aout_port_release()) {
-		output_refused(a, PORT_REQUEST, s->name);
+		output_refused(a, PORT_REQUEST, s->name, listed);
 		return;
 	}
 	/* The share into portkeys's hands, or a sender that has not ended yet
@@ -851,7 +859,7 @@ bool launch_app(app *a, const char *id, const char *display)
 		notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
 	}
 	record_words_port(a->r);
-	if (!aout_port_release()) return output_refused(a, APP_REQUEST, id);
+	if (!aout_port_release()) return output_refused(a, APP_REQUEST, id, false);
 	screenshare_leave_finish();
 	a->running = false;
 	return true;
