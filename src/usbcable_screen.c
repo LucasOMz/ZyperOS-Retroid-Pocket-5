@@ -27,21 +27,21 @@ static const char *const MARKS[USBCABLE_CHOICES] = {
 	[USBCABLE_DRIVE] = "stick",   [USBCABLE_DEV] = "ssh",
 };
 
+bool g_usb_cable_shot;
+
 static void facts_now(usbcable_facts *f)
 {
 	usb_power p;
 
 	memset(f, 0, sizeof *f);
-	f->computer = plat_usb_peer() == USB_PEER_COMPUTER;
+	f->computer = plat_usb_peer() == USB_PEER_COMPUTER || g_usb_cable_shot;
 	if (!f->computer) return;
 	f->handheld = plat_usb_power(&p) && p.known && p.fed == USBPOWER_FED_HANDHELD;
-	f->host_default = plat_usb_port()->host_default;
-	f->kept = usbport_kept();
 	f->xfer_on = xs_row_value() != NULL;
 	f->xfer_cable = xs_row_cable();
 	/* On a port that is a host by default the card goes only to an image
 	 * whose usbdrive holds the port after the launcher (usb_xfer_ask) */
-	f->drive = f->host_default ? plat_system_has("usbdrive-hold") : usb_drive_offered();
+	f->drive = plat_usb_port()->host_default ? plat_system_has("usbdrive-hold") : usb_drive_offered();
 	f->dev_image = usblink_dev_image();
 	f->dev_mode = f->dev_image && usblink_developer(db_dev());
 	f->dev_answer = usblink_dev_answer();
@@ -63,6 +63,25 @@ usbcable_choice usb_cable_now(void)
 	return usbcable_now(&f);
 }
 
+bool usb_cable_charges(void)
+{
+	return !plat_profile()->usb_port.no_charge || plat_usb_port_charges();
+}
+
+/* SSH has the cable, its address there yet or not */
+static bool ssh_kept(const char *host)
+{
+	return (host && host[0]) || usbport_kept() || g_dev_port_kept_shot;
+}
+
+usbcable_choice usb_cable_face_now(void)
+{
+	usbcable_facts f;
+
+	facts_now(&f);
+	return usbcable_face(&f, usbcable_now(&f), usb_cable_charges(), ssh_kept(dev_ssh_cable_host()));
+}
+
 const char *usb_cable_name(usbcable_choice c)
 {
 	switch (c) {
@@ -72,7 +91,7 @@ const char *usb_cable_name(usbcable_choice c)
 	case USBCABLE_CHARGE:
 	case USBCABLE_CHOICES: break;
 	}
-	return T(S_XFER_MODE_CHARGE);
+	return T(usb_cable_charges() ? S_XFER_MODE_CHARGE : S_MENU_OFF_TITLE);
 }
 
 static const char *line_of(usbcable_choice c)
@@ -84,7 +103,7 @@ static const char *line_of(usbcable_choice c)
 	case USBCABLE_CHARGE:
 	case USBCABLE_CHOICES: break;
 	}
-	return T(S_XFER_MODE_CHARGE_LINE);
+	return usb_cable_charges() ? T(S_XFER_MODE_CHARGE_LINE) : "";
 }
 
 void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
@@ -97,16 +116,19 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 
 	if (sel >= n) sel = n - 1;
 	for (i = 0; i < n; i++) {
+		const bool has_ssh = ssh && ssh[0];
+		const usbcable_choice face = usbcable_face(f, list[i], usb_cable_charges(), ssh_kept(ssh));
 		const char *under = list[i] == now ? T(S_XFER_CABLE_NOW) : line_of(list[i]);
 
 		/* A release image's Developer Mode has SSH on the cable while it
-		 * only charges: what to type, where the player looks */
-		if (list[i] == USBCABLE_CHARGE && now == USBCABLE_CHARGE && ssh && ssh[0]) {
-			snprintf(line, sizeof line, T(S_XFER_SSH_ON), ssh);
+		 * only charges: what to type, where the player looks. Under
+		 * Developer (SSH) that alone, as in the toast */
+		if (list[i] == USBCABLE_CHARGE && now == USBCABLE_CHARGE && has_ssh) {
+			snprintf(line, sizeof line, face == USBCABLE_DEV ? "ssh root@%s" : T(S_XFER_SSH_ON), ssh);
 			under = line;
 		}
-		marks[i] = QUICKART_MARK + quickart_at(MARKS[list[i]]);
-		rows[i] = (menu_row){ usb_cable_name(list[i]), under, true };
+		marks[i] = QUICKART_MARK + quickart_at(face == USBCABLE_CHARGE && !usb_cable_charges() ? "cable" : MARKS[face]);
+		rows[i] = (menu_row){ usb_cable_name(face), under, true };
 	}
 	rows[n] = MENU_NOTE(list_hints(T(S_KEYHINT_CLOSE)));
 	tiles_show(a, PANEL_LIST, T(S_QUICKRADIO_USB_CABLE), rows, n + 1, marks, n, sel);
@@ -124,7 +146,7 @@ static bool done(app *a, usbcable_choice c)
 
 	/* The page over the cable, or the one that is open or behind the shelf */
 	if (c == USBCABLE_PORTAL) {
-		xfer_screen_way(a, 1);
+		xfer_screen_way(a, XFER_WAY_PORTAL);
 		return true;
 	}
 	if (now == USBCABLE_PORTAL) {

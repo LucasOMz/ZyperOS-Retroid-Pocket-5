@@ -2705,7 +2705,8 @@ void xfer_screen(app *a)
 }
 
 /* `way` 1 over the cable, 0 over the air, -1 whichever the device has: the
- * empty home starts the one its button names (src/emptyhome.h). Already on,
+ * empty home starts the one its button names (src/emptyhome.h);
+ * XFER_WAY_PORTAL is the cable's list's (src/panel.h). Already on,
  * behind the shelf, it is that one, shown again with the same PIN. */
 void xfer_screen_way(app *a, int way)
 {
@@ -2722,7 +2723,7 @@ void xfer_screen_way(app *a, int way)
 	 * default (DESIGN.md 11.18): not asked yet, up (asked once the computer
 	 * has the link, xs_asks; down again if the link goes before an answer),
 	 * or answered Web Portal, for as long as this File Transfer is open */
-	enum { ASK_NOT, ASK_UP, ASK_ANSWERED } ask = ASK_NOT;
+	enum { ASK_NOT, ASK_UP, ASK_ANSWERED } ask = way == XFER_WAY_PORTAL ? ASK_ANSWERED : ASK_NOT;
 	int        ask_sel = USB_MODE_PORTAL;
 	unsigned   cover_at = 0, cover_next = 0;   /* the embedded covers, below */
 	int        cover_left = -1, cover_albums = -1;
@@ -2749,7 +2750,7 @@ void xfer_screen_way(app *a, int way)
 	const bool under = g_xs.on && g_xs.shown;
 	const int  under_depth = g_xs.depth;
 
-	if (!g_xs.on && !xs_open(a, way)) return;
+	if (!g_xs.on && !xs_open(a, way == XFER_WAY_PORTAL ? 1 : way)) return;
 	opened_at = plat_now_ms();
 	g_xs.shown = true;
 	g_xs.depth = page_depth();
