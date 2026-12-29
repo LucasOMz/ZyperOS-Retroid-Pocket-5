@@ -14,12 +14,10 @@ CHECKS += check-port-menu
 #| under Continue with Wi-Fi off and the internet allowed, A Wi-Fi's own list with no network saved,
 #| where A on the switch is the toast over the list, that it is coming on and then that it did not, B
 #| back on the row, and no such row with the internet not allowed or a network there; MENU's lock over a port (`--lock`), the launcher's own lock
-#| in its order: locked, the pop-up with the screen lit, dark by itself, a press lighting the pop-up
+#| in its order: locked, the clock with the screen lit, dark by itself, a press lighting the clock
 #| again at the lowest rung, dark again, SELECT+START held for Hold to Unlock opening it, Continue
-#| (10), and Auto Off while locked POWER (12); the lock over the frame the port stopped on
-#| (`PORT_MENU_STILL`, a green one in the flag folder), as the menu is: the frame round the pop-up
-#| as it locks and when a press lights it again, the pop-up over it, and with no frame kept the
-#| theme's ground; Quick Settings over a port: SELECT opens and closes it, its tiles what works there
+#| (10), and Auto Off while locked POWER (12). The lock hides the paused frame and also works
+#| with no frame. Quick Settings over a port: SELECT opens and closes it, its tiles what works there
 #| (no song, no Auto Off, no network), Lock Screen the port's lock with the menu back once opened, and
 #| Power Off, asked first, POWER (12), over Wi-Fi's own list too, and POWER with the sheet over it; every wait a wait for an event (tools/deskwalk.py, desk's `state` saying the
 #| backlight); and over a port with save states, a stand-in for the helper on its
