@@ -260,7 +260,8 @@ static void scopes(void)
 	ck(!hks_get(HKS_GAME, "NES", "a.nes", &t) && hk_equal(&t, &def), "nothing kept: ZyperOS's own");
 	hk_set(&t, HK_RESET, HK_Y);
 	hks_put(HKS_EVERY, NULL, NULL, &t);
-	ck(db_get_str(db_lib(), "hotkeys", v, sizeof v, NULL) && !strcmp(v, "2;reset:y"), "Every Game kept");
+	ck(db_get_str(db_lib(), "hotkeys2", v, sizeof v, NULL) && !strcmp(v, "2;reset:y"), "Every Game kept");
+	ck(db_get_str(db_lib(), "hotkeys", v, sizeof v, NULL) && !strcmp(v, "1;reset:y"), "and as an older release reads it");
 	ck(!hks_get(HKS_GAME, "NES", "a.nes", &t) && t.key[HK_RESET] == HK_Y, "a game falls back to it");
 	hk_set(&t, HK_SHADER, HK_X);
 	hks_put(HKS_SYSTEM, "NES", NULL, &t);
@@ -279,15 +280,49 @@ static void scopes(void)
 	hks_fallback(HKS_GAME, "NES", "a.nes", &back);
 	ck(back.key[HK_QUIT] == HK_NONE, "its fallback is the system's");
 	hks_put(HKS_GAME, "NES", "a.nes", &back);
-	ck(!db_has(db_lib(), "hotkeys.NES.a.nes"), "set back to the system's: no key");
+	ck(!db_has(db_lib(), "hotkeys.NES.a.nes") && !db_has(db_lib(), "hotkeys2.NES.a.nes"), "set back to the system's: no key");
 	hks_reset(HKS_SYSTEM, "NES", NULL);
 	hks_reset(HKS_EVERY, NULL, NULL);
-	ck(!db_has(db_lib(), "hotkeys.NES") && !db_has(db_lib(), "hotkeys") &&
+	ck(!db_has(db_lib(), "hotkeys.NES") && !db_has(db_lib(), "hotkeys") && !db_has(db_lib(), "hotkeys2") &&
 	   !hks_get(HKS_GAME, "NES", "a.nes", &t) && hk_equal(&t, &def), "Reset Hotkeys: ZyperOS's own again");
 	/* a system set to Every Game's own keeps no key */
 	hks_put(HKS_SYSTEM, "NES", NULL, &def);
 	ck(!db_has(db_lib(), "hotkeys.NES"), "a scope equal to its fallback keeps no key");
 	fastforward();
+}
+
+/* The way back to a release from before Rewind, and forward again: it reads
+ * "1;" and refuses a whole table for one pair that it does not know */
+static void way_back(void)
+{
+	static const struct { const char *now, *before; } KEPT[] = {
+		{ "2;reset:y,mic:none", "1;reset:y,mic:none" },
+		{ "2;vhs:0,rwsecs:60,lasttime:off,ffmute:1", "1;" },
+		{ "2;ffspeed:max", "1;ffspeed:max" },
+		{ "2;faster:r2,slower:l2,ffwd:x,rewind:none", "1;ffwd:x" },
+		{ "2;ffwd:x", "1;faster:none,slower:none,ffwd:x" },
+		{ "2;quit:l2,rewind:none", "1;faster:none,slower:none,quit:l2,ffwd:r2" }
+	};
+	hk_table t, u, def;
+	char v[HK_STORE_MAX];
+	size_t i;
+
+	printf("the way back\n");
+	hk_default(&def);
+	for (i = 0; i < sizeof KEPT / sizeof *KEPT; i++) {
+		ck(hk_load(KEPT[i].now, &t), KEPT[i].now);
+		hk_store_before(&t, v, sizeof v);
+		ck(!strcmp(v, KEPT[i].before), v);
+		hks_put(HKS_EVERY, NULL, NULL, &t);
+		ck(hks_get(HKS_EVERY, NULL, NULL, &u) && hk_equal(&t, &u), "and all of it is still read here");
+	}
+	/* Changed there, and reset there */
+	db_set_str(db_lib(), "hotkeys", "1;quit:x");
+	ck(hks_get(HKS_EVERY, NULL, NULL, &u) && u.key[HK_QUIT] == HK_X && u.key[HK_REWIND] == HK_L2 && u.vhs,
+	   "a table changed by the older release is the player's");
+	db_del(db_lib(), "hotkeys");
+	ck(!hks_get(HKS_EVERY, NULL, NULL, &u) && hk_equal(&u, &def), "and one reset there is none");
+	hks_reset(HKS_EVERY, NULL, NULL);
 }
 
 /* MENU's chords (src/menukeys.h) */
@@ -396,6 +431,7 @@ int main(void)
 		return 1;
 	}
 	scopes();
+	way_back();
 	menukeys();
 	unlink(dev);
 	unlink(lib);

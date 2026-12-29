@@ -757,7 +757,8 @@ first listens, SELECT+Y goes to the game as before.
 **Rewind** and **Fast Forward** are each a hold and a tap, below. Until 1.1.3
 SELECT+L2 and SELECT+R2 were Slower and Faster. If you had changed any of the
 three speed hotkeys, yours stay as they were and Rewind has no buttons until
-you give it some.
+you give it some. A handheld that goes back to an older ZyperOS keeps your
+hotkeys there too.
 
 The screenshot is MENU's, not SELECT's: **Screenshot** (MENU+L1) and **Lock
 Screen** (MENU+L2), at the end of **MENU > System > Hotkeys** with **Hold to

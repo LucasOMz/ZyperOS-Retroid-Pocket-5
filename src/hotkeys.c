@@ -238,6 +238,31 @@ void hk_store(const hk_table *t, char *out, size_t n)
 	if (t->saves != def.saves) pair_add(out, n, &at, "rwsaves", YES_NO[t->saves == HK_RW_ON]);
 }
 
+/* The speed's four as ZyperOS has them today, nobody's own */
+static bool speed_keys_own(const hk_table *t, const hk_table *def)
+{
+	return t->key[HK_FASTER] == def->key[HK_FASTER] && t->key[HK_SLOWER] == def->key[HK_SLOWER] &&
+	       t->key[HK_FFWD] == def->key[HK_FFWD] && t->key[HK_REWIND] == def->key[HK_REWIND];
+}
+
+void hk_store_before(const hk_table *t, char *out, size_t n)
+{
+	hk_table was, k = *t;
+	size_t at = 0;
+	int i;
+
+	if (!n) return;
+	out[0] = '\0';
+	hk_default(&was);
+	if (speed_keys_own(t, &was)) keys_before(&k);
+	keys_before(&was);
+	if (!text_addf(out, n, &at, "1;")) return;
+	for (i = 0; i < HK_ACTS; i++)
+		if (i != HK_REWIND && k.key[i] != was.key[i])
+			pair_add(out, n, &at, ACT_NAME[i], k.key[i] >= 0 ? hk_key_map(k.key[i]) : "none");
+	if (k.ff != was.ff) pair_add(out, n, &at, "ffspeed", hk_ff_word(k.ff));
+}
+
 /* A pair of the store that is no action's, "ffspeed:max": 1 read into t, 0
  * no such pair, -1 one of these with a value it does not have. The value's
  * place in its words is what is kept. */

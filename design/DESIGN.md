@@ -11544,7 +11544,9 @@ whole table copied at its first change; a game plays with its own, else its
 system's, else Every Game's, else ZyperOS's own. Stored as `2;` and what
 differs from ZyperOS's own (`quit:y,rwsecs:60`); no key equals
 what its scope falls back to. Rename and Delete Game take a game's key with
-them.
+them. The whole table is under `hotkeys2`, and `hotkeys` beside it holds the
+part that the releases before Rewind read (`1;`), so a handheld that goes back
+to one keeps its keys; a table changed there since is the one that counts.
 
 **The capture screen** (A on an action's row), in the widest panel: the
 action's name as heading, then where the keys go, "Waiting for the keys",

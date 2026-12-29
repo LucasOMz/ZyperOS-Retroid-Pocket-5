@@ -1009,6 +1009,8 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	/* and its own hotkeys (src/hkstore.h) */
 	snprintf(key, sizeof key, "hotkeys.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
+	snprintf(key, sizeof key, "hotkeys2.%s.%s", tag, file);
+	db_del(db_lib(), key);
 	/* And its own Rumble level (src/rumble.h) */
 	snprintf(key, sizeof key, "rumble.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
