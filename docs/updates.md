@@ -285,6 +285,13 @@ download it starts (`--channel stable|test`).
   A failed write keeps the previous choice and starts no new check.
   If power fails between the two writes, the marker stays. At startup the
   launcher restores the copy from the committed database before removing the marker.
+  A read-only database snapshot can miss recent changes. It never replaces
+  the file or clears the marker. If marker removal fails after both writes
+  commit, the menu shows the saved choice. Startup finishes the cleanup.
+- U-Boot reads the next slot before the launcher can check for updates.
+  Before it commits Stable, the launcher asks the updater to cancel a pending
+  Test trial under the boot lock. It keeps a pending Stable trial.
+  If the updater cannot secure that decision, the channel stays on Test.
 - The updater requires Test on the command line and in the saved copy for
   a candidate. This includes the USB cable. It checks again before the
   staged folder becomes ready and before it selects the other system slot.

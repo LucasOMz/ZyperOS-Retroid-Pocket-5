@@ -6097,6 +6097,20 @@ static bool up_channel_put(int dir, bool test)
 	return false;
 }
 
+/* U-Boot decides before the launcher's next check. Have the updater
+ * disarm a queued Test trial while the marker still excludes new ones.
+ * No network, status change or waiting for a running download. */
+static bool up_prepare_stable(void)
+{
+	char prog[512];
+	const char *slash = strrchr(P_USERDATA, '/');
+	char *argv[] = { prog, "prepare-stable", "--card", (char *)P_CARD, "--device",
+	                 (char *)(slash ? slash + 1 : P_USERDATA), NULL };
+
+	snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
+	return plat_run(argv, NULL, P_ROOT) == 0;
+}
+
 /* With the lock held. A menu change holds its database transaction open
  * through the file write. The start only reconciles the committed choice. */
 static bool up_channel_store(bool test, bool change)
@@ -6133,6 +6147,7 @@ static bool up_channel_store(bool test, bool change)
 	}
 	ok = match || up_channel_put(dir, test);
 	if (change) {
+		if (ok && !test) ok = up_prepare_stable();
 		ok = db_commit_kept(db_dev(), ok);
 		if (ok) g_up_test = test;
 	}
@@ -6141,8 +6156,10 @@ static bool up_channel_store(bool test, bool change)
 	 * Leave the marker on any unresolved disagreement. */
 	clean = ok || (change && (up_channel_matches(dir, g_up_test) || up_channel_put(dir, g_up_test)));
 	if (clean && (unlinkat(dir, pending, AT_REMOVEDIR) || fsync(dir))) {
+		/* Both stores already committed. Report that choice to the menu.
+		 * A marker left on disk still blocks Test until the next start. */
 		fprintf(stderr, "update: could not finish the channel copy\n");
-		ok = false;
+		if (!change) ok = false;
 	}
 out:
 	close(dir);
@@ -6161,6 +6178,20 @@ static void up_channel_load(bool shot)
 {
 	char v[8];
 
+	if (!db_sees_wal(db_dev())) {
+		/* A read-only snapshot may predate the last commit. Do not use it
+		 * to grant Test, repair the file or remove an interrupted marker. */
+		char path[512];
+		struct stat st;
+		int dir;
+
+		up_path(path, sizeof path, "");
+		dir = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		g_up_test = dir >= 0 && up_channel_matches(dir, true) &&
+		            fstatat(dir, "update_channel.pending", &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT;
+		if (dir >= 0) close(dir);
+		return;
+	}
 	db_get_str(db_dev(), "update_channel", v, sizeof v, "stable");
 	g_up_test = !strcmp(v, "test");
 	if (g_up_test) fprintf(stderr, "update: channel test\n");

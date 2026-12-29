@@ -1573,6 +1573,40 @@ static bool staged_version(const char *dir, char *out, size_t n)
 	return out[0] != 0;
 }
 
+/* A queued trial boots before apply.sh. During a menu save the marker
+ * blocks further candidates. Serialize with the slot writer's final
+ * channel check and require a durable boot decision before committing. */
+static bool drop_test_slot(bool saving)
+{
+	char err[200], v[32], path[PATH_MAX];
+	const char *boot = saving ? up_boot_try_open(err, sizeof err) : up_boot_open(err, sizeof err);
+	up_bootstate bs;
+	char other = up_slot_other();
+	bool ok = true;
+
+	if (!boot) { logf_("%s", err); return false; }
+	snprintf(path, sizeof path, "%s/bootstate.txt", boot);
+	if (!up_bootstate_read(boot, &bs)) {
+		/* Without bootstate.txt U-Boot starts slot A, with no trial. */
+		ok = access(path, F_OK) && errno == ENOENT;
+	} else if (bs.slot[0] == other && !strcmp(bs.trial, "1") && strchr(up_bootstate_version(&bs, other), '-')) {
+		snprintf(v, sizeof v, "%s", up_bootstate_version(&bs, other));
+		snprintf(bs.slot, sizeof bs.slot, "%c", up_slot_running());
+		strcpy(bs.trial, "0");
+		strcpy(bs.try_, "0");
+		up_bootstate_set_version(&bs, other, "-");
+		ok = up_bootstate_write(boot, &bs) == SAFEMOVE_DONE;
+		if (ok)
+			logf_("stable channel: test system %s in slot %c will not start; slot %c starts next", v, other,
+			      up_slot_running());
+		else
+			logf_("stable channel: test system %s in slot %c still starts next: %s", v, other,
+			      write_why("cannot write bootstate.txt"));
+	}
+	up_boot_close();
+	return ok;
+}
+
 /* Back on Stable: what Test brought that is not in yet goes, as Stable never
  * installs a release candidate. A candidate's folder staged in
  * ZyperOS.next or its system in .zyperos-system, and a candidate's system
@@ -1582,7 +1616,7 @@ static bool staged_version(const char *dir, char *out, size_t n)
 static void drop_test_builds(void)
 {
 	const char *dirs[2] = { g_next_folder, g_sysnext };
-	char v[32], err[200];
+	char v[32];
 	int i;
 
 	for (i = 0; i < 2; i++)
@@ -1590,27 +1624,7 @@ static void drop_test_builds(void)
 			rm_rf(dirs[i]);
 			logf_("stable channel: the staged test build %s goes (%s)", v, dirs[i]);
 		}
-	if (g_slots) {
-		const char *boot = up_boot_open(err, sizeof err);
-		up_bootstate bs;
-		char other = up_slot_other();
-
-		if (boot && up_bootstate_read(boot, &bs) && bs.slot[0] == other && !strcmp(bs.trial, "1") &&
-		    strchr(up_bootstate_version(&bs, other), '-')) {
-			snprintf(v, sizeof v, "%s", up_bootstate_version(&bs, other));
-			snprintf(bs.slot, sizeof bs.slot, "%c", up_slot_running());
-			strcpy(bs.trial, "0");
-			strcpy(bs.try_, "0");
-			up_bootstate_set_version(&bs, other, "-");
-			if (up_bootstate_write(boot, &bs) == SAFEMOVE_DONE)
-				logf_("stable channel: test system %s in slot %c will not start; slot %c starts next", v, other,
-				      up_slot_running());
-			else
-				logf_("stable channel: test system %s in slot %c still starts next: %s", v, other,
-				      write_why("cannot write bootstate.txt"));
-		}
-		if (boot) up_boot_close();
-	}
+	if (g_slots) drop_test_slot(false);
 	sync();
 }
 
@@ -2704,6 +2718,19 @@ int main(int argc, char **argv)
 	snprintf(g_sysnext, sizeof g_sysnext, "%s/.zyperos-system", card);
 	snprintf(C.prev, sizeof C.prev, "%s/ZyperOS.prev", card);
 	snprintf(C.state, sizeof C.state, "%s/.userdata/%s/update", card, device);
+	/* Internal save step, before the database commit. It only needs the
+	 * boot lock, not the download lock. It never reads a release source. */
+	if (!strcmp(cmd, "prepare-stable")) {
+		struct stat st;
+		char value[16];
+
+		snprintf(p, sizeof p, "%s/update_channel.pending", C.state);
+		if (C.test || lstat(p, &st) || !S_ISDIR(st.st_mode)) return 2;
+		snprintf(p, sizeof p, "%s/update_channel", C.state);
+		if (lstat(p, &st) || !S_ISREG(st.st_mode) || st.st_size != 7 ||
+		    !read_small(p, value, sizeof value) || strcmp(value, "stable")) return 2;
+		return !up_slots_init() || drop_test_slot(true) ? 0 : 2;
+	}
 	snprintf(C.keys, sizeof C.keys, "%s", keys ? keys : getenv("ZYPEROS_UPDATE_KEYS") ? getenv("ZYPEROS_UPDATE_KEYS") : "/etc/zyperos/update-keys");
 	snprintf(C.system, sizeof C.system, "%s", sys ? sys : getenv("ZYPEROS_UPDATE_SYSTEM") ? getenv("ZYPEROS_UPDATE_SYSTEM") : "/etc/zyperos/system");
 	snprintf(C.cacert, sizeof C.cacert, "%s/cacert.pem", C.live);

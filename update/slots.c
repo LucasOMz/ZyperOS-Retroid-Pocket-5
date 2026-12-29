@@ -49,6 +49,7 @@ static bool read_line_file(const char *path, char *out, size_t n)
 	size_t got;
 	if (!f) return false;
 	got = fread(out, 1, n - 1, f);
+	if (ferror(f)) { out[0] = 0; fclose(f); return false; }
 	fclose(f);
 	out[got] = 0;
 	return true;
@@ -193,6 +194,20 @@ static bool boot_mounted_ro_at(char *out, size_t n)
 	return bootmount_find(text, g_bootdev, NULL, out, n, &ro) && ro;
 }
 #endif
+
+/* The menu cannot wait for a boot writer, or proceed without the lock.
+ * A download checks the pending marker under this same lock before it
+ * can make a trial bootable. Tests use a private boot folder. */
+const char *up_boot_try_open(char *err, size_t errn)
+{
+#ifdef __linux__
+	if (!getenv("ZYPEROS_UPDATE_BOOT") && (g_bootlock = bootlock_take(0)) < 0) {
+		snprintf(err, errn, "cannot lock the boot partition: %s", strerror(errno));
+		return NULL;
+	}
+#endif
+	return up_boot_open(err, errn);
+}
 
 const char *up_boot_open(char *err, size_t errn)
 {

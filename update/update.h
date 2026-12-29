@@ -152,6 +152,7 @@ bool up_slot_trial(void);              /* this start is a trial (zyperos.trial=1
 bool up_slot_once(void);               /* this slot for one time (zyperos.once=1) */
 const char *up_slot_part(char slot);   /* its root partition */
 bool up_slot_size(char slot, uint64_t *out);  /* how many bytes it holds */
+const char *up_boot_try_open(char *err, size_t errn);  /* channel save: require the lock now */
 const char *up_boot_open(char *err, size_t errn);  /* the boot partition, mounted */
 bool up_boot_fast_lz4(void);            /* U-Boot unpacks an LZ4 kernel at speed */
 void up_boot_close(void);

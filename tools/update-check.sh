@@ -1839,6 +1839,27 @@ expect "test channel over the cable: the cable's release" "$?:$(state):$(field v
 slots_env
 printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.3.0-rc.10\n' > "$SL/boot/bootstate.txt"
 echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+# U-Boot reads the trial slot before the next check or the folder switch.
+# Simulate a cut immediately after saving Stable. No later check may be needed.
+newcard
+setch stable
+mkdir "$CH.pending"
+run prepare-stable --channel stable
+expect "Stable cancels a pending Test slot before commit, without a check" \
+    "$?:$(bootstate slot):$(bootstate trial):$(bootstate b):$(bootstate a)" "0:a:0:-:0.1.0"
+printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.2.0\n' > "$SL/boot/bootstate.txt"
+run prepare-stable --channel stable
+expect "Stable keeps a valid two-slot update before commit" "$?:$(bootstate slot):$(bootstate trial):$(bootstate b)" "0:b:1:0.2.0"
+printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.3.0-rc.10\n' > "$SL/boot/bootstate.txt"
+mv "$SL/boot/bootstate.txt" "$SL/boot/state.saved"
+mkdir "$SL/boot/bootstate.txt"
+run prepare-stable --channel stable
+expect "an unreadable boot decision blocks the Stable change" "$?" "2"
+rmdir "$SL/boot/bootstate.txt"
+mv "$SL/boot/state.saved" "$SL/boot/bootstate.txt"
+rmdir "$CH.pending"
+run prepare-stable --channel stable
+expect "no trial cancellation outside a pending save" "$?:$(bootstate slot):$(bootstate b)" "2:b:0.3.0-rc.10"
 newcard
 mkdir -p "$CARD/.userdata/pixel2/update"
 echo test > "$CARD/.userdata/pixel2/update/channel"

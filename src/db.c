@@ -43,6 +43,7 @@ static int g_first_lacks;
 
 static bool kept_is(const db *d) { return d && __atomic_load_n(&d->kept_on, __ATOMIC_ACQUIRE); }
 static void kept_end(db *d) { if (d) __atomic_store_n(&d->kept_on, 0, __ATOMIC_RELEASE); }
+bool db_sees_wal(const db *d) { return d && d->h && !d->immutable; }
 bool db_in_memory(const db *d) { return kept_is(d); }
 
 /* The first row whose key is not before `key` */

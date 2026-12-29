@@ -165,7 +165,16 @@ def channel(binary, tmp):
     shutil.move(card / 'userdata', dev)
     calls = card / 'calls'
     updater = card / 'ZyperOS/zyperos-update'
-    updater.write_text('#!/bin/sh\nprintf "%s %s %s\\n" "$1" "$5" "$7" >> "$ZYPEROS_CARD/calls"\n')
+    updater.write_text('''#!/bin/sh
+if [ "$1" = prepare-stable ]; then
+    file=$ZYPEROS_USERDATA/update/update_channel
+    [ -d "$file.pending" ] && [ "$(cat "$file")" = stable ] || exit 2
+    [ ! -e "$ZYPEROS_CARD/block-slot" ] || exit 2
+    if [ -e "$ZYPEROS_CARD/block-cleanup" ]; then touch "$file.pending/held"; fi
+    exit 0
+fi
+printf "%s %s %s\\n" "$1" "$5" "$7" >> "$ZYPEROS_CARD/calls"
+''')
     updater.chmod(0o700)
     copy = dev / 'update/update_channel'
     pending = copy.with_suffix('.pending')
@@ -220,12 +229,45 @@ def channel(binary, tmp):
                 writer.execute('BEGIN IMMEDIATE')
                 if not refused('blocked database'):
                     return
+            if new == 'stable':
+                stop = card / 'block-slot'
+                stop.touch()
+                try:
+                    if not refused('blocked boot slot'):
+                        break
+                finally:
+                    stop.unlink()
+                (card / 'block-cleanup').touch()
             if not check(choose() and dw.until(lambda: calls.is_file() and calls.read_text() == f'check r36s {new}\n'),
                          f'one check on {new} when the card accepts it'):
                 return
-            check(pair(new), f'{new} in both places')
+            if new == 'stable':
+                check(stored() == new and copy.read_text() == 'stable\n' and (pending / 'held').exists() and
+                      'channel stable, chosen' in w.text(), 'cleanup failure cannot reject a committed choice')
+                (pending / 'held').unlink(missing_ok=True)
+            else:
+                check(pair(new), f'{new} in both places')
         finally:
             s.end()
+    # The immutable fallback misses the new Stable row still in the WAL.
+    # It must never replace a durable file or clear an interrupted change.
+    with closing(sqlite3.connect(dev / 'zyperos.db')) as owner:
+        owner.execute('PRAGMA locking_mode=EXCLUSIVE')
+        owner.execute('PRAGMA journal_mode=WAL')
+        owner.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('update_channel','test')")
+        owner.commit()
+        owner.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        owner.execute("UPDATE settings SET value='stable' WHERE key='update_channel'")
+        owner.commit()
+        copy.write_text('stable\n')
+        pending.mkdir(exist_ok=True)
+        s = start('immutable')
+        try:
+            check(s.w.up('systems') and 'opened to read only' in s.w.text(), 'database fallback with Test outside the WAL')
+        finally:
+            s.end()
+        check(copy.read_text() == 'stable\n' and pending.is_dir() and 'update: channel test' not in s.w.text(),
+              'read-only fallback cannot publish old Test or clear the marker')
     # Power cut between publishing the file and committing the new row:
     # the launcher repairs the copy from the committed database, then opens the gate.
     copy.write_text('test\n')
