@@ -476,9 +476,15 @@ SP among them). Three parts deal with it:
   amplifier's enable (PI5) and its supply (cldo1, patch 0163); headphones play
   all the same. The launcher and Diatom do not write that switch.
 - **The level.** The launcher, Diatom and a port's volume keys read the same
-  switch for the volume's window, the headphones mark and Audio Output. The headphones'
-  window is the speaker's numbers until it is set by ear
+  switch for the volume's window, the headphones mark and Audio Output. The
+  headphones' window is the speaker's numbers
   (`src/device/rg35xxsp_levels.h`), so a plug moves no level.
+- **Whose jack.** A PS5 pad has a headset jack that reports the same switch, so
+  jackswitch, the launcher and Diatom take the one of sound card 0 alone
+  (`src/device/evown.h`). A reading that fails is not "no headphones": the
+  launcher and Diatom keep the last one, and jackswitch ends, as it does when
+  the card refuses a change, for init to start it on the card and the jack as
+  they are then.
 
 Each change is logged: `jackswitch: headphones in, Speaker Switch off` in
 `dmesg`, and `audio: headphone jack in (the kernel's switch)` in

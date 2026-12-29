@@ -19,7 +19,7 @@
  * (allwinner,sun50i-h616-codec) makes it from hp-det-gpios on PI3
  * (plastron/buildroot/board/rg35xxsp/dts), and the volume takes the
  * headphones' window while it says headphones. That window is the speaker's
- * numbers until it is set by ear (ZyperOS's src/device/rg35xxsp_levels.h).
+ * numbers (ZyperOS's src/device/rg35xxsp_levels.h).
  *
  * No DDR ceiling (RK_DMC 0): its device tree has no DMC node, so there is no
  * /sys/class/devfreq/dmc to write.

@@ -72,6 +72,7 @@ static bool link_on;
 #include "clamp.h"
 #include "db.h"
 #include "device.h"
+#include "evown.h"
 #include "displayback.h"
 #include "fileio.h"
 #include "heldframe.h"
@@ -1072,9 +1073,10 @@ static void input_scan(void)
 		if      (fd_pad < 0   && BIT_IS_SET(keys, BTN_SOUTH))           { fd_pad = fd; pad_node = i; stick_probe(); }
 		else if (fd_keys < 0  && BIT_IS_SET(keys, KEY_VOLUMEUP))        fd_keys = fd;
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;
-		/* The codec's jack switch, by what it reports: the lid's node
-		 * is a switch too (SW_LID), and is not this one */
-		else if (jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT))    jack_fd = fd;
+		/* The codec's jack switch, by what it reports and whose it is
+		 * (evown.h): the lid's node is a switch too (SW_LID), and a pad
+		 * plugged in may have a jack of its own */
+		else if (jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT) && evown_jack(fd, i)) jack_fd = fd;
 		else kept = false;
 		if (!kept) close(fd);
 	}
@@ -1660,14 +1662,26 @@ static void jack_open(void)
 	if (jack_fd < 0) fprintf(stderr, "settings: no headphone jack input node\n");
 }
 
-static int jack_present(void)
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
 {
 	unsigned long bits[NLONGS(SW_MAX)];
 
-	if (jack_fd < 0) return 0;
+	if (jack_fd < 0) return -1;
 	memset(bits, 0, sizeof bits);
-	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return 0;
+	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
+}
+
+/* A reading that fails says nothing of the plug, so the last one that was
+ * read stands, and before any the speaker's */
+static int jack_present(void)
+{
+	static int last;
+	int now = jack_state();
+
+	if (now >= 0) last = now;
+	return last;
 }
 
 static void ctl_write(const char *name, long raw)

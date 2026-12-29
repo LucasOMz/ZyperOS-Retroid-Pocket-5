@@ -47,10 +47,13 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "device/evown.h"       /* ZyperOS's: whose a headphone jack is */
 #include "jackswitch_rule.h"
 
 #define BIT_IS_SET(array, bit) ((array)[(bit) / 8] & (1 << ((bit) % 8)))
 
+/* The codec's own jack, by whose it is and not by its number: a PS5 pad's
+ * headset jack reports the same switch (evown.h) */
 static int open_headphone_jack(void)
 {
 	for (int i = 0; i < 32; i++) {
@@ -62,19 +65,20 @@ static int open_headphone_jack(void)
 		if (fd < 0)
 			continue;
 		if (ioctl(fd, EVIOCGBIT(EV_SW, sizeof(switches)), switches) >= 0 &&
-		    BIT_IS_SET(switches, SW_HEADPHONE_INSERT))
+		    BIT_IS_SET(switches, SW_HEADPHONE_INSERT) && evown_jack(fd, i))
 			return fd;
 		close(fd);
 	}
 	return -1;
 }
 
+/* 1 headphones in, 0 out, -1 not known: the switch could not be read */
 static int headphones_in(int fd)
 {
 	unsigned char switches[SW_MAX / 8 + 1] = { 0 };
 
 	if (ioctl(fd, EVIOCGSW(sizeof(switches)), switches) < 0)
-		return 0;
+		return -1;
 	return BIT_IS_SET(switches, SW_HEADPHONE_INSERT) != 0;
 }
 
@@ -274,6 +278,20 @@ static int jack_moved(snd_ctl_t *ctl, int pin, const char *speaker, int proven, 
 	return pin ? follow_speaker_pin(ctl, proven, headphones) : follow(ctl, speaker, proven, headphones);
 }
 
+/* The jack as its switch reads now. One that cannot be read says nothing of
+ * the plug: nothing is set by it, and that is a failure like a control that
+ * cannot be set */
+static int jack_now(snd_ctl_t *ctl, int fd, int pin, const char *speaker, int proven)
+{
+	int headphones = headphones_in(fd);
+
+	if (headphones < 0) {
+		log_to_kernel("jackswitch: can't read the headphone jack\n");
+		return -1;
+	}
+	return jack_moved(ctl, pin, speaker, proven, headphones);
+}
+
 /* One output for good: the mux's item, or the speaker's pin on (SPK) or off
  * (HP) where the pin is what moves the sound */
 static int hold(snd_ctl_t *ctl, const char *fixed)
@@ -337,15 +355,27 @@ int main(void)
 
 	pin = speaker_pin_card(ctl);
 	speaker = pin ? NULL : speaker_output(ctl);
-	if (jack_moved(ctl, pin, speaker, proven, headphones_in(fd)) < 0) {
+	if (jack_now(ctl, fd, pin, speaker, proven) < 0) {
 		sleep(10);
 		return 1;
 	}
 
+	/* A control that refuses a change, or a switch that no longer reads, is
+	 * a card or an input device that went from under the files held open
+	 * here, and no later event would put it right: the speaker would play on
+	 * beside the headphones. So it ends there, and init starts it again, to
+	 * open the card and the jack as they are now and set what the jack reads.
+	 * SYN_DROPPED is events that were lost, so the switch itself is read. */
 	struct input_event event;
 	while (read(fd, &event, sizeof(event)) == sizeof(event)) {
+		int ret = 0;
+
 		if (event.type == EV_SW && event.code == SW_HEADPHONE_INSERT)
-			jack_moved(ctl, pin, speaker, proven, event.value);
+			ret = jack_moved(ctl, pin, speaker, proven, event.value);
+		else if (event.type == EV_SYN && event.code == SYN_DROPPED)
+			ret = jack_now(ctl, fd, pin, speaker, proven);
+		if (ret < 0)
+			return 1;
 	}
 	return 1;
 }
