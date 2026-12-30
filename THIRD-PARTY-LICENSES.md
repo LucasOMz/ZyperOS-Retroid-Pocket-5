@@ -270,6 +270,10 @@ Multiple Precision Arithmetic Library (LGPL-3.0-or-later or
 GPL-2.0-or-later, by the Free Software Foundation, https://gmplib.org),
 unchanged, as the shared libraries `libgmp.so.10` and `libgmpxx.so.4`:
 Minetest's engine loads the first. No program of ZyperOS's links against it.
+Ports' scripts run **GNU Wget** 1.25.0 (GPL-3.0-or-later, by the Free Software
+Foundation, https://www.gnu.org/software/wget) for their downloads and **jq**
+1.8.1 (MIT, by Stephen Dolan and the jq contributors, https://jqlang.org) for
+their JSON files, both unchanged.
 
 The Pixel 2's PortMaster installer (`res/portmaster/pm-install.py`, ZyperOS's
 own) runs on the system's Python 3. It downloads **PortMaster**

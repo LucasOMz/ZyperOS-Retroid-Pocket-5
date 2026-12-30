@@ -230,6 +230,12 @@ Diatom's.
 - **rsync** 3.4.3 (GPL-3.0+ with exceptions), https://rsync.samba.org, with
   **popt** 1.19 (MIT), http://ftp.rpm.org/popt/releases: ports' scripts copy
   their files into place with it.
+- **GNU Wget** 1.25.0 (GPL-3.0+), https://www.gnu.org/software/wget, over the
+  image's OpenSSL: ports' scripts download with it. Buildroot's package,
+  unchanged.
+- **jq** 1.8.1 (MIT, with ICU's license for decNumber and BSD-2-Clause for its
+  `strptime`), https://jqlang.org: ports' scripts read their JSON files with
+  it. Buildroot's package, unchanged, without Oniguruma.
 
 ## Anbernic RG35XX SP
 
