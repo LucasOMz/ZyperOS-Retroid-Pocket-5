@@ -4368,6 +4368,7 @@ static void clip_begin(double fps)
 #define STEP_FIRST_MS 350        /* left or right held: the next picture after this, */
 #define STEP_NEXT_MS  70         /* and then after this */
 #define STILL_MS  1000           /* a still picture's noise and words */
+#define SEEN_FAR  30             /* frames: a picture further from the tape's place is not its own */
 
 /* Last Time On...: the saved tape played through at 2x, the machine run
  * again with the answers it had, before the game goes on from its end. Any
@@ -4729,7 +4730,11 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			}
 		}
 		have = rw_show(lround(pos), &pic);
-		if (have) at = (double)pic.at;
+		/* The game goes on from the moment that is seen. A picture from long
+		 * before is still seen where the core had no newer one (a screen that
+		 * stood still, fast forward's frames): there the tape's place counts,
+		 * and the machine is not walked back to that picture in one go. */
+		if (have) at = fabs((double)pic.at - pos) <= SEEN_FAR ? (double)pic.at : pos;
 		if (stands) {
 			at = pos;
 			/* The very picture: not while the button runs on, as it is run for */

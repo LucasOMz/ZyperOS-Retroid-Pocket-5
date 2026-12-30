@@ -38,13 +38,13 @@ def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
     if not ok: fails.append(name)
 
-def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2", then=()):
+def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2", then=(), core={}):
     """A game under `script` until `rewinds` of them are over and the stub has
     run past `frames`. Its frames as (number, pad), and Diatom's log."""
     sock, out, log = f"{TMP}/{tag}.sock", f"{TMP}/{tag}.out", f"{TMP}/{tag}.log"
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
                SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0",
-               DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=log)
+               DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=log, **core)
     with open(out, "w") as f:
         p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                              env=env, stdout=f, stderr=subprocess.STDOUT)
@@ -157,6 +157,19 @@ ran, text = run("last-c", "20:a;26:;", 0, 700, KEEP + f"\tresume={TMP}/last.auto
 check("and a button skips it", "last time on: skipped" in text, text[-900:])
 ran, text = run("set", "300:select;303:select+l2;423:", 1, 500, ALL, ((320, SETS),))
 check("a setting does not end a rewind", len(jumps(ran)) == 1 and 100 < jumps(ran)[0][0] - jumps(ran)[0][1] < 290, jumps(ran))
+
+# A core hands over no picture for a screen that stands still, and none for most
+# of fast forward: the tape's last one is old, and the game goes back from where
+# it is all the same. Tekken 3 at 2x on the R36S went back to before fast
+# forward, some 500 frames, by a tap (2026-12-30)
+back_by = lambda ran: [a - b for a, b in jumps(ran)]
+ran, text = run("still-screen", "700:select;703:select+l2;823:", 1, 900, ALL, core={"STUBCORE_DUPE": "5000"})
+check("a screen that stood still goes back no further", len(jumps(ran)) == 1 and 100 < back_by(ran)[0] < 290, (jumps(ran), text[-600:]))
+for n in range(4):     # wherever the core's pictures fall among those that are shown
+    ran, text = run(f"fast-still-{n}", TAP_R % at(300 + n) + "600:select;603:select+l2;633:", 1, 900, ALL,
+                    core={"STUBCORE_DUPE": "4", "STUBCORE_SKIPPABLE": "1"})
+    check(f"nor does fast forward, which had few pictures ({n})", speeds[:1] == ["2"] and len(jumps(ran)) == 1 and 0 < back_by(ran)[0] < 120,
+          (speeds, jumps(ran), text[-600:]))
 
 # The words in the player's language: a file the launcher drew (src/tapewords.h),
 # here one line of it, and one that is not such a file
