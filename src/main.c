@@ -249,6 +249,7 @@
 #include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
+#include "tapewords.h"
 #include "powerscreens.h"
 #include "raplaying.h"
 #include "raqueue.h"
@@ -4606,15 +4607,15 @@ static void on_game_alone(int ms)
 }
 
 /* Called from inside plat_resident_wait when Diatom says the speed step
- * changed (SELECT+R2, SELECT+L2, Fast Forward), or that a game resumed fast:
- * in halves, 3 is 1.5x, and 0 is Max. The step, not the speed reached: on a
+ * changed (Faster, Slower, Fast Forward, slow motion), or that a game resumed
+ * fast: in quarters, 6 is 1.5x, and 0 is Max. The step, not the speed reached: on a
  * heavy SNES or GBA game the top step runs about 2.5x, and that figure moves
  * from scene to scene; what Max reaches, On-Screen Stats' Speed says. */
-static void on_speed(int half)
+static void on_speed(int quarters)
 {
 	char body[24];
 
-	speed_said(half, body, sizeof body);
+	speed_said(quarters, body, sizeof body);
 	popup_now(TOASTART_SPEED, TOAST_PLAIN, T(S_POPUP_SPEED), body);
 }
 
@@ -9817,6 +9818,7 @@ int main(int argc, char *argv[])
 			if (strstr(w, ",after")) add_page_shot(true);
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
+		else if (!strcmp(argv[i], "--tapewords") && i + 1 < argc) shot_tapewords = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
 			i++;
 			if (!strcmp(argv[i], "light")) shot_theme = APPEAR_LIGHT;
@@ -10664,7 +10666,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--popup") && i + 1 < argc) {
 			shot_popup = argv[++i];
 			if (!strcmp(shot_popup, "speed") && i + 1 < argc && argv[i + 1][0] != '-')
-				shot_popup_half = atoi(argv[++i]);
+				shot_popup_quarters = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--charging") && i + 1 < argc) {
 			shot_charging = atoi(argv[++i]);
@@ -11701,6 +11703,8 @@ int main(int argc, char *argv[])
 	a.running = true;
 	last_tint_ms = plat_now_ms();
 
+	/* The words a game's rewind is given, for its check (make check-tapewords) */
+	if (shot_path && shot_tapewords) return tapewords_write(shot_tapewords) ? 0 : 1;
 	if (shot_path) {
 		capjoin_behind();        /* a pose with a capture at its door (tools/private-pictures.py) */
 		if (shot_screen >= 0) a.screen = (screen_id)shot_screen;

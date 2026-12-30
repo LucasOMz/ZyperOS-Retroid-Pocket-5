@@ -1934,6 +1934,11 @@ ROWS = [
         "Diatom plays the samples a core supplies at the speed the game reaches",
         everywhere, add="nothing. Diatom and the launcher's hotkeys provide it",
         check="`make -C diatom check-fastforward`, `make check-hotkeys`", guide="in-a-game"),
+    row("Sound", "Rewind and Slow Motion",
+        "Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say "
+        "which systems rewind from the start. Not for a system whose cores draw with the GPU",
+        everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it",
+        check="`make -C diatom check-rewind`, `make check-hotkeys`", guide="in-a-game"),
     row("Sound", "Game Volume",
         "A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom "
         "and mp4d share one output",
@@ -2909,6 +2914,7 @@ SITE = {
     "Music player": None,
     "Shows and films in MP4": None,
     "Fast Forward Sound": None,
+    "Rewind and Slow Motion": None,
     "Game Volume": None,
     "Search page and All Games": None,
     "Free games on a new card": None,

@@ -123,7 +123,7 @@
  * (src/spktune.h, docs/speaker-tuning.md), after the Equalizer and for the
  * speaker only; where no profile was made for the handheld
  * (no_speaker_tune), no row. */
-/* PM_STICKS is Sticks, under Hotkeys: Calibrated or Default, A opens
+/* PM_STICKS is Sticks, under Hotkeys and Rewind and Speed: Calibrated or Default, A opens
  * Calibrate Sticks (src/stickcal_screen.h, DESIGN.md 11.74), the same as a
  * game's Controls tab's row; only where the sticks can be calibrated
  * (no_sticks). My picks in the stick calibration lab, 2026-12-01. */
@@ -211,7 +211,7 @@ typedef enum {
 	/* Connections: USB Device first, while a plug waits for its answer */
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SHARE, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
-	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
+	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_SPEED, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL, PM_ABOUT,
 	/* and the developer's two, last: Developer Mode (in System, with no value
@@ -345,7 +345,8 @@ int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi,
  * room again. The two accounts in Connections made 47, and 48 is room again.
  * Report a Bug (1.1.2) made 49, and 52 is room again; Test This
  * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
- * room again. Improved Speaker made 59, and 62 is room again.
+ * room again. Improved Speaker made 59 and Rewind and Speed 60, and 62 is
+ * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
 #define MENU_MAX_ROWS 62

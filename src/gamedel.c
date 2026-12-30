@@ -377,7 +377,7 @@ static void plan_hold(gd_plan *p, const gd_card *card, const char *romdir)
 static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
 static const char *const PORT_ENDS[] = KEEP_ENDS;
 
-/* Its states and their pictures, the six slots, Auto and Undo Load's
+/* Its states, their pictures and saved rewinds (.rew), the six slots, Auto and Undo Load's
  * (slot_state_path in main.c), unless Sync keeps them or another game has
  * them too, and what a port's have beside them (src/portkeep.h). A port's go
  * with Sync on too: Sync never had them (src/syncfolders.c), and the save
@@ -393,6 +393,7 @@ static void add_states(gd_plan *p, const gd_card *card, const gd_game *g, const 
 	for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
 		plan_add(p, kind, "%s/%s/%s.%s.state", card->states, g->folder, base, SLOTS[i]);
 		plan_add(p, kind, "%s/%s/%s.%s.bmp", card->states, g->folder, base, SLOTS[i]);
+		plan_add(p, kind, "%s/%s/%s.%s.rew", card->states, g->folder, base, SLOTS[i]);
 		/* and what a cut in the writing of either left */
 		if (!port) continue;
 		plan_add(p, kind, "%s/%s/%s.%s.state.tmp", card->states, g->folder, base, SLOTS[i]);
@@ -940,6 +941,8 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	/* and its own hotkeys (src/hkstore.h) */
 	snprintf(key, sizeof key, "hotkeys.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
+	snprintf(key, sizeof key, "hotkeys2.%s.%s", tag, file);
+	db_del(db_lib(), key);
 	/* And its own Rumble level (src/rumble.h) */
 	snprintf(key, sizeof key, "rumble.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;

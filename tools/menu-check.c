@@ -3674,6 +3674,13 @@ static void ctl_tab(void)
 	   "a button row lights its button");
 	ck(ct_lit(&m, CT_STICK) == 1u << TD_DPAD, "D-pad as Stick lights the d-pad, no SELECT on the PlayStation");
 	ck(ct_at(ids, n, CT_STICKS) < 0, "no Sticks row where the sticks cannot be calibrated");
+	/* Rewind and Speed under Hotkeys, for a game Diatom runs */
+	m.speed_offered = true;
+	n = ct_rows(&m, ids, rows, vcol, &b);
+	ck(n == 15 && ids[13] == CT_HOTKEYS && ids[14] == CT_SPEED && !strcmp(rows[14].label, "Rewind and Speed") &&
+	   rows[14].live && !rows[14].value && ct_lit(&m, CT_SPEED) == 0,
+	   "Rewind and Speed opens its list, under Hotkeys, and lights nothing");
+	m.speed_offered = false;
 	/* Sticks, the handheld's calibration (DESIGN.md 11.74): last, after
 	 * Hotkeys, Default plain, Calibrated in accent-ink; both sticks lit */
 	m.sticks = "Default";
@@ -4707,8 +4714,10 @@ static void power_row(void)
 	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 	for (k = 0; k < n && tab[k] != PM_POWER; k++) ;
 	ck(k < n && k + 1 < n && tab[k + 1] == PM_SLEEP && k > 3 && tab[k - 1] == PM_FNSWITCH &&
-	   tab[k - 2] == PM_STICKS && tab[k - 3] == PM_HOTKEYS && tab[k - 4] == PM_LANGUAGE,
-	   "on System's page between FN Switch (after Sticks, Hotkeys and Language) and Auto Off");
+	   tab[k - 2] == PM_STICKS && tab[k - 3] == PM_SPEED && tab[k - 4] == PM_HOTKEYS && tab[k - 5] == PM_LANGUAGE,
+	   "on System's page between FN Switch (after Sticks, Rewind and Speed, Hotkeys and Language) and Auto Off");
+	ck(!strcmp(rows[PM_SPEED].label, "Rewind and Speed") && rows[PM_SPEED].live && !rows[PM_SPEED].value,
+	   "Rewind and Speed: a row that opens its list");
 	ck(!strcmp(rows[PM_HOTKEYS].label, "Hotkeys") && rows[PM_HOTKEYS].live && !rows[PM_HOTKEYS].value,
 	   "Hotkeys: a row that opens its list");
 	u.no_fnswitch = true;
@@ -4718,7 +4727,7 @@ static void power_row(void)
 	u.no_sticks = true;
 	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 	for (k = 0; k < n && tab[k] != PM_POWER; k++) ;
-	ck(k < n && k > 0 && tab[k - 1] == PM_HOTKEYS, "and right under Hotkeys with no stick and no switch at all");
+	ck(k < n && k > 0 && tab[k - 1] == PM_SPEED, "and right under Rewind and Speed with no stick and no switch at all");
 }
 
 /* MENU > System > FN Switch (src/fnswitch.h, DESIGN.md 11.82): under Sticks
@@ -4803,7 +4812,8 @@ static void sticks_row(void)
 	int n, k, found = 0;
 
 	printf("the Sticks row:\n");
-	ck(sys_menu_tab_of(PM_STICKS) == PT_SYSTEM && PM_STICKS == PM_HOTKEYS + 1, "on System, under Hotkeys");
+	ck(sys_menu_tab_of(PM_STICKS) == PT_SYSTEM && PM_SPEED == PM_HOTKEYS + 1 && PM_STICKS == PM_SPEED + 1,
+	   "on System, under Hotkeys and Rewind and Speed");
 	memset(&u, 0, sizeof u);
 	u.tab = PT_TABS;
 	sys_menu_build(&u, rows, &b, &heading);

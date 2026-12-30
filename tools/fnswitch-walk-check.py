@@ -11,7 +11,7 @@ mode's dummy window on the README's demonstration card, as the Brick and the
 Smart Pro (a switch) and as the Pixel 2 and the R36S (none):
 
   - System's rows, read off the cursor: FN Switch there with a switch, under
-    Sticks or Hotkeys and over Power Button, and not there without one;
+    Sticks or Rewind and Speed and over Power Button, and not there without one;
   - A on Storage opens Storage, and B comes back on it;
   - with a switch, A on FN Switch opens its list, headed FN Switch, and B
     comes back on the row.
@@ -83,8 +83,8 @@ def walk(binary, env, tmp, device, switch):
         check(has == switch, f'FN Switch {"there" if switch else "not there"} ({", ".join(rows)})')
         if switch and has:
             k = rows.index('FN Switch')
-            check(k > 0 and rows[k - 1] in ('Sticks', 'Hotkeys') and k + 1 < len(rows) and
-                  rows[k + 1] == 'Power Button', 'under Sticks or Hotkeys, over Power Button')
+            check(k > 0 and rows[k - 1] in ('Sticks', 'Rewind and Speed') and k + 1 < len(rows) and
+                  rows[k + 1] == 'Power Button', 'under Sticks or Rewind and Speed, over Power Button')
         check(w.to('down', 'Storage', 'System', most=24) and w.step('a', 'Storage'),
               'A on Storage opens Storage')
         check(w.step('b', 'System', 'Storage'), 'B: back on Storage')
@@ -198,10 +198,11 @@ def held(binary, env, tmp, card):
         ok = w.step('a', 'LED Lights')
         # On itself can have been said on one of MENU's own rows, and is not said again: the
         # page's other value, and below what A does to a row
-        ok = ok and dw.until(lambda: 'Theme Accent' in values(w)[n:])
+        # and its row is under the parts, past the first screen of them
+        ok = ok and w.to('down', 'Color', 'LED Lights') and dw.until(lambda: 'Theme Accent' in values(w)[n:])
         page = values(w)[n:]
         check(ok and 'On' in values(w) and 'Lights Off' not in page, f'the page: each row its own setting ({page})')
-        ok = ok and w.to('down', 'Low Battery', 'LED Lights')
+        ok = ok and w.to('up', 'Low Battery', 'LED Lights')
         before = len(said())
         w.step('a', 'LED Lights', then=lambda: len(said()) > before)
         w.step('a', 'LED Lights', then=lambda: len(said()) > before + 1)

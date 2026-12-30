@@ -3436,6 +3436,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_RA:           return ra_screen(a);
 	case PM_LIGHTS:       lights_screen(a); break;
 	case PM_HOTKEYS:      hotkeys_screen(a); break;
+	case PM_SPEED:        speed_screen(a); break;
 	case PM_STICKS:       stickcal_screen(a, NULL, NULL); break;
 	/* The shelves the home shows; the home built again as it closes */
 	case PM_HOMESYS:      homesys_screen(a); return MENU_CHANGED;

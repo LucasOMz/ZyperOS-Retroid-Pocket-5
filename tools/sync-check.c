@@ -669,7 +669,7 @@ static void check_folders(void)
 		CHECK(syncfolders_ignores_json(&f[0], NULL, json, sizeof json) && strstr(json, "\"/library.db\"") &&
 		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"(?i)*.jar.*.state*\"") && strstr(json, "\"(?i)*.kjx.*.state*\"") &&
 		      strstr(json, "\"(?i)*.sh.*.state*\"") &&
-		      strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
+		      strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\",\"*.rew.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
 		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\"") &&
 		      strstr(json, "\"FILE*.CHK\""), "the states' ignores: %s", json);
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, NULL, json, sizeof json) &&

@@ -490,9 +490,9 @@ static void (*d_on_unlock)(int id);
 
 void plat_resident_on_unlock(void (*fn)(int id)) { d_on_unlock = fn; }
 
-static void (*d_on_speed)(int half);
+static void (*d_on_speed)(int quarters);
 
-void plat_resident_on_speed(void (*fn)(int half)) { d_on_speed = fn; }
+void plat_resident_on_speed(void (*fn)(int quarters)) { d_on_speed = fn; }
 
 static void (*d_on_stick)(bool on);
 
@@ -1704,11 +1704,14 @@ static int diatom_wait(void)
 			else if (strncmp(l, "STYLUS\t", 7) == 0) d_note_stylus(l);
 			else if (strncmp(l, "SCREENS\t", 8) == 0) d_note_screens(l);
 			else if (strncmp(l, "CHEEVO\t", 7) == 0) d_note_cheevo(l);
-			/* The step, "1" to "3" in halves: "1.5" is 3; "max" is 0 */
+			/* The step, "0.25" to "3" in quarters: "1.5" is 6; "max"
+			 * is 0. "drawn=1" after it: the picture says it already
+			 * (Diatom's tapelook.h), so no pop-up */
 			else if (strncmp(l, "SPEED\tx=", 8) == 0) {
-				const int half = !strcmp(l + 8, "max") ? 0 : (int)(strtod(l + 8, NULL) * 2.0 + 0.5);
+				const bool max = !strncmp(l + 8, "max", 3);
+				const int quarters = max ? 0 : (int)(strtod(l + 8, NULL) * 4.0 + 0.5);
 
-				if (d_on_speed && (half == 0 ? !strcmp(l + 8, "max") : half >= 2)) d_on_speed(half);
+				if (d_on_speed && (max || quarters >= 1) && !strstr(l + 8, "\tdrawn=1")) d_on_speed(quarters);
 			}
 			/* R2 in a PSP game: "STICK\ton=1" while the d-pad is the stick;
 			 * or the answer to the menu's own SETSTICK (d_note_stick) */

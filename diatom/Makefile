@@ -46,7 +46,7 @@ ifeq ($(REPLAY),1)
 BUILD := build/$(PORT)-replay
 CFLAGS += -DDIATOM_REPLAY
 endif
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c port/$(PORT).c src/rec.c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/clip.c src/rewsave.c port/$(PORT).c src/rec.c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -148,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-rewind check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -242,6 +242,55 @@ $(CHORD_TEST): test/chord_test.c src/chord.c src/chord.h include/diatom_port.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Iinclude -Isrc -o $@ test/chord_test.c src/chord.c
+
+# Rewind (src/rewind.h): every frame of the last ones gone back to and found
+# as it was, bit for bit, on a machine of the test's own, with undo, a state
+# that changes size, a full tape and a core that refuses; under the address
+# sanitizer and, for the packing's thread, the thread sanitizer. Its picture
+# (src/tapelook.h) at every size. Then the key held and let go, end to end
+# against the stub core. test/rewind_core.c does the first with a real core
+# and a game, by hand (make rewind-core).
+RW_SRC := src/rewind.c $(LZ4_DIR)/lz4.c
+RW_INC := -Isrc -I$(LZ4_DIR)
+RW_CC  := $(CC) -std=gnu11 -Wall -Wextra -O1 -g -fno-omit-frame-pointer
+
+check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test $(BUILD)/tapeback-test
+	@./$(BUILD)/rewind-asan
+	@./$(BUILD)/rewind-tsan
+	@./$(BUILD)/tapelook-test
+	@./$(BUILD)/tapesound-test
+	@./$(BUILD)/tapeback-test
+	$(FRESH_IF_BUILT)
+	@python3 test/rewind.py
+	@python3 test/rewindsaves.py
+	@python3 test/rewindlimits.py
+	@python3 test/rewindkept.py
+
+$(BUILD)/rewind-asan: test/rewind_test.c src/rewind.c src/rewind.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -o $@ test/rewind_test.c $(RW_SRC) -lpthread
+
+$(BUILD)/rewind-tsan: test/rewind_test.c src/rewind.c src/rewind.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=thread $(RW_INC) -o $@ test/rewind_test.c $(RW_SRC) -lpthread
+
+$(BUILD)/tapelook-test: test/tapelook_test.c src/tapelook.c src/tapelook.h src/tapefont.h src/tapewords.c src/tapewords.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -o $@ test/tapelook_test.c src/tapelook.c src/tapewords.c -lm
+
+$(BUILD)/tapesound-test: test/tapesound_test.c src/tapesound.c src/tapesound.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -o $@ test/tapesound_test.c src/tapesound.c -lm
+
+$(BUILD)/tapeback-test: test/tapeback_test.c src/audio.c src/pace.c src/pace.h src/tapesound.c src/tapesound.h src/eqdsp.h src/diatom.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -Wno-unused-parameter -fsanitize=address,undefined -Iinclude $(RW_INC) -o $@ test/tapeback_test.c src/audio.c src/pace.c src/tapesound.c -lm -lpthread
+
+rewind-core: $(BUILD)/rewind-core
+$(BUILD)/rewind-core: test/rewind_core.c src/rewind.c src/rewind.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 $(RW_INC) -o $@ test/rewind_core.c $(RW_SRC) -lpthread $(STUB_LIBS)
+.PHONY: check-rewind rewind-core
 
 # OPTIONS lines (src/options.c): a list longer than a line carries on in
 # OPTMORE lines, whole values only (Gambatte's Internal Palette ended in "Sp",
@@ -466,10 +515,10 @@ check-levelfeel: $(LEVELFEEL_TEST)
 	@./$(LEVELFEEL_TEST)
 
 $(LEVELFEEL_TEST): test/levelfeel_test.c src/levels.c src/levels.h src/audio.c src/pace.c src/pace.h \
-                   src/eqdsp.h src/diatom.h port/boost.h port/osdbar.h include/diatom_port.h
+                   src/tapesound.c src/tapesound.h src/eqdsp.h src/diatom.h port/boost.h port/osdbar.h include/diatom_port.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
-	      -Iinclude -Isrc -o $@ test/levelfeel_test.c src/levels.c src/audio.c src/pace.c -lm -lpthread
+	      -Iinclude -Isrc -o $@ test/levelfeel_test.c src/levels.c src/audio.c src/pace.c src/tapesound.c -lm -lpthread
 
 # The frames a game emulated, and the pictures it drew, from the calls to
 # retro_run and the sound the core made (src/emumeter.h): Speed is the

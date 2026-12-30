@@ -282,6 +282,19 @@ r46h | Game Volume | untried | playing music and a game together still needs a h
 rg35xxsp | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 r36hpromax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 r36ultrax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+pixel2 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Pixel 2 yet | pull/1665
+brick | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Brick yet | pull/1665
+smartpro | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet | pull/1665
+r36s | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36S yet | pull/1665
+rg35xxsp | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an RG35XX SP yet | pull/1665
+g350 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a G350 yet | pull/1665
+smartpros | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro S yet | pull/1665
+r36h | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36H yet | pull/1665
+rgb20s | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an RGB20S yet | pull/1665
+brickpro | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Brick Pro yet | pull/1665
+r46h | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R46H yet | pull/1665
+r36hpromax | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36H Pro Max yet | pull/1665
+r36ultrax | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36 Ultra X yet | pull/1665
 brick | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Brick yet | board/311 pull/1121
 smartpro | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Smart Pro yet | board/311 pull/1121
 r36s | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36S yet | board/311 pull/1121

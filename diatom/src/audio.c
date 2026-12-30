@@ -28,6 +28,7 @@
 
 #include "diatom.h"
 #include "eqdsp.h"
+#include "tapesound.h"
 #include "pace.h"
 #include "../port/boost.h"   /* boost_pop_scale: the pop's gain, the launcher's rule */
 
@@ -101,6 +102,7 @@ static int      g_dst_rate;         /* the device's frames a second */
  * as before. */
 #define HOLD_MARGIN_US 100000
 static bool     g_hold, g_fast, g_fast_mute;
+static bool     g_tape_mute;        /* the tape plays (below), and unheard */
 static uint64_t g_held_us, g_held_pushes;
 static double   g_integral;
 static uint64_t g_dropped;      /* frames the port would not take */
@@ -145,7 +147,7 @@ uint64_t diatom_audio_quiet_frames(void) { return g_quiet_frames; }
  * gain with nothing asked, the frames go out as they came. */
 static const int16_t *quieten(const int16_t *in, size_t n)
 {
-	float target = (g_quiet || g_fast_mute) ? 0.0f : 1.0f;
+	float target = (g_quiet || g_fast_mute || g_tape_mute) ? 0.0f : 1.0f;
 	size_t i;
 
 	g_quiet_frames += n;
@@ -421,11 +423,19 @@ static void push(const int16_t *f, size_t n)
 	/* Every caller hands over at most a chunk - the resampler flushes at
 	 * OUT_CHUNK and priming at 512 - so one scratch buffer is enough. The
 	 * channels before quiet, so quiet fades whatever the ears are hearing. */
+	/* A worn tape's faults are the sound's own, as the game's is (tapesound.h) */
+	if (ts_faulty() && n <= OUT_CHUNK) {
+		static int16_t worn[OUT_CHUNK * 2];
+
+		memcpy(worn, f, n * sizeof worn[0] * 2);
+		ts_fault(worn, n, g_dst_rate > 0 ? g_dst_rate : 48000);
+		f = worn;
+	}
 	/* The equalizer first, on the stereo the game made, then the ears' mix */
 	f = equalize(f, n);
 	if ((g_channels != DIATOM_CHANNELS_STEREO || !mixed_as_asked()) && n <= OUT_CHUNK)
 		f = mix_channels(f, n);
-	if ((g_quiet || g_fast_mute || g_gain < 1.0f) && n <= OUT_CHUNK) f = quieten(f, n);
+	if ((g_quiet || g_fast_mute || g_tape_mute || g_gain < 1.0f) && n <= OUT_CHUNK) f = quieten(f, n);
 	/* The volume's pop over all of it, as asked since the last push */
 	pop_take();
 	if (eq_pop_active(&g_pop) && n <= OUT_CHUNK) {
@@ -851,17 +861,22 @@ static void fast_reset(void)
 	fast.step = -1;
 }
 
+/* A fast block goes on from what the resampler holds, at its own centre */
+static void fast_from_here(void)
+{
+	fast_reset();
+	fast.history = g_have;
+	fast.lag = g_have - g_pos;
+	memcpy(fast_buf + FAST_HISTORY - g_have, g_buf, g_have * sizeof *g_buf);
+}
+
 void diatom_audio_turn(bool on, bool mute, bool hold)
 {
 	if (on == diatom_audio_fast() && g_hold == hold && g_fast_mute == (on && mute)) return;
 	pthread_mutex_lock(&g_audio_mx);
 	if (on != diatom_audio_fast()) {
-		if (on) {
-			fast_reset();
-			fast.history = g_have;
-			fast.lag = g_have - g_pos;
-			memcpy(fast_buf + FAST_HISTORY - g_have, g_buf, g_have * sizeof *g_buf);
-		} else {
+		if (on) fast_from_here();
+		else {
 			/* Resume the nominal filter with current history. Never play
 			 * samples that were pending before fast forward again. */
 			size_t n = fast.history < TAPS ? fast.history : TAPS;
@@ -881,6 +896,8 @@ void diatom_audio_turn(bool on, bool mute, bool hold)
 	pthread_mutex_unlock(&g_audio_mx);
 }
 
+static bool g_tape_plays;
+
 /* A callback, including a core's own thread, belongs entirely to one mode.
  * Single samples and batches use the same buffer and clock. */
 void diatom_audio_ingest(const int16_t *f, size_t n, bool warmup)
@@ -889,7 +906,10 @@ void diatom_audio_ingest(const int16_t *f, size_t n, bool warmup)
 	pthread_mutex_lock(&g_audio_mx);
 	note_input(f, n);
 	if (!warmup) {
-		if (diatom_audio_fast()) {
+		ts_put(f, n);
+		if (g_tape_plays) {
+			/* heard from the tape, at its speed */
+		} else if (diatom_audio_fast()) {
 			size_t room = FAST_BLOCK - fast.have;
 
 			if (n > room) { fast.overflow += n - room; n = room; }
@@ -1025,7 +1045,9 @@ void diatom_audio_configure(double src_rate, int dst_rate, int capacity_frames)
 	pthread_mutex_lock(&g_audio_mx);
 	fast_reset();
 	fast.missing = fast.muted = fast.overflow = 0;
-	g_fast_mute = false;
+	g_fast_mute = g_tape_mute = g_tape_plays = false;
+	ts_close();
+	ts_fault_reset();
 	__atomic_store_n(&g_fast, false, __ATOMIC_RELEASE);
 	configure(src_rate, dst_rate, capacity_frames);
 	pthread_mutex_unlock(&g_audio_mx);
@@ -1054,4 +1076,150 @@ size_t diatom_audio_push(const int16_t *in, size_t frames)
 	n = push_input(in, frames);
 	pthread_mutex_unlock(&g_audio_mx);
 	return n;
+}
+
+/* ---- the tape (tapesound.h): the game's last sound, for a rewind and for
+ * slow motion ----
+ *
+ * While it plays, what the core makes goes on the tape alone, and the device
+ * hears the tape at its own speed: the game's thread plays a refresh's worth
+ * at each. The queue is held at the half full rate control keeps it at, by a
+ * tenth of what it is off each time. */
+
+bool diatom_audio_tape_open(double seconds, double fps)
+{
+	bool ok;
+
+	pthread_mutex_lock(&g_audio_mx);
+	ok = g_dst_rate > 0 && ts_open(seconds, fps, g_base_ratio * g_dst_rate);
+	pthread_mutex_unlock(&g_audio_mx);
+	return ok;
+}
+
+void diatom_audio_tape_close(void)
+{
+	pthread_mutex_lock(&g_audio_mx);
+	ts_close();
+	ts_fault_reset();
+	g_tape_plays = g_tape_mute = false;
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+void diatom_audio_tape_frame(void)
+{
+	pthread_mutex_lock(&g_audio_mx);
+	ts_frame();
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+void diatom_audio_tape_moved(diatom_tape_move how, long back)
+{
+	pthread_mutex_lock(&g_audio_mx);
+	if (how == DIATOM_TAPE_KEEP) ts_keep();
+	else if (how == DIATOM_TAPE_UNDO) ts_undo();
+	else ts_land(back);
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+bool diatom_audio_tape_plays(void) { return __atomic_load_n(&g_tape_plays, __ATOMIC_ACQUIRE); }
+
+void diatom_audio_tape_cue(double back, bool mute)
+{
+	pthread_mutex_lock(&g_audio_mx);
+	/* From normal play: what the resampler still holds has not been heard */
+	if (!g_tape_plays && back <= 0) ts_cue(ts_frames_of(HALF));
+	else ts_cue(back);
+	__atomic_store_n(&g_tape_plays, true, __ATOMIC_RELEASE);
+	g_tape_mute = mute;
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+bool diatom_audio_tape_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate)
+{
+	bool ok;
+
+	pthread_mutex_lock(&g_audio_mx);
+	ok = ts_copy(frames, out, len, rate);
+	pthread_mutex_unlock(&g_audio_mx);
+	return ok;
+}
+
+double diatom_audio_tape_behind(void)
+{
+	double b;
+
+	pthread_mutex_lock(&g_audio_mx);
+	b = ts_behind();
+	pthread_mutex_unlock(&g_audio_mx);
+	return b;
+}
+
+/* `n` frames of it, to the device */
+static void tape_out(size_t n, double speed)
+{
+	int16_t out[512 * 2];
+
+	while (n) {
+		const size_t k = n < 512 ? n : 512;
+
+		if (speed != 0) ts_play(out, k, speed, g_dst_rate);
+		else memset(out, 0, k * 2 * sizeof *out);
+		push(out, k);
+		n -= k;
+	}
+}
+
+void diatom_audio_tape_play(double speed, double us)
+{
+	double n;
+
+	pthread_mutex_lock(&g_audio_mx);
+	if (g_tape_plays && g_capacity > 0) {
+		const double queued = (double)diatom_port_audio_queued();
+
+		n = us * g_dst_rate * 1e-6 + (g_capacity / 2.0 - queued) * .1;
+		n = fmin(fmax(n, 0), fmax(g_capacity - queued, 0));
+		tape_out((size_t)n, speed);
+	}
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+/* Normal play again, from the sound the tape is at: what is left of it to
+ * the newest first, then the resampler goes on from there with its history,
+ * so nothing is heard twice or left out. After a rewind there is none left. */
+void diatom_audio_tape_stop(void)
+{
+	pthread_mutex_lock(&g_audio_mx);
+	if (g_tape_plays) {
+		const double rest = ts_behind() * ts_frame_samples();
+
+		if (g_base_ratio > 0 && rest > HALF) tape_out((size_t)((rest - HALF) / g_base_ratio), 1.0);
+		ts_last(g_buf, TAPS);
+		g_have = TAPS;
+		g_pos = HALF;
+		g_ratio = g_base_ratio;
+		g_integral = 0;
+		/* A speed that was on goes on, from the same sound */
+		if (diatom_audio_fast()) fast_from_here();
+		__atomic_store_n(&g_tape_plays, false, __ATOMIC_RELEASE);
+		g_tape_mute = false;
+	}
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+void diatom_audio_tape_worn(double much, double worn, bool slow, bool back, unsigned slips)
+{
+	const ts_worn w = { .much = much, .worn = worn, .slow = slow, .back = back, .slips = slips };
+
+	if (much <= 0 && !ts_faulty()) return;
+	pthread_mutex_lock(&g_audio_mx);
+	ts_wear(&w);
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+void diatom_audio_tape_clunk(void)
+{
+	pthread_mutex_lock(&g_audio_mx);
+	ts_clunk();
+	pthread_mutex_unlock(&g_audio_mx);
 }

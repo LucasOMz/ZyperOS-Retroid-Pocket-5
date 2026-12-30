@@ -3,6 +3,7 @@
 #include "shareview_screen.h"
 #include "menukeys_screen.h"
 #include "hkstore.h"
+#include "hotkeys_screen.h"
 #include "hudmenu_screen.h"
 #include "dmodepreview.h"
 #include "menu_pick.h"
@@ -1556,13 +1557,19 @@ static void controls_pages(app *a, SDL_Texture *bg, const menu_style *over, void
 		/* The hotkeys this game plays with (src/hkstore.h) */
 		sysview *sv = &a->view[a->sys_cursor];
 		hk_table hk;
+		const char *l2 = NULL, *r2 = NULL;
 
-		if (sv->list.count > 0 && sv->cursor >= 0 && sv->cursor < sv->list.count)
-			hks_get(HKS_GAME, a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)].tag,
-			        sv_game(sv, sv->cursor)->file, &hk);
-		else
+		if (sv->list.count > 0 && sv->cursor >= 0 && sv->cursor < sv->list.count) {
+			const system_cfg *s = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
+			const char *file = sv_game(sv, sv->cursor)->file;
+
+			hks_get(HKS_GAME, s->tag, file, &hk);
+			hotkeys_alone(s, file, &l2, &r2);
+		} else {
 			hks_get(HKS_EVERY, NULL, NULL, &hk);
+		}
 		ctl_set_hotkeys(&hk);
+		ctl_set_alone(l2, r2);
 	}
 	pages = ctl_game_pages(&g);
 	width = game_controls_width(a, &g);

@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rewind.h"
 #include "cheevos.h"
 #include "diatom.h"
 #include "fdsdisk.h"
@@ -1011,7 +1012,9 @@ bool diatom_env_sticks_pushed(void)
 
 static void cb_input_poll(void)
 {
-	if (g_polled) return;
+	/* A frame run again has its own answers: the pad, and the hotkeys on
+	 * it, are the next one's */
+	if (g_polled || rw_replaying()) return;
 	g_polled = true;
 	diatom_env_input_poll();
 	g_pressed |= env_input_pressed();
@@ -1282,6 +1285,16 @@ uint32_t diatom_input_stick_keys(uint32_t *hold)
 	return g_stick_on ? g_stick_tog_keys : 0;
 }
 
+bool diatom_input_plain(int b)
+{
+	uint32_t hold;
+
+	ensure_identity();
+	/* As it comes, or given nothing (-1) by the player */
+	return b >= 0 && b < DIATOM_BTN_COUNT && (button_map[b] == identity_map[b] || button_map[b] < 0) && !turbo_period[b] &&
+	       shift_src != b && !shift_set[b] && !((diatom_input_stick_keys(&hold) | hold) & DIATOM_BIT(b));
+}
+
 /* `spec` is the state plane's whole-table form: `a:b,x:none`, or `identity`.
  * Applied whole or not at all - a half-applied map is unplayable in a way that
  * is hard to diagnose, so a single bad pair rejects the message. */
@@ -1475,8 +1488,8 @@ void diatom_input_emit_labels(void)
 			                  button_names[b], g_label[b]);
 }
 
-static int16_t cb_input_state(unsigned port, unsigned device,
-                              unsigned index, unsigned id)
+static int16_t input_answer(unsigned port, unsigned device,
+                            unsigned index, unsigned id)
 {
 	uint32_t state;
 	int b;
@@ -1591,6 +1604,19 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 		}
 	}
 	return 0;
+}
+
+/* What the core is told, written down for a rewind (rewind.h); and in a frame
+ * a rewind runs again, what it was told then */
+static int16_t cb_input_state(unsigned port, unsigned device,
+                              unsigned index, unsigned id)
+{
+	int16_t v;
+
+	if (rw_replaying()) return rw_replay_input();
+	v = input_answer(port, device, index, id);
+	rw_input(v);
+	return v;
 }
 
 /* Video and audio callbacks live in main.c, which owns the frame buffer and
