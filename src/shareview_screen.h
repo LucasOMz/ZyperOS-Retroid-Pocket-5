@@ -24,12 +24,19 @@ bool screenshare_tv_here(void);
 
 /* MENU's row: whether this handheld has it, its value ("Off", "On", "2
  * watching", or the name of the TV that shows it), whether A can start a
- * share now (a network to be reached on), and A: asks where to show it if no
- * share runs, else opens that share's own page */
+ * share now, and A: each new share asks for USB, joined Wi-Fi or Hotspot.
+ * A running share reopens its own page without changing the route. */
 bool screenshare_row_here(void);
 const char *screenshare_row_value(void);
 bool screenshare_row_live(void);
 void screenshare_row_open(app *a);
+/* The name of the TV that shows it, or that was asked to, as it is: for a
+ * line that knows it is a name (private_name is the caller's). NULL none. */
+const char *screenshare_row_tv(void);
+/* The same page from Quick Settings' tile, over the sheet (quick_over's
+ * style), at home and over a game: X is no Quit there. True when the way off
+ * ran: the sheet is over. */
+bool screenshare_open_sheet(app *a, const menu_style *sheet);
 /* The same from the in-game menu's row, over the paused game: with that
  * menu's backdrop, power rule and their `ctx` (src/ingame_screen.c, as
  * Screen Colors' page). True when the power rule ran: the game is ending,
@@ -109,7 +116,8 @@ void screenshare_sound_start(void);
 
 /* --screen-share KIND, for a picture of it with nothing shared (src/shots.c): the
  * screen with made-up values, and the rows saying that state. KIND: code
- * (nobody watches yet), watching (two do), smaller (the smaller picture),
+ * (nobody watches yet), connections, connections-off, hotspot (join its
+ * network), hotspot-address (watch), watching (two do), smaller (the smaller picture),
  * nopin (after the third time of wrong codes: no code to type); the list of
  * places: where (two TVs), where-looking, where-none, where-twins (two of one
  * name); a TV's page: tv-asking, tv, tv-all (headphones
@@ -123,5 +131,10 @@ bool screenshare_running(void);
 
 /* Somebody watches now, a viewer or a TV: the top bar's mark, and the sign over a game */
 bool screenshare_watched(void);
+/* Only viewers that would lose their picture if Wi-Fi were switched off. */
+bool screenshare_wifi_watched(void);
+/* A share owns its route even before the first viewer arrives. */
+bool screenshare_uses_network(void);
+bool screenshare_uses_usb(void);
 
 #endif

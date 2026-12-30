@@ -25,7 +25,9 @@
  * the handheld), the PIN, below.
  * To it, binary only: 'A' and a frame's number once that frame is drawn, 'P'
  * and the buttons held, 'K' for a KEY next when it has no frame to add a
- * delta to, 'N' and the PIN's digits when it is asked for them. p2d sends a frame only while fewer than two wait
+ * delta to, 'U' and 1 or 0 for the game's sound too or no more of it, 'N' and
+ * the PIN's digits when it is asked for them. The sound comes as a binary
+ * message of its own ('U', src/p2d/sound.h) to a page that asked. p2d sends a frame only while fewer than two wait
  * for their ack, and drops a guest that holds one unacked and says nothing
  * for 5 s, so every frame is acked, drawn or not: with Picture off or the
  * tab hidden, at once.
@@ -121,7 +123,7 @@ function askKey(sock) {
 	sock.send(Uint8Array.of(0x4b));
 }
 
-/* Drawing again (Picture off switched off, the tab shown) with no frame to
+/* Drawing again (Picture switched on again, the tab shown) with no frame to
  * add a delta to: the KEY asked for now, so the picture is back at once */
 function resume() {
 	if (drawing() && !pic.idx) askKey(ws);
@@ -397,7 +399,7 @@ function drawNap(t) {
 	g.globalAlpha = 1;
 }
 
-/* Asleep from now (Picture off switched on), or awake: ten pictures a second
+/* Asleep from now (Picture switched off), or awake: ten pictures a second
  * while the page shows, one when nothing may move */
 function sleep() {
 	if (napRaf) cancelAnimationFrame(napRaf);
@@ -557,8 +559,11 @@ function light() {
 		const r = e.getBoundingClientRect();
 		return [r.left + r.width / 2 - gr.left, r.top + r.height / 2 - gr.top];
 	};
-	let at = mid(document.querySelector('.switch i'));
-	blit($('picoff').checked ? 'switch-on' : 'switch-off', at[0], at[1], cb);
+	let at;
+	for (const id of canSound ? ['sound', 'picture'] : ['picture']) {
+		at = mid($(id).nextElementSibling);
+		blit($(id).checked ? 'switch-on' : 'switch-off', at[0], at[1], cb);
+	}
 	if (keyboard()) {
 		at = mid($('keysbtn').querySelector('i'));
 		g.globalAlpha = guided ? 1 : 0.45;
@@ -762,6 +767,61 @@ function typed(digits) {
 	if (!ws) connect();
 }
 
+/* ---- the sound ----------------------------------------------------------- */
+
+/* The game's sound, on from the friend's first touch: a browser lets a page
+ * make a sound only after one. A phone where the switch was turned off stays
+ * off, the next game too. The handheld says that it sends sound at all
+ * ("playing" with "sound"); the switch is there only then.
+ *
+ * Asked for only while it is heard: not with the switch off, the tab hidden
+ * or the browser holding the audio back (a call, a locked phone), so nobody's
+ * link carries what nobody hears. */
+const SOUND_KEY = 'zyperos.play.sound';
+let soundOn = true, canSound = false, asked = false;
+let audio = null, sounds = null;
+try { soundOn = localStorage.getItem(SOUND_KEY) !== '0'; } catch (err) { /* a private tab: on */ }
+p2.sound = { got: 0, played: 0, asked: false, get gaps() { return sounds ? sounds.gaps : 0; }, get left() { return sounds ? sounds.left : 0; } };
+
+function soundAsk() {
+	const want = canSound && soundOn && state === 'playing' && !document.hidden && !!audio && audio.state === 'running';
+	if (!ws || ws.readyState !== WebSocket.OPEN || want === asked) return;
+	asked = p2.sound.asked = want;
+	if (sounds) sounds.clear();
+	ws.send(Uint8Array.of(0x55, want ? 1 : 0));
+}
+
+/* A touch, a click or a key: the browser may start the audio now. It is a
+ * page's sound like any other: the phone's volume holds, and an iPhone set to
+ * silent plays none */
+function soundWake() {
+	if (!canSound || !soundOn) return;
+	const Audio = window.AudioContext || window.webkitAudioContext;
+	if (!audio) {
+		if (!Audio) return;
+		try { audio = new Audio({ latencyHint: 'interactive' }); } catch (err) { return; }
+		sounds = P2SND.queue(audio.sampleRate);
+		audio.onstatechange = soundAsk;
+	}
+	if (audio.state === 'running') soundAsk();
+	else if (audio.state !== 'closed') audio.resume().then(soundAsk, () => { /* the next touch */ });
+}
+
+function soundPiece(b) {
+	const m = P2SND.unpack(b);
+	if (!m || !asked || !audio || audio.state !== 'running') return;
+	p2.sound.got++;
+	const piece = sounds.push(m, audio.currentTime);
+	if (!piece || !piece.pcm.length) return;
+	const buf = audio.createBuffer(1, piece.pcm.length, audio.sampleRate);
+	buf.getChannelData(0).set(piece.pcm);
+	const src = audio.createBufferSource();
+	src.buffer = buf;
+	src.connect(audio.destination);
+	src.start(piece.start / audio.sampleRate);
+	p2.sound.played++;
+}
+
 /* ---- the link ----------------------------------------------------------- */
 
 /* The status and the frames, the frames in their order. Ended is the end:
@@ -785,11 +845,16 @@ function connect() {
 	sock.binaryType = 'arraybuffer';
 	sock.onopen = () => {
 		opened = true;
+		asked = p2.sound.asked = false;
 		sendPad();
 	};
 	sock.onmessage = (e) => {
 		if (typeof e.data !== 'string') {
 			const buf = e.data;
+			if (new Uint8Array(buf, 0, Math.min(1, buf.byteLength))[0] === 0x55) {
+				soundPiece(new Uint8Array(buf));
+				return;
+			}
 			frames = frames.then(() => frame(sock, buf));
 			return;
 		}
@@ -818,6 +883,12 @@ function connect() {
 			/* The game's buttons, which p2d names; an NES's if it does not */
 			setButtons(typeof msg.buttons === 'number' ? msg.buttons : NES);
 			show('playing', Number.isInteger(msg.player) ? msg.player : 2);
+			if (canSound !== (msg.sound === 1)) {
+				canSound = msg.sound === 1;
+				$('soundsw').hidden = !canSound;
+				light();
+			}
+			soundAsk();
 		} else if (s === 'taken') {
 			show('full');
 		} else if (s === 'stopped') {
@@ -898,7 +969,7 @@ function play() {
 	const scheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 	if (scheme && scheme.addEventListener) scheme.addEventListener('change', () => { colors = null; light(); });
 
-	/* Every touch on the page is the pad's, but one on Picture off. Its
+	/* Every touch on the page is the pad's, but one on a switch. Its
 	 * moves and its lift come here even off the page, and a finger the
 	 * system takes away (a call, a swipe from the screen's edge) is let go
 	 * as a lift is. */
@@ -949,7 +1020,7 @@ function play() {
 	});
 	if (MOUSE.addEventListener) MOUSE.addEventListener('change', keyboardHere);
 	$('keysbtn').addEventListener('click', () => keysShow(!guided));
-	document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); else resume(); });
+	document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); else resume(); soundAsk(); });
 	window.addEventListener('pagehide', leave);
 	window.addEventListener('pageshow', back);
 
@@ -959,14 +1030,24 @@ function play() {
 
 	/* Picture off: the friend watches the handheld, and the phone is the
 	 * pad. Nothing on the page moves: Zyper sleeps where the picture was. */
-	$('picoff').addEventListener('change', (e) => {
-		pictureOn = !e.target.checked;
+	$('picture').addEventListener('change', (e) => {
+		pictureOn = e.target.checked;
 		game.classList.toggle('picoff', !pictureOn);
 		place();
 		sleep();
 		resume();
 	});
 	if (still.addEventListener) still.addEventListener('change', sleep);
+	/* Sound, as the phone was left */
+	$('sound').checked = soundOn;
+	$('sound').addEventListener('change', (e) => {
+		soundOn = e.target.checked;
+		try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (err) { /* this visit only */ }
+		light();
+		soundAsk();
+		soundWake();
+	});
+	for (const kind of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(kind, soundWake, { capture: true, passive: true });
 
 	FRAME.gate({ onPin: typed });
 	pinLoad();

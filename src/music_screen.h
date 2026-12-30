@@ -7,16 +7,15 @@
 
 /* MP4's music pages (src/music_screen.c, DESIGN.md 11.92) */
 
-/* The Library, MP4's first page on a card with music: `now` opens straight
- * onto Now Playing when something plays or is paused. How MP4 was left. */
-mp4_exit music_library(app *a, bool now);
+mp4_exit music_search(app *a);
+mp4_exit music_play_track(app *a, int track);
 
 /* Album `al`'s page: its cover and its songs, in the order they play */
 mp4_exit music_album_page(app *a, int al);
 
-/* Up Next, under Now Playing's tape (Down there): the songs that will
- * play, to jump in and to take out of */
-mp4_exit music_up_next(app *a);
+/* Up Next can open from Home or over Now Playing. Only the latter has
+ * a player underneath it to return to. */
+mp4_exit music_up_next(app *a, bool in_now);
 /* The details of the song playing, over what `under` draws (X on Now
  * Playing) */
 mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx);
@@ -58,6 +57,8 @@ void music_paths_moved(void);
  * way; and the row's value: Off, the minutes left, End of Song */
 void music_sleep_step(void);
 void music_sleep_turn(int d);
+/* Set to the end of what plays: End of Song, of the episode or the film */
+bool music_sleep_at_end(void);
 const char *music_sleep_text(void);
 /* The timer for the hand-over file and from it (src/mp4hand.h): its kind
  * (slp_kind) and, for a timed one, the milliseconds it has left; and whether

@@ -20,7 +20,8 @@
  * pivot_root, the old root let go; then the tmpfs made read only). In it:
  *   /usr          the system's, read only, and /lib, /lib64, /bin and /sbin
  *                 the links to it the system has
- *   /etc          ld.so.cache, asound.conf and localtime alone; with --net
+ *   /boot/closed  only the libraries /usr/lib links to, each read only
+ *   /etc          ld.so.cache, asound.conf, powervr.ini and localtime; with --net
  *                 resolv.conf, hosts and ssl too, and with --ca FILE the
  *                 system's certificates file (ZYRUN_CA), read only
  *   /dev          null, zero, full, urandom and random; dri (the
@@ -671,6 +672,52 @@ static void bind_if(const char *path, unsigned long flags)
 	else if (errno != ENOENT && errno != ENOTDIR) die("reading", path);
 }
 
+/* The image has links in /usr/lib where a driver's libraries go. The
+ * boot partition (read-only FAT) holds their bytes. Follow the image's
+ * list, never the card's: no other slot's files, firmware or boot folder. */
+static void closed_libraries(void)
+{
+	DIR *d = opendir("/usr/lib");
+	struct dirent *e;
+	bool made = false;
+
+	if (!d) die("reading", "/usr/lib");
+	for (;;) {
+		char target[PATH_MAX];
+		struct stat st;
+		ssize_t n;
+
+		errno = 0;
+		e = readdir(d);
+		if (!e) {
+			if (errno) die("reading", "/usr/lib");
+			break;
+		}
+		if (e->d_type != DT_LNK && e->d_type != DT_UNKNOWN) continue;
+		n = readlinkat(dirfd(d), e->d_name, target, sizeof target);
+		if (n < 0 && errno == EINVAL) continue;
+		if (n < 0) die("reading the link", e->d_name);
+		if (n == sizeof target) {
+			errno = ENAMETOOLONG;
+			die("reading the link", e->d_name);
+		}
+		target[n] = '\0';
+		if (!zyrun_closed_library(e->d_name, target)) continue;
+		if (lstat(target, &st) != 0) die("reading", target);
+		if (!S_ISREG(st.st_mode)) {
+			errno = EINVAL;
+			die("the library is no plain file:", target);
+		}
+		if (!made) {
+			folder("/boot");
+			folder("/boot/closed");
+			made = true;
+		}
+		bind_in(target, target, MS_RDONLY | MS_NOSUID | MS_NODEV);
+	}
+	closedir(d);
+}
+
 /* /lib, /bin and their like: the link the system has there, or the folder
  * itself where it is one */
 static void same(const char *path)
@@ -691,7 +738,7 @@ static void same(const char *path)
 
 /* /proc as the kernel gave it, for zyrun_proc_mount (src/zyrun.h, "/proc in
  * the box"): each step on the one folder `at`, the box's /proc or, for the
- * probe, the asking process's own */
+ * probe, a separate mount point in the asking process's namespace */
 #define PROC_FLAGS (MS_NOSUID | MS_NODEV | MS_NOEXEC)
 static int proc_new(void *at, const char *options)
 {
@@ -744,7 +791,7 @@ static const struct zyrun_proc_ops PROC_OPS = {
  * named as the system names it */
 static bool build(const struct zyrun_plan *plan)
 {
-	static const char *const etc[] = { "/etc/ld.so.cache", "/etc/asound.conf", "/etc/localtime" };
+	static const char *const etc[] = { "/etc/ld.so.cache", "/etc/asound.conf", "/etc/localtime", "/etc/powervr.ini" };
 	static const char *const etc_net[] = { "/etc/resolv.conf", "/etc/hosts", "/etc/ssl" };
 	static const char *const dev[] = {
 		"/dev/null", "/dev/zero", "/dev/full", "/dev/urandom", "/dev/random",
@@ -759,6 +806,7 @@ static bool build(const struct zyrun_plan *plan)
 	int f, e;
 
 	bind_in("/usr", "/usr", MS_RDONLY);
+	closed_libraries();
 	same("/lib");
 	same("/lib64");
 	same("/bin");
@@ -897,19 +945,18 @@ static int ask_filter(void)
 	return ZYRUN_HOLDS;
 }
 
-/* A mount namespace, and in it the /proc a box would get, mounted over
- * this process's own view of /proc and looked at as the box looks at it.
+/* A mount namespace, and in it the /proc a box would get, mounted away
+ * from the system's /proc and looked at as the box looks at it.
  * Nothing of it reaches the system's mounts (made a slave first, as the box
  * does), and it ends with this process. */
 static int ask_namespace(void)
 {
-	static char at[] = "/proc";
 	enum zyrun_proc proc;
 	int e;
 
 	if (unshare(CLONE_NEWNS) != 0) return lacks(ZYRUN_LACK_NAMESPACE, errno);
 	if (mount(NULL, "/", NULL, MS_REC | MS_SLAVE, NULL) != 0) return lacks(ZYRUN_LACK_NAMESPACE, errno);
-	proc = zyrun_proc_mount(&PROC_OPS, at, &e);
+	proc = zyrun_proc_probe(&PROC_OPS, &e);
 	if (proc != ZYRUN_PROC_ITS_OWN && proc != ZYRUN_PROC_WHOLE) {
 		fprintf(stderr, "zyrun: %s\n", zyrun_proc_text(proc));
 		return lacks(ZYRUN_LACK_PROC, e);

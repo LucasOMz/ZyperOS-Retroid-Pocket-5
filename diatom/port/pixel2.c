@@ -139,6 +139,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../../src/outmode.h"   /* the mode a display is driven at, the launcher's rule too */
 #include "diatom_port.h"
 #include "ladder.h"
 #include "canvasfit.h"
@@ -152,11 +153,14 @@
 #include "port_power.h"
 #include "rumble_evdev.h"
 #include "speakerquiet.h"
+#include "bar_theme.h"
 #include "themefile.h"
 #include "usbpad.h"
+#include "mixgame.h"
 #include "xrunburst.h"
 
 #define AUDIO_RATE 48000
+static mix_game g_mix = MIX_GAME_NONE;
 /* Capacity in FRAMES, the Brick's figure: 4096 at 48 kHz is about 85 ms, with
  * rate control holding it near half. Measured here 2026-10-01 through the
  * desktop port and the system's dmix: 1,200 frames of Contra, nothing dropped,
@@ -510,7 +514,8 @@ static void input_scan(void)
 		else if (g_keys_fd < 0 && !evown_headset(keys, sw) && BIT_IS_SET(keys, KEY_VOLUMEUP)) g_keys_fd = fd;
 		else if (g_voldn_fd < 0 && !BIT_IS_SET(keys, KEY_VOLUMEUP) && BIT_IS_SET(keys, KEY_VOLUMEDOWN) &&
 		         !BIT_IS_SET(keys, KEY_POWER))                         g_voldn_fd = fd;
-		else if (RK_JACK && g_jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT)) g_jack_fd = fd;
+		else if (RK_JACK && g_jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT) &&
+		         evown_jack(fd, i)) g_jack_fd = fd;
 		else kept = false;
 		if (!kept && !g_motor_path[0] && BIT_IS_SET(ff, FF_RUMBLE))
 			snprintf(g_motor_path, sizeof g_motor_path, "%s", path);
@@ -555,8 +560,16 @@ static int jack_state(void)
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
 
-/* For the volume's window: a jack not known is the speaker's */
-static int jack_present(void) { return jack_state() == 1; }
+/* For the volume's window: a reading that fails says nothing of the plug, so
+ * the last one that was read stands, and before any the speaker's */
+static int jack_present(void)
+{
+	static int last;
+	int now = jack_state();
+
+	if (now >= 0) last = now;
+	return last;
+}
 
 static int att_top(void) { return jack_present() ? HP_ATT_TOP    : SPK_ATT_TOP; }
 static int att_bot(void) { return jack_present() ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM; }
@@ -671,7 +684,7 @@ static void osd_show(int kind, int level, int max)
 	 * the render thread is never kept waiting on the filesystem, and again
 	 * on every press, so a change while the bar is up shows on the next one. */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 
 	pthread_mutex_lock(&g_mx);
 	if (theme != g_osd_theme || memcmp(&colors.ground, &g_osd_colors.ground,
@@ -771,7 +784,7 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -797,7 +810,7 @@ void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
 	(void)mark;   /* MENU's three lines whatever the key (osdbar.h) */
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	int theme = on ? bar_theme(&colors) : 0;
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -817,7 +830,7 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 {
 	/* The theme, read before g_mx as osd_show reads it */
 	ds_theme colors;
-	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	int theme = on ? bar_theme(&colors) : 0;
 	uint64_t now;
 
 	pthread_mutex_lock(&g_mx);
@@ -1483,6 +1496,7 @@ static bool audio_open(const char *name)
 {
 	SDL_AudioSpec want, have;
 
+	if (mix_enabled()) return mixgame_join(&g_mix, RK817_HEADROOM);
 	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
 	xr_sink(name);
 	if (name && *name) setenv("AUDIODEV", name, 1);
@@ -1513,6 +1527,7 @@ static void audio_get(char *out, size_t cap)
 
 static size_t audio_queued(void)
 {
+	if (mix_enabled()) return mixgame_queued(&g_mix);
 	if (!g_audio) return 0;
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }
@@ -1523,7 +1538,7 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
 	bool ok;
 
 	pthread_mutex_lock(&g_audio_dev_mx);
-	if (g_audio && !strcmp(want, g_audio_dev)) {
+	if ((mixgame_there(&g_mix) || g_audio) && !strcmp(want, g_audio_dev)) {
 		audio_get(actual, cap);
 		pthread_mutex_unlock(&g_audio_dev_mx);
 		return true;
@@ -1553,7 +1568,7 @@ bool diatom_port_audio_start(void)
 	bool ok = true;
 
 	pthread_mutex_lock(&g_audio_dev_mx);
-	if (!g_audio) {
+	if (!mixgame_there(&g_mix) && !g_audio) {
 		ok = audio_open(NULL);
 		if (ok) g_audio_dev[0] = '\0';
 		else    port_logf(DIATOM_LOG_WARN,
@@ -1583,23 +1598,51 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 		g_audio_dev[0] = '\0';
 		audio_open(NULL);
 	}
-	if (!g_audio || !frames || !n) { pthread_mutex_unlock(&g_audio_dev_mx); return 0; }
+	if ((!g_audio && !mix_enabled()) || !frames || !n) { pthread_mutex_unlock(&g_audio_dev_mx); return 0; }
 	queued = audio_queued();
 	room   = queued >= (size_t)AUDIO_BUFFER_FRAMES
 	       ? 0 : (size_t)AUDIO_BUFFER_FRAMES - queued;
 	if (n > room) n = room;
 	if (n) {
-		if (!g_audio_dev[0]) {
+		if (!mix_enabled() && !g_audio_dev[0]) {
 			static int16_t down[AUDIO_BUFFER_FRAMES * 2];
 			size_t i;
 
 			for (i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * RK817_HEADROOM);
 			frames = down;
 		}
-		SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
+		if (mix_enabled()) n = mixgame_write(&g_mix, frames, n);
+		else SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
 	}
 	pthread_mutex_unlock(&g_audio_dev_mx);
 	return n;
+}
+
+void diatom_port_audio_discard(void)
+{
+	pthread_mutex_lock(&g_audio_dev_mx);
+	if (mix_enabled()) mixgame_discard(&g_mix);
+	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
+	pthread_mutex_unlock(&g_audio_dev_mx);
+}
+
+bool diatom_port_audio_boost(int db)
+{
+	if (!mix_enabled()) return false;
+	pthread_mutex_lock(&g_audio_dev_mx);
+	mixgame_boost(&g_mix, db);
+	pthread_mutex_unlock(&g_audio_dev_mx);
+	return true;
+}
+
+bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float right)
+{
+	bool ok;
+
+	pthread_mutex_lock(&g_audio_dev_mx);
+	ok = mixgame_pop(&g_mix, mono, n, left, right);
+	pthread_mutex_unlock(&g_audio_dev_mx);
+	return ok;
 }
 
 size_t diatom_port_audio_queued(void)
@@ -2235,8 +2278,10 @@ void diatom_port_power_invalidate(void) { diatom_power_forget(&g_power_memo); }
 /* ---------- lifecycle ------------------------------------------------------- */
 
 /* The connected connector, the CRTC driving it and its mode. The panel is the
- * only output; its preferred mode is its only mode (480x640, read with
- * modetest 2026-10-01). */
+ * only output on the Pixel 2; its preferred mode is its only mode (480x640,
+ * read with modetest 2026-10-01). On the RG35XX SP a TV on the HDMI port is
+ * the only connected one instead, the panel forced off
+ * (src/device/rg35xxsp_hdmi.h), and its mode is picked from many. */
 static bool kms_find(void)
 {
 	drmModeRes *res = drmModeGetResources(g_drm_fd);
@@ -2253,9 +2298,20 @@ static bool kms_find(void)
 	if (!conn) { drmModeFreeResources(res); return false; }
 
 	g_connector_id = conn->connector_id;
-	g_mode = conn->modes[0];
-	for (i = 0; i < conn->count_modes; i++)
-		if (conn->modes[i].type & DRM_MODE_TYPE_PREFERRED) { g_mode = conn->modes[i]; break; }
+	/* A panel's preferred mode, a TV's by src/outmode.h's rule, which the
+	 * launcher's SDL follows too, so a handover between them is no modeset */
+	{
+		outmode m[64];
+		const int n = conn->count_modes < 64 ? conn->count_modes : 64;
+
+		for (i = 0; i < n; i++)
+			m[i] = (outmode){ conn->modes[i].hdisplay, conn->modes[i].vdisplay,
+			                  (int)conn->modes[i].vrefresh,
+			                  (conn->modes[i].type & DRM_MODE_TYPE_PREFERRED) != 0,
+			                  (conn->modes[i].flags & DRM_MODE_FLAG_INTERLACE) != 0 };
+		g_mode = conn->modes[outmode_drive(m, n,
+		                                   conn->connector_type == DRM_MODE_CONNECTOR_HDMIA)];
+	}
 
 	enc = drmModeGetEncoder(g_drm_fd, conn->encoder_id ? conn->encoder_id : conn->encoders[0]);
 	if (enc) {
@@ -2332,7 +2388,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	jack_open();
 #ifdef RK_AUDIO_ROUTE
 	/* A port whose codec needs its output path switched on before a level
-	 * is written (the SP's line out and speaker) defines RK_AUDIO_ROUTE:
+	 * is written (the SP's DAC switch and line out) defines RK_AUDIO_ROUTE:
 	 * it is called once, after the mixer opens. Nothing else has it. */
 	RK_AUDIO_ROUTE();
 #endif
@@ -2374,6 +2430,7 @@ bool diatom_port_init(diatom_port_caps *out)
 
 void diatom_port_shutdown(void)
 {
+	mixgame_leave(&g_mix);
 	int i;
 
 	if (g_thread_running) {

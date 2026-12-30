@@ -70,6 +70,7 @@ const device_profile device_profile_rg35xxsp = {
 		.panel_w = 640, .panel_h = 480, .turn = 0,
 		.active_w_mm = 70.0f, .active_h_mm = 52.5f,
 		.aspect_w = 4, .aspect_h = 3,
+		.separate_kms = true, /* display engine and Panfrost register independently */
 		.still = true,
 	},
 	.chords = {
@@ -95,8 +96,7 @@ const device_profile device_profile_rg35xxsp = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_rg35xxsp,
 	.speaker_mono = true,   /* one speaker */
-	/* Its device file cuts nothing for a TV yet, and it has no headphone
-	 * jack to read (src/device/rg35xxsp.c) */
+	/* Its device file cuts nothing for a TV yet (src/device/rg35xxsp.c) */
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.fn_switch = false,     /* no side switch */
 	/* Two card slots on the SP; TF2 holds games beside the system card
@@ -135,4 +135,9 @@ const device_profile device_profile_rg35xxsp = {
 	/* None until a real SP's cutoff is measured: the level's rule alone */
 	.batt_empty_mv = 0,
 	.rec_systems = try_rec,
+	/* A clamshell: the switch (gpio-keys-lid, PE7), and the sleep behind it.
+	 * Its owners' tests of it are in docs/devices/rg35xxsp.md. A file named
+	 * lid-off.txt on the card turns the sleep off (sd/rg35xxsp/device.sh). */
+	.lid = DEV_LID_SLEEPS,
+	.lid_off_s = 5 * 60,
 };

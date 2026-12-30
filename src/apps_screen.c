@@ -6,8 +6,10 @@
 #include "confirmq.h"
 #include "device/profile.h"   /* plat_system_has */
 #include "favorites.h"
+#include "game_menu.h"         /* gi_foot */
 #include "launch_screen.h"
 #include "look.h"
+#include "menu_panel.h"
 #include "panel.h"
 #include "shelfbuild.h"
 #include "shelf_keys.h"
@@ -526,6 +528,39 @@ void apps_open(app *a, int o, const game_entry *g)
 	launch_app(a, it->id, NULL);
 }
 
+#define APP_NO "/tmp/zyperos_app_no"     /* launch.sh's */
+
+bool apps_no_say(app *a)
+{
+	static bool looked;
+	char line[ZYPACK_ID_MAX + 16] = "", *id;
+	const char *name, *text;
+	FILE *f;
+
+	if (looked) return false;
+	looked = true;
+	if (!(f = fopen(plat_flag(APP_NO), "r"))) return false;
+	if (!fgets(line, sizeof line, f)) line[0] = 0;
+	fclose(f);
+	unlink(plat_flag(APP_NO));
+	line[strcspn(line, "\n")] = 0;
+	if (!(id = strchr(line, '\t'))) return false;
+	*id++ = 0;
+	if (!zypack_id_ok(id)) return false;
+	text = !strcmp(line, "newer") ? T(S_STORE_APP_NEEDS_SYSTEM)
+	       : !strcmp(line, "closed") ? T(S_APPS_CLOSED) : T(S_LAUNCH_COULDNT_START);
+	/* By its name where the shelf was read; one with no apps has the id */
+	name = id;
+	for (int i = 0; i < g_n; i++)
+		if (!strcmp(g_items[i].id, id)) name = g_items[i].name;
+	fprintf(stderr, "app: %s was not started (%s), said\n", id, line);
+	uisound_play(DS_SOUND_DENY);
+	result_message(a, name, text);
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	return true;
+}
+
 void apps_open_id(app *a, const char *id)
 {
 	sysview *v = &a->view[a->sys_cursor];
@@ -570,7 +605,7 @@ typedef struct {
 	char ask_label[ZYPACK_ASKS + 1][100];   /* a name, and its picture's mark before it */
 	const char *ask_reason[ZYPACK_ASKS + 1];
 	int nask;
-	int kind[AD_MAX];
+	int kind[AD_MAX];   /* its rows', the foot's left out */
 	/* What the menu is for: an app of the store's has its page for its
 	 * details (`page`), one row in; on that page itself (`on_page`) the
 	 * rows are what the page does not carry, with Open while an update
@@ -626,13 +661,10 @@ static void details_gather(details_ctx *c, const char *id)
  * Favorite, as a game's. On the page itself: Favorite, Open while
  * an update waits, Remove App. A broken app has its size and Remove App:
  * nothing else of it is known. */
-static int details_build(void *ctx, menu_row *rows, int max, const char **heading)
+static int details_rows(details_ctx *c, menu_row *rows)
 {
-	details_ctx *c = ctx;
 	int n = 0, i;
 
-	(void)max;
-	*heading = c->it.name;
 	if (c->page || c->on_page) {
 		if (c->can_fav) {
 			c->kind[n] = ADK_FAVORITE;
@@ -685,6 +717,16 @@ static int details_build(void *ctx, menu_row *rows, int max, const char **headin
 	return n;
 }
 
+/* and their foot, a game's: Y is Favorite */
+static int details_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	details_ctx *c = ctx;
+
+	(void)max;
+	*heading = c->it.name;
+	return gi_foot(rows, details_rows(c, rows), c->can_fav);
+}
+
 bool apps_remove_ask(app *a, const char *id, char *said, size_t n)
 {
 	return apps_remove_ask_over(a, id, said, n, NULL, NULL);
@@ -733,17 +775,21 @@ bool apps_remove_ask_over(app *a, const char *id, char *said, size_t n, const me
 static menu_result details_key(app *a, void *ctx, in_button key, int sel)
 {
 	details_ctx *c = ctx;
-	menu_row rows[AD_MAX];
+	menu_row rows[AD_MAX + GI_FOOT];
 	const char *heading;
-	int n = details_build(c, rows, AD_MAX, &heading);
-	const int kind = sel >= 0 && sel < n ? c->kind[sel] : ADK_FACT;
+	int n = details_build(c, rows, AD_MAX + GI_FOOT, &heading);
+	const int kind = sel >= 0 && sel < n && rows[sel].live ? c->kind[sel] : ADK_FACT;
 
 	/* X closes it, the button that opened it, as a game's */
 	if (key == IN_X) { uisound_play(DS_SOUND_BACK); return MENU_DONE; }
-	/* A on the Favorite row: the favorite, written through at once. No
-	 * button does it: X is Details, and what can be done is a row there
-	 * (DESIGN.md 11.4) */
-	if (c->can_fav && key == IN_ACCEPT && kind == ADK_FAVORITE) {
+	/* Y from any row, or A on the Favorite row, as a game's: the favorite,
+	 * written through at once, and Y takes the cursor to the row
+	 * (DESIGN.md 11.31) */
+	if (c->can_fav && (key == IN_Y || (key == IN_ACCEPT && kind == ADK_FAVORITE))) {
+		int i;
+
+		for (i = 0; key == IN_Y && i < n; i++)
+			if (rows[i].live && c->kind[i] == ADK_FAVORITE) menu_cursor_to(i);
 		fav_toggle_heard(APPS_TAG, c->it.id);
 		fav_save();
 		c->fav = fav_is(APPS_TAG, c->it.id);
@@ -790,6 +836,7 @@ static details_ctx *more_new(app *a, const char *id, unsigned accent)
 	c->fav = c->can_fav && fav_is(APPS_TAG, c->it.id);
 	c->st.accent = accent;
 	c->st.fixed_w = menu_std_width(a);
+	c->st.pin_foot = c->st.close = true;   /* Y's hint, as on a game's */
 	return c;
 }
 
@@ -855,7 +902,7 @@ void apps_more_preview(app *a, bool on_remove)
 {
 	sysview *v = &a->view[a->sys_cursor];
 	details_ctx *c;
-	menu_row rows[AD_MAX];
+	menu_row rows[AD_MAX + GI_FOOT];
 	const char *heading;
 	int o, n, sel = 0;
 
@@ -863,29 +910,34 @@ void apps_more_preview(app *a, bool on_remove)
 	o = shelf_owner(a, a->sys_cursor, v->cursor);
 	if (!(c = more_new(a, sv_game(v, v->cursor)->file, a->sys.systems[o].accent))) return;
 	c->page = store_has_page(apps_item(sv_game(v, v->cursor)));
-	n = details_build(c, rows, AD_MAX, &heading);
+	n = details_build(c, rows, AD_MAX + GI_FOOT, &heading);
 	/* Where the panel opens: its first live row; or on Remove App */
 	while (sel < n - 1 && !rows[sel].live) sel++;
-	if (on_remove) sel = n - 1;
+	for (int i = 0; on_remove && i < n; i++)
+		if (rows[i].live && c->kind[i] == ADK_REMOVE) sel = i;
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
+	g_menu_pin_foot = g_menu_close = true;
 	menu_draw(a, heading, rows, n, sel, menu_std_width(a), a->sys.systems[o].accent);
+	g_menu_pin_foot = g_menu_close = false;
 	free(c);
 }
 
 void apps_more_over_preview(app *a, const char *id, bool open)
 {
 	details_ctx *c = more_new(a, id, ZYPEROS_ACCENT);
-	menu_row rows[AD_MAX];
+	menu_row rows[AD_MAX + GI_FOOT];
 	const char *heading;
 	int n;
 
 	if (!c) return;
 	c->on_page = true;
 	c->open = open;
-	n = details_build(c, rows, AD_MAX, &heading);
+	n = details_build(c, rows, AD_MAX + GI_FOOT, &heading);
 	ui_scrim(a->r, 0);
+	g_menu_pin_foot = g_menu_close = true;
 	menu_draw(a, heading, rows, n, 0, menu_std_width(a), ZYPEROS_ACCENT);
+	g_menu_pin_foot = g_menu_close = false;
 	free(c);
 }
 

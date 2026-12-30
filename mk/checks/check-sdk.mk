@@ -43,7 +43,9 @@ CHECKS += check-sdk
 #| and no flat color; what a file manager and a book reader need: `zy_screen` grown at its end with
 #| every older field where it was, and the panel's millimeters from the facts; a typeface of the
 #| app's own, the system's or a file's, measured as wide as it is drawn, a style made from a file's
-#| outlines, a character a file lacks drawn from the system's faces, a line of a longer text broken
+#| outlines, a character a file lacks drawn from the system's faces, each letter of the library's
+#| own words in every language the system speaks drawn by a system face (in a role's line and in
+#| `zy_font`), a file's name in Cyrillic too with the system in English, a line of a longer text broken
 #| at a space, at a new line, at a Japanese character and inside a word too wide, where a line may
 #| break between two letters or marks the launcher's own (`src/linebreak.c`), and a page of
 #| 640 x 480 with 2,000 glyphs drawn in under 4 ms by SDL's own drawing; a line too long for its
@@ -207,7 +209,14 @@ CHECKS += check-sdk
 #| shown, and one so long that no row would be in sight refused whole; a value on one row of
 #| the app's own on the three shapes, at the row's right end as Favorite's On or Off is, and
 #| words too long for the room a value leaves sliding in that room under the cursor and cut
-#| off it; the example told to leave
+#| off it; the bottom sheet (`zy_sheet_draw`) in pixels on the three shapes: the launcher's
+#| measures from both sides with its foot the screen's and the accent's fill on the cursor's row
+#| alone, a seventh row bringing the bar at its right side, the thumb six sevenths of it and at the
+#| end the cursor is at, with the more mark on the side with more, and six rows neither; its window
+#| still until the cursor leaves it, a row's place given for a value the app draws and none for a
+#| row out of sight, the rise from `ZY_BOTTOM_RISE` under its place in `ZY_MS_MOVE` with
+#| `zy_sliding` true for that long, the frame's one reading of the clock (`now`) held to by both
+#| calls, and a sheet with no rows or its cursor on none refused in words; the example told to leave
 #| saves its count and leaves; its manifest is one
 #| `zypack-check` takes, its icon keeps the icon rule, its English has every key it asks for, its
 #| two pictures for the store are there and in its pack (`make-shots.py`, by its `shots.keys`), X

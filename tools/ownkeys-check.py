@@ -5,8 +5,8 @@ plugged in (src/device/evown.h).
 
 Each program's own search for its keys, cut out of its source as it stands and built over a
 handheld with a keyboard, an Xbox pad and a Bluetooth pad on it (tools/ownkeys/world.h), all three
-sending POWER and listed first, then listed last: the launcher's (pixel2.c, brick.c), Diatom's two
-ports', portkeys's, zyhome's, and plastron's hwdog, powerkey, usbdrive and splash. Then
+sending POWER and listed first, then listed last: the launcher's (pixel2.c, brick.c and
+rg35xxsp.c), Diatom's two ports', portkeys's, zyhome's, and plastron's hwdog, powerkey, usbdrive and splash. Then
 src/device/outdev.c whole: the plugged-in ones read, a plug, an unplug and a flush; and so Diatom's
 diatom/port/usbpad.c and portkeys's part for a USB pad over a port. No copy of any
 of them lives here: a boundary that moved fails loudly."""
@@ -30,6 +30,33 @@ BITS = '''
 # The launcher passes over portkeys's copy of the joypad too (src/portpad.h), which is not here
 NOCOPY = 'static bool portpad_is_copy(int fd) { (void)fd; return false; }\n'
 OWN = '\tCHECK(!w_open[W_KBD] && !w_open[W_XBOX] && !w_open[W_BT], "a device from outside is kept open");\n'
+# Two more headphone jacks, each with a plug in it: a PS5 pad's, and one of a second sound card
+JACKS = '\tw_there[W_PSJACK] = w_there[W_CARDJACK] = w_plug[W_PSJACK] = w_plug[W_CARDJACK] = true;\n'
+
+
+def reading(fd):
+    """What the jack found reads: its own plug alone, and with a reading that fails the last one"""
+    return f'''	CHECK(!w_open[W_PSJACK] && !w_open[W_CARDJACK], "a jack from outside is kept open");
+	CHECK(jack_state() == 0 && !jack_present(), "nothing in the codec's jack");
+	w_plug[W_JACK] = true;
+	CHECK(jack_state() == 1 && jack_present(), "a plug in it");
+	w_sw_fails = true;
+	CHECK(jack_state() == -1, "a reading that fails is not known");
+	CHECK(jack_present(), "and the plug is not taken for pulled out");
+	w_sw_fails = w_plug[W_JACK] = false;
+	CHECK(!jack_present(), "the plug pulled out");
+	w_sw_fails = true;
+	CHECK(!jack_present(), "and not for put in");
+	w_sw_fails = false;
+	{fd} = -1;
+	w_there[W_JACK] = false;
+	input_scan();
+	CHECK({fd} == -1, "no jack of the codec's, and another is taken for it");
+	w_there[W_JACK] = w_link_fails = true;
+	input_scan();
+	CHECK({fd} == -1, "a jack whose place cannot be read is taken for the codec's");
+	w_link_fails = false;
+'''
 
 
 def function(path, head):
@@ -79,22 +106,37 @@ static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; 
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 ''' + OWN),
+    'the launcher, rg35xxsp.c': (BITS + NOCOPY + '''
+static int fd_pad, pad_node, fd_keys, fd_power, jack_fd;
+static void stick_probe(void) { }
+''' + function('src/device/rg35xxsp.c', 'static void input_scan(void)\n{')
+    + function('src/device/rg35xxsp.c', 'static int jack_state(void)\n{')
+    + function('src/device/rg35xxsp.c', 'static int jack_present(void)\n{'), '''
+	fd_pad = pad_node = fd_keys = fd_power = jack_fd = -1;
+''' + JACKS + '''	input_scan();
+	CHECK(fd_power == FD(W_POWER), "POWER");
+	CHECK(fd_pad == FD(W_PAD) && pad_node == w_node(W_PAD), "the joypad");
+	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
+	CHECK(jack_fd == FD(W_JACK), "the jack");
+''' + OWN + reading('jack_fd')),
     "Diatom, port/pixel2.c": (BITS + '''
 #define RK_JACK 1
 static int g_pad_fd, g_keys_fd, g_voldn_fd, g_jack_fd;
 static char g_pad_path[32], g_motor_path[32];
-''' + function('diatom/port/pixel2.c', 'static void input_scan(void)\n{'), '''
+''' + function('diatom/port/pixel2.c', 'static void input_scan(void)\n{')
+    + function('diatom/port/pixel2.c', 'static int jack_state(void)\n{')
+    + function('diatom/port/pixel2.c', 'static int jack_present(void)\n{'), '''
 	char own[32];
 
 	g_pad_fd = g_keys_fd = g_voldn_fd = g_jack_fd = -1;
 	g_pad_path[0] = g_motor_path[0] = 0;
-	input_scan();
+''' + JACKS + '''	input_scan();
 	snprintf(own, sizeof own, "/dev/input/event%d", w_node(W_PAD));
 	CHECK(g_pad_fd == FD(W_PAD) && !strcmp(g_pad_path, own), "the joypad");
 	CHECK(g_keys_fd == FD(W_KEYS), "the volume keys");
 	CHECK(g_jack_fd == FD(W_JACK), "the jack");
 	CHECK(!g_motor_path[0], "the motor is a plugged-in pad's");
-''' + OWN),
+''' + OWN + reading('g_jack_fd')),
     "Diatom, port/brick.c": (BITS + '''
 static int g_pad_fd, g_keys_fd, g_jack_fd, g_axis_max;
 ''' + function('diatom/port/brick.c', 'static void input_scan(void)\n{'), '''
@@ -244,6 +286,8 @@ static ssize_t w_plugs(void *to, size_t len)
     'portkeys, what is plugged in': ('''
 #include "outpad.h"
 #include "device/pixel2_input.h"
+#include "device/brick_input.h"
+#include "../../tools/zychord.h"
 #include "../../tools/pkkeys.h"
 #include "../../tools/pkusb.h"
 #include "../../tools/pkcopy.h"
@@ -262,6 +306,18 @@ static ssize_t w_plugs(void *to, size_t len)
 	return (ssize_t)(sizeof *e + 16);
 }
 #define PLUGS 1
+/* A helper can report the same bus, vendor and buttons as a real pad.
+ * The kernel puts its event node under devices/virtual instead. */
+static bool virtual_pad;
+static ssize_t w_link(const char *path, char *buf, size_t len)
+{
+	int n;
+	if (sscanf(path, "/sys/class/input/event%d", &n) != 1 || n < 0 || n >= W_COUNT) return -1;
+	return snprintf(buf, len, "../../devices/%s/input/input9/event%d",
+	                virtual_pad && w_at[n] == W_XBOX ? "virtual" : "platform/usb1/1-1", n);
+}
+#undef readlink
+#define readlink w_link
 #include "device/outread.c"
 #undef input_event_sec
 #undef input_event_usec
@@ -270,7 +326,7 @@ static ssize_t w_plugs(void *to, size_t len)
 /* The R36S's kind of handheld, with sticks, and the Pixel 2's, with none */
 static const struct { dev_input input; } STICKS = { { DEV_KEYS(PIXEL2_KEYS), {
 	{ true, ABS_X, ABS_Y, IN_LEFT, 0 }, { true, ABS_RX, ABS_RY, IN_RS_LEFT, 0 } }, DEV_NO_TRIGGERS } },
-	NONE = { PIXEL2_INPUT };
+	NONE = { PIXEL2_INPUT }, PRO = { BRICKPRO_INPUT };
 static __typeof__(STICKS) *dev;
 #define DEV (*dev)
 static bool pc_held, vpad_held, idle_input, pc_sticks;
@@ -458,7 +514,59 @@ static bool own(int type, int code, int v)
 		pass();
 	}
 
-	/* A pad with sticks there before the port, on a handheld with none: the
+	/* AM2R on Brick Pro: gptokeyb mirrors the copy as a virtual USB Xbox
+	 * pad. It hears an up only if the copy first gets that up. */
+	dev = &PRO;
+	memset(&outdev, 0, sizeof outdev);
+	memset(&USB, 0, sizeof USB);
+	memset(w_grab, 0, sizeof w_grab);
+	memset(w_qn, 0, sizeof w_qn);
+	outdev_started = pc_held = pc_sticks = usb_joined = false;
+	outdev_held_alone = 0;
+	w_there[W_XBOX] = false;
+	usb_start(FD(W_PAD));
+	pc_held = true;
+	usb_go();
+	virtual_pad = w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	IS("");
+	CHECK(!w_grab[W_XBOX] && !w_open[W_XBOX], "the virtual Xbox pad belongs to the game");
+	{
+		static const int codes[] = {
+			BTN_SOUTH, EVC_BTN_DPAD_DOWN, EVC_BTN_DPAD_UP, BTN_START, BTN_SELECT, BTN_MODE, BTN_START
+		};
+		zychord z;
+
+		zychord_init(&z);
+		for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
+			const int code = codes[i];
+			const zychord_btn b = zychord_btn_of(&DEV.input, code);
+			const bool chord = b == ZC_START || b == ZC_MENU;
+			long now = 200 * i;
+
+			CHECK(own(EV_KEY, code, 1), "press %d", code);
+			if (chord) zychord_key(&z, b == ZC_MENU, true, now);
+			if (code == BTN_SELECT) CHECK(!z.start, "SELECT after a START tap is not SELECT+START");
+			if (code == EVC_BTN_DPAD_DOWN || code == EVC_BTN_DPAD_UP)
+				w_put(W_XBOX, EV_ABS, EVC_ABS_HAT0Y, code == EVC_BTN_DPAD_DOWN ? 1 : -1);
+			else w_put(W_XBOX, EV_KEY, code, 1);
+			w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+			IS("");
+			bool up = own(EV_KEY, code, 0);
+			CHECK(up, "release %d must reach the copy after its echo", code);
+			if (chord && up) zychord_key(&z, b == ZC_MENU, false, now + 50);
+			if (up) {
+				if (code == EVC_BTN_DPAD_DOWN || code == EVC_BTN_DPAD_UP)
+					w_put(W_XBOX, EV_ABS, EVC_ABS_HAT0Y, 0);
+				else w_put(W_XBOX, EV_KEY, code, 0);
+				w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+				IS("");
+			}
+		}
+		CHECK(!zychord_due(&z, 2400), "separate START and MENU taps cannot go home");
+	}
+	virtual_pad = false;
+	/* A real pad on the same event number, on a handheld with no sticks: the
 	 * port's pad has them, and their clicks, and the pad's nodes are hidden */
 	dev = &NONE;
 	memset(&outdev, 0, sizeof outdev);
@@ -507,6 +615,7 @@ static bool own(int type, int code, int v)
 #define HAS(b, c) (((b)[(c) / (8 * sizeof(long))] >> ((c) % (8 * sizeof(long)))) & 1)
 static const dev_input g_input = PIXEL2_INPUT;
 static struct pollfd fds[MAX_PADS];
+static char g_pads[MAX_PADS][300];
 static int n;
 static void scan(void)
 {
@@ -677,7 +786,7 @@ static int inotify_init1(int f) { (void)f; return W_WATCH; }
 static int inotify_add_watch(int fd, const char *p, uint32_t m) { (void)fd; (void)p; (void)m; return 1; }
 /* sysfs's link for a node: one plugged in, or one a program made (uinput) */
 static bool w_made_up[W_COUNT];
-static ssize_t w_readlink(const char *path, char *to, size_t len)
+static ssize_t w_outlink(const char *path, char *to, size_t len)
 {
 	int n;
 
@@ -685,7 +794,8 @@ static ssize_t w_readlink(const char *path, char *to, size_t len)
 	return snprintf(to, len, w_made_up[w_at[n]] ? "../../devices/virtual/input/input%d/event%d"
 	                                            : "../../devices/platform/usb1/1-1/1-1:1.0/input/input%d/event%d", n, n);
 }
-#define readlink(p, t, l) w_readlink(p, t, l)
+#undef readlink
+#define readlink(p, t, l) w_outlink(p, t, l)
 static FILE *w_fopen(const char *path, const char *mode)
 {
 	static char text[16];

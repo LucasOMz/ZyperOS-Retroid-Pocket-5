@@ -148,6 +148,20 @@ int menu_list_fit(int fixed, int rules, int notes)
 	return avail < row_h ? 1 : avail / row_h;
 }
 
+/* A close panel's (menu_draw_ex): over its rows the more mark's own room, and
+ * the height of the rule between its rows and a sentence */
+#define MENU_CLOSE_GAP  (DS_MORE_H + 8)
+#define MENU_CLOSE_RULE (8 + DS_RULE)
+#define MENU_CLOSE_ART  52      /* a row's picture, in 64 high rows */
+
+/* How many rows a close panel shows at once under a header `header_h` high,
+ * with a footer of its key line alone */
+int menu_close_fit(int header_h)
+{
+	return (MENU_AVAIL_H - ui_font_line(UI_F_LABEL) - menu_pad() - MENU_CLOSE_GAP - header_h -
+	        DS_HINTS_ROW - DS_FOOT_GAP) / DS_MENU_ROW_CLOSE;
+}
+
 /* How many BODY lines fit in a panel that is nothing but body - a synopsis
  * card. The same arithmetic menu_list_fit does, asked the other way round: that
  * one reserves notes and answers in rows, and a page with no rows on it at all
@@ -205,8 +219,10 @@ int    g_menu_header_h;
 void (*g_menu_side)(app *a, const menu_side *at);
 int    g_menu_side_w;
 int    g_menu_side_foot;  /* menu_style's side_foot, set around its draw */
+void (*g_menu_row_seen)(int row, int y, int h, int top, int bottom);
 bool   g_menu_pin_foot;   /* menu_style's pin_foot, set around its draw */
 bool   g_menu_secret;     /* menu_style's secret, the same: panel_show reads it */
+bool   g_menu_close;      /* ...and its close */
 /* A page that takes the whole screen's width on a wide one (Developer
  * Tools' pages, src/devtools_page.h), set around its draw: the panel's
  * content may be menu_wide_w() wide rather than menu_most_w() */
@@ -311,22 +327,27 @@ int g_menu_scroll_span, g_menu_scroll_line;
  * not know its span before it draws (About's thanks, --about-scroll); -1
  * everywhere else */
 float g_menu_scroll_frac = -1;
+/* Or which window of it, for a shot of a page that is walked by hand: 0 its
+ * top, and each one after that begins at the first row the one before did not
+ * show whole, so all of them together show every row (--about-window); -1
+ * everywhere else. How many there are, once it has drawn */
+int g_menu_scroll_window = -1, g_menu_scroll_windows;
 
-/* A row's height in a panel: a rule's, a note's or a quiet one's, or a
- * row's (ROW_H) */
-static int panel_row_h(menu_row r, int rule_h, int note_h, int row_h)
+/* A row's height in a panel: a rule's, a note's, the key line's or a
+ * quiet one's, or a row's (ROW_H) */
+static int panel_row_h(menu_row r, int rule_h, int note_h, int keys_h, int row_h)
 {
-	return !r.label ? rule_h : ROW_IS_QUIET(r) ? DS_LINE_META + DS_GRID / 2 : ROW_IS_NOTE(r) ? note_h : row_h;
+	return !r.label ? rule_h : ROW_IS_QUIET(r) ? DS_LINE_META + DS_GRID / 2 : ROW_IS_NOTE(r) ? (keyhints_is(r.label) ? keys_h : note_h) : row_h;
 }
 
 /* A slot's (SLOT_H): in a list that goes round (menu_loop_*), slot `v`'s row
  * or the seam, which is a row high; otherwise row `v`'s */
 static int panel_slot_h(const menu_row *rows, int n, bool loop, int v,
-                        int rule_h, int note_h, int row_h)
+                        int rule_h, int note_h, int keys_h, int row_h)
 {
 	int r = loop ? menu_loop_row(n, v) : v;
 
-	return r < 0 ? row_h : panel_row_h(rows[r], rule_h, note_h, row_h);
+	return r < 0 ? row_h : panel_row_h(rows[r], rule_h, note_h, keys_h, row_h);
 }
 
 /* A new list in the same panel, which the window, the give and the plate
@@ -428,13 +449,17 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	 * 2026-11-10) */
 	int fit_gap = row_h / 2;
 	int note_h = ui_font_line(UI_F_MENU) + pad / 3;
+	int keys_h = note_h;             /* the key line's, where a panel is not close */
+	int head_gap = pad / 2;          /* from the heading's rule to what is under it */
+	int foot_pad = pad;              /* the air at the panel's foot */
+	bool close = false;
 	/* A row's height. A function under the macro, so its row is read once:
 	 * as a macro that read `r` up to four times, the scroll below wrote
 	 * ROW_H(rows[--lo]) and stepped lo three rows a pass, to rows[-2] -
 	 * which crashed the launcher whenever DOWN was held in MENU while the
 	 * list still eased (2026-11-05). tools/rowmacro-check.py holds it. */
-#define ROW_H(r) panel_row_h((r), rule_h, note_h, row_h)
-#define SLOT_H(v) panel_slot_h(rows, nl, loop, (v), rule_h, note_h, row_h)
+#define ROW_H(r) panel_row_h((r), rule_h, note_h, keys_h, row_h)
+#define SLOT_H(v) panel_slot_h(rows, nl, loop, (v), rule_h, note_h, keys_h, row_h)
 	/* A row's text is centered on its capitals (ui_cap_y), not on its box.
 	 * The box reserves a descender's depth below the baseline that labels
 	 * like "Wi-Fi" and "Bluetooth" never use, so centering the box leaves
@@ -473,7 +498,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	char head1[192];
 	int head_lines = head2 ? 2 : 1;
 	int head_h      = heading ? line_head * head_lines + pad : 0;
-	int content_off = (heading ? head_h + pad / 2 : pad)
+	int content_off = (heading ? head_h + head_gap : pad)
 	                  + (g_menu_header ? g_menu_header_h : 0);
 	bool two_col = false;
 	int content_w = 0, i, rows_h = 0;
@@ -572,8 +597,41 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		for (i = 0; i < n; i++) sum += ROW_H(rows[i]);
 		rows_h = sum;
 	}
-	if (content_off + rows_h + pad + side_foot > MENU_AVAIL_H) {
-		int avail = MENU_AVAIL_H - content_off - pad - side_foot;
+	/* A CLOSE PANEL gives its air before it hides a row (menu_style.close,
+	 * DESIGN.md 11.3): first the footer's, its key line a hint row high with
+	 * no rule over it, or its rule close to the rows where a sentence is
+	 * under them; then the rows', to **menu-row-close**, and what is over
+	 * and under them. One that is too long even so scrolls at that size, its
+	 * footer's rule back where it was to part it from the window. */
+	if (g_menu_close && content_off + rows_h + pad + side_foot > MENU_AVAIL_H) {
+		int step;
+
+		close = true;
+		note_h = ui_font_line(UI_F_MENU);
+		keys_h = DS_HINTS_ROW;
+		foot_pad = pad - pad * 5 / 12;
+		rule_h = 0;
+		for (i = 0; i < n; i++)
+			if (rows[i].label && ROW_IS_NOTE(rows[i]) && !keyhints_is(rows[i].label)) rule_h = MENU_CLOSE_RULE;
+		for (step = 0; step < 2; step++) {
+			for (rows_h = 0, i = 0; i < n; i++) rows_h += ROW_H(rows[i]);
+			if (content_off + rows_h + foot_pad + side_foot <= MENU_AVAIL_H) break;
+			if (step) {
+				rule_h = pad / 2 + 2;
+				break;
+			}
+			row_h = DS_MENU_ROW_CLOSE;
+			foot_pad = DS_FOOT_GAP;
+			content_off -= head_gap - MENU_CLOSE_GAP;
+			head_gap = MENU_CLOSE_GAP;
+		}
+	}
+	int avail = MENU_AVAIL_H - content_off - foot_pad - side_foot;
+
+	/* A tab walked by hand is as tall as the tabs whose rows fit, a whole
+	 * number of rows (`tall` below), so the panel holds still between them */
+	if (g_menu_tabs && (g_menu_scroll_hold >= 0 || g_menu_scroll_frac >= 0)) avail = avail / row_h * row_h;
+	if (rows_h > avail) {
 
 		if (sel >= 0) {
 			/* A FOOTER STAYS, where the menu asks (pin_foot). What an
@@ -679,7 +737,19 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			g_menu_scroll_line = note_h;
 			/* Walked by hand: nothing travels, so nothing asks for a frame.
 			 * The soft edges below say which way there is more. */
-			if (g_menu_scroll_frac >= 0) {
+			if (g_menu_scroll_window >= 0) {
+				int top = 0, y = 0;
+
+				g_menu_scroll_windows = 1;
+				for (scroll = j = 0; j < scroll_split; j++) {
+					if (y + ROW_H(rows[j]) > top + scroll_h) {
+						top = y;
+						if (g_menu_scroll_windows++ <= g_menu_scroll_window) scroll = top;
+					}
+					y += ROW_H(rows[j]);
+				}
+				if (scroll > scroll_span) scroll = scroll_span;
+			} else if (g_menu_scroll_frac >= 0) {
 				scroll = (int)lroundf((g_menu_scroll_frac > 1 ? 1 : g_menu_scroll_frac) * scroll_span);
 			} else if (g_menu_scroll_hold >= 0) {
 				scroll = g_menu_scroll_hold < scroll_span ? g_menu_scroll_hold : scroll_span;
@@ -719,7 +789,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		/* A scrolling card is as tall as its viewport plus its pinned footer.
 		 * Summing the rows would size the panel to text that is deliberately
 		 * not all on it. */
-		panel.h = content_off + (scroll_h ? scroll_h + scroll_foot : sum) + pad;
+		panel.h = content_off + (scroll_h ? scroll_h + scroll_foot : sum) + foot_pad;
 		/* A panel that ends in a footer gets a smaller bottom pad. The full
 		 * pad is there to keep list ITEMS off the border; a note is already
 		 * held off the list by its rule and is meant to sit low.
@@ -732,7 +802,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		 * A body row is not a footer. A synopsis short enough to fit without
 		 * scrolling ends in prose, which is the panel's content and wants the
 		 * same pad under it that a list does. */
-		if (!scroll_h && !loop && last >= 0 && last < n && rows[last].label &&
+		if (!close && !scroll_h && !loop && last >= 0 && last < n && rows[last].label &&
 		    ROW_IS_NOTE(rows[last]) && !ROW_IS_BODY(rows[last]))
 			panel.h -= pad * 5 / 12;
 	}
@@ -886,7 +956,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	 * of a panel with no heading (File Transfer's way in) */
 	if (g_menu_header)
 		g_menu_header(a, &(SDL_Rect){ content_x,
-		                              heading ? panel.y + head_h + pad / 2 : panel.y + pad,
+		                              heading ? panel.y + head_h + head_gap : panel.y + pad,
 		                              content_w, g_menu_header_h - pad / 2 });
 	/* the picture at the rows' left, before the rows and with nothing
 	 * clipped: in the pass that moves the panel, or at rest */
@@ -1133,6 +1203,25 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			                                      content_w, DS_RULE });
 			continue;
 		}
+		if (g_menu_row_seen) {
+			const bool windowed = fk < 0 && vis < n;
+
+			g_menu_row_seen(i, fk < 0 ? y - (int)win_off : y, ROW_H(rows[i]),
+			                windowed ? content_y : panel.y,
+			                windowed ? content_y + list_h : panel.y + panel.h);
+		}
+		/* A page walked by hand draws the rows its window shows and no
+		 * other: the clip hid the rest, whose every text was still
+		 * measured and rendered. About's Thanks has over a hundred texts,
+		 * more than ui.c keeps, so each frame made all of them again. A
+		 * note passed over still counts, or the next long one would take
+		 * another marquee's clock. */
+		if (scroll_h && fk < 0 && i < scroll_split &&
+		    (y + ROW_H(rows[i]) <= content_y || y >= content_y + scroll_h)) {
+			if (rows[i].label && ROW_IS_NOTE(rows[i]) && !keyhints_is(rows[i].label) && !ROW_IS_QUIET(rows[i]))
+				notes_drawn++;
+			continue;
+		}
 		/* Centered in ITS OWN row, not in row_h: a note is shorter. */
 		ty = ui_cap_y(fm, y + ROW_H(rows[i]) / 2);
 
@@ -1140,6 +1229,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		 * one is ever retuned the other follows, which is the point. */
 		if (!rows[i].label) {
 			if (ROW_IS_GAP(rows[i])) continue;
+			if (!rule_h) continue;   /* a close panel that fits */
 			SDL_SetRenderDrawColor(a->r, rule.r, rule.g, rule.b, 255);
 			SDL_RenderFillRect(a->r, &(SDL_Rect){ content_x,
 			                                      y + rule_h - DS_RULE,
@@ -1335,9 +1425,21 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			                  sel_w >= 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN, 0.0f, 1.0f,
 			                  lc.a / 255.0f);
 			if (rows[i].value) {
+				const int room = content_w - kw - fit_gap;
+
 				ui_fit_value(rows[i].value);
-				ui_fit_text(fm, rows[i].value, val, sizeof val, content_w - kw - fit_gap);
-				ui_text(a->r, fm, val, content_x + content_w, ty, 1, vc);
+				/* Too long for what the buttons leave, it slides, as a
+				 * value beside a label in words does: a port's four d-pad
+				 * keys are read whole (DESIGN.md 1) */
+				if (room > 0 && ui_text_width(fm, rows[i].value) > room &&
+				    menu_row_moves(rows[i], i == sel, visits_all)) {
+					menu_marquee(a->r, fm, rows[i].value,
+					             content_x + content_w - room, ty, room,
+					             mq_row_phase(i == sel, heading, n, sel), vc);
+				} else {
+					ui_fit_text(fm, rows[i].value, val, sizeof val, room);
+					ui_text(a->r, fm, val, content_x + content_w, ty, 1, vc);
+				}
 			}
 		} else if (two_col) {
 			char lbl[192], val[192];
@@ -1361,10 +1463,14 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			const char *label = menu_art_words(rows[i].label);
 
 			if (menu_art_is(rows[i].label)) {
+				/* smaller in a close panel's rows, so two of them
+				 * never touch on any panel's whole pixels */
+				const int art = row_h < DS_CONFIRM_ASK_ART ? MENU_CLOSE_ART : DS_CONFIRM_ASK_ART;
+
 				ds_pixel_draw(a->r, (ds_pixel)menu_art_of(rows[i].label), content_x,
-				              y + ROW_H(rows[i]) / 2, DS_CONFIRM_ASK_ART, lc.a);
-				content_x += DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP;
-				content_w -= DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP;
+				              y + ROW_H(rows[i]) / 2, art, lc.a);
+				content_x += art + DS_CONFIRM_ASK_GAP;
+				content_w -= art + DS_CONFIRM_ASK_GAP;
 			}
 			int lw = ui_text_width(fm, label);
 			int vw = menu_value_w(fm, rows[i].value);
@@ -1568,9 +1674,13 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		const int off = 8;
 		const SDL_Color dim = ui_col(thm->text_dim, 255);
 
+		/* over the first row, in a close panel halfway to the heading's
+		 * rule: 8 clear of the row it was on that rule */
+		const int up = close && heading ? (MENU_CLOSE_GAP - DS_RULE - DS_MORE_H) / 2 : off;
+
 		/* a list that goes round carries on both ways, always */
 		if (first > 0 || loop)
-			ds_more(a->r, (float)cx, (float)(content_y - off - DS_MORE_H), true, dim);
+			ds_more(a->r, (float)cx, (float)(content_y - up - DS_MORE_H), true, dim);
 		/* Under the window's rows as drawn: over a pinned footer, its
 		 * window's height (shorter than its slots when a note is among
 		 * them), so the mark never lands on the footer's first row */
@@ -1760,6 +1870,21 @@ static void pick_at(app *a, void *ctx, int sel)
 	ds_hover_at(&p->run, sel >= 0 && sel < p->n ? sel : 0, plat_now_ms());
 }
 
+/* What the cursor shows over the list: its buttons first, and its picture */
+static void pick_take(app *a, void *ctx, int sel)
+{
+	pick_ctx *p = ctx;
+
+	p->hover->press(a, sel >= 0 && sel < p->n ? sel : 0);
+}
+
+static void pick_over(app *a, void *ctx)
+{
+	pick_ctx *p = ctx;
+
+	p->hover->over(a);
+}
+
 static int pick_run(app *a, const menu_style *from, void *from_ctx, const char *heading,
                     const char *const *labels, const char *const *notes, const ds_hover *hover,
                     int n, int ticked, int at)
@@ -1796,6 +1921,8 @@ static int pick_run(app *a, const menu_style *from, void *from_ctx, const char *
 	                           .side = drawn ? pick_side : NULL,
 	                           .side_w = q->side_w,
 	                           .at = shows ? pick_at : NULL,
+	                           .take = hover && hover->press ? pick_take : NULL,
+	                           .over = hover && hover->over ? pick_over : NULL,
 	                           .quiet_moves = ds_hover_quiet(hover),
 	                           .header = hover && hover->keep_header && from ? from->header : NULL,
 	                           .header_h = hover && hover->keep_header && from ? from->header_h : 0 },

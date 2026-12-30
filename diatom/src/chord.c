@@ -67,7 +67,7 @@ void chord_set_keys(chord *c, const int key[CHORD_ACTS])
 
 static const char *const ACT_NAME[CHORD_ACTS] = {
 	"save", "load", "faster", "slower", "shot", "shader", "display", "reset", "quit", "ffwd",
-	"mic"
+	"mic", "rewind"
 };
 
 /* The buttons a hotkey can be held with: never SELECT, its holder, nor
@@ -306,6 +306,7 @@ void mchord_reset(mchord *m, uint32_t pad)
 
 	for (i = 0; i < MCHORD_ACTS; i++) m->key[i] = -1;
 	m->hold_ms = 0;
+	m->quick = false;
 	mchord_restart(m, pad);
 }
 
@@ -364,6 +365,8 @@ void mchord_done(mchord *m)
 	m->waiting = false;
 }
 
+void mchord_quick(mchord *m, bool on) { m->quick = on; }
+
 uint32_t mchord_poll(mchord *m, uint32_t pad, uint32_t pressed, uint64_t now_ms, unsigned *acts)
 {
 	/* MENU held now or at the last poll: let go in the same moment as the
@@ -383,6 +386,10 @@ uint32_t mchord_poll(mchord *m, uint32_t pad, uint32_t pressed, uint64_t now_ms,
 				m->down_ms = now_ms;
 			}
 		}
+	}
+	if (m->quick && menu && (went & SEL) && !(m->hidden & SEL)) {
+		*acts |= MCHORD_QUICK;
+		m->hidden |= SEL;
 	}
 	/* The screenshot's, down and not judged yet: let go is a press, the one
 	 * that went down and up inside this poll too; this long down, a hold */

@@ -13,7 +13,6 @@
 #include <stddef.h>
 
 #include "app.h"
-#include "codepage.h"   /* need_steps_draw, for whoever includes this */
 
 /* Once at the start, after the library and the profile */
 void mesh_start(void);
@@ -21,6 +20,9 @@ void mesh_start(void);
 bool mesh_row_here(void);
 const char *mesh_row_value(void);
 void mesh_row_open(app *a);
+/* File Transfer opens over the page and needs the server: its code goes, and
+ * B is back on the page before it. A token given already goes on */
+void mesh_code_end(void);
 
 /* A shot's or a check's made-up network (--mesh KIND), and its page drawn;
  * false for a kind there is none of */

@@ -6,7 +6,8 @@ CHECKS += check-private-pictures
 #| `src/posename.h` with one odd word in front, each QR code read (`tools/qrread.h`), and a frame with
 #| the word has to be hidden before it is up; then recordings in desk mode by the real capture and
 #| encoder over the
-#| launcher's own frames: the keyboard typed on and left, locked over, and the launcher killed with it up, every
+#| launcher's own frames: the keyboard typed on and left, locked over, Quick Settings over what it
+#| found, and the launcher killed with it up, every
 #| picture of the file read back, and the same with a capture that hides nothing, which has to show it
 #| (tools/private-pictures.py). Skipped without FFmpeg and x264
 .PHONY: check-private-pictures

@@ -280,14 +280,23 @@ static int album_move(const char *card, bool back)
 /* The move, whole */
 static void whole(void)
 {
-	char card[64];
+	char card[64], asked[1200];
+	mp_plays misses = { 0 };
+	const unsigned long long query = 0xfedcba9876543210ULL;
 
 	card_make(card, sizeof card);
+	snprintf(asked, sizeof asked, "%s/Music/" MP_LYR_ASKED, card);
+	CHECK(mp_miss(&misses, FROM "/" S1, 1700000000, query) && mp_save(asked, &misses), "the lyrics miss was not written");
+	mp_free(&misses);
 	CHECK(card_side(card, "a card made") == 0, "the card made here is not all before the move");
 	CHECK(pm_recover(), "a card with no move written down has one");
 	CHECK(album_move(card, false) == 2, "the album was not moved");
 	CHECK(card_side(card, "after the move") == 1, "the move left the card on two sides");
 	CHECK(there(card, TO "/" S2) && !there(card, FROM), "the album's folder is not whole in its new place");
+	CHECK(mp_load_misses(asked, &misses) && !misses.part && misses.n == 1 &&
+	      !strcmp(misses.plays[0].song, TO "/" S1) && misses.plays[0].last == 1700000000 &&
+	      misses.plays[0].query == query, "the lyrics miss did not keep its time and request at the new path");
+	mp_free(&misses);
 	/* Again: there is no such folder now, and nothing changes */
 	CHECK(album_move(card, false) == 0 && card_side(card, "asked again") == 1, "a second move changed something");
 	/* And back, which is the same call turned round */
@@ -1383,6 +1392,189 @@ static void pictures(void)
 	card_drop(card);
 }
 
+/* A shield, and a go in its parts with a caller's ids (pm_moved_parts) */
+static int  g_hook_asked, g_hook_calls;
+static bool g_hook_noted, g_hook_has, g_hook_answer;
+static char g_hook_note[1200];
+static bool hook(void *ctx)
+{
+	/* What is true at the moment the caller is told: the note is on the
+	 * card with the id in it, and no listener has heard anything */
+	g_hook_calls++;
+	g_hook_asked = g_asked;
+	g_hook_noted = access(g_hook_note, F_OK) == 0;
+	g_hook_has = pm_note_has((const char *)ctx);
+	return g_hook_answer;
+}
+
+static void shields_and_parts(void)
+{
+	char card[64], b[8][1200], line[1200];
+	const char *ids[1] = { "1700000000-ab12" };
+	pm_part part[2];
+	pm_pair go[3];
+	FILE *f;
+	int asked;
+
+	card_make(card, sizeof card);
+	snprintf(g_hook_note, sizeof g_hook_note, "%s/" NOTE, card);
+	file(card, "Music/Home/stays.mp3", "s");
+	file(card, "Music/Away/.here", "");
+	snprintf(b[0], 1200, "%s/Music/Home/stays.mp3", card);
+	snprintf(b[1], 1200, "%s/Music/Home", card);
+	snprintf(b[2], 1200, "%s/Music/Away", card);
+	snprintf(b[3], 1200, "%s/Music/Home/other.mp3", card);
+	snprintf(b[4], 1200, "%s/Music/Away/other.mp3", card);
+	snprintf(b[5], 1200, "%s/Music/Away/stays.mp3", card);
+
+	/* A folder's pair with a shield before it: the folder went to Away,
+	 * one file of it is at Home (it came home, or never went) */
+	go[0] = (pm_pair){ b[0], b[0] };
+	go[1] = (pm_pair){ b[1], b[2] };
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[3]);
+	CHECK(pm_path(go, 2, b[0], line, sizeof line) && !strcmp(line, b[0]), "pm_path does not answer a shielded path itself");
+	CHECK(pm_moved(go, 2) == 2 && pm_owed() == 0, "a go with a shield before its folder's pair was not taken");
+	CHECK(!strcmp(g_kept[0], b[0]) && !strcmp(g_kept[1], b[4]),
+	      "a shield before its folder's pair: the shielded file was carried (%s), or the folder's other file was not (%s)", g_kept[0], g_kept[1]);
+	/* The same two pairs the other way round: the order is the caller's,
+	 * and the first pair that holds a path moves it */
+	go[0] = (pm_pair){ b[1], b[2] };
+	go[1] = (pm_pair){ b[0], b[0] };
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[3]);
+	CHECK(pm_moved(go, 2) == 2 && !strcmp(g_kept[0], b[5]) && !strcmp(g_kept[1], b[4]),
+	      "a shield AFTER its folder's pair shields nothing, as the order is the caller's: %s", g_kept[0]);
+	/* A shield for a thing that is nowhere (it left its folder to a place
+	 * nobody knows): nothing is at its place, and it holds all the same */
+	snprintf(b[6], 1200, "%s/Music/Home/lost.mp3", card);
+	snprintf(b[7], 1200, "%s/Music/Away/lost.mp3", card);
+	go[0] = (pm_pair){ b[6], b[6] };
+	go[1] = (pm_pair){ b[1], b[2] };
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[6]);
+	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[3]);
+	CHECK(access(b[6], F_OK) != 0 && pm_moved(go, 2) == 2 && !strcmp(g_kept[0], b[6]) && !strcmp(g_kept[1], b[4]),
+	      "a shield whose own place is empty was left out, and its folder's pair carried it: %s", g_kept[0]);
+	/* A go of shields alone: nobody is told, nothing is written down */
+	go[0] = (pm_pair){ b[0], b[0] };
+	asked = g_asked;
+	CHECK(pm_moved(go, 1) == 1 && g_asked == asked && pm_owed() == 0 && access(g_hook_note, F_OK) != 0,
+	      "a go of shields alone was said to a listener, or written down");
+	/* pm_move renames, and takes no pair that goes nowhere */
+	CHECK(pm_move(go, 1) == 0, "pm_move took a pair whose two places are the same");
+	/* The files of MP4: a song held by a shield has no line written again */
+	CHECK(mp4moved_rel(card, go, 1, "Music/Home/stays.mp3", line, sizeof line) == 0, "a path a shield holds was said to be moved");
+	card_drop(card);
+
+	/* A go in two parts, with an id: all written down in one note, then
+	 * the caller is told, and only then a listener, a go a call */
+	card_make(card, sizeof card);
+	snprintf(g_hook_note, sizeof g_hook_note, "%s/" NOTE, card);
+	file(card, "Music/B/1.mp3", "1");
+	file(card, "Music/D/2.mp3", "2");
+	snprintf(b[0], 1200, "%s/Music/A/1.mp3", card);
+	snprintf(b[1], 1200, "%s/Music/B/1.mp3", card);
+	snprintf(b[2], 1200, "%s/Music/C/2.mp3", card);
+	snprintf(b[3], 1200, "%s/Music/D/2.mp3", card);
+	go[0] = (pm_pair){ b[0], b[1] };
+	go[1] = (pm_pair){ b[2], b[3] };
+	part[0] = (pm_part){ &go[0], 1 };
+	part[1] = (pm_part){ &go[1], 1 };
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[2]);
+	g_hook_calls = 0;
+	g_hook_answer = true;
+	asked = g_asked;
+	CHECK(pm_moved_parts(part, 2, ids, 1, hook, (void *)ids[0]) == 2, "a go in two parts was not taken");
+	CHECK(g_hook_calls == 1 && g_hook_noted && g_hook_has && g_hook_asked == asked,
+	      "the caller was not told once, with the note on the card, its id in it, and before any listener (calls %d, note %d, id %d)",
+	      g_hook_calls, g_hook_noted, g_hook_has);
+	CHECK(g_asked == asked && pm_owed() == 2 && !pm_note_has(ids[0]) && !strcmp(g_kept[0], b[0]),
+	      "after the call: something was said already, or the two goes are not written down, or the id stayed though the caller's list is gone");
+	CHECK(pm_say_one() == 1 && !strcmp(g_kept[0], b[1]) && !strcmp(g_kept[1], b[2]), "the first call did not say the first part alone");
+	CHECK(pm_say_one() == 0 && !strcmp(g_kept[1], b[3]) && access(g_hook_note, F_OK) != 0, "the second call did not say the second part and end the note");
+	CHECK(pm_say_one() == 0, "a call with nothing written down did something");
+	/* A listener that cannot write: the go stays, and a call that could
+	 * tell nobody says so, so no caller asks for ever */
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	g_refuse_all = true;
+	CHECK(pm_moved_parts(part, 1, ids, 1, hook, (void *)ids[0]) == 1 && pm_say_one() == 1 && pm_owed() == 1,
+	      "a go that one listener cannot take is not kept for it after the first call");
+	asked = g_asked;
+	CHECK(pm_say_one() == -1 && g_asked == asked + 1 && pm_owed() == 1,
+	      "a call in which the one listener that is owed the go could not take it did not say so: a caller would ask for ever");
+	g_lost = false;
+	{
+		/* Held in the pass that asks it; with the listener not asked at all
+		 * (its turn does not come: an earlier go is owed to it) nobody is told */
+		pm_part two[2] = { part[0], part[1] };
+
+		snprintf(g_kept[1], sizeof g_kept[1], "%s", b[2]);
+		CHECK(pm_moved_parts(two + 1, 1, ids, 1, hook, (void *)ids[0]) == 1 && pm_owed() == 2, "a second go behind the kept one was not written down");
+	}
+	g_refuse_all = false;
+	CHECK(pm_say_one() == 1 && pm_say_one() == 0 && !strcmp(g_kept[0], b[1]) && !strcmp(g_kept[1], b[3]), "the listener that can write again did not take the two goes, a call each");
+
+	/* The caller's list could not be taken away: the id stays in the note
+	 * with no go of its own, the goes are said all the same, and nothing
+	 * is held up by it */
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	g_hook_answer = false;
+	CHECK(pm_moved_parts(part, 1, ids, 1, hook, (void *)ids[0]) == 1 && pm_note_has(ids[0]) && pm_owed() == 1, "a list that stays: the id did not stay with it");
+	CHECK(pm_say_one() == 0 && !strcmp(g_kept[0], b[1]) && pm_note_has(ids[0]) && pm_owed() == 0 && access(g_hook_note, F_OK) == 0,
+	      "the go is over: the id did not outlive it, or a go is still counted");
+	CHECK(pm_recover() && pm_note_has(ids[0]), "a start with only an id in the note took the note away");
+	/* The system's own move, with that id in the note: the id holds it up
+	 * no more than no note does, and the move does not write the id away */
+	CHECK(album_move(card, false) == 2 && pm_note_has(ids[0]) && pm_owed() == 0, "an album moved while an id is kept: not moved, or the id is gone");
+	CHECK(album_move(card, true) == 2 && pm_note_has(ids[0]), "the album moved back while an id is kept: not moved, or the id is gone");
+	pm_note_forget("1700000000-zz99");
+	CHECK(pm_note_has(ids[0]), "another id forgotten took this one");
+	pm_note_forget(ids[0]);
+	CHECK(!pm_note_has(ids[0]) && access(g_hook_note, F_OK) != 0, "the id forgotten: the note is still there");
+
+	/* The power goes between the note and the caller's own list: at the
+	 * next start the note has the id, so the caller knows its list as
+	 * said; and the start finishes the two goes */
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[2]);
+	g_hook_answer = true;
+	g_hook_calls = 0;
+	pm_cut = 1;
+	CHECK(pm_moved_parts(part, 2, ids, 1, hook, (void *)ids[0]) == -2 && g_hook_calls == 0, "the cut after the note did not stop the call before the caller was told");
+	pm_cut = 0;
+	CHECK(pm_note_has(ids[0]) && pm_owed() == 2 && !strcmp(g_kept[0], b[0]), "after that cut the note has not the id and the two goes, with nobody told");
+	CHECK(pm_recover() && !strcmp(g_kept[0], b[1]) && !strcmp(g_kept[1], b[3]) && pm_note_has(ids[0]), "the next start did not finish the two goes and keep the id for the caller");
+	pm_note_forget(NULL);
+	CHECK(!pm_note_has(ids[0]) && access(g_hook_note, F_OK) != 0, "every id forgotten: the note is still there");
+
+	/* Parts that are none, and ids that are none: nothing is written */
+	go[2] = (pm_pair){ "/etc/passwd", b[1] };
+	part[1] = (pm_part){ &go[2], 1 };
+	CHECK(pm_moved_parts(part, 2, ids, 1, hook, (void *)ids[0]) == -1 && access(g_hook_note, F_OK) != 0, "a part with a pair that is no pair was written down");
+	part[1] = (pm_part){ &go[1], 1 };
+	{
+		const char *bad[1] = { "An Id" };
+
+		CHECK(pm_moved_parts(part, 2, bad, 1, hook, NULL) == -1 && access(g_hook_note, F_OK) != 0, "an id that is none was taken");
+	}
+	/* A part of shields alone is no go; the caller's list goes all the same */
+	go[2] = (pm_pair){ b[1], b[1] };
+	part[0] = (pm_part){ &go[2], 1 };
+	g_hook_calls = 0;
+	asked = g_asked;
+	CHECK(pm_moved_parts(part, 1, ids, 1, hook, (void *)ids[0]) == 0 && g_hook_calls == 1 && pm_owed() == 0 && g_asked == asked && !pm_note_has(ids[0]),
+	      "a part of shields alone: a go was written, or the caller was not told");
+	/* An id in a note that other hands wrote wrong: none of the note is followed */
+	if ((f = fopen(g_hook_note, "w"))) {
+		fprintf(f, "ZPM2\nkept\tAn Id\nmoved\t0\nowe\t%s\n%s\t%s\nend\n", STUBBORN.name, b[0], b[1]);
+		fclose(f);
+	}
+	CHECK(pm_owed() == 0 && !pm_note_has("An Id"), "a note with an id that is none was followed");
+	unlink(g_hook_note);
+	card_drop(card);
+}
+
 int main(void)
 {
 	int i;
@@ -1400,6 +1592,7 @@ int main(void)
 	pictures();
 	pictures_kept();
 	pictures_written();
+	shields_and_parts();
 	measure();
 	if (fails) { fprintf(stderr, "check-pathmove: %d failed\n", fails); return 1; }
 	printf("check-pathmove: a path that moves takes its playlists, favorites, plays and kept queue, or nothing moves\n");

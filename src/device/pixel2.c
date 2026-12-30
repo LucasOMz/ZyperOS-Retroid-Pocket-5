@@ -15,6 +15,7 @@
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
  * launcher has the screen back. */
+#include "../bootwrite.h"
 #include "../startearly.h"
 #include "startword.h"
 #include "portpad.h"
@@ -36,6 +37,7 @@
 #include "heldframe.h"
 #include "hwput.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
+#include "kernelfb.h"
 #include "nightkeep.h"
 #include "levels.h"
 #include "panelgamma.h"
@@ -303,10 +305,9 @@ int plat_boot_theme(const char *text)
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
 	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
-	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
-	wdog_hold("the card's sync");
-	sync();
-	wdog_release();
+	/* No sync(), which waits for all the card has to take: safe_rename wrote
+	 * the file, its new name and the folder, in that order (src/safemove.h),
+	 * and what is left of this partition goes with the let-go */
 	if (!reuse) boot_theme_let_go();
 	else if (mount(dev, at, "vfat", MS_REMOUNT | MS_RDONLY | flags, ""))
 		boot_theme_failed("remount read-only", at);
@@ -397,13 +398,18 @@ extern bool g_port_menu;
  * process holds the display (below, after the levels) */
 static bool display_held;
 static void display_gamma(const char *when);
+/* The player's colors and Night Mode are read (plat_settings_init). A fast
+ * start's first frame comes before that, over the colors its first program put
+ * on the display (zystart's color_set, the same ones, kept by the last run). */
+static bool screen_read;
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
 static pthread_t video_thread;
 static bool      video_thread_known;
 
-static void take_from_splash(void)
+/* False with the display still not ours */
+static bool take_from_splash(void)
 {
 	int told = px_splash.told, err = 0;
 	int took = displayback_splash_take(&px_splash, drm_fd, g_port_menu ? NULL : tell_splash,
@@ -424,7 +430,9 @@ static void take_from_splash(void)
 	 * zybright or by plat_settings_init. With the table already right, a
 	 * few ioctls; else a refresh's wait while the controller loads it. */
 	display_held = true;
-	display_gamma("taking the display from the splash");
+	/* With nothing read yet the table stays as the first program left it: it
+	 * was emptied here, and Night Mode blinked off until the settings came */
+	if (screen_read) display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log; and with the start's marks in
 	 * /tmp/boot-times, the system's start script's (the Smart Pro S's: U-Boot's
@@ -448,6 +456,7 @@ static void take_from_splash(void)
 			close(fd);
 		}
 	}
+	return took >= 0;
 }
 
 /* ---- the first picture, without the graphics (plat_soft_begin) ----------- */
@@ -730,9 +739,7 @@ static void show_under(void)
 
 	SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
 	SDL_RenderClear(ren);
-	if (under.tex)
-		SDL_RenderCopyExF(ren, under.tex, under.src.w > 0 ? &under.src : NULL, &r, panel_turn,
-		                  NULL, SDL_FLIP_NONE);
+	if (under.tex) plat_copy_turned(ren, under.tex, under.src.w > 0 ? &under.src : NULL, r, panel_turn);
 }
 
 /* screen_tex at dest, the canvas scaled to it (pic) and turned onto the panel,
@@ -830,10 +837,12 @@ void plat_present(void)
 	plat_grab_frame(ren, under.on ? &(plat_under){ under.tex, under.src, under.dst, under.bg } : NULL);
 	plat_overlay_present(ren);
 	if (!video_shown) {
+		bool ours;
+
 		if (!video_thread_known) { video_thread = pthread_self(); video_thread_known = true; }
 		start_early_mark("first-present");
 		soft_let_go();
-		take_from_splash();
+		ours = take_from_splash();
 		start_early_mark("display-taken");
 		show_screen();
 		start_early_mark("shown-1");
@@ -842,6 +851,11 @@ void plat_present(void)
 		soft_forget();
 		if (!g_port_menu) signal_splash(SIGTERM);
 		video_shown = true;
+		/* The first home, drawn in the kernel's frame buffer, out of it: this
+		 * frame is on the panel now, and that home would be back in every
+		 * moment with no program on the display (kernelfb.h). Not from the
+		 * in-game menu over a port, whose loading screen is in there. */
+		if (ours && !g_port_menu) kernelfb_black();
 	} else if (display_lost) {
 		int err = 0;
 
@@ -905,33 +919,64 @@ bool plat_sign_shown(void)
 }
 
 /* The picture as plat_save_screen writes it, drawn in a texture of the
- * panel's size and read back from there: the panel itself is not touched,
- * so pages made only to be saved (Flash Drive's, which usbdrive shows
- * later) never flash past (2026-11-11: three pages and the atlas went over
- * the panel before "One moment"). */
-bool plat_save_screen_hidden(const char *path)
+ * panel's size and read back from there: the panel itself is not touched.
+ * The panel's rows, XRGB8888, to be freed; NULL when it could not be read */
+static void *read_hidden(void)
 {
 	SDL_Rect dest = pic;
-	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
 	SDL_Texture *t = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, panel_w, panel_h);
-	void *px = malloc(n);
-	FILE *f;
+	void *px = malloc((size_t)panel_w * (size_t)panel_h * 4);
 	bool ok = false;
 
 	if (t && px && SDL_SetRenderTarget(ren, t) == 0) {
 		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 		SDL_RenderClear(ren);
 		draw_picture(&dest, true);
-		if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, px, panel_w * 4) == 0 &&
-		    (f = fopen(path, "wb"))) {
-			ok = fwrite(px, 1, n, f) == n;
-			if (fclose(f) != 0) ok = false;
-		}
+		ok = SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, px, panel_w * 4) == 0;
 	}
-	free(px);
 	SDL_SetRenderTarget(ren, screen_tex);
 	if (t) SDL_DestroyTexture(t);
+	if (ok) return px;
+	free(px);
+	return NULL;
+}
+
+/* That picture in a file, so pages made only to be saved (Flash Drive's,
+ * which usbdrive shows later) never flash past (2026-11-11: three pages and
+ * the atlas went over the panel before "One moment"). */
+bool plat_save_screen_hidden(const char *path)
+{
+	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
+	void *px = read_hidden();
+	FILE *f;
+	bool ok = false;
+
+	if (px && (f = fopen(path, "wb"))) {
+		ok = fwrite(px, 1, n, f) == n;
+		if (fclose(f) != 0) ok = false;
+	}
+	free(px);
 	return ok;
+}
+
+/* For launch.sh, which copies it into the kernel's frame buffer as it is */
+bool plat_save_back(const char *path)
+{
+	return kernelfb_fits(panel_w, panel_h) && plat_save_screen_hidden(path);
+}
+
+/* The last frame into the kernel's frame buffer, which the panel shows from
+ * the moment this process lets go of the display until the next one draws
+ * (kernelfb.h). Not from the in-game menu, which gives the panel back to the
+ * port under it; and with the light off nothing, so it stays black. */
+static bool light_on(void);     /* below, with the backlight */
+static void leave_last_frame(void)
+{
+	void *px;
+
+	if (!video_shown || g_port_menu || !light_on() || !ren || !screen_tex || !kernelfb_fits(panel_w, panel_h)) return;
+	if ((px = read_hidden())) kernelfb_put(px, panel_w, panel_h);
+	free(px);
 }
 
 /* The panel as it is seen: plat_save_screen_hidden's picture, turned back */
@@ -1145,6 +1190,7 @@ void plat_video_hand_over(void)
 
 void plat_video_quit(void)
 {
+	leave_last_frame();
 	if (screen_tex) { SDL_DestroyTexture(screen_tex); screen_tex = NULL; }
 	plat_osd_forget();
 	sfx_forget();
@@ -1667,13 +1713,15 @@ static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
 static int jack_was = -1;
 
-static void write_file(const char *path, const char *text)
+static bool write_file(const char *path, const char *text)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
+	size_t n = strlen(text);
 
-	if (fd < 0) return;
-	if (write(fd, text, strlen(text)) < 0) { /* best effort */ }
+	if (fd < 0) return false;
+	bool ok = write(fd, text, n) == (ssize_t)n;
 	close(fd);
+	return ok;
 }
 
 static int read_int(const char *path)
@@ -1915,17 +1963,35 @@ static Uint32 screen_loaded_at;
  * before this program is (the start's first program loads them): the table
  * finished, without the night's warmth and with it, the nights it holds in,
  * and the saturation. In the room behind the image (src/startword.h), written
- * only when it has another content. */
+ * only when it has another content. The look and the write are on
+ * bootwrite's thread (src/bootwrite.h): the fsync waits for whatever else the
+ * card is taking. */
 typedef struct room_colors screen_first;
 _Static_assert(PANELGAMMA_NIGHTS == 3, "startword.h has three nights");
 
+_Static_assert(sizeof(screen_first) <= BOOTWRITE_MOST && BOOTWRITE_MOST == 4096, "one block of the room");
+
+static void screen_first_write(const void *now, size_t n)
+{
+	uint8_t was[BOOTWRITE_MOST];
+	int fd = start_state_open();
+
+	if (fd < 0) return;
+	if (pread(fd, was, n, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)n && memcmp(was, now, n)) {
+		if (pwrite(fd, now, n, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)n || fsync(fd))
+			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
+		else fprintf(stderr, "settings: the first picture's colors kept\n");
+	}
+	close(fd);
+}
+
 static void screen_first_keep(void)
 {
-	static union { screen_first f; uint8_t raw[4096]; } now, was;
+	static union { screen_first f; uint8_t raw[BOOTWRITE_MOST]; } now;
 	panelgamma_color c = screen_kept;
-	int raw = backlight_level_now(), fd;
+	int raw = backlight_level_now();
 
-	if (raw < 0 || (fd = start_state_open()) < 0) return;
+	if (raw < 0) return;
 	memset(&now, 0, sizeof now);
 	now.f.magic = COLORS_MAGIC;
 	now.f.saturation = 256 + 256 * 5 * (screen_saturation_on > SCREEN_COLORS_RANGE ? 0 : screen_saturation_on) / 100;
@@ -1944,12 +2010,7 @@ static void screen_first_keep(void)
 	}
 	now.f.sum = 2166136261u;
 	for (size_t i = 8; i < sizeof now.f; i++) now.f.sum = (now.f.sum ^ now.raw[i]) * 16777619u;
-	if (pread(fd, was.raw, sizeof was, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)sizeof was && memcmp(&was, &now, sizeof now)) {
-		if (pwrite(fd, now.raw, sizeof now, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)sizeof now || fsync(fd))
-			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
-		else fprintf(stderr, "settings: the first picture's colors kept\n");
-	}
-	close(fd);
+	bootwrite_keep(BOOTWRITE_COLORS, now.raw, sizeof now, screen_first_write);
 }
 
 static void screen_colors_load(void)
@@ -2119,6 +2180,7 @@ void plat_settings_init(void)
 	night_kept = night_load();
 	night_plan(time(NULL), true);
 	screen_color.night = night_now(time(NULL));
+	screen_read = true;
 	screen_want = screen_color;
 	/* Written whatever the knob holds: a launcher started again keeps
 	 * nothing of the last one's (screen_saturation_on starts at 0) */
@@ -2180,13 +2242,20 @@ static long ram_switches(void);
 static void clocks_line(bool dark);
 static bool ram_for_sound;   /* the DDR held for the launcher's sound (plat_sound_clocks) */
 
-void plat_backlight(bool on, const char *why)
+static bool light_on(void)
 {
 	bool lit;
 
 	pthread_mutex_lock(&backlight_mx);
 	lit = backlight.lit != 0;
 	pthread_mutex_unlock(&backlight_mx);
+	return lit;
+}
+
+void plat_backlight(bool on, const char *why)
+{
+	const bool lit = light_on();
+
 	if (!on && lit && ren && video_shown && display_held && !display_lost &&
 	    video_thread_known && pthread_equal(pthread_self(), video_thread))
 		show_black();
@@ -2269,6 +2338,8 @@ void plat_audio_jack_poll(void)
 }
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_known(void) { return jack_state() >= 0; }
+bool plat_headphones_unread(void) { return RK_JACK && jack_state() < 0; }
 
 /* The RK817 is card 0, so a card 1 that has a USB id is a USB-C DAC: plastron's
  * usbrole makes the port a host when one is plugged in, and the kernel's USB
@@ -2393,17 +2464,20 @@ void plat_usb_developer(bool on)
 		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
 }
 #else
+#include "../udcpeer.h"
+
 /* What is on the port, from the PHY's extcon (phy-rockchip-inno-usb2): its
  * charger detection marks a computer's port SDP or CDP and a wall charger
  * DCP, with or without the gadget bound, and USB-HOST is the ID pin of a host
  * cable. Every extcon's "state" is read, lines like "SDP=1". */
 static usb_peer port_peer(void)
 {
+	static bool took;
 	DIR *d;
 	struct dirent *e;
 	bool host = false, data = false, dcp = false;
 	char in[8] = "";
-	int fd;
+	int fd, power = -1;
 	/* No power coming in is nothing on the port, whatever the extcon still
 	 * says: the RK817's input answers on its own interrupt, at once, where
 	 * the PHY's detection runs on a timer and could keep a quick replug's
@@ -2412,10 +2486,11 @@ static usb_peer port_peer(void)
 	if ((fd = open(RK_CHARGER "/online", O_RDONLY | O_CLOEXEC)) >= 0) {
 		if (read(fd, in, sizeof in - 1) < 0) in[0] = '\0';
 		close(fd);
-		if (in[0] == '0') return USB_PEER_NONE;
+		if (in[0]) power = in[0] != '0';
 	}
-	if (!(d = opendir("/sys/class/extcon"))) return USB_PEER_NONE;
-	while ((e = readdir(d))) {
+	if (!power) return udc_peer_phy(&took, 0, false, false, false, -1);
+	d = opendir("/sys/class/extcon");
+	while (d && (e = readdir(d))) {
 		char path[300], buf[256];
 		ssize_t got;
 		int fd;
@@ -2431,10 +2506,10 @@ static usb_peer port_peer(void)
 		if (strstr(buf, "SDP=1") || strstr(buf, "CDP=1")) data = true;
 		if (strstr(buf, "DCP=1")) dcp = true;
 	}
-	closedir(d);
-	if (host) return USB_PEER_NONE;
-	if (data) return USB_PEER_COMPUTER;
-	return dcp ? USB_PEER_CHARGER : USB_PEER_NONE;
+	if (d) closedir(d);
+	/* Its answer, or a computer that configured the gadget with none said
+	 * (udcpeer.h): the state is read only then */
+	return udc_peer_phy(&took, power, host, data, dcp, host || data ? -1 : gadget_configured());
 }
 #endif
 
@@ -3529,30 +3604,33 @@ bool plat_charge_limit_supported(void)
 	return access(CHARGE_LIMIT, W_OK) == 0 || access("/tmp/zyperos_fake_charge", F_OK) == 0;
 }
 
-void plat_charge_limit_set(int pct)
+bool plat_charge_limit_set(int pct)
 {
 	char v[8];
 
 	if (pct < 50 || pct > 100) pct = 100;
 	snprintf(v, sizeof v, "%d\n", pct);
 	if (access(CHARGE_LIMIT, W_OK) == 0) {
-		write_file(CHARGE_LIMIT, v);
+		if (!write_file(CHARGE_LIMIT, v)) return false;
 		/* After the end: the driver checks the start against it, and
 		 * writing the end moves the start too. 100 is no limit, with no
 		 * start to keep. */
 		if (pct < 100) {
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
-			write_file(CHARGE_START, v);
+			if (!write_file(CHARGE_START, v))
+				fprintf(stderr, "charge limit: could not set the start threshold\n");
 		}
+		return true;
 	} else if (access("/tmp/zyperos_fake_charge", F_OK) == 0) {
 		/* write_file is for sysfs, which has the file already */
 		FILE *f = fopen(CHARGE_LIMIT_FAKE, "w");
 
 		if (f) {
-			fputs(v, f);
-			fclose(f);
+			bool ok = fputs(v, f) >= 0;
+			return fclose(f) == 0 && ok;
 		}
 	}
+	return false;
 }
 
 /* ---- battery ---- */

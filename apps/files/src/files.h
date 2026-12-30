@@ -246,6 +246,13 @@ typedef struct {
 	char *gone;                   /* a path, or at a card's top a name, or a BIOS file's name under Bios; NULL for nothing */
 	int   gone_card;              /* the card whose top it is at, or -1: the engine removes it */
 	bool  gone_bios;              /* a BIOS file, which the system removes from Bios */
+	/* A move whose thing the system removes from where it was, so that the
+	 * engine's own list (fop_moves) does not have it whole: where it was, and
+	 * where a folder is now ("" for a file: where its copy landed). NULL for
+	 * none. `into_new`: that folder was made for it. */
+	char *was, *now;
+	bool  into_new;
+	char  landed[PATH_ROOM];      /* where the first item of the plan landed */
 } step;
 
 typedef struct {
@@ -293,6 +300,8 @@ extern const fop_hooks *files_hooks;
 
 /* One more step: its plan (NULL for none), and what goes after it */
 bool job_add(job *j, fop *plan, const char *gone, int gone_card);
+/* ...and the last step moves `was` to `now` by a copy or by what is in it */
+bool job_moves(job *j, const char *was, const char *now, bool into_new);
 bool job_start(job *j);
 /* How far it is */
 void job_progress(job *j, fop_progress *out);

@@ -294,10 +294,10 @@ ja = %s 100% まで充電
 it = %s Carica al 100%
 vi = %s Sạc đến 100%
 ko = %s 100%까지 충전
-ru = %s Заряд до 100%%
+ru = %s Заряд до 100%
 
 [charging.full_active]
-note = In the Y hint's place once it was pressed: this charge goes to 100%, and the saved limit is back when the cable comes out or the battery is full. Keep it short.
+note = This hint replaces the Y hint until the battery is full. The saved limit returns when the cable comes out. Keep it short.
 en = Charging to 100% this time
 zh-Hans = 本次充到 100%
 es = Esta vez, carga al 100\u00a0%

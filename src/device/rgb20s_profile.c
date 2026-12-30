@@ -81,7 +81,7 @@ const device_profile device_profile_rgb20s = {
 	.usb_shared_port = true,
 	/* The R36S's OTG port and its policy (r36s_profile.c says why). File
 	 * Transfer on that port tried on a unit */
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true },
 	/* Two card slots, the R36S's: TF1-OS on the right side (sdmmc, the
 	 * system card) and TF2-GAME on the left (sdio), the words printed
 	 * beside each. Its tree turns both on with the R36S's card-detect
@@ -102,6 +102,8 @@ const device_profile device_profile_rgb20s = {
 	.thermal_zones = rgb20s_zones,
 	.throttle = DEV_THROTTLE_PX30(85),
 	.batt_empty_mv = 0,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = RGB20S_GPIO,
 	.n_gpio = (int)(sizeof RGB20S_GPIO / sizeof RGB20S_GPIO[0]),
 	/* The port's 5 V: the fixed one its board's overlay gives the OTG

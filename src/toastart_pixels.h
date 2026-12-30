@@ -3,6 +3,8 @@
 #ifndef ZYPEROS_TOASTART_PIXELS_H
 #define ZYPEROS_TOASTART_PIXELS_H
 
+#ifndef ZYPEROS_PIXEL_PALETTE
+#define ZYPEROS_PIXEL_PALETTE
 static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'k', 0x2B2D2C},
 	{'s', 0x111310},
@@ -70,6 +72,7 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'z', 0x4A6D0E},
 	{'+', 0x6F6D66},
 };
+#endif
 
 /* color/hot: 20 x 20 cells */
 #define PIXEL_COLOR_HOT_W 20

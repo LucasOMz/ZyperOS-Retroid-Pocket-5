@@ -1157,7 +1157,9 @@ async function borderOff(e) {
  * handheld's Report a Bug saves its logs on the card (src/reportsend.h). This
  * computer has the internet it lacks: the page posts them to the Board, as
  * the handheld would have, and opens the form the handheld's code opens, its
- * ticket in the link, so the report has them. The handheld removes its copy
+ * ticket in the link, so the report has them. Both buttons get a pack made at
+ * that moment, the logs of now with the saved ones in it (src/hare.c), as the
+ * box can stay for days. The handheld removes its copy
  * once the Board has them. The new tab is opened on the press, before the
  * send, as a browser opens a tab only for a press. */
 let report = null;        /* /api/report: { on, link, board, bytes, when } */
@@ -1206,7 +1208,8 @@ $('reportgo').addEventListener('click', async () => {
 	} catch (err) {
 		if (err.message === 'unauthorized') { if (tab) tab.close(); throw err; }
 		if (tab) tab.close();
-		say(t('report.offline'));
+		/* The handheld could not make the pack: its words, not the Board's */
+		say(err.status ? err.message : t('report.offline'));
 		$('reportbar').hidden = true;
 		$('reportacts').hidden = false;
 		return;
@@ -3556,7 +3559,8 @@ const RELEASES = 'https://api.github.com/repos/tarikbc/ZyperOS/releases/latest';
 const RELEASE_LIST = 'https://api.github.com/repos/tarikbc/ZyperOS/releases?per_page=30';
 let upd = null;           /* the handheld: /api/update */
 let rel = null;           /* GitHub's newest: { version, notes, assets: name -> { size, url } } */
-let relWhy = '';          /* why there is none */
+let pickedVersion = '';   /* release of the selected files, not of the last page shown */
+let updateDraw = 0;       /* only the latest request may paint its answer */
 const upFiles = new Map();  /* name -> the File dropped for it */
 let upBusy = '';          /* what the page is doing for the update now */
 let upPct = 0, upLeft = '';
@@ -3572,20 +3576,22 @@ function vcmp(a, b) {
 	return pa.localeCompare(pb, undefined, { numeric: true });
 }
 
-async function newest() {
-	if (rel || relWhy) return;
+function releaseError(r) {
+	if (r.status === 403 || r.status === 429) return t('gh.limit');
+	return t('gh.answered_stop', r.status);
+}
+
+async function newest(d) {
 	try {
 		/* window.ZYPEROS_RELEASES: another answer, for tools/portal-check.py */
 		const r = await fetch(window.ZYPEROS_RELEASES || RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
-		if (r.status === 404) { relWhy = t('update.no_release'); return; }
-		if (r.status === 403 || r.status === 429) { relWhy = t('gh.limit'); return; }
-		if (!r.ok) { relWhy = t('gh.answered_stop', r.status); return; }
-		rel = relOf(await r.json());
+		if (!r.ok) return { why: r.status === 404 ? t('update.no_release') : releaseError(r) };
+		const stable = relOf(await r.json());
+		if (d.channel !== 'test') return { release: stable };
+		return await newestTest(stable, d);
 	} catch (e) {
-		relWhy = t('update.no_github');
-		return;
+		return { why: t('update.no_github') };
 	}
-	if (upd && upd.channel === 'test') rel = await newestTest(rel);
 }
 
 function relOf(j) {
@@ -3597,35 +3603,52 @@ function relOf(j) {
 /* The Test channel's pick (update/channel.c's rule): a published
  * pre-release tagged v<a.b.c>-rc.<n> with this handheld's list, the newest,
  * when newer than the latest release; never a draft, a test card or a kit.
- * No list to read: the latest release, as on Stable */
-async function newestTest(stable) {
+ * With no list, a newer stable release is still useful. An older or
+ * equal one cannot tell a tester that the handheld is up to date. */
+async function newestTest(stable, d) {
+	/* A fallback can help now, but a later look must ask for candidates again. */
+	const failed = why => offersUpdate(stable, d)
+		? { release: { ...stable, fallback: true } } : { why };
 	try {
 		const r = await fetch(window.ZYPEROS_RELEASE_LIST || RELEASE_LIST, { headers: { Accept: 'application/vnd.github+json' } });
-		if (!r.ok) return stable;
-		const list = 'ZyperOS-' + upd.device + '-update.txt';
+		if (!r.ok) return failed(releaseError(r));
+		const releases = await r.json();
+		if (!Array.isArray(releases)) return failed(t('update.no_github'));
 		let rc = null;
-		for (const j of await r.json()) {
+		for (const j of releases) {
 			if (j.draft || !j.prerelease || !/^v\d+\.\d+\.\d+-rc\.\d+$/.test(j.tag_name || '')) continue;
-			if (!(j.assets || []).some((a) => a.name === list)) continue;
 			const c = relOf(j);
+			if (!needed(c, d).length) continue;
 			if (!rc || vcmp(c.version, rc.version) > 0) rc = c;
 		}
-		return rc && vcmp(rc.version, stable.version) > 0 ? rc : stable;
+		return { release: rc && vcmp(rc.version, stable.version) > 0 ? rc : stable };
 	} catch (e) {
-		return stable;
+		return failed(t('update.no_github'));
 	}
 }
 
 /* The files this handheld needs from the newest release: the folder's list
  * and pack, and on a card with two system slots the system's too, when the
  * release has them */
-function needed() {
-	if (!rel || !upd) return [];
-	const v = rel.version, d = upd.device;
-	const want = ['ZyperOS-' + d + '-update.txt', 'ZyperOS-v' + v + '-' + d + '-update.zpk'];
-	const sys = ['ZyperOS-' + d + '-system.txt', 'ZyperOS-v' + v + '-' + d + '-system.zpk'];
-	if (upd.slots && sys.every((n) => rel.assets[n])) want.push(...sys);
-	return want.filter((n) => rel.assets[n]);
+function updatePair(device, version, kind) {
+	return ['ZyperOS-' + device + '-' + kind + '.txt', 'ZyperOS-v' + version + '-' + device + '-' + kind + '.zpk'];
+}
+
+function needed(r = rel, d = upd) {
+	if (!r || !d) return [];
+	const pair = kind => updatePair(d.device, r.version, kind);
+	const present = name => r.assets[name];
+	const folder = pair('update');
+	if (!folder.every(present)) return [];
+	const system = pair('system');
+	return d.slots && system.every(present) ? folder.concat(system) : folder;
+}
+
+/* The same check for Stable, Test and a failed Test list. An older system
+ * only counts if this release actually has both files for its slot. */
+function offersUpdate(r, d, files = needed(r, d)) {
+	return files.length > 0 && (vcmp(r.version, d.installed) > 0 ||
+		(files.length === 4 && vcmp(r.version, d.system || '0') > 0));
 }
 
 const el = (tag, cls, text) => {
@@ -3660,14 +3683,28 @@ const WORK = { checking: t('update.work_checking'), copying: t('update.work_copy
                downloading: t('update.work_unpacking'), verifying: t('update.work_verifying'),
                installing: t('update.work_installing') };
 
-async function drawUpdate() {
+async function drawUpdate(refresh = true) {
+	const draw = ++updateDraw;
 	let d;
 	try {
 		const r = await fetch('/api/update', { credentials: 'same-origin', cache: 'no-store' });
+		if (draw !== updateDraw) return;
 		if (r.status === 401) { showGate('Session ended. Enter the PIN again.'); return; }
 		if (!r.ok) { $('update').hidden = true; return; }   /* not on this page: over Wi-Fi */
 		d = await r.json();
 	} catch (e) { return; }
+	return showUpdate(d, draw, refresh);
+}
+
+/* A poll during a transfer and a visit to Settings can each be the first
+ * to see a different handheld or channel. Compare before replacing upd. */
+async function showUpdate(d, draw, refresh) {
+	if (draw !== updateDraw) return;
+	if (upd && (d.channel !== upd.channel || d.device !== upd.device || d.on !== upd.on ||
+	            d.installed !== upd.installed || d.system !== upd.system || d.slots !== upd.slots)) {
+		rel = null;
+		clearUpdateFiles();
+	}
 	upd = d;
 	$('update').hidden = false;
 	const body = $('updbody');
@@ -3716,20 +3753,28 @@ async function drawUpdate() {
 	               stopped: t('update.stopped') };
 	if (upBusy === 'done' && said[d.state]) nodes.push(flag(said[d.state], d.state === 'error'));
 
-	await newest();
-	if (!rel) {
-		nodes.push(el('p', '', relWhy || t('update.looking')));
-		nodes.push(dropZone([]));
-		body.replaceChildren(...nodes);
-		return;
+	if (!rel || (refresh && rel.fallback)) {
+		body.replaceChildren(...nodes, el('p', '', t('update.looking')));
+		const result = await newest(d);
+		if (draw !== updateDraw) return;
+		rel = result.release || null;
+		if (!rel) {
+			body.replaceChildren(...nodes, el('p', '', result.why), dropZone([]));
+			return;
+		}
 	}
 	const want = needed();
+	/* A list has no version in its name. Once matched, it can only travel
+	 * with that release. A failed lookup says nothing about the selection. */
+	if ((pickedVersion && pickedVersion !== rel.version) ||
+	    [...upFiles.keys()].some(name => !want.includes(name))) clearUpdateFiles();
+	if (upFiles.size) pickedVersion = rel.version;
 	if (!want.length) {
 		nodes.push(el('p', '', t('update.none_for', rel.version)));
 		body.replaceChildren(...nodes);
 		return;
 	}
-	if (vcmp(rel.version, d.installed) <= 0 && !(d.slots && vcmp(rel.version, d.system || '0') > 0)) {
+	if (!offersUpdate(rel, d, want)) {
 		nodes.push(el('p', '', t('update.newest', d.installed)));
 		body.replaceChildren(...nodes);
 		return;
@@ -3773,9 +3818,20 @@ function upLinks(want) {
 function dropZone(want) {
 	const z = el('div', 'dz');
 	const list = el('div', 'files');
-	for (const n of want) list.append(el('span', upFiles.has(n) ? 'have' : '', (upFiles.has(n) ? '✓ ' : '') + n));
-	if (!want.length) list.append(el('span', '', t('update.files', 'ZyperOS-' + (upd ? upd.device : 'pixel2') + '-update.txt')));
+	for (const n of want.length ? want : upFiles.keys())
+		list.append(el('span', upFiles.has(n) ? 'have' : '', (upFiles.has(n) ? '✓ ' : '') + n));
+	if (!want.length && !upFiles.size) list.append(el('span', '', t('update.files', 'ZyperOS-' + upd.device + '-update.txt')));
 	z.append(list, btn(t('update.choose'), 'pri', () => $('updpicker').click()));
+	if (!want.length) z.append(btn(t('queue.retry'), '', () => drawUpdate()));
+	else if (want.every(n => upFiles.has(n))) {
+		/* Files picked during an outage can now be checked against the
+		 * release. A refresh alone must never start an installation. */
+		const send = btn(t('tool.upload'), 'pri', async () => {
+			send.disabled = true;
+			try { await upSend(want); } finally { send.disabled = false; }
+		});
+		z.append(send);
+	}
 	z.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); z.classList.add('over'); });
 	z.addEventListener('dragleave', () => z.classList.remove('over'));
 	z.addEventListener('drop', (e) => {
@@ -3790,21 +3846,46 @@ function dropZone(want) {
 }
 $('updpicker').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; upTake(f); };
 
-/* Files dropped or chosen: kept by name, and sent once all are here. A file
- * with another name is not one of the update's, and the handheld would
- * refuse it, so it is refused here first. */
+function clearUpdateFiles() {
+	upFiles.clear();
+	pickedVersion = '';
+}
+
+/* Before the release is known, a list names only the handheld. A pack
+ * also names its version. Return null for anything else. */
+function offlineUpdateVersion(name) {
+	const m = /^ZyperOS-v(\d+\.\d+\.\d+(?:-rc\.\d+)?)-/.exec(name);
+	const version = m ? m[1] : '';
+	if (version.includes('-') && upd.channel !== 'test') return null;
+	for (const kind of upd.slots ? ['update', 'system'] : ['update']) {
+		const [list, pack] = updatePair(upd.device, version, kind);
+		if (name === list || (version && name === pack)) return version;
+	}
+	return null;
+}
+
 function upTake(files) {
+	if (!upd || !upd.on || upd.running || upd.state === 'ready' || upBusy === 'send' || upBusy === 'wait') return;
 	const want = needed();
-	const odd = [];
+	const picked = new Map(), odd = [];
+	let version = '';
 	for (const f of files) {
 		/* A browser that saved a second copy as "name (1).zpk" */
 		const name = f.name.replace(/ \(\d+\)(\.[a-z]+)$/, '$1');
-		if (want.length ? want.includes(name) : /^ZyperOS-.*\.(txt|zpk)$/.test(name)) upFiles.set(name, f);
-		else odd.push(f.name);
+		const v = rel ? (want.includes(name) ? rel.version : null) : offlineUpdateVersion(name);
+		if (v === null || (version && v && version !== v)) { odd.push(f.name); continue; }
+		if (v) version = v;
+		picked.set(name, f);
 	}
-	if (odd.length) toast(t('update.odd', odd.join(t('sep.list'))), true);
-	if (rel && want.length && want.every((n) => upFiles.has(n))) upSend(want);
-	else drawUpdate();
+	/* Never pair a replacement list with the old pack if its replacement
+	 * pack was refused. Validate the whole batch before changing anything. */
+	if (odd.length) { toast(t('update.odd', odd.join(t('sep.list'))), true); return; }
+	if (!picked.size) return;
+	if (version && pickedVersion && version !== pickedVersion) clearUpdateFiles();
+	if (version) pickedVersion = version;
+	for (const [name, file] of picked) upFiles.set(name, file);
+	if (rel && offersUpdate(rel, upd, want) && want.every(n => upFiles.has(n))) return upSend(want);
+	return drawUpdate(false);
 }
 
 /* One file to the handheld, with its progress */
@@ -3821,18 +3902,26 @@ function upPut(name, file, progress) {
 	});
 }
 
+/* A changed target discards rel, even if its version number is the same. */
+function requireOffer(offer) {
+	if (rel !== offer) throw new Error(t('update.stopped'));
+}
+
 async function upSend(want) {
-	if (upBusy === 'send') return;
+	if (!rel || upBusy === 'send' || upBusy === 'wait') return;
+	const offer = rel;
+	upBusy = 'send';
+	++updateDraw;   /* discard any earlier release lookup still in flight */
 	/* Room for them on the card, first */
 	const total = want.reduce((n, f) => n + upFiles.get(f).size, 0);
 	try {
 		const st = await state();
 		if (st.free >= 0 && usable(st) < total) {
+			upBusy = '';
 			toast(t('update.no_room', human(total), human(usable(st))), true);
 			return;
 		}
-	} catch (e) { if (e.message === 'unauthorized') return; }
-	upBusy = 'send';
+	} catch (e) { if (e.message === 'unauthorized') { upBusy = ''; return; } }
 	samples.length = 0;
 	let done = 0;
 	const tick = (at) => {
@@ -3846,21 +3935,24 @@ async function upSend(want) {
 	};
 	try {
 		for (const n of want) {
+			requireOffer(offer);
+			const file = upFiles.get(n);
 			tick.last = 0;
 			sample(true);
-			await upPut(n, upFiles.get(n), tick);
-			done += upFiles.get(n).size;
+			await upPut(n, file, tick);
+			done += file.size;
 		}
 		/* The handheld checks them as a release, then installs */
+		requireOffer(offer);
 		upBusy = 'wait';
 		await api('POST', '/api/update/check');
-		await upSettle();
-		if (upd && upd.state === 'available') {
-			upBusy = 'wait';
+		const checked = await upSettle(offer);
+		requireOffer(offer);
+		if (checked.state === 'available') {
 			await api('POST', '/api/update/install');
-			await upSettle();
+			await upSettle(offer);
 		}
-		upFiles.clear();
+		clearUpdateFiles();
 	} catch (err) {
 		if (err.message !== 'unauthorized') toast(err.message, true);
 	}
@@ -3870,18 +3962,23 @@ async function upSend(want) {
 
 /* Until the update program is done with what it was asked: its lock held, or
  * its status not yet moved past what it said before it started */
-async function upSettle() {
+async function upSettle(offer) {
 	const since = upd ? upd.time : 0;
 	for (let i = 0; i < 3600; i++) {
 		await new Promise((ok) => setTimeout(ok, 1000));
+		requireOffer(offer);
+		const draw = ++updateDraw;
 		const r = await fetch('/api/update', { credentials: 'same-origin', cache: 'no-store' });
 		if (!r.ok) throw new Error(t('update.no_answer'));
-		upd = await r.json();
-		drawUpdate();
-		if (!upd.running && upd.time !== since && !WORK[upd.state]) return;
-		if (i >= 15 && !upd.running && upd.time === since)
+		const d = await r.json();
+		if (draw !== updateDraw) continue;
+		await showUpdate(d, draw, false);
+		requireOffer(offer);
+		if (!d.running && d.time !== since && !WORK[d.state]) return d;
+		if (i >= 15 && !d.running && d.time === since)
 			throw new Error(t('update.not_started'));
 	}
+	throw new Error(t('update.no_answer'));
 }
 
 /* While the handheld works on it, its bar follows */

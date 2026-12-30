@@ -15,6 +15,7 @@ import http.server
 import os
 import queue
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -27,6 +28,10 @@ import urllib.parse
 import urllib.request
 import zlib
 from pathlib import Path
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVE = ROOT / 'build-native/share-serve'
@@ -121,12 +126,33 @@ class Proc:
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   text=True, env=env)
         self.q, self.err, self.all = queue.Queue(), [], []
-        threading.Thread(target=self.read, args=(self.p.stdout, True), daemon=True).start()
-        threading.Thread(target=self.read, args=(self.p.stderr, False), daemon=True).start()
+        threading.Thread(target=self.read, daemon=True).start()
 
-    def read(self, f, out):
-        for line in f:
-            (self.q.put(line.rstrip('\n')) if out else self.err.append(line.rstrip('\n')))
+    def read(self):
+        """Both of its streams, by one reader. What it said on stderr before a
+        line of stdout is in the pipe when that line is, so stderr is emptied
+        before the line goes on: a check that has the line has all that was
+        said before it. Two readers gave no such order"""
+        out, err = self.p.stdout.fileno(), self.p.stderr.fileno()
+        left = {out: b'', err: b''}
+
+        def take(fd):
+            got = os.read(fd, 65536)
+            *lines, rest = (left.get(fd, b'') + got).split(b'\n')
+            if got:
+                left[fd] = rest
+            else:
+                lines += [rest] if rest else []
+                del left[fd]
+            return [line.decode(errors='replace') for line in lines]
+
+        while left:
+            ready = select.select(list(left), [], [])[0]
+            lines = take(out) if out in ready else []
+            while err in left and select.select([err], [], [], 0)[0]:
+                self.err += take(err)
+            for line in lines:
+                self.q.put(line)
 
     def until(self, test, secs=20):
         """Lines until `test(line, block)` holds on one: the block of lines
@@ -505,6 +531,17 @@ def moving(serve, send):
         send.until(lambda l, b: l == 'stage\tmoving', 20)
 
 
+def gone(found, secs=10):
+    """What `found` still finds of a transfer that was stopped, once it has had
+    its time: the delete of a part is a job on the card's line, after the bytes
+    that are still on their way (src/cardwork.h), and nobody waits for it. A
+    part that stays for `secs` is there"""
+    end = time.time() + secs
+    while (left := found()) and time.time() < end:
+        time.sleep(0.05)
+    return left
+
+
 def asked(serve):
     """The offer as the receiver's player sees it, once nothing is being checked"""
     return serve.until(lambda l, b: l is None and any(x.startswith('stage\tasking') for x in b)
@@ -856,8 +893,7 @@ def plain_cases(base):
     send.say('cancel')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
     serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
-    time.sleep(0.3)
-    left = [str(q) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('big.bin', 'notes.txt')]
+    left = gone(lambda: [str(q) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('big.bin', 'notes.txt')])
     check(end and end[-1] == 'end\tstopped' and not left, f'Cancel Now stops at once and its part there is deleted: {left}')
     check(sorted(q.name for q in (b / 'Received').iterdir()) == ['Vault'],
           f"and no folder was made for an item that never started: {sorted(q.name for q in (b / 'Received').iterdir())}")
@@ -1017,7 +1053,7 @@ def plain_cases(base):
         return r.stdout
 
     subprocess.run(['curl', '-sS', '-o', '/dev/null', '-c', str(jar), '--data-binary', pin, f'{origin}/api/auth'])
-    check(not list(b.rglob('*.part')), 'the next open of File Transfer removes it, as a part in any root')
+    check(not gone(lambda: list(b.rglob('*.part'))), 'the next open of File Transfer removes it, as a part in any root')
     roots = curl(f'{origin}/api/list', body=True)
     check('"path":"roms"' in roots and 'eceived' not in roots,
           f"Received is no place on the page: {[w for w in roots.split(chr(34)) if 'eceived' in w]}")
@@ -1329,7 +1365,8 @@ def rules_cases(base):
     check(end and end[-1] == 'end\tstopped' and last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
           f"it ends stopped, not failed, its rows left: {end and end[-1]}, {[last.get(k, [''] * 3)[1] for k in ('Big Harbor', 'Moss Knight')]}")
     check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None and
-          not [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba'], 'and the receiver listens again, nothing left there')
+          not gone(lambda: [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba']),
+          'and the receiver listens again, nothing left there')
     serve.stop()
     send.stop()
 
@@ -1351,10 +1388,33 @@ def rules_cases(base):
           f"its rows are left: {last.get('Big Harbor')}, {last.get('Moss Knight')}")
     check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None,
           'the receiver closes once the sender heard, and listens again')
-    left = [str(q.relative_to(b)) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('Big Harbor.gba', 'Moss Knight.gba')]
+    left = gone(lambda: [str(q.relative_to(b)) for q in b.rglob('*')
+                         if q.name.endswith('.part') or q.name in ('Big Harbor.gba', 'Moss Knight.gba')])
     check(not left, f'and the part there is deleted: {left}')
     serve.stop()
     send.stop()
+
+    print('Cancel Now on the receiving handheld just after a cut, its server gone once it refused a file:')
+    # The sender asks after the cut what the answer is ("take"), then what is
+    # kept of the file, then sends the rest: Cancel Now between two of these, and
+    # nothing there any more after the one it refuses
+    for n, what in ((1, 'what is kept of it'), (2, 'its bytes')):
+        a, b, serve, send = pair(base, f'gone{n}', ['big', 'moss'], slow=100)
+        asked(serve)
+        serve.say('take')
+        moving(serve, send)
+        serve.until(lambda l, b: l is None and any(x.startswith('row\tnew\tmoving\t') for x in b), 20)
+        serve.say(f'cutclose {n}')
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+        last = last_rows(send)
+        check(end and end[-1] == 'end\tstopped' and not any(' refused: ' in l for l in send.err),
+              f'refused {what}, the sender ends stopped, not failed: {end and end[-1]}, {send.err[-2:]}')
+        check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left', 'its rows are left')
+        check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None and
+              not gone(lambda: [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba']),
+              'and the receiver listens again, nothing left there')
+        serve.stop()
+        send.stop()
 
     print('Stop After This on the receiving handheld:')
     a, b, serve, send = pair(base, 'theirstop', [], paths('Vault', 'notes.txt', 'Shelf'), fill=lambda a, b: stuff_a(a), slow=20)
@@ -1432,7 +1492,9 @@ def rules_cases(base):
     if not other:
         print('     (this machine has no address but loopback: not shown here)')
     else:
-        a, b, serve, send = pair(base, 'moved', ['big', 'moss'], slow=20)
+        # Slow enough that the cut, seven requests later, is still on its way on a
+        # busy computer: at 20 ms a chunk the whole send took ten seconds
+        a, b, serve, send = pair(base, 'moved', ['big', 'moss'], slow=100)
         asked(serve)
         serve.say('take')
         moving(serve, send)
@@ -1672,7 +1734,7 @@ def long_cases(base):
         send.p.kill()
     serve.say('close')
     serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 10)
-    left = [q.name for q in b.rglob('*') if q.name.startswith('Big Harbor')]
+    left = gone(lambda: [q.name for q in b.rglob('*') if q.name.startswith('Big Harbor')])
     check(not left, f'closed, nothing of it is left there: {left}')
     serve.stop()
     send.stop()
@@ -2021,8 +2083,7 @@ def main():
         end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
         serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
         check(end and end[-1] == 'end\tstopped', f'Cancel Now stops the sender at once: {end and end[-1]}')
-        time.sleep(0.3)
-        left = [p for p in b.rglob('*') if p.name.endswith('.part') or p.name == 'Big Harbor.gba']
+        left = gone(lambda: [p for p in b.rglob('*') if p.name.endswith('.part') or p.name == 'Big Harbor.gba'])
         check(not left, f'and the part there is deleted: {left}')
         serve.stop()
         send.stop()

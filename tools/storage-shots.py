@@ -61,6 +61,8 @@ SHOTS = {
     # the second card's tab in each of its states, Eject and Games on Both
     # Cards (DESIGN.md 11.32)
     "tabs-main": ["main", "--device", "r36s"],
+    # A setting that was not kept, as the card is full (DESIGN.md 11.7)
+    "full-pop": ["full-pop"],
     "card2": ["card2", "--device", "r36s"],
     "card2-off": ["card2-off", "--device", "r36s"],
     "card2-eject": ["card2", "eject", "--device", "r36s"],

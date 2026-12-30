@@ -12,12 +12,15 @@
  *   keys are two keys of their own, not a rocker axis; no stick, so no
  *   sticks to read; MENU is BTN_MODE. Its POWER is the AXP717's
  *   axp20x-pek, which sends KEY_POWER like the Pixel 2's;
- * - no headphone jack: its codec node has no hp-det-gpios (plastron's dts
- *   deletes it), so the H616 codec's jack switch is not made at all and
- *   nothing here reads one. The speaker's window is the one sound uses;
+ * - its headphone jack's switch is the H616 codec's own ("H616 Audio Codec
+ *   Headphone Jack", SW_HEADPHONE_INSERT, from hp-det-gpios on PI3 in
+ *   plastron's dts), read as the Pixel 2's is: for the volume's window, the
+ *   headphones mark and Audio Output. The speaker is not this file's to
+ *   turn off: plastron's jackswitch owns "Speaker Switch";
  * - its sound is the SoC's H616 codec, not the RK817: the level is its
- *   "DAC Playback Volume" and the route its "Line Out Playback Volume" and
- *   "Speaker Switch" (rg35xxsp_levels.h), set once at the start;
+ *   "DAC Playback Volume" and the route its "DAC Playback Switch" and the
+ *   line out's volume and switch (rg35xxsp_levels.h), set once at the
+ *   start;
  * - its backlight is the device tree's pwm-backlight, 0..2499 (the twelve
  *   rungs in rg35xxsp_levels.h), not the Pixel 2's 0..255;
  * - its gamma table is the LCD timing controller's, the CRTC's GAMMA_LUT by
@@ -42,11 +45,17 @@
  * tree's, not pressed under ZyperOS yet. docs/devices/rg35xxsp.md, "For a tester
  * with an RG35XX SP", says how. */
 #include "portpad.h"
+#include "startmarks.h"
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"
 /* The board's cable facts and this device's plat_cable_link, in their own
  * file so the cable check links the code it runs rather than a copy */
 #include "rg35xxsp_usb.c"
+/* The HDMI port, the same way (check-outmode) */
+#include "rg35xxsp_hdmi.c"
+#include "rg35xxsp_still.h"
+#include "rg35xxsp_still_write.h"
+#include "outmode.h"
 
 /* What usblink set (plat_usb_link's answer), as on the Brick: the link's
  * owner binds the gadget by itself at each power-in for its probe, and keeps
@@ -64,6 +73,8 @@ static bool link_on;
 #include "clamp.h"
 #include "db.h"
 #include "device.h"
+#include "evown.h"
+#include "rg35xxsp_volume.h"
 #include "displayback.h"
 #include "fileio.h"
 #include "heldframe.h"
@@ -76,6 +87,7 @@ static bool link_on;
 #include "phonelink.h"
 #include "platform.h"
 #include "portmenu.h"
+#include "recplane.h"
 #include "screenfx_draw.h"
 #include "spawn.h"
 #include "thermal.h"
@@ -210,10 +222,9 @@ int plat_boot_theme(const char *text)
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
 	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
-	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
-	wdog_hold("the card's sync");
-	sync();
-	wdog_release();
+	/* No sync(), which waits for all the card has to take: safe_rename wrote
+	 * the file, its new name and the folder, in that order (src/safemove.h),
+	 * and what is left of this partition goes with the let-go */
 	boot_theme_let_go();
 	bootlock_drop(lock);
 	return ok ? 1 : -1;
@@ -224,7 +235,7 @@ int plat_boot_theme(const char *text)
 static SDL_Window   *win;
 static SDL_Renderer *ren;
 static SDL_Texture  *screen_tex;       /* ZYPEROS_SCREEN_W x H, what ZyperOS draws on */
-static int           panel_w, panel_h; /* the panel as it is, portrait */
+static int           panel_w, panel_h; /* the display as it is driven: the panel, or a TV */
 /* The canvas on the panel, in the panel's pixels before the turn: the whole
  * panel for the canvas its shape makes (src/canvasfit.h) - 640x480 on the
  * SP's 1024x768 canvas - in the panel's middle. Set with the panel
@@ -291,6 +302,10 @@ static bool display_held;
 /* The player's Screen Colors and Night Mode on the display's gamma table,
  * while this process holds the display */
 static void display_gamma(const char *when);
+/* The player's colors and Night Mode are read (plat_settings_init). A fast
+ * start's first frame comes before that, over the colors its first program put
+ * on the display (zystart's color_set, the same ones, kept by the last run). */
+static bool screen_read;
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -306,7 +321,9 @@ static void take_from_splash(void)
 	fprintf(stderr, "video: took the display from the splash in %u ms\n",
 	        (unsigned)(SDL_GetTicks() - t0));
 	display_held = true;
-	display_gamma("taking the display from the splash");
+	/* With nothing read yet the table stays as the first program left it: it
+	 * was emptied here, and Night Mode blinked off until the settings came */
+	if (screen_read) display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log. */
 	{
@@ -321,6 +338,22 @@ static void take_from_splash(void)
 			if (write(fd, line, strlen(line)) < 0) { /* not fatal */ }
 			close(fd);
 		}
+#ifdef __aarch64__
+		/* The processor's own counter has run since the chip got its
+		 * power, if no loader sets it back; the kernel's clock starts
+		 * at 0. The difference is what came before the kernel, which
+		 * no other line has. The time POWER is held down for the power
+		 * chip comes on top (src/pwron.h). */
+		{
+			unsigned long long ticks, hz;
+
+			__asm__ volatile("isb; mrs %0, cntvct_el0; mrs %1, cntfrq_el0" : "=r"(ticks), "=r"(hz));
+			if (hz)
+				fprintf(stderr, "start: first frame %.3f s after the chip's counter began, %.3f s "
+				        "after the kernel's\n", (double)ticks / (double)hz, now.tv_sec + now.tv_nsec / 1e9);
+			startmarks_write("/tmp/boot-times", ticks, hz, now.tv_sec + now.tv_nsec / 1e9);
+		}
+#endif
 	}
 }
 
@@ -338,6 +371,8 @@ static bool take_back(unsigned max_ms, int *err)
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	display_held = true;
+	/* One a program that crashed left over the frame */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
@@ -397,9 +432,7 @@ static void show_under(void)
 
 	SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
 	SDL_RenderClear(ren);
-	if (under.tex)
-		SDL_RenderCopyExF(ren, under.tex, under.src.w > 0 ? &under.src : NULL, &r, panel_turn,
-		                  NULL, SDL_FLIP_NONE);
+	if (under.tex) plat_copy_turned(ren, under.tex, under.src.w > 0 ? &under.src : NULL, r, panel_turn);
 }
 
 /* screen_tex at dest, the canvas scaled to it (pic) and turned onto the panel,
@@ -526,6 +559,44 @@ void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_tex); }
 /* Every frame is drawn in screen_tex and then shown from it */
 SDL_Texture *plat_shown(void) { return screen_tex; }
 
+static bool sign_on;                /* a sign went up, and none was taken down since */
+
+/* A sign beside the frame, on the display's cursor window (src/recplane.h),
+ * which plastron's kernel patch 0165 gives the H700: a master's to put there,
+ * so taken down before the display is let go of. On a TV it is the TV's own */
+static recplane_panel sign_panel(void)
+{
+	return (recplane_panel){ display_held ? drm_fd : -1, px_panel.crtc, panel_w, panel_h };
+}
+
+bool plat_sign_room(int *w, float *scale)
+{
+	if (!display_held || display_lost || !video_shown || drm_fd < 0 || !px_panel.crtc) return false;
+	*w = panel_turn ? panel_h : panel_w;
+	*scale = (float)(panel_turn ? pic.h : pic.w) / ZYPEROS_SCREEN_W;
+	return true;
+}
+
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	const recplane_panel p = sign_panel();
+
+	sign_on = px && recplane_show(&p, px, w, h, x, y, share);
+	/* One refused leaves none of the one before it either */
+	if (!sign_on) recplane_hide(&p);
+	return !px || sign_on;
+}
+
+/* The display given to a game, taken back and closed each take the sign down
+ * through plat_sign_show, so this is never a word from before */
+bool plat_sign_shown(void)
+{
+	int w;
+	float scale;
+
+	return sign_on && plat_sign_room(&w, &scale);
+}
+
 /* The picture as plat_save_screen writes it, drawn in a texture of the
  * panel's size and read back from there: the panel itself is not touched,
  * so pages made only to be saved (Flash Drive's, which usbdrive shows
@@ -534,25 +605,25 @@ SDL_Texture *plat_shown(void) { return screen_tex; }
 bool plat_save_screen_hidden(const char *path)
 {
 	SDL_Rect dest = pic;
-	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
-	SDL_Texture *t = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, panel_w, panel_h);
-	void *px = malloc(n);
-	FILE *f;
-	bool ok = false;
+	size_t n;
+	SDL_Texture *t;
+	void *px;
+	bool captured = false, restored, ok;
 
-	if (t && px && SDL_SetRenderTarget(ren, t) == 0) {
+	if (!ren || !screen_tex || !rg35xxsp_still_bytes(panel_w, panel_h, &n)) return false;
+	t = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, panel_w, panel_h);
+	px = calloc(1, n);
+	if (t && px && SDL_SetRenderTarget(ren, t) == 0 &&
+	    rg35xxsp_still_matches(ren, t, panel_w, panel_h)) {
 		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 		SDL_RenderClear(ren);
 		draw_picture(&dest, true);
-		if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, px, panel_w * 4) == 0 &&
-		    (f = fopen(path, "wb"))) {
-			ok = fwrite(px, 1, n, f) == n;
-			if (fclose(f) != 0) ok = false;
-		}
+		captured = rg35xxsp_still_read(ren, t, panel_w, panel_h, px, n);
 	}
-	free(px);
-	SDL_SetRenderTarget(ren, screen_tex);
+	restored = SDL_SetRenderTarget(ren, screen_tex) == 0;
 	if (t) SDL_DestroyTexture(t);
+	ok = rg35xxsp_still_publish(path, px, n, captured, restored);
+	free(px);
 	return ok;
 }
 
@@ -562,29 +633,30 @@ bool plat_save_screen_hidden(const char *path)
 bool plat_save_screen(const char *path)
 {
 	SDL_Rect dest = pic;
-	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
-	void *px = malloc(n);
-	FILE *f;
-	bool ok = false;
+	size_t n;
+	void *px;
+	bool captured = false, restored, ok;
 
-	SDL_SetRenderTarget(ren, NULL);
-	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-	SDL_RenderClear(ren);
-	draw_picture(&dest, true);
-	if (px && SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, px, panel_w * 4) == 0 &&
-	    (f = fopen(path, "wb"))) {
-		ok = fwrite(px, 1, n, f) == n;
-		if (fclose(f) != 0) ok = false;
+	if (!ren || !screen_tex || !rg35xxsp_still_bytes(panel_w, panel_h, &n)) return false;
+	if (!(px = calloc(1, n))) return false;
+	/* The window may have lost its mode or the full viewport since init. */
+	if (SDL_SetRenderTarget(ren, NULL) == 0 &&
+	    rg35xxsp_still_matches(ren, NULL, panel_w, panel_h)) {
+		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+		SDL_RenderClear(ren);
+		draw_picture(&dest, true);
+		captured = rg35xxsp_still_read(ren, NULL, panel_w, panel_h, px, n);
+		SDL_RenderPresent(ren);
 	}
+	restored = SDL_SetRenderTarget(ren, screen_tex) == 0;
+	ok = rg35xxsp_still_publish(path, px, n, captured, restored);
 	free(px);
-	SDL_RenderPresent(ren);
-	SDL_SetRenderTarget(ren, screen_tex);
 	return ok;
 }
 
 bool plat_still_size(SDL_Point *size)
 {
-	if (panel_w <= 0 || panel_h <= 0) return false;
+	if (!ren || panel_w <= 0 || panel_h <= 0) return false;
 	*size = panel_turn ? (SDL_Point){ panel_h, panel_w } : (SDL_Point){ panel_w, panel_h };
 	return true;
 }
@@ -638,14 +710,107 @@ done:
 static pthread_t video_thread;
 static bool      video_thread_known;
 
+/* ---- the HDMI port ---------------------------------------------------------
+ *
+ * Which display this start draws on was settled before it (device.sh's
+ * device_display) and stays so until the launcher ends: a TV that comes or
+ * goes is a handover (plat_display_changed), after which launch.sh starts
+ * Diatom and the launcher again on the other display. */
+static rg35xxsp_hdmi hdmi = { .uevent_fd = -1 };
+static bool out_tv;             /* this start's picture is on the TV: the panel forced off */
+static bool display_pending;    /* an observed change, until this launcher ends */
+static bool tv_ready;         /* a connected TV with a mode, as of the last hotplug */
+
+static void hdmi_start(void)
+{
+	static bool looked;
+
+	if (looked) return;
+	looked = true;
+	if (!rg35xxsp_hdmi_open(&hdmi)) return;
+	tv_ready = rg35xxsp_hdmi_tv_ready(&hdmi);
+	out_tv = rg35xxsp_hdmi_panel_off(&hdmi);
+	/* A TV may change between device_display and SDL's start. Compare
+	 * with the output actually selected, not with the first cable read. */
+	fprintf(stderr, "hdmi: %s, the picture on the %s\n",
+	        tv_ready ? "a usable TV on the port" : "no usable TV on the port", out_tv ? "TV" : "panel");
+}
+
+/* The kernel's uevents read, and the port's status again after a hotplug.
+ * Every screen reads them as it reads its input, as they end its wait too
+ * (plat_input_wait): left queued, no wait would last */
+static void hdmi_poll(void)
+{
+	bool now;
+
+	if (!rg35xxsp_hdmi_hotplug_seen(&hdmi)) return;
+	now = rg35xxsp_hdmi_tv_ready(&hdmi);
+	if (now != tv_ready)
+		fprintf(stderr, "hdmi: a TV %s\n", now ? "ready for video" : "no longer ready for video");
+	tv_ready = now;
+}
+
+bool plat_display_changed(void)
+{
+	hdmi_poll();
+	if (!display_pending && hdmi.hdmi[0] && hdmi.panel[0] &&
+	    rg35xxsp_hdmi_moves(tv_ready, out_tv, plat_display_waits())) display_pending = true;
+	return display_pending;
+}
+
+/* Select from the same DRM mode list as Diatom, then find that mode in
+ * SDL's list. SDL's desktop mode can be the current CRTC mode, and SDL
+ * does not expose the preferred or interlaced flags. */
+static void pick_mode(SDL_DisplayMode *mode)
+{
+	outmode m[64];
+	displayback_panel panel;
+	int fd, n = -1, best;
+
+	if (!out_tv) return;
+	fd = open(hdmi.card, O_RDONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		if (displayback_find(fd, &panel) == 0)
+			n = displayback_modes(fd, panel.connector, m, 64);
+		close(fd);
+	}
+	if ((best = outmode_pick(m, n)) >= 0) {
+		for (int i = 0; i < SDL_GetNumDisplayModes(0); i++) {
+			SDL_DisplayMode sm;
+
+			if (SDL_GetDisplayMode(0, i, &sm) == 0 && sm.w == m[best].w &&
+			    sm.h == m[best].h && sm.refresh_rate == m[best].hz) {
+				*mode = sm;
+				return;
+			}
+		}
+	}
+	fprintf(stderr, "hdmi: the DRM mode could not be matched in SDL; using its desktop mode\n");
+}
+
+/* A change while SDL is being brought up can leave it no connected
+ * display. Request the normal handover, before there is an app to save. */
+static bool video_route_changed(void)
+{
+	if (hdmi.hdmi[0] && hdmi.panel[0]) tv_ready = rg35xxsp_hdmi_tv_ready(&hdmi);
+	if (!plat_display_changed()) return false;
+	plat_request_display();
+	return true;
+}
+
 bool plat_video_init(void)
 {
-	SDL_DisplayMode mode;
+	SDL_DisplayMode mode, active;
 	SDL_SysWMinfo info;
 	SDL_RendererInfo ri;
+	rg35xxsp_raster output;
+	int w = 0, h = 0, status, display;
 
 	video_thread = pthread_self();
 	video_thread_known = true;
+	panel_w = panel_h = panel_turn = 0;
+	hdmi_start();
+	if (video_route_changed()) return false;
 
 	/* Linear, so the scale from 1024x768 to 640x480 is smooth rather than
 	 * dropping every third line. */
@@ -663,10 +828,12 @@ bool plat_video_init(void)
 	SDL_SetHint(SDL_HINT_KMSDRM_REQUIRE_DRM_MASTER, "0");
 	if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
 		fprintf(stderr, "video init: %s\n", SDL_GetError());
+		video_route_changed();
 		return false;
 	}
 	if (SDL_GetDesktopDisplayMode(0, &mode) != 0) {
 		fprintf(stderr, "display mode: %s\n", SDL_GetError());
+		video_route_changed();
 		return false;
 	}
 	/* The window's GL is OpenGL ES 2.0's, the renderer's (opengles2, above),
@@ -679,9 +846,42 @@ bool plat_video_init(void)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-	panel_w = mode.w;
-	panel_h = mode.h;
-	panel_turn = panel_h > panel_w ? -90 : 0;
+	pick_mode(&mode);
+	win = SDL_CreateWindow("ZyperOS", 0, 0, mode.w, mode.h,
+	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
+	if (!win) {
+		fprintf(stderr, "window: %s\n", SDL_GetError());
+		video_route_changed();
+		return false;
+	}
+	/* The rate too, which the window's size does not say */
+	if (SDL_SetWindowDisplayMode(win, &mode) != 0)
+		fprintf(stderr, "requested display mode %dx%d@%d: %s\n", mode.w, mode.h, mode.refresh_rate,
+		        SDL_GetError());
+	/* KMS draws a pointer unless told not to. */
+	SDL_ShowCursor(SDL_DISABLE);
+	ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+	if (!ren) {
+		fprintf(stderr, "renderer: %s\n", SDL_GetError());
+		video_route_changed();
+		return false;
+	}
+	/* SDL may have kept a different mode. Geometry and stills belong to the
+	 * real default renderer target, not the requested display mode. */
+	status = SDL_GetRendererOutputSize(ren, &w, &h);
+	if (!rg35xxsp_raster_read(status, w, h, &output)) {
+		fprintf(stderr, "renderer output size: %dx%d (%s)\n", w, h,
+		        status == 0 ? "invalid size" : SDL_GetError());
+		SDL_DestroyRenderer(ren);
+		ren = NULL;
+		SDL_DestroyWindow(win);
+		win = NULL;
+		video_route_changed();
+		return false;
+	}
+	panel_w = output.w;
+	panel_h = output.h;
+	panel_turn = output.turn;
 	{
 		/* The panel as it is seen, landscape, and the canvas on it */
 		const int sw = panel_turn ? panel_h : panel_w, sh = panel_turn ? panel_w : panel_h;
@@ -691,19 +891,6 @@ bool plat_video_init(void)
 		pic = (SDL_Rect){ (panel_w - b.w) / 2, (panel_h - b.h) / 2, b.w, b.h };
 		fprintf(stderr, "video: the %dx%d canvas on the %dx%d panel at %dx%d\n", ZYPEROS_SCREEN_W,
 		        ZYPEROS_SCREEN_H, sw, sh, b.w, b.h);
-	}
-	win = SDL_CreateWindow("ZyperOS", 0, 0, panel_w, panel_h,
-	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
-	if (!win) {
-		fprintf(stderr, "window: %s\n", SDL_GetError());
-		return false;
-	}
-	/* KMS draws a pointer unless told not to. */
-	SDL_ShowCursor(SDL_DISABLE);
-	ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-	if (!ren) {
-		fprintf(stderr, "renderer: %s\n", SDL_GetError());
-		return false;
 	}
 	screen_tex = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET,
 	                               ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
@@ -735,11 +922,17 @@ bool plat_video_init(void)
 		display_gamma("taking the display back after a game in its own process");
 	}
 
-	if (SDL_GetRendererInfo(ren, &ri) == 0)
-		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, panel %dx%d\n",
+	if (SDL_GetRendererInfo(ren, &ri) == 0) {
+		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, %s %dx%d",
 		        ri.name, SDL_GetCurrentVideoDriver(),
 		        (ri.flags & SDL_RENDERER_PRESENTVSYNC) ? "granted" : "DECLINED (requested)",
-		        panel_w, panel_h);
+		        out_tv ? "TV" : "panel", panel_w, panel_h);
+		display = SDL_GetWindowDisplayIndex(win);
+		if (display >= 0 && SDL_GetCurrentDisplayMode(display, &active) == 0 &&
+		    active.w == panel_w && active.h == panel_h && active.refresh_rate > 0)
+			fprintf(stderr, "@%d", active.refresh_rate);
+		fputc('\n', stderr);
+	}
 	return true;
 }
 
@@ -749,6 +942,9 @@ void plat_video_quit(void)
 	plat_osd_forget();
 	sfx_forget();
 	if (ren) { SDL_DestroyRenderer(ren); ren = NULL; }
+	/* While the display and its file are still this process's */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	recplane_forget();
 	if (win) { SDL_DestroyWindow(win); win = NULL; }
 	drm_fd = -1;
 	display_held = false;
@@ -756,6 +952,7 @@ void plat_video_quit(void)
 	 * takes it with it */
 	memset(&px_panel, 0, sizeof px_panel);
 	display_lost = false;
+	panel_w = panel_h = panel_turn = 0;
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
@@ -765,6 +962,7 @@ unsigned device_game_wait(unsigned ms) { return ms; }
 
 void device_display_release(void)
 {
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	if (drm_fd >= 0) ioctl(drm_fd, PX_DRM_IOCTL_DROP_MASTER, 0);
 	display_held = false;
 }
@@ -806,6 +1004,7 @@ static int fd_pad = -1;     /* the joypad: the face, d-pad, shoulders, MENU (fou
 static int pad_node = -1;   /* its N in /dev/input/eventN, for the motor (plat_rumble_buzz) */
 static int fd_keys = -1;    /* "gpio-keys": volume */
 static int fd_power = -1;   /* "axp20x-pek" */
+static int jack_fd = -1;    /* "H616 Audio Codec Headphone Jack": the jack switch, for the settings */
 static int dbg_input;
 /* The pad's sticks, where its profile has them (the R36S's): each axis
  * its profile reads, with its range and flat as the kernel gives them, told
@@ -838,8 +1037,7 @@ static void stick_probe(void)
  * (evdev_detach_client), 10 to 50 ms each on this device while the boot is
  * busy, and the scan this replaced - one per device, closing every node it
  * passed over - spent about 190 ms of the boot in close(), measured
- * 2026-10-02. On this device every node is one of the four, so none is
- * closed at all. */
+ * 2026-10-02. The lid's node and any from outside are closed. */
 static void input_scan(void)
 {
 	unsigned long keys[NLONGS(KEY_MAX)], sw[NLONGS(SW_MAX)];
@@ -851,10 +1049,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
 		 * there while the in-game menu over a port runs: the joypad is
 		 * the menu's then */
-		if (portpad_is_copy(fd)) {
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
 			close(fd);
 			continue;
 		}
@@ -875,9 +1075,10 @@ static void input_scan(void)
 		if      (fd_pad < 0   && BIT_IS_SET(keys, BTN_SOUTH))           { fd_pad = fd; pad_node = i; stick_probe(); }
 		else if (fd_keys < 0  && BIT_IS_SET(keys, KEY_VOLUMEUP))        fd_keys = fd;
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;
-		/* No jack switch: the codec node has no hp-det-gpios, so
-		 * nothing reports SW_HEADPHONE_INSERT and the speaker's window
-		 * is the one sound uses */
+		/* The codec's jack switch, by what it reports and whose it is
+		 * (evown.h): the lid's node is a switch too (SW_LID), and a pad
+		 * plugged in may have a jack of its own */
+		else if (jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT) && evown_jack(fd, i)) jack_fd = fd;
 		else kept = false;
 		if (!kept) close(fd);
 	}
@@ -930,6 +1131,213 @@ void plat_input_settle(in_state *st)
 
 /* The descriptors stay open: they are display-independent. */
 void plat_input_quit(void) { }
+
+/* ---- the lid -------------------------------------------------------------- */
+
+/* gpio-keys-lid reports SW_LID (plastron's dts: PE7, wakeup-source with
+ * wakeup-event-action deasserted, so opening wakes and closing does not), and
+ * gpio-keys debounces the key itself: the tree's `debounce-interval`, 300 ms,
+ * is the value the launcher used to hold in code (src/lid.c), now where the
+ * switch is, so the kernel drops the contact bounce before anyone sees it.
+ * The node is found by what it reports - the capabilities bitmap in sysfs,
+ * which costs no evdev open - and kept on a descriptor of its own: its events
+ * never reach plat_in_key, so the lid cannot act as a button.
+ *
+ * A node that probes after this process starts is looked for again once a
+ * second while it is missing. The scan that ran once left a lid that appeared
+ * later dead for the whole boot; each look is a
+ * sysfs read per event node and no evdev open, so a second of it costs
+ * nothing, and it stops the first time a switch is found. */
+#define LID_LOOK_MS 1000u
+
+static int lid_fd = -1;
+static int lid_closed;
+static bool lid_looked;
+static unsigned lid_look_at;
+static bool lid_miss_said;
+
+/* A capability bit from a sysfs bitmap (".../capabilities/sw"): hex words,
+ * most significant first, each at the tree's word width, the lowest bit of
+ * the last word bit 0. */
+static bool caps_bit(const char *s, int bit)
+{
+	unsigned long word[8];
+	int width[8], n = 0, i;
+
+	while (n < 8 && *s) {
+		char *end;
+		unsigned long v;
+
+		while (*s == ' ' || *s == '\n') s++;
+		if (!*s) break;
+		v = strtoul(s, &end, 16);
+		if (end == s) return false;
+		word[n] = v;
+		width[n] = (int)(end - s) * 4;
+		n++;
+		s = end;
+	}
+	if (!n) return false;
+	i = n - 1 - bit / width[n - 1];
+	if (i < 0) return false;
+	return (word[i] >> (bit % width[n - 1])) & 1UL;
+}
+
+static void lid_facts(void);
+
+/* The switch, if the kernel has made one: opened, its state read (a lid
+ * already closed when the launcher started is closed, not merely quiet), and
+ * said. False while there is none. */
+static bool lid_find(void)
+{
+	char path[96], caps[64], name[64];
+	unsigned long sw[NLONGS(SW_MAX)];
+	unsigned i;
+
+	for (i = 0; i < 32; i++) {
+		ssize_t n;
+		int fd;
+
+		snprintf(path, sizeof path, "/sys/class/input/event%u/device/capabilities/sw", i);
+		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) continue;
+		n = read(fd, caps, sizeof caps - 1);
+		close(fd);
+		if (n <= 0) continue;
+		caps[n] = '\0';
+		if (!caps_bit(caps, SW_LID)) continue;
+
+		snprintf(path, sizeof path, "/dev/input/event%u", i);
+		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		lid_fd = fd;
+		name[0] = '\0';
+		ioctl(fd, EVIOCGNAME(sizeof name), name);
+		/* The state it is in now, not only the next edge */
+		memset(sw, 0, sizeof sw);
+		if (ioctl(fd, EVIOCGSW(sizeof sw), sw) >= 0)
+			lid_closed = BIT_IS_SET(sw, SW_LID) ? 1 : 0;
+		fprintf(stderr, "lid: %s at /dev/input/event%u, %s\n", name, i,
+		        lid_closed ? "closed" : "open");
+		lid_facts();
+		return true;
+	}
+	return false;
+}
+
+int plat_lid_event(void)
+{
+	struct input_event ev;
+	unsigned now = plat_now_ms();
+	bool moved = false;
+
+	if (lid_fd < 0) {
+		if (lid_looked && now - lid_look_at < LID_LOOK_MS) return LID_NO_LID;
+		lid_looked = true;
+		lid_look_at = now;
+		if (!lid_find()) {
+			if (!lid_miss_said) {
+				lid_miss_said = true;
+				fprintf(stderr, "lid: no SW_LID switch yet; looking again each second\n");
+			}
+			return LID_NO_LID;
+		}
+	}
+	/* The queue drained, so a poll on this fd has something new to report,
+	 * and the switch itself asked: a queue that overran has lost its last
+	 * word */
+	while (read(lid_fd, &ev, sizeof ev) == (ssize_t)sizeof ev) moved = true;
+	if (moved) {
+		unsigned long sw[NLONGS(SW_MAX)];
+		int closed;
+
+		memset(sw, 0, sizeof sw);
+		if (ioctl(lid_fd, EVIOCGSW(sizeof sw), sw) >= 0 &&
+		    (closed = BIT_IS_SET(sw, SW_LID) ? 1 : 0) != lid_closed) {
+			lid_closed = closed;
+			fprintf(stderr, "lid: %s\n", closed ? "closed" : "opened");
+		}
+	}
+	/* The picture is on a TV: shut, the handheld plays on there, as if it had
+	 * no lid. An open one is said, as the proof that the switch works. */
+	if (out_tv && lid_closed) return LID_NO_LID;
+	return lid_closed ? LID_CLOSED : LID_OPEN;
+}
+
+/* What wakes the SP besides its lid. The clock: the H616's own (sun6i-rtc),
+ * the one of its two whose interrupt is wired; the PCF8563, which keeps the
+ * time while the handheld is off, has none in the tree. And POWER: the kernel
+ * keeps the press that woke it to itself (patch 0157), so it is read from
+ * how often the key's own interrupt has come (its falling edge, a press). */
+#define LID_CLOCK     "sun6i-rtc"
+#define LID_POWER_IRQ "axp20x-pek-dbf"
+#define INTERRUPTS    "/proc/interrupts"
+
+static const char *lid_clock(void)
+{
+	static char dir[64];
+	static bool looked;
+
+	if (!looked) {
+		looked = true;
+		lid_alarm_find("/sys/class/rtc", LID_CLOCK, dir, sizeof dir);
+	}
+	return dir;
+}
+
+/* What a sleep would find here, said once with the switch: a card that only
+ * watches the lid answers it before anything sleeps */
+static void lid_facts(void)
+{
+	char modes[64] = "", states[64] = "";
+
+	file_head(LID_POWER_DIR "/mem_sleep", modes, sizeof modes);
+	file_head(LID_POWER_DIR "/state", states, sizeof states);
+	modes[strcspn(modes, "\n")] = '\0';
+	states[strcspn(states, "\n")] = '\0';
+	fprintf(stderr, "lid: the kernel's states \"%s\", mem_sleep \"%s\", wakeup_count %s, the clock that "
+	        "wakes it %s, POWER's interrupt come %ld times\n", states, modes,
+	        access(LID_POWER_DIR "/wakeup_count", R_OK | W_OK) == 0 ? "there" : "missing",
+	        lid_clock()[0] ? lid_clock() : "missing", lid_irqs(INTERRUPTS, LID_POWER_IRQ));
+}
+
+static int lid_asked(void *ctx) { (void)ctx; return plat_lid_event(); }
+
+/* This sleep's end, and POWER's presses as it was asked for */
+static unsigned lid_until;
+static long lid_presses;
+
+static bool lid_armed(void *ctx)
+{
+	const char *clock = lid_clock();
+	static bool said;
+	bool set = false;
+
+	(void)ctx;
+	/* No clock: asleep all the same, since awake costs the battery more */
+	if (clock[0] && !lid_alarm_until(clock, lid_until, &set)) return false;
+	if (!set && !said) {
+		said = true;
+		fprintf(stderr, "lid: no clock to wake for the battery (%s): asleep until something else does\n",
+		        clock[0] ? strerror(errno) : "no " LID_CLOCK);
+	}
+	return true;
+}
+
+static bool lid_pressed(void *ctx)
+{
+	(void)ctx;
+	return lid_presses >= 0 && lid_irqs(INTERRUPTS, LID_POWER_IRQ) > lid_presses;
+}
+
+void plat_lid_suspend(unsigned s, lid_slept *r)
+{
+	static const lid_way way = { lid_asked, lid_armed, lid_pressed };
+	const char *clock = lid_clock();
+
+	lid_until = lid_boot_ms() + s * 1000u;
+	lid_presses = lid_irqs(INTERRUPTS, LID_POWER_IRQ);
+	lid_suspend(LID_POWER_DIR, &way, NULL, r);
+	if (clock[0]) lid_alarm(clock, 0);
+}
 
 /* ---------- the motor: a step's buzz -------------------------------------- */
 
@@ -1036,12 +1444,19 @@ static void poll_fd(int fd, in_state *st)
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[3];
+	struct pollfd p[5];
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+	/* A TV that comes or goes wakes the screen that waits, which then asks
+	 * plat_display_changed */
+	if (hdmi.uevent_fd >= 0) p[n++] = (struct pollfd){ .fd = hdmi.uevent_fd, .events = POLLIN };
+	/* The lid too, where one has been found: a close ends the rest at once
+	 * rather than at the next frame, as a press does. plat_lid_event reads
+	 * it, so nothing here drains it. */
+	if (lid_fd >= 0)   p[n++] = (struct pollfd){ .fd = lid_fd,   .events = POLLIN };
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1059,6 +1474,7 @@ void plat_input_poll(in_state *st)
 	SDL_Event e;
 
 	wdog_feed();
+	hdmi_poll();
 	backlight_watch();
 	memset(st->pressed, 0, sizeof st->pressed);
 	st->presses = 0;
@@ -1158,10 +1574,11 @@ _Static_assert(BRIGHT_MAX + 1 == 12, "twelve backlight rungs");
 
 /* The H616 codec's controls (sun4i-codec, its sun50i_h616_codec_codec_controls
  * and card_controls): the DAC's digital volume is the player's level, and the
- * line out and the speaker pin are the route sp_audio_route closes. The
- * windows are rg35xxsp_levels.h's; the arithmetic is aout_level_to_raw's,
- * the same as the launcher's OSD and Diatom's port use, so a level set in a
- * game is the level the shelf comes back at. */
+ * DAC switch and the line out are the route sp_audio_route closes. The
+ * windows are rg35xxsp_levels.h's, the speaker's or the headphones' by the
+ * jack; the arithmetic is aout_level_to_raw's, the same as the launcher's
+ * OSD and Diatom's port use, so a level set in a game is the level the
+ * shelf comes back at. */
 #define GAIN_CTL      RG35XXSP_GAIN_CTL
 #define GAIN_RAW_MAX  RG35XXSP_GAIN_RAW_MAX
 #define USB_CTL       RG35XXSP_USB_CTL
@@ -1169,11 +1586,14 @@ _Static_assert(BRIGHT_MAX + 1 == 12, "twelve backlight rungs");
 #define USB_DB_MIN    (-9562)   /* hundredths of a dB, as alsa-lib rounds -95.625 */
 #define USB_DB_STEP   37
 
-static inline long sp_gain_raw(int v)
+/* The codec's raw gain for position v, by the window of the output in use,
+ * as the RK817's is (rk817_levels.h's px2_gain_raw) */
+static inline long sp_gain_raw(int v, int headphones)
 {
 	return v == 0 ? 0
 	     : GAIN_RAW_MAX - aout_level_to_raw(v, VOL_MAX,
-	                                        RG35XXSP_SPK_ATT_TOP, RG35XXSP_SPK_ATT_BOTTOM);
+	                                        headphones ? RG35XXSP_HP_ATT_TOP : RG35XXSP_SPK_ATT_TOP,
+	                                        headphones ? RG35XXSP_HP_ATT_BOTTOM : RG35XXSP_SPK_ATT_BOTTOM);
 }
 
 static inline long sp_usb_raw(int v)
@@ -1217,14 +1637,17 @@ static void backlight_watch(void)
 
 static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
+static int jack_was = -1;
 
-static void write_file(const char *path, const char *text)
+static bool write_file(const char *path, const char *text)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
+	size_t n = strlen(text);
 
-	if (fd < 0) return;
-	if (write(fd, text, strlen(text)) < 0) { /* best effort */ }
+	if (fd < 0) return false;
+	bool ok = write(fd, text, n) == (ssize_t)n;
 	close(fd);
+	return ok;
 }
 
 static int read_int(const char *path)
@@ -1232,6 +1655,37 @@ static int read_int(const char *path)
 	char buf[16];
 
 	return file_head(path, buf, sizeof buf) > 0 ? atoi(buf) : -1;
+}
+
+/* Found by input_scan with the buttons, which plat_input_init runs first. A
+ * device tree without the jack's line makes no such node, and the speaker's
+ * window is then the one sound uses. */
+static void jack_open(void)
+{
+	if (jack_fd < 0) input_scan();
+	if (jack_fd < 0) fprintf(stderr, "settings: no headphone jack input node\n");
+}
+
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
+{
+	unsigned long bits[NLONGS(SW_MAX)];
+
+	if (jack_fd < 0) return -1;
+	memset(bits, 0, sizeof bits);
+	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
+	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
+}
+
+/* A reading that fails says nothing of the plug, so the last one that was
+ * read stands, and before any the speaker's */
+static int jack_present(void)
+{
+	static int last;
+	int now = jack_state();
+
+	if (now >= 0) last = now;
+	return last;
 }
 
 static void ctl_write(const char *name, long raw)
@@ -1250,24 +1704,33 @@ static void ctl_write(const char *name, long raw)
 }
 
 /* The H616 codec's route, closed once after the mixer opens and never
- * again: the DAC switch on, the line out at the unit's own -19.5 dB and the
- * speaker pin connected, so the DAC's level reaches LINEOUT and the speaker.
- * The DAC switch is a register-backed DAPM mixer switch the driver never
- * initialises: the unit read it on, but a reset state of 0 would silence the
- * speaker however the volume keys moved. A rejection is logged by ctl_write
- * and the level is still written. */
+ * again: the DAC switch on and the line out on at 0 dB (rg35xxsp_levels.h),
+ * so the DAC's level reaches LINEOUT, which the board gives the speaker's
+ * amplifier and the jack alike. The DAC switch is a register-backed DAPM
+ * mixer switch the driver never initialises: the unit read it on, but a
+ * reset state of 0 would silence the sound however the volume keys moved. A
+ * rejection is logged by ctl_write and the level is still written.
+ *
+ * Not the speaker's pin, "Speaker Switch": plastron's jackswitch owns it,
+ * off while headphones are in and on otherwise (package/jackswitch), and a
+ * write of on from here, at each start of the launcher, would turn the
+ * speaker back on over headphones. Nothing has to turn it on for the speaker
+ * to play: a pin switch is no register, the kernel makes every DAPM widget
+ * connected (soc-dapm.c's snd_soc_dapm_new_control_unlocked), and the unit's
+ * mixer read "Speaker Switch on" at boot (rg35xxsp_levels.h). */
 static void sp_audio_route(void)
 {
 	ctl_write(RG35XXSP_DAC_SWITCH_CTL, RG35XXSP_DAC_SWITCH_EN);
 	ctl_write(RG35XXSP_LINEOUT_CTL, RG35XXSP_LINEOUT_VOL);
 	ctl_write(RG35XXSP_LINEOUT_SWITCH_CTL, RG35XXSP_LINEOUT_EN);
-	ctl_write(RG35XXSP_SPEAKER_CTL, RG35XXSP_SPEAKER_EN);
 }
 
 static void apply_volume(int v)
 {
-	long raw = sp_gain_raw(v);
+	int hp = jack_present();
+	long raw = sp_gain_raw(v, hp);
 
+	jack_was = hp;
 	cur_vol = v;
 	ctl_write(GAIN_CTL, raw);
 	ctl_write(USB_CTL, sp_usb_raw(v));
@@ -1516,14 +1979,17 @@ void plat_settings_init(void)
 
 	mixer_fd = open("/dev/snd/controlC0", O_RDWR | O_CLOEXEC);
 	if (mixer_fd < 0) fprintf(stderr, "settings: no /dev/snd/controlC0\n");
-	/* The codec's route before any level: the DAC switch, the line out and
-	 * the speaker pin, so the volume keys move a level that is heard */
+	jack_open();
+	/* The codec's route before any level: the DAC switch and the line
+	 * out, so the volume keys move a level that is heard */
 	sp_audio_route();
 
 	/* The player's last choice wins, as on the Brick; failing that, whatever
 	 * the panel is already at, to the nearest rung. */
 	v = db_get_int(db_dev(), "volume", -1);
 	b = db_get_int(db_dev(), "brightness", -1);
+	/* A volume kept while the line out was 19.5 dB lower: moved once */
+	v = rg35xxsp_volume_once(db_dev(), v);
 	/* A position kept before 1.0.6 is on the old ladder, 17 at the bottom:
 	 * moved once to the new rung nearest its light, or every player would
 	 * start 1.0.6 two rungs darker, under the floor. "brightness_ladder" says
@@ -1571,6 +2037,7 @@ void plat_settings_init(void)
 	night_kept = night_load();
 	night_plan(time(NULL), true);
 	screen_color.night = night_now(time(NULL));
+	screen_read = true;
 	screen_want = screen_color;
 	/* Written whatever the knob holds: a launcher started again keeps
 	 * nothing of the last one's (screen_saturation_on starts at 0) */
@@ -1633,6 +2100,11 @@ void plat_backlight(bool on, const char *why)
 {
 	bool lit;
 
+	/* Inside a shut lid nothing lights it but the lid's own rules */
+	if (on && plat_lid_dark()) {
+		fprintf(stderr, "backlight: left off for the shut lid (%s)\n", why ? why : "");
+		return;
+	}
 	pthread_mutex_lock(&backlight_mx);
 	lit = backlight.lit != 0;
 	pthread_mutex_unlock(&backlight_mx);
@@ -1640,7 +2112,8 @@ void plat_backlight(bool on, const char *why)
 	    video_thread_known && pthread_equal(pthread_self(), video_thread))
 		show_black();
 	pthread_mutex_lock(&backlight_mx);
-	px2bl_set(&backlight, on, why, backlight_ms(), stderr);
+	/* The picture on a TV: the panel under it stays dark */
+	px2bl_set(&backlight, on && !out_tv, why, backlight_ms(), stderr);
 	pthread_mutex_unlock(&backlight_mx);
 	if (on != lit) clocks_line(!on);
 }
@@ -1684,6 +2157,30 @@ void plat_display_plain(void)
 	else if (n < 0)
 		fprintf(stderr, "video: could not empty the display's gamma table\n");
 }
+
+/* The level is re-applied when a plug goes in or out, by the window of the
+ * output then in use, as on the Pixel 2 (src/device/pixel2.c). Each change
+ * of the kernel's switch is said in the log, the first reading too: the
+ * headphones mark, the volume's window and Audio Output all follow this one
+ * switch. */
+void plat_audio_jack_poll(void)
+{
+	static int said = -1;
+	int hp = jack_present();
+
+	if (jack_fd >= 0 && hp != said) {
+		fprintf(stderr, "audio: headphone jack %s (the kernel's switch)\n", hp ? "in" : "out");
+		said = hp;
+	}
+	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) return;
+	/* A plug in or out closes the volume boost: the new output starts at
+	 * the top without it (src/levels.c), the first poll aside */
+	if (jack_was >= 0) levels_output_changed();
+	apply_volume(cur_vol);
+}
+
+bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_unread(void) { return jack_state() < 0; }
 
 /* The H616 codec is card 0, so a card 1 that has a USB id is a USB-C DAC: the
  * port follows its ID pin and can be a host, and the kernel's USB audio driver
@@ -2298,11 +2795,11 @@ void plat_cable_join(bool on)
  * device, while the port is a host */
 bool plat_usb_iphone(void)
 {
-	char v[16], prod[64];
+	char v[16], id[16];
 
 	return read_small("/sys/bus/usb/devices/1-1/idVendor", v, sizeof v) &&
-	       read_small("/sys/bus/usb/devices/1-1/product", prod, sizeof prod) &&
-	       phonelink_is_iphone(v, prod);
+	       read_small("/sys/bus/usb/devices/1-1/idProduct", id, sizeof id) &&
+	       phonelink_is_iphone(v, id);
 }
 
 /* The USB controller lets go of the cable and takes it again, so the computer
@@ -2322,6 +2819,9 @@ void plat_cable_reconnect(void)
 bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 bool plat_muted(void) { return false; }
 
+/* What this side knew of the jack was formed while it drove; a game just
+ * did, so it is read again, as on the Pixel 2 */
+void device_levels_forget(void) { jack_was = -1; }
 
 int plat_volume_get(void)     { return cur_vol; }
 int plat_brightness_get(void) { return cur_bright; }
@@ -2494,30 +2994,33 @@ bool plat_charge_limit_supported(void)
 	return access(CHARGE_LIMIT, W_OK) == 0 || access("/tmp/zyperos_fake_charge", F_OK) == 0;
 }
 
-void plat_charge_limit_set(int pct)
+bool plat_charge_limit_set(int pct)
 {
 	char v[8];
 
 	if (pct < 50 || pct > 100) pct = 100;
 	snprintf(v, sizeof v, "%d\n", pct);
 	if (access(CHARGE_LIMIT, W_OK) == 0) {
-		write_file(CHARGE_LIMIT, v);
+		if (!write_file(CHARGE_LIMIT, v)) return false;
 		/* After the end: the driver checks the start against it, and
 		 * writing the end moves the start too. 100 is no limit, with no
 		 * start to keep. */
 		if (pct < 100) {
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
-			write_file(CHARGE_START, v);
+			if (!write_file(CHARGE_START, v))
+				fprintf(stderr, "charge limit: could not set the start threshold\n");
 		}
+		return true;
 	} else if (access("/tmp/zyperos_fake_charge", F_OK) == 0) {
 		/* write_file is for sysfs, which has the file already */
 		FILE *f = fopen(CHARGE_LIMIT_FAKE, "w");
 
 		if (f) {
-			fputs(v, f);
-			fclose(f);
+			bool ok = fputs(v, f) >= 0;
+			return fclose(f) == 0 && ok;
 		}
 	}
+	return false;
 }
 
 /* ---- battery ---- */

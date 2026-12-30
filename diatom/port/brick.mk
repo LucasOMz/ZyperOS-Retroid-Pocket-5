@@ -15,6 +15,8 @@ PKG_CONFIG ?= pkg-config
 # pvr-ge8300 package puts in the sysroot.
 BRICK_PKGS := sdl2 egl glesv2
 # And the pads plugged into it (port/usbpad.c).
-SRC += port/osdbar.c port/themefile.c port/panelgamma.c port/hud.c port/recpill.c port/usbpad.c
+# port/sunxisign.c puts that of the whole screen, and a share's sign, on the
+# display engine's own layer, with the ioctls' numbers alone.
+SRC += port/osdbar.c port/themefile.c port/panelgamma.c port/hud.c port/recpill.c port/sunxisign.c port/usbpad.c
 CFLAGS  += $(shell $(PKG_CONFIG) --cflags $(BRICK_PKGS))
 LDFLAGS += $(shell $(PKG_CONFIG) --libs $(BRICK_PKGS)) -lm -ldl -lpthread

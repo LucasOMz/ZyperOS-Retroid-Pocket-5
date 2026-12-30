@@ -39,6 +39,7 @@
 #include "ownnet.h"
 #include "panel.h"
 #include "macfiles.h"
+#include "menu_panel.h"    /* --sendto-fit: each row as drawn */
 #include "platform.h"
 #include "portinfo.h"
 #include "posename.h"
@@ -161,8 +162,8 @@ static struct {
 /* Desk mode's network, for a check of both ends with no handheld
  * (tools/share-screens-check.py): with ZYPEROS_DESK_SHARE naming an address
  * ("127.0.0.1") this computer's loopback is the network the launcher is on:
- * its home listens there, and Send To asks that address too, as it asks a
- * handheld's own network's. This computer's own Wi-Fi is never touched. */
+ * its home listens there, and Send To asks that address alone (loopback_only
+ * in src/share.c). This computer's own Wi-Fi is never touched. */
 static const char *desk_net(void)
 {
 	const char *e = getenv("ZYPEROS_DESK_SHARE");
@@ -656,9 +657,14 @@ bool share_busy(void)
  * is four digits, which keeps a stranger's games out only as far as the yes
  * on the offer does - a transfer still needs Take Them, and the server
  * takes only what was taken - so nothing else of the handheld is on it. */
+bool share_private_network(void)
+{
+	return G.hot || G.joined;
+}
+
 bool share_holds_radio(void)
 {
-	return G.hot || G.joined || G.looked;
+	return share_private_network() || G.looked;
 }
 
 bool share_polls(void)
@@ -943,7 +949,7 @@ const char *share_row_value(void)
 		const char *k = G.shot + 6;
 
 		if (!strcmp(k, "waiting")) return T(S_SHARE_VALUE_WAITING);
-		if (!strcmp(k, "needs-wifi")) return NULL;
+		if (!strcmp(k, "needs-wifi") || !strcmp(k, "none")) return NULL;
 		snprintf(g_value, sizeof g_value, T(!strcmp(k, "sending") ? S_SHARE_VALUE_SENDING : S_SHARE_VALUE_RECEIVING), 41);
 		return g_value;
 	}
@@ -952,6 +958,17 @@ const char *share_row_value(void)
 	if (held) return T(S_SHARE_VALUE_WAITING);
 	snprintf(g_value, sizeof g_value, T(sender ? S_SHARE_VALUE_SENDING : S_SHARE_VALUE_RECEIVING), pct);
 	return g_value;
+}
+
+const char *share_tile_value(void)
+{
+	bool sender = false, held = false;
+
+	if (G.shot && !strcmp(G.shot, "value-sending")) return T(S_XFER_ROW_SENDING);
+	if (G.shot && !strcmp(G.shot, "value-receiving")) return T(S_XFER_ROW_RECEIVING);
+	if (G.shot) return share_row_value();
+	if (moving_pct(&sender, &held) < 0) return NULL;
+	return T(held ? S_SHARE_VALUE_WAITING : sender ? S_XFER_ROW_SENDING : S_XFER_ROW_RECEIVING);
 }
 
 void share_mark(status_marks *m)
@@ -1917,9 +1934,14 @@ static void program_line(const offer_rows *b, int line, int w, char *out, size_t
 	}
 	if (b->ports > 1) snprintf(out, n, form, "", b->ports - 1);
 	else snprintf(out, n, form, "");
-	ui_fit_text(f, b->port, name, sizeof name, w - ui_text_width(f, out));
-	if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
-	else snprintf(out, n, form, name);
+	/* The line is measured whole: its parts beside each other come out a few
+	 * pixels narrower than it does, and what is too wide is cut again */
+	for (int room = w - ui_text_width(f, out), over; room > 0; room -= over) {
+		ui_fit_text(f, b->port, name, sizeof name, room);
+		if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
+		else snprintf(out, n, form, name);
+		if ((over = ui_text_width(f, out) - w) <= 0) break;
+	}
 }
 
 /* The offer as its page says it: a row for each game that comes and each
@@ -2386,6 +2408,7 @@ typedef struct {
 	bool cable;                    /* this handheld can send over a USB-C cable too */
 	bool cable_only;               /* ...and has no Wi-Fi to look on */
 	bool net_other;                /* the network it looks on is not Wi-Fi's */
+	bool port;                     /* a port is among the picked games: its whole folder goes */
 	bool app;                      /* an app asked: who asks and what goes, fitted to... */
 	char app_list[LB_LINE];        /* ...the list's panel */
 	char app_page[LB_LINE];        /* ...the Link Cable's panel, looking and asking */
@@ -2598,6 +2621,8 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		if (tv->cable && !tv->cable_only) v.lines[n++] = T(S_SHARE_LOOKING_CABLE);
 		/* An app asked: who, and what goes, last on every page */
 		if (tv->app) v.lines[n++] = tv->app_page;
+		/* Never with an app's: a port goes as a picked game alone */
+		else if (tv->port) v.lines[n++] = T(S_SHARE_PORT_WHOLE);
 		v.dots = true;
 		v.legend = to_legend(true);
 		lp_draw(a, T(S_SHARE_SEND_TO), &v, k, present);
@@ -2621,12 +2646,15 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		rows[n++] = MENU_WAIT(T(S_SHARE_LOOKING_MORE));
 		if (tv->app) rows[n++] = MENU_QUIET(tv->app_list);
 		rows[n++] = MENU_QUIET(count);
+		if (!tv->app && tv->port) rows[n++] = MENU_QUIET(T(S_SHARE_PORT_WHOLE));
 		rows[n++] = MENU_NOTE(to_legend(false));
 		tick_tint(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		panel_show(a, PANEL_MENU, T(S_SHARE_SEND_TO), rows, n, tv->sel, menu_std_width(a), MENU_ZYPEROS, NULL,
-		           false, 0, NULL);
+		/* More near than the panel holds: the handhelds scroll, and the size
+		 * and the hint keep still under them (pin_foot) */
+		menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .pin_foot = true },
+		                 T(S_SHARE_SEND_TO), rows, n, tv->sel);
 		if (!present) return;
 		plat_draw_osd(a->r);
 		plat_present();
@@ -3084,7 +3112,10 @@ static bool send_flow(app *a, send_what *w, share_app_end *end)
 		tv.games = P.n;
 		tv.bytes = P.bytes;
 		tv.sized = true;
-		for (tv.neach = 0; tv.neach < P.n; tv.neach++) tv.each[tv.neach] = P.p[tv.neach].bytes;
+		for (tv.neach = 0; tv.neach < P.n; tv.neach++) {
+			tv.each[tv.neach] = P.p[tv.neach].bytes;
+			if (!strcmp(P.p[tv.neach].core, "port")) tv.port = true;
+		}
 	}
 	*end = SHARE_APP_NONE;
 	/* The cable is this flow's from here to its end, and the games' after
@@ -3850,6 +3881,81 @@ void share_shot_offer_lay(const char *kind, ds_answers_lay *ans, int *rows, int 
 	*keys = l.keys;
 }
 
+/* `n` made-up handhelds on Send To's list */
+static void shot_near(to_view *tv, int n)
+{
+	static const char *const names[] = { "Brick 0C11", "R36S 1A2B", "Pixel 2 7F2A" };
+	int i;
+
+	tv->n = n < SHARE_NEAR * 2 ? n : SHARE_NEAR * 2;
+	for (i = 0; i < tv->n; i++) snprintf(tv->t[i].name, sizeof tv->t[i].name, "%s", names[i % 3]);
+}
+
+static struct {
+	bool seen[SHARE_NEAR * 2 + 5];
+	int rows;       /* one past the last row drawn */
+} g_fit;
+
+static void fit_row(int row, int y, int h, int top, int bottom)
+{
+	if (row >= g_fit.rows) g_fit.rows = row + 1;
+	if (y >= top && y + h <= bottom && y >= 0 && y + h <= ZYPEROS_SCREEN_H) g_fit.seen[row] = true;
+}
+
+/* --sendto-fit: Send To with 1 to as many handhelds as it lists, in every
+ * language, the cursor walked down, round and back up. A line a list: at how
+ * many of those places the cursor's row was not seen whole, and at how many a
+ * row under the handhelds (the rule, the size, the key hints) was not. */
+void share_fit_report(app *a)
+{
+	static const char *const what[] = { "games", "port", "app" };
+	static const int near[] = { 1, 3, 4, 8, SHARE_NEAR * 2 };
+	lang was = i18n_lang();
+	int l, w, c;
+
+	g_menu_row_seen = fit_row;
+	for (l = 0; l < LANG_COUNT; l++) {
+		i18n_set((lang)l);
+		for (w = 0; w < 3; w++) {
+			for (c = 0; c < (int)(sizeof near / sizeof near[0]); c++) {
+				static to_view tv;
+				int n = near[c], step, lost = 0, foot = 0, rows = 0;
+
+				memset(&tv, 0, sizeof tv);
+				tv.games = 3;
+				tv.bytes = 1200000000ull;
+				tv.sized = true;
+				tv.port = w == 1;
+				if (w == 2) {
+					tv.items = true;
+					to_app(a, &tv, "Files", SHOT_APP, 3);
+				}
+				shot_near(&tv, n);
+				g_menu_epoch++;   /* a list not seen yet */
+				/* down the list, round to its top, and back up it */
+				for (step = 0; step <= 2 * n + 1; step++) {
+					int i;
+
+					tv.sel = step <= n ? step % n : (2 * n + 1 - step) % n;
+					memset(&g_fit, 0, sizeof g_fit);
+					to_draw(a, &tv, 1.0f, false);
+					if (!g_fit.seen[tv.sel]) lost++;
+					/* the rule, "looking for more", what goes, the
+					 * size, a port's line and the hint */
+					rows = n + 4 + (tv.app || tv.port);
+					for (i = n; i < rows; i++)
+						if (!g_fit.seen[i]) break;
+					if (i < rows || g_fit.rows > rows) foot++;
+				}
+				fprintf(stderr, "sendto-fit: %s %s n=%d places=%d lost=%d foot=%d\n", lang_code((lang)l), what[w],
+				        n, 2 * n + 2, lost, foot);
+			}
+		}
+	}
+	g_menu_row_seen = NULL;
+	i18n_set(was);
+}
+
 bool share_shot(app *a, const char *k)
 {
 	static prog_view pv;
@@ -3916,7 +4022,18 @@ bool share_shot(app *a, const char *k)
 			tv.games = tv.cable ? 5 : 3;
 			to_app(a, &tv, "Files", SHOT_APP, tv.games);
 		}
-		if (!strncmp(k, "to-list", 7)) {
+		/* to-list-port, to-looking-port: a port is picked; the second with
+		 * the most lines the page has */
+		if (strstr(k, "-port")) {
+			tv.port = true;
+			tv.cable = tv.late = !strncmp(k, "to-looking", 10);
+		}
+		/* to-list-near4: that many on the list; ...-last: the cursor on
+		 * the last of them */
+		if (!strncmp(k, "to-list", 7) && strstr(k, "-near")) {
+			shot_near(&tv, atoi(strstr(k, "-near") + 5));
+			if (strstr(k, "-last") && tv.n) tv.sel = tv.n - 1;
+		} else if (!strncmp(k, "to-list", 7)) {
 			snprintf(tv.t[0].name, sizeof tv.t[0].name, "%s", "Brick 0C11");
 			snprintf(tv.t[1].name, sizeof tv.t[1].name, "%s", "R36S 1A2B");
 			tv.t[1].own = true;

@@ -76,7 +76,7 @@ The system's typeface is Lexend, and the library writes it in the system's own s
 
 - **Nothing on a handheld's screen is written smaller than chrome.** What a player reads, the rows and the lines under them, is in menu and meta.
 - **No text is cut to fit.** A narrow place gets a shorter way to say the thing, or the text on more lines: `zy_text_box` and `zy_text_lines` wrap it. A name, which is data, can be cut with its sign or slide under the cursor: `zy_text_fit` does both as the system does.
-- **Chinese, Japanese and Korean** are drawn in the system's faces for them, with no work of yours. Those faces are cut for menus, not for a book: they have the common characters of each language, and a character that no face has is left out with no sign. For long text in these languages, or for a script that the system has no face for, bring a face in your pack. The library sets a line one character after the other and shapes nothing, so a script that joins or reorders its letters, such as Arabic, Hebrew or the Indic ones, cannot be set.
+- **Chinese, Japanese, Korean and Cyrillic** are drawn in the system's faces for them, with no work of yours. An app's pack has its own copy of the library, so an app built with the SDK from before ZyperOS 1.1.3 must be built again to show Cyrillic. The Chinese, Japanese and Korean faces are cut for menus, not for a book: they have the common characters of each language, and a character that no face has is left out with no sign. For long text in these languages, or for a script that the system has no face for, bring a face in your pack. The library sets a line one character after the other and shapes nothing, so a script that joins or reorders its letters, such as Arabic, Hebrew or the Indic ones, cannot be set.
 - **For a page of a book, or a face of your own**, `zy_font_open` opens a TrueType or OpenType file of your pack at the size that you say.
 
 ## Buttons as printed
@@ -127,6 +127,12 @@ A list moves as the system's lists move. `zy_scroll_press` and `zy_scroll_hold` 
 ![The same Details menu in the dark theme](shots/design-details-dark.png "Details, dark")
 
 Draw the frame, then call `zy_details` in the place of that frame's `zy_present`. The same is true for the question and for the keyboard.
+
+## The bottom sheet
+
+What the thing on the screen is set to stands in a sheet at the screen's foot, so the player sees the thing change. `zy_sheet_draw` draws it as the system draws it over a song or a picture: a title, up to three lines, and rows with their values, six in sight. Where there are more rows, a small triangle and a bar at the panel's side say so.
+
+It is a drawing and no loop. Draw your page, then call `zy_sheet_draw`, in each frame. Up and Down move the cursor, Left, Right and A turn the row's value, and B closes the sheet: your app reads these buttons itself. Keep the number that the call returns and give it back as `top` in the next frame. If you draw a value yourself with `zy_sheet_row_box`, read `zy_time` once a frame and put it in the sheet as `now`, so the value stays on its row while the sheet rises.
 
 ## Questions and notices
 

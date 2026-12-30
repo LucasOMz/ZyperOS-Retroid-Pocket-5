@@ -27,7 +27,16 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-yabasanshiro}
 PIN=39535a6abcad5abf9f71c8b2a7975f005ee12ed6   # libretro/yabause, ROCKNIX's yabasanshiro-lr pin
 TAR_SHA=56aa4dc17f1c9e61e60274a66c71b33371786688df001ac0ca56569d94cc8b3b
-SHA=dfd7cc7ea3f4d877e8d1de972353c4f068cf980d1c64045d1037957290475953
+SHA=9655a7538fd462395d104fc219ab184efb2dd710ee026a121c7f0f618c445fe0
+# The handhelds whose core keeps the emulation and the drawing on one thread,
+# as every one's did before 1.1.3: ids of config/device/, "brick smartpros".
+# Theirs is built from the same tree without -DYAB_ASYNC_RENDERING, into
+# vendor/cores-<id>/, which mk/vendor-cores.sh puts over the common one.
+ONE_THREAD=
+SHA_ONE=dfd7cc7ea3f4d877e8d1de972353c4f068cf980d1c64045d1037957290475953
+for id in $ONE_THREAD; do
+	[ -f "$ROOT/config/device/$id.mk" ] || { echo "!! ONE_THREAD: no handheld $id (config/device/)" >&2; exit 1; }
+done
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -85,6 +94,12 @@ grep -q "CloseCHD();" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
 patch -d "$SRC/yabause-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-chd-tracks.patch"
 grep -q "(num_tracks + 1) \* sizeof(track_info_struct)" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
   || { echo "!! yabasanshiro-chd-tracks.patch did not apply" >&2; exit 1; }
+# And mk/patches/yabasanshiro-two-threads.patch (1.1.3): the emulation and the
+# drawing of a frame on two threads, with -DYAB_ASYNC_RENDERING below (the
+# patch's preamble says how). After the other five: it changes what they left.
+patch -d "$SRC/yabause-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-two-threads.patch"
+grep -q "VdpServeFrame();" "$SRC/yabause-$PIN/yabause/src/libretro/libretro.c" \
+  || { echo "!! yabasanshiro-two-threads.patch did not apply" >&2; exit 1; }
 
 # The source goes in read-only and is built in a copy inside the container,
 # and only the core comes out, to $SRC/out. Built where it was mounted, the
@@ -92,8 +107,7 @@ grep -q "(num_tracks + 1) \* sizeof(track_info_struct)" "$SRC/yabause-$PIN/yabau
 # temporary file beside the Makefile, and there that open is refused
 # ("couldn't open temporary file ./sedXXXXXX: Permission denied", 2026-11-15)
 # although plain writes work. The copy builds the same core, byte for byte.
-rm -rf "$SRC/out"
-mkdir -p "$SRC/out"
+rm -rf "$SRC/out" "$SRC/out-one"
 # The commit goes into the core's version ("v3.4.2 39535a6"), as in the cores
 # mk/build-small-cores.sh builds. The Makefile asks git for it and says
 # nothing without a repository, which a source archive is not: every build was
@@ -108,7 +122,9 @@ VER=$(printf %.7s "$PIN")
 # down three times, as a resident Diatom plays three games; it fails when a
 # game leaves a file open. Then it reads every sector of a one-track and of a
 # three-track CD, and fails when one is not found.
-docker run --rm --platform linux/arm64 -e VER="$VER" -v "$SRC/yabause-$PIN:/src:ro" -v "$SRC/out:/out" \
+build() { # out's folder, the flag of the two threads or nothing
+mkdir -p "$SRC/$1"
+docker run --rm --platform linux/arm64 -e VER="$VER" -e THREADS="$2" -v "$SRC/yabause-$PIN:/src:ro" -v "$SRC/$1:/out" \
 	-v "$ROOT/mk/yabasanshiro-chd-check.c:/chd-check.c:ro" \
 	-v "$ROOT/tools/fixtures/rahash/ps1-cd.chd:/disc.chd:ro" \
 	-v "$ROOT/tools/fixtures/chd-tracks/three-tracks.chd:/tracks.chd:ro" \
@@ -117,7 +133,7 @@ set -e
 cp -a /src /build
 cd /build/yabause/src/libretro
 sed -i "s/-O[23]/-Ofast -ffast-math/" Makefile
-export CFLAGS="-flto -fipa-pta -mno-outline-atomics"
+export CFLAGS="-flto -fipa-pta -mno-outline-atomics $THREADS"
 export CXXFLAGS="$CFLAGS" LDFLAGS="-flto -fipa-pta"
 make -j6 platform=arm64_cortex_a53_gles3 "GIT_VERSION=\" $VER\"" > build.log 2>&1 || { tail -30 build.log >&2; exit 1; }
 so=yabasanshiro_libretro.so
@@ -145,18 +161,30 @@ gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL
   $Z/adler32.c $Z/crc32.c $Z/inffast.c $Z/inflate.c $Z/inftrees.c $Z/zutil.c -lm
 /tmp/chd-check /disc.chd 96 96 /tracks.chd 86 29 || { echo "!! the CD reader does not do what mk/yabasanshiro-chd-check.c says" >&2; exit 1; }
 '
-SO="$SRC/out/yabasanshiro_libretro.so"
+}
+pinned() { # out's folder, its pin, the pin's name
+SO="$SRC/$1/yabasanshiro_libretro.so"
 grep -aqF "v3.4.2 $VER" "$SO" || { echo "!! the core's version does not name its commit $VER" >&2; exit 1; }
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
-if [ "$GOT" != "$SHA" ]; then
-	echo "!! yabasanshiro sha256 $GOT, expected $SHA" >&2
+if [ "$GOT" != "$2" ]; then
+	echo "!! yabasanshiro sha256 $GOT, expected $2" >&2
 	echo "  The toolchain image or the source changed. Verify the core, then" >&2
-	echo "  update SHA here." >&2
+	echo "  update $3 here." >&2
 	exit 1
 fi
+}
+build out -DYAB_ASYNC_RENDERING
+pinned out "$SHA" SHA
+[ -z "$ONE_THREAD" ] || { build out-one ""; pinned out-one "$SHA_ONE" SHA_ONE; }
 mkdir -p "$ROOT/vendor/cores"
-cp "$SO" "$ROOT/vendor/cores/yabasanshiro_libretro.so"
+cp "$SRC/out/yabasanshiro_libretro.so" "$ROOT/vendor/cores/yabasanshiro_libretro.so"
 echo "  built  yabasanshiro ($PIN)"
-echo "  sha256 $GOT"
+echo "  sha256 $SHA"
+rm -f "$ROOT/vendor/cores-"*/yabasanshiro_libretro.so "$ROOT/vendor/cores-"*/yabasanshiro_libretro.stamp
+for id in $ONE_THREAD; do
+	mkdir -p "$ROOT/vendor/cores-$id"
+	cp "$SRC/out-one/yabasanshiro_libretro.so" "$ROOT/vendor/cores-$id/"
+	echo "  and on one thread for $id"
+done
 # Which patch is in it, for mk/payload.sh to hold it to (mk/core-stamp.sh)
 sh "$ROOT/mk/core-stamp.sh" write yabasanshiro

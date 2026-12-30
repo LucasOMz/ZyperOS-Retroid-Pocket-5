@@ -83,6 +83,8 @@ const device_profile device_profile_smartpros = {
 	 * attaches it (plastron's board/smartpros init.d/bluetooth, hciattach's
 	 * aic type), for headsets and pads as on the Brick */
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	/* The GPU path, Diatom's GLES on the Mali-G57 (ARM's own driver, which
 	 * the installer puts on the card) */
 	.gpu_shaders = true,
@@ -157,6 +159,8 @@ const device_profile device_profile_smartpros = {
 	 * (TrimUI's tree: pmu_init_chgvol 4200), and TrimUI's U-Boot names a
 	 * safe voltage of 3.4 V (charger0's pmu_safe_vol). Not measured */
 	.batt_empty_mv = 3400,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	/* The port's 5 V: none in this image. Its tree keeps the USB-C port
 	 * the gadget's alone (plastron's board/smartpros dts: usbc0's
 	 * usb_port_type 0, the HUSB311 Type-C chip and the OTG port's host

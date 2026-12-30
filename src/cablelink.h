@@ -33,7 +33,7 @@ typedef struct {
 void cablelink_look(cable_look *out);
 
 /* The fed end: its network gadget bound, as USB File Transfer binds it, and
- * this plug never asked about (Computer Connected) after: the handheld that
+ * this plug never told of (Computer Connected) after: the handheld that
  * powers it looks like a computer. True when the gadget is bound, or will
  * be once the work asked for is done (plat_usb_link). */
 bool cablelink_host_up(void);

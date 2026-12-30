@@ -263,7 +263,7 @@ ko = 홈 화면·보기
 ru = Главный экран или вид
 
 [controls.favorite]
-note = The Favorite row of a game's details (X): A marks the game a favorite.
+note = The Favorite row of a game's details (X): A on it, or Y on the page, marks the game a favorite. Also the word by Y at the page's foot, and by X, Y in MENU > Controls.
 en = Favorite
 zh-Hans = 收藏
 es = Favorito
@@ -306,33 +306,19 @@ vi = Menu trò chơi
 ko = 게임 내 메뉴
 ru = Меню в игре
 
-[controls.mp4_menu]
-note = What SELECT does in a game: MP4, the media player, is in the in-game menu.
-en = MP4 in menu
-zh-Hans = 菜单中的 MP4
-es = MP4 en el menú
-pt-BR = MP4 no menu
-fr = MP4 dans le menu
-de = MP4 im Menü
-ja = メニューの MP4
-it = MP4 nel menu
-vi = MP4 trong menu
-ko = 메뉴에서 MP4 열기
-ru = Меню MP4
-
 [controls.turbo_row]
-note = What X/Y/L2/R2 do in a game: turbo (held, the button repeats) of A, B, L1 and R1. The * marks the note under it.
-en = Turbo A/B/L1/R1 *
-zh-Hans = A/B/L1/R1 连发 *
-es = Turbo A/B/L1/R1 *
-pt-BR = Turbo A/B/L1/R1 *
-fr = Turbo A/B/L1/R1 *
-de = Turbo A/B/L1/R1 *
-ja = A/B/L1/R1 連射 *
-it = Turbo A/B/L1/R1 *
-vi = Turbo A/B/L1/R1 *
-ko = A/B/L1/R1 연사 *
-ru = Турбо A/B/L1/R1 *
+note = What X/Y do in a game: turbo (held, the button repeats) of A and B. The * marks the note under it.
+en = Turbo A/B *
+zh-Hans = A/B 连发 *
+es = Turbo A/B *
+pt-BR = Turbo A/B *
+fr = Turbo A/B *
+de = Turbo A/B *
+ja = A/B 連射 *
+it = Turbo A/B *
+vi = Turbo A/B *
+ko = A/B 연사 *
+ru = Турбо A/B *
 
 [controls.save_off]
 note = What POWER does: save the game and turn the handheld off.

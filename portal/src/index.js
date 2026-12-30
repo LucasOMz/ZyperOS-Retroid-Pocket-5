@@ -14,7 +14,7 @@ import { markRemoved, dropMarks, putPending, onlyAdds } from "./removed.js";
 import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
-import { shortReport } from "./pages/new.js";
+import { shortReport, pathOf } from "./pages/new.js";
 import { postTicket, ticketsPreflight, dropHeld, askTicket } from "./tickets.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage, emailOn } from "./auth/email.js";
 import { endSession, currentPerson, safeReturn } from "./auth/session.js";
@@ -358,7 +358,7 @@ const board = {
       if (!person && dbRefused(e)) throw e;
     }
     const adds = onlyAdds(url.pathname);
-    const res = await withContext({ person, waiting, tipsToCheck, lang, path: url.pathname + url.search, req, kept: !!key }, async () => {
+    const res = await withContext({ person, waiting, tipsToCheck, lang, path: pathOf(url), req, kept: !!key }, async () => {
       for (const [method, re, handler] of ROUTES) {
         const m = req.method === method && url.pathname.match(re);
         if (m) return handler(req, env, ctx, m.slice(1), url);

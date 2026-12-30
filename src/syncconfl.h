@@ -147,7 +147,9 @@ typedef struct {
 
 /* When `g` has a conflict copy of its save or its auto state: its versions,
  * each handheld's newest one, those that go on from a state before those
- * that start from a save, newer first; how many (at most `max`). The files
+ * that start from a save, newer first; how many (at most `max`). The one the
+ * game has now is one of two, and two by one handheld are two when a start
+ * from the one has what a start from the other has not. The files
  * of one version that are the same as another's (two copies of one file,
  * made on two devices) count once. 0: no conflict copy, and none
  * known where a folder can't be read (said in the log). -1: there is one, and

@@ -129,6 +129,8 @@ endif
 # linux-rg35xxsp.config embeds (CONFIG_EXTRA_FIRMWARE_DIR). Of that firmware,
 # the two panel descriptors are fetched from ROCKNIX by
 # scripts/fetch-rg35xxsp-panels.sh, which pins the commit and both sha256 sums
+# and keeps them in Buildroot's download folder, where a release's empty output
+# finds them with no network
 # (they are not in this repository: ROCKNIX publishes no licence for them, and
 # board/rg35xxsp/README.md says so); the RTL8821CS's Wi-Fi firmware and
 # wireless-regdb are taken from the Buildroot packages the
@@ -145,7 +147,7 @@ endif
 define RG35XXSP_LINUX_ADD_FILES
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts/*.dts $(@D)/arch/arm64/boot/dts/allwinner/
 	rm -rf $(@D)/external-firmware
-	PANEL_CACHE=$(BUILD_DIR)/rg35xxsp-panels \
+	PANEL_CACHE=$(DL_DIR)/rg35xxsp-panels \
 		sh $(BR2_EXTERNAL_PX2_PATH)/../scripts/fetch-rg35xxsp-panels.sh \
 		$(@D)/external-firmware
 	mkdir -p $(@D)/external-firmware/rtw88
@@ -303,6 +305,18 @@ define PLASTRON_NO_VULKAN_REGISTRY
 	rm -rf $(TARGET_DIR)/usr/share/vulkan/registry
 endef
 TARGET_FINALIZE_HOOKS += PLASTRON_NO_VULKAN_REGISTRY
+endif
+
+# ICU is here for the .NET ports, which open libicuuc, libicui18n and
+# libicudata (board/zyperos/ports.config). Its two programs that pack data for
+# a build, and the libraries of its tools and of its own tests, are nothing's
+# on a handheld.
+ifeq ($(BR2_PACKAGE_ICU),y)
+define PLASTRON_NO_ICU_TOOLS
+	rm -f $(TARGET_DIR)/usr/bin/icuexportdata $(TARGET_DIR)/usr/bin/pkgdata
+	rm -f $(TARGET_DIR)/usr/lib/libicutu.so* $(TARGET_DIR)/usr/lib/libicutest.so*
+endef
+TARGET_FINALIZE_HOOKS += PLASTRON_NO_ICU_TOOLS
 endif
 
 # The 32-bit ARM (armhf) libraries of an aarch64 system (configs/

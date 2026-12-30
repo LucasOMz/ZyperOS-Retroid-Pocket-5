@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "tour_screen.h"
 #include "menukeys_screen.h"
+#include "record.h"
 
 #include "menubutton.h"
 #include "aout_route.h"
@@ -8,6 +9,8 @@
 #include "bgm.h"
 #include "clock.h"
 #include "panel.h"
+#include "place.h"
+#include "quick.h"
 #include "shelf_draw.h"
 #include "stickcal.h"
 #include "stickcal_screen.h"
@@ -18,6 +21,7 @@
 #include "zypermark.h"
 #include "levels.h"
 #include "saver_pick.h"
+#include "saver_screen.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -267,9 +271,22 @@ void tour_other_from(tour *t)
 	tour_set_other(t, mb_offered(p, MB_OWN) && mk_menu_button() == MB_OWN, b);
 }
 
+void tour_sheet(void *ctx, SDL_Rect stage, float down)
+{
+	quick_scene(ctx, stage, down);
+}
+
+/* Record a Game's pill on the stage, the recording's own (src/record.h) */
+void tour_record_draw(void *ctx, SDL_Renderer *r, float right, float y, float k, unsigned ms, float op)
+{
+	(void)ctx;
+	record_pill_draw(r, right, y, k, ms, op);
+}
+
 void tour_run(app *a, bool first)
 {
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, saver_pick_draw };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, tour_record_draw, saver_pick_draw, tour_sheet,
+	                        saver_demo_picture };
 	tour t;
 	bool saved = false, shown = false, kept[TOUR_CHOICES] = { false };
 	int snd[IN_COUNT], n, i, at[TOUR_CHOICES], looked[TOUR_CHOICES];
@@ -278,7 +295,7 @@ void tour_run(app *a, bool first)
 	/* What Appearance was, Auto too, for a theme looked at and not kept */
 	const appearance look_was = theme_appearance();
 
-	bool lang_kept = false;
+	bool lang_kept = false, demos = false;
 	/* Settings' other buttons (tour_set_other): the offer up, so SELECT
 	 * held is MENU; its answer kept; the own key's presses so far */
 	bool other_up = false, other_kept = false;
@@ -306,6 +323,8 @@ void tour_run(app *a, bool first)
 	tour_lang_from(&t, (int)i18n_lang());
 	/* The sticks step where the sticks can be calibrated (the R36S's) */
 	tour_set_sticks(&t, plat_stick_tuning_here());
+	/* Record a Game where this handheld records */
+	tour_set_record(&t, record_here() != RECORD_NONE, record_here() == RECORD_SCREEN);
 	tour_other_from(&t);
 	owns = mk_own_menus();
 	tour_settings(a, at);
@@ -314,6 +333,7 @@ void tour_run(app *a, bool first)
 	while (!t.over && a->running && !want_quit) {
 		uint32_t now;
 
+		mk_tour_record(t.step == TOUR_RECORD);
 		plat_input_poll(&a->in);
 		/* Where the sound goes, and MP4's answers, as menu_run_body follows
 		 * them: a cable or a headset during the tour is heard at once - its
@@ -358,6 +378,8 @@ void tour_run(app *a, bool first)
 			shots = mk_tour_shots();
 			tour_sound(tour_press(&t, TK_SHOT, now));
 		}
+		/* ...and held on, Record a Game's start */
+		tour_sound(tour_record_hold(&t, plat_menu_holds(tour_menu_key(0)), now));
 		/* SELECT and START held together: the unlock lesson's hold */
 		tour_sound(tour_hold(&t, a->in.down[IN_SELECT], a->in.down[IN_START], now));
 		tour_set_music(&t, bgm_count() > 0);
@@ -436,10 +458,25 @@ void tour_run(app *a, bool first)
 			language_apply(a, (lang)tour_lang_kept(&t), true);
 			lang_kept = true;
 		}
+		/* The screensaver step's demos, from its first frame until it is
+		 * left (src/saver_screen.h) */
+		if ((t.step == TOUR_SAVER && !t.over) != demos) {
+			demos = !demos;
+			if (demos) tour_set_demos(&t, saver_demo_begin(a));
+			else saver_demo_end();
+		}
+		if (demos) {
+			int of;
+			const int want = tour_demo_want(&t, now);
+			const bool up = tour_demo_at(&t, now, &of) > 0.0f && of == want;
+
+			tour_set_demos(&t, saver_demo_step(a, want, up, now));
+		}
 		tick_theme(a);
 		/* Seen once past the power step's press, so the second POWER in
 		 * its reward, which turns the handheld off, leaves it seen */
 		if (!saved && tour_seen(&t)) {
+			if (first) keep_first_place(a);
 			tour_save(db_dev(), &t);
 			saved = true;
 		}
@@ -457,7 +494,9 @@ void tour_run(app *a, bool first)
 	}
 	sticks_end();
 	if (other_up) plat_menu_as(mb_stand_in(mk_menu_button()));
+	if (demos) saver_demo_end();
 	mk_tour(false);
+	record_pill_free();
 	tour_draw_free();
 	if (!saved) tour_save(db_dev(), &t);
 	if (t.over && t.skipped && first) tour_skip_message(a);

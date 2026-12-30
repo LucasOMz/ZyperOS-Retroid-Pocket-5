@@ -125,6 +125,28 @@ sleep 0.5
 	ok "a TERM after it: still there, no magic close" || bad "a TERM after it stopped the watchdog"
 [ -n "$p" ] && kill -9 $p 2> /dev/null
 
+# A closed lid's sleep freezes hwdog and the launcher together: SIGSTOP on
+# hwdog with nobody beating, longer than the heartbeat's time
+echo "a sleep longer than the heartbeat's time (hwdog and the launcher frozen 9 s)"
+: > "$T/dev10"; : > "$T/kmsg"; : > "$T/sysrq"; beat 0
+beater & bp=$!; pids="$pids $bp"
+HWDOG_DEVICE=$T/dev10 HWDOG_KMSG=$T/kmsg HWDOG_BEAT=$T/beat HWDOG_PET_S=1 HWDOG_BEAT_S=3 "$T/hwdog" -b
+wait_for "hwdog: $T/dev10 armed" || bad "not armed: $(cat "$T/kmsg")"
+p=$(daemon dev10)
+pids="$pids $p"
+sleep 2
+kill -STOP $p; unbeat
+sleep 9
+kill -CONT $p
+sleep 0.5
+beater & bp=$!; pids="$pids $bp"
+sleep 3
+! said "$STUCK" && [ ! -s "$T/sysrq" ] && ok "the sleep not taken for a stuck launcher: petted on" ||
+	bad "a sleep taken for a stuck launcher"
+unbeat
+wait_long "$STUCK" 70 && ok "a launcher stuck after it: said" || bad "a launcher stuck after a sleep, nothing said"
+[ -n "$p" ] && kill -9 $p 2> /dev/null
+
 echo "the launcher ended on purpose: its heartbeat gone"
 : > "$T/dev5"; : > "$T/kmsg"; : > "$T/sysrq"; beat 0
 beater & bp=$!; pids="$pids $bp"
@@ -306,6 +328,33 @@ held_dog() {
 	pids="$pids $p"
 }
 off_within() { i=0; while [ $i -lt $(($1 * 20)) ] && [ "$(cat "$T/sysrq")" != uo ]; do sleep 0.05; i=$((i + 1)); done; [ "$(cat "$T/sysrq")" = uo ]; }
+
+echo "POWER held on a board that only looks (HOLD_LOOK)"
+${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -DHWDOG_CHECK -DHOLD_LOOK=1 -DHOLD_MS=1000 -iquote src -o "$T/hwdog-look" \
+	plastron/buildroot/package/hwdog/src/hwdog.c || exit 1
+rm -f "$T/ending"
+new_key
+: > "$T/dev-look"; : > "$T/kmsg"; : > "$T/sysrq"; : > "$T/ahead"; note_set hwdA
+HWDOG_DEVICE=$T/dev-look HWDOG_KMSG=$T/kmsg HWDOG_INPUT=$T/key HWDOG_KEYSTATE=$T/state HWDOG_MOUNTS=$T/mounts \
+	HWDOG_ENDING=$T/ending HWDOG_AHEAD=$T/ahead HWDOG_PET_S=1 "$T/hwdog-look" -b -n "$NOTE:28"
+wait_for "hwdog: POWER held 1 s: only looked at" && ok "it says that it only looks" || bad "the look not said: $(cat "$T/kmsg")"
+p=$(daemon dev-look)
+pids="$pids $p"
+echo 1 > "$T/state"; key 1; sleep 0.2; echo 0 > "$T/state"; key 0; sleep 1.2
+grep -q "nothing done\$" "$T/kmsg" && [ "$(grep -c "let go after" "$T/kmsg")" = 0 ] && ok "a short press: nothing said of it" ||
+	bad "a short press: $(cat "$T/kmsg")"
+echo 1 > "$T/state"; key 1; sleep 2.5
+[ "$(grep -c "only looked at, nothing done" "$T/kmsg")" = 1 ] && said "hwdog: POWER held 1[0-9][0-9][0-9] ms: the time" &&
+	ok "held past the time: said once, at that time" || bad "the hold: $(cat "$T/kmsg")"
+echo 0 > "$T/state"; key 0
+wait_for "hwdog: POWER let go after [23][0-9][0-9][0-9] ms" && ok "and how long it was, at its end" || bad "its end: $(cat "$T/kmsg")"
+: > "$T/ending"; echo 1 > "$T/state"; key 1
+wait_for "hwdog: POWER held 1... ms, a power-off under way" && ok "a power-off under way is said too" || bad "with a power-off: $(cat "$T/kmsg")"
+echo 0 > "$T/state"; key 0; sleep 0.5
+[ ! -s "$T/sysrq" ] && [ ! -s "$T/ahead" ] && [ "$(note_get)" = hwdA ] && [ -n "$p" ] && runs "$p" &&
+	ok "never sysrq, a write to the card, the note or an off" ||
+	bad "it did something: sysrq \"$(cat "$T/sysrq")\", note \"$(note_get)\""
+[ -n "$p" ] && kill -9 $p 2> /dev/null
 
 echo "POWER held with a power-off under way (-p MS:LATE)"
 rm -f "$T/beat"; : > "$T/ending"

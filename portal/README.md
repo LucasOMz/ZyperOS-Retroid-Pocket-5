@@ -635,6 +635,11 @@ moves many items and each asks GitHub, so the work is not done in the webhook's 
 4. Then each person who follows some of the items hears of the release **once**, with
    all of them in one Discord message or email. On the bell each item has its line at once.
 
+A release has a pull request when its tag has the merge, or the pull request's own last
+commit as GitHub kept it at the merge (`has` in `src/github.js`): a release candidate's tag
+can be on that commit, with the merge into `main` beside it. One that is not merged never
+counts.
+
 An item that GitHub does not answer for is tried on 3 ticks, after the others. Then it is
 left to a person, and the Release station names it. Redeliver, on GitHub, has those tried
 again, and changes nothing else: the same event twice, a tick cut short anywhere, two
@@ -777,6 +782,15 @@ logs, 50 in all), the person's day, and what is in an archive. A log is kept as 
 sent it, the developers on the item's approved claim and maintainers. The comment says
 only how many came with it, and a hidden comment leaves its log under Logs.
 
+The form of a new post has the same button (`filesField` in `src/pages/new.js`). Its files
+are not part of the form: the page's script sends the post first, reads its number
+from the answer (`x-zb-async`), then sends each file to `/board/:id/media` or `/board/:id/logs`,
+as the item's page does, so they have the same limits, checks and private logs. The page
+stays until all is there: after a refusal, "Is it one of these?" or an ended sign-in the
+files are still picked, and a file the item did not take is named. A file does not live
+through a sign-in, so a visitor signs in first; their words are kept in the browser. With
+no script the form says that files go on the next page.
+
 A maintainer can remove one log for good (`removeLog`): the file, its links and who read
 it go, the history says who did it, and its sender is told. A log's slot is one past the
 last one's, so the next upload has a place.
@@ -805,6 +819,28 @@ Anyone signed in may add a log, with a comment or under Logs, and follows the it
 then on. A comment is whole or not there: a file that is refused refuses the comment, and
 the page gives the words back. The page's script says which files are taken when they are
 picked, in the server's words.
+
+## The form's link, from the handheld and the Installer
+
+`/board/r` opens the form filled in (`shortReport` in `src/pages/new.js`). Each value is
+checked, and anything else is left out. Nothing is sent until the person presses Send.
+
+| Key | What |
+|---|---|
+| `h`, `v` | the handheld's id and the version |
+| `b`, `c`, `p` | the board's id, a clone's, or a panel's |
+| `r` | the Last Restart code (a bug) |
+| `t` | the ticket of the logs sent to `/board/tickets` (a bug) |
+| `a` | the app a bug is about |
+| `k=i` | an idea; without it, a bug |
+| `from=installer` | ZyperOS Installer made the link: the form says "Filled in from the Installer." |
+| `title`, `body` | words to start with, plain text: at most 120 and 5000 characters |
+
+The title and description are not in the address that a sign-in or the language switch
+comes back to: a sign-in keeps that address in a cookie, which holds 4 KB. The browser
+keeps them, as it keeps every post that is not sent yet, with what the person changed.
+With no script, or in another browser, the form comes back without them. "Installer:"
+alone, which is how the Installer starts its titles, is not a title yet.
 
 ## The README's live pictures
 

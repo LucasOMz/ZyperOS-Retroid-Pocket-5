@@ -82,6 +82,7 @@ typedef enum {
 	GR_SAME,         /* the name it has */
 	GR_TAKEN,        /* another game, or a file one of the paths would take */
 	GR_KEEPS_NAME,   /* an arcade set, a BIOS set, a port */
+	GR_WAITS,        /* Sync still waits for one of its files (src/synchold.h) */
 	GR_GONE,         /* the game's own file is not on the card */
 	GR_TOO_MANY,     /* more paths than a plan holds; a path too long; a
 	                  * folder of its backups that can't be read */

@@ -19,6 +19,7 @@
 #include "mp4queue.h"
 #include "platform.h"
 #include "status.h"
+#include "topbar.h"
 #include "sysupdate.h"
 #include "texload.h"
 #include "toastart.h"
@@ -223,6 +224,7 @@ static const struct { const char *name; str_id text; bool gpu; const char *only;
 	{ "scanlines",   S_GAMEMENU_SHADER_SCANLINES,    true,  NULL },
 	{ "lcd",         S_GAMEMENU_SHADER_LCD,          true,  NULL },
 	{ "lcd-unlit",   S_GAMEMENU_SHADER_LCD_UNLIT,    true,  " GB GBC GBA " },
+	{ "gb-dmg",      S_GAMEMENU_SHADER_GB_DMG,       true,  " GB " },
 };
 #define SHADER_COUNT ((int)(sizeof SHADERS / sizeof SHADERS[0]))
 
@@ -409,9 +411,14 @@ void book_keep(bool now);
 /* Files of MP4's are gone from the card: the keepers of a video's and a
  * book's place forget the one they remember */
 void mp4_places_forget(void);
+/* Video `track` was marked by hand, watched or not: the player, which may
+ * still have it, writes no place of it until it goes on (src/vidplace.h) */
+void mp4_place_marked(const char *track, bool watched);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
+/* NULL: after power off, held. Otherwise A on this saved song on MP4 home. */
+bool mp4_resume_queue(const char *manual);
 /* A song put into MP4's queue or taken out: the queue is kept by its songs
  * from now on (src/mp4resume.h's list) */
 void mp4_queue_edited(void);
@@ -425,7 +432,7 @@ bool mp4_hand_take(void);
 /* Your PICO-8 quiet while MP4 plays (src/main.c): the equalizer's file's cut
  * set for what MP4 does as the launcher hands over to your PICO-8 (`pico8`),
  * cleared for any other program and as the launcher starts */
-void port_quiet_hand(bool pico8);
+void port_quiet_hand(bool keeps_mp4);
 /* SELECT in the in-game menu over such a program: MP4 made ready there,
  * false over any other (src/main.c) */
 bool port_mp4_ready(app *a);
@@ -459,7 +466,14 @@ bool status_clock(time_t t, char *out, size_t n);
 /* The power-off: the send-off, and everything it does around it */
 void anim_poweroff(app *a);
 void power_off_with(app *a, void (*anim)(app *a));
+/* The picture moving to the display there is now (plat_display_changed): the
+ * place kept and a game left running continued, as at a power-off, and the
+ * launcher ended for launch.sh to start again there (src/shelf_draw.c) */
+void display_handoff(app *a);
 void snap_off(void);
+/* What plays belongs to something drawn over the shelf until it is given back:
+ * the shelf behind it neither stops it nor shows one of its own */
+void snap_lend(bool lent);
 
 /* Each system's display mode, core and sort order, loaded; a shelf sorted */
 void display_load(app *a);
@@ -595,7 +609,16 @@ extern bool g_up_shown;
  * Menu Music's Song Pop-up */
 void theme_changed(app *a);
 void boot_theme_changed(void);
+/* This process writes the boot screen's words (src/bootwrite.h): the launcher,
+ * from its start on. boot_theme_last: a menu's or a list's own process that
+ * turns the handheld off, with no launcher after it to write them; it waits */
+void boot_theme_begin(void);
+void boot_theme_last(void);
 bool net_internet(bool *metered);
+/* A number that changes each time a link's lease is written, 0 while
+ * there is none: whoever failed with no network asks again when it is another
+ * (stm_again, src/store_model.h) */
+unsigned long long net_lease(void);
 bool net_via_phone(void);
 bool net_beside_wifi(void);
 extern bool g_clock24;
@@ -632,7 +655,15 @@ void mp4_before_delete(const char *abs);
  * asked for or stopped (at g_snap_force_vol's sound, -1 for the setting's),
  * the account's one async slot let go, and the titles read again */
 unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving);
+/* The same bar with the battery as `batt_mode` shows it (BATT_BOTH), at rest,
+ * for a screen that draws it into a picture of its own (Quick Settings'
+ * top line): the clock, the marks and the battery with its words, as the
+ * home's bar shows them. Where it drew goes to `out`, and the home's own
+ * boxes stay. */
+unsigned draw_topbar_as(SDL_Renderer *r, int theme, SDL_Color soft, bool moving, int batt_mode,
+                        topbar_drawn *out);
 int  header_half(void);
+void header_room(int *x0, int *x1);   /* topbar_room, as the bar was drawn last */
 unsigned title_phase(app *a);
 void snap_ask(const char *req, bool hold);
 extern int g_snap_force_vol;
@@ -651,6 +682,10 @@ typedef struct { unsigned char st; unsigned asked_ms; } cover_state;
 extern ml_lib       g_mp4;
 extern char         g_mp4_root[CFG_STR * 2];
 extern unsigned     g_mp4_gen;
+/* One more each time a place on a shelf may be another game: every read of
+ * the shelves, a game renamed (File Transfer's page can, with any screen up)
+ * and one deleted. A page that keeps a game finds it again when it moved */
+unsigned            shelves_gen(void);
 extern cover_state *g_cov;
 extern int          g_mp4_kind;
 extern bool        *g_book_done;
@@ -676,10 +711,12 @@ void book_cycle_speed(void);
 void mp4_play(const char *const *paths, int n, int start, double at,
                bool book, double speed, const char *artist, const char *album);
 void mp4_cycle_mode(void);
-void video_cycle_repeat(void);   /* Y on a video: MP4's Repeat, Off, One, All */
+/* The same a step either way: Details' Mode row, Left and Right */
+void mp4_turn_mode(int d);
 typedef struct { const char *key; int glyph; } mp4_mode_name;
 extern const mp4_mode_name MP4_MODES[MUQ_MODES];
 void mp4_power(app *a);
+bool mp4_display_changed(app *a);
 typedef struct {
 	int          album;
 	char         song[LIB_PATH];   /* a song of Singles, whose own cover it is; "" */

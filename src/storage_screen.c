@@ -11,7 +11,9 @@
 #include "card2io.h"
 #include "card2lib.h"
 #include "card2_shelf.h"
+#include "cardwork.h"
 #include "hometoast.h"
+#include "menukeys_screen.h"   /* mk_card_full */
 #include "gamedel_screen.h"
 #include "gameinfo_screen.h"
 #include "home.h"
@@ -1668,6 +1670,53 @@ static void store_said(app *a, const char *heading, unsigned long long bytes, st
 	result_message(a, heading, said);
 }
 
+/* Eject's or Repair's request to cardslot. A File Transfer just stopped can have
+ * a last write on its way to the card, which keeps the card in use, and cardslot
+ * would refuse: then the request is the next job on the card's line
+ * (src/cardwork.h), made whether or not this page is still open. False when
+ * cardslot did not take it; what the line's job finds is store_let_go_tick's */
+static struct { cardwork w; const char *word; bool on, taken, failed; } g_letgo;
+
+static void letgo_job(cardwork *w)
+{
+	(void)w;
+	g_letgo.taken = card2_request(g_letgo.word);
+}
+
+static void letgo_over(cardwork *w)
+{
+	(void)w;
+	g_letgo.on = false;
+	g_letgo.failed = !g_letgo.taken;
+}
+
+static bool store_let_go(const char *word)
+{
+	struct stat st;
+
+	cardwork_poll();
+	g_letgo.failed = false;
+	if (g_letgo.on) return true;
+	if (cardwork_idle() || stat(card2_mount_path(), &st) != 0) return card2_request(word);
+	g_letgo.word = word;
+	g_letgo.on = true;
+	cardwork_add(cardwork_line(st.st_dev), &g_letgo.w, letgo_job, letgo_over);
+	return true;
+}
+
+/* The page's look at that job, once a pass: cardslot did not take the request */
+static void store_let_go_tick(store_view *v)
+{
+	if (g_letgo.on) cardwork_poll();
+	if (!g_letgo.failed) return;
+	g_letgo.failed = false;
+	if (!v->ejecting && !v->repairing) return;
+	fprintf(stderr, "storage: %s: cardslot did not take the request\n", v->ejecting ? "eject" : "repair");
+	v->ejecting = v->repairing = false;
+	uisound_play(DS_SOUND_DENY);
+	store_refresh(v);
+}
+
 /* Eject: everything of the launcher's that has the second card open lets go
  * of it (the library's read, this page's walk, the Web Portal:
  * card2_on_let_go), then cardslot is asked. Its answer comes in its state
@@ -1676,7 +1725,7 @@ static void store_said(app *a, const char *heading, unsigned long long bytes, st
 static void store_eject(store_view *v)
 {
 	card2_let_go();
-	if (!card2_request("eject")) {
+	if (!store_let_go("eject")) {
 		/* Nothing reads cardslot's FIFO: nothing is asked, nothing waits */
 		fprintf(stderr, "storage: eject: cardslot did not take the request\n");
 		uisound_play(DS_SOUND_DENY);
@@ -1698,7 +1747,7 @@ static void store_eject(store_view *v)
 static void store_repair(store_view *v)
 {
 	card2_let_go();
-	if (!card2_request("repair")) {
+	if (!store_let_go("repair")) {
 		fprintf(stderr, "storage: repair: cardslot did not take the request\n");
 		uisound_play(DS_SOUND_DENY);
 		store_refresh(v);
@@ -2340,13 +2389,13 @@ void storage_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { st_stop(); power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) {
-			const unsigned lib = g_mp4_gen;
+		{
+			const unsigned lib = shelves_gen();
 
-			mp4_open(a, NULL, NULL);
+			page_select(a, NULL);
 			/* Rescan in MP4's menu reads every shelf again, and the rows
 			 * hold games by their place in one */
-			if (g_mp4_gen != lib) library_moved(v);
+			if (shelves_gen() != lib) library_moved(v);
 		}
 		levels_keys(&a->in, BOOST_HIDE);
 
@@ -2355,6 +2404,7 @@ void storage_screen(app *a)
 		if (v->two) {
 			card2_follow();
 			if (card2_gen() != v->cs_gen) store_card_moved(v);
+			store_let_go_tick(v);
 		}
 		/* The walk's latest numbers, and the rows from them when they
 		 * moved. After a repair, the walk of the card mounted again ended
@@ -2800,6 +2850,7 @@ void storage_shot(app *a)
 			else hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
 		}
 	}
+	if (!strcmp(name, "full-pop")) mk_card_full();
 	store_draw(a, &v);
 	hometoast_shot(a->r);
 	if (v.card == STORE_SECOND && (!strcmp(name, "card2-both") || !strcmp(name, "card2-both-many"))) {

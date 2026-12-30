@@ -12,7 +12,7 @@
  * START skips the rest at any point.
  *
  * Thirteen steps, one per thing to learn, in the order a player needs them:
- * move, open (A), back (B), details (X), favorite (A on its row of the
+ * move, open (A), back (B), details (X), favorite (Y in the
  * details, where everything a game has is), settings (MENU),
  * leaving a game (MENU, then X), locking the screen (MENU and L2; the Pixel 2
  * test of 1.1.1-test.2) and opening it again (SELECT and START held; its
@@ -67,6 +67,7 @@
 #include "db.h"
 #include "device/profile.h"   /* dev_chords: the device's MENU, brightness */
 #include "i18n_ids.h"   /* LANG_COUNT: the languages the first step offers */
+#include "restdemo.h"
 #include "inbutton.h"   /* the launcher's buttons, with no SDL */
 #include "zyperrig.h"   /* Zyper's moves, one copy for the menu and here */
 
@@ -74,7 +75,7 @@ typedef enum {
 	TOUR_LANG,
 	TOUR_WELCOME,
 	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_FAV,
-	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_LOCK, TOUR_UNLOCK,
+	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_RECORD, TOUR_LOCK, TOUR_UNLOCK,
 	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
 	TOUR_THEME, TOUR_HOME, TOUR_SAVER, TOUR_SOUNDS, TOUR_MUSIC,
@@ -94,15 +95,18 @@ typedef enum {
  * reaches it (tour_lang_focus) and saves tour_lang_kept. */
 #define TOUR_LANGS LANG_COUNT
 
-/* The fourteen steps that teach a button, or two pressed one after the
- * other (Leave a Game, MENU then X), together (Take a Screenshot, MENU and
- * L1; Lock the Screen, MENU and L2) or held together (Unlock the Screen, SELECT and START). */
+/* The fifteen steps that teach a button, or two pressed one after the other
+ * (Leave a Game, MENU then X), together (Take a Screenshot, MENU and L1;
+ * Lock the Screen, MENU and L2) or held together (Record a Game, MENU and
+ * L1; Unlock the Screen, SELECT and START). Record a Game comes only where
+ * the handheld records (tour_set_record). */
 #define TOUR_FIRST_LESSON TOUR_MOVE
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
 /* The five that ask, after them, and the sticks step between where the
  * handheld has it. The progress strip counts them all: 19, or 18 on a card
- * with no menu music, and one more with the sticks step. */
+ * with no menu music, and one more with each of Record a Game and the sticks
+ * step. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
 #define TOUR_CHOICES      (TOUR_MUSIC - TOUR_THEME + 1)
 #define TOUR_CHOICE_MAX   4    /* the most any of them offers: the sounds' */
@@ -116,6 +120,10 @@ int tour_choice_of(tour_step s);
  * Game Videos, 2 Album (src/panel.h's saver_shows); the sounds 0 Wood, 1 Glass,
  * 2 Bubble, 3 Off (uisound's setting order); the music 0 On, 1 Off. */
 int         tour_choice_count(tour_step s);
+/* Whether A chooses what the cursor is on in the step and nothing on the page
+ * says so but the foot ("A Choose"): each step with choices. A lesson draws
+ * the key it asks for, and the language's focused row has its own A. */
+bool        tour_a_chooses(tour_step s);
 const char *tour_choice_name(tour_step s, int i);
 
 /* A press, as the launcher reads it: one call of tour_press each. VOL and
@@ -244,6 +252,17 @@ const tour_info *tour_step_info(tour_step s);
 #define TOUR_SHOT_MENU_AT   450
 #define TOUR_SHOT_KEY_AT    700
 #define TOUR_SHOT_GONE_AT  2600
+/* Record a Game's: the game plays, MENU and its button down, held for
+ * **hold-record**, and the recording's pill comes on; pressed again it goes, and
+ * the pop-up of the saved recording is up until TOUR_RECORD_GONE_AT. */
+#define TOUR_RECORD_LOOP_MS  6400
+#define TOUR_RECORD_MENU_AT   450
+#define TOUR_RECORD_KEY_AT    700
+#define TOUR_RECORD_ON_AT    (TOUR_RECORD_KEY_AT + DS_MS_HOLD_RECORD)
+#define TOUR_RECORD_MENU2_AT 3950
+#define TOUR_RECORD_KEY2_AT  4200
+#define TOUR_RECORD_OFF_AT   TOUR_RECORD_KEY2_AT
+#define TOUR_RECORD_GONE_AT  5700
 /* Lock the Screen's: MENU down at TOUR_LOCK_MENU_AT, its button at
  * TOUR_LOCK_KEY_AT and the stage goes dark; the lock's panel shows at
  * TOUR_LOCK_SHOW_AT, and the stage comes back at TOUR_LOCK_BACK_AT. */
@@ -375,6 +394,11 @@ typedef struct {
 	/* The unlock lesson: since when SELECT and START have been held
 	 * together, 0 while they are not (tour_hold) */
 	uint32_t  unlock_from;
+	/* Record a Game: whether it comes (tour_set_record), and since when its
+	 * buttons have been held, 0 while they are not (tour_record_hold).
+	 * `moves` is 1 while the stand-in recording goes on, from moved_at */
+	bool      record;
+	uint32_t  record_from;
 	/* The sticks step: whether it comes (tour_set_sticks), and where its
 	 * measure is (tour_sticks_at): 0 the rest, 1 a stick spun, 2 its hold;
 	 * the stick measured, 0 the left */
@@ -390,6 +414,8 @@ typedef struct {
 	bool      other_known;   /* tour_set_known */
 	bool      other_early;
 	uint32_t  other_at;
+	/* The screensaver step's demo: the choice the focus rests on, shown */
+	restdemo  demo;
 } tour;
 
 /* The language that was on when the tutorial started, which the cursor
@@ -473,6 +499,14 @@ int tour_hold(tour *t, bool select, bool start, uint32_t now);
 /* How full the unlock lesson's bar is, 0 to 1: the player's hold, or 1 once
  * it has opened */
 float tour_unlock_fill(const tour *t, uint32_t now);
+/* Once a frame, whether MENU and the screenshot's button are still held: in Record a
+ * Game, whose press (TK_SHOT) began the hold, **hold-record** of it starts
+ * the stand-in recording, which the next press ends; let go sooner, Zyper
+ * says to hold longer. The sound it plays, or TOUR_QUIET. */
+int tour_record_hold(tour *t, bool down, uint32_t now);
+/* How long the recording on the stage has gone on, the player's or the
+ * demonstration's; as it ended once it has, and -1 for none */
+int tour_record_ms(const tour *t, uint32_t now);
 /* Whether Leave a Game has its MENU and waits for X: MENU's glyph carries
  * the check, so the press is seen counted */
 bool tour_quit_menu_in(const tour *t);
@@ -502,6 +536,10 @@ void tour_set_clock_first(tour *t, const char *say);
 const char *tour_choice_note(const tour *t);
 /* What A does on the finish, in the language that is on */
 const char *tour_finish_go(const tour *t);
+/* Whether Record a Game comes: this handheld records (src/record.h), its
+ * whole screen (`screen`) or games alone, which its note says. Said once as
+ * the tutorial starts */
+void tour_set_record(tour *t, bool has, bool screen);
 /* Whether the sticks step comes: the handheld's sticks can be calibrated
  * (plat_stick_tuning_here), said once as the tutorial starts */
 void tour_set_sticks(tour *t, bool has);
@@ -524,6 +562,27 @@ int tour_segment(const tour *t);
 /* Where a choice step's focus is, 0 to its count - 1, easing in **move**
  * from where it was when it last moved. */
 float tour_focus_pos(const tour *t, uint32_t now);
+
+/* ---- the screensaver step's demo (DESIGN.md 11.10) --------------------------- *
+ *
+ * The focus resting on a screensaver for hold-demo, a line filling the
+ * border round it, its square grows into that screensaver, running, on nine
+ * tenths of the screen. A keeps it, as with the demo in its square; LEFT and
+ * RIGHT go on to the next one; any other button, START too, puts it back in
+ * its square, where it stays until the focus moves. None of them is a wrong
+ * press. Nothing else changes while it is up. */
+
+/* The choices that can be shown, a bit each (1 << tour_choice_name's index),
+ * said every frame: one with nothing to show has no line and stays small, and
+ * one that has nothing left to show goes back in its square */
+void tour_set_demos(tour *t, unsigned which);
+/* The line round the focused choice, 0 to 1; 0 while none fills */
+float tour_demo_line(const tour *t, uint32_t now);
+/* How far a demo has grown, 0 to 1, and in `of` (may be NULL) whose it is */
+float tour_demo_at(const tour *t, uint32_t now, int *of);
+/* The choice to have ready: the one whose line fills or that is shown; -1
+ * for none, and nothing needs to run */
+int tour_demo_want(const tour *t, uint32_t now);
 
 /* Whether POWER belongs to the tour rather than turning the handheld off:
  * in the power step, until it has been pressed. */
@@ -603,9 +662,13 @@ void tour_pose_wrong(tour *t, tour_key k, uint32_t now, int ms);
 /* And, in a choice step, the focus moved to `pick` `ms` ago from the one it
  * started on. */
 void tour_pose_pick(tour *t, int pick, uint32_t now, int ms);
+/* And, in the screensaver step, the focused choice's demo opened `ms` ago */
+void tour_pose_demo(tour *t, uint32_t now, int ms);
 /* And the player's first half `ms` ago: Leave a Game's MENU pressed (its
  * check on, the menu open), Unlock the Screen's SELECT and START held. */
 void tour_pose_held(tour *t, uint32_t now, int ms);
+/* And Record a Game's buttons let go too soon, `ms` ago. */
+void tour_pose_short(tour *t, uint32_t now, int ms);
 /* And Settings landed by another button than MENU: SELECT held, or, `stick`,
  * the stick's press it offers (SELECT where the handheld has no stick). */
 void tour_pose_other(tour *t, bool stick);

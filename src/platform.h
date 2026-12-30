@@ -9,6 +9,7 @@
 #include "bootfiles.h"   /* plat_boot_read_open and _close: a file of the boot partition, with no SDL */
 #include "sidelights.h"
 #include "startfail.h"   /* plat_start_error: why a game never started, with no SDL */
+#include "lid.h"         /* the lid's answers and the suspend request, with no SDL */
 #include "device/profile.h"   /* what the handheld is, and the answers it gives */
 
 /* Everything that knows which device it is running on sits behind this file:
@@ -85,6 +86,10 @@
 /* And restarts it with this one: System Update's Restart Now, which the next
  * start's switch (docs/updates.md) is waiting for. */
 #define ZYPEROS_REBOOT_FLAG "/tmp/zyperos_reboot"
+/* And starts Diatom and the launcher again with this one, after its
+ * device_display has pointed the outputs at the display there is now
+ * (plat_display_changed) */
+#define ZYPEROS_DISPLAY_FLAG "/tmp/zyperos_display"
 /* Where one of those flags is for this launcher: the path as it is on a card;
  * on a computer, in $ZYPEROS_FLAG_DIR when that is set. Every launcher on a
  * computer shares /tmp, a shot of the power-off writes its flag there, and a
@@ -191,6 +196,19 @@ bool plat_screen_shader_in_frame(void);   /* required */
  * frame drawn over it showed those old frames again, a menu closed a moment
  * ago among them, flickering on the still home (a Brick tester, 2026-11-21). */
 bool plat_screen_kept(void);   /* required */
+/* `src` of `tex` in `dst`, upright: a video's picture that lies on its side (a
+ * phone held upright films so) has the quarter turns clockwise that put it
+ * right as its texture's user data (src/mp4video.c), none for any other
+ * texture. `turn` is the panel's own, in degrees clockwise. */
+static inline int plat_copy_turned(SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src, SDL_FRect dst, double turn)
+{
+	const int q = (int)((uintptr_t)SDL_GetTextureUserData(tex) & 3);
+
+	/* Turned about its middle: as wide before it as it is high after */
+	if (q & 1) dst = (SDL_FRect){ dst.x + (dst.w - dst.h) / 2, dst.y + (dst.h - dst.w) / 2, dst.h, dst.w };
+	return q || turn != 0 ? SDL_RenderCopyExF(r, tex, src, &dst, turn + 90 * q, NULL, SDL_FLIP_NONE)
+	                      : SDL_RenderCopyF(r, tex, src, &dst);
+}
 /* A video picture UNDER the screen, for the next plat_present only: MP4's
  * player, called at the start of a frame in place of clearing it. The frame
  * is `bg` everywhere, then the `src` part of `tex` (which may be NULL; `src`
@@ -237,6 +255,11 @@ bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share);
 bool plat_sign_shown(void);   /* optional: false */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
+/* The screen as it is drawn now, not shown, for launch.sh to put on the panel
+ * once a port or an app has ended, until the launcher has drawn again
+ * (src/kernelfb.h). False, and no file, where the panel shows no picture
+ * between two programs, or keeps the last one's by itself. */
+bool plat_save_back(const char *path);   /* optional: false */
 /* The size of plat_save_screen_hidden's picture as it is seen, landscape,
  * where it is the panel's own; false where the device saves the canvas at
  * usbdrive's 480 rows (src/usbdrive_pics.h) */
@@ -323,8 +346,24 @@ bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
  * own that their kernel leaves off (src/device/brick_hw.c). True where it
  * is on now, or where the lights need nothing. */
 bool plat_lights_power(bool on);   /* optional: true, nothing to power */
+
+/* The picture should move: a TV came on a display port, or went, since this
+ * launcher started. The screens answer with display_handoff (src/app.h), and
+ * launch.sh starts Diatom and the launcher again on the other display
+ * (ZYPEROS_DISPLAY_FLAG). Read by the screen or game that owns the current
+ * display; never blocks. */
+bool plat_display_changed(void);   /* optional: false, one display */
+/* Whether files are on their way, which the move would end: `busy` says so, set
+ * once by the launcher. A TV that comes waits until it is false, the picture
+ * staying on the panel; one that goes never waits, as nothing shows the
+ * picture then. None set, nothing waits. */
+void plat_on_display_wait(bool (*busy)(void));   /* shared: platform.c */
+bool plat_display_waits(void);   /* shared: platform.c */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
+/* How many presses the screens were given since the start: whether one came
+ * since something was asked for, on whatever page */
+unsigned plat_presses(void);   /* shared: platform.c */
 void plat_input_flush(void);   /* required */
 /* A keyboard plugged into the handheld types in the on-screen keyboard
  * (src/keyboard.c): plat_text(true) as it opens, false as it goes. While on,
@@ -377,6 +416,35 @@ void plat_input_settle(in_state *st);   /* required */
 /* `b` pressed this frame, or held and its repeat due (src/keyrepeat.h). Up
  * and Down are a list's, and repeat sooner the longer they are held
  * (repeat_list_rate); every other button keeps the one pace. */
+
+/* The lid, on a handheld whose profile says it has one (`lid`; src/lid.h says
+ * what shutting it does).
+ *
+ * plat_lid_event: the switch now, LID_CLOSED, LID_OPEN, or LID_NO_LID while
+ * the kernel has made no node for it (a driver that probes after the launcher
+ * started is looked for again). Read once a frame, and by the sleep right
+ * before it asks the kernel.
+ *
+ * plat_lid_suspend: sleep until something wakes the handheld, `s` seconds at
+ * most, and say in `r` how it went, POWER as what woke it among it
+ * (lid_suspend, lid_alarm and lid_irqs are its pieces). */
+int  plat_lid_event(void);   /* optional: LID_NO_LID */
+void plat_lid_suspend(unsigned s, lid_slept *r);   /* optional: ENOTSUP */
+/* The lid's frame (src/lidrun.c): run at the end of every plat_input_poll.
+ * None on a handheld with no lid, and none is called. */
+void plat_on_lid(void (*frame)(in_state *st));   /* shared: platform.c */
+/* Whether the lid is shut, as that frame has it: POWER is then a hold in
+ * either mode, its click plat_power_clicked's; and whether the screen stays
+ * dark for it, which a platform file's plat_backlight asks before it lights */
+void plat_lid_set(bool shut, bool dark);   /* shared: platform.c */
+bool plat_lid_shut(void);   /* shared: platform.c */
+bool plat_lid_dark(void);   /* shared: platform.c */
+/* True once after the lid was opened: somebody is there, as at a press */
+bool plat_lid_opened(void);   /* shared: platform.c */
+/* The handheld turned off by the launcher itself, on whatever screen reads
+ * `st`: a hold of POWER done, which goes through the lock as one does */
+void plat_power_turn_off(in_state *st);   /* shared: platform.c */
+
 bool in_repeat(in_state *st, in_button b);
 /* The same at the one pace for Up and Down too: what is not a list (a
  * jump along a row, the home's and the cover row's Up and Down; the
@@ -483,11 +551,25 @@ typedef struct {
 	                           * once, a minute into play, if not there yet */
 	int         console;
 	const char *cheevos;
+	const char *option_key, *option_value; /* game override before RUN, independent of the Pak */
 } plat_game_run;
 bool plat_resident_send(const plat_game_run *run);   /* shared: resident.c */
 int  plat_resident_wait(void);   /* shared: resident.c */
 /* Whether the game last sent has said RUNNING: its first frame is up */
 bool plat_resident_started(void);   /* shared: resident.c */
+
+/* Ask the running game to pause for the launcher's own reason, which
+ * plat_resident_paused_for then says: "power" or "lid". False when no game
+ * runs, one is ending, or a pause is asked for already. */
+bool plat_resident_pause_for(const char *why);   /* shared: resident.c */
+/* The game's battery save on the card now: Diatom's FLUSH, answered FLUSHED
+ * once it is written, where its own look comes every eighth frame and writes
+ * once a second at most. And its state into `path`: SAVE, answered SAVED or
+ * the ERROR that says it could not. True when it was said in time; a flush
+ * with no game to ask is true. Lines that come meanwhile are kept for the next
+ * reader, in order. */
+bool plat_resident_flush(unsigned timeout_ms);   /* shared: resident.c */
+bool plat_resident_save(const char *path, unsigned timeout_ms);   /* shared: resident.c */
 
 /* Why the game last sent never started, when Diatom says: its ERROR before
  * RUNNING, a core that would not load (plat_start_error, src/startfail.h).
@@ -507,10 +589,11 @@ const char *plat_resident_error(void);   /* shared: resident.c */
 void plat_resident_on_unlock(void (*fn)(int id));   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when Diatom reports its speed step,
- * in halves (2 is 1x, 3 is 1.5x, up to 6, 3x, and 0 for Max): on every
- * SELECT+R2, SELECT+L2 and Fast Forward, and again when a game resumes fast.
+ * in quarters (4 is 1x, 6 is 1.5x, up to 12, 3x, 1 to 3 slow motion's, and 0
+ * for Max): on every step, Fast Forward and slow motion, and again when a game
+ * resumes fast; not where Diatom has said it on the game's picture itself.
  * A callback for the unlock's reason. NULL to stop. */
-void plat_resident_on_speed(void (*fn)(int half));   /* shared: resident.c */
+void plat_resident_on_speed(void (*fn)(int quarters));   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when R2 turned a PSP game's d-pad
  * into the left stick (true) or back (false): RUN stick=toggle, Diatom's
@@ -537,7 +620,8 @@ bool plat_resident_set_stick(const char *mode);   /* shared: resident.c */
  * their ERRORs. The menu's own SAVE and LOAD are answered the same way, so a
  * callback acts on a path it asked for. The last two nobody asks for: the
  * game's own save (its .srm, the path) that the card did not take, in play
- * (Diatom tries it again) and as the game ended. NULL to stop. */
+ * (Diatom tries it again) and as the game ended, where the state the next
+ * start goes on from is one too. NULL to stop. */
 enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
@@ -562,7 +646,8 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path));   /
 /* What the PAUSED that made plat_resident_wait return RES_PAUSED was for:
  * "reset" (Reset Game's hotkey: ask first) or "quit" (Quit's: stop),
  * "lock" (MENU's lock chord), "power" (POWER clicked with music playing,
- * the launcher's own PAUSE: the lock too), "link" (the other linked
+ * the launcher's own PAUSE: the lock too), "lid" (the lid shut over it, its
+ * own PAUSE too: held until it opens), "link" (the other linked
  * handheld's menu: held until Diatom says LINKBACK, src/link_screen.h's
  * link_held), "" for MENU's, the menu */
 const char *plat_resident_paused_for(void);   /* shared: resident.c */
@@ -712,6 +797,16 @@ bool plat_resident_refused(char *out, size_t n);              /* shared: residen
  * the display go (Diatom's SHOWN; its RUNNING from one that says no SHOWN):
  * true once, and never after a pause */
 bool plat_resident_shown(void);                               /* shared: resident.c */
+/* Whether this Diatom knows SETREC begin=1 (READY's begins=1): one from before
+ * it, beside this launcher in a folder whose copy was cut short, would answer
+ * nothing */
+bool plat_resident_begins(void);                              /* shared: resident.c */
+/* How long the game's own recording had run as Diatom paused it, ms; -1 where
+ * it did not say (PAUSED recms=) */
+long plat_resident_rec_ms(void);                              /* shared: resident.c */
+/* The last game ended itself with no state to go on from: the one that is
+ * there is from before the player left it (keep_refused_resume) */
+bool plat_resident_left_none(void);              /* shared: resident.c */
 /* The stylus of a game with two screens, as Diatom last said (STYLUS on=):
  * R2 turns it in the game, where this process cannot see. Off at every RUN.
  * _note records what the menu just asked for, so the row says it at once. */
@@ -749,6 +844,7 @@ void plat_request_poweroff(void);   /* shared: platform.c */
 /* A power-off has begun, or is over without one (ZYPEROS_ENDING_FLAG) */
 void plat_ending(bool on);          /* shared: platform.c */
 void plat_request_reboot(void);   /* shared: platform.c */
+void plat_request_display(void);   /* shared: platform.c */
 
 /* The two level scales, stated once. ZyperOS shares them verbatim with
  * launch.sh and with Diatom, so a level crossing the socket needs no
@@ -907,6 +1003,19 @@ speaker_quiet_kind plat_speaker_quiet_kind(void);   /* optional: not proven */
  * the hardware rather than one telling the other something it could get wrong. */
 bool plat_headphones_present(void);   /* optional: false */
 
+/* Whether that answer is a reading: false where the jack has no line the
+ * handheld can read (the R36S's), so headphones may be in and nothing says
+ * so. The RG35XX SP reads its jack and says false here: a yes starts the
+ * tutorial at full volume (src/main.c), and that level was walked by ear on
+ * one unit alone. */
+bool plat_headphones_known(void);   /* optional: false */
+
+/* The handheld reads its jack, and has no answer now: its switch was not
+ * found, or a read of it failed. Headphones may be in, so what is right for
+ * the speaker alone waits (src/spktune.h). False where the jack is never
+ * read. */
+bool plat_headphones_unread(void);   /* optional: false */
+
 /* A USB sound card is plugged in: a USB-C DAC, where the port can be a host.
  * False on a device whose port can't be one safely (the Brick). */
 bool plat_usb_audio_present(void);   /* optional: false */
@@ -1064,7 +1173,8 @@ bool plat_throttle_set(int c);   /* optional: false, nothing written */
  * whether the charge limit holds it. False with no battery to read. A line
  * in /tmp/zyperos_fake_charge stands in for the gauge, "PCT MA MV
  * [wall|computer [ONLINE [HELD]]]" ("62 1480 4120 wall 1"), for testing the
- * screen from a shell. */
+ * screen from a shell. On a computer, a line in that file's name in
+ * $ZYPEROS_FLAG_DIR (plat_flag) stands in for the cable too. */
 struct ch_reading;
 bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 
@@ -1075,6 +1185,9 @@ bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
 /* ...and whether this handheld is one with such a charger, for the words */
 bool plat_charge_needs_off(void);   /* optional: false */
+/* Whether this board charges on its USB port although its profile's usb_port
+ * says no_charge, one profile being for several boards */
+bool plat_usb_port_charges(void);   /* optional: false */
 
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and
@@ -1082,7 +1195,7 @@ bool plat_charge_needs_off(void);   /* optional: false */
  * (charge_control_start_threshold). The fake gauge above has one, written to
  * /tmp/zyperos_fake_charge_limit. */
 bool plat_charge_limit_supported(void);   /* optional: false */
-void plat_charge_limit_set(int pct);   /* optional: nothing */
+bool plat_charge_limit_set(int pct);   /* optional: false; true once the end threshold was accepted */
 
 /* Whether the device has a Wi-Fi or Bluetooth radio at all - not whether it
  * is on. A radio that is off is the player's to turn on; a device without one

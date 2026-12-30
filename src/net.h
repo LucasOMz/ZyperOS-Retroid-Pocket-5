@@ -81,7 +81,7 @@ long net_get_hdr_answer(const char *url, const char *header, char *out,
 
 /* Many small files in one curl - one process, one connection, one TLS
  * handshake - for a worker thread: blocks for at most `timeout_s` in all.
- * Each lands at paths[i] only when what came back starts as a PNG does, so a
+ * Each lands at paths[i] only when what came back is a PNG to its end, so a
  * 404's page or a cut transfer never stands where a later run would take it
  * for a badge. Returns how many landed. Badges are 64 pixels and a set has
  * up to two hundred: a curl each was a second per five of them on the
@@ -267,6 +267,21 @@ typedef struct {
 bool net_request(const net_req *q, net_reply *out);
 /* A reply that carried a token, wiped before it is freed */
 void net_reply_wipe(net_reply *r);
+
+/* A large file read as it comes, from byte `from` on, for a worker that keeps
+ * a part of it in memory (src/farvid.h). `begins` is told once what the server
+ * answered: its status, the byte the body starts at and the whole file's size,
+ * 0 where it did not say; false and nothing is read. `data` is each piece, in
+ * order; while it has not returned nothing more is asked of the network, and
+ * the server waits. False, and the request ends there. Nothing for NET_QUIET_S
+ * ends it too. `max`, `json` and `part` are not used. True when an answer
+ * began. */
+#ifndef NET_QUIET_S
+#define NET_QUIET_S 10
+#endif
+typedef bool (*net_begins)(void *ctx, int http, long long at, long long size);
+typedef bool (*net_data)(void *ctx, const void *p, size_t n);
+bool net_stream(const net_req *q, long long from, net_begins begins, net_data data);
 
 /* Several files from one server over one connection, one after another: the
  * small pictures of an album. Each lands at its path once it is whole, and

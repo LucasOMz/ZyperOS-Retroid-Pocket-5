@@ -73,7 +73,11 @@ def walk(tmp, card, desk, page):
                 w.state()
         w.press('select')
         dw.until(lambda: str(w.state().get('screen')).startswith('MP4') or w.at('Quick Settings'))
+        if w.at('Quick Settings'):       # MP4 is its first tile
+            w.press('a')
+            dw.until(lambda: str(w.state().get('screen')).startswith('MP4'))
         up = w.state().get('screen')
+        check(str(up).startswith('MP4'), f'{page}: MP4 is over it ("{up}")')
         w.press('power')
         gone = dw.until(lambda: p.poll() is not None, 20)
         check(gone, f'{page}: POWER in "{up}" over it ends the launcher'

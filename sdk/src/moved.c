@@ -3,9 +3,10 @@
  * moved or renamed on a card.
  *
  * The system knows a thing on a card by its path: a song's line in a
- * playlist, a favorite, how far a video was played, a game's saves. An
- * app that moves one says so here, right after the move, and those follow
- * it. No page and no question, and no event: the app does not wait.
+ * playlist or in the favorites, its plays, an album's picture, how far a
+ * book or a video was played. An app that moves one says so here, right
+ * after the move, and those follow it. No page and no question, and no
+ * event: the app does not wait.
  *
  * What the call answers is "taken", never "true". The system takes each
  * pair by its form, keeps the list on the card, and proves the whole of it

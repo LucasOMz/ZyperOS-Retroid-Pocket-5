@@ -331,8 +331,22 @@ static void proc_case(struct kernel k, enum zyrun_proc want, int want_err, const
 		       want_err, steps);
 	check(got == want && err == want_err && strcmp(k.did, steps) == 0, what);
 }
+/* Linux 4.9 uses one procfs superblock per PID namespace. Even after
+ * unshare(CLONE_NEWNS), mounting it again on its own root fails with
+ * EBUSY (fs/namespace.c, do_add_mount). Model both calls at the probe's
+ * actual target. The system mounted /proc with the required options. */
+static int proc49_mount(void *at, const char *options)
+{
+	if (options) return EINVAL;
+	return !strcmp(at, "/proc") ? EBUSY : 0;
+}
+static bool proc49_yes(void *at) { (void)at; return true; }
+static int proc49_ro(void *at) { (void)at; return 0; }
+
 static void proc_in_the_box(void)
 {
+	static const struct zyrun_proc_ops old = { proc49_mount, proc49_yes, proc49_yes, proc49_ro, proc49_yes };
+	int err;
 	static const enum zyrun_proc ALL[] = { ZYRUN_PROC_ITS_OWN, ZYRUN_PROC_WHOLE, ZYRUN_PROC_NO_MOUNT,
 		                               ZYRUN_PROC_WRITABLE, ZYRUN_PROC_SHOWS };
 	const char *const closed = "mount-own sys? hidden? read-only read-only?";
@@ -341,6 +355,8 @@ static void proc_in_the_box(void)
 	int ok = 1;
 
 	printf("/proc in the box\n");
+	check(zyrun_proc_probe(&old, &err) == ZYRUN_PROC_WHOLE && !err,
+	      "Linux 4.9: the probe can mount the same procfs without covering its own root");
 	proc_case((struct kernel){ .own = 0, .sys = false }, ZYRUN_PROC_ITS_OWN, 0, "mount-own sys?",
 	          "Linux 5.8 on: the mount takes its options, no sys is in it: the app's own processes, nothing more to do");
 	proc_case((struct kernel){ .own = EINVAL, .plain = 0, .sys = true, .hidden = true, .is_ro = true }, ZYRUN_PROC_WHOLE,
@@ -362,6 +378,8 @@ static void proc_in_the_box(void)
 	          "a mount refused for another reason is no mount: nothing else is tried");
 	proc_case((struct kernel){ .own = EINVAL, .plain = ENODEV }, ZYRUN_PROC_NO_MOUNT, ENODEV, "mount-own mount-plain",
 	          "nor is a kernel with no /proc at all");
+	proc_case((struct kernel){ .own = EINVAL, .plain = EBUSY }, ZYRUN_PROC_NO_MOUNT, EBUSY, "mount-own mount-plain",
+	          "a busy mount is still a refusal, never evidence that the existing mount is safe");
 	snprintf(group, sizeof group, "rw,gid=%d,hidepid=2", ZYRUN_PROC_GROUP);
 	check(zyrun_proc_hides(group) && zyrun_proc_hides("hidepid=2,gid=65533") && !zyrun_proc_hides("rw,hidepid=2") &&
 	      !zyrun_proc_hides("rw,gid=65533") && !zyrun_proc_hides("rw,gid=65533,hidepid=1") &&
@@ -1433,8 +1451,27 @@ static void filter(void)
 	check(zyrun_aarch64.arch == AARCH64, "the handhelds' is AUDIT_ARCH_AARCH64");
 }
 
+static void closed_libraries(void)
+{
+	check(zyrun_closed_library("libmali.so.0.32.0", "/boot/closed/c281fdb19a4384e4-libmali.so.0.32.0") &&
+	      zyrun_closed_library("libEGL.so", "/boot/closed/cd2a2ce9b2593eb9-libEGL.so") &&
+	      zyrun_closed_library("libpvrNULL_WSEGL.so", "/boot/closed/6313de319dac321e-libpvrNULL_WSEGL.so"),
+	      "the library's own link names its copy on the boot partition");
+	check(!zyrun_closed_library("libgbm.so.1", "libmali.so.0.32.0") &&
+	      !zyrun_closed_library("libEGL.so.1", "/boot/closed/cd2a2ce9b2593eb9-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/cd2a2ce9b2593eb9-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/../cd2a2ce9b2593eb9-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/cd2a2ce9b2593ebz-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/cd2a2ce9b2593eb-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/") &&
+	      !zyrun_closed_library("libEGL.so/other", "/boot/closed/cd2a2ce9b2593eb9-libEGL.so/other") &&
+	      !zyrun_closed_library("rgx.fw.22.102.54.38", "/boot/closed/262026355671bc0f-rgx.fw.22.102.54.38"),
+	      "no aliases, other paths, wrong sums, folders or firmware");
+}
+
 int main(void)
 {
+	closed_libraries();
 	command_lines();
 	probe_words();
 	levels();

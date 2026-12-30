@@ -52,18 +52,16 @@ static int art_of(SDL_Renderer *r, saver_card *c, const char *tag)
 
 /* Zyper looks over the game's box (DESIGN.md 11.37): he stands behind it, on its own cells, his head up,
  * and only the HEAD_ROWS of his head that are over its top show: his ears, his eyes and his nose.
- * `up` is how far he is up, 0 to 1: a new clip and he is down behind the box until it has faded in.
- * (x, top) is where his picture's corner is when he is up. */
+ * (x, box_top) is where his picture's left edge and the box's top are. */
 #define HEAD_ROWS 11
 #define HEAD_COLS 27   /* his picture's cells before his head begins: his tail's tip stays behind the box */
 #define HEAD_FIRST 14   /* ...and the rows of it over his head's top, his head up */
 
-static void head_draw(SDL_Renderer *r, saver_card *c, float x, float box_top, float u, float up, Uint8 al, unsigned now)
+static void head_draw(SDL_Renderer *r, saver_card *c, float x, float box_top, float u, unsigned now)
 {
 	uint8_t cells[ZY_BODY_ROWS][ZY_BODY_COLS];
 	uint32_t px[ZY_BODY_ROWS * ZY_BODY_COLS];
 	const zy_body_pose pose = { .squash = 1, .pitch = .8f, .shut = saver_card_blinks(now) };
-	const float down = (1 - up * up * (3 - 2 * up)) * (float)(HEAD_ROWS + 1) * u;
 	/* To the box's top and no row short of it: the box is drawn after him, over what is under its top */
 	const SDL_Rect over = { (int)(x + (float)HEAD_COLS * u), 0, ZYPEROS_SCREEN_W, (int)box_top + ((float)(int)box_top < box_top) };
 
@@ -81,9 +79,8 @@ static void head_draw(SDL_Renderer *r, saver_card *c, float x, float box_top, fl
 		px[i] = of ? 0xFF000000u | zy_rgb[of] : 0;
 	}
 	SDL_UpdateTexture(c->head, NULL, px, ZY_BODY_COLS * (int)sizeof *px);
-	SDL_SetTextureAlphaMod(c->head, al);
 	SDL_RenderSetClipRect(r, &over);
-	SDL_RenderCopyF(r, c->head, NULL, &(SDL_FRect){ x, box_top - (float)(HEAD_FIRST + HEAD_ROWS) * u + down, (float)ZY_BODY_COLS * u, (float)ZY_BODY_ROWS * u });
+	SDL_RenderCopyF(r, c->head, NULL, &(SDL_FRect){ x, box_top - (float)(HEAD_FIRST + HEAD_ROWS) * u, (float)ZY_BODY_COLS * u, (float)ZY_BODY_ROWS * u });
 	SDL_RenderSetClipRect(r, NULL);
 }
 
@@ -175,25 +172,86 @@ SDL_Rect saver_card_place(SDL_Renderer *r, saver_card *c, const saver_card_words
 	return place(r, c, w).q;
 }
 
-void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, float alpha, unsigned now)
+/* All that is drawn after this is `by` units lower, in whole pixels of the
+ * panel, so a box, its words and its console go as one picture and each keeps
+ * its own pixels */
+static SDL_Rect slide(SDL_Renderer *r, float by)
 {
-	const float part = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
-	const Uint8 al = (Uint8)(255 * part + 0.5f);
-	const SDL_Color text = ui_fade(UI_TEXT, part), dim = ui_fade(UI_TEXT_DIM, part);
+	SDL_Rect was, view;
+	float sx, sy;
+
+	SDL_RenderGetScale(r, &sx, &sy);
+	SDL_RenderSetScale(r, 1, 1);
+	SDL_RenderGetViewport(r, &was);
+	view = was;
+	view.y += (int)lroundf(by * sy);
+	SDL_RenderSetViewport(r, &view);
+	SDL_RenderSetScale(r, sx, sy);
+	return was;
+}
+
+void saver_slide_end(SDL_Renderer *r, const SDL_Rect *was)
+{
+	float sx, sy;
+
+	SDL_RenderGetScale(r, &sx, &sy);
+	SDL_RenderSetScale(r, 1, 1);
+	SDL_RenderSetViewport(r, was);
+	SDL_RenderSetScale(r, sx, sy);
+}
+
+int saver_top_cells(void)
+{
+	/* The keys' two lines, and the time as tall as that */
+	const int keys = 2 * pixelbox_cells(18) + pixelbox_cells(DS_HINT_GLYPH + DS_LINE_META);
+
+	return SDL_max(keys, pixelbox_time_h());
+}
+
+SDL_Rect saver_time_place(void)
+{
+	const float u = pixelbox_cell(), at = (float)pixelbox_cells(48) * u;
+	struct tm tm;
+
+	if (!clock_saver_time(&tm)) return (SDL_Rect){ 0 };
+	return (SDL_Rect){ (int)at, (int)at, (int)((float)(pixelbox_time_w(&tm, g_clock24, pixelbox_cells(26)) + 1) * u) + 1,
+	                   (int)((float)(saver_top_cells() + 1) * u) + 1 };
+}
+
+SDL_Rect saver_top_slide(SDL_Renderer *r, float in)
+{
+	return slide(r, (in - 1) * (float)(pixelbox_cells(48) + saver_top_cells() + 2) * pixelbox_cell());
+}
+
+static void time_draw(SDL_Renderer *r, saver_card *c, float in)
+{
+	const float at = (float)pixelbox_cells(48) * pixelbox_cell();
+	struct tm tm;
+	SDL_Rect was;
+
+	if (!clock_saver_time(&tm)) return;
+	was = saver_top_slide(r, in);
+	pixelbox_time(r, &c->time_box, at, at, saver_top_cells(), pixelbox_cells(26), &tm, g_clock24);
+	saver_slide_end(r, &was);
+}
+
+void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, float in, unsigned now)
+{
+	const SDL_Color text = UI_TEXT, dim = UI_TEXT_DIM;
 	TTF_Font *fl = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_META), *ft = ui_face_at(34, true);
 	card_at at;
+	SDL_Rect was;
 	int x, y;
 
-	if (!al) return;
+	if (in <= 0) return;
+	time_draw(r, c, in);
 	at = place(r, c, w);
+	was = slide(r, (1 - in) * (float)(ZYPEROS_SCREEN_H - at.q.y + 1));
 	x = (int)(at.x + (float)(at.tile + pixelbox_cells(26)) * at.u);
 	y = (int)(at.y + (float)pixelbox_cells(18) * at.u);
-	if (at.head) head_draw(r, c, at.head_x, at.y, at.u, part, al, now);
-	pixelbox_draw(r, &c->box, at.x, at.y, at.w, at.h, at.tile, at.console ? ui_sys_mark(w->accent) : 0, al);
-	if (at.console) {
-		SDL_SetTextureAlphaMod(c->art, al);
-		SDL_RenderCopyF(r, c->art, NULL, &at.stand);
-	}
+	if (at.head) head_draw(r, c, at.head_x, at.y, at.u, now);
+	pixelbox_draw(r, &c->box, at.x, at.y, at.w, at.h, at.tile, at.console ? ui_sys_mark(w->accent) : 0, 255);
+	if (at.console) SDL_RenderCopyF(r, c->art, NULL, &at.stand);
 	/* The system in the quiet line over the name, as a notice says its
 	 * heading over its body */
 	if (at.over[0]) {
@@ -205,15 +263,7 @@ void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, 
 		ui_text(r, ft, at.name[i], x, ui_cap_y(ft, y + i * DS_LINE_META + DS_LINE_META / 2), -1, text);
 	y += (at.small ? at.names * DS_LINE_META : ui_font_line(UI_F_LABEL)) + GAP;
 	if (at.under[0]) ui_text(r, fm, at.under, x, ui_line_y(UI_F_META, y), -1, dim);
-}
-
-void saver_time_draw(SDL_Renderer *r, pixelbox *b)
-{
-	const float at = (float)pixelbox_cells(48) * pixelbox_cell();
-	const int keys = 2 * pixelbox_cells(18) + pixelbox_cells(DS_HINT_GLYPH + DS_LINE_META);
-	struct tm tm;
-
-	if (clock_saver_time(&tm)) pixelbox_time(r, b, at, at, SDL_max(keys, pixelbox_time_h()), pixelbox_cells(26), &tm, g_clock24);
+	saver_slide_end(r, &was);
 }
 
 void saver_card_free(saver_card *c)
@@ -221,5 +271,6 @@ void saver_card_free(saver_card *c)
 	if (c->art) SDL_DestroyTexture(c->art);
 	if (c->head) SDL_DestroyTexture(c->head);
 	pixelbox_free(&c->box);
+	pixelbox_free(&c->time_box);
 	memset(c, 0, sizeof *c);
 }

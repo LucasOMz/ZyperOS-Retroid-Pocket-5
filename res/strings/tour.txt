@@ -161,18 +161,18 @@ ko = 즐겨찾기 등록
 ru = В избранное
 
 [tour.fav.line]
-note = Comes right after "Press X for a game's details.": the details are the page X opens, Favorite is one of its rows (controls.favorite, written as there), and A on it marks the game. One line, centered: keep it short.
-en = In the details, press A on Favorite.
-zh-Hans = 在详情中选中“收藏”，按 A。
-es = En los detalles, presiona A en Favorito.
-pt-BR = Nos detalhes, aperte A em Favorito.
-fr = Dans les détails, choisissez Favori avec A.
-de = Drücke in den Details A auf Favorit.
-ja = 詳細の「お気に入り」で A を押します。
-it = Nei dettagli, premi A su Preferito.
-vi = Trong phần chi tiết, nhấn A ở Yêu thích.
-ko = 게임 정보의 즐겨찾기에서 A를 눌러요.
-ru = В подробностях нажмите A на «В избранное».
+note = Comes right after "Press X for a game's details.": the details are the page X opens, where Y favorites the game from any row. On the shelf itself Y starts a game from the start, so the line says "in the details". Favorites is the home's list of favorite games. One line, centered: keep it short.
+en = In the details, press Y to add a favorite.
+zh-Hans = 在详情中按 Y 加入收藏。
+es = Presiona Y en los detalles para marcarlo.
+pt-BR = Aperte Y nos detalhes para favoritar.
+fr = Dans les détails, Y l'ajoute aux Favoris.
+de = In den Details merkst du es mit Y.
+ja = 詳細の Y でお気に入りに追加します。
+it = Nei dettagli, premi Y per i Preferiti.
+vi = Trong phần chi tiết, nhấn Y để thêm vào yêu thích.
+ko = 게임 정보에서 Y를 누르면 즐겨찾기에 추가해요.
+ru = В подробностях Y добавляет игру в избранное.
 
 [tour.x.title]
 en = See the Details
@@ -239,7 +239,7 @@ ja = %s 長押しでどこでも設定を開けます。
 it = Tieni %s per le impostazioni, ovunque.
 vi = Giữ %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 길게 누르면 설정이 열려요.
-ru = Удерживайте %s, чтобы открыть настройки, на любом экране.
+ru = Держите %s, чтобы открыть настройки.
 
 [tour.menu.other]
 note = The MENU lesson's note after five seconds with no MENU pressed, or a wrong press, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
@@ -409,6 +409,48 @@ vi = Giữ %s, rồi nhấn %s để chụp.
 ko = %s를 누른 채 %s를 누르면 찍혀요.
 ru = Удерживайте %s, затем %s: снимок.
 
+[tour.record.title]
+note = The lesson after Take a Screenshot, on a handheld that records: the same two buttons held start a recording of the game, and held again end it. Short, as the other lessons' titles.
+en = Record a Game
+zh-Hans = 录制游戏
+es = Grabar un juego
+pt-BR = Gravar um jogo
+fr = Enregistrer un jeu
+de = Spiel aufnehmen
+ja = ゲームを録画
+it = Registra un gioco
+vi = Quay video trò chơi
+ko = 게임 녹화하기
+ru = Запись игры
+
+[tour.record.line]
+note = Under the title: %s is the two buttons as one, MENU+L1 or FN+L1. Held for a moment they start the recording; a short press of them then ends it. As hotkeys.shot_note. Keep it on one line, about 40 letters.
+en = Hold %s to record, press to stop.
+zh-Hans = 长按 %s 开始录像，短按停止。
+es = Mantén %s: grabar. Pulsa: parar.
+pt-BR = Segure %s: gravar. Aperte: parar.
+fr = Maintenir %s : filmer. Appui : arrêt.
+de = %s halten: filmen. Drücken: Stopp.
+ja = %s 長押しで録画、押すと停止。
+it = Tieni %s: registra. Premi: ferma.
+vi = Giữ %s để quay, nhấn để dừng.
+ko = %s 길게 눌러 녹화, 짧게 눌러 중지.
+ru = Держите %s: запись. Нажмите: стоп.
+
+[tour.record.note]
+note = Record a Game's second line, on a handheld that records games alone and not its whole screen: which systems' games depends on the handheld. It must not promise every game.
+en = In a game, on some systems.
+zh-Hans = 仅限游戏中，部分系统支持。
+es = En un juego, en algunos sistemas.
+pt-BR = No jogo, em alguns sistemas.
+fr = En jeu, sur certains systèmes.
+de = Im Spiel, bei manchen Systemen.
+ja = ゲーム中、一部のシステムで。
+it = In gioco, su alcuni sistemi.
+vi = Trong trò chơi, ở một số hệ máy.
+ko = 게임 중, 일부 시스템에서 돼요.
+ru = В игре, на некоторых системах.
+
 [tour.lock.title]
 note = The lesson after Take a Screenshot: MENU held with a button locks the handheld on every screen, in a game too (MENU > System > Hotkeys' Lock Screen). Short, as the other lessons' titles.
 en = Lock the Screen
@@ -479,32 +521,19 @@ vi = Giữ SELECT và START %s giây để mở khóa.
 ko = SELECT와 START를 %s초 누르면 풀려요.
 ru = Удерживайте SELECT+START %s с — разблокировка.
 
-[tour.select.title]
-en = Music
-zh-Hans = 音乐
-es = Música
-pt-BR = Música
-fr = Musique
-de = Musik
-ja = 音楽
-it = Musica
-vi = Âm nhạc
-ko = 음악
-ru = Музыка
-
 [tour.select.line]
-note = MP4 is the media player's name. The widest line of the tutorial already: keep it no longer.
-en = Press SELECT to open MP4, the media player.
-zh-Hans = 按 SELECT 打开 MP4 媒体播放器。
-es = Presiona SELECT para abrir MP4, el reproductor.
-pt-BR = Aperte SELECT para abrir o player MP4.
-fr = Appuyez sur SELECT pour ouvrir le lecteur MP4.
-de = Drücke SELECT für MP4, den Mediaplayer.
-ja = SELECT でプレーヤーの MP4 を開きます。
-it = Premi SELECT per aprire MP4, il lettore.
-vi = Nhấn SELECT để mở MP4, trình phát media.
-ko = SELECT를 누르면 미디어 플레이어 MP4가 열려요.
-ru = Нажмите SELECT, чтобы открыть MP4, медиаплеер.
+note = Quick Settings is the sheet SELECT opens, named as quick.name names it. Keep it about as long as English's.
+en = Press SELECT to open Quick Settings.
+zh-Hans = 按 SELECT 打开快捷设置。
+es = Presiona SELECT para la Configuración rápida.
+pt-BR = Aperte SELECT para as Configurações rápidas.
+fr = Appuyez sur SELECT pour les Paramètres rapides.
+de = Drücke SELECT für Schnelleinstellungen.
+ja = SELECT でクイック設定を開きます。
+it = Premi SELECT per le Impostazioni rapide.
+vi = Nhấn SELECT để mở Cài đặt nhanh.
+ko = SELECT를 누르면 빠른 설정이 열려요.
+ru = SELECT открывает быстрые настройки.
 
 [tour.select.note]
 note = L2/R2 change the song: MP4's while it plays, else the menu music's. A note beside Zyper's corner: keep it about as long as English's.
@@ -519,6 +548,20 @@ it = L2/R2 cambiano brano.
 vi = L2/R2 phát bài trước hoặc bài sau.
 ko = L2/R2로 이전·다음 곡을 재생해요.
 ru = L2/R2 — предыдущая или следующая песня.
+
+[tour.select.game]
+note = Under the lesson once SELECT was pressed: the same sheet over a game, MENU first and SELECT after it, not the two held together. Keep it about as long as English's.
+en = In a game, press MENU, then SELECT.
+zh-Hans = 游戏中：先按 MENU，再按 SELECT。
+es = En juego: MENU y luego SELECT.
+pt-BR = No jogo: MENU e depois SELECT.
+fr = En jeu : MENU, puis SELECT.
+de = Im Spiel: MENU, dann SELECT.
+ja = ゲーム中は MENU、次に SELECT。
+it = In gioco: MENU, poi SELECT.
+vi = Trong trò chơi: MENU, rồi SELECT.
+ko = 게임 중에는 MENU, 그다음 SELECT.
+ru = В игре нажмите MENU, затем SELECT.
 
 [tour.vol.title]
 en = Volume
@@ -626,7 +669,7 @@ ja = POWER 長押しでセーブして電源を切ります。
 it = Tieni premuto POWER per salvare e spegnere.
 vi = Giữ POWER để lưu và tắt máy.
 ko = POWER를 길게 누르면 저장 후 꺼져요.
-ru = Удерживайте POWER, чтобы сохранить и выключить.
+ru = Держите POWER, чтобы сохранить и выключить.
 
 [tour.power.note]
 note = The tutorial keeps the handheld on when POWER is pressed in this step.
@@ -756,7 +799,7 @@ ja = あとで MENU > ホーム画面 で変更できます。
 it = Puoi cambiarla in MENU > Schermata Home.
 vi = Có thể đổi sau trong MENU > Màn hình chính.
 ko = 나중에 MENU > 홈 화면에서 바꿀 수 있어요.
-ru = Позже это можно изменить в MENU > Главный экран.
+ru = Потом можно сменить в MENU > Главный экран.
 
 [tour.saver.title]
 en = Your screensaver
@@ -797,6 +840,20 @@ it = Suoni dei pulsanti
 vi = Âm thanh nút bấm
 ko = 버튼 효과음
 ru = Звуки кнопок
+
+[tour.demo.keep]
+note = The hint by A under a screensaver shown nearly as large as the screen, in the tutorial: A keeps it as the screensaver. Beside it, B is games.back.
+en = Keep
+zh-Hans = 选定
+es = Elegir
+pt-BR = Escolher
+fr = Choisir
+de = Behalten
+ja = 決定
+it = Scegli
+vi = Chọn
+ko = 선택
+ru = Выбрать
 
 [tour.choice.listen]
 note = Under the sounds' and the menu music's choices.
@@ -1227,6 +1284,20 @@ vi = Đó là %s. Giữ cả %s nữa.
 ko = 그건 %s예요. %s도 함께 누르세요.
 ru = Это %s. Удерживайте ещё и %s.
 
+[tour.wrong.longer]
+note = In Record a Game, its two buttons let go too soon: %s is the two as one, MENU+L1 or FN+L1. In Zyper's bubble, short.
+en = Hold %s longer.
+zh-Hans = 请多按住 %s 一会儿。
+es = Mantén %s más tiempo.
+pt-BR = Segure %s por mais tempo.
+fr = Maintenez %s plus longtemps.
+de = Halte %s länger.
+ja = %s をもう少し長く押して。
+it = Tieni %s più a lungo.
+vi = Giữ %s lâu hơn nhé.
+ko = %s를 더 길게 누르세요.
+ru = Удерживайте %s дольше.
+
 [tour.wrong.chord_key]
 note = In the lock lesson, MENU alone: how the chord goes. The first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L2). One line in his bubble, beside "START: skip": keep it within English's length.
 en = Hold %s, then press %s.
@@ -1445,34 +1516,6 @@ it = SINISTRA/DESTRA
 vi = TRÁI, PHẢI hoặc A
 ko = 왼쪽·오른쪽·A
 ru = ВЛЕВО, ВПРАВО или A
-
-[tour.demo.now_playing]
-note = The stand-in MP4 screen's heading.
-en = Now Playing
-zh-Hans = 正在播放
-es = Reproduciendo
-pt-BR = Tocando agora
-fr = Lecture en cours
-de = Jetzt läuft
-ja = 再生中
-it = In riproduzione
-vi = Đang phát
-ko = 재생 중
-ru = Сейчас играет
-
-[tour.demo.mix]
-note = The stand-in MP4 screen's album: a playlist of Zyper's. tight: 328 units at menu size, beside its cover.
-en = Zyper's Mix
-zh-Hans = Zyper 的歌单
-es = Mix de Zyper
-pt-BR = Mix do Zyper
-fr = Mix de Zyper
-de = Zypers Mix
-ja = Zyper の曲
-it = Mix di Zyper
-vi = Nhạc Zyper
-ko = Zyper의 믹스
-ru = Микс Zyper
 
 [tour.demo.saved]
 note = The stand-in power-off screen's words.

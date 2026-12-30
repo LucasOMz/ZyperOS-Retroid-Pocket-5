@@ -9,7 +9,7 @@ SOC=a133
 KERNEL=brick-kernel
 KERNEL_INPUTS=scripts/build-brick-kernel.sh docker/brick-kernel buildroot/board/brick/linux buildroot/board/brick/dts scripts/apps-level.sh
 DEFCONFIG=brick_defconfig
-FRAGMENTS=zyperos/ports.config zyperos/ports-lib32gl.config
+FRAGMENTS=zyperos/ports.config zyperos/ports-lib32gl.config zyperos/sharescreen.config
 OUTPUT=/work/output-brick
 RELEASE=1
 # Its boot.scr boots the LZ4 kernel and its initramfs, rootswitch

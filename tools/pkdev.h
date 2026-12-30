@@ -25,7 +25,7 @@
 /* The backlight's rungs as its driver takes them, PK_BRIGHT_MAX + 1 of
  * them, darkest first: the launcher's ladder, from the device's levels
  * header */
-extern const unsigned char *const pkdev_ladder;
+int pkdev_brightness_raw(int level);  /* hardware units, including >255 on PWM panels */
 
 /* A file that holds the backlight's value now, for the rung nearest it
  * when the launcher never saved one (pk_levels_load); NULL where the

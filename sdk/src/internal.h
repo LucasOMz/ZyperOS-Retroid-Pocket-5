@@ -402,8 +402,6 @@ const char *zy__art_key(const char *key);
  * true, and zy__card_tick gives ZY_EV_SEND_DONE when the system answers,
  * with the end in app->send. */
 bool zy__card_send(zy_app *app, const char *const *paths, int n);
-/* Not a call of the SDK: the library's own checks alone make it (moved.c) */
-bool zy_moved(zy_app *app, const char *from, const char *to);
 /* A move said to the system (moved.c): its two records, with nothing to
  * wait for. True on a computer too, where there is no system to tell. */
 bool zy__card_moved(zy_app *app, const char *from, const char *to, bool dir);
@@ -458,6 +456,9 @@ void zy__round(zy_app *app, float x, float y, float w, float h, float r, float s
  * smooth at its edges: `n` pairs of x and y, ZY__CORNERS at most */
 #define ZY__CORNERS 64
 void zy__poly(zy_app *app, const float *xy, int n, zy_color c);
+/* The triangle that says a list goes on over its window (`up`) or under it,
+ * in text-dim: its middle and its box's top in units (details.c, sheet.c) */
+void zy__more(zy_app *app, int cx, int top, bool up);
 /* A box with round corners filled with a picture: `tex` over the whole box,
  * tinted with `c` (zy_image_draw_round) */
 struct SDL_Texture;
@@ -519,8 +520,11 @@ int zy__role_px(zy_app *app, zy_text_role role, bool *semibold);
 void zy__text_close(zy_app *app);
 
 /* The system's faces, for a typeface an app opens (font.c): Lexend first,
- * then the cuts for Chinese, Japanese and Korean */
-enum { ZY_FACE_LEXEND, ZY_FACE_ZH, ZY_FACE_JA, ZY_FACE_KO, ZY_FACE_SETS };
+ * then the cuts for Chinese, Japanese and Korean, and Cyrillic's (Inter) */
+enum { ZY_FACE_LEXEND, ZY_FACE_ZH, ZY_FACE_JA, ZY_FACE_KO, ZY_FACE_RU, ZY_FACE_SETS };
+/* A Cyrillic letter: Lexend has none, and only these are looked for in
+ * Cyrillic's face, so no other line changes its own */
+static inline bool zy__cyrillic(unsigned c) { return c >= 0x0400 && c <= 0x04FF; }
 /* SDL2_ttf, started the first time anything needs it and for as long as the
  * app is open; false where it does not start */
 bool zy__ttf(zy_app *app);
@@ -749,7 +753,7 @@ struct zy_app {
 	}                    cost;
 	int                  modals;    /* questions and keyboards open */
 	int                  keyboards; /* ...and the keyboards among them */
-	bool                 slide_drawn; /* a line slid in the frame being made */
+	bool                 slide_drawn; /* a line slid, or a sheet rose, in the frame being made */
 	bool                 slid;      /* ...and in the frame last shown */
 	bool                 drained;   /* zy_poll said there was no event, and no frame was shown since */
 	unsigned long        rounds;    /* how often it said so: the rounds of the app's loop */

@@ -344,10 +344,27 @@ static bool back(void)
 	return i < n && syncconfl_put_back(dir, F, v[i].name);
 }
 
+/* No save under the game's name, and a conflict copy: that one is the game's */
+static void alone(void)
+{
+	fresh();
+	put(dir, C1, 'b', 1900);
+	older_one('c', 600);
+}
+
+/* No save at all, and an older copy of it */
+static void none_left(void)
+{
+	fresh();
+	older_one('b', 600);
+}
+
 static const struct { const char *what; void (*make)(void); bool (*pick)(void); char gets, other; } PICK[] = {
 	{ "the other one picked", two, theirs, 'b', 'a' },
 	{ "this one kept", two, mine, 'a', 'b' },
 	{ "an older copy put back", one, back, 'b', 'a' },
+	{ "the only one there is", alone, theirs, 'b', 0 },
+	{ "an older copy put back, no save there", none_left, back, 'b', 0 },
 };
 #define PICKS (int)(sizeof PICK / sizeof *PICK)
 
@@ -371,8 +388,8 @@ static int run(int p, int at, int how)
 static void ended(int p, const char *when)
 {
 	CHECK(which(dir, F) == PICK[p].gets && !which(dir, C1), "%s: the game has it, and no copy beside", when);
-	CHECK(listed(PICK[p].other) >= 1, "%s: the other one is in the older copies", when);
-	CHECK(PICK[p].make != two || listed('c') == 1, "%s: and the one from before", when);
+	CHECK(!PICK[p].other || listed(PICK[p].other) >= 1, "%s: the other one is in the older copies", when);
+	CHECK((PICK[p].make != two && PICK[p].make != alone) || listed('c') == 1, "%s: and the one from before", when);
 	CHECK(!left_over() && !shared(), "%s: left over %d, two names on one data %d", when, left_over(), shared());
 }
 
@@ -398,8 +415,11 @@ static void every_step(int p)
 			n++;
 			writer();
 			live = which(dir, F);
-			CHECK(live == 'a' || live == 'b', "%s: the game has no whole save: %c", when, live ? live : '-');
-			CHECK(whole_somewhere('a') && whole_somewhere('b'), "%s: one of the two is whole nowhere", when);
+			/* With no other one the next start, or the player, takes the
+			 * copy again; and no part is there as the save */
+			CHECK(live == 'a' || live == 'b' || (!live && !PICK[p].other && whole_somewhere('b')),
+			      "%s: the game has no whole save: %c", when, live ? live : '-');
+			CHECK((!PICK[p].other || whole_somewhere('a')) && whole_somewhere('b'), "%s: one of the two is whole nowhere", when);
 			CHECK(!listed('?'), "%s: a part of a save is listed as an older copy", when);
 			CHECK(!shared(), "%s: two names on one data", when);
 			if (bad > 40) return;

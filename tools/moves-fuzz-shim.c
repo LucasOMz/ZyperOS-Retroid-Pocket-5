@@ -15,7 +15,7 @@ int go(const char *file, const char *r1, const char *r2, int prove, char *out, i
 	movedfold_end(&f);
 	if (prove) movedlist_prove(&f, r1, r2 && r2[0] ? r2 : NULL);
 	while ((g = movedfold_part(&f, at)) > 0) {
-		for (i = 0; i < g; i++) n += snprintf(out + n, (size_t)(cap - n), "%d\t%s\t%s\n", part, f.p[at + i].from, f.p[at + i].to);
+		for (i = 0; i < g && n < cap; i++) n += snprintf(out + n, (size_t)(cap - n), "%d\t%s\t%s\n", part, f.p[at + i].from, f.p[at + i].to);
 		at += g; part++;
 	}
 	movedfold_free(&f);

@@ -172,10 +172,11 @@ FORCE:
 # src/eqdsp.h, the equalizer's five bands, is, and src/xrunburst.h, its
 # underruns in one line a burst, is Diatom's.
 # The music index's file (src/mp4index.c, written whole through
-# src/atomic.c) is the launcher's too, which loads what MP4 wrote.
-MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/atomic.c
+# src/atomic.c) is the launcher's too, which loads what MP4 wrote, and
+# src/subs.c reads a text track's words for both.
+MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/subs.c src/atomic.c
 $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock.h src/eqdsp.h \
-               src/xrunburst.h src/mp4index.h src/mp4ext.h src/atomic.h
+               src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h src/mixbus.h src/mixlevels.h src/btvol.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \
@@ -197,25 +198,37 @@ $(BUILD)/zyrec: $(ZYREC_SRC) $(wildcard src/zyrec/*.h) src/recproto.h src/capsha
 
 # zycap, the whole system's picture and sound for a recording or a stream
 # (src/zycap/zycap.c, src/capshare.h): the panel by the GPU, the sound from
-# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c).
+# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c). On the
+# A133 handhelds the panel is a framebuffer and no DRM one: fb/fbdev.c reads
+# it by the CPU, in place of the four files of the DRM one, and no GPU library
+# is linked. It has the version, since a test version tries something there that
+# a release does not: made again for another one (the launcher's flags), so no
+# release has a test version's.
+ZYCAP_DRM_SRC := $(addprefix src/zycap/,handheld.c panel.c gpu.c cpuread.c)
+ifeq ($(ZYDEV_BACKEND),brick)
+ZYCAP_SRC := $(filter-out $(ZYCAP_DRM_SRC),$(wildcard src/zycap/*.c)) src/zycap/fb/fbdev.c
+ZYCAP_LIBS :=
+else
 ZYCAP_SRC := $(wildcard src/zycap/*.c)
-$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h) src/capshare.h src/recplane.h
+ZYCAP_LIBS := -lEGL -lGLESv2 -lgbm
+endif
+$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h src/zycap/fb/*.h) src/capshare.h src/recplane.h src/sunxi_layer.h $(OBJ)/flags
 	mkdir -p $(BUILD)
-	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE \
+	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -DZYPEROS_VERSION='"$(VERSION)"' \
 	      -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/libdrm $(LDFLAGS) -o $@ $(ZYCAP_SRC) \
-	      -lEGL -lGLESv2 -lgbm -lasound -lpthread -lm
+	      $(ZYCAP_LIBS) -lasound -lpthread -lm
 
 # p2d, NES player 2's server (src/p2d/main.c): a program of its own beside
 # the launcher, started by it for a game with a guest, so the network is on
 # neither the game's thread nor the launcher's loop. SRC above does not
 # descend into src/p2d/; the launcher's httpd and captive.c are linked in
 # again, and zlib for the frames.
-P2D_SRC := $(wildcard src/p2d/*.c) src/httpd.c src/captive.c src/sha1.c
-$(BUILD)/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p2share.h \
+P2D_SRC := $(wildcard src/p2d/*.c) src/httpd.c src/cardwork.c src/captive.c src/captivedns.c src/sha1.c
+$(BUILD)/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/captivedns.h src/p2share.h \
               src/monoclock.h src/xfer.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
-	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(P2D_SRC) -lz
+	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(P2D_SRC) -lz -lpthread
 
 # Share Screen's two senders, programs of their own beside the launcher, which
 # starts them (src/shareview_screen.c), each with the capture's card (src/zycap/card.c): zystream to browsers (src/zystream/main.c),
@@ -230,7 +243,7 @@ X264_A ?= $(SYSROOT)/usr/lib/libx264.a
 OPUS_A ?= $(SYSROOT)/usr/lib/libopus.a
 SCREENSHARE_CFLAGS = -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_GNU_SOURCE \
                -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/opus
-ZYSTREAM_SRC := $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c
+ZYSTREAM_SRC := $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/cardwork.c src/sha1.c
 $(BUILD)/zystream: $(ZYSTREAM_SRC) $(wildcard src/zystream/*.h) src/zycap/card.h src/capshare.h src/httpd.h src/sha1.h \
                    src/monoclock.h src/xfer.h
 	mkdir -p $(BUILD)
@@ -282,12 +295,13 @@ $(BUILD)/zycast: $(ZYCAST_SRC) $(wildcard src/zycast/*.h) src/zystream/source.h 
 # built for every handheld as tools/pkfb.c is. The screenshot's hold, which
 # records the screen, through the launcher's own end of it (src/sysrec.c). And the motor run for an app
 # that asked for it (tools/pkrumble.c, the rules; the pipe is src/zyrun.h's).
-PORTKEYS_SRC := tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
+PORTKEYS_SRC_rg35xxsp := src/charging_rule.c
+PORTKEYS_SRC := $(PORTKEYS_SRC_$(ZYDEV_BACKEND)) tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
                 src/themefile.c src/look.c src/clock.c src/sidelights.c src/i18n.c src/i18n_tables.c src/heat.c src/throttle.c \
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
-                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
+                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkdrew.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
                 tools/pklayer_sunxi.c src/profile.c src/sysrec.c src/capsay.c src/spawn.c src/recpill.c src/outpad.c src/stickpad.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
@@ -299,17 +313,18 @@ PORTKEYS_SRC := tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c to
 $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
                    src/clock.h src/design.h src/look.h src/audioout.h $(wildcard src/device/$(ZYDEV_BACKEND)_levels.h) src/device/rk817_levels.h src/device/usbdac_levels.h \
                    tools/pkdev_pixel2.c \
-                   tools/pkdev.h tools/pkfb.h tools/pkplanes.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
+                   tools/pkdev.h tools/pkdrew.h src/portwhy.h src/portclosed.h tools/pkdrm.h tools/pkfb.h tools/pkplanes.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
                    src/heat.h src/throttle.h src/portmenu.h src/powerhold.h tools/pkssh.h src/sshlink.h src/rmtree.h src/mdns.h \
                    src/panelgamma.h src/boost.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h tools/pkmotor.h diatom/port/brick_motor.h src/portpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkrumble.h src/zyrun.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
+                   src/mixbus.h src/mixlevels.h src/eq.h \
                    src/device/brick_motorpin.h src/speakerquiet.h src/shareidle.h src/screenshare.h src/fileio.h src/device/handhelds.h src/device/evown.h src/device/outread.c src/outpad.h src/stickpad.h tools/pkusb.h \
                    src/sysrec.h src/capshare.h src/capsay.h src/spawn.h \
                    src/recpill.h src/hudglyphs.h src/sharesign.h src/sharetie.h src/recplane.h
 	mkdir -p $(BUILD)
-	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -Isrc -Idiatom/src -Idiatom/include -I$(SYSROOT)/usr/include \
+	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -Isrc -Idiatom/src -Idiatom/include -I$(SYSROOT)/usr/include \
 	      -DZYPEROS_PROFILE=device_profile_$(DEVICE) -DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$(DEVICE) $(LDFLAGS) \
 	      -o $@ $(PORTKEYS_SRC) -lsqlite3 -lz -lasound -lpthread -lm
 
@@ -476,6 +491,17 @@ $(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h src/signed/listsign.h src
 	      -DZYPEROS_VERSION='"$(VERSION)"' -I$(SYSROOT)/usr/include \
 	      $(LDFLAGS) -o $@ $(UPDATE_SRC) -lcurl -lcrypto -lz
 
+# Board Tests (boardtest/): the program that lists the card's signed tests and
+# runs one. It shares System Update's signature check and its version order.
+# Never -DZT_HOST, which is the check's build alone. Every library it needs is
+# the system's, in /usr/lib: it starts with an empty environment too, as the
+# script's words, which are this program under other names, do
+TESTS_SRC := $(wildcard boardtest/*.c) update/manifest.c src/signed/listsign.c
+$(BUILD)/zyperos-tests: $(TESTS_SRC) boardtest/boardtest.h boardtest/bounds.h boardtest/zytest.h update/update.h src/signed/listsign.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE -I$(SYSROOT)/usr/include \
+	      $(LDFLAGS) -o $@ $(TESTS_SRC) -lcrypto
+
 # The device's programs: the launcher, MP4, zyrec, cableid, zyrun, libzyper, libzyvideo, and its helpers'
 # (ZYDEV_HELPERS; Bluetooth sound is files, no program; p8fx is a library;
 # ports' program, portroot, goes into the image, the rest of ports are files;
@@ -493,6 +519,7 @@ HELPER_ELF_zystream := $(BUILD)/zystream
 HELPER_ELF_zycast := $(BUILD)/zycast
 HELPER_ELF_apps := $(BUILD)/zyapp
 HELPER_ELF_store := $(BUILD)/zystore
+HELPER_ELF_tests := $(BUILD)/zyperos-tests
 .PHONY: device-programs
 device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/zyrec $(BUILD)/cableid $(BUILD)/zyrun $(BUILD)/libzyper.so.1 $(BUILD)/libzyvideo.so.1 $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h))) \
                  $(if $(filter ports,$(ZYDEV_HELPERS)),$(BUILD)/portstate)

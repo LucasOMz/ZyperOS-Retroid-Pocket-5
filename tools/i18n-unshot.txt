@@ -48,6 +48,9 @@ audio.mono_right
 # bgm: no shot draws it yet
 bgm.now_playing
 
+# boardtest: no shot draws it yet
+boardtest.lines.one  # a plural's one form: the stand-in test's script has 11 lines
+
 # books: no shot draws it yet
 books.finished
 
@@ -324,6 +327,7 @@ launch.bios_fixed  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_fixed_many.one  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_fixed_many.other  # wrapped onto balanced lines, as launch.bios_size
 launch.couldnt_start
+launch.ended  # wrapped onto balanced lines, as launch.bios_size
 launch.game_empty  # wrapped onto balanced lines, as launch.bios_size
 launch.game_short  # wrapped onto balanced lines, as launch.bios_size
 launch.core_machine  # wrapped onto balanced lines, as launch.bios_size
@@ -344,7 +348,8 @@ mesh.card_full  # an error of the page on a full card
 
 # mp4: no shot draws it yet
 mp4.hold_unlock
-mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-music draws its pieces, and a cut one fails as anywhere
+mp4.clock_unlock  # the two lines are measured separately around SELECT and START in menu-locked
+mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-power draws its pieces, and a cut one fails as anywhere
 
 # mp4: no shot draws it yet
 mp4.chapter_of
@@ -371,6 +376,18 @@ mp4.lyrics
 mp4.n_albums.one  # a plural's form the stand-in card has none of: its one artist has three albums, and no list of it is an hour long
 mp4.n_artists.other
 mp4.len_h_min
+mp4.n_episodes.one  # a plural's one form: each show of the stand-in card has more episodes
+mp4.n_shows.one  # a plural's one form: the stand-in card has more shows
+mp4.n_films.one  # a plural's one form: the stand-in card has more films
+mp4.and_more.other  # the shot has only one other video in progress
+mp4.folder_error  # only a failed settings write shows this message
+mp4.sleep_film  # the Sleep Timer row's value while a film plays; the shots play an episode, whose value takes its place
+mp4.vid_finished  # a pop-up as a film is marked watched, which no shot waits for
+mp4.vid_failed  # a pop-up when a video does not open, which no shot asks for
+mp4.subs_large  # Size's third word: the shots stand on another size
+mp4.track_n  # the name of a track that says neither its language nor a name, which no track of the stand-in videos is drawn with
+mp4.vid_search_none  # after typing, as mp4.search_none
+mp4.all_search_none  # after typing, as mp4.search_none
 
 # musiclib: no shot draws it yet
 musiclib.sort_artist
@@ -537,6 +554,7 @@ sysmenu.sn_needs_ss
 sysmenu.sn_quiet
 sysmenu.sn_full
 sysmenu.sn_delete
+sysmenu.setting_not_changed  # the message after a switch the card refused, on the page ra-page draws
 sysmenu.sg_key
 sysmenu.sg_not_checked
 sysmenu.sg_note_get
@@ -710,3 +728,41 @@ shelf.videos.one  # a video count of one, drawn in a shelf caption and in a medi
 stats.mins_secs  # a play time under an hour with seconds left (src/stats.c): the shots' play times are whole minutes or hours
 storage.files.other  # a book folder's count in a media row's caption ("H. G. Wells · 12 files", storage-page-books), where the line is the caption's, never this string alone
 sysmenu.size_tb  # a size from 1000 GB up, drawn inside MENU > System's Storage row (menu-storage-two, "476.3 GB + 1.9 TB free"), where the line is the row's, never this string alone
+
+# Quick Settings: a level's row is its mark and its steps, with no name in it (tile_paint, src/quick_draw.c)
+quick.game_volume  # Volume and Brightness are in the same place, and other screens draw those words
+
+# Quick Settings: no shot draws it yet
+quickradio.transfer
+quickradio.ssh
+tape.video_saved  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.video_failed  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.loaded  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.reset  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.hold_back  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.go_back  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.before_load  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.before_reset  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.your_save  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.your_mark  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_video_here  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_video  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.one_at_a_time  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.saving  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.press_any  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.last_time  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.skips  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_mark  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_mark_game  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.mark_set  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.not_linked  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.saved_since  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.retry_failed  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_more  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.start  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.let_go  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.rewind_undone  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.load_undone  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.reset_undone  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.try  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.last_try  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)

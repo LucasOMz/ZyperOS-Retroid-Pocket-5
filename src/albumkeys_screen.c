@@ -96,6 +96,7 @@ static in_button wait_key(app *a, abk_act act)
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {
 			uisound_play(DS_SOUND_BACK);

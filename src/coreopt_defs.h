@@ -29,6 +29,7 @@ typedef struct {
 	char key[CODEFS_KEY_MAX];
 	char desc[CODEFS_DESC_MAX];
 	char deflt[CODEFS_VAL_MAX];
+	char active[8];                 /* live GPU backend, never cached */
 	char value[CODEFS_VAL_MAX];   /* last known / current when from OPTIONS */
 	/* One heap string of the values (each cut at CODEFS_VAL_MAX), joined by
 	 * NULs; vals[] points into it. Free with codef_clear / codefs_clear. */
@@ -142,6 +143,11 @@ int codef_value_index(const codef *o, const char *value);
 
 /* Step `cur` by `dir` (+1 / -1) round the values; returns the new index. */
 int codef_value_step(const codef *o, int cur, int dir);
+
+/* Whether `value` is buttons pressed together, joined by "+" ("l1+r1+l3",
+ * as PCSX ReARMed names its analog switch's), with `button` ("l3", "r3")
+ * one of them. False for any value with a word that is no button. */
+bool codef_combo_has(const char *value, const char *button);
 
 /* Database key "coreopt.<tag>.<option>" into `out`. */
 void codef_db_key(const char *tag, const char *option, char *out, size_t n);

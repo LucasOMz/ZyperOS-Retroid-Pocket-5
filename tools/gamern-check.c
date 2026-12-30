@@ -45,6 +45,7 @@
 #include "../src/library.h"
 #include "../src/stats.h"
 #include "../src/syncconfl.h"
+#include "../src/synchold.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -1455,6 +1456,7 @@ static void game(const char *name)
 	static const struct { const char *in, *end, *what; } F[] = {
 		{ GBS, ".srm", "save" }, { GBS, ".rtc", "clock" }, { GBT, ".gb.auto.state", "auto" },
 		{ GBT, ".gb.auto.bmp", "picture" }, { GBT, ".gb.1.state", "slot" },
+		{ GBT, ".gb.auto.rew", "rewind" }, { GBT, ".gb.1.rew", "slot rewind" },
 	};
 	char rel[400], text[200];
 
@@ -1467,11 +1469,11 @@ static void game(const char *name)
 	}
 }
 
-/* Whether the name `at` has all five, as `of` had them */
+/* Whether the name `at` has all seven, as `of` had them */
 static bool whole(const char *at, const char *of)
 {
-	char rel[5][400], text[5][200];
-	static const char *const WHAT[] = { "save", "clock", "auto", "picture", "slot" };
+	char rel[7][400], text[7][200];
+	static const char *const WHAT[] = { "save", "clock", "auto", "picture", "slot", "rewind", "slot rewind" };
 	bool ok = true;
 
 	snprintf(rel[0], sizeof rel[0], GBS "%s.srm", at);
@@ -1479,7 +1481,9 @@ static bool whole(const char *at, const char *of)
 	snprintf(rel[2], sizeof rel[2], GBT "%s.gb.auto.state", at);
 	snprintf(rel[3], sizeof rel[3], GBT "%s.gb.auto.bmp", at);
 	snprintf(rel[4], sizeof rel[4], GBT "%s.gb.1.state", at);
-	for (int i = 0; i < 5; i++) {
+	snprintf(rel[5], sizeof rel[5], GBT "%s.gb.auto.rew", at);
+	snprintf(rel[6], sizeof rel[6], GBT "%s.gb.1.rew", at);
+	for (int i = 0; i < 7; i++) {
 		snprintf(text[i], sizeof text[i], "%s %s", of, WHAT[i]);
 		if (reads(rel[i], text[i])) continue;
 		printf("  (%s is not \"%s\")\n", rel[i], text[i]);
@@ -1964,6 +1968,31 @@ static void with_sync_on(void)
 		sweep("Fir");
 	}
 
+	printf("a file Sync holds, or waits for:\n");
+	for (int k = 0; k < 8; k++) {
+		const char *const in = k & 4 ? "shared/.zyperos" : "Saves/Game Boy";
+		const char *const rel = k & 4 ? k & 1 ? "Game Boy/Hop Two.gb.1.state" : "Game Boy/Hop.gb.1.state" : k & 1 ? "Hop Two.srm" : "Hop.srm";
+		char dir[1200];
+
+		game("Hop");
+		snprintf(dir, sizeof dir, "%s/%s", root, in);
+		CHECK(synchold_save(dir, synchold_add(strdup(""), rel, k & 2)));
+		CHECK(!rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && why == (k & 1 ? GR_TAKEN : GR_WAITS) && whole("Hop", "Hop"));
+		CHECK(!there(GBS "Hop Two.srm"));
+		/* With Sync off nothing waits */
+		if (!(k & 1)) {
+			g_sync = 0;
+			CHECK(rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && !done.failed && whole("Hop Two", "Hop"));
+			g_sync = GD_SYNC_SAVES | GD_SYNC_STATES | GD_SYNC_CHEATS;
+			sweep("Hop");
+			game("Hop");
+		}
+		snprintf(dir, sizeof dir, "%s/.stignore", in);
+		unlink_rel(dir);
+		CHECK(rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && !done.failed);
+		sweep("Hop");
+	}
+
 	printf("no save, or half of one, pushes a good one away:\n");
 	/* the power cut off its save: Diatom has it beside it, or not at all */
 	for (int k = 0; k < 4; k++) {
@@ -2013,6 +2042,8 @@ static void with_sync_on(void)
 	put_ago(GBT "Iris Two.gb.auto.state", "Iris auto", 7200);
 	put_ago(GBT "Iris Two.gb.auto.bmp", "Iris picture", 7200);
 	put_ago(GBT "Iris Two.gb.1.state", "Iris slot", 7200);
+	put_ago(GBT "Iris Two.gb.auto.rew", "Iris rewind", 7200);
+	put_ago(GBT "Iris Two.gb.1.rew", "Iris slot rewind", 7200);
 	CHECK(rename_game(&GB, "Iris.gb", "Iris Two", &why, &done) && !done.failed && !done.copied);
 	CHECK(whole("Iris", "Iris") && whole("Iris Two", "Iris") && !with(GBS, "Iris Two.sync", NULL));
 	/* the states under one name, the save under the other, as an older version
@@ -2021,8 +2052,8 @@ static void with_sync_on(void)
 	{
 		char a[1200], b[1200];
 
-		static const char *const T[] = { "auto.state", "auto.bmp", "1.state" };
-		for (int i = 0; i < 3; i++) {
+		static const char *const T[] = { "auto.state", "auto.bmp", "1.state", "auto.rew", "1.rew" };
+		for (int i = 0; i < 5; i++) {
 			snprintf(a, sizeof a, "%s/" GBT "Yew.gb.%s", root, T[i]);
 			snprintf(b, sizeof b, "%s/" GBT "Yew Two.gb.%s", root, T[i]);
 			rename(a, b);
@@ -2311,6 +2342,7 @@ int main(int argc, char **argv)
 	put("Saves/Tetris (World) (Rev 1).srm", "rev1");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.state", "st");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.bmp", "bmp");
+	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew", "rew");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.3.state", "st");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.undo.state", "st");   /* Undo Load's */
 	put("shared/.zyperos/Game Boy/Tetris (World) (Rev 1).gb.auto.state", "st");
@@ -2329,6 +2361,7 @@ int main(int argc, char **argv)
 	db_set_str(db_lib(), "stick.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "lstick.GB.Tetris (World).gb", "off");
 	db_set_str(db_lib(), "rate.GB.Tetris (World).gb", "30");
+	db_set_str(db_lib(), "n64timing.GB.Tetris (World).gb", "original");
 	db_set_str(db_lib(), "cheats.GB.Tetris (World).gb", "0badf00d");
 	db_set_str(db_lib(), "cheats-asked.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "map.GB.Tetris (World) (Rev 1).gb", "x:y");
@@ -2408,6 +2441,8 @@ int main(int argc, char **argv)
 	CHECK(there("Cheats/Game Boy/Tetris (World) (Rev 1).cht"));
 	CHECK(there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.state") &&
 	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.bmp") &&
+	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.rew") &&
+	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew") &&
 	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.3.state") &&
 	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.auto.state"));
 	CHECK(there("shared/.zyperos/Game Boy/Tetris DX Test.gb.undo.state") &&
@@ -2433,6 +2468,8 @@ int main(int argc, char **argv)
 	/* and the rate Frame Rate's Auto left it at (src/gamerate.h) */
 	CHECK(db_get_int(db_lib(), "rate.GB.Tetris DX Test.gb", 0) == 30);
 	CHECK(!db_has(db_lib(), "rate.GB.Tetris (World).gb"));
+	CHECK(db_has(db_lib(), "n64timing.GB.Tetris DX Test.gb"));
+	CHECK(!db_has(db_lib(), "n64timing.GB.Tetris (World).gb"));
 	/* Its cheats that are on, and its first cheat's question, follow it */
 	CHECK(db_get_str(db_lib(), "cheats.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "0badf00d"));
 	CHECK(db_has(db_lib(), "cheats-asked.GB.Tetris DX Test.gb"));

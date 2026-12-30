@@ -1288,7 +1288,7 @@ static bool tone_played(const char *path, tone *t)
 {
 	static int16_t b[2 * 1024];
 	char err[128] = "";
-	dec *d = dec_open(path, 0, 1.0, err, sizeof err);
+	dec *d = dec_open(path, 0, 1.0, -1, err, sizeof err);
 	int n;
 
 	memset(t, 0, sizeof *t);

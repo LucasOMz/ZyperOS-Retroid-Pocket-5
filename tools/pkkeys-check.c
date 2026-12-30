@@ -26,6 +26,14 @@
 #include "../src/device/brick_input.h"
 #include "../src/device/r36s_input.h"
 #include "../src/device/pixel2_levels.h"
+#include "../src/device/rg35xxsp_levels.h"
+
+static int pixel2_raw(int level) { return bright_ladder[level]; }
+static int h700_raw(int level)
+{
+	static const int pwm[] = RG35XXSP_BRIGHT_LADDER;
+	return pwm[level];
+}
 #include "../src/eqdsp.h"
 #include "../src/keyrepeat.h"
 #include "pkfeel.h"
@@ -766,7 +774,7 @@ static void the_database(bool boost)
 	/* portkeys opens it as main() does and loads the levels */
 	rig_init(&r, -1, -1);
 	ck(sqlite3_open_v2(path, &r.db, SQLITE_OPEN_READWRITE, NULL) == SQLITE_OK, "db: portkeys opens it");
-	pk_levels_load(r.db, bl, bright_ladder, &r.l);
+	pk_levels_load(r.db, bl, pixel2_raw, &r.l);
 	ck(r.l.vol == 4 && r.l.bright == 7, "db: portkeys loads 4 and 7; got %d and %d", r.l.vol, r.l.bright);
 	if (boost) {
 		pk_boost_init(&bo, share);
@@ -815,11 +823,18 @@ static void the_database(bool boost)
 		fclose(f);
 	}
 	sqlite3_open_v2(path, &r.db, SQLITE_OPEN_READWRITE, NULL);
-	pk_levels_load(r.db, bl, bright_ladder, &r.l);
+	pk_levels_load(r.db, bl, pixel2_raw, &r.l);
 	ck(r.l.bright == 9, "db: no brightness saved, the panel at %d: rung 9; got %d", bright_ladder[9] + 3, r.l.bright);
+	f = fopen(bl, "w");
+	if (f) {
+		fprintf(f, "%d\n", h700_raw(10) - 5);
+		fclose(f);
+	}
+	pk_levels_load(r.db, bl, h700_raw, &r.l);
+	ck(r.l.bright == 10, "db: nearest H700 PWM rung for 1848 must be 10, got %d", r.l.bright);
 	sqlite3_close(r.db);
 	unlink(bl);
-	pk_levels_load(NULL, bl, bright_ladder, &r.l);
+	pk_levels_load(NULL, bl, pixel2_raw, &r.l);
 	ck(r.l.vol == -1 && r.l.bright == BRIGHT_MAX / 2, "db: none at all: volume untouched, brightness the middle; got %d, %d",
 	   r.l.vol, r.l.bright);
 
@@ -1023,7 +1038,7 @@ static bool rig_boost(rig *r, pk_boost *bo, const scratch *sc)
 {
 	rig_init(r, -1, -1);
 	if (sqlite3_open_v2(sc->db, &r->db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK) return false;
-	pk_levels_load(r->db, "/nonexistent", bright_ladder, &r->l);
+	pk_levels_load(r->db, "/nonexistent", pixel2_raw, &r->l);
 	pk_boost_init(bo, sc->share);
 	r->bo = bo;
 	r->now = 10000;
@@ -1074,6 +1089,41 @@ static void the_boost_is_apply(void)
 					}
 	ck(!bad, "boost: every plain step as pk_apply makes it, BOOST_TOP on the step that lands on a top "
 	   "(%d differ)", bad);
+}
+
+/* Stop the follower halfway through changing bands. portkeys can attach
+ * or change the gain at that very point. Neither action owns the bands. */
+static void boost_during_route(void)
+{
+	const int8_t bands[EQ_BANDS] = { 4, -1, 2, 1, 3 };
+	int8_t got[EQ_BANDS];
+	pk_boost bo, other;
+	scratch sc;
+	rig r;
+
+	if (!scratch_make(&sc, VOL_MAX, 7, 2, -1) || !rig_boost(&r, &bo, &sc)) {
+		ck(0, "boost during a route change: setup");
+		return;
+	}
+	volatile eq_share *s = bo.share;
+	eq_share_put(s, bands, -1);
+	eq_share_cut_put(s, 1);
+	const uint32_t writing = ++s->seq;
+	s->db[0] = -3;
+	hold(&r, PK_KEY_VOLUMEDOWN, 80, 150);
+	ck(s->seq == writing && s->gain == BOOST_DB_CELL && file_gain(sc.share, NULL) == -1,
+	   "a volume step during a route change must not publish or change the band's counter");
+	pk_boost_init(&other, sc.share);
+	ck(pk_boost_share(&other) && s->seq == writing && s->db[0] == -3 && eq_share_cut_get(s),
+	   "a second mapping must not clear a band update in progress");
+	pk_boost_free(&other);
+	ck(pk_boost_share(&bo), "the running port can still write its gain");
+	s->db[1] = 5;
+	++s->seq;
+	ck(file_gain(sc.share, got) == BOOST_DB_CELL && got[0] == -3 && got[1] == 5 &&
+	   !memcmp(got + 2, bands + 2, EQ_BANDS - 2), "the new route and gain are both readable");
+	rig_done(&r);
+	scratch_drop(&sc);
 }
 
 /* Three presses on the top: open, the gain in the file, kept; a held key
@@ -2250,6 +2300,28 @@ static void the_menu_chords(void)
 	pass(&r, &e, 1, 113000);
 	acts = pkkeys_menu_acts(&r.k);
 	ck(acts == 1u << MK_LOCK && !pkkeys_menu_tapped(&r.k), "MENU+L2: the lock, and MENU opens nothing (%x)", acts);
+	/* The two in one report, L1 said first, as the Brick's pad has them */
+	{
+		pk_key both[2] = { ev(200000, l1, 1), ev(200000, PK_BTN_MENU, 1) };
+
+		r.now = 200;
+		pass(&r, both, 2, 200001);
+		acts = pkkeys_menu_acts(&r.k);
+		ck(acts == 1u << MK_SHOT && pkkeys_shot_hold(&r.k, 800) == 600,
+		   "L1 and MENU in one report, L1 first: the screenshot, held from there (%x)", acts);
+		both[0] = ev(210000, l1, 0);
+		both[1] = ev(210000, PK_BTN_MENU, 0);
+		pass(&r, both, 2, 210001);
+		ck(!pkkeys_menu_tapped(&r.k) && pkkeys_shot_hold(&r.k, 900) == -1, "and MENU opens nothing");
+		e = ev(220000, l1, 1);
+		pass(&r, &e, 1, 220001);
+		e = ev(230000, PK_BTN_MENU, 1);
+		pass(&r, &e, 1, 230001);
+		both[0] = ev(240000, l1, 0);
+		both[1] = ev(240000, PK_BTN_MENU, 0);
+		pass(&r, both, 2, 240001);
+		ck(!pkkeys_menu_acts(&r.k) && pkkeys_menu_tapped(&r.k), "L1 a report before MENU is the port's, and MENU the menu");
+	}
 	r.now = 300;
 	tap(&r, l1, 80);
 	ck(!pkkeys_menu_acts(&r.k) && !pkkeys_menu_tapped(&r.k), "L1 alone: nothing of MENU's");
@@ -2334,6 +2406,7 @@ int main(void)
 	the_boost_is_apply();
 	the_boost_taps(false);
 	the_boost_taps(true);
+	boost_during_route();
 	the_boost_hold();
 	the_boost_bright();
 	the_boost_closing();

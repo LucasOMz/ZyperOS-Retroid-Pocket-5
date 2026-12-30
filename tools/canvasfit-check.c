@@ -59,6 +59,7 @@ static const struct { const char *id; int w, h; float unit; } IS[] = {
 	{ "rgb20s", 1024, 768, 0.625f }, { "brickpro", 1184, 888, 768.0f / 888.0f },
 	{ "r46h", 1192, 896, 768.0f / 896.0f }, { "r36hpromax", 1256, 944, 768.0f / 944.0f },
 	{ "r36ultrax", 1344, 1008, 768.0f / 1008.0f },
+	{ "rp5", 1792, 1008, 1080.0f / 1008.0f },
 	{ "desktop", 1024, 768, 1.0f },
 };
 

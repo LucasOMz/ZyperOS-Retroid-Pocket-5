@@ -79,6 +79,7 @@ typedef enum {
 	 * the screen's backing rather than glowing white. Which systems it is
 	 * for is the host's to say (ZyperOS: the Game Boy's three). */
 	DIATOM_FILTER_LCD_UNLIT,
+	DIATOM_FILTER_GB_DMG,
 	DIATOM_FILTER_COUNT
 } diatom_filter;
 
@@ -143,6 +144,23 @@ void diatom_port_shutdown(void);
 void diatom_port_present(const void *src, int w, int h, size_t pitch,
                          diatom_pixfmt fmt, diatom_rect dst,
                          diatom_filter filter);
+
+/* The same present, with the pixels handed over in place of copied: `*pixels`
+ * (malloc'd by the host, `*cap` bytes) becomes the port's, and the host gets
+ * one of the port's old buffers for it, or NULL with a cap of 0, to grow and
+ * write the next frame into. What the new one holds is an old frame, never
+ * to be shown.
+ *
+ * Returns the buffer it took, which the host may read, never write, until
+ * its next present of any kind or present_stop: the port reads it too. NULL
+ * when it took none: the frame was copied, or dropped, as present does, and
+ * `*pixels` is still the host's, untouched (the Brick, painting a frame on its
+ * CPU).
+ *
+ * A DS frame is 393 KB, and this copy is on the thread the game runs on. */
+const void *diatom_port_present_swap(void **pixels, size_t *cap, int w, int h, size_t pitch,
+                                     diatom_pixfmt fmt, diatom_rect dst,
+                                     diatom_filter filter);
 
 /* Parts of the frame drawn to places of their own: a Nintendo DS frame holds
  * two screens, top over bottom, and a layout puts each somewhere else on the
@@ -352,6 +370,13 @@ void diatom_port_vk_env(bool on);
 
 bool  diatom_port_gpu_begin(const diatom_gpu_spec *spec);
 void  diatom_port_gpu_end(void);
+/* The largest frame changed in the middle of a game, up or down, as the core
+ * said before it draws one (PPSSPP's Rendering Resolution): the area made that
+ * size, on the same context, under the same framebuffer name. Only on the
+ * thread the context is current on, from inside the core's frame or between
+ * two. Frames already presented stay whole. False, with the area as it was,
+ * when it cannot be made. */
+bool  diatom_port_gpu_resize(int max_w, int max_h);
 /* The framebuffer to draw into, as a GL name: always the same one, with the
  * frame's own texture put under it here. The host calls it before every
  * frame, on its thread, since a core may read the name once and keep it; a
@@ -380,6 +405,18 @@ bool  diatom_port_gpu_read(void *xrgb, int *w, int *h, size_t cap);
  * more than caps.audio_buffer_frames; partial acceptance is how it says no. */
 size_t diatom_port_audio_write(const int16_t *frames, size_t n);
 size_t diatom_port_audio_queued(void);
+/* Drop only the outstanding game following a load, reset or game exit.
+ * Other sources on a shared device keep playing. */
+void diatom_port_audio_discard(void);
+
+/* An output that other sources share with the game boosts what they make
+ * together (the volume past its top): true, and the host leaves the game's
+ * own sound as it is. False from a port whose output is the game's alone. */
+bool diatom_port_audio_boost(int db);
+/* A short sound beside the game's, `n` mono frames at 48 kHz, each side's
+ * share given: true when the port plays it. False, and the host mixes it
+ * into the game's. */
+bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float right);
 
 /* WHERE the sound goes, named the way this port's audio system names a device -
  * an ALSA device string on the Brick, an SDL device name on the desktop.
@@ -680,6 +717,12 @@ void diatom_port_panel(int lit_h_um);
  * from the emulation thread. A port with no screen of its own implements
  * these as no-ops and is correct. */
 void diatom_port_hud(bool on, double fps, double speed);
+
+/* A few words said on that line, small and at the top right, in place of
+ * its numbers until NULL: the game's speed and a rewind's, with VHS Effect
+ * off. Letters, digits, ". : - / %" and the middle dot. A no-op where
+ * diatom_port_hud is. */
+void diatom_port_say(const char *text);
 
 /* A recording's pill over the game (ZyperOS's src/recpill.h), at the top
  * right of the screen: a dot that blinks and the time, on the port's own

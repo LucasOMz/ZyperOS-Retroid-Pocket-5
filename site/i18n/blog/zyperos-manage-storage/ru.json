@@ -26,7 +26,6 @@
  "Find large games or media": "Найти большие игры или медиафайлы",
  "Select a system and press <kbd>A</kbd>.": "Выберите систему и нажмите <kbd>A</kbd>.",
  "Check each game's size and the details below the list.": "Проверьте размер каждой игры и подробности под списком.",
- "Press <kbd>X</kbd> to change the order.": "Нажмите <kbd>X</kbd>, чтобы изменить порядок.",
  "Press <kbd>B</kbd> to return to the card list.": "Нажмите <kbd>B</kbd>, чтобы вернуться к списку разделов карты.",
  "<strong>Size</strong> puts the largest first. <strong>A to Z</strong> sorts by name. <strong>Last Played</strong> puts recent games first. Each list remembers its order.": "<strong>Размер</strong> – самые большие идут первыми. <strong>От А до Я</strong> – сортировка по названию. <strong>Последние игры</strong> – последние сыгранные игры идут первыми. Каждый список запоминает свой порядок.",
  "Open <strong>Music</strong>, <strong>Videos</strong> or <strong>Audiobooks</strong> to inspect albums, films and books. These lists offer Size and A to Z. They have no Last Played order.": "Откройте <strong>Музыка</strong>, <strong>Видео</strong> или <strong>Аудиокниги</strong>, чтобы просмотреть альбомы, фильмы и книги. В этих списках доступны «Размер» и «От А до Я». В них нет порядка «Последние сыгранные».",
@@ -48,5 +47,6 @@
  "<strong>Use for Games</strong> says whether its games are in the library, beside the system card's.": "<strong>Использовать для игр</strong> указывает, находятся ли игры на этой карте в библиотеке, рядом с системной картой.",
  "<strong>Eject</strong> stops reading the card, so it can come out safely.": "<strong>Извлечь</strong> останавливает чтение карты, поэтому ее можно безопасно извлечь.",
  "<strong>Games on Both Cards</strong> deletes the second card's copies of games the system card also has.": "<strong>Игры на обеих картах</strong> удаляет копии игр, которые также есть на системной карте, со второй карты.",
- "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>Восстановить</strong> появляется, когда на карте есть ошибки и ее папки не читаются. Сначала запрашивается подтверждение."
+ "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>Восстановить</strong> появляется, когда на карте есть ошибки и ее папки не читаются. Сначала запрашивается подтверждение.",
+ "The button shown under the list changes its order.": "Кнопка, показанная под списком, меняет его порядок."
 }

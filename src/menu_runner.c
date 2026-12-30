@@ -8,14 +8,18 @@
 #include "cheevos.h"
 #include "ctl_channel.h"
 #include "ctltab.h"
+#include "hometoast.h"
+#include "hotspotuse.h"
 #include "menu_panel.h"
 #include "morelist.h"
 #include "net.h"
 #include "message.h"
+#include "nowplaying_screen.h"
 #include "pace.h"
 #include "panel.h"
 #include "private.h"
 #include "saver.h"
+#include "sheetdoor.h"
 #include "shelf_draw.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
@@ -97,9 +101,7 @@ const menu_style *panel_over(void **ctx)
 	return g_message_over;
 }
 
-/* POWER, or Auto Off, where the screen has no rule of its own: the menu's it
- * was opened from, or the handheld off */
-static void panel_power(app *a)
+void panel_power(app *a)
 {
 	void *ctx = NULL;
 	const menu_style *over = panel_over(&ctx);
@@ -302,6 +304,13 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		zr_open(z, t);
 	}
 	while (a->running && !want_quit && !g_message_stopped) {
+		/* A TV came or went. A menu over a game or Now Playing
+		 * (st->backdrop) only closes: what is under it ends first, then
+		 * moves the picture itself */
+		if (plat_display_changed()) {
+			if (!st->backdrop && !mp4_up()) display_handoff(a);
+			return MENU_LEFT_GONE;
+		}
 		if (z) zr_tick(z, plat_now_ms());
 		n = build(ctx, rows, cap, &heading);
 		if (n > cap) n = cap;
@@ -359,27 +368,28 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (!st->on_power) { panel_power(a); return MENU_LEFT_GONE; }
 			if (st->on_power(a, ctx) == MENU_DONE) return MENU_LEFT_GONE;
 		}
+		if (st->take) st->take(a, ctx, sel);
 		if (menu_leaving(a))
 			return MENU_LEFT_BACK;
-		/* A computer plugged in while a menu is open: the menus close back
-		 * to the shelf, whose loop asks Computer Connected at once
-		 * (2026-11-12: the question waited, unseen, until the player closed
-		 * MENU by hand). Not over a game's or a port's menu: a game is
-		 * never interrupted, and is asked about back on the shelf. */
-		if (!g_in_game_menu && !g_port_menu && usblink_wants_ask(db_dev(), plat_now_ms())) {
-			fprintf(stderr, "usb: a computer on the cable with a menu open: back to the shelf to ask\n");
-			g_menu_closing = true;
-			return MENU_LEFT_BACK;
-		}
-		/* The in-game menu too: its game is paused underneath, and MP4
+		/* A computer plugged in while a menu is open: said over it, and the
+		 * menu stays. Not over a game's or a port's menu: nothing is said
+		 * over a game, and the shelf does once it is left. */
+		if (!g_in_game_menu && !g_port_menu) usb_computer_say(a, true);
+		/* Quick Settings where it opens (src/sheetdoor.h), else MP4. The
+		 * in-game menu too: its game is paused underneath, and either
 		 * borrows its backdrop and its power rule for as long as it is up.
 		 * Rebuilt on the way back, because anything may have changed while
 		 * MP4 covered it - a Bluetooth headset connecting, for one. */
-		/* Over a port's only when MP4 is kept playing over it (your
-		 * PICO-8, port_mp4_ready): launch.sh stops MP4 for every other */
-		if (a->in.pressed[IN_SELECT] && (!g_port_menu || port_mp4_ready(a))) {
-			if (mp4_open(a, st, ctx)) return MENU_LEFT_GONE;
-			continue;
+		/* Over a port with no sheet, MP4 only where it is kept playing over
+		 * it (your PICO-8, port_mp4_ready): launch.sh stops it for every
+		 * other */
+		if (!g_port_menu || sheet_opens(SHEET_PORT) || port_mp4_ready(a)) {
+			switch (page_select(a, &(select_page){ .over = st, .ctx = ctx })) {
+			case SELECT_GONE:   return MENU_LEFT_GONE;
+			case SELECT_RESUME: return MENU_LEFT_BACK;
+			case SELECT_BACK:   continue;
+			case SELECT_NOT:    break;
+			}
 		}
 
 		/* A move is a press too: it drops what Zyper had booked */
@@ -527,6 +537,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		g_menu_zyper_at = plat_now_ms();
 		menu_draw_styled(a, st, heading, rows, n, sel);
 		g_menu_zyper = NULL;
+		if (st->over) st->over(a, ctx);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the panel as drawn, its heading ("" for none)
 		 * and the row under the cursor, for a check that waits for a key's
@@ -540,6 +551,24 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		ui_frame_rest(8);
 	}
 	return MENU_LEFT_GONE;
+}
+
+message_under message_over(const menu_style *st, void *ctx)
+{
+	const message_under was = { g_message_over, g_message_ctx };
+
+	if (!was.st) g_message_stopped = false;
+	if (st && (!was.st || st->backdrop || st->on_power)) {
+		g_message_over = st;
+		g_message_ctx = ctx;
+	}
+	return was;
+}
+
+void message_back(message_under was)
+{
+	g_message_over = was.st;
+	g_message_ctx = was.ctx;
 }
 
 /* One screen, one loop. Owns polling, power, idle, quit, back, volume,
@@ -556,14 +585,7 @@ menu_exit menu_run(app *a, const menu_style *st,
 {
 	menu_exit how;
 	int lv;
-	const menu_style *previous = g_message_over;
-	void *previous_ctx = g_message_ctx;
-
-	if (!previous) g_message_stopped = false;
-	if (!previous || st->backdrop || st->on_power) {
-		g_message_over = st;
-		g_message_ctx = ctx;
-	}
+	const message_under was = message_over(st, ctx);
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -598,8 +620,7 @@ menu_exit menu_run(app *a, const menu_style *st,
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
-	g_message_over = previous;
-	g_message_ctx = previous_ctx;
+	message_back(was);
 	return how;
 }
 
@@ -882,13 +903,102 @@ kb_result keyboard_prompt_digits(app *a, const char *title, char *buf, int cap, 
 	return result;
 }
 
+/* What the page waits for, Wi-Fi coming on or a network joined, which holds
+ * this loop until it has ended. Its toast (DESIGN.md 11.8) comes in first over
+ * the list, which goes on drawing, and stands there meanwhile; then the page
+ * is given IN_START, a key it has no use for, and does the wait (wifi_wait). */
+#define WIFI_TOAST_MS 600000u      /* longer than any wait: its end takes it away */
+/* One that cannot be drawn is not waited for: this long, and so many passes
+ * of the loop, as a slow frame can take all of the time */
+#define WIFI_COME_MS     500
+#define WIFI_COME_PASSES 20
+static struct {
+	enum { WIFI_WAIT_NONE, WIFI_WAIT_ON, WIFI_WAIT_JOIN } what;
+	unsigned at;
+	int passes;
+	wifi_net net;
+	char psk[80];
+} g_wifi_wait;
+
+static void wifi_wait_begin(int what)
+{
+	g_wifi_wait.what = what;
+	g_wifi_wait.at = plat_now_ms();
+	g_wifi_wait.passes = 0;
+	hometoast_show(&(notice){ .head = T(what == WIFI_WAIT_ON ? S_WIFI_TURNING_ON : S_WIFI_CONNECTING),
+	                          .art = TOASTART_WIFI_3, .quiet = true, .whole = true }, NULL, NULL, WIFI_TOAST_MS);
+}
+
+static void wifi_wait_over(void)
+{
+	/* The passphrase wiped as soon as it has been handed over. It still
+	 * exists in the supplicant's config, which is the point, but there is no
+	 * reason for a copy to stay in the launcher afterwards. */
+	wipe(g_wifi_wait.psk, sizeof g_wifi_wait.psk);
+	g_wifi_wait.what = WIFI_WAIT_NONE;
+}
+
+/* The runner's `take`: no press is the list's while the toast comes in */
+static void wifi_take(app *a, void *ctx, int sel)
+{
+	(void)ctx; (void)sel;
+	if (g_wifi_wait.what == WIFI_WAIT_NONE) return;
+	memset(a->in.pressed, 0, sizeof a->in.pressed);
+	if (hometoast_stands() ||
+	    (++g_wifi_wait.passes > WIFI_COME_PASSES && plat_now_ms() - g_wifi_wait.at >= WIFI_COME_MS))
+		a->in.pressed[IN_START] = true;
+}
+
+static menu_result wifi_wait(wifi_ui *w)
+{
+	char status[96], ssid[WIFI_SSID_MAX], ip[64];
+	const bool join = g_wifi_wait.what == WIFI_WAIT_JOIN;
+	bool ok;
+
+	wdog_hold("Wi-Fi");
+	ok = join ? wifi_join_network(&g_wifi_wait.net, g_wifi_wait.psk[0] ? g_wifi_wait.psk : NULL, w->band) : wifi_up();
+	wdog_release();
+	wifi_wait_over();
+	/* Connecting is turning it on, whatever the switch said */
+	if (ok || !join) {
+		w->on = ok;
+		wifi_pref_save(ok);
+	}
+	if (!join) {
+		if (ok) {
+			hometoast_drop(T(S_WIFI_TURNING_ON), "");
+			wifi_begin_scan(w);
+		} else {
+			hometoast_say(TOASTART_WIFI_3, TOAST_FAILED, T(S_WIFI_DID_NOT_COME_UP), true);
+		}
+		return MENU_STAY;
+	}
+	if (ok) {
+		wifi_status(ssid, sizeof ssid, ip, sizeof ip);
+		snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), private_name(ssid));
+	} else {
+		snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(g_wifi_wait.net.ssid));
+	}
+	hometoast_say(TOASTART_WIFI_3, ok ? TOAST_DONE : TOAST_FAILED, status, true);
+	/* Out on success, because the job is done and the menu row behind this
+	 * screen already names the network - staying in the list makes you back
+	 * out by hand to see the result. On failure stay, because the next
+	 * thing wanted is another try or another network, and both are here. */
+	if (ok) return MENU_DONE;
+	wifi_begin_scan(w);
+	return MENU_STAY;
+}
+
 static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 {
 	wifi_ui *w = ctx;
-	char status[96], ssid[WIFI_SSID_MAX], ip[64];
+	char status[96];
 	int k = wifi_net_index(w, sel);
 	bool net_row = k >= 0;
 
+	/* Quick Settings can start a hotspot above an already open Wi-Fi page. */
+	if (hotspot_in_use()) return MENU_DONE;
+	if (g_wifi_wait.what != WIFI_WAIT_NONE) return key == IN_START ? wifi_wait(w) : MENU_STAY;
 	if (key == IN_LEFT || key == IN_RIGHT) {
 		wifi_step_band(w, sel, key == IN_LEFT ? -1 : 1);
 		return MENU_STAY;
@@ -952,24 +1062,12 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 			w->band = WIFI_AUTO;
 			w->n = 0;
 		} else {
-			wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_TURNING_ON));
-			wdog_hold("Wi-Fi");
-			w->on = wifi_up();
-			wdog_release();
-			wifi_pref_save(w->on);
-			if (!w->on) {
-				if (!result_message(a, T(S_MENU_WIFI), T(S_WIFI_DID_NOT_COME_UP)))
-					return MENU_STAY;
-			}
-			if (w->on) wifi_begin_scan(w);
+			wifi_wait_begin(WIFI_WAIT_ON);
 		}
 		return MENU_STAY;
 	}
 
 	if (net_row) {
-		char psk[80] = "";
-		bool ok;
-
 		/* A single-band network can have a different name on the other
 		 * band. Leave the working connection alone and say what to do. */
 		if (w->band && w->nets[k].bands && !(w->nets[k].bands & w->band)) {
@@ -983,36 +1081,13 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		 * so asking again would be asking the user to retype something the
 		 * device is holding. An open network has none to ask for. */
 		if (w->nets[k].secured && !w->nets[k].known) {
-			kb_result kr = keyboard_prompt_secret(a, w->nets[k].ssid, psk, (int)sizeof psk);
+			kb_result kr = keyboard_prompt_secret(a, w->nets[k].ssid, g_wifi_wait.psk, (int)sizeof g_wifi_wait.psk);
+			if (kr != KB_ACCEPT) wifi_wait_over();
 			if (kr == KB_POWER) { panel_power(a); return MENU_DONE; }
 			if (kr != KB_ACCEPT) return MENU_STAY;
 		}
-
-		wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_CONNECTING));
-		wdog_hold("Wi-Fi");
-		ok = wifi_join_network(&w->nets[k], psk[0] ? psk : NULL, w->band);
-		wdog_release();
-		/* Wiped as soon as it has been handed over. It still exists in the
-		 * supplicant's config, which is the point, but there is no reason for
-		 * a copy to sit in the launcher's stack afterwards. */
-		wipe(psk, sizeof psk);
-
-		if (ok) {
-			/* Connecting is turning it on, whatever the switch said. */
-			wifi_pref_save(true);
-			w->on = true;
-			wifi_status(ssid, sizeof ssid, ip, sizeof ip);
-			snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), private_name(ssid));
-		} else {
-			snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(w->nets[k].ssid));
-		}
-		if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
-		/* Out on success, because the job is done and the menu row behind this
-		 * screen already names the network - staying in the list makes you back
-		 * out by hand to see the result. On failure stay, because the next
-		 * thing wanted is another try or another network, and both are here. */
-		if (ok) return MENU_DONE;
-		wifi_begin_scan(w);
+		g_wifi_wait.net = w->nets[k];
+		wifi_wait_begin(WIFI_WAIT_JOIN);
 	}
 	return MENU_STAY;
 }
@@ -1036,6 +1111,7 @@ bool wifi_join_saved(app *a)
 {
 	unsigned until;
 
+	if (hotspot_in_use()) return false;
 	wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_TURNING_ON));
 	wdog_hold("Wi-Fi");                 /* its waits have no end of their own */
 	if (!wifi_up()) {
@@ -1060,6 +1136,12 @@ void wifi_screen(app *a)
 {
 	wifi_ui w = { .via_phone = net_via_phone };
 
+	/* The MENU row and Quick Settings' Details both come here. Do not
+	 * start the supplicant on an access point that a browser still uses. */
+	if (hotspot_in_use()) {
+		uisound_play(DS_SOUND_DENY);
+		return;
+	}
 	/* Entering does not switch the radio on. It used to, which made the screen
 	 * impossible to leave in the off state: you opened it to turn wifi OFF and
 	 * the act of opening it turned wifi on. */
@@ -1070,8 +1152,13 @@ void wifi_screen(app *a)
 	 * A joins, and X forgets, the one the player chose */
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS,
 	                           .fixed_w = menu_std_width(a), .ids = w.row_id,
-	                           .sound = w.sound, .choices = w.choices },
+	                           .sound = w.sound, .choices = w.choices, .take = wifi_take },
 	         wifi_frame, wifi_key, &w);
+	/* Left as its toast came in (a power-off, a quit): nothing waits */
+	if (g_wifi_wait.what != WIFI_WAIT_NONE) {
+		hometoast_drop(T(g_wifi_wait.what == WIFI_WAIT_ON ? S_WIFI_TURNING_ON : S_WIFI_CONNECTING), "");
+		wifi_wait_over();
+	}
 	wifi_scan_cancel();
 }
 

@@ -10,8 +10,9 @@
  * Vulkan, and the one that says what the core draws with where Diatom refuses
  * it Vulkan. The values are the cores' own: PPSSPP's, ARMSX2's (its
  * pcsx2-libretro/Main.cpp), SwanStation's (libretro_core_options.h),
- * Mupen64Plus-Next's, whose Vulkan renderer is paraLLEl-RDP, and the two that
- * have theirs from a patch here (mk/patches/dolphin-renderer-choice.patch,
+ * Mupen64Plus-Next's, whose Vulkan renderer is paraLLEl-RDP, arqN64's
+ * (mk/patches/arq_n64-shared-pictures.patch), and the two that have theirs
+ * from a patch here (mk/patches/dolphin-renderer-choice.patch,
  * flycast-renderer-choice.patch). */
 static const struct { const char *opt, *on, *off; } VK[] = {
 	{ "ppsspp_backend",           "vulkan",   "opengl" },
@@ -20,6 +21,7 @@ static const struct { const char *opt, *on, *off; } VK[] = {
 	{ "reicast_renderer",         "vulkan",   "auto" },
 	{ "swanstation_GPU_Renderer", "Vulkan",   "OpenGL" },
 	{ "mupen64plus-rdp-plugin",   "parallel", "gliden64" },
+	{ "arq_n64_renderer",         "vulkan",   "gl" },
 };
 
 static bool row(const char *tag, const char *file, char *key, size_t n)

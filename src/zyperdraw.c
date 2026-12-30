@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "zyperdraw.h"
 #include "startwrites.h"
+#include "boardtest_screen.h"
 #include "zyper.h"
 #include "link_screen.h"
 
@@ -494,9 +495,8 @@ bool battery_now(int *pct, bool *charging)
 	/* The cable ends a discharge: its average, if trusted, is the use the
 	 * next one starts from. Before the reading below clears it */
 	if (g_battery.charging && !was) battery_use_keep();
-	/* A full charge asked for ends with the cable out, or full */
+	/* Y belongs to this cable. At 100% the charger ends the charge itself. */
 	if (was && !g_battery.charging) charge_full_end();
-	if (g_battery.valid && g_battery.pct >= 100) charge_full_end();
 	was = g_battery.charging;
 	/* Every reading goes to the time-left estimate, whatever draws or does
 	 * not: the falls it learns from happen with the screen as it is. It
@@ -623,8 +623,8 @@ bool battery_empty(void)
  * Downloads lanes (covers, videos, names and details, achievements, cheats),
  * System Update's download and install, PortMaster's installer, the library
  * read again, the second card read, checked, repaired or listed, Storage's
- * walk, File Transfer's copies, MP4's covers, an SSH session - holds Auto
- * Off the way the charger does. A job that is a state of its own is asked
+ * walk, File Transfer's copies, MP4's covers, a Board Test, an SSH session -
+ * holds Auto Off the way the charger does. A job that is a state of its own is asked
  * here, each from its own state; a job that is a loop says so with
  * task_note. A new job is one of the two, never a clock reset of its own:
  * three of them held the clock each their own way and the rest did not hold
@@ -645,6 +645,7 @@ bool long_task_busy(void)
 		.portmaster   = pm_installing(),
 		.library      = lib_read_busy(),
 		.recording    = record_runs(),
+		.board_test   = boardtest_on(),
 		.in_game      = dlq_in_game(),
 	};
 	const char *what = task_holding(&asked, plat_now_ms());
@@ -708,7 +709,9 @@ static bool idle_ask(app *a, int seconds)
 	 * counting as input: an album is somebody using the device with nobody
 	 * touching it, and when it stops the countdown starts fresh. */
 	{
-		const bool plays = mp4c_playing(), held = idle_held() || plays;
+		/* So does a shut lid, which has its own time and its own rules for
+		 * a power-off (src/lid.h): a game that could not be saved is kept */
+		const bool plays = mp4c_playing(), held = idle_held() || plays || plat_lid_shut();
 		const unsigned now = plat_now_ms();
 		const bool due = idle_check(&a->idle, now, input, held);
 

@@ -34,6 +34,9 @@ typedef struct {
 	 * pixel art (src/ds/pixelmark.h, DS_PIXELMARK_*), larger, over a name on one
 	 * line; UI_GLYPH_COUNT, or `marks` NULL, for none */
 	const int *marks;
+	/* A mark past the glyphs, for a panel that has drawings of its own (the
+	 * DS_TILES_LIST style alone); NULL: glyphs only */
+	void (*art_draw)(SDL_Renderer *r, int mark, int cx, int cy, bool lit);
 	int sel;
 	const char *legend;   /* when no note gives one */
 	bool hints;           /* the hints shown: false while a question that came by itself waits */

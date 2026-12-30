@@ -265,6 +265,10 @@ bool zyrun_name_ok(const char *name);
  * the way, which would lead out of the pack */
 bool zyrun_program_ok(const char *path);
 
+/* A link in the image's /usr/lib to the library's own file on the card
+ * (plastron's board/brick/closed-files.sh). Neither name comes from the app. */
+bool zyrun_closed_library(const char *name, const char *target);
+
 /* ---- Whether a box can be made here ----
  *
  * `zyrun --probe --kernel LEVEL`, those words alone, starts no app: it asks
@@ -279,10 +283,9 @@ bool zyrun_program_ok(const char *path);
  *   a process can give up new rights and take a system call filter (asked
  *   in a process of the probe's own, which ends with the question);
  *   it is run by user 0, as mounts are root's;
- *   a mount namespace can be made (in a second process of its own, where
- *   nothing is mounted);
+ *   a mount namespace can be made in a second process of its own;
  *   and in that same process a /proc is mounted as the box mounts it,
- *   over that process's own view and gone with it, and looked at: an
+ *   over that process's /tmp and gone with it, and looked at: an
  *   app's own processes alone, or the whole one read only with every other
  *   process hidden ("/proc in the box" below). A kernel that gives neither
  *   holds no box;
@@ -352,6 +355,9 @@ struct zyrun_proc_ops {
 };
 /* `err` gets the errno of the step that did not hold, 0 where it has none */
 enum zyrun_proc zyrun_proc_mount(const struct zyrun_proc_ops *ops, void *ctx, int *err);
+/* The same mount in the probe's own mount namespace. The operations get
+ * the probe's mount point as their context, just as for a running app. */
+enum zyrun_proc zyrun_proc_probe(const struct zyrun_proc_ops *ops, int *err);
 /* What a mount's options (the last field of its line in mountinfo) say:
  * hidepid=2 and gid=ZYRUN_PROC_GROUP, each a whole word of the list */
 bool zyrun_proc_hides(const char *options);

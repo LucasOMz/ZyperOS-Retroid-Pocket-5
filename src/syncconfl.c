@@ -451,6 +451,67 @@ static int version_order(const void *a, const void *b)
 	return 0;
 }
 
+/* The same bytes in two files of `dir`, read only as far as they are: two
+ * auto states have one length, and are 17 MB. Two that are the same are read
+ * whole, once (syncconfl_game's `known`). False when one can't be read */
+static bool same_bytes(const syncconfl_game *g, const char *dir, const char *a, const char *b)
+{
+	unsigned long long x, y, pair;
+	syncconfl_file fa, fb;
+	char pa[1600], pb[1600], ba[8192], bb[sizeof ba];
+	FILE *in = NULL, *with = NULL;
+	bool same = false;
+	size_t n;
+
+	if (!strcmp(a, b)) return true;
+	if (!*a || !*b || !fill(dir, a, &fa) || !fill(dir, b, &fb) || fa.size != fb.size) return false;
+	x = number(dir, &fa);
+	y = number(dir, &fb);
+	pair = (x < y ? x : y) * 1099511628211ull ^ (x < y ? y : x);
+	if (g->known && g->known(g->ctx, pair, false)) return true;
+	if (snprintf(pa, sizeof pa, "%s/%s", dir, a) >= (int)sizeof pa || snprintf(pb, sizeof pb, "%s/%s", dir, b) >= (int)sizeof pb)
+		return false;
+	if ((in = fopen(pa, "rb")) && (with = fopen(pb, "rb"))) {
+		do {
+			n = fread(ba, 1, sizeof ba, in);
+			same = fread(bb, 1, sizeof bb, with) == n && !memcmp(ba, bb, n);
+		} while (same && n == sizeof ba);
+		same = same && !ferror(in) && !ferror(with);
+	}
+	if (in) fclose(in);
+	if (with) fclose(with);
+	if (same && g->known) g->known(g->ctx, pair, true);
+	return same;
+}
+
+/* What a start from a version has: its save, or the one the game has ("" none),
+ * and its auto state where the start goes on from it ("" none) */
+static const char *save_of(const syncconfl_game *g, const syncconfl_version *v)
+{
+	return v->save[0] ? v->save : v->save_is.size >= 0 ? g->sfile : "";
+}
+
+static const char *state_of(const syncconfl_version *v) { return v->resumes ? v->state : ""; }
+
+/* Whether a start from `v` has what one from `w` has not: another save, or a
+ * state to go on from. The same save with no state is only less */
+static bool offers(const syncconfl_game *g, const syncconfl_version *v, const syncconfl_version *w)
+{
+	return !same_bytes(g, g->sdir, save_of(g, v), save_of(g, w)) ||
+	       (*state_of(v) && !same_bytes(g, g->tdir, state_of(v), state_of(w)));
+}
+
+/* The version of the files the game has now, which is what it would start
+ * from: by their names. NULL: none of the versions is */
+static const syncconfl_version *in_use(const syncconfl_game *g, const syncconfl_version *all, int n)
+{
+	int i;
+
+	for (i = 0; i < n; i++)
+		if (!strcmp(save_of(g, &all[i]), g->sfile) && (!all[i].state[0] || !strcmp(all[i].state, g->tfile))) return &all[i];
+	return NULL;
+}
+
 int syncconfl_game_versions(const syncconfl_game *g, const syncconfl_session *s, int ns,
                             syncconfl_version *out, int max)
 {
@@ -549,6 +610,39 @@ int syncconfl_game_versions(const syncconfl_game *g, const syncconfl_session *s,
 		for (k = 0; k < n && !(all[i].by[0] && !strcmp(out[k].by, all[i].by)); k++) { }
 		if (k < n) continue;
 		out[n++] = all[i];
+	}
+	/* No save under the game's own name, only copies: one of them is among
+	 * those shown, also when one handheld has both the state and the save */
+	if (n && max > 1 && nsv > 0 && nsv == cs) {
+		for (k = 0; k < n && !out[k].save[0]; k++) { }
+		for (i = 0; k == n && i < nall; i++)
+			if (all[i].save[0]) {
+				out[n < max ? n++ : n - 1] = all[i];
+				break;
+			}
+	}
+	if (n && nall > 1 && max > 1) {
+		const syncconfl_version *use = in_use(g, all, nall);
+
+		/* All by one handheld: the one in use and the first that has what it
+		 * has not, as the start would say nothing of that one and no screen
+		 * does. With none in use, the first two that differ */
+		if (n == 1)
+			for (i = 0; n == 1 && i < nall; i++)
+				for (k = i + 1; n == 1 && k < nall; k++) {
+					if (use && use != &all[i] && use != &all[k]) continue;
+					if (use ? !offers(g, use == &all[i] ? &all[k] : &all[i], use)
+					        : !offers(g, &all[i], &all[k]) && !offers(g, &all[k], &all[i])) continue;
+					out[0] = all[i];
+					out[1] = all[k];
+					n = 2;
+				}
+		/* By more: the one in use is one of the two shown all the same, in
+		 * the place of its own handheld's other one, else of the last */
+		else if (n == 2 && use && offers(g, &out[0], use) && offers(g, &out[1], use)) {
+			out[use->by[0] && !strcmp(use->by, out[0].by) ? 0 : 1] = *use;
+			qsort(out, 2, sizeof *out, version_order);
+		}
 	}
 	free(used);
 	free(all);

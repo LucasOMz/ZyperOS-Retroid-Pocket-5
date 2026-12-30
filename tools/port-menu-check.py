@@ -27,16 +27,13 @@ host's own profile and the Pixel 2's (--device after the game):
     launcher's own lock as on every screen (on my R36S, 2026-12-03: it
     behaves like the other locks, the screen dark and the pop-up for
     holding START+SELECT), in its order:
-    locked, the pop-up ("Locked") with the screen lit, the screen dark by
+    locked, the unlock keys with the screen lit, the screen dark by
     itself, a press lighting the pop-up again at the lowest rung, dark again,
     SELECT+START held for Hold to Unlock opening it, Continue (10), on which
     portkeys lets the program go on (check-portkeys-flow); and Auto Off while
     it is locked, POWER (12), on which portkeys ends the program and turns
-    the handheld off. The lock is over the frame the program stopped on
-    (src/portmenu.h's PORT_MENU_STILL, here a green one in the flag folder),
-    as the menu over it is: the frame all round the pop-up as it locks and
-    when a press lights it again, the pop-up over it; with no frame kept,
-    the theme's ground.
+    the handheld off. The clock landscape covers the port's green frame
+    when the lock opens and when it wakes. It also works without a frame.
   - over a port with save states (the hand-over src/portstates.h describes, a
     stand-in for the helper on the socket): Save, Load and, with one there,
     Undo Load; each reason the helper gives said once and the menu kept; a
@@ -63,9 +60,11 @@ import tempfile
 import threading
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
-QUIT, CONTINUE, POWER = 11, 10, 12
+QUIT, CONTINUE, POWER, RECORD = 11, 10, 12, 15
 fails = []
 
 
@@ -109,18 +108,21 @@ def green(png, top, bottom, left=0.0, right=1.0):
     return sum(1 for r, g, b in seen if g > 25 and g > 2 * r + 8 and g > 2 * b + 8) / max(len(seen), 1)
 
 
-def over_frame(dw, w, tmp, name):
-    """The shot as it is now: the frame round the pop-up (the band under it),
-    and the pop-up over it (its middle row, no frame there)"""
+def lock_landscape(dw, w, tmp, name):
+    """The clock replaces the port's solid green frame, also on wake."""
     f = tmp / f'{name}.png'
+    # The text log precedes presentation. Read the completed frame.
+    dw.ask(w.sock, 'wait-frames 1')
     dw.ask(w.sock, f'shot {f}')
-    return green(f, 0.80, 0.96) > 0.9 and green(f, 0.48, 0.52, 0.25, 0.75) < 0.05
+    width, height, px = png_pixels(f)
+    return (green(f, 0.80, 0.96) == 0 and
+            px[height // 3][width // 2] != px[height - 5][width // 2] and
+            len({p for row in px[:height // 2:4] for p in row[::4]}) > 12)
 
 
 def lock_walk(dw, start, card, tmp, flags):
-    """MENU's lock over a port, the launcher's half: its order, over the
-    frame the port stopped on, then Auto Off while it is locked, over no
-    frame. Hold to Unlock at 0.5 s, so the hold is short"""
+    """MENU's lock over a port, the launcher's half: its order, with a
+    paused frame, then Auto Off while it is locked with no frame. Hold to Unlock at 0.5 s, so the hold is short"""
     port = ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--lock', '--device', 'pixel2']
     settings(card, {'menukeys': '1;shot:l1,lock:l2,hold:500', 'autooff': '120'})
     # the Pixel 2's panel as it is seen, as portkeys keeps it
@@ -133,16 +135,16 @@ def lock_walk(dw, start, card, tmp, flags):
     check(ok and not gone(), 'locked over the port, the launcher\'s own lock (lock: locked, over a port)')
     if gone():
         return
-    ok = dw.until(lambda: gone() or 'Locked' in w.drawn())
+    ok = dw.until(lambda: gone() or '0.5 s to unlock' in w.drawn())
     check(ok and not gone() and w.state().get('lit') is True,
-          'the pop-up as it locks: "Locked" and how to open it, the screen lit')
-    check('lock: over the frame the program stopped on' in w.text() and over_frame(dw, w, tmp, 'lock-lit'),
-          'over the frame the port stopped on, as the menu over it: the frame round it, the pop-up over it')
+          'the clock and unlock instruction, the screen lit')
+    check(lock_landscape(dw, w, tmp, 'lock-lit'),
+          'the landscape hides the green frame the port stopped on')
     check(dw.until(lit(False)) and not gone(), 'then the screen dark, by itself (hold-lock-lit)')
     w.press('a')
     check(dw.until(lit(True)) and not gone() and w.state().get('dim') is True,
           'a press while dark: the pop-up again, the screen lit at its lowest rung')
-    check(over_frame(dw, w, tmp, 'lock-again'), 'and over the same frame again')
+    check(lock_landscape(dw, w, tmp, 'lock-again'), 'and the landscape returns')
     check(dw.until(lit(False)) and not gone(), 'and dark again after it, still locked')
     # SELECT+START held, never let go before the end: Hold to Unlock opens it
     try:
@@ -160,8 +162,75 @@ def lock_walk(dw, start, card, tmp, flags):
     text = w.text()
     check(rc == POWER and "lock: locked (MENU's chord, over a port)" in text,
           f'Auto Off\'s time with nothing pressed: POWER, the program ended and the handheld off ({rc})')
-    check('lock: over the frame' not in text, 'with no frame kept, over the theme\'s ground')
+    check('0.5 s to unlock' in dw.drawn_lines(text), 'with no frame kept, the lock still draws')
     settings(card, {'autooff': '120'})
+
+
+def power_tile(dw, w):
+    """Power Off on Quick Settings, which is up: asked, and answered yes"""
+    dw.sheet_tiles(w, 'Power Off')
+    if w.state().get('focus') != 'Power Off':
+        return None
+    w.press('a')
+    if not dw.until(lambda: w.state().get('focus') == 'Cancel'):
+        return None
+    w.press('right')
+    dw.until(lambda: w.state().get('focus') != 'Cancel', 2)
+    if w.state().get('focus') == 'Cancel':
+        w.press('left')
+    return w.ends('a')
+
+
+def sheet_walk(dw, start, card, flags):
+    """Quick Settings over a port (src/sheetdoor.h): SELECT in the menu opens
+    it, SELECT closes it; no Auto Off and no song there; Lock Screen is the
+    port's lock, and opened the menu is back; Power Off ends the port as
+    POWER in the menu does"""
+    port = ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', 'pixel2']
+    settings(card, {'menukeys': '1;shot:l1,lock:l2,hold:500', 'autooff': '120'})
+    still(flags / 'zyperos-port-still.raw', 640, 480)
+    print('Quick Settings over a port, as the pixel2:')
+    w = start('sheet', port)
+    ok = w.up('Game', 'Continue')
+    check(ok, 'the menu')
+    if not ok:
+        return
+
+    def tile(name):
+        dw.sheet_tiles(w, name)
+        return w.state().get('focus') == name
+
+    check(w.step('select', dw.SHEET), 'SELECT: Quick Settings')
+    seen = dw.sheet_tiles(w)
+    check({'Brightness', 'Volume', 'Lock Screen', 'Power Off'} <= set(seen) and
+          not {'MP4', 'Auto Off', 'Wi-Fi', 'SSH'} & set(seen), f'its tiles, what works there ({seen})')
+    check(w.step('select', 'Game', 'Continue'), 'SELECT again: the menu')
+    check(w.step('select', dw.SHEET) and tile('Lock Screen'), 'Lock Screen')
+    w.press('a')
+    check(dw.until(lambda: 'lock: locked (Quick Settings, over a port)' in w.text()), 'A: the lock, over the port')
+    try:
+        dw.ask(w.sock, 'press select+start')
+        ok = dw.until(lambda: 'lock: unlocked' in w.text())
+        dw.ask(w.sock, 'release select+start')
+    except (OSError, ValueError):
+        ok = False
+    check(ok and w.up('Game', 'Continue'), 'opened: the menu again, and the port stopped still')
+    check('Record Screen' not in seen, 'no Record Screen on a card with no recorder')
+    check(w.step('select', dw.SHEET) and tile('Power Off'), 'Power Off')
+    rc = power_tile(dw, w)
+    check(rc == POWER, f'A asks first, on Cancel; yes: the program ended and the handheld off ({rc})')
+    # The recorder on the card, for its tile; portkeys starts it, not this menu
+    programs = [card / 'ZyperOS' / name for name in ('zycap', 'zyrec')]
+    for p in programs:
+        p.write_text('#!/bin/sh\nexit 1\n')
+        p.chmod(0o755)
+    w = start('sheet', port)
+    check(w.up('Game', 'Continue') and w.step('select', dw.SHEET) and tile('Record Screen'), 'Record Screen')
+    rc = w.ends('a')
+    check(rc == RECORD, f'A: the sheet and the menu close, the program goes on and portkeys records it ({rc})')
+    for p in programs:
+        p.unlink()
+    (flags / 'zyperos-port-still.raw').unlink()
 
 
 def net_walk(dw, start, env, card, device):
@@ -186,9 +255,27 @@ def net_walk(dw, start, env, card, device):
                 # the app's frame; B is back on the row, the app still stopped
                 check(w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi'),
                       'A with no network saved: the list of Wi-Fi\'s own screen')
+                # The computer's Wi-Fi does not come on. Both words are the
+                # toast's, over the list, which stays (DESIGN.md 11.8)
+                w.press('a')
+                dw.until(lambda: 'toast stands: Wi-Fi did not come' in w.text() or w.proc.poll() is not None)
+                said = [l.split('stands: ', 1)[1] for l in w.text().splitlines() if 'toast stands: ' in l]
+                check(said == ['Turning Wi-Fi on...', 'Wi-Fi did not come up'] and w.at('Wi-Fi'),
+                      f'A on the switch: the toast says it is coming on, then that it did not ({said})')
                 check(w.step('b', 'Game', 'Turn On Wi-Fi'), 'B, no network joined: back on the row')
             rc = w.ends('b')
             check(rc == CONTINUE, f'B is Continue ({rc})')
+        # Off from Quick Settings over Wi-Fi's list: the menu's way out, as
+        # POWER on that list is, so that the program is ended and can save
+        env['ZYPEROS_DESK_NET'] = 'off'
+        (app / 'allowed').write_text('internet\n')
+        for how in ('Power Off', 'POWER'):
+            w = start('net', args)
+            there = w.up('Game', 'Continue') and w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi') and \
+                w.step('select', dw.SHEET)
+            check(there, 'SELECT over Wi-Fi\'s list: Quick Settings')
+            rc = (power_tile(dw, w) if how == 'Power Off' else w.ends('power')) if there else None
+            check(rc == POWER, f'{how} there: the menu\'s way off (12), the program ended by launch.sh ({rc})')
     finally:
         del env['ZYPEROS_DESK_NET']
         (app / 'allowed').unlink(missing_ok=True)
@@ -273,6 +360,12 @@ def states_walk(dw, start, card, tmp, flags, env):
     def shown(w, text):
         """The whole sentence, in one line or in as many as it takes"""
         return text in ' '.join(w.drawn())
+
+    def question(w, reason, title, button):
+        """The reason can be logged before the buttons on the same frame."""
+        rows = w.drawn()
+        text = ' '.join(rows)
+        return title in text and reason in text and button in rows
 
     try:
         handed(False)
@@ -410,7 +503,7 @@ def states_walk(dw, start, card, tmp, flags, env):
             game.write_text(line + '\n')
             w, ok = opened(name)
             w.press('x')
-            ok = ok and dw.until(lambda: shown(w, 'Could not save here')) and 'Keep Playing' in w.drawn()
+            ok = ok and dw.until(lambda: question(w, 'Could not save here', 'Quit Without Saving', 'Keep Playing'))
             rc = w.ends('a')
             check(ok and rc == CONTINUE and not f('auto.state').exists() and f(at).read_text() == 'hours of play' and
                   f('auto.state.used').exists(),
@@ -428,7 +521,8 @@ def states_walk(dw, start, card, tmp, flags, env):
             helper.says = {'save': f'no {code}'}
             w, ok = opened('st-quit-no')
             w.press('x')
-            ok = ok and dw.until(lambda: shown(w, SAVE_WHY[code].rstrip('.') + '.')) and 'Keep Playing' in w.drawn() and shown(w, 'Quit Without Saving')
+            ok = ok and dw.until(lambda: question(w, SAVE_WHY[code].rstrip('.') + '.',
+                                                'Quit Without Saving', 'Keep Playing'))
             if answer:
                 w.press(answer)
             rc = w.ends('a')
@@ -443,8 +537,8 @@ def states_walk(dw, start, card, tmp, flags, env):
         check(ok and rc == CONTINUE and not helper.asked,
               f'a load the port could not go on from: said over the game, which goes on ({rc})')
         for answer, want in ((None, CONTINUE), ('right', POWER)):
-            w = start('st-ends', port[:2] + ['--ends=video'] + port[2:])
-            ok = dw.until(lambda: shown(w, SAVE_WHY['video'] + '.')) and 'Turn Off' in w.drawn() and shown(w, 'Turn Off Without Saving')
+            w = start('st-ends-off' if answer else 'st-ends-keep', port[:2] + ['--ends=video'] + port[2:])
+            ok = dw.until(lambda: question(w, SAVE_WHY['video'] + '.', 'Turn Off Without Saving', 'Turn Off'))
             if answer:
                 w.press(answer)
             rc = w.ends('a')
@@ -471,7 +565,7 @@ def main():
     dw = module('deskwalk', ROOT / 'tools/deskwalk.py')
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-port-menu-'))
+    tmp = Path(scratch.folder('zyperos-port-menu-'))
     card, flags = tmp / 'card', tmp / 'flags'
     flags.mkdir()
     rs.portdocs_card(card)
@@ -548,6 +642,9 @@ def main():
                 said = w.drawn()[before:before + 3]
                 check(ok and w.proc.poll() is None, f'A opens its read-only pages ({said})')
                 if what == 'an app':
+                    # Its last line: the page is said a line at a time, and a
+                    # slow computer is between two of them here
+                    dw.until(lambda: 'Drop it' in w.drawn()[before:] or w.proc.poll() is not None)
                     seen = w.drawn()[before:]
                     check(any('Block Drop' in x for x in seen) and 'Rotate the piece' in seen and
                           'Drop it' in seen,
@@ -569,6 +666,7 @@ def main():
             check(rc == CONTINUE, f'B keeps waiting ({rc})')
         if not states_only:
             lock_walk(dw, start, card, tmp, flags)
+            sheet_walk(dw, start, card, flags)
         states_walk(dw, start, card, tmp, flags, env)
     finally:
         for p in procs:

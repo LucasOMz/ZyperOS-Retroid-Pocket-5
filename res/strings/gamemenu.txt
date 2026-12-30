@@ -312,6 +312,20 @@ vi = Trên thẻ nhớ đã có trò chơi hoặc tệp khác mang tên này.
 ko = 카드에 같은 이름의 게임이나 파일이 있습니다.
 ru = Другая игра или файл на карте уже носит это имя.
 
+[gamemenu.rename_waits]
+note = The message when Sync still waits for one of the game's files (its save, a save state) from another device, so the game keeps its name. Nothing was renamed. "They" are the files.
+en = Sync is still waiting for this game's files from another device. You can rename the game when they're here.
+zh-Hans = 同步仍在等待另一台设备传来此游戏的文件。文件到了就可以重命名游戏。
+es = La sincronización aún espera archivos de este juego de otro dispositivo. Podrás renombrarlo cuando lleguen.
+pt-BR = A sincronização ainda espera arquivos deste jogo de outro dispositivo. Você pode renomeá-lo quando chegarem.
+fr = La synchronisation attend encore des fichiers de ce jeu d'un autre appareil. Renommez-le quand ils seront là.
+de = Die Synchronisierung wartet noch auf Dateien dieses Spiels von einem anderen Gerät. Sind sie da, kannst du es umbenennen.
+ja = このゲームのファイルが別の端末から届くのを、同期が待っています。届いたら名前を変更できます。
+it = La sincronizzazione aspetta ancora i file di questo gioco da un altro dispositivo. Potrai rinominarlo quando arrivano.
+vi = Đồng bộ vẫn đang chờ tệp của trò chơi này từ thiết bị khác. Bạn có thể đổi tên trò chơi khi tệp đã về.
+ko = 동기화가 다른 기기에서 올 이 게임의 파일을 아직 기다리고 있어요. 파일이 오면 게임 이름을 바꿀 수 있어요.
+ru = Синхронизация ещё ждёт файлы этой игры с другого устройства. Когда они придут, игру можно переименовать.
+
 [gamemenu.rename_failed]
 note = The message when the game's own file would not take its new name, so nothing else was touched.
 en = Nothing was renamed. Check the card and try again.
@@ -613,7 +627,7 @@ ko = 이 게임
 ru = Эта игра
 
 [gamemenu.graphics]
-note = A port's details page row: what the port draws with, its value OpenGL or Vulkan (product names, not translated). Tight, one word.
+note = Every port's details page: Default (controls.default) when fixed, otherwise OpenGL or Vulkan (product names, not translated). Tight, one word.
 en = Graphics
 zh-Hans = 图形
 es = Gráficos
@@ -1388,6 +1402,20 @@ it = LCD senza luce
 vi = LCD không đèn nền
 ko = LCD No Backlight
 ru = LCD без подсветки
+
+[gamemenu.shader_gb_dmg]
+note = Model name of the original Game Boy. Keep the name in every language.
+en = Game Boy DMG
+zh-Hans = Game Boy DMG
+es = Game Boy DMG
+pt-BR = Game Boy DMG
+fr = Game Boy DMG
+de = Game Boy DMG
+ja = Game Boy DMG
+it = Game Boy DMG
+vi = Game Boy DMG
+ko = Game Boy DMG
+ru = Game Boy DMG
 
 [gamemenu.shader_off_note]
 note = Under the Shader list's picture: what Off does to a game's pixels at a size the screen cannot divide evenly. One short line.

@@ -28,6 +28,11 @@ typedef struct {
 	bool     on;
 	bool     scanning;   /* a scan is running; the list is provisional */
 	bool     scanned;    /* a scan has finished at least once this visit */
+	/* What Quick Settings over this page does to Wi-Fi (wifi_follow) */
+	unsigned turn_at;    /* when the turn was last looked at; 0: not yet */
+	bool     turn_on;    /* and what it said: on, or on its way there */
+	bool     scan_due;   /* turned on there: a scan once the supplicant answers */
+	unsigned scan_no;    /* the scan this page asked for; a later one took it */
 	bool     connected;  /* the last labeling found a connection */
 	unsigned look_seen;  /* the answer it was labeled by (wifi_look's count) */
 	/* The internet comes through a phone on the USB cable, Wi-Fi joined or
@@ -56,6 +61,9 @@ void wifi_label(wifi_ui *w);
 int wifi_net_index(const wifi_ui *w, int row);
 void wifi_step_band(wifi_ui *w, int row, int dir);
 void wifi_begin_scan(wifi_ui *w);
+/* The page after Wi-Fi was turned on or off elsewhere: `on` is what it is, or
+ * will be, `answers` whether the supplicant is there to scan */
+void wifi_follow(wifi_ui *w, bool on, bool answers);
 int wifi_frame(void *ctx, menu_row *rows, int max, const char **heading);
 /* `n` networks in the list's place, each that was in it keeping its id */
 void wifi_list(wifi_ui *w, const wifi_net *nets, int n);

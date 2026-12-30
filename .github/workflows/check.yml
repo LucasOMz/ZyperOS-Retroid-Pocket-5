@@ -30,9 +30,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The suite in ten parts at once, one Ubuntu runner each (make check with
-  # CHECK_SHARD=I/10, tools/check-run.py --shard), check-i18n-shots shooting a
-  # tenth of its screens in each. Every part runs to its end whatever
+  # The suite in eighteen parts at once, one Ubuntu runner each (make check with
+  # CHECK_SHARD=I/18, tools/check-run.py --shard), check-i18n-shots shooting its
+  # own share of the screens in each. Every part runs to its end whatever
   # another does, so one push says every failure. It ran on
   # macOS until 2026-12-03, four macos-15 runners that often waited longer
   # in the queue than the suite takes (on main, 40 minutes queued, then
@@ -41,15 +41,15 @@ jobs:
   # runs this job's make line in Docker, runs the whole suite at once.
   #
   # On main, on a pull request from a fork and by hand (docs/building.md),
-  # not on this repository's own pull requests: the ten parts are 214 of a
-  # push's 235 minutes, the account runs 20 jobs at once, and pushes asked for
+  # not on this repository's own pull requests: the parts were 214 of a
+  # push's 235 minutes with ten of them, the account runs 20 jobs at once, and pushes asked for
   # four times what that gives (2026-12-24), so no run came to its end. The
   # merge train runs the suite in Ubuntu before main moves, on arm64 where it
   # runs on an Apple silicon Mac: the handhelds' kind, not this runner's
   # x86_64, which is what the x86_64 part below is for. A fork whose
   # repository is gone counts as a fork. No name: of its own: GitHub shows a
   # skipped job's with its ${{ }} as written, and the parts are
-  # "check-linux (1)" to "(10)" without one.
+  # "check-linux (1)" to "(18)" without one.
   check-linux:
     if: >-
       github.event.action != 'closed' &&
@@ -59,14 +59,16 @@ jobs:
     # check-i18n-shots is most of a part, and grows with every handheld,
     # language and screen: four parts took 21 to 25 minutes on 2026-12-03 and
     # over 45 by 2026-12-16 (docs/building.md says when to add a part). Eight
-    # took 22 to 35 on 2026-12-23, by how fast a runner they got.
+    # took 22 to 35 on 2026-12-23, by how fast a runner they got. Six of ten
+    # ran past their 38 minutes on 2026-12-27, and of sixteen the first, with
+    # English of every screen, was the last to end at 37 on 2026-12-29.
     # apt-get takes from 23 s to almost 6 minutes (over ten on some runners,
     # 2026-11-19)
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -92,10 +94,10 @@ jobs:
       # A limit of its own, under the job's: a step that runs out of time
       # fails, and the logs below are kept, where a job that does is
       # cancelled, and they were not
-      - name: make check, part ${{ matrix.shard }} of 10
+      - name: make check, part ${{ matrix.shard }} of 18
         timeout-minutes: 38
         env:
-          CHECK_SHARD: ${{ matrix.shard }}/10
+          CHECK_SHARD: ${{ matrix.shard }}/18
         run: make check
 
       - name: Keep the logs
@@ -110,14 +112,29 @@ jobs:
   # built with GCC, Diatom's own checks (its bounds, pixel and loading ones),
   # and every check built with the address or undefined behavior sanitizer,
   # which find what the size of a type, a char's sign or a read past a buffer
-  # does here and not on arm64. About 8 minutes, 5 of them check-diatom
-  # (2026-12-23).
+  # does here and not on arm64. Two parts, one runner each: check-sync measures
+  # real time and so runs alone, once every other check of its run has ended.
+  # Behind check-diatom's ten to twelve minutes that made one part of 16 minutes
+  # on a fast runner, and on a slow one its 18 ran out in the second the last
+  # check passed (2026-12-29).
   x86_64:
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: diatom
+            checks: check-diatom
+          - part: sync
+            checks: >-
+              check-sync check-fuzz check-cableid check-clients check-keyhints
+              check-lstick check-macfiles check-mdns check-pace check-pathat
+              check-phonelink check-sppad check-stickpad check-udcpeer
+              check-usbdrive check-usblog check-usbpower check-usbrole
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -126,17 +143,15 @@ jobs:
 
       - name: make check, the ones where the processor counts
         timeout-minutes: 18
-        run: >-
-          make check CHECKS="check-diatom check-fuzz check-cableid check-clients
-          check-keyhints check-lstick check-macfiles check-mdns check-pace check-pathat
-          check-phonelink check-sppad check-stickpad check-sync check-udcpeer
-          check-usbdrive check-usblog check-usbpower check-usbrole"
+        env:
+          PART_CHECKS: ${{ matrix.checks }}
+        run: make check CHECKS="$PART_CHECKS"
 
       - name: Keep the logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: check-logs-x86_64
+          name: check-logs-x86_64-${{ matrix.part }}
           path: build-native/check-logs/
 
   # The suite's one line on a pull request, green only when every Linux part

@@ -45,6 +45,7 @@ static char g_in[8192], g_file[512], g_said[8192];
 static size_t g_have;
 static const char *g_state = "stopped";
 static double g_at;
+static unsigned g_play;
 
 static void say(const char *l)
 {
@@ -67,6 +68,8 @@ static void heard(const char *l)
 	if (!strncmp(l, "SINK", 4) || !strncmp(l, "CHANNELS", 8) || !strncmp(l, "VIDEO", 5) || !strncmp(l, "BANDS", 5)) return;
 	snprintf(g_said + strlen(g_said), sizeof g_said - strlen(g_said), "%s\n", l);
 	if (!strncmp(l, "PLAY", 4) && path) {
+		const char *id = strstr(l, "\tplay=");
+		g_play = id ? (unsigned)strtoul(id + 6, NULL, 10) : 0;
 		snprintf(g_file, sizeof g_file, "%.*s", (int)strcspn(path + 5, "\t"), path + 5);
 		g_at = at ? atof(at + 4) : 0;
 		g_state = strstr(l, "\tpaused=1") ? "paused" : "playing";
@@ -174,6 +177,37 @@ int main(int argc, char **argv)
 	turn();
 	ck(!strcmp(g_state, "stopped") && !mp4c_heard(), "left in its middle it stops too");
 	ck(mp4c_video_mode() == MUQ_REPEAT_ONE, "Repeat is as it was set");
+	/* The old ERROR and its STATE can already be in the socket when
+	 * another PLAY replaces it, including a replay of the very same file. */
+	for (int same = 0; same <= 1; same++) {
+		char late[512];
+		mp4c_aside("Screenshots/SNES/a.mp4");
+		turn();
+		unsigned old = g_play;
+		mp4c_aside(same ? "Screenshots/SNES/a.mp4" : "Screenshots/SNES/b.mp4");
+		snprintf(late, sizeof late, "ERROR\twhy=old\tpath=%s\tplay=%u\nSTATE\tstate=stopped\tpath=%s\tplay=%u\n",
+		         "/card/Screenshots/SNES/a.mp4", old, "/card/Screenshots/SNES/a.mp4", old);
+		g_said[0] = '\0';
+		say(late);
+		turn();
+		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"),
+		   same ? "a late error cannot stop a replay" : "a late error cannot stop the next video");
+		say(late);
+		turn();
+		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"), "old error after new STATE");
+	}
+	mp4c_aside_end();
+	turn();
+	/* A video can fail before the decoder identifies a picture. Only the
+	 * launcher knows it is a video, and will not ask for a next track. */
+	mp4c_aside("Screenshots/SNES/broken.mp4");
+	turn();
+	g_said[0] = '\0';
+	say("ERROR\twhy=no picture\n");
+	turn();
+	ck(mp4c_take_failed() && !mp4c_playing() && asked("STOP"), "a failed video releases Game Volume");
+	mp4c_aside_end();
+	turn();
 	g_said[0] = '\0';
 
 	/* A song in its middle */
@@ -200,6 +234,36 @@ int main(int argc, char **argv)
 	ends();
 	ck(!strcmp(g_file, "/card/Music/A/03.mp3") && mp4c_playing(), "and goes on to the next");
 
+	/* Next as a song runs out: its END comes after the next one was asked
+	 * for, and moves nothing on */
+	mp4c_play(SONGS, 3, 0, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	mp4c_next();
+	say("END\tpath=/card/Music/A/01.mp3\n");
+	turn();
+	ck(!strcmp(mp4c_path(), "Music/A/02.mp3") && !strcmp(g_file, "/card/Music/A/02.mp3") && mp4c_playing(),
+	   "the end of the song before skips none");
+	ends();
+	ck(!strcmp(g_file, "/card/Music/A/03.mp3") && mp4c_playing(), "and its own end goes on");
+
+	/* The daemon keeps a game over the music at its level from one song to
+	 * the next, so it has to hear that there is none */
+	mp4c_play(SONGS, 3, 1, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	g_said[0] = '\0';
+	ends();
+	ck(!strstr(g_said, "STOP") && asked("PLAY\tpath=/card/Music/A/03.mp3"), "between two songs nothing says that the music is over");
+	ends();
+	ck(asked("STOP") && mp4c_now()->state == MU_STOPPED && mp4c_take_ran_out(), "after the last one the daemon is told that it is");
+	mp4c_play(SONGS, 3, 0, 0, false, 1.0, "An Artist", "An Album");
+	mp4c_stop_at_end(true);
+	turn();
+	g_said[0] = '\0';
+	ends();
+	ck(asked("STOP") && mp4c_now()->state == MU_STOPPED, "and at the end that the sleep timer waits for");
+	mp4c_play(SONGS, 3, 2, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+
 	/* A song that was paused */
 	mp4c_toggle();
 	turn();
@@ -213,6 +277,44 @@ int main(int argc, char **argv)
 	mp4c_aside_end();
 	turn();
 	ck(!strstr(g_said, "STOP"), "an end with none on does nothing");
+
+	/* A type change can affect a later queue member. A sibling with the
+	 * same prefix does not belong to that folder. */
+	static const char *const VIDEOS[] = { "Videos/Artist Live/a.mp4", "Videos/Artist/Set/b.mp4" };
+	ck(!mp4c_uses_video_folder("Music/A"), "music is independent of video folder types");
+	mp4c_play_videos(VIDEOS, 2, 0, 0, 1.0, NULL, NULL);
+	turn();
+	ck(mp4c_uses_video_folder("Videos/Artist") && mp4c_uses_video_folder("Videos/Artist Live") &&
+	   !mp4c_uses_video_folder("Videos/Art"), "a folder boundary on every queued video");
+	g_said[0] = '\0';
+	unsigned discarded = g_play;
+	mp4c_discard_videos();
+	turn();
+	ck(asked("STOP") && !mp4c_is_videos() && !mp4c_track(0) && !mp4c_track(1) && !mp4c_heard(),
+	   "the changed queue cannot restart");
+	say("END\tpath=/card/Videos/Artist Live/a.mp4\n");
+	turn();
+	ck(!strstr(g_said, "PLAY") && !mp4c_playing(), "a late end cannot start the next video");
+
+	/* Preserve the STOP generation across queue disposal. Neither a late
+	 * end nor a late state belongs to the empty player or a replay. */
+	char late[600], ended[512];
+	mp4c_take_ended(ended, sizeof ended); /* the untagged END above */
+	snprintf(late, sizeof late, "ERROR\twhy=discarded\tpath=/card/%s\tplay=%u\n"
+	         "STATE\tstate=playing\tpath=/card/%s\tplay=%u\nEND\tpath=/card/%s\tplay=%u\n",
+	         VIDEOS[0], discarded, VIDEOS[0], discarded, VIDEOS[0], discarded);
+	say(late);
+	turn();
+	ck(!mp4c_take_ended(ended, sizeof ended) && !mp4c_playing() && !mp4c_take_failed(),
+	   "discarded play cannot report progress, an end or an error");
+	mp4c_play_videos(VIDEOS, 2, 0, 0, 1.0, NULL, NULL);
+	turn();
+	g_said[0] = '\0';
+	say(late);
+	turn();
+	ck(discarded && g_play != discarded && mp4c_playing() && !mp4c_take_ended(ended, sizeof ended) &&
+	   !mp4c_take_failed() && !strstr(g_said, "STOP") && !strstr(g_said, "PLAY"),
+	   "discarded ERROR, STATE and END cannot interrupt the same file on replay");
 
 	printf("mp4aside: %d checks, %d failed\n", checks, fails);
 	return fails != 0;

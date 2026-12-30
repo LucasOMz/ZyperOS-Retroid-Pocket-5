@@ -125,7 +125,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * computer, whose A end always gives power and never asks a C port's CC \
 	 * lines (a USB-C to USB-C cable meets the R36S's "source" and the Mac \
 	 * waits as a sink). docs/devices/r36s.md, "What the port can tell". */ \
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C }, \
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true }, \
 	/* No Charge Limit: its DC port feeds a charger of its own, beside the \
 	 * RK817's, and no line in its stock tree turns it off. With a charger \
 	 * in, the RK817's charger says CHRG_OFF and its input reads 0 V while \
@@ -152,6 +152,8 @@ extern const dev_default dev_coreopts_r36s[];
 	 * with a fifth of the battery left. The level's rule alone. */ \
 	.batt_empty_mv = 0, \
 	.rec_systems = try_rec, \
+	.lid = DEV_LID_NONE, /* no lid */ \
+	.lid_off_s = 0, \
 	.gpio = R36S_GPIO, \
 	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]), \
 	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (rk3326-gameconsole-r36s-zyperos.dts) */ \

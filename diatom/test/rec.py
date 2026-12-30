@@ -12,6 +12,8 @@ stuck or as broken as an encoder can.
   - What is handed over: every frame the panel gets, the core's own, and all
     the core's sound, each at its place on the sound's clock, evenly, also
     where the core hands its sound over in bursts, or changes its size.
+  - The file keeps the frame's pixels and takes its shape from the display
+    mode at the start, including a turned game or a border's window.
   - The game never waits: with an encoder that takes four frames a second, or
     none at all until the game is long past the recording's end, the frame
     loop goes on, frames are dropped and counted, and no sound is. That it
@@ -20,7 +22,9 @@ stuck or as broken as an encoder can.
     game's end; and an encoder that dies, or that is not there, ends the
     recording and not the game.
   - The menu's time is not in it: it goes on as the game does, or ends there
-    where the launcher says so.
+    where the launcher says so. SELECT under MENU pauses the same way, for the
+    launcher's Quick Settings, and one asked for over the paused game (SETREC
+    begin=1) begins with the first frame after it.
   - Fast forward is its silence in the file, as long as it took.
 
 On the wall clock, since that is what the encoder's slowness is on: what is
@@ -37,7 +41,7 @@ drivers: no window, no sound.
     python3 test/rec.py --rate       the game's rate with those two encoders,
                                      on a machine that does nothing else
 """
-import glob, os, re, signal, socket, struct, subprocess, sys, time, zlib
+import glob, os, re, shutil, signal, socket, struct, subprocess, sys, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/../tools")
@@ -53,6 +57,10 @@ if not (os.path.exists(BIN) and os.path.exists(STUB) and os.path.exists(FAKE)):
 RATE_ROWS = "--rate" in sys.argv[1:]      # make check-recrate
 ONLY = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "-k" else ""
 TMP = scratch.folder("diatom-rec-")
+# Who shares the screen, for the desktop build (DIATOM_SHARE_STATE): the file
+# in /tmp is one for the whole computer, and a launcher of another check takes
+# it away as a share of its own ends
+STATE = f"{TMP}/share.state"
 
 FPS = 59.7275
 RATE = 32040.0
@@ -87,9 +95,14 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
     r = Run()
     sock, base = f"{TMP}/s{len(os.listdir(TMP))}", f"{TMP}/{tag}/Screenshots/Stub/Game"
     inp = f"{TMP}/{tag}.input"
+    for old in (inp, f"{inp}.at"):               # a run done again counts its own frames
+        if os.path.exists(old): os.remove(old)
     e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
              DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, STUBCORE_SHOWN_LOG=f"{inp}.at",
-             DIATOM_HOLD_LOG="1", FAKE_REC=fake)
+             DIATOM_HOLD_LOG="1", FAKE_REC=fake, DIATOM_SHARE_STATE=STATE,
+             # the buffer the port gives back is written over: a recording's
+             # picture or a shot made of it is not the game's (test/frameswap.py)
+             DIATOM_TEST_SWAP="1")
     # Room for the whole of a recording, but where it is the encoder that is
     # slow: a busy machine can keep a quick one from its turn for longer than
     # the 0.8 s a handheld's has room for, and what is dropped then is right
@@ -278,47 +291,42 @@ if r:
           not r.shots and not r.recs, r.got)
 
 # One at a time: the screen is shared, by a program called what the sender is
-# (port/sharesign.h). Its file is the system's own, so only where /tmp is the
-# test's alone.
-if sys.platform == "linux":
-    STATE = "/tmp/zyperos-share.state"
-    if not os.path.exists(f"{TMP}/zystream"): os.symlink(sys.executable, f"{TMP}/zystream")
-    def sender():
-        """One that lives longer than any run here, and its file"""
-        p = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(3600)"])
-        with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
-        return p
-    def asked(p, within):
-        """It is asked to end, in that many seconds: not that it ended by itself"""
-        try: return p.wait(within) == -signal.SIGTERM
-        except subprocess.TimeoutExpired: return False
+# (port/sharesign.h), and its file is this test's own
+os.symlink(sys.executable, f"{TMP}/zystream")
+def sender():
+    """One that lives longer than any run here, and its file"""
+    p = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(3600)"])
+    with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
+    return p
+def asked(p, within):
+    """It is asked to end, in that many seconds: not that it ended by itself"""
+    try: return p.wait(within) == -signal.SIGTERM
+    except subprocess.TimeoutExpired: return False
+share = sender()
+r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
+if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
+r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
+if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
+# The second hold has 8 s from the first, so the test clock here too
+r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
+if r:
+    check("the first hold says so and records nothing, the second ends the share and records",
+          lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
+    check("the sender was asked to end", asked(share, 5), share.poll())
+if share.poll() is None: share.kill(); share.wait()
+# The pill of a share: one the display refuses ends it, after five seconds with no two looks more than one apart,
+# and one it takes does not. 480 frames are eight on the test clock
+for refused in (False, True):
     share = sender()
-    r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
-    if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
-    r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
-    if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
-    # The second hold has 8 s from the first, so the test clock here too
-    r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
+    r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
+            env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
     if r:
-        check("the first hold says so and records nothing, the second ends the share and records",
-              lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
-        check("the sender was asked to end", asked(share, 5), share.poll())
-    if share.poll() is None: share.kill(); share.wait()
-    # The pill of a share: one the display refuses ends it, after five seconds with no two looks more than one apart,
-    # and one it takes does not. 480 frames are eight on the test clock
-    for refused in (False, True):
-        share = sender()
-        r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
-                env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
-        if r:
-            check("the share ends, and the log says why" if refused else "the share goes on",
-                  (asked(share, 5) if refused else not asked(share, 1) and share.poll() is None) and
-                  ("takes no sign" in r.log) == refused, (share.poll(), r.log[-400:]))
-        if share.poll() is None: share.kill()
-        share.wait()
-    os.unlink(STATE)
-else:
-    print("the screen shared: SKIPPED, its file is this computer's own")
+        check("the share ends, and the log says why" if refused else "the share goes on",
+              (asked(share, 5) if refused else not asked(share, 1) and share.poll() is None) and
+              ("takes no sign" in r.log) == refused, (share.poll(), r.log[-400:]))
+    if share.poll() is None: share.kill()
+    share.wait()
+os.unlink(STATE)
 
 r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, env=PRESSED,
         rec="", keys="\trecwhole=1", until=said("SHOT\t"))
@@ -470,6 +478,87 @@ if r:
 r = run("ended from the menu with none", f"150:{M};153:;", 220, resume=0.3, menu="SETREC\tend=1")
 if r: check("SETREC end=1 with none is answered", lines(r, "REC") == ["REC\tend=none"], r.got)
 
+# Quick Settings' pause (test/menuquick.py holds the chord itself)
+MS = "menu+select"
+r = run("the sheet over the game", f"40:{M};43:{ML};{43+HELD}:;150:{M};153:{MS};156:;", 260, keys="\tmenuquick=1", resume=2.0)
+if r:
+    said_ms = [re.fullmatch(r"PAUSED\tfor=quick\trecms=(\d+)", l) for l in lines(r, "PAUSED")]
+    check("it pauses for the sheet, and says how long the recording has run",
+          len(said_ms) == 1 and said_ms[0] and 500 < int(said_ms[0][1]) < 3000, r.got)
+    if r.recs:
+        g = whole(r)
+        check("one recording, and the sheet's two seconds are not in it", len(r.recs) == 1 and g["end"] < 5.5 * RATE,
+              (len(r.recs), g["end"] / RATE))
+
+def recording_shape(r):
+    """What the encoder was asked to show, and the frame it got."""
+    if len(r.recs) != 1: return None, None
+    g = r.recs[0]
+    args = dict(zip(g["argv"][::2], g["argv"][1::2]))
+    return float(args.get("--aspect", 0)), g["frames"][0][1:3] if g["frames"] else None
+
+# The file keeps the whole frame even in fill and overscale, so its shape
+# is the destination rect before clipping. The stub asks for 4:3
+# but draws 256x224. Each choice is made while paused, before the first frame.
+for mode, turn, w, h in (("integer", 2, 768, 672), ("square", 1, 630, 720),
+                         ("integer-vertical", 0, 896, 672), ("aspect", 0, 960, 720),
+                         ("fill", 0, 1280, 960), ("stretch", 1, 1280, 720),
+                         ("overscale", 0, 1280, 1120), ("native", 3, 224, 256)):
+    r = run(f"recording shape {mode}", f"40:{M};43:;", 90,
+            env=dict(PRESSED, DIATOM_SURFACE="1280x720", STUBCORE_ROTATION=str(turn)),
+            menu=f"SETDISPLAY\tmode={mode}\nSETREC\tbegin=1")
+    if r:
+        shown = lines(r, "DISPLAY")[-1]
+        aspect, frame = recording_shape(r)
+        check(f"{mode}: the frame turned {turn} times, in its displayed shape",
+              f"mode={mode}\t" in shown and f"rect={w}x{h}+" in shown and
+              frame == ([224, 256] if turn % 2 else [256, 224]) and abs(aspect - w / h) < 1e-6,
+              (shown, aspect, frame))
+
+# The hold starts the game's recorder where a whole-screen recording is
+# available but idle. The core's 10:9 still goes to the launcher's mode list.
+GB = dict(PRESSED, STUBCORE_GB="1", DIATOM_SURFACE="1024x768")
+r = run("recording shape Game Boy", f"40:{M};43:{ML};{43+HELD}:;", 120, env=GB, keys="\trecwhole=1")
+if r:
+    shown = lines(r, "DISPLAY")[-1]
+    aspect, frame = recording_shape(r)
+    check("stretch: 160x144 at 4:3, the core still says 10:9",
+          "rect=1024x768+" in shown and "source=160x144\taspect=1.11111" in shown and
+          frame == [160, 144] and abs(aspect - 4 / 3) < 1e-6, (shown, aspect, frame))
+
+r = run("recording shape border", f"40:{M};43:;", 90, env=GB,
+        menu=f"SETBORDER\tpath={words}\trect=720x600+152+84\nSETREC\tbegin=1")
+if r:
+    shown = lines(r, "DISPLAY")[-1]
+    aspect, frame = recording_shape(r)
+    check("the border's window sets the shape even on stretch",
+          "rect=720x600+152+84" in shown and frame == [160, 144] and abs(aspect - 720 / 600) < 1e-6,
+          (shown, aspect, frame))
+
+# A DS recording is the core's stacked pair even when only one screen is up.
+r = run("recording shape two screens", f"40:{M};43:;", 90, keys="\tscreens=2",
+        env=dict(PRESSED, DIATOM_SURFACE="1280x720"), menu="SETREC\tbegin=1")
+if r:
+    aspect, frame = recording_shape(r)
+    check("the stacked frame keeps the core's shape", "two screens of 256x112" in r.log and
+          frame == [256, 224] and abs(aspect - 4 / 3) < 1e-6, (r.got, aspect, frame))
+
+r = run("begun from the menu", f"100:{M};103:;160:{M};163:;", 260, resume=0.5, menu="SETREC\tbegin=1")
+if r:
+    words = [l.split("\t")[0] for l in r.got]
+    check("it begins as the game goes on, never in the pause, and a second begin over it is nothing",
+          len(r.recs) == 1 and lines(r, "HOTKEY") == ["HOTKEY\tkey=rec"] and
+          words.index("PAUSED") < words.index("RUNNING", words.index("PAUSED")) < words.index("HOTKEY"), r.got)
+    if r.recs:
+        g = whole(r)
+        check("from there on: the frames after the menu, and no more", len(g["frames"]) <= 260 - 103 + 30, len(g["frames"]))
+
+r = run("begun and taken back", f"100:{M};103:;", 200, resume=0.3, menu="SETREC\tbegin=1\nSETREC\tend=1")
+if r: check("an end before the game goes on: none is made", not r.recs and lines(r, "REC") == ["REC\tend=none"], r.got)
+
+r = run("begun where none can be", f"100:{M};103:;", 200, rec="off", resume=0.3, menu="SETREC\tbegin=1", until=said("ERROR"))
+if r: check("said so, once, and the game goes on", not r.recs and lines(r, "ERROR") == ["ERROR\tcode=rec_failed\tmsg="] and r.polls >= 200, r.got)
+
 r = run("the game's end", f"40:{M};43:{ML};{43+HELD}:;", 160)
 if r:
     rec = [i for i, l in enumerate(r.got) if l.startswith("REC\tend=game\tpath=")]
@@ -501,6 +590,10 @@ if r:
 
 # The real one, where ZyperOS's check-zyrec built it: its file read back
 if os.environ.get("ZYREC"):
+    def read_mp4(r):
+        got = subprocess.run([os.environ["ZYREC_READ"], "--read", r.files[0]], capture_output=True, text=True).stdout if r.files else ""
+        return got, dict(x.split("=") for x in got.split())
+
     # The keys go by the game's frames and a hold by the clock, so on a busy
     # machine the hold is over some frames sooner, and the recording longer by
     # them. On Diatom's test clock (port/desktop.c) a frame takes its own time,
@@ -508,8 +601,7 @@ if os.environ.get("ZYREC"):
     LAST = 43 + 240 + F(HOLD)
     r = run("zyrec", f"40:{M};43:{ML};{43+HELD}:;{LAST-3}:{M};{LAST}:{ML};{LAST+HELD}:;", LAST + HELD + 10, rec=os.environ["ZYREC"],
             env={"DIATOM_TEST_CLOCK": "0"}, until=said("REC\t"))
-    got = subprocess.run([os.environ["ZYREC_READ"], "--read", r.files[0]], capture_output=True, text=True).stdout if r.files else ""
-    g = dict(x.split("=") for x in got.split())
+    got, g = read_mp4(r)
     check("a game recorded through zyrec is a file", bool(g) and len(lines(r, "REC\t")) == 1, (got, r.got, r.log[-600:]))
     if g:
         n, v, a = int(g["frames"]), float(g["v"]), float(g["a"])
@@ -520,6 +612,11 @@ if os.environ.get("ZYREC"):
         check("four seconds, picture and sound the same within 50 ms", abs(v - 240 / FPS) < 0.1 and abs(v - a) < 0.05, got)
         left = [f for f in os.listdir(os.path.dirname(r.files[0])) if f.startswith(".")]
         check("and nothing beside it", not left, left)
+
+    r = run("zyrec Game Boy", f"40:{M};43:;", 160, rec=os.environ["ZYREC"], env=GB, menu="SETREC\tbegin=1")
+    got, g = read_mp4(r)
+    check("a stretched Game Boy MP4 keeps 160x144 with 6:5 pixels for a 4:3 picture",
+          g and (g["w"], g["h"], g["sar"]) == ("160", "144", "6:5"), got or r.got)
 
 if fails:
     print(f"FAIL: {len(fails)} recording check(s)")

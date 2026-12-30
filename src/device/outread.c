@@ -26,6 +26,7 @@ static outpads outdev;
 static int  outdev_fd[OUTPAD_MAX], outdev_node[OUTPAD_MAX];
 static int  outdev_watch = -1;
 static bool outdev_started;
+static bool outdev_port_copy;          /* a port can mirror the copy through uinput */
 static unsigned outdev_held_alone;      /* the kinds this process holds alone, bits of 1 << OUTPAD_* */
 static bool outdev_mine[OUTPAD_MAX];   /* and whether each one is: a grab may be refused */
 static bool outdev_busy;                /* a key of one went down or up, whatever it is; the reader's to clear */
@@ -56,6 +57,24 @@ static bool outdev_usb(int node)
 	return bus == EVOWN_BUS_USB;
 }
 
+/* A uinput pad can call itself USB, with the very same id as the real
+ * pad. Its sysfs parent, unlike its bus and name, is the kernel's own. */
+static bool outdev_virtual(int node)
+{
+	char path[64], target[256];
+	ssize_t n;
+
+	snprintf(path, sizeof path, "/sys/class/input/event%d", node);
+	n = readlink(path, target, sizeof target - 1);
+	if (n < 0) {
+		/* A pad removed during discovery no longer has a node. */
+		if (errno != ENOENT) fprintf(stderr, "input: cannot check %s: %s\n", path, strerror(errno));
+		return false;
+	}
+	target[n] = 0;
+	return strstr(target, "/devices/virtual/input/") != NULL;
+}
+
 /* One of them held by this process alone, or let go of */
 static void outdev_grab(int i, bool on)
 {
@@ -82,6 +101,10 @@ static void outdev_take(int node)
 	ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
 	ioctl(fd, EVIOCGID, &id);
 	ioctl(fd, EVIOCGNAME(sizeof name), name);
+	if (outdev_port_copy && outpad_kind(keys, OUTDEV_LONGS) == OUTPAD_PAD && outdev_virtual(node)) {
+		close(fd);
+		return;
+	}
 	if ((i = outpad_add(&outdev, keys, OUTDEV_LONGS, id.vendor)) < 0) {
 		fprintf(stderr, "input: %s event%d, USB %04x:%04x \"%s\"\n",
 		        outpad_kind(keys, OUTDEV_LONGS) == OUTPAD_NONE ? "nothing to read on" : "no place left for",

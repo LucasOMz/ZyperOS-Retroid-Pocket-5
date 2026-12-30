@@ -95,6 +95,7 @@
 	--t-quick: 120ms;
 	--t-move: 160ms;
 	--t-exit: 140ms;
+	--t-curtain: 200ms;
 	--t-turn: 300ms;
 	--t-spin: 900ms;
 	--t-hold-spin: 1800ms;
@@ -129,6 +130,9 @@
 	--t-zyper-return: 1000ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-told: 2600ms;
+	--t-hold-demo: 2000ms;
+	--t-demo-open: 320ms;
+	--t-demo-shut: 200ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
 	--t-hold-power: 1000ms;
@@ -157,6 +161,8 @@
 	--t-sheen: 480ms;
 	--t-sweep: 1200ms;
 	--t-sharpen: 200ms;
+	--t-hold-tell: 2500ms;
+	--t-tell: 400ms;
 	--t-hold-show: 6000ms;
 	--t-show-fade: 800ms;
 	--t-hold-load: 500ms;
@@ -644,8 +650,8 @@ a.btn { text-decoration: none; }
 /* A link for each of the update's files, a long name on two lines on a phone */
 .steps .dl { display: grid; gap: 8px; justify-items: start; max-width: 100%; }
 .steps .dl .btn { white-space: normal; overflow-wrap: anywhere; text-align: left; padding-block: 8px; }
-.steps .files { display: grid; gap: 2px; color: var(--text-dim); font-size: var(--fs-meta); overflow-wrap: anywhere; }
-.steps .files .have { color: var(--accent-ink); }
+.dz .files { display: grid; min-width: 0; gap: 2px; color: var(--text-dim); font-size: var(--fs-meta); overflow-wrap: anywhere; }
+.dz .files .have { color: var(--accent-ink); }
 /* Where the downloaded files are dropped: lit while they are over it */
 .dz {
 	justify-self: stretch;

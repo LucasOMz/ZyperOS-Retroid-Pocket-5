@@ -60,7 +60,10 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
     each is that button, between Y and B both and a roll onto B, R held
     with A under a second finger; and the NES's buttons named again draw
     the NES's larger B and A
-  - picture_off: switched on, Zyper falls asleep in the picture's place
+  - sound: on from the first touch and not before, each piece where the last
+    one ends, off with its switch and remembered; two switches and the
+    player's name in the bar in ten languages at 390, 360 and 320 wide
+  - picture_off: switched off, Zyper falls asleep in the picture's place
     and nothing on the page moves, the canvas holds still for a second
     while the acks go on; off again, the page asks p2d for a KEY ('K'), and
     the picture is the game's again from the frame it asked at, not the
@@ -149,6 +152,10 @@ spec.loader.exec_module(rs)
 sys.path.insert(0, str(ROOT / 'tools'))
 import i18n  # noqa: E402
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 P2D = ROOT / 'build-native/p2d'
 FEED = ROOT / 'build-native/p2d-feed'
 CODEC = ROOT / 'build-native/p2codec-check'
@@ -157,7 +164,7 @@ LANG = 'fr'
 
 W, H, FRAMES = 256, 240, 100          # the fixture's (tools/p2codec-check.c)
 FRAME_BYTES = W * H * 4
-SHARE_SIZE = 4096 + 3 * 512 * 480 * 4  # src/p2share.h's P2S_SIZE
+SHARE_SIZE = 4096 + 3 * 512 * 480 * 4 + 16384 * 2  # src/p2share.h's P2S_SIZE
 PAD_AT, GUESTS_AT = 24, 40             # p2s_head's pad[0] and guests (tools/p2share-check.c)
 FRAME_AT = 12                          # and frame, the newest frame's number
 
@@ -224,9 +231,11 @@ def words(code):
 class Rig:
     """p2d-feed writing the fixture's frames into a share, and p2d serving it
     and the page from `root`; with `pin`, asking for it (--pin) and counting
-    the wrong ones in tmp/wrong (--wrong)"""
+    the wrong ones in tmp/wrong (--wrong); with `sound`, a tone of so many
+    samples a second beside the frames"""
 
-    def __init__(self, tmp, root, fixture, pin=None):
+    def __init__(self, tmp, root, fixture, pin=None, sound=0):
+        self.sound = sound
         self.share = tmp / 'share'
         self.log = tmp / 'p2d.log'
         self.wrong = tmp / 'wrong'
@@ -241,7 +250,7 @@ class Rig:
 
     def start(self, fixture):
         self.feed = subprocess.Popen([str(FEED), '--share', str(self.share), '--fps', '60',
-                                      '--rgba', str(fixture)],
+                                      '--rgba', str(fixture), '--sound', str(self.sound)],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if not wait_for(lambda: self.share.exists() and self.share.stat().st_size >= SHARE_SIZE, 30):
             raise RuntimeError('p2d-feed made no share')
@@ -440,7 +449,7 @@ def matches(fixture, frame, size, px):
     return False, f'{bad} of {W * H} pixels differ from fixture frame {(frame - 1) % FRAMES}'
 
 
-PARTS = ('#dpad', '#b', '#a', '#select', '#start', '.state', '#keysbtn', '.switch')
+PARTS = ('#dpad', '#b', '#a', '#select', '#start', '.state', '#keysbtn', '#soundsw', '#picsw')
 
 
 def apart(tab):
@@ -1205,7 +1214,7 @@ def picture_off(tab, rig, fixture, say):
     check(not tab.js(asleep), 'the picture shows, with nothing over it')
     parts = lambda: [tab.center(s) for s in ('#screen', '#a', '#b', '#dpad', '#select', '#start')]
     was = parts()
-    tab.js("document.getElementById('picoff').click()")
+    tab.js("document.getElementById('picture').click()")
     check(tab.until(asleep), 'Picture off puts Zyper asleep over the picture')
     check(tab.center('#nap') == was[0], f"in the picture's own place: {tab.center('#nap')}, the picture {was[0]}")
     now = parts()
@@ -1220,9 +1229,9 @@ def picture_off(tab, rig, fixture, say):
     same, colors, first = tab.js(look)
     check(same and colors >= 5, f"drawn in the picture's own pixels: the same size {same}, {colors} colors")
     check(tab.until(f'{look}[2] !== {first}', 6), 'and he breathes: his picture changes')
-    name = tab.js("[document.querySelector('.napname').textContent, document.querySelector('.switch span').textContent, "
+    name = tab.js("[document.querySelector('.napname').textContent, FRAME.t('play.picture_off'), "
                   "getComputedStyle(document.querySelector('.napname')).display]")
-    check(name[0] and name[0] == name[1] and name[2] != 'none', f"with the switch's name under him: {name}")
+    check(name[0] and name[0] == name[1] and name[2] != 'none', f"with what is so under him: {name}")
     bad = apart(tab)
     check(not bad, f'its parts on the screen and clear of each other{": " + str(bad) if bad else ""}')
     # A frame decoding as it was switched lands: the page takes its frames
@@ -1242,7 +1251,7 @@ def picture_off(tab, rig, fixture, say):
     check(rig.guests == 1, 'and p2d still has player 2')
     asks, at = tab.js('window.__asks'), rig.frame
     got = tab.js('window.__got.length')
-    tab.js("document.getElementById('picoff').click()")
+    tab.js("document.getElementById('picture').click()")
     check(tab.until('!' + asleep), 'Picture off switched off shows the picture again')
     check(tab.until(f'window.p2.frame > {frame}'), 'and frames are drawn again')
     # Its deltas skipped, it had no frame to add the next to: it asked p2d
@@ -1261,6 +1270,65 @@ def picture_off(tab, rig, fixture, say):
           f'drawn again from frame {first}, {first - at} past the share when it was switched')
     ok, why = matches(fixture, *tab.drawn())
     check(ok, f'the right frames{": " + why if why else ""}')
+
+
+def sound(browser, rig, say, root):
+    """The game's sound: on from the first touch and not before, played piece
+    after piece, off with its switch and off the next time too; and the bar,
+    which has two switches now, in each language on a small phone"""
+    tab = browser.tab()
+    try:
+        if not check(tab.open(f'{rig.origin}/play/', before=HEARD), 'a page of its own came up'):
+            return
+        check(tab.until("document.getElementById('game').dataset.state === 'playing'"), 'and plays')
+        look = "(() => { const e = document.getElementById('soundsw'); return [!e.hidden, document.getElementById('sound').checked, e.textContent.trim(), " \
+               "document.getElementById('picture').checked, document.getElementById('picsw').textContent.trim()]; })()"
+        now = tab.js(look)
+        check(now == [True, True, say['play.sound'], True, say['play.picture']], f'Sound and Picture are there, both on: {now}')
+        tab.until('window.p2.frame > 20')
+        check(tab.js('window.p2.sound.asked') is False and not tab.js('window.__heard.length'), 'before a touch it asks for no sound, and plays none')
+        x, y = tab.center('#dpad')[:2]
+        tab.touch('touchStart', {0: (x, y)})
+        tab.touch('touchEnd', {})
+        check(tab.until('window.p2.sound.asked'), 'the first touch turns it on')
+        check(tab.until('window.p2.sound.played > 60'), f"and it plays: {tab.js('window.p2.sound.played')} pieces")
+        heard = tab.js('window.__heard')
+        rows = [(a, b) for a, b in zip(heard, heard[1:]) if abs(b[0] - a[0] - a[1]) > 1e-4]
+        gaps, left = tab.js('[window.p2.sound.gaps, window.p2.sound.left]')
+        check(len(rows) <= gaps + left, f'each piece starts where the last one ends, but at its {gaps} gaps and {left} left out: {len(rows)} do not')
+        check(all(h[0] >= h[3] for h in heard), 'and none in the past')
+        check(0.3 < heard[-1][2] < 0.42, f'as loud as the game made it (12000 of 32768): {heard[-1][2]:.2f}')
+        tab.js("document.getElementById('sound').click()")
+        check(tab.until('window.p2.sound.asked === false'), 'its switch turns it off')
+        tab.until('window.p2.acks > 0')
+        got, acks = tab.js('[window.p2.sound.got, window.p2.acks]')
+        tab.until(f'window.p2.acks >= {acks + 60}')
+        check(tab.js('window.p2.sound.got') == got, 'and none comes any more, while the frames do')
+        check(tab.open(f'{rig.origin}/play/', before=HEARD) and tab.until("document.getElementById('game').dataset.state === 'playing'"), 'opened again')
+        check(tab.js("document.getElementById('sound').checked") is False, 'the phone remembers that it was off')
+        tab.touch('touchStart', {0: (x, y)})
+        tab.touch('touchEnd', {})
+        acks = tab.js('window.p2.acks')
+        tab.until(f'window.p2.acks >= {acks + 30}')
+        check(tab.js('window.p2.sound.asked') is False, 'and a touch asks for none')
+        tab.js("document.getElementById('sound').click()")
+        check(tab.until('window.p2.sound.asked'), 'until it is turned on')
+        # The bar: the player's name whole beside both switches, in every language
+        for w, h in ((390, 844), (360, 740), (320, 568)):
+            tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=2, mobile=True)
+            tab.until(f'innerWidth === {w}')
+            for code in i18n.CODES:
+                them = words(code)
+                tab.js(f"""(() => {{ document.getElementById('state').textContent = {json.dumps(player(them, 2))};
+                    document.querySelector('#soundsw span').textContent = {json.dumps(them['play.sound'])};
+                    document.querySelector('#picsw span').textContent = {json.dumps(them['play.picture'])}; }})()""")
+                cut = tab.js("(() => { const e = document.getElementById('state'), s = document.getElementById('soundsw').getBoundingClientRect(), "
+                             "p = document.getElementById('picsw').getBoundingClientRect(), t = e.parentElement.getBoundingClientRect(); "
+                             "return [e.scrollWidth - e.clientWidth, Math.round(s.left - t.right), Math.round(innerWidth - p.right), Math.round(p.left - s.right)]; })()")
+                check(cut[0] <= 0 and cut[1] >= 0 and cut[2] >= 0 and cut[3] >= 4,
+                      f'{w} wide in {code}: the name whole, clear of the switches: cut, room, edge, between {cut}')
+    finally:
+        tab.close()
 
 
 def left_and_back(tab, rig, fixture, say):
@@ -1315,6 +1383,16 @@ def full_then_player(tab, rig, fixture, say, browser, origin):
 # how many links it opened and saw closed, and its ticks under the finger
 # (navigator.vibrate); and in __got, in the order they came and went, each
 # frame's KEY and PAL bits and each 'K' it sent
+# What the page plays: each piece's start and length in seconds, by the audio's clock
+HEARD = """window.__heard = [];
+const RealStart = AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start = function (when) {
+    const d = this.buffer.getChannelData(0);
+    let most = 0;
+    for (const v of d) most = Math.max(most, Math.abs(v));
+    window.__heard.push([when, this.buffer.duration, most, this.context.currentTime]);
+    return RealStart.call(this, when);
+};"""
 RECORD = """window.__pads = [];
 window.__padT = [];
 window.__got = [];
@@ -1485,10 +1563,10 @@ def no_zoom(browser, origin, say):
         # tapped as in a game, so here the bar shows over the state.
         t.js("document.head.appendChild(Object.assign(document.createElement('style'), "
              "{ textContent: '.game.whole > .bar { visibility: visible; z-index: 5; }' })); true")
-        sw, a = t.center('.switch'), t.center('#a')
-        on = lambda: t.js("document.getElementById('picoff').checked")
+        sw, a = t.center('#picsw'), t.center('#a')
+        on = lambda: t.js("document.getElementById('picture').checked")
         was = on()
-        t.js("window.__flips = []; document.getElementById('picoff').addEventListener('change', "
+        t.js("window.__flips = []; document.getElementById('picture').addEventListener('change', "
              "(e) => window.__flips.push(e.target.checked)); true")
         tap(sw[:2], 2.0)
         tap(sw[:2], 2.12)
@@ -1500,7 +1578,7 @@ def no_zoom(browser, origin, say):
         check(t.until("window.__flips.length >= 3") and t.js("window.__flips")[2:] == [not was],
               f'a tap on Picture off right after a press of A switches it: {t.js("window.__flips")}')
         tap(sw[:2], 4.0)
-        t.until(f"document.getElementById('picoff').checked === {json.dumps(was)}")
+        t.until(f"document.getElementById('picture').checked === {json.dumps(was)}")
         # Two fingers that move off the pad: cancelled; on the pad, the pad's
         t.js("window.__moves = []; window.addEventListener('touchmove', (e) => window.__moves.push(e.defaultPrevented)); true")
         t.touch('touchStart', {0: bar[:2], 1: (bar[0] + 60, bar[1])})
@@ -1863,6 +1941,11 @@ def main():
             tab = run('full_then_player', full_then_player, tab, rig, fixture, say, browser, rig.origin) or tab
             run('stopped_then_back', stopped_then_back, tab, rig, fixture, say, browser, rig.origin)
             run('ended_message', ended_message, tab, rig, fixture, say, browser, rig.origin)
+        rig.close()
+        rig = None
+        (tmp / 'tone').mkdir()
+        rig = Rig(tmp / 'tone', tmp / 'web', fixture_file, sound=32040)
+        run('sound', sound, browser, rig, say, tmp / 'web')
         # On the network the handheld has joined: a p2d that asks for the PIN
         rig.close()
         rig = None

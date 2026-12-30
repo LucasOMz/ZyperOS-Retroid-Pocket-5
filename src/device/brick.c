@@ -24,6 +24,7 @@
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
 #include "sunxi_layer.h"
+#include "sunxisign.h"
 #include "portmenu.h"   /* plat_load_screen: the still's form */
 #include "platform.h"
 #include "screenfx_draw.h"
@@ -208,10 +209,9 @@ int plat_boot_theme(const char *text)
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
 	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
-	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
-	wdog_hold("the card's sync");
-	sync();
-	wdog_release();
+	/* No sync(), which waits for all the card has to take: safe_rename wrote
+	 * the file, its new name and the folder, in that order (src/safemove.h),
+	 * and what is left of this partition goes with the read-only remount */
 	if (remounted && mount(BOOT_DEV, dir, "vfat", MS_REMOUNT | MS_RDONLY | flags, ""))
 		boot_theme_failed("remount read-only", dir);
 	if (mounted && umount(BOOT_RUN)) {
@@ -369,7 +369,7 @@ static void show_scaled(void)
 				SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
 		SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
 		SDL_RenderFillRect(ren, &bg);
-		if (under.tex) SDL_RenderCopyF(ren, under.tex, under.has_src ? &under.src : NULL, &r);
+		if (under.tex) plat_copy_turned(ren, under.tex, under.has_src ? &under.src : NULL, r, 0);
 		SDL_SetTextureBlendMode(screen_tex, premul);
 		under.on = false;
 	} else {
@@ -466,7 +466,8 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 	if (!screen_tex || bending()) {
 		SDL_SetRenderDrawColor(ren, bg.r, bg.g, bg.b, 255);
 		SDL_RenderClear(ren);
-		if (tex) SDL_RenderCopy(ren, tex, src, dst);
+		if (tex) plat_copy_turned(ren, tex, src, dst ? (SDL_FRect){ (float)dst->x, (float)dst->y, (float)dst->w, (float)dst->h }
+		                                             : (SDL_FRect){ 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, 0);
 		return;
 	}
 	under.on = true;
@@ -697,6 +698,10 @@ bool plat_video_init(void)
 
 void plat_video_quit(void)
 {
+#ifdef BRICK_HW
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	sunxisign_forget();
+#endif
 	plat_osd_forget();
 	sfx_forget();
 	if (bend_tex) { SDL_DestroyTexture(bend_tex); bend_tex = NULL; }
@@ -1060,6 +1065,36 @@ static void screen_colors_init(void);
  * again (SETSCREEN, src/fnswitch.h's Night Mode over a game), and the
  * launcher's newest goes on at the take, as the Pixel 2's display_held */
 static bool display_lent;
+static int disp_fd = -1;           /* the display engine, /dev/disp */
+
+/* A sign beside the frame, on the display engine's own layer over fb0's
+ * (src/sunxisign.h). The game's own while a game has the display. */
+static sunxisign_panel sign_panel = { .disp = -1 };
+static bool sign_on;               /* a sign went up, and none was taken down since */
+
+bool plat_sign_room(int *w, float *scale)
+{
+	static int is = -1;            /* the panel is asked once: it stays what it is */
+
+	if (display_lent || !win || disp_fd < 0) return false;
+	if (is < 0) is = sunxisign_panel_of(disp_fd, &sign_panel);
+	if (is != 1) return false;
+	*w = sign_panel.ph > sign_panel.pw ? sign_panel.ph : sign_panel.pw;
+	*scale = (float)*w / ZYPEROS_SCREEN_W;
+	return true;
+}
+
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	sign_on = px && !display_lent && sunxisign_show(&sign_panel, px, w, h, x, y, share);
+	/* One refused leaves none of the one before it either */
+	if (!sign_on) sunxisign_hide(&(sunxisign_panel){ .disp = disp_fd });
+	return !px || sign_on;
+}
+
+/* The display given to a game, taken back and closed each take the sign down
+ * through plat_sign_show, so this is never a word from before */
+bool plat_sign_shown(void) { return sign_on && !display_lent; }
 #endif
 /* In the host's desk mode the window shows Diatom's frames while a game
  * runs (src/device/desk.h); on the Brick, the display's table left to the
@@ -1070,6 +1105,8 @@ void device_display_release(void)
 	if (desk_on()) desk_game_begin();
 #endif
 #ifdef BRICK_HW
+	/* Before the game has it: its own sign goes on the same layer */
+	if (sign_on) plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_lent = true;
 #endif
 }
@@ -1087,6 +1124,8 @@ void device_display_take(void)
 #endif
 #ifdef BRICK_HW
 	display_lent = false;
+	/* One that a game's program left as it crashed */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_gamma("taking the display back");
 	motor_safe();
 #endif
@@ -1210,7 +1249,7 @@ _Static_assert(VOL_MAX == PLAT_VOL_MAX, "brick_levels.h vs PLAT_VOL_MAX");
  * maximum in a header. */
 _Static_assert(BRIGHT_MAX == PLAT_BRIGHT_MAX, "bright_ladder vs PLAT_BRIGHT_MAX");
 
-static int mixer_fd = -1, disp_fd = -1;
+static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
 
 static int ctl_io(const char *name, long *val, int write)
@@ -1427,6 +1466,8 @@ static void apply_volume(int v)
  * to call from a periodic path: one ioctl on an already-open fd, and it writes
  * nothing unless the state actually changed. */
 bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_known(void) { return jack_state() >= 0; }
+bool plat_headphones_unread(void) { return jack_state() < 0; }
 
 /* The Brick's port can play through a USB-C DAC once it is a host, but nothing
  * on the board tells it a device is plugged in, and switching it to host by
@@ -2475,8 +2516,18 @@ void plat_side_lights_set(side_lights on)
  * when no gauge is there to read it */
 void plat_side_lights_say(const char *line) { side_lights_say_to(SIDE_LIGHTS_FIFO, line); }
 #else
-side_lights plat_side_lights(void) { return LIGHTS_DEFAULT; }
-void plat_side_lights_set(side_lights on) { (void)on; }
+static side_lights desk_lights = LIGHTS_DEFAULT;
+side_lights plat_side_lights(void) { return desk_lights; }
+/* Said, for a check to read (tools/fnswitch-walk-check.py), and kept for the
+ * run alone */
+void plat_side_lights_set(side_lights on)
+{
+	char line[SIDE_LIGHTS_LINE_MAX];
+
+	side_lights_line(on, line, sizeof line);
+	fprintf(stderr, "desk: side lights set: %s\n", line);
+	desk_lights = on;
+}
 void plat_side_lights_say(const char *line) { (void)line; }
 #endif
 
@@ -2586,25 +2637,26 @@ static int read_avg_or_now(const char *avg, const char *now)
 #define CHARGE_START      AXP_BATTERY "/charge_control_start_threshold"
 #define CHARGE_LIMIT_GAP  2
 #define CHARGE_LIMIT_FAKE "/tmp/zyperos_fake_charge_limit"
+#define FAKE_CHARGE       "/tmp/zyperos_fake_charge"
 
 bool plat_charge_limit_supported(void)
 {
-	return access(CHARGE_LIMIT, W_OK) == 0 || access("/tmp/zyperos_fake_charge", F_OK) == 0;
+	return access(CHARGE_LIMIT, W_OK) == 0 || access(plat_flag(FAKE_CHARGE), F_OK) == 0;
 }
 
 /* A number into a sysfs file that is there already, whole in one write */
-static void write_sysfs(const char *path, const char *v)
+static bool write_sysfs(const char *path, const char *text)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
-	size_t n = strlen(v);
+	size_t n = strlen(text);
 
-	if (fd < 0) return;
-	if (write(fd, v, n) != (ssize_t)n)
-		fprintf(stderr, "charge limit: %s: %s\n", path, strerror(errno));
+	if (fd < 0) return false;
+	bool ok = write(fd, text, n) == (ssize_t)n;
 	close(fd);
+	return ok;
 }
 
-void plat_charge_limit_set(int pct)
+bool plat_charge_limit_set(int pct)
 {
 	char v[8];
 	FILE *f;
@@ -2612,17 +2664,20 @@ void plat_charge_limit_set(int pct)
 	if (pct < 50 || pct > 100) pct = 100;
 	snprintf(v, sizeof v, "%d\n", pct);
 	if (access(CHARGE_LIMIT, W_OK) == 0) {
-		write_sysfs(CHARGE_LIMIT, v);
+		if (!write_sysfs(CHARGE_LIMIT, v)) return false;
 		/* After the end: the driver checks the start against it, and
 		 * writing the end moves the start too. 100 is no limit. */
 		if (pct < 100) {
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
-			write_sysfs(CHARGE_START, v);
+			if (!write_sysfs(CHARGE_START, v))
+				fprintf(stderr, "charge limit: could not set the start threshold\n");
 		}
-	} else if (access("/tmp/zyperos_fake_charge", F_OK) == 0 && (f = fopen(CHARGE_LIMIT_FAKE, "w"))) {
-		fputs(v, f);
-		fclose(f);
+		return true;
+	} else if (access(plat_flag(FAKE_CHARGE), F_OK) == 0 && (f = fopen(plat_flag(CHARGE_LIMIT_FAKE), "w"))) {
+		bool ok = fputs(v, f) >= 0;
+		return fclose(f) == 0 && ok;
 	}
+	return false;
 }
 
 /* The gauge for the charging screen and the corner's time left
@@ -2638,7 +2693,9 @@ void plat_charge_limit_set(int pct)
  * shot or a check can draw the screen; the host has no gauge. */
 bool plat_charge_read(ch_reading *r)
 {
-	FILE *f = fopen(plat_flag("/tmp/zyperos_fake_charge"), "r");
+	/* plat_flag: the path itself on the handheld; on a computer a check's
+	 * launcher reads its own */
+	FILE *f = fopen(plat_flag(FAKE_CHARGE), "r");
 	char line[64] = "";
 
 	if (f) {

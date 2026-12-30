@@ -72,12 +72,14 @@ int mp4keys_tag_migrate(db *d)
 	char to[sizeof f.key[0] + sizeof MP4_TAG];
 	int i, moved = 0, gone;
 
-	/* Asked first of the keys alone: a card with none, nearly every start */
-	if (!d || !db_any_glob(d, "*." MP4_TAG_OLD "*")) return 0;
+	if (!d) return 0;
+	/* Of the keys in memory first, at a start: a card with none, nearly
+	 * every one */
+	if (db_in_memory(d) && !db_any_glob(d, "*." MP4_TAG_OLD "*")) return 0;
 	do {
 		f.n = 0;
 		gone = 0;
-		db_each_glob(d, "*." MP4_TAG_OLD "*", note_tag, &f);
+		db_each_second(d, MP4_TAG_OLD, note_tag, &f);
 		for (i = 0; i < f.n; i++) {
 			const char *t = strchr(f.key[i], '.') + 1;
 

@@ -4,15 +4,21 @@
 
 /* The clock screensaver on the screen (DESIGN.md 11.37): src/clockscene.h's
  * picture, each of its cells a whole number of the panel's pixels, and the
- * day in words under the time. A mode of the shelf's loop, as the other
+ * day in words above the time. A mode of the shelf's loop, as the other
  * screensavers are (src/saver_screen.c calls it). */
 #include <time.h>
 #include "app.h"
 
 /* Whether a frame is due at `now`: ten a second */
 bool clock_saver_step(unsigned now);
+unsigned clock_saver_next(unsigned now);   /* when that is: its scene's own pace */
 void clock_saver_draw(app *a, unsigned now);
 void clock_saver_end(void);
+
+/* The same live scene, with room for the lock's song and keys. The return
+ * value is the first row below the digits, in design units. */
+int clock_lock_draw(app *a, unsigned now, bool date, SDL_Color *ink);
+void clock_lock_end(void);
 
 /* The picture alone in a small screen of a list (Screensaver Shows) */
 void clock_saver_small(SDL_Renderer *r, const SDL_Rect *in, unsigned now);

@@ -81,6 +81,7 @@ zy_lookup_start
 zy_lookup_take
 zy_mark
 zy_mm
+zy_moved
 zy_net
 zy_net_wanted
 zy_open
@@ -101,6 +102,8 @@ zy_send
 zy_send_can
 zy_send_result_text
 zy_size_text
+zy_sheet_draw
+zy_sheet_row_box
 zy_sliding
 zy_sound
 zy_statusbar

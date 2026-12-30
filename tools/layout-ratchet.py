@@ -33,8 +33,9 @@ SRC = os.path.join(ROOT, "src")
 BASE = os.path.join(ROOT, "tools", "layout-ratchet.txt")
 
 # Generated, or the engine itself: never typed by a screen
-SKIP = {"design.h", "clockart.h", "ds/layout.h", "ds/flex.c", "ds/flex.h", "hudglyphs.h", "pixelart.h", "siteicons.h", "toastart_pixels.h", "i18n_tables.c", "i18n_ids.h"}
-SKIP_RE = re.compile(r"(_data\.h|_glyphs?\.h|^i18n_)")
+SKIP = {"design.h", "clockart.h", "ds/layout.h", "ds/flex.c", "ds/flex.h", "hudglyphs.h", "pixelart.h", "quickart_rows.h", "siteicons.h", "toastart_pixels.h", "i18n_tables.c", "i18n_ids.h"}
+# (a *_marks.h is design/pixel's sprites as design/tools/pixelart.py writes them)
+SKIP_RE = re.compile(r"(_data\.h|_glyphs?\.h|_marks\.h|^i18n_)")
 # Drawings: their numbers are the shape of a picture (a handheld in
 # millimeters, Zyper's face, MP4's cassette, its pixel tape and record, the clock screensaver's place,
 # Private Network's devices, a pixel mark's cells), not places on a screen, and no
@@ -42,7 +43,8 @@ SKIP_RE = re.compile(r"(_data\.h|_glyphs?\.h|^i18n_)")
 # measured on photos or the maker's drawings, which its 3D drawing and the tutorial's art are made
 # from (the R36S Plus's, the R36H's, the TrimUI Brick Pro's): every one of them, by its name, so a
 # new handheld's needs no line here
-ART = {"tourdevice.c", "zypermark.h", "cassette.h", "pixtape.c", "pixtape.h", "pixvinyl.c", "pixvinyl.h", "vinyl.c", "vinyl.h", "zyperbody.c", "clockscene.c",
+ART = {"tourdevice.c", "zypermark.h", "cassette.h", "pixtape.c", "pixtape.h", "pixtape_mat.c", "pixtape_small.c",
+       "pixtape_small.h", "pixvinyl.c", "pixvinyl.h", "vinyl.c", "vinyl.h", "zyperbody.c", "clockscene.c",
        "meshart.c", "meshart.h", "clockscene_in.h", "clockplace.c", "clockzyper.c", "clockmore.c", "clockfriend.c", "clockfriend.h", "ds/pixelmark.c"}
 ART_RE = re.compile(r"^device/[a-z0-9]+_measures\.h$")
 

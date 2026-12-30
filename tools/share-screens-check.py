@@ -69,6 +69,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -194,6 +195,23 @@ def sends(binary, tmp, rs, desk, sc, shots):
     finally:
         stop(w, sock)
         serve.stop()
+
+
+def comes_in(w, card, title, still=60):
+    """Until the page says `title`. A port is 1,500 files, each on the card
+    before the next, so how long is the computer's: it goes on as long as
+    more comes in, and ends `still` seconds after the last file"""
+    seen, at, t0 = -1, time.monotonic(), time.monotonic()
+    while w.proc.poll() is None and not w.at(title):
+        n = sum(len(files) for _, _, files in os.walk(card))
+        if n != seen:
+            seen, at = n, time.monotonic()
+        elif time.monotonic() - at > still:
+            print(f'     nothing came in for {still} s, {seen} files on the card')
+            return False
+        time.sleep(0.25)
+    print(f'     {seen} files on the card after {time.monotonic() - t0:.0f} s')
+    return w.at(title)
 
 
 def receives(binary, tmp, rs, desk, sc, shots):
@@ -388,7 +406,7 @@ def receives_port(binary, tmp, rs, desk, sc, shots):
         shot(w, shots, 'offer-port')
         check(w.step('right', head, 'Take Them'), 'Right: Take Them')
         w.press('a')
-        check(dw.until(lambda: w.at('1 game is in') or w.proc.poll() is not None, 120) and w.proc.poll() is None,
+        check(comes_in(w, b, '1 game is in') and w.proc.poll() is None,
               f"A: the page ends on 1 game is in ({w.state().get('screen')})")
         there, here = a / 'Roms/Ports', b / 'Roms/Ports'
         want = [p.relative_to(there) for p in there.rglob('*') if p.is_file() and p.name != '.DS_Store']

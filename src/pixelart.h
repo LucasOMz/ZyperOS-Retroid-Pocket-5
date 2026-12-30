@@ -3,6 +3,8 @@
 #ifndef ZYPEROS_PIXELART_H
 #define ZYPEROS_PIXELART_H
 
+#ifndef ZYPEROS_PIXEL_PALETTE
+#define ZYPEROS_PIXEL_PALETTE
 static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'k', 0x2B2D2C},
 	{'s', 0x111310},
@@ -70,6 +72,7 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'z', 0x4A6D0E},
 	{'+', 0x6F6D66},
 };
+#endif
 
 /* things/album-favorites: 13 x 11 cells */
 #define PIXEL_THINGS_ALBUM_FAVORITES_W 13
@@ -408,6 +411,58 @@ static const char *const PIXEL_THINGS_TV[] = {
 	"dddddddddddddddddddddddddd",
 	"...........gggg...........",
 	".......gggggggggggg.......",
+};
+
+/* color/tv: 20 x 20 cells */
+#define PIXEL_COLOR_TV_W 20
+#define PIXEL_COLOR_TV_H 20
+static const char *const PIXEL_COLOR_TV[] = {
+	"....................",
+	".......s....s.......",
+	"......s0s..s0s......",
+	".......s0ss0s.......",
+	"..sssssss00sssssss..",
+	".s0000000000000000s.",
+	".sdddddddddddddddds.",
+	".sdd3333333333dddds.",
+	".sddlllllllllldWWds.",
+	".sdd4444444444dddds.",
+	".sddlllllllllldWWds.",
+	".sdd4444444444dddds.",
+	".sddlllllllllldddds.",
+	".sdd4444444444dddds.",
+	".sdddddddddddddddds.",
+	".sdddddddddddddddds.",
+	"..sss22ssssss22sss..",
+	"....s22s....s22s....",
+	".....ss......ss.....",
+	"....................",
+};
+
+/* color/cassette: 20 x 20 cells */
+#define PIXEL_COLOR_CASSETTE_W 20
+#define PIXEL_COLOR_CASSETTE_H 20
+static const char *const PIXEL_COLOR_CASSETTE[] = {
+	"....................",
+	"....................",
+	"....................",
+	".ssssssssssssssssss.",
+	"sdddddddddddddddddks",
+	"sd2222222222222222ks",
+	"sd2333333333333342ks",
+	"sd23lWWWWllWWWWl42ks",
+	"sd23lW2W4444W2Wl42ks",
+	"sd23lWWWWllWWWWl42ks",
+	"sd2444444444444442ks",
+	"sd2222222222222222ks",
+	"sd222dddddddddk222ks",
+	"sd222dddddddddk222ks",
+	"sd222dddddddddk222ks",
+	"skkkkkkkkkkkkkkkkkks",
+	".ssssssssssssssssss.",
+	"....................",
+	"....................",
+	"....................",
 };
 
 /* asks/card: 14 x 14 cells, its outline with it */
@@ -759,6 +814,207 @@ static const char *const PIXEL_PARTS_LOCK[] = {
 	"YYYYYY",
 };
 
+/* parts/mp4-artist: 18 x 18 cells */
+#define PIXEL_PARTS_MP4_ARTIST_W 18
+#define PIXEL_PARTS_MP4_ARTIST_H 18
+static const char *const PIXEL_PARTS_MP4_ARTIST[] = {
+	"......ssssss......",
+	".....sWCCC56s.....",
+	"....sW5DDDD66s....",
+	"....sCffDDff6s....",
+	"....s5DDDDDD6s....",
+	".ss.sCffDDff6s.ss.",
+	"sZcss5DDDDDDAssacs",
+	"sZcss5ffDDffAssacs",
+	"sZcs.s66666As.scas",
+	"sZas..sAAAAs..sacs",
+	".saas..ssss..sacs.",
+	"..sZaassssssaacs..",
+	"...ssZaaaaaacss...",
+	".....sssZZsss.....",
+	".......sZas.......",
+	"....ssssZassss....",
+	"...sZaaaaaaaacs...",
+	"...ssssssssssss...",
+};
+
+/* parts/mp4-chapters: 16 x 15 cells */
+#define PIXEL_PARTS_MP4_CHAPTERS_W 16
+#define PIXEL_PARTS_MP4_CHAPTERS_H 15
+static const char *const PIXEL_PARTS_MP4_CHAPTERS[] = {
+	"..ssssssssssss..",
+	".sWWWWWWWWWWWWs.",
+	"sW111111rrr110s.",
+	"sWWWWWWWrrrWW1s.",
+	"s0WWWWWWrrrWW1s.",
+	"s0WddddQrrrWW1s.",
+	"s0WWWWWWrWrWW1s.",
+	"s0WddddWWWWWW1s.",
+	"s0WWWWWWWWWWW1s.",
+	"s0WdddddddddW1s.",
+	"s0WWWWWWWWWWW1s.",
+	"s0WdddddddWWW1s.",
+	"s0WWWWWWWWWWW1s.",
+	"s0000000000000s.",
+	".sssssssssssss..",
+};
+
+/* parts/mp4-films: 18 x 18 cells */
+#define PIXEL_PARTS_MP4_FILMS_W 18
+#define PIXEL_PARTS_MP4_FILMS_H 18
+static const char *const PIXEL_PARTS_MP4_FILMS[] = {
+	"..............sss.",
+	"..........ssss1ds.",
+	"......ssssWdd1dds.",
+	"..ssssWWddWWdsssss",
+	".sWWddWWdssss.....",
+	".sddWWsss.........",
+	".ssssssssssssssss.",
+	".sWWddWWddWWddWWs.",
+	".s11dd11dd11dd11s.",
+	".ssssssssssssssss.",
+	".sdddddd5dddddd2s.",
+	".sdddddd55ddddd2s.",
+	".sdddddd555dddd2s.",
+	".sdddddd5555ddd2s.",
+	".sdddddd555dddd2s.",
+	".sdddddd55ddddd2s.",
+	".s22222252222222s.",
+	"..ssssssssssssss..",
+};
+
+/* parts/mp4-lyrics: 18 x 16 cells */
+#define PIXEL_PARTS_MP4_LYRICS_W 18
+#define PIXEL_PARTS_MP4_LYRICS_H 16
+static const char *const PIXEL_PARTS_MP4_LYRICS[] = {
+	"..ssssssssssssss..",
+	".sWWWWWWWWWWWWW1s.",
+	"sWWZZZZZZZZZZZZ10s",
+	"sWZaaaaaaaaaaaa10s",
+	"sWaaWWWWWWWWWWa10s",
+	"sWaaaaaaaaaaaaa10s",
+	"sWaaWWWWWWWaaaa10s",
+	"sWaaaaaaaaaaaaa10s",
+	"sWaaWWWWWWWWWWa10s",
+	"sWaaaaaaaaaaaaa10s",
+	"s1ccccccccccccc10s",
+	".s0000cccc000000s.",
+	"..sssscaasssssss..",
+	"....s1cas.........",
+	"....s1as..........",
+	"....sss...........",
+};
+
+/* parts/mp4-now: 16 x 17 cells */
+#define PIXEL_PARTS_MP4_NOW_W 16
+#define PIXEL_PARTS_MP4_NOW_H 17
+static const char *const PIXEL_PARTS_MP4_NOW[] = {
+	"..ssssssssssss..",
+	".s111111111110s.",
+	".s1dddddddddd0s.",
+	".s1dssssssssd0s.",
+	".s1ds3llll4sd0s.",
+	".s1ds444444sd0s.",
+	".s1dssssssssd0s.",
+	".s1dddddddddd0s.",
+	".s1dddssssddd0s.",
+	".s1ddsWWWWsdd0s.",
+	".s1dsWW33WWsd0s.",
+	".s1dsWWllWWsd0s.",
+	".s1dds1111sdd0s.",
+	".s1dddssssddd0s.",
+	".s1dddddddddd0s.",
+	".s000000000000s.",
+	"..ssssssssssss..",
+};
+
+/* parts/mp4-queue: 17 x 14 cells */
+#define PIXEL_PARTS_MP4_QUEUE_W 17
+#define PIXEL_PARTS_MP4_QUEUE_H 14
+static const char *const PIXEL_PARTS_MP4_QUEUE[] = {
+	".sssssssssss.....",
+	"sWWWWWWWWWW0s....",
+	"s11111111110s....",
+	".sssssssssss.....",
+	"...........ss....",
+	".sssssss..s3ls...",
+	"sWWWWWW0s.s3lls..",
+	"s1111110s.s3llls.",
+	".sssssss..s3lllls",
+	"..........s3ll4s.",
+	".sssssss..s3l4s..",
+	"sWWWWWW0s.s34s...",
+	"s1111110s..ss....",
+	".sssssss.........",
+};
+
+/* parts/mp4-search: 18 x 16 cells */
+#define PIXEL_PARTS_MP4_SEARCH_W 18
+#define PIXEL_PARTS_MP4_SEARCH_H 16
+static const char *const PIXEL_PARTS_MP4_SEARCH[] = {
+	"....sssssss.......",
+	"..ss1111110ss.....",
+	".s1WZZZZZZZ10s....",
+	".s1ZWWZaaaaZ0s....",
+	"s1ZWZZaaaaaaZ0s...",
+	"s1ZWZaaaaaaaZ0s...",
+	"s1ZZaaaaaaacZ0s...",
+	"s1ZaaaaaaaccZ0s...",
+	"s0ZaaaaaacccZ0s...",
+	".s0ZaaaacccZ0s....",
+	".s00ZZZZZZZ00ss...",
+	"..ss0000000ss6As..",
+	"....sssssss.s5DAs.",
+	".............s5DAs",
+	"..............s6As",
+	"...............ss.",
+};
+
+/* parts/mp4-shuffle: 18 x 16 cells */
+#define PIXEL_PARTS_MP4_SHUFFLE_W 18
+#define PIXEL_PARTS_MP4_SHUFFLE_H 16
+static const char *const PIXEL_PARTS_MP4_SHUFFLE[] = {
+	"............ss....",
+	"...........s3ls...",
+	"..........s33lls..",
+	"..ssss....s3lllls.",
+	".s3333s.ss3llll4s.",
+	".sllllls3lll444s..",
+	"..sss4llll4s34s...",
+	".....s4ll4ss4s....",
+	".....s3llls.s.....",
+	"..sss3ll4llsss....",
+	".s333ll4s3lll4s...",
+	".slll44s.s3lllls..",
+	"..ssss....s3lllls.",
+	"..........s3ll4s..",
+	"...........s34s...",
+	"............ss....",
+};
+
+/* parts/mp4-songs: 16 x 17 cells */
+#define PIXEL_PARTS_MP4_SONGS_W 16
+#define PIXEL_PARTS_MP4_SONGS_H 17
+static const char *const PIXEL_PARTS_MP4_SONGS[] = {
+	".............ss.",
+	"..........sss5s.",
+	".......sss55DDs.",
+	"....sss55DDDD6s.",
+	"....s5DDDD666As.",
+	"....s5D6AAssDAs.",
+	"....s5ss...sDAs.",
+	"....s5s....sDAs.",
+	"....s5s....sDAs.",
+	"....s5s..sssDAs.",
+	"....s5s.s55DDAs.",
+	"..sssDs.s5DDDAs.",
+	".s55DDs.s6DD6As.",
+	"s5DDDDs..sssss..",
+	"s6DDD6s.........",
+	".s66As..........",
+	"..sss...........",
+};
+
 /* parts/seat: 10 x 10 cells */
 #define PIXEL_PARTS_SEAT_W 10
 #define PIXEL_PARTS_SEAT_H 10
@@ -799,6 +1055,6 @@ static const char *const PIXEL_PARTS_SHUTTER[] = {
 #define PIXEL_STORE_CELLS 22
 
 /* parts/: the grid the set is drawn on, its widest or tallest sprite */
-#define PIXEL_PARTS_CELLS 14
+#define PIXEL_PARTS_CELLS 18
 
 #endif /* ZYPEROS_PIXELART_H */

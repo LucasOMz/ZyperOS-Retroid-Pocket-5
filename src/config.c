@@ -239,6 +239,7 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 		               !strcmp(fld[0], "pace") ||
 		               !strcmp(fld[0], "controller") || !strcmp(fld[0], "stick") ||
 		               !strcmp(fld[0], "lstick") || !strcmp(fld[0], "dpadgames") ||
+		               !strcmp(fld[0], "rewind") ||
 		               !strcmp(fld[0], "rumble") || !strcmp(fld[0], "needs") ||
 		               !strcmp(fld[0], "frameskip") || !strcmp(fld[0], "opens") ||
 	               !strcmp(fld[0], "bios") || !strcmp(fld[0], "es"))) {
@@ -289,6 +290,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 				snprintf(s->dpad_games, sizeof s->dpad_games, "%s", extra[i].value);
 			else if (!strcmp(extra[i].kind, "lstick"))
 				s->lstick_dpad = !strcmp(extra[i].value, "dpad");
+			else if (!strcmp(extra[i].kind, "rewind"))
+				s->rewind_on = !strcmp(extra[i].value, "on");
 			else if (!strcmp(extra[i].kind, "bios")) {
 				snprintf(s->disc_bios, sizeof s->disc_bios, "%s", extra[i].value);
 				s->bios_every = true;

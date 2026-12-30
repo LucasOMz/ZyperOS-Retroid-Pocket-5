@@ -62,6 +62,11 @@ struct fop {
 	/* The run. `res.state` is FOP_PLANNED while it goes on. */
 	unsigned char *piece;
 	fop_result     res;
+
+	/* What moved (fop_keep_moves) */
+	bool       keeps;
+	fop_moved *moved;
+	int        nmoved, moved_room;
 };
 
 /* ---- Small things ---- */
@@ -1263,6 +1268,50 @@ static int carry(fop *job, const char *src, const char *dir, char **real, bool o
 	return 1;
 }
 
+/* `from` is at `to` now, wholly. With no memory for it the move is not kept:
+ * it is done all the same. */
+static void moved(fop *job, const char *from, const char *to, bool folder)
+{
+	fop_moved one = { .folder = folder };
+
+	if (!job->keeps) return;
+	if (job->nmoved == job->moved_room) {
+		const int room = job->moved_room ? job->moved_room * 2 : 16;
+		fop_moved *more = realloc(job->moved, (size_t)room * sizeof *more);
+
+		if (!more) return;
+		job->moved = more;
+		job->moved_room = room;
+	}
+	one.from = strdup(from);
+	one.to = strdup(to);
+	if (!one.from || !one.to) {
+		free(one.from);
+		free(one.to);
+		return;
+	}
+	job->moved[job->nmoved++] = one;
+}
+
+/* The folder `from` went whole to `to`, by what is in it, whose entries are
+ * those from `at` on: one entry for all of them. Not where one of them got
+ * another name on the way: the folder's would send it to the wrong one. */
+static void moved_whole(fop *job, int at, const char *from, const char *to)
+{
+	const size_t a = strlen(from), b = strlen(to);
+
+	for (int i = at; i < job->nmoved; i++)
+		if (strncmp(job->moved[i].from, from, a) || strncmp(job->moved[i].to, to, b) ||
+		    strcmp(job->moved[i].from + a, job->moved[i].to + b))
+			return;
+	while (job->nmoved > at) {
+		job->nmoved--;
+		free(job->moved[job->nmoved].from);
+		free(job->moved[job->nmoved].to);
+	}
+	moved(job, from, to, true);
+}
+
 /* `src` into a level as `name`: a file, or a folder with all that is in
  * it. What is neither stays where it is. `far`: a move that copies and
  * then removes. `*stays` is set where something of `src` is still where
@@ -1279,7 +1328,7 @@ static bool send(fop *job, const char *src, struct level *lv, const char *name, 
 	struct level in = { 0 };
 	struct stat st, made;
 	enum land how;
-	int n = 0;
+	int n = 0, before = 0;
 
 	if (halt(job)) return false;
 	if (lstat(src, &st)) return fail_sys(job, errno, src);
@@ -1322,6 +1371,7 @@ static bool send(fop *job, const char *src, struct level *lv, const char *name, 
 		if (did < 0) goto end;
 		if (did) {
 			if (S_ISREG(st.st_mode)) went(job, 1, st.st_size);
+			moved(job, src, real, S_ISDIR(st.st_mode));
 			ok = true;
 			goto end;
 		}
@@ -1334,6 +1384,7 @@ static bool send(fop *job, const char *src, struct level *lv, const char *name, 
 	}
 	if (S_ISREG(st.st_mode)) {
 		ok = copy_file(job, src, lv->dir, &real, how == LAND_OVER, move, kept, stays);
+		if (ok && move) moved(job, src, real, false);
 		goto end;
 	}
 
@@ -1362,6 +1413,7 @@ static bool send(fop *job, const char *src, struct level *lv, const char *name, 
 		goto end;
 	}
 	among = any_kept(names, n);
+	before = job->nmoved;
 	for (int i = 0; i < n; i++) {
 		char *child = join(src, names[i]);
 		bool sent = child && send(job, child, &in, names[i], false, far, among, &left, NULL, 0);
@@ -1394,6 +1446,7 @@ static bool send(fop *job, const char *src, struct level *lv, const char *name, 
 			goto end;
 		}
 		if (second) *stays = true;
+		else if (how == LAND_NEW) moved_whole(job, before, src, real);
 		tick(job);
 	}
 	ok = true;
@@ -1493,6 +1546,11 @@ void fop_free(fop *job)
 {
 	if (!job) return;
 	for (int i = 0; i < job->n; i++) free(job->items[i].path);
+	for (int i = 0; i < job->nmoved; i++) {
+		free(job->moved[i].from);
+		free(job->moved[i].to);
+	}
+	free(job->moved);
 	free(job->items);
 	free(job->dest);
 	free(job->piece);
@@ -1617,6 +1675,17 @@ int fop_clashes(const fop *job)
 void fop_set_clash(fop *job, fop_clash way)
 {
 	if (job) job->way = way;
+}
+
+void fop_keep_moves(fop *job)
+{
+	if (job) job->keeps = true;
+}
+
+int fop_moves(const fop *job, const fop_moved **moves)
+{
+	*moves = job ? job->moved : NULL;
+	return job ? job->nmoved : 0;
 }
 
 fop_result fop_run(fop *job)

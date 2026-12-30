@@ -50,5 +50,5 @@ check-apps-shelf: build-native/appshelf-check native
 build-native/appshelf-check: tools/appshelf-check.c src/appshelf.c src/appshelf.h src/appstate.c \
                              src/appstate.h src/zypack.c src/zypack.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/appshelf-check.c src/appshelf.c src/appstate.c src/zypack.c

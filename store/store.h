@@ -51,8 +51,13 @@
  *                            allowed words and its card folder stay
  *   zystore remove ID        Apps/<id> goes, with its data; its card folder
  *                            stays
- *   zystore art ID           its icon and pictures into Apps/.store/art/<id>/
- *                            (icon.png, 1.png to 5.png)
+ *   zystore art ID [ID ...]  the icons and pictures of up to nine apps into
+ *                            Apps/.store/art/<id>/ (icon.png, 1.png to
+ *                            5.png): every app's icon first, then their
+ *                            pictures, the first app's first, four files at
+ *                            once on connections that are kept. Each file
+ *                            has its name as soon as it was checked, and
+ *                            `files` steps then
  *   zystore auto             what runs by itself: refresh once a day at
  *                            most, then every update that asks for nothing
  *                            new, one at a time, never a running app's
@@ -95,7 +100,7 @@
  *
  *   state <word>         below
  *   cmd <word>           refresh, state, install, update, remove, art, auto
- *   id <app id>          the app this is about
+ *   id <app id>          the app this is about (art: the first one named)
  *   build <number>       its build in the list (install, update)
  *   version <text>       its version in the list (install, update)
  *   seq <number>         the kept list's seq (refresh, auto)
@@ -204,6 +209,10 @@
 #ifndef ZYPEROS_STORE_H
 #define ZYPEROS_STORE_H
 
+/* No first pack (ZYPEROS_APPS_FIRST, store/main.c) is larger: launch.sh's
+ * APPS_FIRST_MOST */
+#define STORE_FIRST_MAX (16 << 20)
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -239,6 +248,9 @@ enum {
 #define STORE_FLOOR    (200ULL * 1000 * 1000)
 /* auto looks for a new list this often at most */
 #define STORE_DAY      (24L * 60 * 60)
+/* The most apps one `zystore art` takes: the one under the cursor and the
+ * four either side of it (src/store_screen.c) */
+#define STORE_ART_APPS 9
 
 /* gate's reason, and state.txt's, for an app the list has a stop line for
  * whose pack does not say which build it is: no manifest in it that reads,

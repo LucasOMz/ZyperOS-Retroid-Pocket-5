@@ -72,4 +72,9 @@ bool shot_parse_openbor(const char *file, char *game, size_t n, int *num);
  * day, 1 the day before), both as shot_secs keeps them */
 long shot_days_before(long then, long now);
 
+/* The folder a notice says for the picture or recording at `path`:
+ * "Screenshots/Nintendo 64". False, and `out` as it was, where it is in no
+ * Screenshots folder */
+bool shot_where(const char *path, char *out, size_t n);
+
 #endif

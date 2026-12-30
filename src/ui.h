@@ -10,6 +10,13 @@
 #include "linebreak.h" /* LB_LINE: a line of a balanced break */
 #include "i18n.h"      /* lang: the faces follow the language */
 
+#ifdef ZYPEROS_DESK
+/* How many texts the font measured or rendered since the start, tools/desk's
+ * `state` "text_work": a screen that stands still asks for none, or it makes
+ * its words again in every frame (tools/about-frames-check.py) */
+unsigned ui_text_work(void);
+#endif
+
 /* The look: the theme's ground, one accent per system, and nothing on screen
  * that is not either a card, the name of what is under the cursor, or a rail
  * saying where you are in the list.
@@ -106,6 +113,9 @@ typedef enum {
  * whose x-height meets Caveat's, or in Noto where Chinese or Japanese, on
  * Caveat's baseline: never boxes. Opened once a size, kept until ui_quit. */
 TTF_Font *ui_hand_face(int pt, bool bold);
+/* A video's subtitles' face at `pt`: Lexend SemiBold, each run of characters
+ * it lacks in the face that has them, whatever language is on */
+TTF_Font *ui_sub_face(int pt);
 /* A line's runs in a hand face, for a check: 0 Caveat, 1 Lexend, 2 Noto
  * Sans SC, 3 Noto Sans JP, 4 a shape no face has (padglyph.h: an arrow or a
  * PlayStation face), up to `max`; how many runs */
@@ -267,6 +277,9 @@ int ui_fill_lines(TTF_Font *f, const char *text, int maxw, int cap,
  * box). Called wherever a face the main thread measures with is closed: a new
  * face opened at the same address must not be answered for the old one. */
 void ui_text_memo_clear(void);
+/* Counts up each time they are forgotten: for words laid out and kept
+ * somewhere else, which are laid out afresh when it is another number */
+unsigned ui_text_memo_age(void);
 
 /* A new frame starts: the rects and lines the host's overflow check kept of
  * the last are forgotten (src/ui.c, "the box a string must stay inside") */
@@ -300,6 +313,11 @@ void ui_fit_mark(const SDL_Rect *q);
  * to the host's check, and a clear does not start a new frame for it; off
  * again after. That screen's own shots hold its words. */
 void ui_fit_away(bool on);
+/* A line of data that may be longer than its place, since it slides while the
+ * cursor is on it (a Quick Settings tile's, src/quick_draw.c): on, a cut or a
+ * slide is said to the host's check as "slides under the cursor", which is no
+ * fault, and in no language more than in English; off again after */
+void ui_fit_slides(bool on);
 #ifdef I18N_PSEUDO
 /* A cleared screen is a new frame for it too */
 #define SDL_RenderClear(r) (ui_fit_frame(), SDL_RenderClear(r))
@@ -614,6 +632,12 @@ void ui_button(SDL_Renderer *r, const char *label, int cx, int cy, int size,
 /* How wide ui_button draws `label` at `size`: `size` for a circle, and for a
  * pill the label and its two ends. For laying a glyph out beside a label. */
 int ui_button_width(const char *label, int size);
+/* The same glyph, UI_BUTTON_PLAIN in theme `t`, as pixels and not on a
+ * renderer, for a notice over a game, which has none (src/notice.c): ARGB8888,
+ * straight alpha, clear round it, ui_button_width wide and `size` tall. For
+ * one button that is a circle or a pill; NULL for the d-pad, the volume
+ * keys and a chord. The caller frees it. */
+SDL_Surface *ui_button_surface(const char *label, int size, const ds_theme *t);
 
 /* The glyph pressed, 11.9: `press` 0 up to 1 down, eased by the caller in
  * **press**, draws it at 92% of its size, its ring from **edge** toward

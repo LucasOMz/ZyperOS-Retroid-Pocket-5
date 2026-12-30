@@ -221,8 +221,7 @@ static float unit_scale(void)
  * fade alone is osdbar_render_look's conversion of what it last painted, not
  * a paint. BGRA with straight alpha, the overlay's own layout, so it goes up
  * the overlay's way. */
-/* The look's colors as last handed to osdbar_colors, for draw_level_bar to
- * paint again when they move (render thread) */
+/* The look's colors as last handed to osdbar_colors (render thread) */
 static unsigned g_osd_colors_seen;
 
 static void draw_level_bar(const osdbar_look *look, int theme, float alpha,
@@ -233,12 +232,13 @@ static void draw_level_bar(const osdbar_look *look, int theme, float alpha,
 	static bool drawn_any;
 	static int drawn_theme, drawn_a, w, h;
 	static unsigned drawn_gen;
+	const unsigned gen = osdbar_gen();
 	const float s = unit_scale();
 	int a = (int)(alpha * 255 + 0.5f);
 
 	if (g_surface_w <= 0) return;
 	if (!drawn_any || memcmp(look, &drawn, sizeof drawn) ||
-	    theme != drawn_theme || a != drawn_a || drawn_gen != g_osd_colors_seen) {
+	    theme != drawn_theme || a != drawn_a || drawn_gen != gen) {
 		osdbar_size(s, &w, &h);
 		osdbar_render_look(px, w, h, w, s, theme, look, alpha, false);
 		glBindTexture(GL_TEXTURE_2D, g_osdbar_tex);
@@ -246,7 +246,7 @@ static void draw_level_bar(const osdbar_look *look, int theme, float alpha,
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
 		drawn = *look;
 		drawn_any = true;
-		drawn_theme = theme; drawn_a = a; drawn_gen = g_osd_colors_seen;
+		drawn_theme = theme; drawn_a = a; drawn_gen = gen;
 	}
 	glBindTexture(GL_TEXTURE_2D, g_osdbar_tex);
 	glUseProgram(g_prog_plain);

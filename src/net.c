@@ -24,6 +24,7 @@
 #include "monoclock.h"
 #include "net.h"
 #include "safemove.h"
+#include "spawn.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -282,6 +283,7 @@ static pid_t spawn_curl_err(const char *bin, const char *cfg, int out_fd, int er
 		if (devnull >= 0) { dup2(devnull, 0); close(devnull); }
 		dup2(out_fd, 1);
 		if (err_fd >= 0) dup2(err_fd, 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
@@ -417,16 +419,26 @@ static long answer_of(net_got g, int *http)
 	return g.exit == 0 && h >= 200 && h <= 299 && g.whole ? g.len : -1;
 }
 
-/* The first eight bytes of every PNG */
+/* A PNG from its first eight bytes to its last chunk, IEND. A 404's page has
+ * neither, and a file that a time limit, a lost line or a signal cut short
+ * begins as one and does not end: curl says so of its last file alone. */
 static bool is_png(const char *path)
 {
 	static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
 	unsigned char b[8];
+	struct stat st;
 	FILE *f = fopen(path, "rb");
-	bool ok;
+	bool ok = false;
 
 	if (!f) return false;
-	ok = fread(b, 1, 8, f) == 8 && !memcmp(b, sig, 8);
+	if (fstat(fileno(f), &st) == 0 && fread(b, 1, 8, f) == 8 && !memcmp(b, sig, 8)) {
+		/* A chunk: its length, its name, that many bytes, a sum of four */
+		for (long long at = 8; !ok && fread(b, 1, 8, f) == 8; ) {
+			at += 12 + ((long long)b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
+			if (at > st.st_size || fseeko(f, (off_t)at, SEEK_SET) != 0) break;
+			ok = !memcmp(b + 4, "IEND", 4);
+		}
+	}
 	fclose(f);
 	return ok;
 }
@@ -455,6 +467,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
+		unlink(part);     /* one an earlier run left may be another picture */
 		fprintf(f, "url = "); cfg_quote(f, urls[i]); fputc('\n', f);
 		fprintf(f, "output = "); cfg_quote(f, part); fputc('\n', f);
 	}
@@ -963,6 +976,7 @@ static pid_t spawn_bound(const char *bin, const char *cfg, int out_fd, int tell[
 		if (out_fd >= 0) dup2(out_fd, 1);
 		else if (devnull >= 0) dup2(devnull, 1);
 		dup2(tell[1], 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
@@ -982,6 +996,118 @@ static bool wait_fd(int fd, bool (*stop)(void *), void *ctx)
 		k = poll(&p, 1, 100);
 		if (k > 0 || (k < 0 && errno != EINTR)) return true;
 	}
+}
+
+/* The head of an answer as curl's `include` hands it over: its status, and
+ * what it says of the body. False for one that is not whole. */
+static bool head_read(char *h, int *http, long long *at, long long *size)
+{
+	long long len = 0, a, b, all;
+	char *save = NULL;
+
+	*http = 0;
+	*at = *size = 0;
+	for (char *l = strtok_r(h, "\r\n", &save); l; l = strtok_r(NULL, "\r\n", &save)) {
+		if (!strncasecmp(l, "HTTP/", 5)) {
+			const char *p = strchr(l, ' ');
+
+			*http = p ? atoi(p + 1) : 0;
+		} else if (!strncasecmp(l, "Content-Length:", 15)) {
+			len = atoll(l + 15);
+		} else if (!strncasecmp(l, "Content-Range:", 14) && sscanf(l + 14, " bytes %lld-%lld/%lld", &a, &b, &all) == 3) {
+			*at = a;
+			*size = all;
+		}
+	}
+	if (*http == 200) *size = len;
+	return *http >= 100 && *http <= 599;
+}
+
+bool net_stream(const net_req *q, long long from, net_begins begins, net_data data)
+{
+	const char *bin = curl_bin();
+	char cfg[sizeof NET_TMP + 64], head[8192], *piece;
+	size_t nhead = 0;
+	int pfd[2], tell[2], st;
+	bool began = false, on = true;
+	net_req own = *q;
+	FILE *f;
+	pid_t pid;
+
+	if (!bin || !url_ok(q->url) || !way_known(q->url, q->iface, q->addr)) return false;
+	for (int i = 0; i < NET_HEADERS; i++)
+		if (q->header[i] && !url_ok(q->header[i])) return false;
+	if (!(piece = malloc(65536))) return false;
+	own.method = NET_GET;
+	own.json = NULL;
+	own.nparts = 0;
+	own.max = 0;
+	own.timeout_s = 0;
+	tmp_config(cfg, sizeof cfg);
+	/* It may wait for as long as the player is held, so curl's own word on a
+	 * slow one is taken back; and a refusal's head is read here. */
+	if (!write_request(cfg, &own) || !(f = fopen(cfg, "a"))) { unlink(cfg); free(piece); return false; }
+	fprintf(f, "no-fail\ninclude\nno-buffer\nspeed-limit = 0\nspeed-time = 0\nwrite-out = \"\"\nrange = \"%lld-\"\n", from);
+	if (fclose(f) != 0) { unlink(cfg); free(piece); return false; }
+#ifdef __linux__
+	if (pipe2(pfd, O_CLOEXEC) != 0) { unlink(cfg); free(piece); return false; }
+#else
+	if (pipe(pfd) != 0) { unlink(cfg); free(piece); return false; }
+	fcntl(pfd[0], F_SETFD, FD_CLOEXEC);
+	fcntl(pfd[1], F_SETFD, FD_CLOEXEC);
+#endif
+	pid = spawn_bound(bin, cfg, pfd[1], tell, 0);
+	close(pfd[1]);
+	if (pid > 0) {
+		close(tell[0]);
+		while (on) {
+			struct pollfd p = { .fd = pfd[0], .events = POLLIN };
+			ssize_t r = 0;
+			int waited = 0, k = 0;
+
+			while (!(q->stop && q->stop(q->ctx)) && waited < NET_QUIET_S * 10 && (k = poll(&p, 1, 100)) <= 0) {
+				if (k < 0 && errno != EINTR) break;
+				waited++;
+			}
+			if (k <= 0) break;
+			if (began) {
+				r = read(pfd[0], piece, 65536);
+				if (r > 0) on = data(q->ctx, piece, (size_t)r);
+			} else {
+				char *end;
+
+				r = read(pfd[0], head + nhead, sizeof head - 1 - nhead);
+				if (r > 0) {
+					nhead += (size_t)r;
+					head[nhead] = '\0';
+				}
+				while (r > 0 && !began && on && (end = strstr(head, "\r\n\r\n"))) {
+					const size_t past = (size_t)(end + 4 - head);
+					long long at, size;
+					int http;
+
+					*end = '\0';
+					on = head_read(head, &http, &at, &size);
+					memmove(head, head + past, nhead - past + 1);
+					nhead -= past;
+					/* "100 Continue" and its like: the answer is the next */
+					if (!on || http < 200) continue;
+					began = true;
+					if (http >= 300) fprintf(stderr, "net: answered HTTP %d\n", http);
+					on = begins(q->ctx, http, at, size) && (!nhead || data(q->ctx, head, nhead));
+				}
+				if (!began && nhead >= sizeof head - 1) on = false;
+			}
+			if (r == 0 || (r < 0 && errno != EINTR)) break;
+		}
+		kill(pid, SIGKILL);
+		while (waitpid(pid, &st, 0) < 0 && errno == EINTR) ;
+	}
+	close(pfd[0]);
+	unlink(cfg);
+	free(piece);
+	if (!began && !(q->stop && q->stop(q->ctx))) fprintf(stderr, "net: no answer\n");
+	return began;
 }
 
 bool net_request(const net_req *q, net_reply *out)

@@ -8,6 +8,7 @@
 #include "leftover.h"
 #include "library.h"
 #include "syncconfl.h"
+#include "synchold.h"
 #include "syncgroups.h"
 #include "syncolder.h"
 #include "titletext.h"
@@ -389,6 +390,27 @@ static void carry_step(gr_plan *p, const char *from, const char *to, gr_carry ho
 	p->n++;
 }
 
+/* Whether Sync holds the file, or waits for it (src/synchold.h): not known yet
+ * to be the one that counts. The hold is in the shared folder it lies in */
+static bool sync_holds(const char *path)
+{
+	char root[GD_PATH], *s;
+	bool yes = false;
+	int up;
+
+	snprintf(root, sizeof root, "%s", path);
+	for (up = 0; up < 4 && !yes && (s = strrchr(root, '/')) && s != root; up++) {
+		const char *rel = path + (s - root) + 1;
+		char *h;
+
+		*s = '\0';
+		h = synchold_load(root);
+		yes = h && (synchold_holds(h, rel) || synchold_waits(h, rel));
+		free(h);
+	}
+	return yes;
+}
+
 /* The steps for the files of `s`, `owned` when a game of the new name builds
  * them too; or the name is taken. True when the new name gets this game's own
  * (and what is kept beside a save goes with it) */
@@ -411,6 +433,13 @@ static bool carry_set(gr_plan *p, const save_set *s, bool owned, bool *one_game)
 
 		any |= exists(from);
 		alias |= one;
+		if (sync_holds(from)) {
+			p->why = GR_WAITS;
+			snprintf(p->bad, sizeof p->bad, "%s", from);
+			return false;
+		}
+		/* One that comes under the new name: another name will do */
+		if (sync_holds(to)) return taken(p, to);
 		if (one || !t) {
 			if (f && !one && !s->with[k]) behind = false;
 			/* What a power cut left of a save there: with none of its own the
@@ -687,7 +716,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	snprintf(nb, sizeof nb, "%s", gd_state_base(p->new_file, to, hooked));
 	/* Sync on: its save, its clock and its Auto, which are one version of it */
 	if (keep || keep_st) {
-		static const char *const EXT[] = { "srm", "rtc" }, *const AUTO[] = { "state", "bmp", "lang" };
+		static const char *const EXT[] = { "srm", "rtc" }, *const AUTO[] = { "state", "bmp", "lang", "rew" };
 		save_set v = { .n = 0 };
 
 		for (i = 0; keep && !slash && i < sizeof EXT / sizeof EXT[0]; i++)
@@ -818,7 +847,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		}
 	}
 
-	/* 3. Its states and their pictures, the six slots, Auto and Undo Load's, and the
+	/* 3. Its states, their pictures and saved rewinds (.rew), the six slots, Auto and Undo Load's, and the
 	 * language a DS game's Auto was left in: by the launch file's base, or
 	 * a hooked shelf's folder name (gd_state_base) */
 	if (strcmp(ob, nb)) {
@@ -840,6 +869,11 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 				{ too_long(p); return false; }
 			if (!stays) pair(p, a, b, shared, false);
 			else if (!set_add(p, &v, a, b, true)) return false;
+			if (!fmt(a, sizeof a, "%s/%s/%s.%s.rew", card->states, g->folder, ob, SLOTS[i]) ||
+			    !fmt(b, sizeof b, "%s/%s/%s.%s.rew", card->states, g->folder, nb, SLOTS[i]))
+				{ too_long(p); return false; }
+			if (!stays) pair(p, a, b, shared, false);
+			else if (!set_add(p, &v, a, b, true)) return false;
 			carry_set(p, &v, shares_state(others, nothers, g->folder, nb), &one_game);
 		}
 		if (!fmt(a, sizeof a, "%s/%s/%s.auto.lang", card->states, g->folder, ob) ||
@@ -847,16 +881,16 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		if (!keep_st) pair(p, a, b, shared, false);
 		/* and the installer's backups of each state and picture */
 		{
-			enum { NS = 2 * (sizeof SLOTS / sizeof SLOTS[0]) };
+			enum { NS = 3 * (sizeof SLOTS / sizeof SLOTS[0]) };
 			char os_[NS][LIB_PATH + 16], ns_[NS][LIB_PATH + 16], dir[GD_PATH];
 			const char *osp[NS], *nsp[NS];
 			bool sh[NS];
 
 			for (i = 0; i < NS; i++) {
-				const char *x = i % 2 ? "bmp" : "state";
+				const char *x = i % 3 == 2 ? "rew" : i % 3 ? "bmp" : "state";
 
-				if (!fmt(os_[i], sizeof os_[i], "%s.%s.%s", ob, SLOTS[i / 2], x) ||
-				    !fmt(ns_[i], sizeof ns_[i], "%s.%s.%s", nb, SLOTS[i / 2], x)) { too_long(p); return false; }
+				if (!fmt(os_[i], sizeof os_[i], "%s.%s.%s", ob, SLOTS[i / 3], x) ||
+				    !fmt(ns_[i], sizeof ns_[i], "%s.%s.%s", nb, SLOTS[i / 3], x)) { too_long(p); return false; }
 				osp[i] = os_[i];
 				nsp[i] = ns_[i];
 				sh[i] = shared;
@@ -1392,7 +1426,7 @@ void gr_plan_run(const gr_plan *p, gr_done *d)
  * Stick as D-pad and cheats (src/hkstore.h, src/rumble.h, src/lstick.h,
  * src/cheats.h). "fav.<tag>\t<file>" and the sessions beside them, and its
  * Core choice in the device's (gr_follow_core) */
-static const char *const PER_GAME[] = { "pak", "map", "stick", "hotkeys", "rumble", "lstick", "rate",
+static const char *const PER_GAME[] = { "pak", "map", "stick", "hotkeys", "hotkeys2", "rumble", "lstick", "rate", "n64timing",
                                         "cheats", "cheats-asked", "cheats-crash" };
 #define PER_GAME_N ((int)(sizeof PER_GAME / sizeof PER_GAME[0]))
 

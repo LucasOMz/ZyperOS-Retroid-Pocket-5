@@ -177,7 +177,7 @@ static const char *const *lines_of(sync_group group, bool psp)
 	                                      "(?i)*.jar.*.state*", "(?i)*.jar.*.bmp*",
 	                                      "(?i)*.kjx.*.state*", "(?i)*.kjx.*.bmp*",
 	                                      "(?i)*.sh.*.state*", "(?i)*.sh.*.bmp*",
-	                                      "*.state.tmp", "*.bmp.tmp",
+	                                      "*.state.tmp", "*.bmp.tmp", "*.rew.tmp",
 	                                      SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
 	                                      SYNCFOLDERS_IGNORE_CHK, NULL };
 	/* A file beside a save, moved aside by Diatom

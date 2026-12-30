@@ -7,7 +7,8 @@
 # starter_dev, starter_find and starter_copy, taken from the init as it
 # ships) over made-up cards, with mount and umount stood in for: a new card
 # gets them, a card with games or settings never does, a copy cut short is
-# done again, and a slot that holds a system leaves the card without them.
+# done again, and a slot that holds a system leaves the card without them. And
+# a card the Installer made, through the init's whole start.
 set -u
 INIT=plastron/buildroot/package/zyperos/zyperos.init
 LIST=res/starter/games.txt
@@ -179,5 +180,129 @@ run cut slot; has cut && ok "a copy cut short is done again" || bad "a copy cut 
 
 mkdir -p "$D/sys"; run sys system-slot
 [ ! -e "$D/sys/Roms" ] && [ ! -e "$D/sys/.plastron/starter-due" ] && ok "a slot with a system: none, and not tried again" || bad "a slot with a system"
+
+# A card the Installer made: ZyperOS is whole on it, the player's own files may
+# be there, and .plastron/starter-due says "installer". The init as it ships,
+# its paths moved to a scratch folder, through its own start: the launch.sh of
+# the card writes down which games were there when it ran. CUT=n is the power
+# going at the n-th write: a cp or an mv done by half, or a sync.
+L=$PWD/$D/late; mkdir -p "$L/bin" "$L/seed/ZyperOS"
+export L CUT=0 ROOM=999999 NOWRITE= REAL=$PATH
+printf 'part-root-a 2\npart-root-b 4\n' > "$L/system"
+echo "/dev/mmcblk0p3 $L/card exfat rw 0 0" > "$L/mounts"
+cat > "$L/bin/cutnow" <<'S'
+#!/bin/sh
+read -r n < "$L/writes"; n=$((n + 1)); echo $n > "$L/writes"
+[ "$n" = "$CUT" ]
+S
+cat > "$L/bin/off" <<'S'
+#!/bin/sh
+read -r p < "$L/pid"; kill -9 "$p"
+S
+cat > "$L/bin/sync" <<'S'
+#!/bin/sh
+cutnow && off
+exit 0
+S
+cat > "$L/bin/cp" <<'S'
+#!/bin/sh
+[ -z "$NOWRITE" ] || exit 1
+if cutnow; then
+	PATH=$REAL cp "$@"
+	for to; do :; done
+	# Each file there, its end not
+	find "$to" -type f | while read -r f; do printf ha > "$f"; done
+	off
+	exit 1
+fi
+PATH=$REAL cp "$@"
+S
+cat > "$L/bin/mv" <<'S'
+#!/bin/sh
+case $* in *"$L/card"*) cutnow && { off; exit 1; } ;; esac
+PATH=$REAL mv "$@"
+S
+cat > "$L/bin/mount" <<'S'
+#!/bin/sh
+for to; do :; done
+# Only here: the start's other mount is the computer's own /sys/fs/cgroup
+case $to in "${L:?}"/*) ;; *) exit 0 ;; esac
+echo mount >> "$L/mounted"
+rm -rf "${to:?}"; PATH=$REAL cp -R "$L/slot" "$to"
+S
+cat > "$L/bin/umount" <<'S'
+#!/bin/sh
+case $1 in "${L:?}"/*) rm -rf "${1:?}"; mkdir -p "$1" ;; esac
+S
+cat > "$L/bin/df" <<'S'
+#!/bin/sh
+echo "card 1 1 $ROOM 1% x"
+S
+chmod +x "$L/bin/"*
+sed -e "s|/tmp/|@TMP@|g" -e "s|/run/|@TMP@|g" -e "s|^CARD=.*|CARD=$L/card|" -e "s|^SEED=.*|SEED=$L/seed|" \
+	-e "s|/etc/zyperos/system|$L/system|" -e "s|/proc/mounts|$L/mounts|g" -e "s|/dev/kmsg|$L/kmsg|g" \
+	-e "s|/usr/sbin/|$L/none/|g" -e "s|/etc/default/|$L/none/|g" -e "s|/usr/lib/zyperos/|$L/none/|g" \
+	-e "s|@TMP@|$L/tmp/|g" "$INIT" > "$L/init"
+late_card() { # DUE'S WORD
+	rm -rf "${L:?}/card" "${L:?}/slot"; cp -R "$D/slot" "$L/slot"; : > "$L/mounted"
+	mkdir -p "$L/card/ZyperOS" "$L/card/.plastron"
+	echo 1.1.3 > "$L/card/ZyperOS/VERSION"
+	printf 'find "%s/card/Roms" -type f 2> /dev/null | grep -c . > "%s/ran.new"; mv "%s/ran.new" "%s/ran"\n' "$L" "$L" "$L" "$L" > "$L/card/ZyperOS/launch.sh"
+	[ $# = 0 ] || echo "$1" > "$L/card/.plastron/starter-due"
+}
+late() { # one start
+	rm -rf "${L:?}/tmp"; rm -f "$L/ran"; mkdir -p "$L/tmp"; echo 0 > "$L/writes"; : > "$L/kmsg"
+	{ PATH="$L/bin:$PATH" sh -c 'echo $$ > "$L/pid"; exec sh "$L/init" start'; } 2> "$L/err"
+	[ "$CUT" != 0 ] || for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s "$L/ran" ] && break; sleep 0.1; done
+	ran=$(cat "$L/ran" 2> /dev/null)
+}
+due() { [ -e "$L/card/.plastron/starter-due" ]; }
+as_slot() { diff -r "$L/slot/Roms" "$L/card/Roms" > /dev/null && diff -r "$L/slot/Licenses" "$L/card/Licenses" > /dev/null &&
+	cmp -s "$L/slot/starter.txt" "$L/card/.userdata/shared/starter.txt" && [ ! -e "$L/card/.plastron/starter-new" ]; }
+
+late_card; late
+[ "$ran" = 0 ] && [ ! -s "$L/mounted" ] && [ ! -e "$L/card/Roms" ] && ok "a whole card that asks for nothing: started, nothing read or copied" || bad "a whole card without the file was touched"
+late_card ""; late
+[ "$ran" = 0 ] && [ ! -s "$L/mounted" ] && [ ! -e "$L/card/Roms" ] && ok "nor does the empty file of a copy cut short ask there" || bad "an empty starter-due brought games to a whole card"
+
+late_card installer; late; writes=$(cat "$L/writes")
+[ "$ran" = 4 ] && as_slot && ! due && ok "the Installer's card has them before the launcher starts" || bad "the Installer's card: $ran files when the launcher started; $(cat "$L/kmsg")"
+[ "$(cat "$L/tmp/splash-copy" 2> /dev/null)" = "setup $L/card - " ] && ok "with the splash's line and bar" || bad "the splash was not asked, or for ZyperOS's files too"
+rm -rf "${L:?}/card/Roms/NES"; late
+[ ! -e "$L/card/Roms/NES" ] && [ "$ran" = 2 ] && ok "deleted there, they do not come back" || bad "deleted from the Installer's card, they came back"
+echo installer > "$L/card/.plastron/starter-due"; late
+[ ! -e "$L/card/Roms/NES" ] && ! due && ok "nor when a cut brought the file back" || bad "the file back from a cut brought deleted games back"
+
+late_card installer; mkdir -p "$L/card/Roms/NES"; echo mine > "$L/card/Roms/NES/A game.nes"; echo own > "$L/card/Roms/NES/Own.nes"; late
+[ "$(cat "$L/card/Roms/NES/A game.nes" "$L/card/Roms/NES/Own.nes" | tr -d '\n')" = mineown ] && [ -f "$L/card/Roms/GB/Two.gb" ] && ! due &&
+	ok "the player's own files stay, one of the same name too" || bad "a file of the player's changed, or the other games did not come"
+
+late_card installer; echo mine > "$L/mine"; mkdir -p "$L/card/Roms/NES"; cp "$L/mine" "$L/card/Roms/NES/A game.nes"
+ROOM=100; late; ROOM=999999
+[ "$ran" = 1 ] && due && [ ! -e "$L/card/.userdata" ] && ok "a full card starts, with nothing copied" || bad "a full card: '$ran' when started"
+NOWRITE=1; late; NOWRITE=
+[ "$ran" = 1 ] && due && cmp -s "$L/mine" "$L/card/Roms/NES/A game.nes" && [ ! -e "$L/card/.plastron/starter-new" ] && ok "so does one that takes no write, the player's file as it was" || bad "a card that takes no write: '$ran'"
+late; [ -f "$L/card/Roms/GB/Two.gb" ] && ! due && ok "once there is room, it gets them" || bad "with room again it did not get them"
+
+# The power cut at every write of the copy, one after another
+n=1 cuts=0
+while [ $n -le "${writes:-0}" ]; do
+	late_card installer; CUT=$n; late; CUT=0
+	[ -z "$ran" ] || bad "cut at write $n: the launcher started"
+	for f in "Roms/NES/A game.nes" "Roms/GB/Two.gb" "Licenses/Free Games/A game.txt" .userdata/shared/starter.txt; do
+		s=$L/slot/$f; [ "$f" != .userdata/shared/starter.txt ] || s=$L/slot/starter.txt
+		[ ! -e "$L/card/$f" ] || cmp -s "$s" "$L/card/$f" || bad "cut at write $n: half of $f"
+	done
+	late; as_slot && [ "$ran" = 4 ] && ! due && cuts=$((cuts + 1)) || bad "cut at write $n: the next start did not finish it"
+	n=$((n + 1))
+done
+[ "$cuts" -ge 8 ] && [ "$cuts" = "$writes" ] && ok "the power cut at each of its $cuts writes: no half game, and the next start does the rest" || bad "$cuts of ${writes:-0} cuts made good"
+
+# ZyperOS gone from such a card: the image's comes back, and the games by the
+# way that leaves the player's files alone
+late_card installer; rm "$L/card/ZyperOS/launch.sh"; mkdir -p "$L/card/Roms/NES"; echo mine > "$L/card/Roms/NES/A game.nes"
+echo "echo seeded > '$L/ran'" > "$L/seed/ZyperOS/launch.sh"; late
+[ "$ran" = seeded ] && [ "$(cat "$L/card/Roms/NES/A game.nes")" = mine ] && [ -f "$L/card/Roms/GB/Two.gb" ] && ! due &&
+	ok "with ZyperOS gone from it too" || bad "the Installer's card without ZyperOS: '$ran'"
 
 [ "$fails" = 0 ] && echo "check-starter: ok" || { echo "check-starter: $fails failed"; exit 1; }

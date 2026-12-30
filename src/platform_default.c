@@ -26,6 +26,7 @@
 
 #include <stddef.h>
 #include <string.h>
+#include <errno.h>
 
 #define PLAT_DEFAULT __attribute__((weak))
 
@@ -35,6 +36,7 @@
 PLAT_DEFAULT bool plat_save_screen(const char *path) { (void)path; return false; }
 PLAT_DEFAULT bool plat_still_size(SDL_Point *size) { (void)size; return false; }
 PLAT_DEFAULT bool plat_save_screen_hidden(const char *path) { (void)path; return false; }
+PLAT_DEFAULT bool plat_save_back(const char *path) { (void)path; return false; }
 PLAT_DEFAULT bool plat_save_size(int *w, int *h) { (void)w; (void)h; return false; }
 /* No keyboard reaches the launcher: nothing to turn on, nothing typed */
 PLAT_DEFAULT void plat_text(bool on) { (void)on; }
@@ -57,6 +59,9 @@ PLAT_DEFAULT bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y,
 /* No pictures of the panel to load */
 PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; return NULL; }
 
+/* One display: nothing to move the picture to */
+PLAT_DEFAULT bool plat_display_changed(void) { return false; }
+
 /* ---- the buttons ---- */
 
 /* portkeys empties a stopped program's input queues after the menu over it */
@@ -74,6 +79,17 @@ PLAT_DEFAULT const struct stickcal_gains *plat_stick_gains(void) { return NULL; 
 
 PLAT_DEFAULT bool plat_rumble_buzz(float scale, int ms) { (void)scale; (void)ms; return false; }
 PLAT_DEFAULT bool plat_lights_power(bool on) { (void)on; return true; }
+
+/* ---- the lid: this handheld is not a clamshell ---- */
+
+PLAT_DEFAULT int plat_lid_event(void) { return LID_NO_LID; }
+PLAT_DEFAULT void plat_lid_suspend(unsigned s, lid_slept *r)
+{
+	(void)s;
+	memset(r, 0, sizeof *r);
+	r->count_before = r->count_after = -1;
+	r->err = ENOTSUP;
+}
 
 /* ---- the brightness past the backlight, and the display's table ---- */
 
@@ -98,6 +114,8 @@ PLAT_DEFAULT void plat_speaker_quiet(bool on, bool own_volume) { (void)on; (void
 PLAT_DEFAULT bool plat_speaker_quiet_on(void) { return false; }
 PLAT_DEFAULT speaker_quiet_kind plat_speaker_quiet_kind(void) { return SPEAKER_QUIET_NOT_PROVEN; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
+PLAT_DEFAULT bool plat_headphones_known(void) { return false; }
+PLAT_DEFAULT bool plat_headphones_unread(void) { return false; }
 PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 /* No clock of its own changes under its sound */
 PLAT_DEFAULT void plat_sound_clocks(bool playing) { (void)playing; }
@@ -117,8 +135,9 @@ PLAT_DEFAULT bool plat_charge_read(struct ch_reading *r) { (void)r; return false
 /* Its charger ends a charge by itself, the handheld on or off */
 PLAT_DEFAULT bool plat_charge_over(const struct ch_reading *r) { (void)r; return false; }
 PLAT_DEFAULT bool plat_charge_needs_off(void) { return false; }
+PLAT_DEFAULT bool plat_usb_port_charges(void) { return false; }
 PLAT_DEFAULT bool plat_charge_limit_supported(void) { return false; }
-PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
+PLAT_DEFAULT bool plat_charge_limit_set(int pct) { (void)pct; return false; }
 
 /* ---- the radio ---- */
 
@@ -172,6 +191,10 @@ PLAT_DEFAULT bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, s
 	return false;
 }
 PLAT_DEFAULT bool plat_usb_iphone(void) { return false; }
+PLAT_DEFAULT bool plat_iphone_net(void) { return false; }
+PLAT_DEFAULT void plat_iphone_pair(bool on) { (void)on; }
+PLAT_DEFAULT int plat_iphone_answered(void) { return -1; }
+PLAT_DEFAULT void plat_iphone_answer(bool yes) { (void)yes; }
 PLAT_DEFAULT bool plat_usb_handheld(void) { return false; }
 /* No cable address of its own to take off */
 PLAT_DEFAULT void plat_cable_join(bool on) { (void)on; }

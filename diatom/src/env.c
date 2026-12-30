@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rewind.h"
 #include "cheevos.h"
 #include "diatom.h"
 #include "fdsdisk.h"
@@ -48,6 +49,9 @@
  * around the end of a game to have the frontend let go of any thread it is
  * holding. flycast2021 calls it at unload without checking it got one. */
 #define RA_GET_CLEAR_ALL_THREAD_WAITS_CB (3 | 0x800000)
+
+/* What a core that writes its saves by itself says when the card did not take one */
+#define SAVE_LOST "ZyperOS: the save failed"
 
 static bool clear_thread_waits(unsigned clear, void *data)
 {
@@ -539,18 +543,21 @@ static bool env_cb(unsigned cmd, void *data)
 		 * Zwei), then stays there. The load-time value is a boot artifact and
 		 * the caller cannot tell without seeing what replaced it. */
 		const struct retro_game_geometry *g = data;
+		bool made = true;
 
-		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data)
+		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data) {
 			g = &((const struct retro_system_av_info *)data)->geometry;
-		if (MASK(cmd) == MASK(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO) && data)
 			g_new_fps = ((const struct retro_system_av_info *)data)->timing.fps;
+			/* The one of the two that may move max_width and max_height */
+			made = diatom_hw_resize(g);
+		}
 		if (g && g->base_width && g->base_height) {
 			g_new_w      = (int)g->base_width;
 			g_new_h      = (int)g->base_height;
 			g_new_aspect = (double)g->aspect_ratio;
 		}
 		g_geometry_dirty = true;
-		return true;
+		return made;
 	}
 	case MASK(RETRO_ENVIRONMENT_GET_CAN_DUPE):
 		*(bool *)data = true;
@@ -806,17 +813,26 @@ static bool env_cb(unsigned cmd, void *data)
 
 	/* ---- a core's own words ---------------------------------------------- */
 	/* What a core says on the screen, in its English: RetroArch draws it
-	 * over the game. ZyperOS draws none of it, but for the one that answers
-	 * a press: FCEUmm's word on a Famicom Disk System disk, after L1 or R1
-	 * (src/fdsdisk.h), which goes to the launcher as DISK, and its pop-up
-	 * says it in the player's language ("Disk 1 · Side B"). Every other
+	 * over the game. ZyperOS draws none of it, but for two. The one that
+	 * answers a press: FCEUmm's word on a Famicom Disk System disk, after L1
+	 * or R1 (src/fdsdisk.h), which goes to the launcher as DISK, and its
+	 * pop-up says it in the player's language ("Disk 1 · Side B"). And a
+	 * core that writes the game's save by itself, and the card did not take
+	 * it: SAVE_LOST, our own words in PICO-8's core
+	 * (mk/patches/fake08-save-whole.patch), which goes as the line that
+	 * save_report (main.c) has for the saves that Diatom writes. Every other
 	 * message is the core talking to nobody, as it was when this was
 	 * declined. Called inside retro_run, on the frame loop's thread, as the
-	 * STICK line is sent. */
+	 * STICK line is sent; SAVE_LOST in retro_unload_game too, the poll hook
+	 * gone by then: the game has ended. */
 	case MASK(RETRO_ENVIRONMENT_SET_MESSAGE): {
 		const struct retro_message *msg = data;
 		fdsdisk_msg d;
 
+		if (msg && msg->msg && !strcmp(msg->msg, SAVE_LOST)) {
+			diatom_proto_send("ERROR\tcode=srm_failed\tended=%d\tmsg=the core's own save", g_poll_hook ? 0 : 1);
+			return true;
+		}
 		if (!msg || !diatom_fdsdisk_parse(msg->msg, &d)) return false;
 		if (d.what == FDSDISK_EJECT_FIRST)
 			diatom_proto_send("DISK\tstate=%s", diatom_fdsdisk_word(d.what));
@@ -1009,7 +1025,9 @@ bool diatom_env_sticks_pushed(void)
 
 static void cb_input_poll(void)
 {
-	if (g_polled) return;
+	/* A frame run again has its own answers: the pad, and the hotkeys on
+	 * it, are the next one's */
+	if (g_polled || rw_replaying()) return;
 	g_polled = true;
 	diatom_env_input_poll();
 	g_pressed |= env_input_pressed();
@@ -1280,6 +1298,16 @@ uint32_t diatom_input_stick_keys(uint32_t *hold)
 	return g_stick_on ? g_stick_tog_keys : 0;
 }
 
+bool diatom_input_plain(int b)
+{
+	uint32_t hold;
+
+	ensure_identity();
+	/* As it comes, or given nothing (-1) by the player */
+	return b >= 0 && b < DIATOM_BTN_COUNT && (button_map[b] == identity_map[b] || button_map[b] < 0) && !turbo_period[b] &&
+	       shift_src != b && !shift_set[b] && !((diatom_input_stick_keys(&hold) | hold) & DIATOM_BIT(b));
+}
+
 /* `spec` is the state plane's whole-table form: `a:b,x:none`, or `identity`.
  * Applied whole or not at all - a half-applied map is unplayable in a way that
  * is hard to diagnose, so a single bad pair rejects the message. */
@@ -1473,8 +1501,8 @@ void diatom_input_emit_labels(void)
 			                  button_names[b], g_label[b]);
 }
 
-static int16_t cb_input_state(unsigned port, unsigned device,
-                              unsigned index, unsigned id)
+static int16_t input_answer(unsigned port, unsigned device,
+                            unsigned index, unsigned id)
 {
 	uint32_t state;
 	int b;
@@ -1589,6 +1617,19 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 		}
 	}
 	return 0;
+}
+
+/* What the core is told, written down for a rewind (rewind.h); and in a frame
+ * a rewind runs again, what it was told then */
+static int16_t cb_input_state(unsigned port, unsigned device,
+                              unsigned index, unsigned id)
+{
+	int16_t v;
+
+	if (rw_replaying()) return rw_replay_input();
+	v = input_answer(port, device, index, id);
+	rw_input(v);
+	return v;
 }
 
 /* Video and audio callbacks live in main.c, which owns the frame buffer and

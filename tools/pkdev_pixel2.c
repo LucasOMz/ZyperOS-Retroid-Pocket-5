@@ -48,7 +48,7 @@
 _Static_assert(VOL_MAX == PK_VOL_MAX && BRIGHT_MAX == PK_BRIGHT_MAX,
                "the levels header's scale is the launcher's (pkkeys.h)");
 
-const unsigned char *const pkdev_ladder = bright_ladder;
+int pkdev_brightness_raw(int level) { return bright_ladder[level]; }
 
 const char *const pkdev_backlight_file = BACKLIGHT;
 

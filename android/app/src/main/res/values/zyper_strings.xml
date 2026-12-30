@@ -65,11 +65,13 @@
 
     <!-- What to do -->
     <string name="zy_action_title">What do you want to do?</string>
+    <string name="zy_update_zyperos">Update ZyperOS</string>
     <string name="zy_update_card">Update card</string>
     <string name="zy_update_what">Writes the new system. Keeps the games, music and saves.</string>
     <string name="zy_update_none">There is no ZyperOS on this card to update.</string>
     <string name="zy_fix_dark">Fix a dark screen</string>
     <string name="zy_fix_dark_what">For an R36S that shows nothing since the update. Your games and saves stay.</string>
+    <string name="zy_install_zyperos">Install ZyperOS</string>
     <string name="zy_erase_install">Erase and install</string>
     <string name="zy_erase_what">Erases everything on the card, then puts ZyperOS on it.</string>
     <string name="zy_action_add_note">Add PICO-8 or PortMaster to a card that has ZyperOS, and Update over Flash Drive, are in ZyperOS Installer on a computer. They write the card\'s games partition, which this app can\'t.</string>
@@ -243,6 +245,7 @@
     <string name="zy_err_other">Something went wrong: %1$s. Nothing was written.</string>
     <string name="zy_err_update_refused">Nothing was written. %1$s</string>
     <string name="zy_err_flash_drive">This is a handheld\'s Flash Drive: only the ZYPEROS part of its card. To install or update, put the card in a card reader. Nothing was written.</string>
+    <string name="zy_err_check">The card doesn\'t read back as it was written. Try again with another card reader or another card.</string>
     <string name="zy_err_busy">A card is being written. Wait for it to end, then try again.</string>
 
     <!-- About: the app's legal notices -->

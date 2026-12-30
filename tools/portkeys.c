@@ -66,7 +66,7 @@
  * DRM master, and setting any plane is a master's ioctl, so no other process
  * can show anything while it runs - there is no compositor to ask. What this
  * does is borrow the port's own file: pidfd_getfd copies the port's open
- * /dev/dri/card0 into this process (root may), and a copy of a master's file
+ * display node into this process (root may), and a copy of a master's file
  * IS master. With it the bar goes up on the VOP's cursor window, above the
  * game, with the legacy cursor ioctl - which the kernel applies as an
  * asynchronous update, outside the commits the port's page flips go through,
@@ -132,6 +132,7 @@
 #include <drm/drm_mode.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 /* The DMA buffer's sync, for a frame read off the DRM display (frame_open):
  * the kernel's own header from 4.11 on, written out for an older one (the
  * Brick's 4.9 has no DRM display to read, and builds this all the same) */
@@ -169,6 +170,7 @@ struct dma_buf_sync { __u64 flags; };
 
 #include "battempty.h"
 #include "btvol.h"
+#include "eq.h"
 #include "heat.h"
 #include "throttle.h"
 #include "hud.h"
@@ -188,6 +190,9 @@ struct dma_buf_sync { __u64 flags; };
 #include "device/profile.h"
 #include "device/evown.h"
 #include "pkdev.h"
+#include "pkdrew.h"
+#include "speakerhold.h"
+#include "pkdrm.h"
 #include "pkfb.h"
 #include "pkplanes.h"
 #include "pklayer.h"
@@ -217,6 +222,8 @@ struct dma_buf_sync { __u64 flags; };
 #include "portmenu.h"
 #include "capsay.h"
 #include "portstates.h"
+#include "portclosed.h"
+#include "portwhy.h"
 #include "ctl.h"
 #include "recpill.h"
 #include "recproto.h"
@@ -278,7 +285,12 @@ bool pkdev_switch_mutes;
  * profile's batt_empty_mv). tools/portkeys-flow-check.c has its own. */
 static int menu_code = PK_BTN_MENU, batt_empty_mv;
 
-#define CARD       "/dev/dri/card0"
+#define CARD       "/dev/dri/card0"   /* legacy handhelds' primary */
+
+static bool separate_kms(void)
+{
+	return plat_profile()->screen.separate_kms;
+}
 
 /* The launcher's units on the panel (src/canvasfit.h): the canvas the
  * panel's shape and its lit height make, as the launcher has it there, and
@@ -328,6 +340,7 @@ static void look_load_db(sqlite3 *d)
 	look_set(&l);
 	for (t = 0; t < DS_THEMES; t++)
 		osdbar_colors(t, look_is_default(&l) ? NULL : theme_at(t));
+	osdbar_square(look_square());
 	/* Auto's hours are the Night Hours (src/theme.h): light from
 	 * night.until, dark from night.from, as the launcher's night_theme_hours
 	 * hands them in. The launcher migrated 1.0.5's auto.light and auto.dark
@@ -361,21 +374,26 @@ static int jack_state(void)
 static int jack_in(void) { return jack_state() == 1; }
 
 static bool tv_quiet_look(void);
+static void tune_jack(void);
 
 /* The Bluetooth headset the port plays on, by its PCM's name (launch.sh's
  * ZYPEROS_PORT_HEADSET), NULL for the codec. Its volume is its own, over
  * AVRCP, as the launcher keeps it (src/aout_route.c's bt_volume_follow): the
  * codec's controls are not in its way, so the level and the mute go to both. */
+static bool shared_pcm;
 static const char *headset;
 
 static void headset_volume(void)
 {
 	if (!headset || L.vol < 0) return;
-	btvol_set(headset, pkdev_muted() ? 0 : (L.vol * 127 + PK_VOL_MAX / 2) / PK_VOL_MAX);
+	if (!btvol_set(headset, (L.vol * 127 + PK_VOL_MAX / 2) / PK_VOL_MAX, pkdev_muted()))
+		fprintf(stderr, "portkeys: cannot set headset volume and mute\n");
 }
 
 static void apply_volume(void)
 {
+	tune_jack();
+	if (shared_pcm) eq_port_put(BO.share, L.vol, pkdev_muted(), jack_in());
 	if (L.vol < 0) return;
 	pkdev_volume(mixer, L.vol, jack_in() != 0, tv_quiet_look());
 	headset_volume();
@@ -397,6 +415,15 @@ static void plug_changed(void)
 		fprintf(stderr, "portkeys: the output changed, so the volume boost is closed\n");
 	jack_was = in;
 	apply_volume();
+}
+
+/* The speaker's tuning held off while the jack has no answer (src/speakerhold.h),
+ * unless it never has one on this handheld */
+static void tune_jack(void)
+{
+	static int hold = -1;
+
+	speakerhold_while(&hold, shared_pcm && ZYPEROS_PROFILE.speaker_quiet != SPEAKER_QUIET_ALL && jack_state() < 0);
 }
 
 /* The speaker silent while a TV plays the sound (src/speakerquiet.h). The
@@ -437,10 +464,17 @@ static void level_back(void)
 	tv_quiet_was = false;
 }
 
-static int tv_quiet_wait(void) { return tv_quiet.asked ? (int)SPKQUIET_LOOK_MS : -1; }
+static int tv_quiet_wait(void)
+{
+	/* As in a resident game, sample a physical FN switch at 10 Hz. */
+	if (shared_pcm && ZYPEROS_PROFILE.fn_switch && pkdev_switch_mutes) return 100;
+	return tv_quiet.asked ? (int)SPKQUIET_LOOK_MS : -1;
+}
 
 static void tv_quiet_tick(void)
 {
+	if (shared_pcm && BO.share && ZYPEROS_PROFILE.fn_switch && pkdev_switch_mutes &&
+	    !!(eq_port_get(BO.share) & EQ_PORT_MUTE) != pkdev_muted()) apply_volume();
 	if (tv_quiet.asked && tv_quiet_now() != tv_quiet_was) apply_volume();
 }
 
@@ -457,7 +491,8 @@ static void apply_brightness(void)
 
 static struct {
 	int fd, pidfd, pid, their_fd;
-	uint32_t crtc;
+	char card[64];               /* the borrowed file's own node */
+	uint32_t crtc, connector;
 	int crtc_index;              /* its place in the card's list, as possible_crtcs counts */
 	int pw, ph;                  /* the panel's mode: 480 x 640 */
 	int cw;                      /* a buffer's width: bh, padded to 16 pixels */
@@ -497,6 +532,7 @@ static struct {
 	unsigned gen;                /* a new one at each new drawing of it */
 	long hud_next;               /* its next half second */
 	long retry;                  /* the next borrow while wanted and not held */
+	char card[64];               /* same node as the borrowed frame */
 	uint32_t crtc;               /* the panel's CRTC, its place in the list */
 	int crtc_index;
 	int vfd;                     /* a display file of this process's own, or -1 */
@@ -541,7 +577,8 @@ static bool is_master(int fd)
 	struct drm_mode_set_plane p;
 
 	memset(&p, 0, sizeof p);
-	return ioctl(fd, DRM_IOCTL_MODE_SETPLANE, &p) == 0 || errno != EACCES;
+	if (ioctl(fd, DRM_IOCTL_MODE_SETPLANE, &p) == 0) return true;
+	return separate_kms() ? errno == ENOENT : errno != EACCES;
 }
 
 /* The buffers' memory given back, the port still running */
@@ -656,6 +693,8 @@ static bool held(void)
 /* The launcher's units on the panel, seen landscape lw x lh (pk_s), and
  * everything made at them, made again when the panel is not the one they
  * were made for */
+static void vbl_close(void);
+
 static void panel_fit(int lw, int lh)
 {
 	if (lw == pk_lw && lh == pk_lh) return;
@@ -669,6 +708,32 @@ static void panel_fit(int lw, int lh)
 	        pk_lit_h_mm, pk_canvas.w, pk_canvas.h, pk_s);
 }
 
+static int drm_call(int fd, unsigned long request, void *arg)
+{
+	return ioctl(fd, request, arg);
+}
+
+/* The loading splash has a mode but need not own the DRM master. Never
+ * keep a master while checking whether a node is actually the display. */
+static int open_unmastered(const char *path)
+{
+	int fd = open(path, O_RDWR | O_CLOEXEC);
+
+	if (fd >= 0) ioctl(fd, DRM_IOCTL_DROP_MASTER, 0);
+	return fd;
+}
+
+static int waiting_display_node(void)
+{
+	glob_t cards = { 0 };
+	int fd = -1;
+
+	if (glob("/dev/dri/card[0-9]*", 0, NULL, &cards) == 0)
+		fd = pkdrm_pick(cards.gl_pathv, cards.gl_pathc, open_unmastered, drm_call, close);
+	globfree(&cards);
+	return fd;
+}
+
 /* The CRTC lighting the panel, its place in the card's list and its mode. */
 static bool find_crtc(int fd)
 {
@@ -676,6 +741,19 @@ static bool find_crtc(int fd)
 	uint32_t ids[8];
 	unsigned i;
 
+	G.connector = 0;
+	if (separate_kms()) {
+		pkdrm_route route;
+
+		if (!pkdrm_active(fd, drm_call, &route)) return false;
+		G.connector = route.connector;
+		G.crtc = route.crtc;
+		G.crtc_index = route.index;
+		G.pw = route.width;
+		G.ph = route.height;
+		panel_fit(G.ph > G.pw ? G.ph : G.pw, G.ph > G.pw ? G.pw : G.ph);
+		return true;
+	}
 	memset(&res, 0, sizeof res);
 	if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return false;
 	if (res.count_crtcs > 8) res.count_crtcs = 8;
@@ -781,6 +859,16 @@ static pid_t gone_pid;
  * the display, which a copy would take from it) */
 static pk_looks LOOKS;
 static int last_find;
+static pid_t port_group(void);
+static int pgrp_of(int pid);
+
+static bool drm_same_node(int fd, const char *path)
+{
+	struct stat actual, node;
+
+	return fstat(fd, &actual) == 0 && S_ISCHR(actual.st_mode) &&
+	       stat(path, &node) == 0 && S_ISCHR(node.st_mode) && actual.st_rdev == node.st_rdev;
+}
 
 /* Every process but this one with the display open, until one of the copies
  * is the master's: that copy, in G with the pid, its pidfd, the number the
@@ -790,7 +878,9 @@ static int last_find;
  * was held before. Returns 1, 0, or -1 as last_find says. */
 static int master_find(void)
 {
-	DIR *proc = opendir("/proc");
+	const bool split = separate_kms();
+	const pid_t pg = split ? port_group() : 0;
+	DIR *proc = !split || (pg > 1 && pg != getpgrp()) ? opendir("/proc") : NULL;
 	struct dirent *pe;
 	int self = getpid();
 	long now = now_ms();
@@ -803,7 +893,8 @@ static int master_find(void)
 		DIR *fds;
 		struct dirent *fe;
 
-		if (pid <= 1 || pid == self || pid == gone_pid) continue;
+		if (pid <= 1 || pid == self || pid == gone_pid ||
+		    (split && pgrp_of(pid) != pg)) continue;
 		snprintf(dir, sizeof dir, "/proc/%d/fd", pid);
 		if (!(fds = opendir(dir))) continue;
 		pidfd = -1;
@@ -816,17 +907,19 @@ static int master_find(void)
 			snprintf(link, sizeof link, "%s/%s", dir, fe->d_name);
 			if ((n = readlink(link, target, sizeof target - 1)) <= 0) continue;
 			target[n] = '\0';
-			if (strcmp(target, CARD)) continue;
+			if (split ? !pkdrm_primary(target) : strcmp(target, CARD) != 0) continue;
 			/* Looked at, not copied, until it has settled */
 			if (!pk_looks_seen(&LOOKS, pid, theirs, now)) continue;
 			if (pidfd < 0 && (pidfd = (int)syscall(SYS_pidfd_open, pid, 0)) < 0) break;
 			fd = (int)syscall(SYS_pidfd_getfd, pidfd, theirs, 0);
 			if (fd < 0) continue;
-			if (!is_master(fd) || !find_crtc(fd)) {
+			if ((split && (!drm_same_node(fd, target) || pgrp_of(pid) != pg)) ||
+			    !is_master(fd) || !find_crtc(fd)) {
 				close(fd);
 				continue;
 			}
 			G.fd = fd;
+			snprintf(G.card, sizeof G.card, "%s", target);
 			G.pidfd = pidfd;
 			G.pid = pid;
 			G.their_fd = theirs;
@@ -871,7 +964,11 @@ static bool master_copy_settled(void)
 static bool borrow(void)
 {
 	if (!master_copy()) return false;
-	/* The CRTC the blanks are counted on, kept past the copy (vbl_arm) */
+	/* The same node and CRTC for blanks, kept past the copy (vbl_arm).
+	 * Reopen when a TV or panel moved the active pipe. */
+	if (O.vfd >= 0 && (strcmp(O.card, G.card) || O.crtc != G.crtc ||
+	                   O.crtc_index != G.crtc_index)) vbl_close();
+	snprintf(O.card, sizeof O.card, "%s", G.card);
 	O.crtc = G.crtc;
 	O.crtc_index = G.crtc_index;
 	if (!buffers()) {
@@ -1062,12 +1159,14 @@ static void bar_show(int kind, int level, int max)
 	B.theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL),
 	                          THEME_FILE);
 	/* With no database, the look's colors are the file's too, as the
-	 * launcher last wrote them (themefile_read_bar); with one, they were
+	 * launcher last wrote them (themefile_read_look); with one, they were
 	 * set at start (look_load_db) */
 	if (!appearance_read) {
 		ds_theme c;
+		bool square;
 
-		if (themefile_read_bar(THEME_FILE, &c) == B.theme) osdbar_colors(B.theme, &c);
+		if (themefile_read_look(THEME_FILE, &c, &square) == B.theme) osdbar_colors(B.theme, &c);
+		osdbar_square(square);
 	}
 	if (!B.live || !osdbar_envelope((uint32_t)(now - B.shown), (uint32_t)(now - B.changed), &a, &rise))
 		B.shown = now;
@@ -1566,7 +1665,8 @@ static void vbl_arm(void)
 	union drm_wait_vblank w;
 
 	if (O.vfd < 0) {
-		if (!O.crtc || (O.vfd = open(CARD, O_RDWR | O_CLOEXEC | O_NONBLOCK)) < 0) return;
+		if (!O.crtc || !O.card[0] ||
+		    (O.vfd = open(O.card, O_RDWR | O_CLOEXEC | O_NONBLOCK)) < 0) return;
 		ioctl(O.vfd, DRM_IOCTL_DROP_MASTER, 0);
 		pkover_fps_init(&O.fps);
 	}
@@ -1900,7 +2000,7 @@ static uint32_t pill_frame(void)
  * master now, so this file is not and never keeps it from being. */
 static void pill_remember(uint32_t crtc_bit)
 {
-	if (P.fd < 0 && (P.fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0) {
+	if (P.fd < 0 && (P.fd = open(G.card[0] ? G.card : CARD, O_RDWR | O_CLOEXEC)) >= 0) {
 		struct drm_set_client_cap all = { DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1 };
 
 		ioctl(P.fd, DRM_IOCTL_DROP_MASTER, 0);
@@ -2101,7 +2201,8 @@ static bool layer_put(const osdbar_look *look, float a, float rise, bool disc)
 		}
 	}
 	scene_fill(&sc, lw, lh, look, a, rise, disc);
-	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w);
+	/* The capture gives a share no picture without it (src/sunxi_layer.h) */
+	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w, sc.layer[PK_LAYER_REC].px && P.share);
 }
 
 /* Everything up into one frame on the cursor window (tools/pkover.h), or on
@@ -2388,9 +2489,20 @@ static panelgamma_night night;
 static int night_on;
 static time_t night_looked;
 
+/* As the launcher left it, its table on the panel: before the port, and after
+ * the menu over it, whose Quick Settings turns it on and off */
+static void night_again(void)
+{
+	panelgamma_color c;
+
+	panelgamma_screen_read(PANELGAMMA_COLOR_FILE, &c, &night);
+	night_looked = time(NULL);
+	night_on = panelgamma_night_at(&night, (long long)night_looked);
+}
+
 static void port_gamma(void)
 {
-	int raw = pkdev_ladder[L.bright], n;
+	int raw = pkdev_brightness_raw(L.bright), n;
 	panelgamma_color c;
 
 	if (!held()) {
@@ -2437,7 +2549,7 @@ static void night_tick(void)
 	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
 	c.night = w;
 	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
+	n = panelgamma_apply_color(G.fd, pkdev_brightness_raw(L.bright), &c);
 	fprintf(stderr, "portkeys: Night Mode %s%s\n", w ? "on" : "off",
 	        n < 0 ? ": could not set the display's gamma table" : "");
 	if (!borrowed) let_go_after();
@@ -2471,7 +2583,7 @@ static void lift_start(void)
 	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
 	c.night = night_on;
 	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
+	n = panelgamma_apply_color(G.fd, pkdev_brightness_raw(L.bright), &c);
 	fprintf(stderr, "portkeys: the brightness boost's lift %d%s\n", c.lift,
 	        n < 0 ? ": could not set the display's gamma table" : n ? ", loaded" : ", already on");
 	release(false);
@@ -2724,7 +2836,10 @@ static void level_pop(int did)
 	int v;
 
 	if (!boost_pops(OSDBAR_VOLUME, bar, did) || (v = pk_pop_voice(db)) < 0 || !pop_pcm[v]) return;
-	pk_pop(&BO, pop_pcm[v], pop_frames[v], boost_pop_scale(boost_pop_db(bar, BOOST_OPEN), pop_peak[v]));
+	const float scale = boost_pop_scale(boost_pop_db(bar, BOOST_OPEN), pop_peak[v]);
+	if (shared_pcm) {
+		if (!pkshutter_pop(pop_pcm[v], pop_frames[v], scale)) fprintf(stderr, "portkeys: volume pop dropped\n");
+	} else pk_pop(&BO, pop_pcm[v], pop_frames[v], scale);
 }
 
 /* The hold the bar shows is done (bar_show, as `kind` is shown full:
@@ -3160,6 +3275,7 @@ static uint32_t crtc_connector(void)
 	unsigned i;
 
 	memset(&res, 0, sizeof res);
+	if (G.connector) return G.connector;   /* the route already read from this primary */
 	res.count_connectors = 8;
 	res.connector_id_ptr = (uintptr_t)ids;
 	if (ioctl(G.fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return 0;
@@ -3482,6 +3598,19 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
  * reached its display meanwhile would find the menu's master in its way.
  * MENU's lock the same way (`lock`, PORT_MENU_LOCK_ARG), over the loading
  * screen. 1 when the menu was up. */
+/* For rec_tick: a menu was up since it looked last, where one can have begun by
+ * the hold; and its Quick Settings asked for one */
+static bool menu_was, menu_rec;
+
+/* How the menu ended, less what it asked of a recording (PORT_MENU_RECORD) */
+static int menu_ended(int how)
+{
+	menu_was = true;
+	if (how != PORT_MENU_RECORD) return how;
+	menu_rec = true;
+	return PORT_MENU_CONTINUE;
+}
+
 static int menu_waiting(bool lock)
 {
 	struct drm_mode_crtc c;
@@ -3493,7 +3622,8 @@ static int menu_waiting(bool lock)
 	/* A state being resumed: the port takes the display when it is there,
 	 * and a menu up then would be in its way. POWER still ends it */
 	if (pg <= 1 && access(PORT_STATES_FILE, F_OK) == 0) return 0;
-	if ((fd = open(CARD, O_RDWR | O_CLOEXEC)) < 0) return 0;
+	fd = separate_kms() ? waiting_display_node() : open(CARD, O_RDWR | O_CLOEXEC);
+	if (fd < 0) return 0;
 	/* Opened while nobody is master (splash let go of it), this file has
 	 * become master, and the menu could never take the display: let go.
 	 * Nothing below needs it until the menu has ended. */
@@ -3533,8 +3663,9 @@ static int menu_waiting(bool lock)
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
-	     WEXITSTATUS(status) == PORT_MENU_RESTART))
+	     WEXITSTATUS(status) == PORT_MENU_RESTART || WEXITSTATUS(status) == PORT_MENU_RECORD))
 		how = WEXITSTATUS(status);
+	how = menu_ended(how);
 
 	/* The loading screen back on the panel: the launcher's picture went
 	 * with it. Set even when the panel still shows the splash's buffer (the
@@ -3560,9 +3691,10 @@ static int menu_waiting(bool lock)
 		port_input_flush(pg);
 		kill(-pg, SIGCONT);
 	}
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
+	night_again();
 	fprintf(stderr, "portkeys: %s %ld ms while the port started: %s\n",
 	        lock ? "locked" : "the menu was up", now_ms() - t0,
 	        how == PORT_MENU_QUIT ? "Quit" : how == PORT_MENU_POWER ? "POWER" :
@@ -3676,14 +3808,16 @@ static bool their_card(void)
 	n = readlink(link, target, sizeof target - 1);
 	if (n <= 0) return false;
 	target[n] = '\0';
-	return !strcmp(target, CARD);
+	return !strcmp(target, G.card);
 }
 
 /* What there is to say of a port's states once in a start: that its first
  * frame came, which is when what it was resumed from has done its work
  * (src/portkeep.h), and why a resume did not load. The port may end by itself
  * at any time, and one that played is not one that never did: `seen` */
-static struct { ps_call call; int step; long next, till; bool seen; } FS = { .call = { .fd = -1 } };
+/* `back`: this start went back into it by itself after a power-off, and it
+ * is there: its menu comes up over that frame, as it does over a game */
+static struct { ps_call call; int step; long next, till; bool seen, back; } FS = { .call = { .fd = -1 } };
 enum { FS_CAN, FS_WHY, FS_DONE };
 
 static bool states_tried(void)
@@ -3706,8 +3840,9 @@ static void states_first(const char *ans, char *code, size_t n)
 	code[0] = '\0';
 	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
 	keep_drawn(stem, PORT_STATES_GAME, tried && !strcmp(ans, "none"));
-	fprintf(stderr, "portkeys: the port's first frame%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
+	fprintf(stderr, PORTWHY_FRAME "%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
 	if (tried && !strncmp(ans, "started ", 8)) snprintf(code, n, "%.*s", (int)strcspn(ans + 8, " "), ans + 8);
+	FS.back = tried && !strcmp(ans, "none") && ps_back(PORT_STATES_FILE);
 }
 
 /* `can`'s answer comes from the port as it shows a frame, yes or no: but for
@@ -3737,16 +3872,19 @@ static void states_now(void)
 }
 
 static void menu_why(const char *code);
+static int menu_show_as(const char *extra);
 /* A menu was up that no key opened: this side's keys start again (main loop) */
 static bool keys_again;
 
 /* Every pass until then: how long the next one can wait, -1 for ever. Asked
  * without waiting, so the volume keys go on */
 #define FS_EVERY_MS 500
+/* A port the start goes back into plays on until its menu is up */
+#define FS_BACK_MS 50
 static int states_tick(void)
 {
 	char ans[256], code[32];
-	long now = now_ms();
+	long now = now_ms(), every = FS_EVERY_MS;
 	int  got;
 
 	if (FS.step == FS_DONE) return -1;
@@ -3756,19 +3894,21 @@ static int states_tick(void)
 	}
 	if (FS.call.fd < 0) {
 		if (FS.next - now > 0) return (int)(FS.next - now);
-		FS.next = now + FS_EVERY_MS;
-		if (port_group() <= 0) return FS_EVERY_MS;
+		if (ps_back(PORT_STATES_FILE)) every = FS_BACK_MS;
+		FS.next = now + every;
+		if (port_group() <= 0) return (int)every;
 		FS.seen = true;
-		if (!ps_ask(&FS.call, FS.step == FS_CAN ? "can" : "why")) return FS_EVERY_MS;
+		if (!ps_ask(&FS.call, FS.step == FS_CAN ? "can" : "why")) return (int)every;
 		FS.till = now + PS_CAN_MS;
 	}
 	got = ps_answer(&FS.call, ans, sizeof ans, 0);
 	if (!got && FS.till - now > 0) return 50;
 	ps_end(&FS.call);
-	FS.next = now + FS_EVERY_MS;
-	if (got != 1) return FS_EVERY_MS;
+	if (ps_back(PORT_STATES_FILE)) every = FS_BACK_MS;
+	FS.next = now + every;
+	if (got != 1) return (int)every;
 	if (FS.step == FS_CAN) {
-		if (!states_frame(ans)) return FS_EVERY_MS;
+		if (!states_frame(ans)) return (int)every;
 		FS.step = FS_WHY;
 		FS.next = now;
 		return 0;
@@ -3776,6 +3916,12 @@ static int states_tick(void)
 	states_first(ans, code, sizeof code);
 	if (code[0]) {
 		menu_why(code);
+		keys_again = true;
+		return 0;
+	}
+	if (FS.back) {
+		fprintf(stderr, "portkeys: back after the power-off, its menu first\n");
+		menu_show_as(NULL);
 		keys_again = true;
 		return 0;
 	}
@@ -3801,6 +3947,16 @@ static void port_goes_on(char *lost, size_t n)
 }
 
 static bool port_autosave(char *why, size_t n);
+static bool auto_saved;     /* port_autosave wrote its state, with its name */
+
+/* The handheld turns off with that state on the card: the next start goes
+ * back into the port. Not for Quit, nor for a port with nothing saved */
+static void off_mark(void)
+{
+	if (auto_saved && ps_off(PORT_STATES_FILE))
+		fprintf(stderr, "portkeys: the next start goes back into the port\n");
+	auto_saved = false;
+}
 
 /* The menu has ended, and the display is free: the port goes on. One that
  * ends does not, but for a load that waits for that word: then it goes on
@@ -3817,9 +3973,8 @@ static void menu_went(int how, char *lost, size_t n)
 	if (!ends) return;
 	lost[0] = '\0';
 	port_autosave(why, sizeof why);
+	if (how == PORT_MENU_POWER) off_mark();
 }
-
-static int menu_show_as(const char *extra);
 
 /* A load the port could not go on from, said over the game that plays on */
 static void menu_why(const char *code)
@@ -3842,6 +3997,7 @@ static bool port_autosave(char *why, size_t n)
 	bool took, starting;
 
 	why[0] = '\0';
+	auto_saved = false;
 	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, &took)) return true;
 	if (port_group() <= 0) {
 		/* Still starting, or gone by itself, from its own menu. What it
@@ -3893,6 +4049,7 @@ static bool port_autosave(char *why, size_t n)
 		snprintf(pic, sizeof pic, "%s.auto.bmp", stem);
 		keep_drop_picture(pic);
 		ps_picture(PORT_MENU_STILL, pic);
+		auto_saved = true;
 		return true;
 	}
 	starting = ps_code_of(ans) == PS_starting;
@@ -3970,11 +4127,12 @@ static int menu_show_fb(const char *extra)
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
-	     WEXITSTATUS(status) == PORT_MENU_RESTART ||
+	     WEXITSTATUS(status) == PORT_MENU_RESTART || WEXITSTATUS(status) == PORT_MENU_RECORD ||
 	     (draws && WEXITSTATUS(status) == PORT_MENU_RESET)))
 		how = WEXITSTATUS(status);
 	else if (child > 0 && !send_n && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
 		fprintf(stderr, "portkeys: the menu ended with status %d; the game goes on\n", status);
+	how = menu_ended(how);
 
 	/* The port's frame back on every page and the pan where it was: the
 	 * menu drew over the pages its display context shares with the port's */
@@ -3989,9 +4147,10 @@ static int menu_show_fb(const char *extra)
 	/* An app's send: its end, now that the app runs again */
 	send_ended(child > 0, status);
 	menu_went(how, lost, sizeof lost);
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
+	night_again();
 	over_load();
 	keys_load();
 	fprintf(stderr, "portkeys: %s %ld ms: %s\n", lock ? "locked" : "the menu was up", now_ms() - t0,
@@ -4055,7 +4214,7 @@ static int menu_show_as(const char *extra)
 	ps_end(&FS.call);        /* the helper is the menu's to ask */
 	pid = G.pid;
 	pg = getpgid(pid);
-	if (pg <= 1 || pg == getpgrp()) {
+	if (pg <= 1 || pg == getpgrp() || (separate_kms() && pg != port_group())) {
 		fprintf(stderr, "portkeys: MENU, but pid %d is not a port's; no menu\n", pid);
 		release(false);
 		return 0;
@@ -4101,10 +4260,12 @@ static int menu_show_as(const char *extra)
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
-	     WEXITSTATUS(status) == PORT_MENU_RESET || WEXITSTATUS(status) == PORT_MENU_RESTART))
+	     WEXITSTATUS(status) == PORT_MENU_RESET || WEXITSTATUS(status) == PORT_MENU_RESTART ||
+	     WEXITSTATUS(status) == PORT_MENU_RECORD))
 		how = WEXITSTATUS(status);
 	else if (child > 0 && !send_n && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
 		fprintf(stderr, "portkeys: the menu ended with status %d; the game goes on\n", status);
+	how = menu_ended(how);
 
 	/* The display back to the port, and its frame on the panel. The
 	 * launcher's SDL puts back the frame it found as it closes its window;
@@ -4148,9 +4309,10 @@ static int menu_show_as(const char *extra)
 	 * level written again by this side's own look at the TV and the jack,
 	 * and the boosts it kept beside them, its gain written again (pkkeys.h);
 	 * and On-Screen Stats, as the menu left it */
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
+	night_again();
 	over_load();
 	/* And the hotkeys, which the menu's Controls may have changed, with
 	 * Auto Off's time (keys_load) */
@@ -4888,6 +5050,12 @@ static int rec_tick(long now, int64_t keys_ms)
 {
 	int wait = -1;
 
+	/* The menu that was up can have begun one, or ended this one */
+	if (menu_was && RC.programs[0]) {
+		RC.runs = true;
+		RC.due = now;
+	}
+	menu_was = false;
 	if (RC.waits) {
 		const int held = pkkeys_shot_hold(&K, keys_ms);
 
@@ -4924,6 +5092,15 @@ static int rec_tick(long now, int64_t keys_ms)
 			}
 		}
 		if (RC.runs && (wait < 0 || wait > RC.due - now)) wait = RC.due > now ? (int)(RC.due - now) : 0;
+	}
+	/* Asked for in the menu, which has gone; the program is on the panel */
+	if (menu_rec) {
+		menu_rec = false;
+		if (RC.programs[0] && !RC.runs) {
+			RC.read = false;
+			rec_held();
+			wait = 0;
+		}
 	}
 	if (RC.late) {
 		if (rec_popup_show(RC.late)) {
@@ -5082,7 +5259,8 @@ static int hot_do(unsigned acts)
  * before (it has it open all along, merged with this one into its player 1:
  * merge_joysticks 2, sd/zyperos/PICO-8.sh). While it holds the joypad,
  * zyhome, which reads it, hears nothing, so MENU+START held is this
- * process's then: zyhome's way out for a port (CTL_HOME_FLAG, USR2). An
+ * process's then: zyhome's way out for a port (CTL_HOME_FLAG, USR2), and so
+ * is START+SELECT held (pad_rescue). An
  * injected press (px2-input) still comes here: a write to the joypad's node
  * reaches the one holding it.
  *
@@ -5102,7 +5280,8 @@ static uint32_t vpad_sent;                /* what the pad PICO-8 reads shows */
 static long vpad_looked, vpad_since;      /* PICO-8's files last looked at; the pad made */
 static int64_t vpad_grab_ms;              /* when the joypad was taken, on the devices' clock */
 static pid_t vpad_reader;                 /* the process of PICO-8's that has it open */
-static zychord ZC;
+static zychord ZC;                        /* MENU+START, and START+SELECT: judged here while the joypad is held */
+static zyrescue RESCUE;
 static int vpad_wait = -1;                /* vpad_poll's last answer, for the loop's poll */
 static bool vpad_stick;                   /* the pad has the left stick's axes */
 static struct input_absinfo vpad_abs[2];  /* the joypad's left stick, x and y, as it was taken */
@@ -5260,8 +5439,57 @@ static void pad_home(void)
 	if (parent > 1) kill(parent, SIGUSR2);
 }
 
+/* START+SELECT held ten seconds while the joypad is held: SELECT held is the
+ * MENU Button (zyperos.com/board/298), here at once, so it opens this
+ * program's menu, and for the launcher that starts next. The program has both
+ * buttons all along, as it does where zyhome judges the hold. */
+static void pad_rescue(void)
+{
+	/* Written already, but not known here: zyhome judged a hold before the
+	 * joypad was held */
+	if (!ctl_menu_select(ctl_dir(), CTL_MENU_FLAG) && K.menu_as == IN_SELECT) return;
+	fprintf(stderr, "portkeys: START+SELECT held: SELECT held is MENU, for the next launcher\n");
+	mk_keys_load();
+	/* The two still down are no MENU+START: it begins at the next press */
+	zychord_init(&ZC);
+}
+
+/* The two holds zyhome cannot hear while the joypad is held: from nothing
+ * held (a zychord never set is due); a button that went down or up; and once
+ * a pass, how long until one can be due, -1 for no limit */
+static void pad_holds_init(void)
+{
+	zychord_init(&ZC);
+	zyrescue_init(&RESCUE);
+}
+
+static void pad_holds_key(uint16_t code, bool down)
+{
+	/* As zyhome's own: the MENU Button too, and HOME where there is one */
+	switch (zychord_btn_of_as(&DEV.input, code, K.menu_as)) {
+	case ZC_MENU:   zychord_key(&ZC, true, down, now_ms()); break;
+	case ZC_START:  zychord_key(&ZC, false, down, now_ms()); break;
+	case ZC_SELECT: zychord_select(&ZC, down, now_ms()); break;
+	case ZC_OTHER:  if (down) zychord_other(&ZC); break;
+	case ZC_HOME:   zychord_home(&ZC, down); break;
+	case ZC_NONE:   break;
+	}
+	zyrescue_key(&RESCUE, dev_button_of_code(&DEV.input, code), down, now_ms());
+}
+
+static int pad_holds_poll(long now)
+{
+	int w, r;
+
+	if (zychord_due(&ZC, now)) pad_home();
+	if (zyrescue_due(&RESCUE, now)) pad_rescue();
+	w = zychord_wait(&ZC, now);
+	r = zyrescue_wait(&RESCUE, now);
+	return w < 0 || (r >= 0 && r < w) ? r : w;
+}
+
 /* A joypad event, after pkhot_key took it (key_seen), `ms` its time on the
- * devices' clock: forwarded, and MENU and START for MENU+START, while the
+ * devices' clock: forwarded, and to the holds judged here, while the
  * joypad is held. A press stamped before the joypad was taken may have
  * reached PICO-8 through it too, its let-go not: the joypad is let go of
  * again, PICO-8 has it whole, and it is taken at a later look. */
@@ -5274,8 +5502,7 @@ static void vpad_event(uint16_t code, int32_t value, int64_t ms)
 		return;
 	}
 	vpad_forward();
-	if (code == menu_code || code == PKHOT_BTN_START)
-		zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+	pad_holds_key(code, value != 0);
 }
 
 /* After a resync of the joypad (resync_devices): the pad PICO-8 reads as
@@ -5283,6 +5510,7 @@ static void vpad_event(uint16_t code, int32_t value, int64_t ms)
 static void vpad_resync(void)
 {
 	vpad_forward();
+	pad_holds_init();   /* a let-go may be among the events lost */
 }
 
 /* The joypad gone (drop_device): its grab went with its file */
@@ -5298,7 +5526,7 @@ static void vpad_pad_gone(void)
 }
 
 /* Once a pass: chord.h's turn between events (`chord_ms` on the devices'
- * clock), MENU+START's hold, and the joypad held or let go of as PICO-8
+ * clock), the holds judged here, and the joypad held or let go of as PICO-8
  * reads the pad or not. `pad` is the joypad's file, -1 for none; `clk` the
  * devices' clock. How long until it has more to do, -1 for nothing. */
 static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
@@ -5309,9 +5537,8 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 	if (vpad_held) {
 		pkhot_tick(&HOT, (uint64_t)chord_ms);
 		vpad_forward();
-		if (zychord_due(&ZC, now)) pad_home();
 		if ((w = pkhot_wait(&HOT, (uint64_t)chord_ms)) >= 0) wait = w;
-		if ((w = zychord_wait(&ZC, now)) >= 0 && (wait < 0 || w < wait)) wait = w;
+		if ((w = pad_holds_poll(now)) >= 0 && (wait < 0 || w < wait)) wait = w;
 	}
 	/* Held: PICO-8 still reads the pad, every 2 s. Not yet: five looks a
 	 * second for its first 10 s, as PICO-8 starts, then every 2 s */
@@ -5330,7 +5557,7 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 			vpad_pad = pad;
 			vpad_sent = 0;
 			pkhot_resync(&HOT, 0);
-			zychord_init(&ZC);
+			pad_holds_init();
 			fprintf(stderr, "portkeys: the joypad held; PICO-8 (pid %d) reads its pad through portkeys\n",
 			        (int)vpad_reader);
 		} else if (vpad_held && !reads) {
@@ -5355,8 +5582,9 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
  * copy at the joypad's node (tools/portroot.c). The joypad's own readers
  * that are not the port get it back while the launcher is up over the port
  * (its in-game menu, MENU's lock: pc_let_go), and it is held again after.
- * While it is held, zyhome, which reads the joypad, cannot: MENU+START is
- * done here (pad_home), as over your PICO-8's pad. Your PICO-8 has that pad
+ * While it is held, zyhome, which reads the joypad, cannot: MENU+START and
+ * START+SELECT held are done here (pad_home, pad_rescue), as over your
+ * PICO-8's pad. Your PICO-8 has that pad
  * of its own and no copy. The copy goes when portkeys ends, after the port. */
 static pkcopy PC = { .fd = -1, .ff = -1 };
 static bool pc_held;
@@ -5423,8 +5651,7 @@ static void pc_start(const char *out, int pad, const char *path)
 		} else {
 			pc_held = true;
 			pc_pad = pad;
-			/* MENU+START from nothing held (a zychord never set is due) */
-			zychord_init(&ZC);
+			pad_holds_init();
 			pkcopy_js_of(path, js, sizeof js);
 			if (!pkcopy_line(line, 255, path, PC.node, js, PC.js) || !line[0]) {
 				fprintf(stderr, "portkeys: the copy's node not found; the port reads the joypad\n");
@@ -5449,15 +5676,14 @@ static void pc_start(const char *out, int pad, const char *path)
 }
 
 /* An event of the joypad, read: on to the copy while the joypad is held,
- * and MENU and START for MENU+START, which zyhome cannot see then */
+ * and to the holds judged here, which zyhome cannot see then */
 static void pc_event(uint16_t type, uint16_t code, int32_t value)
 {
 	if (!pc_held || !pkcopy_passes(type, code)) return;
 	if (type == EV_KEY) {
 		if (value == 2 && !HAS(pc_down, code)) return;
 		pc_key_note(code, value);
-		if (value != 2 && (code == menu_code || code == PKHOT_BTN_START))
-			zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+		if (value != 2) pad_holds_key(code, value != 0);
 	}
 	pkcopy_put(&PC, type, code, value);
 }
@@ -5485,7 +5711,7 @@ static void pc_resync(int pad, const unsigned long *down)
 		}
 	}
 	if (any) pkcopy_put(&PC, EV_SYN, SYN_REPORT, 0);
-	zychord_init(&ZC);
+	pad_holds_init();
 }
 
 /* The joypad the launcher's while it is up over the port (menu_show_as):
@@ -5520,7 +5746,7 @@ static int pc_poll(long now, int pad)
 	if (!pc_held && pad >= 0 && pad == pc_pad) {
 		if (ioctl(pad, EVIOCGRAB, 1) == 0) {
 			pc_held = true;
-			zychord_init(&ZC);
+			pad_holds_init();
 			/* The launcher was up over the port: MENU > Sound > Rumble
 			 * may have changed */
 			pkcopy_rumble(&PC, pk_rumble_pct(db));
@@ -5528,8 +5754,7 @@ static int pc_poll(long now, int pad)
 		}
 	}
 	if (!pc_held) return -1;
-	if (zychord_due(&ZC, now)) pad_home();
-	return zychord_wait(&ZC, now);
+	return pad_holds_poll(now);
 }
 
 /* The copy's file, for the port's rumble (pkcopy_ff), -1 for none */
@@ -5675,6 +5900,10 @@ static void usb_hold(void)
 static void usb_go(void)
 {
 	if (!pc_held) pc_sticks = false;
+	/* Leave new virtual pads to the port. gptokeyb's Xbox pad mirrors
+	 * the copy: joining that echo would keep a button down until the
+	 * copy sees its release, which usb_own would then withhold. */
+	outdev_port_copy = pc_held;
 	outdev.sticks = pc_sticks || DEV.input.stick[DEV_STICK_L].present;
 	usb_hold();
 }
@@ -6108,6 +6337,7 @@ static void save_and_end_port(bool ask)
 		}
 	}
 	end_saved = true;
+	off_mark();
 	end_port();
 }
 
@@ -6210,6 +6440,9 @@ static void awake_look(long now)
 	awake_seen = st.st_mtime;
 	idle_input = true;
 }
+
+/* One queue across all attempts, read only after launch.sh ends the port. */
+static pk_drew graphics = { .fd = -1 };
 
 /* A press, or with MENU > Power Button on Hold a hold of POWERHOLD_MS, as
  * the launcher reads it (src/powerhold.h): PW is the key's state, and the
@@ -6417,7 +6650,10 @@ static bool event_clock_fallback(int clk_err)
 static void drop_device(int i)
 {
 	fprintf(stderr, "portkeys: an input device went away\n");
-	if (fds[i].fd == jack) jack = -1;
+	if (fds[i].fd == jack) {
+		jack = -1;
+		tune_jack();
+	}
 	/* Discard its pending events with this pass; it cannot release its keys. */
 	lost_menu |= has_menu[i];
 	lost_vol |= has_vol[i];
@@ -6698,7 +6934,7 @@ int main(int argc, char **argv)
 	/* As the launcher starts: the saved levels, or for the backlight the
 	 * rung nearest what the panel is at. A volume never saved stays
 	 * untouched until the first press, which starts from the middle. */
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	/* And the boosts past the top kept beside them (pkkeys.h): the volume's
 	 * gain written to the file the port's plugin reads, so the port starts
 	 * with it; the backlight's lift below, with Night Mode's warmth */
@@ -6746,17 +6982,12 @@ int main(int argc, char **argv)
 	/* And the headset at the level saved, or silent under the switch, before
 	 * the port's first sound */
 	headset = getenv("ZYPEROS_PORT_HEADSET");
+	shared_pcm = !app_mode && follow_pid > 0 && getenv("ZYPEROS_MIX_PCM");
 	if (headset && !headset[0]) headset = NULL;
 	headset_volume();
 	pkset_zone_load(argc > 2 ? argv[2] : NULL);
 	/* Night Mode: the launcher left the table right as the port started */
-	{
-		panelgamma_color c;
-
-		panelgamma_screen_read(PANELGAMMA_COLOR_FILE, &c, &night);
-		night_on = panelgamma_night_at(&night, (long long)time(NULL));
-		night_looked = time(NULL);
-	}
+	night_again();
 	lift_start();
 	/* The heat notice the launcher left, in both themes (heat_check), said at
 	 * the degrees MENU > System > Slow Down At gave the kernel, as the
@@ -6843,6 +7074,11 @@ int main(int argc, char **argv)
 		}
 	}
 	if (d) closedir(d);
+	/* Arm before pc_start tells launch.sh that the port can start. A
+	 * failed watch or an early return never certifies an empty run. */
+	if (!app_mode && access(PORT_RAN, F_OK) == 0 &&
+	    !pk_drew_watch(&graphics, PORT_RAN, "/dev/dri", "/dev/fb0"))
+		perror("portkeys: cannot watch graphics");
 	/* The port's pad, before anything else can read the joypad's first
 	 * presses: launch.sh starts the port once it has the line */
 	usb_start(joypad_fd());
@@ -6869,6 +7105,7 @@ int main(int argc, char **argv)
 		int64_t cutoff;
 
 		if (g_term) {
+			if (pk_drew_empty(&graphics)) fprintf(stderr, PORTWHY_EMPTY "\n");
 			level_back();
 			rumble_end();
 			lights_end();

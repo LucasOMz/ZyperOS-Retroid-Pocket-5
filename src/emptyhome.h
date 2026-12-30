@@ -50,9 +50,7 @@ typedef struct {
 	bool port_kept;
 	/* The address a computer browses to over the cable, "" when unknown */
 	char cable_addr[32];
-	/* MP4 has something to play, so the footer offers SELECT */
-	bool music;
-	/* The image has Flash Drive (Computer Connected's fourth tile), so the
+	/* The image has Flash Drive (a row of the USB cable's list), so the
 	 * USB card says it is a way too */
 	bool drive;
 } eh_state;

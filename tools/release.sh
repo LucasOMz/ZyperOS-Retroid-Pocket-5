@@ -65,6 +65,21 @@
 #                               latest), nothing to #releases (its testers
 #                               get it in the device channels).
 #
+#   tools/release.sh --rc --join DIR
+#                               a candidate from builds that are done, where
+#                               a fix changed some handhelds' images alone:
+#                               DIR has each handheld's files and its two
+#                               logs (join_parts, below). It builds nothing.
+#                               It reads each one's commit from its log, and
+#                               stops where the newest of them would build
+#                               another image, where the later commits up to
+#                               this one change more than the installer, the
+#                               workflows, the docs or this script, or where
+#                               the handhelds' shared files differ. Then it
+#                               checks and signs as after a build. BUILT-FROM
+#                               has each handheld's commit, and
+#                               --publish-built checks them again
+#
 # A release (not a kit) also carries QEMU's image of it,
 # ZyperOS-v<VERSION>-qemu.tar.xz (plastron's make release-qemu, built after
 # the devices' images, from empty, with no SSH key in it), and
@@ -156,9 +171,11 @@ KIT=
 RC=0
 # A release candidate's devices, when it is not for all of config/devices
 RC_IDS=
+# The folder of the parts a candidate is joined from (--join)
+JOIN=
 QEMU=1
 SDKTC=
-usage() { echo "usage: tools/release.sh [--kit IDS | --rc [IDS] [--sdk-toolchain]] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
+usage() { echo "usage: tools/release.sh [--kit IDS | --rc [IDS] [--sdk-toolchain]] [--no-qemu] [--publish | --publish-built | --join DIR]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
 	case $1 in
 	--publish) PUBLISH=1 ;;
@@ -174,11 +191,13 @@ while [ $# -gt 0 ]; do
 		esac
 		;;
 	--sdk-toolchain) SDKTC=1 ;;
+	--join) [ $# -ge 2 ] && [ -d "$2" ] || usage; JOIN=$(cd "$2" && pwd); shift ;;
 	*) usage ;;
 	esac
 	shift
 done
 [ -z "$KIT" ] || [ $RC = 0 ] || usage
+[ -z "$JOIN" ] || { [ $RC = 1 ] && [ $PUBLISH = 0 ]; } || usage
 if [ -n "$KIT$RC_IDS" ]; then
 	# The devices asked for, checked as config/devices is: each one id, once
 	RELEASED=$DEVICES
@@ -484,6 +503,156 @@ system_pack() { # system_pack DEVICE LIST: in $OUT
 		stop "$1's system pack is not its image's system (tools/system-pack.py): nothing is published"
 }
 
+# A candidate's images can come from two builds: a fix that goes into some
+# handhelds' images alone leaves the others' as they were built (--join, and
+# --publish-built again). BUILT-FROM's first line names the newest of their
+# commits, and a line for each handheld its own, with its image's sum.
+#
+# free_path PATH: whether PATH is in no handheld's files. A candidate's notes
+# are: its update lists have their points (What's New, tools/update-pack.py
+# --notes)
+free_path() {
+	case $1 in
+	"$NOTES") return 1 ;;
+	installer/* | .github/* | docs/* | tools/release.sh) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+# path_devices PATH: the handhelds whose files are made from PATH. Everything
+# goes into all of them, but for the free paths and those named here, which
+# only the boards beside them read
+HEADERS49=plastron/buildroot/board/brick/patches-headers-4.9
+path_devices() {
+	case $1 in
+	plastron/buildroot/configs/brick_defconfig) echo brick ;;
+	plastron/buildroot/configs/smartpro_defconfig) echo smartpro ;;
+	$HEADERS49/*) echo brick smartpro ;;
+	*) free_path "$1" || echo "$DEVICES" ;;
+	esac
+}
+# parts_newest "DEVICE COMMIT" LINES: the newest of their commits, in NEWEST,
+# once each image is what that commit would build too
+parts_newest() {
+	local d c f changed
+	NEWEST=
+	[ "$(echo "$1" | awk 'NF { print $1 }' | LC_ALL=C sort)" = "$(echo "$DEVICES" | tr ' ' '\n' | LC_ALL=C sort)" ] ||
+		stop "the parts are not one of each of $DEVICES: $(echo "$1" | awk '{ print $1 }' | tr '\n' ' ')"
+	for c in $(echo "$1" | awk '{ print $2 }' | sort -u); do
+		git rev-parse -q --verify "$c^{commit}" > /dev/null || stop "no commit $c here, which a part names"
+		if [ -z "$NEWEST" ] || git merge-base --is-ancestor "$NEWEST" "$c"; then NEWEST=$c; fi
+	done
+	for d in $DEVICES; do
+		c=$(echo "$1" | awk -v d="$d" '$1 == d { print $2 }')
+		[ "$c" != "$NEWEST" ] || continue
+		git merge-base --is-ancestor "$c" "$NEWEST" || stop "$d is from $c, which is not below $NEWEST"
+		changed=$(git diff --no-renames --name-only "$c" "$NEWEST") || stop "git can't compare $c with $NEWEST"
+		for f in $changed; do
+			case " $(path_devices "$f") " in
+			*" $d "*) stop "$d is from $c; since then $f changed, which goes into its image, so build $d again" ;;
+			esac
+		done
+		# The patches' folder is for the boards path_devices says while no
+		# other file of the tree names it
+		f=$(git grep -lF "$(basename "$HEADERS49")" "$NEWEST" -- . ':!tools/release.sh' ":!$HEADERS49" | sed 's/^[^:]*://' | LC_ALL=C sort | tr '\n' ' ')
+		[ -z "$f" ] || [ "$f" = "plastron/buildroot/configs/brick_defconfig plastron/buildroot/configs/smartpro_defconfig " ] ||
+			stop "$HEADERS49 is named in $f: path_devices says it is the Brick's and the Smart Pro's alone"
+	done
+}
+# since_built COMMIT WHAT: a candidate's later commits changed nothing that
+# goes into its files
+since_built() {
+	local f
+	git merge-base --is-ancestor "$1" HEAD || stop "$2 is from $1, which is not below $(git rev-parse --short HEAD)"
+	for f in $(git diff --no-renames --name-only "$1" HEAD 2>/dev/null || echo unreadable); do
+		free_path "$f" || stop "$2 is from $1; since then $f changed, which goes into its files, so build again"
+	done
+}
+# lists_agree LIST...: a file of the ZyperOS folder has the same bytes on
+# every handheld that has it, but for the programs, notes and cores built for
+# each: so the parts were built beside one vendor/ and one source
+lists_agree() {
+	python3 -I - "$VERSION" "$@" <<'EOF' || stop "the parts do not go together"
+import sys
+OWN = set("""zyperos.elf zyperos-update zyperos-tests zyhome zyrec zycap zycast zystream
+btplayer device.sh diatom mp4d p2d portkeys portmaster/device.txt MIN-SYSTEM
+.card/Licenses/plastron-packages.md cores/ppsspp_libretro.so""".split())
+seen, bad, both = {}, [], 0
+for path in sys.argv[2:]:
+    device = version = None
+    files = 0
+    for line in open(path, encoding="utf-8"):
+        key, _, rest = line.rstrip("\n").partition(" ")
+        if key == "device": device = rest
+        if key == "version": version = rest
+        if key != "file": continue
+        files += 1
+        # file SUM SIZE OFFSET PACKED KIND NAME
+        part = rest.split(" ", 5)
+        was = seen.setdefault(part[5], (part[0], device))
+        both += was[1] != device
+        if was[0] != part[0] and part[5] not in OWN:
+            bad.append(f"{part[5]} differs: {was[1]} and {device}")
+    if version != sys.argv[1] or not device or not files:
+        bad.append(f"{path} is not a list of {sys.argv[1]}")
+for line in bad[:20]:
+    print("release.sh:", line, file=sys.stderr)
+if bad: sys.exit(1)
+print(f"release.sh: {len(sys.argv) - 2} handhelds' lists agree on the files they share ({both} looks)")
+EOF
+}
+# join_parts: $JOIN's parts into $OUT, and their commits in PARTS. $JOIN has a
+# folder for each handheld, with what plastron's release build made (the lists
+# unsigned) and the two logs that say from what: lane.log, with the docker run
+# that built it, and build.log, plastron's own. The commit is read there, not
+# taken from anyone's word. sdk-toolchain/ has the compiler file, its sum and
+# its build's plastron-commit
+join_parts() {
+	local d run stamp commit vendor vendors f lists p2
+	PARTS=
+	vendors=
+	lists=
+	for d in $DEVICES; do
+		cd "$JOIN/$d" 2>/dev/null || stop "no part $JOIN/$d"
+		run=$(tr -d '\r' < lane.log | grep -F "scripts/release.sh $VERSION $d > ") || stop "$d's lane.log has no build of $VERSION"
+		[ "$(echo "$run" | wc -l | tr -d ' ')" = 1 ] || stop "$d's lane.log has more than one build of $VERSION"
+		stamp=$(echo "$run" | sed -n 's/.* -e PLASTRON_COMMIT=\([^ ]*\) .*/\1/p')
+		echo "$stamp" | grep -Eq -- '-g[0-9a-f]{12}$' || stop "$d was not built from a commit as it is: '$stamp'"
+		commit=$(cd "$ROOT" && git rev-parse -q --verify "${stamp##*-g}^{commit}") || stop "no commit $stamp here, which $d was built from"
+		vendor=$(echo "$run" | sed -n 's/.* -v \([^ ]*\):\/zyperos-vendor:ro .*/\1/p')
+		[ -n "$vendor" ] || stop "$d's lane.log names no vendor/"
+		vendors="$vendors$vendor
+"
+		# The image is the one that build wrote: its size is in plastron's log
+		tr -d '\r' < build.log | awk -v f="/work/release/v$VERSION/$(image $d)" -v n="$(wc -c < "$(image $d)" | tr -d ' ')" \
+			'$NF == f { size = $5 } END { exit size == "" || size != n }' || stop "$d's image is not the one its build.log ends with"
+		[ "$d" != pixel2 ] || p2=$stamp
+		PARTS="$PARTS$d $commit
+"
+	done
+	[ "$(printf %s "$vendors" | sort -u | wc -l | tr -d ' ')" = 1 ] || stop "the parts are from more than one vendor/"
+	cd "$ROOT"
+	parts_newest "$PARTS"
+	since_built "$NEWEST" "$JOIN"
+	TCDIR=$JOIN/sdk-toolchain
+	if [ "${SDKTC:-0}" = 1 ]; then
+		[ "$(cat "$TCDIR/plastron-commit")" = "$p2" ] || stop "the compiler for apps is not from the Pixel 2's build"
+	fi
+	rm -rf "$OUT"
+	mkdir -p "$OUT"
+	for d in $DEVICES; do
+		set -- $(image $d) $(sources $d)
+		if [ $UPDATES = 1 ]; then
+			set -- "$@" $(update_files $d)
+			set -- "$1" "$2" "$3" "$4.unsigned" "$5" "$6.unsigned"
+			lists="$lists $JOIN/$d/$4"
+		fi
+		for f in "$@"; do cp "$JOIN/$d/$f" "$OUT/$f" || stop "$d has no $f"; done
+	done
+	[ -z "$lists" ] || lists_agree $lists
+	[ "${SDKTC:-0}" != 1 ] || cp "$TCDIR"/zyperos-sdk-toolchain-"$VERSION"-linux-*.tar.xz "$OUT/"
+	echo "release.sh: joined from $(echo "$PARTS" | awk 'NF { print $2 }' | sort -u | wc -l | tr -d ' ') builds, the newest of $NEWEST"
+}
+
 # The draft and the tag, from the files in $OUT
 publish() {
 	say "Publishing $TAG"
@@ -685,15 +854,7 @@ if [ $BUILT = 1 ]; then
 		done
 		echo "release.sh: built from $(git rev-parse --short "$BUILT_HEAD"); since then only the installer, the workflows, the docs or this script changed"
 	elif [ $RC = 1 ] && [ "$BUILT_HEAD" != "$HEAD" ]; then
-		# As a kit, but its notes are in its update lists (What's New,
-		# tools/update-pack.py --notes): a change to them builds again
-		for f in $(git diff --name-only "$BUILT_HEAD" HEAD 2>/dev/null || echo unreadable); do
-			case $f in
-			"$NOTES") stop "$OUT is from $(cat "$OUT/BUILT-FROM"); since then $NOTES changed, whose points are the update lists' What's New, so build again" ;;
-			installer/* | .github/* | docs/* | tools/release.sh) ;;
-			*) stop "$OUT is from $(cat "$OUT/BUILT-FROM"); since then $f changed, which goes into the image, so build again" ;;
-			esac
-		done
+		since_built "$BUILT_HEAD" "$OUT"
 		echo "release.sh: built from $(git rev-parse --short "$BUILT_HEAD"); since then only the installer, the workflows, the docs (not its notes) or this script changed"
 	elif [ "$BUILT_HEAD" != "$HEAD" ]; then
 		# The device tests come after the build, so their Tested on lines
@@ -730,6 +891,19 @@ if [ $BUILT = 1 ]; then
 			UPDATE_FILES="$UPDATE_FILES $f"
 		done
 	done
+	# Each handheld's own commit and image: a candidate of every handheld says
+	# them, so files put together by hand are not published
+	if [ "$(wc -l < BUILT-FROM | tr -d ' ')" != 1 ] || { [ $RC = 1 ] && [ -z "$RC_IDS" ]; }; then
+		cd "$ROOT"
+		parts_newest "$(sed 1d "$OUT/BUILT-FROM" | awk '{ print $1, $2 }')"
+		[ "$NEWEST" = "$BUILT_HEAD" ] || stop "$OUT/BUILT-FROM names $BUILT_HEAD, and its newest image is from $NEWEST"
+		cd "$OUT"
+		for d in $DEVICES; do
+			[ "$(awk -v d="$d" 'NR > 1 && $1 == d { print $3 }' BUILT-FROM)" = "$(awk -v f="$(image $d)" '$2 == f { print $1 }' SHA256SUMS)" ] ||
+				stop "$OUT/BUILT-FROM is not about this $(image $d)"
+		done
+		[ $UPDATES = 0 ] || lists_agree $(for d in $DEVICES; do echo "ZyperOS-$d-update.txt"; done)
+	fi
 	if [ $QEMU = 1 ]; then
 		for f in $(qemu_image) $(qemu_sources); do
 			awk -v f="$f" '$2 == f { found = 1 } END { exit !found }' SHA256SUMS ||
@@ -756,6 +930,11 @@ fi
 [ $RC = 0 ] || [ "${SDKTC:-0}" = 1 ] ||
 	echo "release.sh: this candidate carries no compiler for apps (--sdk-toolchain adds it): the app catalog cannot be tried against it"
 
+# The parts of builds that are done, or a build of every device from here on
+if [ -n "$JOIN" ]; then
+	say "Joining $JOIN"
+	join_parts
+else
 # The source as committed, never the working tree: a clean worktree of HEAD
 SRC=$(mktemp -d)/zyperos
 HAVE_LOCK=0
@@ -784,6 +963,9 @@ trap cleanup EXIT
 git worktree add -q --detach "$SRC" "$HEAD"
 # plastron/, the system, from the same commit
 PLASTRON=$SRC/plastron
+TCDIR=$PLASTRON/out/sdk-toolchain
+NEWEST=$HEAD
+PARTS=$(for d in $DEVICES; do echo "$d $HEAD"; done)
 
 say "Waiting for $LOCK"
 until mkdir $LOCK 2>/dev/null; do
@@ -913,6 +1095,7 @@ rm -rf $LOCK
 HAVE_LOCK=0
 echo "release.sh: $LOCK released"
 date
+fi
 
 say "Checking the images"
 cd "$OUT"
@@ -961,12 +1144,19 @@ fi
 if [ $SDKTC = 1 ]; then
 	sdk_toolchain_file
 	xz -t "$SDKTC_FILE"
-	[ "$(shasum -a 256 "$SDKTC_FILE" | cut -c1-64)" = "$(cut -c1-64 "$PLASTRON/out/sdk-toolchain/$SDKTC_FILE.sha256")" ] ||
+	[ "$(shasum -a 256 "$SDKTC_FILE" | cut -c1-64)" = "$(cut -c1-64 "$TCDIR/$SDKTC_FILE.sha256")" ] ||
 		stop "$SDKTC_FILE is not the file plastron's sdk-toolchain summed"
 	RELEASE_FILES="$RELEASE_FILES $SDKTC_FILE"
 fi
 shasum -a 256 $RELEASE_FILES $UPDATE_FILES > SHA256SUMS
-printf 'ZyperOS %s (%s), plastron/ included\n' "$VERSION" "$HEAD" > BUILT-FROM
+# The commit, then each handheld's own and its image's sum (parts_newest)
+{
+	printf 'ZyperOS %s (%s), plastron/ included\n' "$VERSION" "$NEWEST"
+	for d in $DEVICES; do
+		echo "$d $(echo "$PARTS" | awk -v d="$d" '$1 == d { print $2 }') $(awk -v f="$(image $d)" '$2 == f { print $1 }' SHA256SUMS)"
+	done
+} > BUILT-FROM
+cat BUILT-FROM
 cat SHA256SUMS
 ls -l
 

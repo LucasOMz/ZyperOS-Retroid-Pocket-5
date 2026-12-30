@@ -10,6 +10,8 @@
 #include "app.h"
 #include "aout_route.h"
 #include "card2_shelf.h"
+#include "clock.h"
+#include "codepage.h"
 #include "confirmq.h"
 #include "device.h"
 #include "device/profile.h"
@@ -25,6 +27,7 @@
 #include "posename.h"
 #include "private.h"
 #include "rafetch.h"
+#include "raplaying.h"
 #include "shelfbuild.h"
 #include "stats.h"
 #include "sync_screen.h"
@@ -111,7 +114,10 @@ static void apply(app *a, unsigned changed)
 		db_get_str(db_dev(), "clock", v, sizeof v, "12h");
 		g_clock24 = !strcmp(v, "24h");
 	}
-	if (changed & (1u << SG_PRIVATE)) ra_creds_load();
+	if (changed & (1u << SG_PRIVATE)) {
+		ra_creds_load();
+		ra_playing_load();
+	}
 	redraw_now();
 }
 
@@ -643,13 +649,34 @@ static void computer_page(app *a)
 	syncd_look(false);
 }
 
+/* The page with this handheld's device ID as a code (src/codepage.h), and
+ * beside it what to do, or the ID as text (`text`), its groups two and two,
+ * broken between the pairs; private whole */
+static void away_draw(app *a, bool text, const char *legend, float k)
+{
+	const char *id = syncd_self_id();
+	char groups[SYNCD_ID + 8] = "";
+	codepage p = { .title = T(S_SYNC_AWAY), .sub = T(S_XFER_WAITING), .state = CODEPAGE_WAITS, .qr = id, .legend = legend };
+	int i;
+
+	for (i = 0; text && (int)strlen(id) > 16 * i; i++)
+		snprintf(groups + strlen(groups), sizeof groups - strlen(groups), "%s%.15s", i ? " " : "", id + 16 * i);
+	if (text) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, groups, NULL };
+	else p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_LINE), NULL };
+	p.part[p.n++] = (codepage_part){ text ? CODEPAGE_WORDS : CODEPAGE_STEP, NULL, T(S_SYNC_AWAY_WAIT), NULL };
+	tick_tint(a);
+	draw_shelf(a);
+	ui_scrim_k(a->r, 0, k);
+	codepage_show(a, &p);
+}
+
 /* Pair From Away: this handheld's device ID as a QR code, the only place
  * it is ever shown (Y: as text, in its eight groups, for typing); a device
  * that added it asks here once it reaches this one, over any network */
 static bool away_page(app *a)
 {
 	const char *heading = T(S_SYNC_AWAY);
-	char qr[80], groups[2][40], id[SYNCD_ID], name[SYNCD_NAME], big[160], idline[192];
+	char id[SYNCD_ID], name[SYNCD_NAME], big[160], idline[192];
 	bool text = false, asking = false, linked = false;
 	syncd_job adding = 0;
 	int lv;
@@ -661,13 +688,10 @@ static bool away_page(app *a)
 	for (;;) {
 		page_key pk = page_input(a);
 		page_view pv;
+		bool code = false;
 
 		if (pk == PK_GONE) break;
 		memset(&pv, 0, sizeof pv);
-		/* Its ID, once Syncthing answered with it */
-		snprintf(qr, sizeof qr, "%s%s", LINKPANEL_QR_MARK, syncd_self_id());
-		snprintf(groups[0], sizeof groups[0], "%.31s", syncd_self_id());
-		snprintf(groups[1], sizeof groups[1], "%s", strlen(syncd_self_id()) > 32 ? syncd_self_id() + 32 : "");
 		if (!asking && syncd_ready()) asking = syncd_away_pending(id, sizeof id, name, sizeof name);
 		if (adding) {
 			/* Accepted: added, and the folders shared with it, the dots
@@ -715,17 +739,8 @@ static bool away_page(app *a)
 			}
 			if (pk == PK_B) { uisound_play(DS_SOUND_BACK); syncd_away_dismiss(id); asking = false; }
 		} else {
-			if (text) {
-				pv.lines[0] = groups[0];
-				pv.secret = true;
-				pv.lines[1] = groups[1];
-				pv.lines[2] = T(S_SYNC_AWAY_WAIT);
-			} else {
-				/* The code and what to do with it: the wait is said with
-				 * the code as text, where there is room */
-				pv.code = qr;
-				pv.lines[0] = T(S_SYNC_AWAY_LINE);
-			}
+			/* The code, or it as text too, once Syncthing answered with it */
+			code = true;
 			pv.legend = legend2("Y", text ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE, "B", S_KEYHINT_CLOSE);
 			if (pk == PK_Y) { uisound_play(text ? DS_SOUND_BACK : DS_SOUND_ACCEPT); text = !text; }
 			if (pk == PK_A) uisound_play(DS_SOUND_DENY);
@@ -734,7 +749,13 @@ static bool away_page(app *a)
 		if (pk != PK_NONE) page_flush(a);
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
-		page_draw(a, heading, &pv, k);
+		if (code) {
+			away_draw(a, text, pv.legend, k);
+			plat_draw_osd(a->r);
+			plat_present();
+		} else {
+			page_draw(a, heading, &pv, k);
+		}
 		ui_frame_rest(8);
 	}
 	panel_close(a, lv, false);
@@ -1187,6 +1208,10 @@ static int conflict_build(void *ctx, menu_row *rows, int max, const char **headi
 		pg->sound[n] = 0;
 		rows[n++] = (menu_row){ pg->label[i], pg->when[i], true };
 	}
+	/* Both by one handheld, two hours of one day, say: the same words twice.
+	 * Then the day and the time of each */
+	if (!strcmp(pg->label[0], pg->label[1]) && !strcmp(pg->when[0], pg->when[1]))
+		for (i = 0; i < 2; i++) clock_label(pg->c[i].f.mtime, g_clock24, pg->when[i], sizeof pg->when[i]);
 	rows[n++] = MENU_RULE;
 	/* What A on the cursor's does: goes on where it was left, or starts
 	 * from that save */
@@ -1377,7 +1402,12 @@ bool sync_before_game(app *a, int sys, int cursor)
 		if (ends) sync_copy_over();
 		syncd_fetch_done();
 		if (ends && !copy_keys(a)) return false;
-		if (found > 0) {
+		if (found == 1) {
+			/* One answer, so nothing is asked: it goes the pick's way */
+			pg.pick = 0;
+			fprintf(stderr, "sync: of %s only %s is there: it is to be the game's\n", stem,
+			        pg.c[0].save[0] ? pg.c[0].save : pg.c[0].state);
+		} else if (found > 1) {
 			snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
 			pg.now = time(NULL);
 			/* Each version's picture, as Continue's card shows it */
@@ -1405,10 +1435,13 @@ bool sync_before_game(app *a, int sys, int cursor)
 			}
 			fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
 			        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
+		}
+		if (found > 0) {
 			/* No room for the copies: said, both saves as they are, and the
 			 * question comes again at the next start */
-			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0) {
-				fprintf(stderr, "sync: two saves of %s: %ld MB more are needed for the pick\n", stem, lacks);
+			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0 ||
+			    (lacks = syncd_conflict_core_short(folder, stem, base, &pg.c[pg.pick])) > 0) {
+				fprintf(stderr, "sync: %s: %ld MB more are needed for the pick\n", stem, lacks);
 				snprintf(line, sizeof line, T(S_SYNC_CARD_FULL_FREE_NOTE), lacks);
 				say_unstarted(a, T(S_SCRAPER_NO_ROOM), line);
 				return false;
@@ -1491,7 +1524,7 @@ static SDL_Texture *shot_picture(app *a, int which)
 
 bool sync_shot(app *a, const char *k)
 {
-	char big[160], line[160], name[SYNCD_NAME], code[SYNCPAIR_CODE_MAX], qr[80], g0[40], g1[40];
+	char big[160], line[160], name[SYNCD_NAME], code[SYNCPAIR_CODE_MAX];
 	char idline[192], self_short[SYNCPAIR_SHORT_MAX] = "";
 	syncd_device near[LINKPANEL_HOSTS];
 	page_view pv;
@@ -1560,7 +1593,8 @@ bool sync_shot(app *a, const char *k)
 		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
 		return true;
 	}
-	if (!strcmp(k, "conflict") || !strcmp(k, "conflict-save-only") || !strcmp(k, "conflict-unknown")) {
+	if (!strcmp(k, "conflict") || !strcmp(k, "conflict-save-only") || !strcmp(k, "conflict-unknown") ||
+	    !strcmp(k, "conflict-one-hand")) {
 		static conflict_page pg;
 
 		memset(&pg, 0, sizeof pg);
@@ -1582,6 +1616,13 @@ bool sync_shot(app *a, const char *k)
 		if (strcmp(k, "conflict-save-only")) {
 			snprintf(pg.c[1].state, sizeof pg.c[1].state, "x");
 			pg.c[1].resumes = true;
+		}
+		/* Two by one handheld, both two days old */
+		if (!strcmp(k, "conflict-one-hand")) {
+			snprintf(pg.c[0].where, sizeof pg.c[0].where, "%s", pg.c[1].where);
+			pg.c[0].mine = true;
+			pg.c[0].f.mtime = pg.now - 2 * 86400 - 600;
+			pg.c[1].f.mtime = pg.now - 2 * 86400 - 5 * 3600;
 		}
 		pg.pic[0] = shot_picture(a, 0);
 		if (pg.c[1].state[0]) pg.pic[1] = shot_picture(a, 1);
@@ -1746,21 +1787,9 @@ bool sync_shot(app *a, const char *k)
 		return true;
 	}
 	if (!strcmp(k, "away-qr") || !strcmp(k, "away-text")) {
-		snprintf(qr, sizeof qr, "%s%s", LINKPANEL_QR_MARK, syncd_self_id());
-		snprintf(g0, sizeof g0, "%.31s", syncd_self_id());
-		snprintf(g1, sizeof g1, "%s", syncd_self_id() + 32);
-		if (!strcmp(k, "away-text")) {
-			pv.lines[0] = g0;
-			pv.secret = true;
-			pv.lines[1] = g1;
-			pv.lines[2] = T(S_SYNC_AWAY_WAIT);
-		} else {
-			pv.code = qr;
-			pv.lines[0] = T(S_SYNC_AWAY_LINE);
-		}
-		pv.legend = legend2("Y", !strcmp(k, "away-text") ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE,
-		                    "B", S_KEYHINT_CLOSE);
-		page_draw_at(a, T(S_SYNC_AWAY), &pv, 1.0f, false);
+		const bool text = !strcmp(k, "away-text");
+
+		away_draw(a, text, legend2("Y", text ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE, "B", S_KEYHINT_CLOSE), 1.0f);
 		return true;
 	}
 	if (!strcmp(k, "away-asks")) {

@@ -39,6 +39,7 @@
 #include "diatom.h"
 #include "gbclock.h"
 #include "leftover.h"
+#include "onesector.h"
 #include "safemove.h"
 #include "procfile.h"
 #include "procstate.h"
@@ -108,6 +109,11 @@ static bool            g_late_file;
 /* The card could not say what there is of its save, not at the start either:
  * what is found there later was never seen by the game */
 static bool            g_unknown;
+/* One of two files of the save's name was not put aside (one_of_two): the
+ * player hears of it */
+static bool            g_older;
+/* The log has had its line about a folder entry in two sectors (tmp_write) */
+static bool            g_split_said;
 /* What diatom_save_find found beside the save's name, for diatom_save_init.
  * TMP_ASK: the card could not say, and is asked again there */
 static enum { TMP_NONE, TMP_NAMED, TMP_AS_IS, TMP_ODD, TMP_ASK } g_found;
@@ -124,6 +130,7 @@ static uint64_t        g_first_sum;
 static pthread_t       g_writer;
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_cv = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t  g_written_cv = PTHREAD_COND_INITIALIZER;
 static bool            g_pending, g_stop, g_running;
 /* The last write in play failed, so the shadow is not what the card has: the
  * writer says it, and the save is written again though the game changed
@@ -134,6 +141,18 @@ static int             g_refused;
  * end for one it never took. Atomic, as g_refused is. */
 static bool            g_told;
 static int             g_failed;
+static bool            g_busy;   /* the writer has a copy between its hands and the card */
+/* The last state asked for was built and the card did not take it
+ * (diatom_state_failed) */
+static bool            g_state_failed;
+
+/* The game's own battery RAM and clock while its core runs another moment
+ * (diatom_save_away): what the card is given meanwhile */
+static struct {
+	bool     on;
+	uint8_t *ram, *rtc;
+	size_t   rtc_n;
+} g_away;
 
 static uint64_t now_us(void)
 {
@@ -238,6 +257,39 @@ static int apart(const char *path)
 	return r;
 }
 
+/* A numbered kept name that is free, for the file `leaf`: one whose entry has
+ * no more pieces than `leaf`'s, so that it stays in its place */
+static bool kept_place(int dir, const char *leaf, char *kept, size_t n)
+{
+	return leftover_free_name(dir, NULL, kept, n) && onesector_pieces(kept) <= onesector_pieces(leaf);
+}
+
+/* The name `path`, whose file has just been moved aside, free for a rename that
+ * replaces: in a folder with the name twice (onesector_twice) the next one has
+ * it now, and goes to a kept name of its own. False when one stays */
+static bool freed(const char *path)
+{
+	const char *leaf;
+	char kept[NAME_MAX + 1];
+	struct stat st;
+	int dir = safemove_folder(path, &leaf), i;
+	bool ok = false;
+
+	if (dir < 0) return false;
+	for (i = 0; i <= LEFTOVER_ASKED; i++) {
+		if (fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW)) {
+			ok = errno == ENOENT;
+			break;
+		}
+		if (!kept_place(dir, leaf, kept, sizeof kept) || safemove_new_at(dir, leaf, dir, kept) == SAFEMOVE_NOT) break;
+		logf_(DIATOM_LOG_WARN, "save: one more file is named %s: it is now %s", path, kept);
+	}
+	safemove_close(dir);
+	return ok;
+}
+
+static void tell(void);
+
 /* `left` under the first free hidden name of no file's (leftover.h): nothing
  * gives that one back or removes it */
 static bool hide(const char *left)
@@ -337,11 +389,21 @@ static bool tmp_write(const char *path, char *tmp, size_t tmp_n, const void *dat
                       const void *tail, size_t tail_n, time_t at, bool say)
 {
 	const struct timespec t[2] = { { .tv_sec = at }, { .tv_sec = at } };
-	int fd;
+	const char *leaf;
+	bool split = false;
+	int fd, dir;
 
 	snprintf(tmp, tmp_n, "%s.tmp", path);
 	if (!name_free(path, tmp, false, say)) return false;
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	/* Before a byte is in it: on exFAT the entry's change of name is then one
+	 * write */
+	if (fd >= 0 && (dir = safemove_folder(tmp, &leaf)) >= 0) {
+		fd = onesector_new(dir, leaf, fd, &split);
+		if (fd >= 0 && split && say && !__atomic_exchange_n(&g_split_said, true, __ATOMIC_RELAXED))
+			logf_(DIATOM_LOG_INFO, "save: %s: its folder entry is in two sectors", tmp);
+		safemove_close(dir);
+	}
 	if (fd < 0) {
 		if (say) logf_(DIATOM_LOG_ERROR, "save: open %s: %s", tmp, strerror(errno));
 		return false;
@@ -397,9 +459,14 @@ static bool write_atomic(const char *path, const void *data, size_t n)
 
 	if (!tmp_write(path, tmp, sizeof tmp, data, n, NULL, 0, 0, true)) return false;
 	card_path(path, real, sizeof real);
-	if (apart(real) < 0) {
+	if ((r = apart(real)) < 0) {
 		logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 		unlink(tmp);
+		return false;
+	}
+	if (r && !freed(real)) {
+		/* As a save's (srm_write): the next write clears it (name_free) */
+		logf_(DIATOM_LOG_ERROR, "save: %s is another file, and stays; what was written is %s", real, tmp);
 		return false;
 	}
 	r = take(tmp, real, true, true);
@@ -502,7 +569,16 @@ static bool srm_write(const void *data, bool say)
 	r = apart(real);
 	/* A file the card could not say of at the start may be none, and there is
 	 * nothing to move */
-	if (r < 0 || (!r && g_unread && diatom_save_look(real, &now) && !set_aside(real, real, say))) {
+	if (!r && g_unread && diatom_save_look(real, &now)) r = set_aside(real, real, say) ? 1 : -1;
+	if (r > 0 && !freed(real)) {
+		/* The game's own file has another name now, and the .tmp is all there
+		 * is of this save: it stays. The next try, or the next start, keeps
+		 * it, and moves what has the name (set_aside) */
+		if (say) logf_(DIATOM_LOG_ERROR, "save: %s is another file, and stays; the save is %s", real, tmp);
+		g_unread = true;
+		return false;
+	}
+	if (r < 0) {
 		if (r < 0 && say) logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 		unlink(tmp);
 		return false;
@@ -577,6 +653,12 @@ static void own_data(void)
 		if (r < 0) {
 			logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 			unlink(tmp);
+		} else if (r && !freed(real)) {
+			/* Its own file has a kept name, and another one the save's: the
+			 * next save moves that one (srm_write) */
+			logf_(DIATOM_LOG_ERROR, "save: %s is another file, and stays", real);
+			g_unread = true;
+			tell();
 		} else if ((r = take(tmp, real, true, true)) != SAFEMOVE_NOT) {
 			if (r == SAFEMOVE_DONE) unpair(&st);
 			logf_(DIATOM_LOG_INFO, "save: %s has data of its own again", real);
@@ -585,6 +667,8 @@ static void own_data(void)
 	}
 	free(d);
 }
+
+static uint8_t *read_whole(const char *path, size_t *n);
 
 static void tell(void)
 {
@@ -631,6 +715,7 @@ static void *writer(void *arg)
 		give = g_staging;
 		g_staging = g_writing;
 		g_writing = give;
+		g_busy = true;
 		pthread_mutex_unlock(&g_mx);
 
 		/* A full card's refusal said once, not at every try after it */
@@ -642,6 +727,8 @@ static void *writer(void *arg)
 		else tell();
 
 		pthread_mutex_lock(&g_mx);
+		g_busy = false;
+		pthread_cond_broadcast(&g_written_cv);
 	}
 	pthread_mutex_unlock(&g_mx);
 	return arg;
@@ -756,6 +843,10 @@ static void rtc_flush(void)
 	n = g_rtc_core->get_memory_size(RETRO_MEMORY_RTC);
 	d = g_rtc_core->get_memory_data(RETRO_MEMORY_RTC);
 	if (!n || !d) return;
+	if (g_away.on) {
+		if (n != g_away.rtc_n) return;
+		d = g_away.rtc;
+	}
 	if (g_rtc_kind != GBCLOCK_RAW) {
 		n = diatom_gbclock_out(g_rtc_kind, d, n, out, (int64_t)time(NULL));
 		d = out;
@@ -776,6 +867,95 @@ static bool tail_load(FILE *f, long len)
 	if (!(g_tail = malloc(n))) return false;
 	g_tail_size = fseek(f, (long)g_sram_size, SEEK_SET) ? 0 : fread(g_tail, 1, n, f);
 	return true;
+}
+
+/* The save's name twice in its folder (onesector_twice), or more often: the
+ * one a look-up finds is compared with those behind it, one after the other.
+ * The newer by its time has the name in the end, and each other one is kept
+ * aside, whole. An empty one is never the newer, and with one time on both it
+ * is the one found first. Nothing is changed where there is a .tmp already,
+ * another write's, or no kept name is free.
+ *
+ * Those behind can be asked only once the one found has another name. So it is
+ * first written again as the .tmp, with its time, and the .tmp takes the name
+ * only where it is free: until then no rename touches it. What a refused
+ * rename leaves is whole, under one of the names, and the player hears of it
+ * (g_older).
+ *
+ * True: one from behind has the name now, and may not be the last */
+static bool one_of_two(const char *path)
+{
+	struct stat found, other, st;
+	char first[NAME_MAX + 1], kept[NAME_MAX + 1], tmp[1088], real[1024];
+	const char *leaf, *aside, *back;
+	uint8_t *data = NULL;
+	bool newer = false;
+	size_t n = 0;
+	int dir = safemove_folder(path, &leaf), r;
+
+	if (dir < 0) return false;
+	if (!onesector_twice(dir, leaf) || lstat(path, &found) || !S_ISREG(found.st_mode)) goto out;
+	/* The card's spelling, while the one found has it */
+	card_path(path, real, sizeof real);
+	back = strrchr(real, '/');
+	back = back ? back + 1 : real;
+	snprintf(tmp, sizeof tmp, "%s.tmp", path);
+	aside = strrchr(tmp, '/');
+	aside = aside ? aside + 1 : tmp;
+	/* A .tmp that is this one's, of a start before: out of the way, whole */
+	if (!lstat(tmp, &st) && found.st_size && st.st_size == found.st_size && st.st_mtime == found.st_mtime)
+		name_free(path, tmp, true, true);
+	if (!lstat(tmp, &st) || errno != ENOENT) {
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: there is a %s", path, aside);
+		goto out;
+	}
+	if (!kept_place(dir, leaf, first, sizeof first)) {
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: no name to keep one under", path);
+		goto out;
+	}
+	if (found.st_size &&
+	    (!(data = read_whole(path, &n)) || n != (size_t)found.st_size ||
+	     !tmp_write(path, tmp, sizeof tmp, data, n, NULL, 0, found.st_mtime, true))) {
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: no second one of the first", path);
+		goto out;
+	}
+	if ((r = safemove_new_at(dir, leaf, dir, first)) == SAFEMOVE_NOT) {
+		const int err = errno;
+
+		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and both stay: %s", path, strerror(err));
+		/* Refused before a change: the one it was read from is as it was. With
+		 * another answer that is not known, and the .tmp stays (tmp_newer) */
+		if (n && err == EEXIST) unlink(tmp);
+		goto out;
+	}
+	/* The name is the next one's now */
+	while (!lstat(path, &other)) {
+		newer = !n || (other.st_size && onesector_newer(&other, &found));
+		if (newer) {
+			logf_(DIATOM_LOG_WARN, "save: two files are named %s: the newer is the save, the other is now %s", path, first);
+			/* Its file is under the kept name, on the card */
+			if (n && r == SAFEMOVE_DONE) unlink(tmp);
+			goto out;
+		}
+		if (!kept_place(dir, leaf, kept, sizeof kept) || safemove_new_at(dir, leaf, dir, kept) == SAFEMOVE_NOT) {
+			logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and one stays as %s: %s", path, tmp, strerror(errno));
+			g_older = true;
+			goto out;
+		}
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s: the newer is the save, the other is now %s", path, kept);
+	}
+	/* Only where the name is free: the card may not have said what has it.
+	 * Refused, it is a whole .tmp: taken as one below, or kept (tmp_newer) */
+	if (n && safemove_new_at(dir, aside, dir, back) == SAFEMOVE_NOT) {
+		const int err = errno;
+
+		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and one stays as %s: %s", path, tmp, strerror(err));
+		g_older = lstat(path, &other) ? errno != ENOENT : !other.st_size || !onesector_newer(&other, &found);
+	}
+out:
+	free(data);
+	safemove_close(dir);
+	return newer;
 }
 
 /* A save written whole that never got its name, with nothing under the
@@ -802,6 +982,8 @@ void diatom_save_find(const char *save_dir, const char *rom_path)
 	if (!rom_path) return;
 	name_files(save_dir, rom_path);
 	snprintf(tmp, sizeof tmp, "%s.tmp", g_sram_path);
+	g_older = g_split_said = false;
+	for (r = 0; r < LEFTOVER_ASKED && one_of_two(g_sram_path); r++) { }
 	/* An empty file is no save either */
 	if ((r = diatom_save_look(g_sram_path, &st)) < 0) {
 		g_found = TMP_ASK;
@@ -852,20 +1034,23 @@ static void buffers_free(void)
 	g_unread = g_only = false;
 }
 
+static const uint8_t *ram_now(void) { return g_away.on ? g_away.ram : g_sram; }
+
 /* FNV-1a of the battery RAM */
 static uint64_t ram_sum(void)
 {
+	const uint8_t *ram = ram_now();
 	uint64_t h = 0xcbf29ce484222325u;
 	size_t i;
 
-	for (i = 0; i < g_sram_size; i++) h = (h ^ g_sram[i]) * 0x100000001b3u;
+	for (i = 0; i < g_sram_size; i++) h = (h ^ ram[i]) * 0x100000001b3u;
 	return h;
 }
 
 /* Whether the game has saved since its file was written, or read */
 static bool ram_differs(void)
 {
-	return g_shadow ? memcmp(g_sram, g_shadow, g_sram_size) != 0 : ram_sum() != g_first_sum;
+	return g_shadow ? memcmp(ram_now(), g_shadow, g_sram_size) != 0 : ram_sum() != g_first_sum;
 }
 
 /* The writer's thread. Without it, and without its copies, the game is saved
@@ -994,7 +1179,11 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 		logf_(DIATOM_LOG_ERROR, "save: %s is %lld of the core's %zu bytes, not whole; not read",
 		      from, (long long)st.st_size, g_sram_size);
 		tell();
-		if (set_aside(from, g_sram_path, true)) found = TMP_NONE;
+		if (set_aside(from, g_sram_path, true)) {
+			found = TMP_NONE;
+			/* One more of the name that stays is not this game's to replace */
+			if (!freed(g_sram_path)) g_unread = true;
+		}
 		cut_short = true;
 	}
 	f = cut_short ? NULL : fopen(from, "rb");
@@ -1051,7 +1240,7 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	}
 	/* The player hears why the game is not where it was, too; not of a file
 	 * the memory card gave whole, as what is said is to look at that one */
-	if (g_unread && !none) tell();
+	if ((g_unread && !none) || g_older) tell();
 	/* Not to be written over: diatom_save_find. Nor a file whose end there
 	 * is no memory for */
 	if (!whole) tell();
@@ -1127,8 +1316,8 @@ static void late_look(void)
 static void hand_over(void)
 {
 	pthread_mutex_lock(&g_mx);
-	memcpy(g_staging, g_sram, g_sram_size);
-	memcpy(g_shadow,  g_sram, g_sram_size);
+	memcpy(g_staging, ram_now(), g_sram_size);
+	memcpy(g_shadow,  ram_now(), g_sram_size);
 	g_pending = true;
 	pthread_cond_signal(&g_cv);
 	pthread_mutex_unlock(&g_mx);
@@ -1142,9 +1331,9 @@ static void hand_over(void)
  * the menu opens as ever. */
 void diatom_save_pause(void)
 {
-	if (g_late_core) late_look();
+	if (g_late_core && !g_away.on) late_look();
 	if (!g_sram_size || !g_running) return;
-	if (memcmp(g_sram, g_shadow, g_sram_size) || __atomic_load_n(&g_refused, __ATOMIC_ACQUIRE))
+	if (memcmp(ram_now(), g_shadow, g_sram_size) || __atomic_load_n(&g_refused, __ATOMIC_ACQUIRE))
 		hand_over();
 }
 
@@ -1153,7 +1342,7 @@ void diatom_save_tick(void)
 	static unsigned frame;
 	uint64_t every;
 
-	if (g_late_core && ++g_late_ticks % LATE_EVERY == 0) late_look();
+	if (g_late_core && !g_away.on && ++g_late_ticks % LATE_EVERY == 0) late_look();
 	if (!g_sram_size || !g_running) return;
 	if (++frame % LOOK_EVERY) return;
 	/* memcmp of at most 128 KB, tens of microseconds. Most looks find
@@ -1161,7 +1350,7 @@ void diatom_save_tick(void)
 	 * exception - they use battery RAM as work RAM and change it constantly,
 	 * which is what the interval is really bounding. */
 	if (__atomic_load_n(&g_refused, __ATOMIC_ACQUIRE)) every = RETRY_INTERVAL_US;
-	else if (memcmp(g_sram, g_shadow, g_sram_size)) every = WRITE_INTERVAL_US;
+	else if (memcmp(ram_now(), g_shadow, g_sram_size)) every = WRITE_INTERVAL_US;
 	else return;
 	if (now_us() - g_last_write < every) return;
 
@@ -1180,13 +1369,85 @@ static bool srm_flush(void)
 	/* Synchronous on purpose. This runs on the exit and signal paths, where a
 	 * stall costs nothing and a missed write costs the player's progress. */
 	t0 = now_us();
-	if (!srm_write(g_sram, true)) return false;
+	if (!srm_write(ram_now(), true)) return false;
 	t0 = now_us() - t0;
-	if (g_shadow) memcpy(g_shadow, g_sram, g_sram_size);
+	if (g_shadow) memcpy(g_shadow, ram_now(), g_sram_size);
 	__atomic_store_n(&g_refused, 0, __ATOMIC_RELEASE);
 	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes in %.1f ms to %s",
 	      g_sram_size, t0 / 1000.0, g_sram_path);
 	return true;
+}
+
+/* The lid's `FLUSH`: everything the game has saved on the card now, and true
+ * once it is. A game that saved in the second before the lid shut may have its
+ * bytes in the battery RAM with the shadow still to follow, and the writer may
+ * be in the middle of an older copy, or have one still to write. So the writer
+ * is let finish, a copy that waits is dropped, and what is not on the card is
+ * written here: the kernel is about to freeze the process.
+ *
+ * With nothing new the file is left as it is: a new date on the same bytes is
+ * a newer save to Sync. */
+bool diatom_save_flush_force(void)
+{
+	if (g_late_core && !g_away.on) late_look();
+	rtc_flush();
+	if (g_sram_size && g_running) {
+		pthread_mutex_lock(&g_mx);
+		while (g_busy) pthread_cond_wait(&g_written_cv, &g_mx);
+		/* Its copy never goes to the card, so what it had is owed */
+		if (g_pending) __atomic_store_n(&g_refused, 1, __ATOMIC_RELEASE);
+		g_pending = false;
+		pthread_mutex_unlock(&g_mx);
+	}
+	return srm_flush();
+}
+
+static size_t rtc_bytes(uint8_t **d)
+{
+	*d = g_rtc_core ? g_rtc_core->get_memory_data(RETRO_MEMORY_RTC) : NULL;
+	return *d ? g_rtc_core->get_memory_size(RETRO_MEMORY_RTC) : 0;
+}
+
+bool diatom_save_away(void)
+{
+	uint8_t *rtc;
+	const size_t n = rtc_bytes(&rtc);
+
+	if (g_away.on) return true;
+	g_away.ram = malloc(g_sram_size ? g_sram_size : 1);
+	g_away.rtc = malloc(n ? n : 1);
+	if (!g_away.ram || !g_away.rtc) {
+		diatom_save_home();
+		return false;
+	}
+	if (g_sram_size) memcpy(g_away.ram, g_sram, g_sram_size);
+	if (n) memcpy(g_away.rtc, rtc, n);
+	g_away.rtc_n = n;
+	g_away.on = true;
+	return true;
+}
+
+void diatom_save_put_back(void)
+{
+	uint8_t *rtc;
+
+	if (!g_away.on) return;
+	if (g_sram_size) memcpy(g_sram, g_away.ram, g_sram_size);
+	if (g_away.rtc_n && rtc_bytes(&rtc) == g_away.rtc_n) memcpy(rtc, g_away.rtc, g_away.rtc_n);
+}
+
+bool diatom_save_same(void)
+{
+	return !g_away.on || !g_sram_size || !memcmp(g_sram, g_away.ram, g_sram_size);
+}
+
+bool diatom_save_seen(void) { return g_sram_size > 0; }
+
+void diatom_save_home(void)
+{
+	free(g_away.ram);
+	free(g_away.rtc);
+	memset(&g_away, 0, sizeof g_away);
 }
 
 void diatom_save_shutdown(void)
@@ -1210,6 +1471,7 @@ void diatom_save_shutdown(void)
 	 * after all is not */
 	g_failed = !srm_flush();
 	buffers_free();
+	diatom_save_home();
 	g_sram_size = 0;
 	g_refused = 0;                  /* this game's, written or not */
 	g_late_core = NULL;
@@ -1406,6 +1668,7 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	uint64_t t0;
 	bool     ok;
 
+	g_state_failed = false;
 	if (!path) return false;
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
 	t0 = now_us();
@@ -1416,6 +1679,7 @@ bool diatom_state_save(diatom_core *c, const char *path)
 		t.core = now_us() - t0;
 		ok = proc_write(c, path, work, &core_n, &t);
 		if (ok) log_proc_saved(path, core_n, &t);
+		g_state_failed = !ok;
 		return ok;
 	}
 	if (!(buf = state_build(c, &len, &core_n))) return false;
@@ -1426,8 +1690,11 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	t.card = now_us() - t0;
 	free(buf);
 	if (ok) log_saved(path, len, core_n, &t);
+	g_state_failed = !ok;
 	return ok;
 }
+
+bool diatom_state_failed(void) { return g_state_failed; }
 
 /* ============================================================================
  * DELETE THIS THE DAY LIBRETRO SYNCS ITS mGBA FORK.
@@ -1442,11 +1709,11 @@ bool diatom_state_save(diatom_core *c, const char *path)
  * upstream the same day in 543a1975. That fix is in no downloadable core:
  * libretro builds from its own fork, unsynced since 2026-08-06. ZyperOS
  * therefore ships a bridge build - libretro's tree at the pinned commit plus
- * upstream's own fixes - and it reports `0.11.0` rather than
+ * upstream's own fixes and one patch of ours - and it reports `0.11.0` rather than
  * `0.11-219-e31759b` only because there is no git in the build container.
  *
  * WHY IT IS SAFE, which is a claim about these two binaries and not a general
- * one. They are the same commit, and no fix changes what a state holds.
+ * one. They are the same commit, and no fix or patch changes what a state holds.
  * 543a1975 touches GBMBCSwitchSramBank, which is mapper code; mGBA's state
  * stores sramCurrentBank as an integer and re-derives the pointer on load, so
  * the fix makes loading MORE correct rather than incompatible. 685023e
@@ -1521,12 +1788,27 @@ static bool version_twins(const char *have, const char *want)
  * touches a *SaveState or *LoadState function, and the state holds a format
  * number of its own and no version. Without the row every Saturn resume point
  * is lost to the update. Drop it when the core moves: a "v3.4.2" state is
- * 39535a6's and no other build's. */
+ * 39535a6's and no other build's.
+ *
+ * PCSX-ReARMed r26 7b0e8f8 -> r26 e18c574: the PlayStation core ZyperOS 1.0.6
+ * to 1.1.2 built and the one after it (mk/build-pcsx-rearmed.sh), both with
+ * mk/patches/pcsx_rearmed-memcard-resume.patch. The save side did not
+ * change: libpcsxcore/misc.c (SaveState, LoadState, its SaveVersion
+ * 0x8b410006) is the same, and so is every freeze function it calls and
+ * what they write (the GPU's, the SPU's, sio, cdrom, hw, counters, mdec,
+ * the pad, ari64's block list; gpulib's struct changes are in state it
+ * does not save). The one change in frontend/libretro.c's state reads
+ * and writes (cc7439d) is for lightrec's map at address 0; ZyperOS builds
+ * ari64. ZyperOS's mk/pcsx-memcard-check.sh loads a state the 7b0e8f8
+ * core made into each core it builds, and a game's auto state from the
+ * 7b0e8f8 core was loaded into the e18c574 core on the Pixel 2 and ran on
+ * (the core update's PR). */
 static const struct { const char *core, *from, *to; } STATE_READS[] = {
 	{ "DSperate", "v3.0.5", "v3.4.1" },
 	{ "Snes9x 2010", "1.52.4 7db129b", "1.52.4 fe690dd" },
 	{ "Genesis Plus GX", "v1.7.4 b7e79b3", "v1.7.4 b9c2316" },
 	{ "YabaSanshiro", "v3.4.2", "v3.4.2 39535a6" },
+	{ "PCSX-ReARMed", "r26 7b0e8f8", "r26 e18c574" },
 };
 
 static bool state_reads(const char *core, const char *have, const char *want)

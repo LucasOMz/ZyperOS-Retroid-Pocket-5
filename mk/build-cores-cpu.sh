@@ -444,7 +444,10 @@ one() {   # in a shell of its own, its output the core's log
 	[ -z "$left" ] || { echo "!! undefined symbols, it would not dlopen: $left"; exit 1; }
 	! "${X}readelf" -d "$SO" | grep -E 'NEEDED.*(libGL\.|libvulkan)' || { echo "!! links what the system has not"; exit 1; }
 	cp "$SO" "$OUT/$1_libretro.so"
-	if stamped "$1"; then sh "$ROOT/mk/core-stamp.sh" write "$1" "$VENDOR" "$CPU"; fi
+	if stamped "$1"; then
+		sh "$ROOT/mk/core-stamp.sh" write "$1" "$VENDOR" "$CPU"
+		sh "$ROOT/mk/core-stamp.sh" pin "$1" "cores-$CPU" "$VENDOR"
+	fi
 	[ -n "$KEEP" ] || rm -rf "$B"
 }
 

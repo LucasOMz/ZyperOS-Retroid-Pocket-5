@@ -183,6 +183,20 @@ vi = Trò chơi đã tự dừng.
 ko = 게임이 스스로 멈췄어요.
 ru = Игра остановилась сама.
 
+[launch.ended]
+note = A message on the shelf, the game's name over it, when a game ended by itself seconds after its start (a Java game's own Exit, or an error that looks like one). The words of play.state.ended
+en = The game ended
+zh-Hans = 游戏已结束
+es = La partida terminó
+pt-BR = A partida acabou
+fr = La partie est terminée
+de = Das Spiel ist beendet
+ja = ゲームが終了しました
+it = La partita è finita
+vi = Trò chơi đã kết thúc
+ko = 게임이 끝났습니다
+ru = Игра завершилась
+
 [launch.zip_method]
 note = A message under a game's name when its zip is compressed in a way ZyperOS cannot unpack (bzip2, Zstandard): nothing started. Says how to make one that works: zip it again with Deflate, the usual method of every zip tool
 en = This zip uses a compression ZyperOS can't read. Zip the game again with Deflate, the usual method.
@@ -433,3 +447,17 @@ it = Questo port è andato in crash.
 vi = Bản port này bị lỗi.
 ko = 이 포트 게임이 오류로 종료되었습니다.
 ru = Порт аварийно завершился.
+
+[launch.why_error]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. The port gave up by itself and gave no cause: often a file of the game's is missing. No crash.
+en = This port closed with an error.
+zh-Hans = 此移植游戏出错关闭了。
+es = Este port se cerró con un error.
+pt-BR = Este port fechou com um erro.
+fr = Ce portage s'est fermé sur une erreur.
+de = Dieser Port wurde mit einem Fehler beendet.
+ja = この移植ゲームはエラーで終了しました。
+it = Questo port si è chiuso con un errore.
+vi = Bản port này đã đóng do lỗi.
+ko = 이 포트 게임이 오류로 닫혔습니다.
+ru = Этот порт закрылся с ошибкой.

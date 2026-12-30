@@ -35,7 +35,8 @@ bool home_stills_only;
  * graphics' own renderer after it: decoded once */
 bool home_stills_keep;
 /* ...and of them no more than that picture shows (home_stills_first): each
- * pass asks for eight, so three passes made 24 for a row that shows seven */
+ * pass asks for eight, so three passes made 24 for a row that shows seven
+ * on a 4:3 canvas */
 static int stills_most = HOME_STILLS;
 static struct { int asset; SDL_Surface *s, *shade; } kept[HOME_STILLS];
 static TTF_Font *page_fonts[PAGE_FONTS];
@@ -133,6 +134,8 @@ const char *home_label(const char *key, const char *canonical)
     return key && key[0] ? key : T(S_HOME_SYSTEM);
 }
 
+static int home_row_half(void);
+
 float home_position(const home *h, uint32_t now)
 { return h->from + (h->target-h->from)*ds_out((float)(now-h->moved)/DS_MS_MOVE); }
 bool home_moving(const home *h, uint32_t now)
@@ -144,7 +147,7 @@ void home_reset(home *h, int cursor, int count, uint32_t now)
     h->input_at = now; h->skip = 0; h->rested = false;
     h->grid_cols = 0;              /* the grid placed again on its next frame */
     h->grid_ax = -1;
-    row_reset(&h->motion,cursor,count,now);
+    row_reset(&h->motion,cursor,count,home_row_half(),now);
 }
 void home_select(home *h, int cursor, int count, int direction, uint32_t now)
 {
@@ -502,7 +505,7 @@ static home_texture take_atlas(home_texture *pool, int n, int asset)
  * in the other place, its head last. */
 #define PACK_MAGIC ICONS_MAGIC
 #define PACK_AT(k) ((off_t)ROOM_AT(ROOM_ICONS(k)))
-#define PACK_ROOM  ((off_t)5120 * 4096)
+#define PACK_ROOM  ((off_t)ROOM_AT(ROOM_ICONS_BLOCKS))
 #define PACK_MOST ICONS_MOST
 typedef struct room_icon pack_item;
 typedef struct room_icons pack_head;
@@ -834,39 +837,46 @@ bool home_pack_make(const char *root, const int *ids, int n)
     if(same || !now.p.h.n) return false;
     if(!(w=malloc((size_t)1<<19))) return false;
     if(!put_at(pack_fd,&(pack_first){ 0 },4096,PACK_AT(k))) { free(w); return false; }
-    for(Uint32 i=0;i<now.p.h.n;) {
+    /* Every still first, then the poses while they fit: one shelf without its
+     * still and the picture before the card is there is not drawn at all */
+    for(Uint32 i=0;i<now.p.h.n;i++) {
         pack_item *p=&now.p.it[i];
-        const sa_asset *a=&SA_ASSETS[p->id];
         char path[2048];
-        SDL_Surface *raw, *c=NULL, *o=NULL, *big=NULL;
+        SDL_Surface *raw, *c=NULL, *o=NULL;
         bool ok;
 
-        snprintf(path,sizeof path,"%s/%s",root,a->still);
+        snprintf(path,sizeof path,"%s/%s",root,SA_ASSETS[p->id].still);
         if((raw=IMG_Load(path))) { c=SDL_ConvertSurfaceFormat(raw,SDL_PIXELFORMAT_ARGB8888,0); SDL_FreeSurface(raw); }
         if((ok=c && c->w==(int)SA_STILL && c->h==(int)SA_STILL && (o=silhouette(c)))) {
             p->at=(Uint32)at;
             p->words=(Uint32)still_words(w,c,o);
             ok=at+(off_t)p->words*4<=PACK_ROOM && put_at(pack_fd,w,(size_t)p->words*4,PACK_AT(k)+at);
-            at+=((off_t)p->words*4+4095)&~(off_t)4095;
-        }
-        if(ok && a->atlas && *a->atlas && a->cell && a->cell<=512 && at+(off_t)a->cell*a->cell*4<=PACK_ROOM) {
-            snprintf(path,sizeof path,"%s/%s",root,a->atlas);
-            if((raw=IMG_Load(path))) { big=SDL_ConvertSurfaceFormat(raw,SDL_PIXELFORMAT_ARGB8888,0); SDL_FreeSurface(raw); }
-            if(big && big->w>=a->cell && big->h>=a->cell) {
-                p->pose=(Uint32)at;
-                p->cell=a->cell;
-                for(int y=0;y<a->cell && p->cell;y++)
-                    if(!put_at(pack_fd,(Uint8 *)big->pixels+(size_t)y*big->pitch,(size_t)a->cell*4,PACK_AT(k)+at+(off_t)y*a->cell*4)) p->cell=0;
-                at+=((off_t)a->cell*a->cell*4+4095)&~(off_t)4095;
-            }
+            if(ok) at+=((off_t)p->words*4+4095)&~(off_t)4095;
         }
         if(c) SDL_FreeSurface(c);
         if(o) SDL_FreeSurface(o);
-        if(big) SDL_FreeSurface(big);
         /* One that cannot be kept stays in the index with no pixels, so not
          * every start makes all of them again for it (h.again) */
-        if(!ok) p->at=p->words=p->pose=p->cell=0;
-        i++;
+        if(!ok) p->at=p->words=0;
+    }
+    for(Uint32 i=0;i<now.p.h.n;i++) {
+        pack_item *p=&now.p.it[i];
+        const sa_asset *a=&SA_ASSETS[p->id];
+        const off_t size=(off_t)a->cell*a->cell*4;
+        char path[2048];
+        SDL_Surface *raw, *big=NULL;
+
+        if(!p->words || !a->atlas || !*a->atlas || !a->cell || a->cell>512 || at+size>PACK_ROOM) continue;
+        snprintf(path,sizeof path,"%s/%s",root,a->atlas);
+        if((raw=IMG_Load(path))) { big=SDL_ConvertSurfaceFormat(raw,SDL_PIXELFORMAT_ARGB8888,0); SDL_FreeSurface(raw); }
+        if(big && big->w>=a->cell && big->h>=a->cell) {
+            p->pose=(Uint32)at;
+            p->cell=a->cell;
+            for(int y=0;y<a->cell && p->cell;y++)
+                if(!put_at(pack_fd,(Uint8 *)big->pixels+(size_t)y*big->pitch,(size_t)a->cell*4,PACK_AT(k)+at+(off_t)y*a->cell*4)) p->pose=p->cell=0;
+            at+=(size+4095)&~(off_t)4095;
+        }
+        if(big) SDL_FreeSurface(big);
     }
     free(w);
     /* What is cut short has no head */
@@ -1066,14 +1076,30 @@ static int home_foot_keys(SDL_Renderer *r, home_layout layout, int x)
     page_hint(r,"START",next,sx,canvas_foot_y(),false,false);
     return sx+page_hint_width("START",next,false);
 }
-/* The place ("7 / 9", w wide) in the middle of the foot, or keyhints' gap
- * right of the keys where a long word would meet it there (Italian's "In
- * evidenza" by the Grid's "12 / 21") */
-static int home_foot_mid(int keys_end, int w)
+/* SELECT's hint at the foot's right end, `margin` from the edge: Quick
+ * Settings opens on every card */
+static int home_foot_select_x(int margin)
 {
-    int mid=ZYPEROS_SCREEN_W/2;
+    return ZYPEROS_SCREEN_W-margin-page_hint_width("SELECT",T(S_QUICK_NAME),false);
+}
+static void home_foot_select(SDL_Renderer *r, int margin)
+{
+    page_hint(r,"SELECT",T(S_QUICK_NAME),home_foot_select_x(margin),canvas_foot_y(),false,false);
+}
+/* The middle of the place ("7 / 9", w wide) at the foot, between the keys at
+ * its left, which end at keys_end, and the one at its right, which starts at
+ * right: the screen's middle where keyhints' gap is free at both sides, else
+ * beside the keys that would meet it (Italian's "In evidenza" by the Grid's
+ * "12 / 21"), else the middle of the room between them (Portuguese's words
+ * at both ends). -1, and no place, where the room has not half the gap at
+ * each side. */
+static int home_foot_mid(int keys_end, int right, int w)
+{
+    int lo=keys_end+DS_HINTS_GAP+(w+1)/2, hi=right-DS_HINTS_GAP-(w+1)/2, mid=ZYPEROS_SCREEN_W/2;
 
-    return mid-w/2<keys_end+DS_HINTS_GAP ? keys_end+DS_HINTS_GAP+(w+1)/2 : mid;
+    if(right-keys_end<w+DS_HINTS_GAP) return -1;
+    if(lo>hi) return (keys_end+right)/2;
+    return mid<lo ? lo : mid>hi ? hi : mid;
 }
 /* These draws alter only the draw color/blend. Targets, scale, viewport and
  * clipping stay untouched, including when a menu draws the home into a target. */
@@ -1118,7 +1144,6 @@ void home_texts_ahead(SDL_Renderer *r, home_layout layout) { home_foot_keys(r,la
 #define HOME_GALLERY_STILL 384    /* 1.5 times its 256 cell */
 #define HOME_GALLERY_DOWN  24
 #define HOME_GALLERY_NAME  50
-#define HOME_SELECT_X      (ZYPEROS_SCREEN_W-240) /* SELECT's hint on the foot (Spotlight) */
 #define HOME_GALLERY_A_X   (ZYPEROS_SCREEN_W-256) /* the gallery's A, kept there while it ends by the inset */
 /* The cover's still, by the canvas's right edge (src/canvas.h) */
 static inline SDL_FRect home_focus(void)
@@ -1132,6 +1157,17 @@ static inline SDL_FRect home_focus(void)
 #define HOME_ROW_Y       ((int)(FOCUS.y+FOCUS.h)+HOME_ROW_UNDER)          /* 600 */
 #define HOME_GALLERY_Y   (HOME_PIECE_TOP+HOME_GALLERY_DOWN+HOME_GALLERY_STILL/2) /* 312 */
 
+/* The row's sprites either side of the focused one (canvas_row_half): three
+ * on a 4:3 canvas, five on the Smart Pro's 1624. The gallery has the same
+ * seats and draws those its canvas has room for: one either side on 4:3, two
+ * on 16:9, where they reach the edges. */
+#define HOME_ROW_SIDE 112         /* a neighbour's side in the row */
+static int home_row_half(void)
+{
+    int n=canvas_row_half(HOME_ROW_PITCH,HOME_ROW_PITCH,HOME_ROW_SIDE,ROW_HALF);
+    return n<ROW_HALF_MAX?n:ROW_HALF_MAX;
+}
+
 /* The row's sprites as home_draw draws them, in its order: the others, then
  * the cursor's over them */
 typedef struct { int item; SDL_FRect dst; bool active; float alpha; } row_draw;
@@ -1144,9 +1180,9 @@ static int row_draws(const home *h,bool gallery,int count,int cursor,uint32_t no
         int i=slots[k].item;
         if((i==cursor)!=(pass==1) || i<0 || i>=count) continue;
         float d=slots[k].offset;
-        if(fabsf(d)>4.5f) continue;
+        if(fabsf(d)>row_edge(&h->motion)) continue;
         float focus=fmaxf(0,1-fabsf(d));
-        float size=gallery ? 208+176*focus : 112+16*focus;
+        float size=gallery ? 208+176*focus : HOME_ROW_SIDE+16*focus;
         float x=HOME_MID_X+d*(gallery?HOME_GALLERY_PITCH:HOME_ROW_PITCH);
         /* Gallery's focused sprite is 384 (1.5x its 256 cell) at 120..504: its
          * underline sits 8 under it and the title 22 under that (review P2). */
@@ -1160,8 +1196,7 @@ static int row_draws(const home *h,bool gallery,int count,int cursor,uint32_t no
 
 void home_stills_first(home_layout layout)
 {
-    /* The row's: a tile (112, a neighbour's) still partly on the panel, on both sides */
-    stills_most = layout==HOME_GRID ? HOME_STILLS : 1+2*(int)((ZYPEROS_SCREEN_W/2+56)/HOME_ROW_PITCH);
+    stills_most = layout==HOME_GRID ? HOME_STILLS : 1+2*home_row_half();
 }
 
 static SDL_Rect content_rect(const home *h)
@@ -1807,7 +1842,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
         ui_text(r, meta, count_label ? count_label : "", HG_MARGIN, ui_cap_y(meta, fy2), -1, UI_TEXT_DIM);
     }
     /* The foot, as Spotlight's: MENU and START at the left, the place in
-     * the middle, SELECT at the right when MP4 has something to play (h->mp4),
+     * the middle, SELECT at the right,
      * on the one foot (DS_FOOT_Y, the shelf grid's) */
     {
         char index[32];
@@ -1815,11 +1850,9 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
         TTF_Font *chrome = page_font(PAGE_CHROME);
 
         snprintf(index, sizeof index, "%d / %d", cursor + 1, count);
-        ui_text_tabular(r, chrome, index, home_foot_mid(end, ui_text_tabular_width(chrome, index)),
-                        ui_cap_y(chrome, canvas_foot_y()), 0, UI_TEXT_DIM);
-        if (h->mp4)
-            page_hint(r, "SELECT", "MP4", ZYPEROS_SCREEN_W - HG_MARGIN - page_hint_width("SELECT", "MP4", false),
-                      canvas_foot_y(), false, false);
+        end = home_foot_mid(end, home_foot_select_x(HG_MARGIN), ui_text_tabular_width(chrome, index));
+        if (end >= 0) ui_text_tabular(r, chrome, index, end, ui_cap_y(chrome, canvas_foot_y()), 0, UI_TEXT_DIM);
+        home_foot_select(r, HG_MARGIN);
     }
     return *wait;
 }
@@ -1902,10 +1935,8 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
     if(marks.bar) ds_focus_bar(r,(SDL_FRect){HOME_MID_X-64,(float)under_y-8,128,0},255);
     char index[32]; snprintf(index,sizeof index,"%d / %d",cursor+1,count);
     int keys_end=home_foot_keys(r,layout,HOME_MARGIN);
-    ui_text(r,page_font(PAGE_CHROME),index,home_foot_mid(keys_end,ui_text_width(page_font(PAGE_CHROME),index)),
-            ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);   /* on the hints' line */
-    /* SELECT only when MP4 has something to play (home.mp4) */
-    if(!gallery && h->mp4) page_hint(r,"SELECT","MP4",HOME_SELECT_X,canvas_foot_y(),false,false);
+    /* The gallery's right end is A's */
+    if(!gallery) home_foot_select(r,HOME_MARGIN);
     /* The gallery's A hint starts at 768 and keeps there while it ends by 1000;
      * a longer label (the pseudo-locale's) slides left to end there instead of
      * running off the screen */
@@ -1915,6 +1946,11 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
         int total=ui_button_width("A",40)+12+ui_text_width(page_font(PAGE_ACTION),open);
         if(open_x+total>ZYPEROS_SCREEN_W-DS_INSET) open_x=ZYPEROS_SCREEN_W-DS_INSET-total;
     }
+    /* On the hints' line, clear of the gallery's A or SELECT at its right */
+    int index_x=home_foot_mid(keys_end,gallery?open_x:home_foot_select_x(HOME_MARGIN),
+                              ui_text_width(page_font(PAGE_CHROME),index));
+    if(index_x>=0) ui_text(r,page_font(PAGE_CHROME),index,index_x,
+                           ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);
     page_hint(r,"A",open,open_x,gallery?canvas_foot_y():HOME_STILL_MID_Y+HOME_A_DOWN,true,false);
     if(animate && row_moving(&h->motion,now)) wait=0;
     if(!animate) wait=UINT32_MAX;

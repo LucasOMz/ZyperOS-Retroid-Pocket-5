@@ -117,6 +117,7 @@ window.ZYPER_TOKENS = {
     "rail-ends": 90,
     "rail-min": 18,
     "level-mark": 42,
+    "hold-mark": 40,
     "boost-gap": 12,
     "boost-charge-w": 36,
     "boost-charge-h": 30,
@@ -206,6 +207,7 @@ window.ZYPER_TOKENS = {
     "page-row-dead": 45,
     "page-answers-w": 912,
     "menu-row": 72,
+    "menu-row-close": 64,
     "menu-pad": 56,
     "tab-move-name": 96,
     "tab-move-in": 64,
@@ -259,6 +261,7 @@ window.ZYPER_TOKENS = {
     "bottom-more-up": 1,
     "bottom-more-down": 3,
     "bottom-value-gap": 24,
+    "bottom-bar-in": 9,
     "bottom-rise": 90,
     "badge": 40,
     "badge-small": 30,
@@ -361,10 +364,10 @@ window.ZYPER_TOKENS = {
     "putdown-pic-gap": 72,
     "rec-key-gap": 10,
     "album-cloud": 30,
-    "immich-lines-y": 290,
+    "immich-lines-y": 266,
     "immich-line-h": 76,
     "immich-line-mark": 44,
-    "immich-tiles-y": 262,
+    "immich-tiles-y": 238,
     "immich-tile-h": 270,
     "immich-tile-gap": 20,
     "immich-art-h": 120,
@@ -412,7 +415,47 @@ window.ZYPER_TOKENS = {
     "rows-thumb": 56,
     "rows-lead-gap": 20,
     "rows-plate-out": 24,
-    "music-cover": 320
+    "video-thumb": 100,
+    "video-next": 452,
+    "video-next-pic": 176,
+    "video-sub-small": 37,
+    "video-sub": 49,
+    "video-sub-large": 60,
+    "quick-margin": 64,
+    "quick-gap": 24,
+    "quick-peek": 24,
+    "quick-top-h": 96,
+    "quick-dots-h": 64,
+    "quick-pill-h": 64,
+    "quick-tile-w": 272,
+    "quick-wide-w": 408,
+    "quick-tile-h": 164,
+    "quick-tile-tall": 232,
+    "quick-small-pad": 20,
+    "quick-small-top": 16,
+    "quick-wide-pad": 24,
+    "quick-wide-text": 120,
+    "quick-art": 88,
+    "quick-art-mid": 36,
+    "quick-switch-w": 66,
+    "quick-switch-h": 36,
+    "quick-switch-top": 20,
+    "quick-meter-w": 14,
+    "quick-meter-h": 16,
+    "quick-mark-gap": 20,
+    "quick-line": 40,
+    "quick-tape-w": 128,
+    "quick-tape-h": 96,
+    "quick-song-mark": 40,
+    "quick-song-rail": 119,
+    "quick-pill-mark": 16,
+    "quick-pill-end": 30,
+    "quick-dot": 10,
+    "quick-dot-step": 22,
+    "quick-dot-now": 26,
+    "quick-handle-w": 48,
+    "quick-handle-h": 6,
+    "quick-date-gap": 20
   },
   "motion": {
     "press": {
@@ -430,6 +473,10 @@ window.ZYPER_TOKENS = {
     "exit": {
       "ms": 140,
       "curve": "in"
+    },
+    "curtain": {
+      "ms": 200,
+      "curve": "out"
     },
     "turn": {
       "ms": 300,
@@ -567,6 +614,18 @@ window.ZYPER_TOKENS = {
       "ms": 2600,
       "curve": "-"
     },
+    "hold-demo": {
+      "ms": 2000,
+      "curve": "-"
+    },
+    "demo-open": {
+      "ms": 320,
+      "curve": "out"
+    },
+    "demo-shut": {
+      "ms": 200,
+      "curve": "out"
+    },
     "tour-pulse": {
       "ms": 440,
       "curve": "-"
@@ -678,6 +737,14 @@ window.ZYPER_TOKENS = {
     "sharpen": {
       "ms": 200,
       "curve": "fade"
+    },
+    "hold-tell": {
+      "ms": 2500,
+      "curve": "-"
+    },
+    "tell": {
+      "ms": 400,
+      "curve": "out"
     },
     "hold-show": {
       "ms": 6000,

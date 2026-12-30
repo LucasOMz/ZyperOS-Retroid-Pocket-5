@@ -44,8 +44,13 @@
 #      ZyperOS's replace the ones nobody changed; a copy that fails (a full
 #      card) leaves no half file and is made at the next start; and a start
 #      with nothing new copies nothing.
+if [ "${1-}" != --scratch-child ]; then
+    exec python3 "$(dirname "$0")/scratch.py" --shell "$0" "$@"
+fi
+shift
 D=${TMPDIR:-/tmp}/zyperos-launch-check.$$
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "$D" || exit 1' EXIT
+trap 'exit 1' HUP INT TERM
 fails=0
 fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 
@@ -54,9 +59,12 @@ fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 # instead. device.sh names the card only through launch.sh's SDCARD.
 # /tmp/ first: sed runs each -e on what the ones before it wrote, and $D is
 # itself under /tmp where TMPDIR is not set (Linux), so a /tmp/ edit after
-# the others moved their scratch paths too, and nothing ran
+# the others moved their scratch paths too, and nothing ran.
+# /sys/ too, all of it, as a scratch folder that is not there: a computer that
+# has an HDMI connector showed it to the RG35XX SP's device_display, which
+# tried to set that computer's own panel and ended the start as it could not
 edit() {
-	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
+	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/sys/#$D/sys/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
 	    -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
 	    -e "s#/dev/early#$D/early/early#g" \
 	    -e "s#/etc/init.d/wpa_supplicant#$D/wpa_supplicant#g" \
@@ -363,4 +371,58 @@ EOF
 	done
 	[ "$fails" = 0 ] && echo "ok $dev: a launcher that was there first is waited for, and only that long"
 done
+
+# The TV leaves while the launcher is down after a fast failure. Its next
+# start must see the panel selected, even with no display flag to act on.
+dev=rg35xxsp
+if prepare; then
+	printf 'off\n' > "$D/route"
+	cat >> "$D/card/ZyperOS/device.sh" <<EOF
+device_display() {
+	read -r DISPLAY_ROUTE < "$D/route"
+	echo "display: \$DISPLAY_ROUTE" >> "\$LOG"
+	printf '%s\n' "\$DISPLAY_ROUTE" > "$D/applied"
+}
+EOF
+	cat > "$D/card/ZyperOS/zyperos.elf" <<EOF
+#!/bin/sh
+[ "\$1" = --kernel-follow ] && exit 0
+if [ ! -f "$D/failed" ]; then
+	: > "$D/failed"
+	[ "\$(cat "$D/applied")" = off ] || exit 1
+	printf 'on\n' > "$D/route"
+	exit 1
+fi
+[ "\$(cat "$D/applied")" = on ] || exit 1
+echo "launcher: panel selected before the next start"
+: > "$D/tmp/zyperos_poweroff"
+EOF
+	chmod +x "$D/card/ZyperOS/zyperos.elf"
+	run
+	grep -qx 'launcher: panel selected before the next start' "$LOG" &&
+		[ -f "$D/card/ZyperOS/launch.sh" ] &&
+		echo "ok $dev: a TV taken out between starts, the panel set before the next one" ||
+		fail "the next launcher was started on the old route"
+fi
+# A kernel which refuses the panel write must not cause repeated handovers
+# or quarantine a launcher that never found a connected display.
+if prepare; then
+	cat >> "$D/card/ZyperOS/device.sh" <<'EOF'
+device_display() { return 1; }
+EOF
+	cat > "$D/card/ZyperOS/zyperos.elf" <<EOF
+#!/bin/sh
+[ "\$1" = --kernel-follow ] && exit 0
+echo "launcher: display unavailable"
+: > "$D/tmp/zyperos_display"
+exit 1
+EOF
+	chmod +x "$D/card/ZyperOS/zyperos.elf"
+	run
+	[ "$(grep -c 'launcher: display unavailable' "$LOG")" = 1 ] &&
+		[ -f "$D/card/ZyperOS/launch.sh" ] &&
+		[ ! -e "$D/card/ZyperOS/launch.sh.failed" ] &&
+		echo "ok $dev: an unsettable connector ends the boot without setting the launcher aside" ||
+		fail "an unsettable connector was counted as a broken launcher"
+fi
 [ "$fails" = 0 ] || exit 1

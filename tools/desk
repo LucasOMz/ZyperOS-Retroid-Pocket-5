@@ -69,6 +69,8 @@ without a window on the desktop of whoever is using the computer.
                                          types it, while the on-screen keyboard is open
                                          (refused otherwise): printable ASCII alone,
                                          spaces too; the computer's keys stay the buttons
+    tools/desk lock                      the lock, as a tile of Quick Settings asks for it
+    tools/desk quick                     Quick Settings over the home, with no key
     tools/desk stick l|r X Y             a stick of the handheld's where it has one
                                          (the R36S's, the Smart Pro's), at X, Y of
                                          -1800..1800: as the kernel reports it
@@ -113,7 +115,7 @@ for _d, _p in PANEL.items():
     if not _p:
         sys.exit(f'desk: src/device/{_d}_profile.c says no .panel_w, .panel_h and .turn to read its panel from')
 CLIENT = ('state', 'press', 'release', 'tap', 'latency', 'shot', 'wait-frames', 'stats',
-          'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'afresh', 'power-clock', 'type', 'quit')
+          'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'afresh', 'power-clock', 'type', 'lock', 'quick', 'quit')
 CORES = DESK / 'cores'
 # Cores for desk mode, built here for this computer from the source the
 # handheld's own build is from (mk/fetch-vendor.sh names each one's commit):
@@ -321,6 +323,7 @@ def make_card(card, device, tour):
     subprocess.run([sys.executable, str(ROOT / 'tools/qemu/make-test-nes.py'), str(nes)], check=True,
                    stdout=subprocess.DEVNULL)
     card_sounds(card)
+    card_speaker(card)
     (card / '.desk').write_text(f'device {device}\n')
     if not tour:
         subprocess.run([str(ROOT / 'build-native/zyperos'), '--set', 'tour.done=1'], env=card_env(card, None),
@@ -332,13 +335,23 @@ def card_sounds(card):
     card: the launcher reads design/sounds/<voice>/ and plays nothing without
     them. A link to this repository's, so a changed sound is heard on the next
     run, and a card made before it had them gets it too."""
-    link = card / 'ZyperOS/res/sounds'
+    card_link(card, 'sounds', 'design/sounds')
+
+
+def card_speaker(card):
+    """The speakers' tunings (src/spktune.h), the same way: without them no
+    handheld has MENU > Sound > Improved Speaker"""
+    card_link(card, 'speaker', 'res/speaker')
+
+
+def card_link(card, name, there):
+    link = card / 'ZyperOS/res' / name
     if link.exists() and not link.is_symlink():
         return
     if link.is_symlink():
         link.unlink()
     link.parent.mkdir(parents=True, exist_ok=True)
-    link.symlink_to(ROOT / 'design/sounds')
+    link.symlink_to(ROOT / there)
 
 
 def card_env(card, roms):
@@ -367,6 +380,7 @@ def run(args):
         print(f'desk: a sample card in {card.relative_to(ROOT)}', file=sys.stderr)
         make_card(card, args.device, args.tour)
     card_sounds(card)
+    card_speaker(card)
     env = card_env(card, args.roms)
     if args.headless:
         # Desk mode with no window and no sound, Diatom's too: the dummy

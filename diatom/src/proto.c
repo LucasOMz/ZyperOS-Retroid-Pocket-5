@@ -272,6 +272,7 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETSCREEN"))    out->kind = DIATOM_MSG_SETSCREEN;
 	else if (!strcmp(field, "SETPOP"))       out->kind = DIATOM_MSG_SETPOP;
 	else if (!strcmp(field, "SETREC"))     { out->kind = DIATOM_MSG_SETREC; out->recwhole = -1; }
+	else if (!strcmp(field, "FLUSH"))        out->kind = DIATOM_MSG_FLUSH;
 	else {
 		log_(DIATOM_LOG_WARN, "proto: ignoring unknown verb '%s'", field);
 		out->kind = DIATOM_MSG_NONE;
@@ -373,19 +374,40 @@ static void parse_line(char *line, diatom_msg *out)
 		/* RUN's hotkeys= and SETHOTKEYS' keys=, one slot */
 		else if (!strcmp(field, "hotkeys") || !strcmp(field, "keys"))
 			snprintf(out->hotkeys, sizeof out->hotkeys, "%s", v);
+		else if (!strcmp(field, "ffmute"))
+			out->ffmute = !strcmp(v, "1");
+		else if (!strcmp(field, "rewind"))
+			out->rewind = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "slow"))
+			out->slow = !strcmp(v, "0.75") ? 0.75 : !strcmp(v, "0.5") ? 0.5 : !strcmp(v, "0.25") ? 0.25 : 0.0;
+		else if (!strcmp(field, "vhs"))
+			out->vhs = !strcmp(v, "1");
+		else if (!strcmp(field, "rewsave"))
+			out->rewsave = !strcmp(v, "1");
+		else if (!strcmp(field, "lasttime"))
+			out->lasttime = !strcmp(v, "always") ? 2 : !strcmp(v, "day") ? 1 : 0;
+		else if (!strcmp(field, "alone"))
+			out->alone = (strstr(v, "l2") ? DIATOM_BIT(DIATOM_BTN_L2) : 0) |
+			             (strstr(v, "r2") ? DIATOM_BIT(DIATOM_BTN_R2) : 0);
 		else if (!strcmp(field, "ffspeed"))
 			snprintf(out->ffspeed, sizeof out->ffspeed, "%s", v);
 		else if (!strcmp(field, "shots"))
 			snprintf(out->shots, sizeof out->shots, "%s", v);
+		else if (!strcmp(field, "clip"))
+			snprintf(out->clip, sizeof out->clip, "%s", v);
+		else if (!strcmp(field, "tapewords"))
+			snprintf(out->tapewords, sizeof out->tapewords, "%s", v);
 		else if (!strcmp(field, "rec"))
 			snprintf(out->rec, sizeof out->rec, "%s", v);
 		else if (!strcmp(field, "recgpu")) out->recgpu = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "recms")) out->recms = (unsigned)strtoul(v, NULL, 10);
 		else if (!strcmp(field, "recagain")) out->recagain = v[0] == '1';
 		else if (!strcmp(field, "end")) out->recend = v[0] == '1';
+		else if (!strcmp(field, "begin")) out->recbegin = v[0] == '1';
 		else if (!strcmp(field, "recwhole")) out->recwhole = v[0] == '1' ? 1 : v[0] == '2' ? 2 : 0;
 		else if (!strcmp(field, "menukeys"))
 			snprintf(out->menukeys, sizeof out->menukeys, "%s", v);
+		else if (!strcmp(field, "menuquick")) out->menuquick = v[0] == '1';
 		else if (!strcmp(field, "menu"))
 			snprintf(out->menu, sizeof out->menu, "%s", v);
 		else if (!strcmp(field, "menumark"))
@@ -609,6 +631,10 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * TV plays its sound (port/speakerquiet.h), answered SPEAKERQUIET
 		 * on=. Held across RUN like quiet. Additive: an old Diatom ignores
 		 * it and the speaker plays beside the TV. */
+		/* RUN tapewords=PATH: the words over a rewind and fast forward in
+		 * the player's language, drawn by the launcher (tapewords.h);
+		 * absent, English. Additive, so proto stays 14: an old Diatom
+		 * ignores the key and says them in English. */
 		/* SETHOTKEYS keys= (later, with RUN hotkeys= and shots=): which
 		 * button SELECT is held with for each hotkey, the four the
 		 * shoulders had and five more (shot, shader, display, reset,
@@ -628,6 +654,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * the game's while it is MENU's, and MENU then opens nothing.
 		 * Additive: an old Diatom ignores it and MENU's buttons stay the
 		 * game's; an old launcher sends none, and nothing changes. */
+		/* RUN menuquick=1 (later): SELECT pressed under a held MENU pauses the
+		 * game as MENU does, PAUSED for=quick, for the launcher to open its
+		 * Quick Settings over it and RESUME. That SELECT is never the
+		 * game's, and MENU then opens nothing. A field of its own, since an
+		 * old Diatom refuses the whole of a menukeys= with a name it does
+		 * not know. Additive: an old Diatom ignores it, and SELECT under
+		 * MENU is the game's; an old launcher sends none. */
 		/* RUN rec= (later, with a screen recording, src/rec.h): menukeys='s
 		 * screenshot chord is then a press or a hold. A press says what it
 		 * did, as it is let go. A hold starts a recording and says HOTKEY
@@ -645,6 +678,17 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * key=norec, before the screenshot's own two. Additive: an old
 		 * Diatom ignores it and the chord is its press; an old launcher
 		 * sends none, and nothing changes. */
+		/* SETREC begin=1 (later): a recording with no hold, asked for over the
+		 * paused game. It begins with the first frame after RESUME, so
+		 * nothing of the pause is in it, and is said from there as a hold's:
+		 * HOTKEY key=rec, recwhole or recshared; where none can be made, ERROR
+		 * code=rec_failed with an empty msg=. Nothing while one runs, and an
+		 * end=1 before RESUME takes it back. An old Diatom ignores it and
+		 * answers nothing, so READY says begins=1 where it is known. */
+		/* PAUSED recms= (later): how long the recording of the game that
+		 * rests with it has run, without its pauses, for the launcher to
+		 * show. Additive: an old launcher ignores it; an old Diatom sends
+		 * none, and the launcher says On. */
 		/* RUN recwhole= (later, with a recording of the whole screen, which
 		 * is the launcher's): a hold in a game that rec= does not make says
 		 * HOTKEY key=recwhole and takes no screenshot, and so does every
@@ -675,6 +719,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * ffwd key. Not for Max: SELECT+R2 past 3x reaches it under any
 		 * launcher, and one that reads x as a number says 0x; the two
 		 * ship together. */
+		/* RUN and SETHOTKEYS rewind=, slow=, vhs= and alone= (later): a
+		 * twelfth hotkey, rewind, held to go back and tapped for slow
+		 * motion, SPEED x=0.75, 0.5 or 0.25 while it is on; and ffwd is
+		 * tapped to stay on and held for as long. SPEED with `drawn=1`
+		 * says Diatom has put the speed's words on the picture itself.
+		 * Additive: an old launcher sends none and has none of it, but for
+		 * ffwd held, which it never told from a tap. */
 		/* Later still, the Microphone: an eleventh hotkey, mic, Y from
 		 * the start, held and not pressed: from its chord until its key
 		 * is let go, a core with a microphone open
@@ -792,7 +843,7 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * takes RUNNING itself for it, or a recording begun over a private
 		 * page would wait for a line that never comes, the game black in
 		 * it. An old launcher ignores the key and the line. */
-		diatom_proto_send("READY\tproto=14\tstate=%s\tshown=1", running ? "running" : "idle");
+		diatom_proto_send("READY\tproto=14\tstate=%s\tshown=1\tbegins=1", running ? "running" : "idle");
 		/* A displaced launcher is a vanished one, and every loop already
 		 * knows what that means - the in-game menu resumes the game. Said
 		 * after READY, so the new launcher hears where things stand first. */

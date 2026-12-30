@@ -21,6 +21,7 @@ HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the
 HAS_ZYHOME=1       # MENU+START held: zyhome reads its M from src/device/g350_input.h
 HAS_USBDRIVE=1     # plastron's usbdrive with board/g350/usbdrive.h
 HAS_OFF_PENDING=1  # its power-off has the Pixel 2's last step (plastron's lastoff)
+HAS_PORT_CLOCKS=1  # ondemand, as plastron's S01governor sets it
 # The level its apps need its kernel to state (src/zyrun.h, "What a kernel
 # states about apps"). Raised with plastron's board/g350/linux/apps-level, in
 # one change.

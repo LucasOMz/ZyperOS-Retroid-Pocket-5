@@ -3,6 +3,7 @@
 
 #include "atomic.h"
 
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -59,6 +60,7 @@ void playrec_stale_go(void)
 void playrec_mark(const char *path, const char *lines)
 {
 	FILE *f;
+	int fd = -1;
 
 	pthread_mutex_lock(&g_rec);
 	if (g_stale) {
@@ -66,11 +68,14 @@ void playrec_mark(const char *path, const char *lines)
 		 * or the next start would go back into a game that is not there */
 		g_stale = false;
 		remove(g_stale_path);
-	} else if (access(path, F_OK) == 0 && (f = fopen(path, "a"))) {
+	} else if ((fd = open(path, O_WRONLY | O_APPEND | O_CLOEXEC)) >= 0 && (f = fdopen(fd, "a"))) {
+		/* Only a record that is there: none is made here */
 		fputs(lines, f);
 		fflush(f);
 		fsync(fileno(f));
 		fclose(f);
+	} else if (fd >= 0) {
+		close(fd);
 	}
 	pthread_mutex_unlock(&g_rec);
 }

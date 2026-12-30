@@ -282,8 +282,11 @@ static unsigned   memo_clock;
 static SDL_threadID memo_thread;
 static bool       memo_thread_set;
 
+static unsigned memo_age;
+
 static void memo_clear(void)
 {
+	memo_age++;
 	memset(memo, 0, sizeof memo);
 }
 
@@ -769,6 +772,11 @@ static bool shape_in(int k, float x, float y, float d, float w)
 		return fabsf(x) <= h + hw && fabsf(y) <= h + hw &&
 		       !(fabsf(x) < h - hw && fabsf(y) < h - hw);
 	}
+	case 8:     /* a note: its head on the line, its stem up from the
+		     * head's right, and its flag back down */
+		return hypotf((x + 0.16f * d) / 1.25f, y - 0.32f * d) <= 0.15f * d ||
+		       seg_dist(x, y, 0.02f * d, 0.32f * d, 0.02f * d, -0.44f * d) <= hw ||
+		       seg_dist(x, y, 0.02f * d, -0.44f * d, 0.26f * d, -0.16f * d) <= hw;
 	default: {  /* an arrow, 4 left, 5 up, 6 right, 7 down: a shaft the box
 		     * across, its head two strokes back from the point at right
 		     * angles, as Unicode draws them */
@@ -1063,8 +1071,13 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
  * where not), every run on Caveat's baseline. So a song in Cyrillic is
  * handwritten (Caveat has it), and one in Chinese, Japanese or Greek is
  * itself and never boxes. Opened outside ui_face_open's records, so the
- * line is never handed to one face whole (face_for). */
-#define HAND_N 6
+ * line is never handed to one face whole (face_for).
+ *
+ * A video's subtitles are drawn the same way (ui_sub_face), since a line of
+ * them can be in any language whatever the launcher's is: in Lexend
+ * SemiBold, with Noto at its own size for Chinese, Japanese and Korean, and
+ * Caveat for what only it has, Cyrillic. */
+#define HAND_N 9
 /* Lexend's size for a hand of `pt`: their x-heights, 525 and 400 of an em */
 #define HAND_LEX_K 0.76f
 
@@ -1072,15 +1085,16 @@ static struct {
 	TTF_Font *f, *lex, *cjk[SETS];
 	int pt;
 	bool bold, cjk_tried[SETS];
+	bool plain;           /* a subtitle's: Lexend, and `lex` is Caveat */
 } hands[HAND_N];
 
-TTF_Font *ui_hand_face(int pt, bool bold)
+static TTF_Font *runs_face(int pt, bool bold, bool plain)
 {
 	char path[512];
 	int i;
 
 	for (i = 0; i < HAND_N && hands[i].f; i++)
-		if (hands[i].pt == pt && hands[i].bold == bold) return hands[i].f;
+		if (hands[i].pt == pt && hands[i].bold == bold && hands[i].plain == plain) return hands[i].f;
 	if (i == HAND_N || !font_path_kept[0]) return NULL;
 	{
 		const char *slash = strrchr(font_path_kept, '/');
@@ -1091,18 +1105,31 @@ TTF_Font *ui_hand_face(int pt, bool bold)
 	if (face_lock) SDL_LockMutex(face_lock);
 	hands[i].f = TTF_OpenFont(path, pt);
 	if (hands[i].f) {
-		set_path(SET_LATIN, bold, path, sizeof path);
-		hands[i].lex = TTF_OpenFont(path, (int)lroundf((float)pt * HAND_LEX_K));
+		char lexend[512];
+
+		set_path(SET_LATIN, bold, lexend, sizeof lexend);
+		if (plain) {
+			hands[i].lex = hands[i].f;
+			hands[i].f = TTF_OpenFont(lexend, pt);
+			if (!hands[i].f) TTF_CloseFont(hands[i].lex);
+		} else {
+			hands[i].lex = TTF_OpenFont(lexend, (int)lroundf((float)pt * HAND_LEX_K));
+		}
 	}
 	if (face_lock) SDL_UnlockMutex(face_lock);
 	if (!hands[i].f) {
-		fprintf(stderr, "font: %s: %s; the labels in Lexend\n", DS_FONT_HAND, TTF_GetError());
+		fprintf(stderr, "font: %s: %s; the %s in Lexend\n", DS_FONT_HAND, TTF_GetError(), plain ? "subtitles" : "labels");
+		memset(&hands[i], 0, sizeof hands[i]);
 		return NULL;
 	}
+	hands[i].plain = plain;
 	hands[i].pt = pt;
 	hands[i].bold = bold;
 	return hands[i].f;
 }
+
+TTF_Font *ui_hand_face(int pt, bool bold) { return runs_face(pt, bold, false); }
+TTF_Font *ui_sub_face(int pt)             { return runs_face(pt, true, true); }
 
 static int hand_of(TTF_Font *f)
 {
@@ -1132,7 +1159,8 @@ static TTF_Font *hand_cjk(int h, int set)
 		hands[h].cjk_tried[set] = true;
 		set_path(set, hands[h].bold, path, sizeof path);
 		if (face_lock) SDL_LockMutex(face_lock);
-		hands[h].cjk[set] = TTF_OpenFont(path, (int)lroundf((float)hands[h].pt * HAND_LEX_K));
+		hands[h].cjk[set] = TTF_OpenFont(path, hands[h].plain ? hands[h].pt
+		                                       : (int)lroundf((float)hands[h].pt * HAND_LEX_K));
 		if (face_lock) SDL_UnlockMutex(face_lock);
 	}
 	return hands[h].cjk[set];
@@ -1218,7 +1246,7 @@ static TTF_Font *hand_face_for(int h, const char *s, unsigned c, TTF_Font *line)
 
 	if (TTF_GlyphIsProvided32(f, c)) return f;
 	if (cjk_cp(c) && line) return line;
-	if (!cjk_cp(c) && hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c)) return hands[h].lex;
+	if (!cjk_cp(c) && !hands[h].plain && hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c)) return hands[h].lex;
 	script_order(order, set_on, s);
 	for (k = 0; k < SETS; k++) {
 		TTF_Font *g;
@@ -1227,6 +1255,7 @@ static TTF_Font *hand_face_for(int h, const char *s, unsigned c, TTF_Font *line)
 		g = hand_cjk(h, order[k]);
 		if (g && TTF_GlyphIsProvided32(g, c)) return g;
 	}
+	if (hands[h].plain) return hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c) ? hands[h].lex : f;
 	return hands[h].lex ? hands[h].lex : f;
 }
 
@@ -1402,6 +1431,16 @@ int ui_hand_runs(TTF_Font *f, const char *s, int *faces, int max)
 	return c.n;
 }
 
+#ifdef ZYPEROS_DESK
+/* Texts measured by the font and texts rendered, since the start, on the
+ * thread that draws: what the memo and the cache did not have */
+static unsigned text_work;
+unsigned ui_text_work(void) { return text_work; }
+static void text_worked(void) { if (memo_thread_set && SDL_ThreadID() == memo_thread) text_work++; }
+#else
+#define text_worked() ((void)0)
+#endif
+
 /* text_width in `f` when `f` is already the face `s` is drawn in (face_for's
  * answer for it): it reads nothing but the face, so a worker drawing a card
  * in faces of its own measures with it (card_face_for), and face_for, which
@@ -1413,6 +1452,7 @@ static int width_in(TTF_Font *f, const char *s)
 	int w = 0, pw, len, kind;
 
 	if (!f || !s) return 0;
+	text_worked();
 	if (!has_marks(s)) {
 		TTF_SizeUTF8(f, s, &w, NULL);
 		return w;
@@ -1606,6 +1646,10 @@ static int fit_away;
 
 void ui_fit_away(bool on) { fit_away += on ? 1 : -1; }
 
+static int fit_slides;
+
+void ui_fit_slides(bool on) { fit_slides += on ? 1 : -1; }
+
 #ifdef I18N_PSEUDO
 static bool i18n_watched(const char *s)
 {
@@ -1615,6 +1659,7 @@ static bool i18n_watched(const char *s)
 static void i18n_note(const char *what, const char *s)
 {
 	if (fit_away) return;
+	if (fit_slides && (!strncmp(what, "cut", 3) || !strncmp(what, "slides", 6))) what = "slides under the cursor";
 	static unsigned said[256];
 	unsigned h = 5381;
 
@@ -1972,6 +2017,7 @@ static struct text_entry *text_get(SDL_Renderer *r, TTF_Font *f, const char *s,
 		if (cache[i].used < cache[oldest].used) oldest = i;
 	}
 fill:
+	text_worked();
 	if (cache[oldest].tex) SDL_DestroyTexture(cache[oldest].tex);
 	memset(&cache[oldest], 0, sizeof cache[oldest]);
 	{
@@ -2668,6 +2714,11 @@ int ui_fill_lines(TTF_Font *f, const char *text, int maxw, int cap,
 void ui_text_memo_clear(void)
 {
 	memo_clear();
+}
+
+unsigned ui_text_memo_age(void)
+{
+	return memo_age;
 }
 
 /* The glow texture stretched over `rect` times `spread`, in `rgb`, by `mode`.
@@ -3883,6 +3934,98 @@ static void key_mark(SDL_Renderer *r, TTF_Font *f, float cx, float cy, float k, 
 
 		fan(r, p, 3, col);
 	}
+}
+
+/* How much of the pixel at x, y (its middle, from the glyph's) a pill `w` wide
+ * and `h` tall covers, round when they are the same */
+static float pill_at(float x, float y, float w, float h)
+{
+	const float rad = h / 2.0f, half = w / 2.0f - rad;
+	const float dx = fmaxf(fabsf(x) - half, 0.0f), d = rad + 0.5f - sqrtf(dx * dx + y * y);
+
+	return d < 0.0f ? 0.0f : d > 1.0f ? 1.0f : d;
+}
+
+/* A mark's (menu_key_dots, key_mark), `cap` the letter's height */
+static float mark_at(ds_key_mark m, float x, float y, float cap)
+{
+	const float q = cap * 0.42f;
+	float d;
+
+	if (m == DS_KEY_MARK_DOTS) {
+		const float rad = fmaxf(1.75f, cap * 0.15f), gap = cap * 0.5f;
+		const float ny = y - gap * fmaxf(-1.0f, fminf(1.0f, roundf(y / gap)));
+
+		d = rad - sqrtf(x * x + ny * ny);
+	} else if (m == DS_KEY_MARK_SQUARE) {
+		d = q * (0.36f / 0.42f) - fmaxf(fabsf(x), fabsf(y));
+	} else {
+		/* Its upright side, and the two that meet at its tip */
+		const float n = sqrtf(1.1f * 1.1f + 2.0f * 2.0f);
+
+		d = fminf(x + 0.8f * q, ((1.2f * q - x) * 1.1f - fabsf(y) * 2.0f) / n);
+	}
+	d += 0.5f;
+	return d < 0.0f ? 0.0f : d > 1.0f ? 1.0f : d;
+}
+
+static void lay(float px[3], ds_rgb c, float a)
+{
+	px[0] += ((float)c.r - px[0]) * a;
+	px[1] += ((float)c.g - px[1]) * a;
+	px[2] += ((float)c.b - px[2]) * a;
+}
+
+SDL_Surface *ui_button_surface(const char *label, int size, const ds_theme *t)
+{
+	const ds_key k = ds_key_of(label);
+	const bool round = key_round(k);
+	char part[CHORD_MAX][CHORD_NAME], sign[CHORD_MAX];
+	SDL_Surface *s, *word = NULL;
+	TTF_Font *f;
+	int w, ring, wx = 0, wy = 0;
+	float cap;
+
+	if (!label || size <= 0 || chord_split(label, part, sign) > 1 || k.shape == DS_KEY_ROCKER || key_dpad(k))
+		return NULL;
+	if (!(f = key_letters(k, round, size))) return NULL;
+	w = ui_button_width(label, size);
+	ring = button_ring(round, size);
+	cap = (float)ui_cap_height(f);
+	if (!(s = SDL_CreateRGBSurfaceWithFormat(0, w, size, 32, SDL_PIXELFORMAT_ARGB8888))) return NULL;
+	if (k.mark == DS_KEY_MARK_NONE && k.text && (word = ui_text_surface(f, k.text, ui_col(t->text, 255)))) {
+		wx = w / 2 - word->w / 2;   /* as ui_text centers a line */
+		wy = ui_cap_y(f, size / 2) - ui_text_overhang(f, k.text);
+	}
+	for (int y = 0; y < size; y++) {
+		uint32_t *row = (uint32_t *)(void *)((uint8_t *)s->pixels + (size_t)y * (size_t)s->pitch);
+
+		for (int x = 0; x < w; x++) {
+			const float cx = (float)x + 0.5f - (float)w / 2.0f, cy = (float)y + 0.5f - (float)size / 2.0f;
+			const float in = (float)(ring * 2), all = pill_at(cx, cy, (float)w, (float)size);
+			float px[3] = { t->edge.r, t->edge.g, t->edge.b };
+
+			lay(px, t->raised, pill_at(cx, cy, (float)w - in, (float)size - in));
+			if (k.shape == DS_KEY_STICK) {
+				const float sd = (float)(size * 7 / 10);
+
+				lay(px, t->edge, pill_at(cx, cy, sd, sd));
+				lay(px, t->raised, pill_at(cx, cy, sd - in, sd - in));
+			}
+			if (k.mark != DS_KEY_MARK_NONE) {
+				lay(px, t->text, mark_at(k.mark, cx, cy, cap));
+			} else if (word && x >= wx && x < wx + word->w && y >= wy && y < wy + word->h) {
+				const uint32_t c = ((const uint32_t *)(const void *)((const uint8_t *)word->pixels
+				                    + (size_t)(y - wy) * (size_t)word->pitch))[x - wx];
+
+				lay(px, t->text, (float)(c >> 24) / 255.0f);
+			}
+			row[x] = (uint32_t)(all * 255.0f + 0.5f) << 24 | (uint32_t)(px[0] + 0.5f) << 16 |
+			         (uint32_t)(px[1] + 0.5f) << 8 | (uint32_t)(px[2] + 0.5f);
+		}
+	}
+	if (word) SDL_FreeSurface(word);
+	return s;
 }
 
 /* A stick's cap's top: a ring 0.7 of the cap across, inside it */

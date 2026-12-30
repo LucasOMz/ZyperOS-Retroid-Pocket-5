@@ -41,6 +41,9 @@ void diatom_gbclock_note(const uint8_t *r, size_t n) { (void)r; (void)n; }
 void diatom_loading_progress(double p) { (void)p; }
 void diatom_loading_stage(loadpic_stage s) { (void)s; }
 void ps_before_start(void) {}
+void pc_starts(void) {}
+void pc_ended(void) {}
+const char *diatom_options_get(const char *key) { (void)key; return NULL; }
 void diatom_zip_on_progress(void (*fn)(double)) { (void)fn; }
 bool diatom_zip_load(const char *p, void **o, size_t *n, char *m, size_t k)
 {

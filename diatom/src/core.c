@@ -23,6 +23,7 @@
 #include "cheevos.h"
 #include "corefail.h"
 #include "diatom.h"
+#include "procclock.h"
 #include "procstate.h"
 #include "gbclock.h"
 #include "loading.h"
@@ -676,6 +677,7 @@ static bool core_start_once(diatom_core *c, const char *rom_path)
 
 		/* FreeJ2ME-Plus starts its process in here, not in load_game */
 		if (c->proc_let_go) ps_before_start();
+		if (c->proc_let_go) pc_starts();
 		c->init();
 		c->initialized = true;
 		fprintf(stderr, "diatom: retro_init %-25s %6.1f ms\n",
@@ -921,14 +923,53 @@ static bool one_game_per_load(const diatom_core *c)
 	                           !strcmp(si.library_name, "Flycast"));
 }
 
-/* The core put down and unloaded: the registry opens it again for its next
- * game. Its option table goes first: it borrows the library's strings. */
-static void core_unload(diatom_core *c)
+/* The cores that write their game's own save to the card themselves and show
+ * Diatom none of it (RETRO_MEMORY_SAVE_RAM is empty). Beetle NeoPop and
+ * PokeMini write the file as the game is left, and Handy as its next one
+ * starts, from what they hold then, and their states hold the save too: gone
+ * back past a save, the one on the card is the older one again, and nothing
+ * here can see it. The others keep it to themselves as well; what a state of
+ * theirs does to it is not settled for each, and they are taken for the same.
+ * PrBoom, and PCSX-ReARMed and Stella 2014 for the cards they hold, have no
+ * save in a state, so it stays as it is.
+ *
+ * DSperate shows the DS game's own, and not the one of a GBA game in its
+ * second slot (dsperate_gba_game). A core ZyperOS did not ship is one nobody
+ * here has read: main.c asks for a battery it can see there. */
+bool diatom_core_hides_save(const diatom_core *c)
 {
-	if (c->initialized) {
-		c->deinit();
-		c->initialized = false;
-	}
+	static const char *const HIDES[] = {
+		"Handy", "Beetle NeoPop", "PokeMini", "MAME 2003-Plus", "blueMSX", "Opera", "fake-08"
+	};
+	static const char FBNEO[] = "FinalBurn Neo";      /* and its subset, where it has one */
+	struct retro_system_info si;
+	const char *gba;
+	size_t i;
+
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	if (!si.library_name) return false;
+	for (i = 0; i < sizeof HIDES / sizeof *HIDES; i++)
+		if (!strcmp(si.library_name, HIDES[i])) return true;
+	if (!strncmp(si.library_name, FBNEO, sizeof FBNEO - 1)) return true;
+	gba = diatom_options_get("dsperate_gba_game");
+	return gba && *gba && strcmp(gba, "none");
+}
+
+/* retro_deinit, where the core was initialized */
+static void put_down(diatom_core *c)
+{
+	if (!c->initialized) return;
+	c->deinit();
+	if (c->proc_let_go) pc_ended();
+	c->initialized = false;
+}
+
+/* The core put down and its library closed. Its option table goes first: it
+ * borrows the library's strings. */
+static void close_library(diatom_core *c)
+{
+	put_down(c);
 	diatom_options_forget(c);
 	dlclose(c->handle);
 	c->handle = NULL;
@@ -938,22 +979,27 @@ static void core_unload(diatom_core *c)
  * more. The core asks whether Vulkan works here as it loads, hears no
  * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again
  * in between, as between two games on the GPU (diatom_core_stop), and a core
- * that runs one game per load is unloaded and opened again, as between any
- * two of its games. */
+ * that runs one game per load is closed and opened again, as between any two
+ * of its games. A core of that kind that could not start is closed here, as
+ * after a game: ParaLLEl N64 keeps a dead emulator from a ROM it refused, and
+ * its next game would start on it. */
 bool diatom_core_start(diatom_core *c, const char *rom_path)
 {
 	if (core_start_once(c, rom_path)) return true;
-	if (!diatom_hw_vulkan_failed()) return false;
-	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
 	if (one_game_per_load(c)) {
-		core_unload(c);
+		close_library(c);
+		if (!diatom_hw_vulkan_failed()) return false;
+		fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
 		unstage(c);   /* its name would go with the core opened over it */
 		if (diatom_core_resident(c->path) != c) return false;
 		diatom_env_rebind(c);
-	} else if (c->initialized) {
-		c->deinit();
-		c->initialized = false;
+		if (core_start_once(c, rom_path)) return true;
+		close_library(c);
+		return false;
 	}
+	if (!diatom_hw_vulkan_failed()) return false;
+	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
+	put_down(c);
 	return core_start_once(c, rom_path);
 }
 
@@ -980,16 +1026,13 @@ void diatom_core_stop(diatom_core *c)
 		 * a resident Diatom ran no emulation at all (2026-11-04). Its
 		 * retro_init takes 0.1 ms. flycast2021 is now unloaded as well
 		 * (one_game_per_load): retro_init did not reset its render state. */
-		if (gpu && c->initialized) {
-			c->deinit();
-			c->initialized = false;
-		}
+		if (gpu) put_down(c);
 		/* Its context last: a core may delete its GL objects only as it
 		 * ends, and both N64 cores do (hw.c) */
 		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
-		 * unloaded */
-		if (one_game_per_load(c)) core_unload(c);
+		 * unloaded; the registry opens it again for its next game */
+		if (one_game_per_load(c)) close_library(c);
 	}
 	/* Last, once the core has unloaded its game and, if it is put down,
 	 * ended too: nothing of it reads the staged file after this. */

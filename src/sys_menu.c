@@ -68,6 +68,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
 		if (u->no_test_build && r == PM_TEST) continue;
 		if (u->no_news && r == PM_NEWS) continue;
+		if (u->no_board_tests && r == PM_BOARDTEST) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
@@ -85,6 +86,8 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_night && r == PM_NIGHT) continue;
 		/* Rumble where there is a motor ZyperOS runs */
 		if (u->no_rumble && r == PM_RUMBLE) continue;
+		/* Improved Speaker where a tuning was made for the handheld's speaker */
+		if (u->no_speaker_tune && r == PM_SPEAKER) continue;
 		/* Sticks where the driver can scale them */
 		if (u->no_sticks && r == PM_STICKS) continue;
 		/* FN Switch where the handheld has one */
@@ -104,17 +107,18 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
 	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
 		return PT_DISPLAY;
-	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
+	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SPEAKER: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
 	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SHARE: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
-	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
+	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_SPEED: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_FAN: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
 	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_NEWS: case PM_REPORT: case PM_IDEA:
+	case PM_BOARDTEST:
 		return PT_HELP;
 	case PM_ROWS:
 		break;
@@ -198,8 +202,8 @@ void sys_menu_ra_value(const char *name, bool again, char *out, size_t n)
 	else snprintf(out, n, "%s", again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
 }
 
-int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
-                     rap_row *ids)
+int sys_menu_ra_rows(const char *account, bool popups, bool playing,
+                     menu_row *out, rap_row *ids)
 {
 	int n = 0;
 
@@ -208,6 +212,9 @@ int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
 	ids[n] = RAP_PROGRESS;
 	out[n++] = (menu_row){ T(S_SYSMENU_PROGRESS_POPUPS),
 	                       popups ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
+	ids[n] = RAP_PLAYING;
+	out[n++] = (menu_row){ T(S_SYSMENU_SHOW_PLAYING),
+	                       playing ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	return n;
 }
 
@@ -389,24 +396,29 @@ int sys_menu_sgdb_rows(const char *masked, const char *state, menu_row *out,
 	return n;
 }
 
-int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out)
+int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi, sm_mp4_row *out)
 {
 	int n = 0;
 
-	out[n++] = SMM_COUNT;
-	if (both) out[n++] = SMM_SHOW;
-	out[n++] = SMM_SORT;
-	out[n++] = SMM_VIEW;
-	if (kind == 0 || kind == 3) out[n++] = SMM_SHUFFLE;
-	if (kind == 0 || kind == 3) out[n++] = SMM_SLEEP;
-	if (kind == 0 || kind == 3) out[n++] = SMM_LOOK;
-	if (kind == 0 || kind == 3) out[n++] = SMM_TAPE;
-	if (kind == 2 || kind == 3) out[n++] = SMM_REPEAT;
+	if (place == SMP_SHELF) {
+		out[n++] = SMM_SORT;
+		out[n++] = SMM_VIEW;
+		out[n++] = SMM_RULE;
+	}
+	if (music) {
+		out[n++] = SMM_LOOK;
+		out[n++] = SMM_TAPE;
+		out[n++] = SMM_RULE;
+	}
+	if (music) out[n++] = SMM_SLEEP;
+	if (videos) out[n++] = SMM_REPEAT;
 	out[n++] = SMM_EQ;
 	out[n++] = SMM_LOCK;
-	if ((kind == 0 || kind == 3) && !no_wifi) out[n++] = SMM_ART;
-	if ((kind == 0 || kind == 3) && !no_wifi) out[n++] = SMM_LYRICS;
+	out[n++] = SMM_RULE;
+	if (music && !no_wifi) out[n++] = SMM_ART;
+	if (music && !no_wifi) out[n++] = SMM_LYRICS;
 	out[n++] = SMM_RESCAN;
+	out[n++] = SMM_RULE;
 	out[n++] = SMM_QUIT;
 	return n;
 }
@@ -420,6 +432,8 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	[PM_CHANNELS]   = MENU_SND_RING,
 	/* Its presets round, as Audio Channels' choices are; A opens the page */
 	[PM_EQ]         = MENU_SND_RING,
+	/* On and Off, round either way and with A */
+	[PM_SPEAKER]    = MENU_SND_RING,
 	[PM_SOUNDS]     = MENU_SND_OWN,
 	/* Off, Low, Medium, Full, stopping at Off and Full: heard after, by
 	 * whether it moved, as Auto Off; A opens its list */
@@ -471,7 +485,7 @@ static const unsigned char SM_SOUND[SM_ROWS] = {
 };
 static unsigned char smm_sound(sm_mp4_row r)
 {
-	return r == SMM_SHOW || r == SMM_VIEW || r == SMM_LOOK || r == SMM_TAPE || r == SMM_REPEAT || r == SMM_EQ ||
+	return r == SMM_VIEW || r == SMM_LOOK || r == SMM_TAPE || r == SMM_REPEAT || r == SMM_EQ ||
 	       r == SMM_SLEEP
 	       ? MENU_SND_RING
 	     : r == SMM_SORT ? MENU_SND_RING | MENU_SND_NO_A : 0;
@@ -491,6 +505,13 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out)
 	if (inside) out[n++] = SMC_REMOVE;
 	out[n++] = SMC_DELETE;
 	return n;
+}
+
+int sys_menu_find(const menu_row *rows, int n, str_id label)
+{
+	for (int i = 0; i < n; i++)
+		if (rows[i].label == T(label)) return i;
+	return -1;
 }
 
 int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
@@ -594,9 +615,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		}
 		if (u->mp4) {
 			sm_mp4_row ids[SM_MP4_ROWS];
-			int k, n = sys_menu_mp4_rows(u->mp4_books ? 1 : u->mp4_videos ? 2
-			                              : u->mp4_all ? (u->mp4_songs ? 3 : 2) : 0,
-			                              u->mp4_both, u->no_wifi && !u->online, ids);
+			int k, n = sys_menu_mp4_rows((sm_mp4_place)u->mp4_place, u->mp4_music, u->mp4_vids,
+			                              u->no_wifi && !u->online, ids);
 
 			for (k = 0; k < n; k++) b->sound[k] = smm_sound(ids[k]);
 			for (k = 0; k < n; k++) b->id[k] = (unsigned char)ids[k];
@@ -605,18 +625,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 				for (k = 0; k < n; k++) b->choice[k] = u->smm_choice[ids[k]];
 			for (k = 0; k < n; k++)
 				switch (ids[k]) {
-				case SMM_COUNT:
-					out[k] = (menu_row){ u->mp4_books ? T(S_SYSMENU_MP4_BOOKS)
-					                     : u->mp4_videos ? T(S_SYSMENU_MP4_VIDEOS)
-					                     : u->mp4_all ? T(S_SYSMENU_MP4_TOTAL)
-					                     : T(S_SYSMENU_MP4_ALBUMS),
-					                     b->a, false };
-					break;
-				case SMM_SHOW:
-					out[k] = (menu_row){ T(S_SYSMENU_MP4_SHOW), u->mp4_books ? T(S_SYSMENU_MP4_AUDIOBOOKS)
-					                     : u->mp4_videos ? T(S_SYSMENU_MP4_VIDEOS)
-					                     : u->mp4_all ? T(S_SYSMENU_MP4_ALL)
-					                     : T(S_SYSMENU_MP4_MUSIC), true };
+				case SMM_RULE:
+					out[k] = MENU_RULE;
 					break;
 				case SMM_SORT:
 					out[k] = (menu_row){ T(S_SYSMENU_SORT_BY), u->sort ? u->sort
@@ -627,9 +637,6 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 				case SMM_VIEW:
 					out[k] = (menu_row){ T(S_SYSMENU_VIEW), T(u->listed ? S_SYSMENU_VIEW_LIST
 					                     : u->grid ? S_SYSMENU_VIEW_GRID : S_SYSMENU_VIEW_COVERS), true };
-					break;
-				case SMM_SHUFFLE:
-					out[k] = (menu_row){ T(S_SYSMENU_MP4_SHUFFLE), NULL, true };
 					break;
 				case SMM_SLEEP:
 					out[k] = (menu_row){ T(S_MP4_SLEEP), u->mp4_sleep ? u->mp4_sleep
@@ -797,6 +804,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The shape of the sound, for the output in use: its preset, Off on a
 	 * new card; A opens the page (src/eq.h) */
 	full[PM_EQ]           = (menu_row){ T(S_SYSMENU_EQUALIZER), u->eq ? u->eq : T(S_MENU_OFF_TITLE), true };
+	/* The speaker's tuning, on or off (src/spktune.h): the speaker's alone,
+	 * and the row says what was chosen with headphones in too */
+	full[PM_SPEAKER]      = (menu_row){ T(S_SYSMENU_IMPROVED_SPEAKER),
+	                                   u->speaker_tune ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	/* The launcher's own sounds: which of the three voices, or Off. Live on
 	 * every device and with every output; on a Bluetooth headset the sounds
 	 * are not played at all (src/uisound.h), and the row still says which
@@ -861,6 +872,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* SELECT held and a button, for every game here (src/hotkeys.h): A
 	 * opens the list, its keys drawn as the buttons */
 	full[PM_HOTKEYS]      = (menu_row){ ctl_page_name(CTL_HOTKEYS), NULL, true };
+	/* Rewind, fast forward and slow motion, for every game here: A opens
+	 * the list (src/hotkeys_screen.h) */
+	full[PM_SPEED]        = (menu_row){ T(S_SPEED_PAGE), NULL, true };
 	/* The sticks' calibration, the Controls tab's row (src/stickcal_screen.h):
 	 * A opens it */
 	full[PM_STICKS]       = (menu_row){ T(S_STICKS_ROW), u->sticks ? u->sticks : T(S_CONTROLS_DEFAULT), true };
@@ -977,6 +991,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
 	/* The Board's form on an idea, every build (src/report_screen.h) */
 	full[PM_IDEA]         = (menu_row){ T(S_REPORT_IDEA_ROW), NULL, true  };
+	/* The card's signed tests (src/boardtest_screen.h) */
+	full[PM_BOARDTEST]    = (menu_row){ T(S_BOARDTEST_ROW), NULL, true  };
 	/* Any game by its name, typed (src/search.h) */
 	full[PM_SEARCH]       = (menu_row){ T(S_SYSMENU_SEARCH), NULL, true  };
 	/* Warmer colors for the night (src/panelgamma.h): its value the mode;

@@ -21,7 +21,8 @@ CHECKS += check-sync
 #| keeps beside one, the PSP's without the shader caches PPSSPP makes for each handheld too, a line an earlier
 #| version's folder lacks sent for it alone with its owner's own lines kept, Staggered for 30 days); two saves
 #| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
-#| carries whose change won), each auto state with the save it was made with, a save alone after
+#| carries whose change won), the one in use always one of the two, two by one handheld asked about
+#| once and never for the same bytes, each auto state with the save it was made with, a save alone after
 #| a state, the pick under the game's names and the rest in the older copies at the folder's root,
 #| a refused resume set aside, and one put back; a game's save folder decided by its save, never by a cartridge's
 #| clock (`.rtc`) alone, the clock copied in with its save; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no
@@ -74,12 +75,12 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncpsp.c src/saveone.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncpsp.c src/saveone.c src/coresave.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/sync-check.c $(SYNC_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread
 
 # The engine around a game with tools/sync-fake.py as Syncthing: started on,

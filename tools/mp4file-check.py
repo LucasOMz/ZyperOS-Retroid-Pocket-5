@@ -130,14 +130,12 @@ def main():
         return check(walk.until(there), f'{k.upper()}: {what} ({at()})')
 
     def play(album):
-        """From the home: MP4's Library, Albums (its third row), `album`
-        (the card in front with None), its first song. The album played, or
-        None"""
+        """Open the selected album in Music and play its first song."""
         n = len(daemon.plays())
-        ok = to('select', lambda: at()[0] == 'MP4 / Library', 'the Library')
-        for row in (1, 2):
-            ok = ok and to('down', lambda: at()[1] == row, 'the next row')
-        ok = ok and to('a', lambda: at()[0] == 'mp4', "Albums, MP4's shelf")
+        ok = check(walk.to_mp4_category(dsock, 'Music') and at()[2] == 'Playlists', f'Music utility list ({at()})')
+        for row in ('Artists', 'Albums'):
+            ok = ok and to('down', lambda: at()[2] == row, row)
+        ok = ok and to('a', lambda: at()[0] == 'MP4 / Music / Albums', "MP4 album browser")
         for _ in range(8):
             if not ok or album is None or at()[2] == album:
                 break

@@ -56,6 +56,8 @@ void stats_begin(const char *tag, const char *file, unsigned now_ms);
 
 /* From the game tick. Writes at most one unsynced row, and usually nothing. */
 void stats_tick(unsigned now_ms);
+/* `ms` of the session were not played: the lid was shut over the game */
+void stats_away(unsigned ms);
 
 /* EXIT. The one write that is synced, on the path where the player is already
  * waiting for the shelf rather than for a game. `reason` is Diatom's own EXIT
@@ -175,9 +177,10 @@ bool stats_lookup(const char *tag, const char *file,
                   long *seconds, long *last);
 
 /* The games started last, newest first: each game once, by when it was last
- * started, up to `max` of them into `out`. Walks the session rows themselves
- * rather than a summary, so a card with more than STATS_MAX games played
- * still has its newest ones. For the home's Recents (src/shelfbuild.c).
+ * started, up to `max` of them into `out`; fewer asked are the first of
+ * more. Walks the session rows themselves rather than a summary, so a card
+ * with more than STATS_MAX games played still has its newest ones, from the
+ * newest back and no further than it takes. For the home's Recents (src/shelfbuild.c).
  * Returns how many. */
 typedef struct {
 	char tag[STATS_TAG_MAX];

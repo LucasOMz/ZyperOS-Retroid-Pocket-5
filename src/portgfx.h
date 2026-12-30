@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef ZYPEROS_PORTGFX_H
 #define ZYPEROS_PORTGFX_H
-/* Graphics, a port's own row on its details page: OpenGL or Vulkan.
+/* Graphics on every port's details page: Default or a choice of OpenGL and Vulkan.
  *
  * Only an FNA game has the choice. FNA draws through FNA3D, which has an
  * OpenGL renderer and a Vulkan one, and a port brings its own
@@ -13,11 +13,14 @@
  * (tools/portroot.c), and tells it to draw with Vulkan. The port's files
  * and its script stay as they are: a port's script sets its own library
  * path and often its own FNA3D_FORCE_DRIVER just before the game, and
- * calls nothing of the system's after that. Every other port draws with
- * OpenGL ES itself and has no row.
+ * calls nothing of the system's after that. Without a choice, the row
+ * says Default: the launcher leaves the port's renderer alone. It cannot
+ * infer a renderer from a missing or incompatible library.
  *
- * Vulkan is the start of a port only when it was measured faster with it,
- * same scene, picture checked (portgfx_measured); every other FNA port
+ * Vulkan is the start of a port only on a handheld where it was measured
+ * faster with it, same scene, picture checked (the profile's vulkan_ports,
+ * src/device/profile.h: Celeste is faster with Vulkan on the Pixel 2 and
+ * with OpenGL on the R36S, which has the same GPU); every other FNA port
  * starts with OpenGL, as its script set it, until the player picks Vulkan
  * here. Vulkan takes more memory (Celeste about 100 MB, TMNT: Shredder's
  * Revenge about 170 MB) and is not faster everywhere.
@@ -70,11 +73,12 @@ bool portgfx_fna(const char *dir, const char *script, char *lib, size_t n);
  * symbols are read (ELF, 64-bit, little-endian); a file that is not one, or
  * has no such function, does not fit. */
 bool portgfx_fits(const char *lib);
-/* Measured faster with Vulkan: the ports that start with it */
-bool portgfx_measured(const char *script);
+/* Whether `script` is one of `faster`: the ports measured faster with Vulkan
+ * on this handheld (its profile's vulkan_ports), "|" between, NULL for none */
+bool portgfx_measured(const char *faster, const char *script);
 /* What the port starts with: the kept word if it is one of the two, else
  * Vulkan for a measured port and OpenGL for every other */
-const char *portgfx_word(const char *kept, const char *script);
+const char *portgfx_word(const char *kept, const char *faster, const char *script);
 /* The one Left, Right and A step to */
 const char *portgfx_other(const char *word);
 /* As the row says it: the two names, the same in every language */

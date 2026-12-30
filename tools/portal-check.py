@@ -101,6 +101,7 @@ import argparse
 import base64
 import http.server
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -109,11 +110,16 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
 from types import SimpleNamespace
 import urllib.request
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readme_shots', ROOT / 'tools/readme-shots.py')
@@ -479,6 +485,106 @@ BRICK_FILES = ['ZyperOS-brick-update.txt', 'ZyperOS-v0.4.1-brick-update.zpk',
                'ZyperOS-brick-system.txt', 'ZyperOS-v0.4.1-brick-system.zpk']
 
 
+def channel_checks(page, base):
+    """#517: keep the same browser, including the files picked while GitHub was down."""
+    page.js("""(() => {
+        const original = window.fetch;
+        window.answers = { channel: 'stable', installed: '0.4.1', system: '0.4.1' };
+        window.fetch = async (url, opts) => {
+            if (url === window.ZYPEROS_RELEASES && window.offline) throw new TypeError('offline');
+            if (url === window.ZYPEROS_RELEASE_LIST && window.listDown) return new Response('', {status: 429});
+            const r = await original(url, opts);
+            if (url !== '/api/update') return r;
+            return Response.json({ ...await r.json(), ...window.answers });
+        };
+        window.recheck = async (channel, broken, installed = '0.4.1') => {
+            Object.assign(answers, { channel, installed });
+            window.listDown = broken;
+            await drawUpdate();
+            return document.getElementById('updbody').innerText;
+        };
+    })()""")
+    check('0.4.1 is the newest' in page.js("recheck('stable', false)"),
+          'Test to Stable in one page: no candidate')
+    check('hourly limit' in page.js("recheck('test', true)"),
+          'Stable to Test: a failed list cannot say the handheld is up to date')
+    check('0.5.0-rc.10 is out' in page.js("recheck('test', false)"),
+          'Test again: when the list comes back so does the candidate')
+    check('0.4.1 is out' in page.js("recheck('test', true, '0.4.0')") and
+          '0.5.0-rc.10 is out' in page.js("recheck('test', false, '0.4.0')"),
+          'a newer Stable release during an outage does not hide a candidate on the next look')
+
+    # Pick through the real file input. Count the handoff instead of sending a release.
+    names = ['ZyperOS-pixel2-update.txt', 'ZyperOS-v0.5.0-rc.10-pixel2-update.zpk']
+    page.js("window.sends = []; window.realSend = upSend; upSend = names => sends.push(names)")
+    page.js("recheck('stable', false, '0.4.0')")
+    check('0.4.1 is out' in page.js("recheck('test', true, '0.4.0')"), 'Stable fallback before losing the connection')
+    page.js("window.offline = true; drawUpdate()")
+    picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('updpicker')")
+    for name in names:
+        (base / name).write_text('fixture')
+    page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'], files=[str(base / n) for n in names])
+    check(page.until("document.querySelectorAll('#updbody .dz .have').length === 2 && !sends.length", 5),
+          'the picker keeps both files during the outage without sending them')
+    page.js("window.offline = window.listDown = false; document.querySelector('#updbody .dz button:last-child').click()")
+    upload = "Array.from(document.querySelectorAll('#updbody .dz button')).find(b => b.textContent === 'Upload')"
+    check(page.until(f"!!({upload}) && !sends.length", 5), 'recovery offers the complete selection without sending it')
+    check(page.js("""(async () => {
+        const list = 'ZyperOS-pixel2-update.txt';
+        await upTake([new File(['wrong'], list), new File(['wrong'], 'ZyperOS-v0.5.0-rc.9-pixel2-update.zpk')]);
+        return !sends.length && await upFiles.get(list).text() === 'fixture';
+    })()"""), 'reject the whole replacement if its pack is for another version')
+    check(page.js(f"({upload})?.click(); sends") == [names], 'one Upload sends both names without a second selection')
+
+    # The first notice of a channel change can come from the poll after
+    # checking the files. No install may follow that change.
+    result = page.js("""(async () => {
+        upSend = window.realSend;
+        const requests = [];
+        upPut = async name => { requests.push(name); };
+        api = async (method, path) => {
+            requests.push(path);
+            Object.assign(answers, { channel: 'stable', state: 'available', time: upd.time + 1 });
+        };
+        await upSend(needed());
+        await drawUpdate();
+        return [requests, upd.channel, upFiles.size, [...document.querySelectorAll('#updbody .dl a')].map(a => a.download)];
+    })()""")
+    check(result == [names + ['/api/update/check'], 'stable', 0, ['ZyperOS-pixel2-update.txt', 'ZyperOS-v0.4.1-pixel2-update.zpk']],
+          'a channel change during the check shows only Stable and stops before Install')
+
+
+def system_channel_checks(page):
+    """The Brick already has the folder, but its system slot still needs all four files."""
+    got = page.js("""(async () => {
+        const original = window.fetch;
+        const links = () => [...document.querySelectorAll('#updbody .dl a')].map(a => a.download);
+        const before = links();
+        let broken = true, offline = false;
+        window.fetch = async (url, opts) => {
+            if (offline && url === window.ZYPEROS_RELEASES) throw new TypeError('offline');
+            if (url === RELEASE_LIST) return broken ? new Response('', { status: 429 }) : Response.json([]);
+            const r = await original(url, opts);
+            if (url !== '/api/update') return r;
+            return Response.json({ ...await r.json(), channel: 'test' });
+        };
+        try {
+            await drawUpdate();
+            const fallback = links();
+            await upTake(fallback.slice(0, 3).map(name => new File(['part'], name)));
+            offline = true;
+            await drawUpdate();
+            const selected = () => document.querySelectorAll('#updbody .dz .have').length;
+            const kept = selected();
+            offline = broken = false;
+            await drawUpdate();
+            return [before, fallback, links(), kept, selected()];
+        } finally { window.fetch = original; await drawUpdate(); }
+    })()""")
+    check(got[:3] == [BRICK_FILES] * 3, 'an older system: all four files on Stable, on Test with 429 and after recovery')
+    check(got[3:] == [3, 3], 'three files stay selected if the same four-file release returns after an outage')
+
+
 class Downloads:
     """GitHub's release downloads, on another address than the page's as
     github.com is: /download/NAME sends on to /assets/NAME, which answers
@@ -576,28 +682,88 @@ class Board:
         self.httpd.server_close()
 
 
+def saved_pack(path, folder, files):
+    """A pack as Report a Bug saves it (src/logpack.c): `files`, {name: text},
+    in the one folder it has"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(path, 'w:gz', format=tarfile.GNU_FORMAT) as t:
+        d = tarfile.TarInfo(folder)
+        d.type, d.mode = tarfile.DIRTYPE, 0o755
+        t.addfile(d)
+        for name, text in files.items():
+            f = tarfile.TarInfo(f'{folder}/{name}')
+            f.size, f.mtime = len(text), 1798495380
+            t.addfile(f, io.BytesIO(text.encode()))
+
+
+def pack_files(data):
+    """{name without the pack's own folder: text} of a pack the page gave, None
+    for what is no .tar.gz"""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data)) as t:
+            return {m.name.partition('/')[2]: t.extractfile(m).read().decode() for m in t if m.isfile()}
+    except (tarfile.TarError, OSError, EOFError):
+        return None
+
+
+# "Download Them" as its link does it: the status, the file's name, its bytes
+DOWNLOAD_THEM = """(async () => {
+    const r = await fetch(document.getElementById('reportdl').href);
+    const b = new Uint8Array(await r.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+    return [r.status, (r.headers.get('content-disposition') || '').replace(/^.*filename="|"$/g, ''), btoa(s)];
+})()"""
+
+
 def report_logs(page, card, web):
     """Report a Bug's logs, saved on the card with no way out
     (src/reportsend.h): over the folders, sent to the Board through this
-    computer, the form opened with their ticket, the card's copy gone"""
+    computer, the form opened with their ticket, the card's copy gone. The box
+    can stay for days, so each of its buttons gives the logs of that moment,
+    the saved ones in them"""
     print("Report a Bug's logs on the card, sent through the computer:")
     board = Board()
+    os.environ['COPYFILE_DISABLE'] = '1'     # a Mac's tar: no ._ files beside the logs
     pack, link = card / 'ZyperOS/logs/zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
-    data = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
+    log = card / '.userdata/pixel2/logs/zyperos.log'
+    then = 'zyperos-logs-2026-12-28-2203'
+    dated = r'zyperos-logs-\d{4}-\d\d-\d\d-\d{4}'
+
+    def download():
+        status, name, data = page.js(DOWNLOAD_THEM)
+        return status, name, pack_files(base64.b64decode(data))
     try:
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
               'with none on the card, nothing of it shows')
         server.stop()
-        pack.parent.mkdir(parents=True, exist_ok=True)
-        pack.write_bytes(data)
+        saved_pack(pack, then, {'zyperos.log': 'the crash of the 28th\n', 'kernel.log': 'the kernel at that moment\n'})
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text(board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W\n')
+        log.parent.mkdir(parents=True, exist_ok=True)
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("!document.getElementById('report').hidden"),
               'the logs on the card show over the folders')
         msg = page.js("document.getElementById('reportmsg').textContent")
-        check('10 KB' in msg, f'with their size: {msg}')
+        check(page.js(f'human({pack.stat().st_size})') in msg, f'with their size: {msg}')
+
+        # A crash, a download, another crash, another download (Board 529:
+        # each gave the pack of the day before, the same bytes each time)
+        for crash in ('the first crash of the 29th\n', 'the second crash of the 29th\n'):
+            log.write_text(crash)
+            status, name, files = download()
+            check(status == 200 and files and files.get('zyperos.log') == crash,
+                  f'Download Them after {crash.strip()}: the logs of now, {files and files.get("zyperos.log")!r}')
+            check(re.fullmatch(dated + r'\.tar\.gz', name) and name[:23] != then[:23], f'named for the day: {name}')
+            check(files and files.get(then + '/zyperos.log') == 'the crash of the 28th\n' and
+                  files.get(then + '/kernel.log') == 'the kernel at that moment\n' and
+                  f'Saved by Report a Bug before: {then}\n' in files.get('about.txt', ''),
+                  f'the saved ones in it, and about.txt says where: {sorted(files or {})}')
+            # What the Board asks of every name in an archive (portal/src/scrub.js)
+            check(files and all(re.search(r'\.(log|txt)(\.\d{1,3})?$', n) for n in files), 'log files alone, no archive in it')
+        check(pack.exists() and link.exists(), 'a download takes nothing off the card')
+
         # The Board's limit first: said, and the logs stay
         board.status = 429
         page.js("document.getElementById('reportgo').click()")
@@ -607,7 +773,10 @@ def report_logs(page, card, web):
         board.status = 201
         page.js("document.getElementById('reportgo').click()")
         check(page.until("!document.getElementById('reportopen').hidden", 15), 'the Board took them')
-        check(board.preflight and board.got == data, 'sent as they are on the card, with the CORS preflight')
+        got = pack_files(board.got) or {}
+        check(board.preflight and got.get('zyperos.log') == crash and
+              got.get(then + '/zyperos.log') == 'the crash of the 28th\n',
+              f'sent with the logs of now and the saved ones, with the CORS preflight: {sorted(got)}')
         href = page.js("document.getElementById('reportlink').href")
         check(href == board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W&t=abcdefghjk', f'the form, with the ticket: {href}')
         for _ in range(50):
@@ -617,11 +786,35 @@ def report_logs(page, card, web):
         check(not pack.exists() and not link.exists(), 'the card keeps no copy once the Board has them')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
               'and, loaded again, the page shows nothing of it')
+
+        # One that cannot go in: the logs of now all the same, the file's name
+        # says so, and the card keeps what the Board did not get
+        whole = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
+        pack.write_bytes(whole)
+        board.got = None
+        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden"), 'a damaged one shows')
+        status, name, files = download()
+        check(status == 200 and files and files.get('zyperos.log') == crash and
+              re.fullmatch(dated + r'-without-saved\.tar\.gz', name) and
+              'not in this pack, still on the card in ZyperOS/logs' in files.get('about.txt', ''),
+              f'the logs of now, and the name says it is not in them: {name}')
+        page.js("document.getElementById('reportgo').click()")
+        check(page.until("!document.getElementById('reportopen').hidden", 15) and
+              (pack_files(board.got) or {}).get('zyperos.log') == crash, 'the Board took the logs of now')
+        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden") and
+              pack.read_bytes() == whole, 'and the card keeps the one it did not get')
+
+        # None can be made: the handheld's words, not that the Board is away
+        log.unlink()
+        page.js("document.getElementById('reportgo').click()")
+        check(page.until("document.getElementById('reportmsg').textContent === 'the logs could not be packed'") or
+              print('   ', page.js("document.getElementById('reportmsg').textContent")), 'no pack made: said as it is')
         server.stop()
     finally:
         board.close()
         pack.unlink(missing_ok=True)
         link.unlink(missing_ok=True)
+        log.unlink(missing_ok=True)
 
 
 # The release list on the Test channel (docs/updates.md, "Channels"): rc.9
@@ -1148,6 +1341,7 @@ def main():
     ap.add_argument('--chrome', default=rs.CHROME)
     ap.add_argument('--album', action='store_true', help='the page\'s Album alone')
     ap.add_argument('--borders', action='store_true', help='the page\'s Borders alone')
+    ap.add_argument('--report', action='store_true', help='Report a Bug\'s logs alone')
     args = ap.parse_args()
     if not Path(args.chrome).is_file():
         print(f'FAIL: no browser at {args.chrome} (--chrome PATH)')
@@ -1165,6 +1359,9 @@ def main():
         (card / 'Roms/NES/.media').mkdir()
         page = Page(args.chrome, base)
         try:
+            if args.report:
+                report_logs(page, card, web)
+                return 1 if failures else 0
             if not args.borders:
                 album(page, card, web)
             if args.album:
@@ -1462,6 +1659,8 @@ def main():
                       ('Test: the newest release candidate, no test card, draft or kit' if chan == 'test'
                        else 'Stable: the latest release, the list not read') + ': ' +
                       str(page.js("document.getElementById('updbody').innerText.split('\\n')[0]")))
+                if chan == 'test':
+                    channel_checks(page, base)
                 server.stop()
 
             # A Brick on 0.4.1 whose system is still 0.4.0: four files, the
@@ -1503,6 +1702,7 @@ def main():
                                  ".test(document.getElementById('updbody').textContent)"),
                       'a system behind its folder: the heading names the system\'s version: ' +
                       str(page.js("document.getElementById('updbody').innerText.split('\\n')[0]")))
+                system_channel_checks(page)
                 step1 = "document.querySelectorAll('#updbody .steps > li:first-child .i-down')"
                 links = page.js(f"[...{step1}].map((a) => [a.textContent, a.href || ''])") or []
                 check(links == [[n, f'{github.origin}/download/{n}'] for n in BRICK_FILES],

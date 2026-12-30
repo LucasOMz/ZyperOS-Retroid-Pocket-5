@@ -22,10 +22,12 @@
 
 #include <pthread.h>
 #include <sqlite3.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int fails;
@@ -451,6 +453,12 @@ static bool collect(const char *key, const char *value, void *ctx)
 	return true;
 }
 
+static bool stop_after_one(const char *key, const char *value, void *ctx)
+{
+	collect(key, value, ctx);
+	return false;
+}
+
 static void prefix_scan(void)
 {
 	db *d;
@@ -488,6 +496,17 @@ static void prefix_scan(void)
 	db_each_prefix(d, "nothing.", collect, got);
 	ck(!got[0], "an empty namespace yields nothing rather than everything");
 	db_close(d);
+
+	/* An empty result is complete. An interrupted read of folder rules
+	 * cannot be used to decide which videos can write their positions. */
+	ck(db_init_follower(DEV, LIB) && !db_lib(), "the follower opens only the device database");
+	ck(db_library_prefix_current("nothing.", collect, got) && !got[0], "no rules is a successful scan");
+	ck(!db_library_prefix_current("zz.", stop_after_one, got) && !strcmp(got, "zz.GB=b;"),
+	   "a partial scan is not a complete set of rules");
+	got[0] = '\0';
+	ck(db_library_prefix_current("zz.", collect, got) && !strcmp(got, "zz.GB=b;zz.NES=a;"),
+	   "the next complete scan sees both rows");
+	db_shutdown();
 }
 
 /* The old screens' strength (src/strength.h): shader_strength.<TAG> beside
@@ -822,11 +841,6 @@ static void a_start_reads_the_settings_whole(void)
 			ck(db_has(plain, keys[i]) == db_has(db_dev(), keys[i]), "the same has");
 		}
 		for (i = 0; i < sizeof globs / sizeof *globs; i++) {
-			memset(&a, 0, sizeof a);
-			memset(&b, 0, sizeof b);
-			db_each_glob(plain, globs[i], walked, &a);
-			db_each_glob(db_dev(), globs[i], walked, &b);
-			ck(a.rows == b.rows && !strcmp(a.text, b.text), "the same walk by a glob");
 			ck(db_any_glob(plain, globs[i]) == db_any_glob(db_dev(), globs[i]), "the same any");
 		}
 		memset(&a, 0, sizeof a);
@@ -836,8 +850,10 @@ static void a_start_reads_the_settings_whole(void)
 		ck(a.rows == 2 && b.rows == 2 && !strcmp(a.text, b.text), "the same walk by a prefix");
 		db_set_str(plain, "volume", "14");
 		ck(db_get_int(db_dev(), "volume", 0) == 13, "another handle's write is not seen while they are kept");
+		ck(db_in_memory(db_dev()) && !db_in_memory(plain), "one is in memory, the other is not");
 		if (turn) db_kept_end();
 		else db_set_str(db_dev(), "own", "1");
+		ck(!db_in_memory(db_dev()), "and it ends with a write");
 		ck(db_get_int(db_dev(), "volume", 0) == 14, "from the first write, or db_kept_end, the table answers");
 		ck(turn || db_get_int(db_dev(), "own", 0) == 1, "and has the write");
 		db_set_int(plain, "volume", 13);
@@ -877,8 +893,179 @@ static void the_first_home_has_its_settings(void)
 	scrub();
 }
 
-int main(void)
+/* A card with no room, below SQLite: the system's own files, but that a file
+ * does not grow, the -shm has no place, and with NO_NAME no new file is made */
+enum { ROOM, NO_ROOM, NO_NAME };
+static int card_is;
+static sqlite3_vfs card, *disk;
+/* The database's functions and the -wal's are two tables */
+static struct { sqlite3_io_methods on_card; const sqlite3_io_methods *on_disk; } kinds[4];
+
+static const sqlite3_io_methods *disk_of(const sqlite3_file *f)
 {
+	int i;
+
+	for (i = 0; f->pMethods != &kinds[i].on_card; i++) { }
+	return kinds[i].on_disk;
+}
+
+static int card_shm(sqlite3_file *f, int page, int size, int extend, void volatile **p)
+{
+	if (card_is == ROOM) return disk_of(f)->xShmMap(f, page, size, extend, p);
+	*p = NULL;
+	return SQLITE_IOERR_SHMSIZE;
+}
+
+static int card_write(sqlite3_file *f, const void *b, int n, sqlite3_int64 at)
+{
+	sqlite3_int64 size = 0;
+
+	if (card_is != ROOM && (disk_of(f)->xFileSize(f, &size) != SQLITE_OK || at + n > size)) return SQLITE_FULL;
+	return disk_of(f)->xWrite(f, b, n, at);
+}
+
+static int card_open(sqlite3_vfs *v, sqlite3_filename name, sqlite3_file *f, int flags, int *out)
+{
+	int rc, i;
+
+	(void)v;
+	if (card_is == NO_NAME && name && (flags & SQLITE_OPEN_WAL) && access(name, F_OK)) return SQLITE_CANTOPEN;
+	rc = disk->xOpen(disk, name, f, flags, out);
+	if (rc != SQLITE_OK || !f->pMethods) return rc;
+	for (i = 0; i < 4 && kinds[i].on_disk && kinds[i].on_disk != f->pMethods; i++) { }
+	if (i == 4) { ck(0, "a fifth kind of file"); return rc; }
+	if (!kinds[i].on_disk) {
+		kinds[i].on_disk = f->pMethods;
+		/* as long as its version says: no more is there to read */
+		memcpy(&kinds[i].on_card, f->pMethods, f->pMethods->iVersion >= 3 ? sizeof kinds[i].on_card
+		       : f->pMethods->iVersion == 2 ? offsetof(sqlite3_io_methods, xFetch) : offsetof(sqlite3_io_methods, xShmMap));
+		if (kinds[i].on_card.xShmMap) kinds[i].on_card.xShmMap = card_shm;
+		kinds[i].on_card.xWrite = card_write;
+	}
+	f->pMethods = &kinds[i].on_card;
+	return rc;
+}
+
+static void is(db *d, const char *key, const char *want, const char *what)
+{
+	char v[64] = "";
+
+	db_get_str(d, key, v, sizeof v, "the shipped one");
+	ck(!strcmp(v, want), what);
+}
+
+static const char *g_self;      /* this program, to start again */
+
+/* A full card gave no room for the -shm, the open was given up, and the
+ * launcher came up on the shipped defaults with every setting on the card
+ * (2026-12-27) */
+static void a_full_card_keeps_its_settings(void)
+{
+	char side[256];
+	struct stat st;
+	db *d;
+	pid_t p;
+	int said = 0;
+
+	scrub();
+	disk = sqlite3_vfs_find(NULL);
+	card = *disk;
+	card.zName = "card";
+	card.pNext = NULL;
+	card.xOpen = card_open;
+	ck(sqlite3_vfs_register(&card, 1) == SQLITE_OK, "a card for SQLite");
+	card_is = ROOM;
+	ck(db_init(DEV, LIB, BOOT), "a card with room opens");
+	db_set_str(db_dev(), "night.mode", "auto");
+	db_set_str(db_lib(), "timezone", "America/Sao_Paulo");
+	db_shutdown();
+
+	card_is = NO_ROOM;
+	ck(db_init(DEV, LIB, BOOT), "a card with no room opens");
+	is(db_dev(), "night.mode", "auto", "no room: the player's mode");
+	is(db_lib(), "timezone", "America/Sao_Paulo", "no room: the player's zone");
+	d = db_open(DEV, DB_DEVICE);
+	ck(d != NULL, "no room: a second program beside it opens");
+	is(d, "night.mode", "auto", "no room: and it has the player's mode too");
+	db_close(d);
+	db_full_said(true);
+	card_is = ROOM;
+	db_set_str(db_dev(), "volume", "9");
+	card_is = NO_ROOM;
+	ck(!db_full_said(true), "no room: nothing to say before a setting is changed");
+	ck(!db_set_str(db_dev(), "night.mode", "dark"), "no room: a setting that is not kept says so");
+	is(db_dev(), "night.mode", "auto", "no room: and the old one stays");
+	ck(!db_full_said(false) && !db_full_said(true), "no room: the start's own is forgotten");
+	ck(!db_set_str(db_dev(), "night.mode", "dark") && db_full_said(true) && !db_full_said(true), "no room: the player is told once");
+	ck(!db_del(db_dev(), "night.mode") && !db_set_str(db_lib(), "timezone", "UTC") && !db_full_said(true),
+	   "no room: and not again for the next ones");
+	card_is = ROOM;
+	ck(db_set_str(db_dev(), "night.mode", "dark"), "room made: a setting is kept at once");
+	ck(!db_full_said(true), "room made: nothing to say");
+	card_is = NO_ROOM;
+	ck(db_begin(db_dev()) && !(db_del(db_dev(), "night.mode") && db_commit(db_dev())) && db_full_said(true),
+	   "full again: told again, for a setting in a transaction too");
+	card_is = ROOM;
+	db_commit_kept(db_dev(), false);
+	is(db_dev(), "night.mode", "dark", "full again: it is as it was");
+	db_shutdown();
+	ck(db_init(DEV, LIB, BOOT), "room made: the next start opens");
+	is(db_dev(), "night.mode", "dark", "room made: and it is there at the next start");
+	is(db_lib(), "timezone", "America/Sao_Paulo", "room made: the zone is still the player's");
+	db_shutdown();
+
+	/* A launcher that was killed left its last settings in the -wal */
+	fflush(stdout);
+	if (!(p = fork())) {
+		execl(g_self, g_self, "--killed", DEV, (char *)NULL);
+		_exit(127);
+	}
+	ck(p > 0 && waitpid(p, &said, 0) == p && WIFEXITED(said) && !WEXITSTATUS(said), "a launcher that is killed");
+	snprintf(side, sizeof side, "%s-wal", DEV);
+	ck(!stat(side, &st) && st.st_size > 0, "it left a -wal");
+	card_is = NO_ROOM;
+	d = db_open(DEV, DB_DEVICE);
+	ck(d != NULL, "no room, with a -wal: opens");
+	is(d, "night.mode", "light", "no room, with a -wal: its settings are read too");
+	db_close(d);
+	card_is = ROOM;
+	db_close(db_open(DEV, DB_DEVICE));
+
+	/* No new file at all: only what is there, read */
+	card_is = NO_NAME;
+	d = db_open(DEV, DB_DEVICE);
+	ck(d != NULL, "no new file: opens");
+	is(d, "night.mode", "light", "no new file: the player's mode");
+	ck(!db_set_str(d, "night.mode", "auto"), "no new file: nothing is kept, and it says so");
+	db_close(d);
+	card_is = ROOM;
+	d = db_open(DEV, DB_DEVICE);
+	is(d, "night.mode", "light", "no new file: as it was at the next start");
+	db_close(d);
+
+	/* No database on a card with no room: none is made up */
+	scrub();
+	card_is = NO_NAME;
+	ck(!db_open(DEV, DB_DEVICE), "no database and no room: none");
+	card_is = ROOM;
+	sqlite3_vfs_unregister(&card);
+	scrub();
+}
+
+/* The launcher that is killed (a_full_card_keeps_its_settings), a program of
+ * its own: macOS's log, which its SQLite writes to, crashes now and then in a
+ * process that was only forked */
+static int killed(const char *path)
+{
+	db *d = db_open(path, DB_DEVICE);
+
+	_exit(!d || !db_set_str(d, "night.mode", "light"));
+}
+
+int main(int argc, char **argv)
+{
+	if (argc == 3 && !strcmp(argv[1], "--killed")) return killed(argv[2]);
+	g_self = argv[0];
 	if (!mkdtemp(test_dir)) { perror("mkdtemp"); return 1; }
 	snprintf(DEV, sizeof DEV, "%s/device.db", test_dir);
 	snprintf(LIB, sizeof LIB, "%s/library.db", test_dir);
@@ -902,6 +1089,7 @@ int main(void)
 	one_connection_two_threads();
 	a_start_reads_the_settings_whole();
 	the_first_home_has_its_settings();
+	a_full_card_keeps_its_settings();
 	cleanup();
 
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }

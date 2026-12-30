@@ -887,6 +887,61 @@ ZY_PUBLIC bool zy_card_bios_optional(zy_app *app, const char *name);
  * a handheld they are the last the system said. */
 ZY_PUBLIC bool zy_card_progress(zy_app *app, unsigned id, unsigned long long *done, unsigned long long *total);
 
+/* ---- This is there now ----
+ *
+ * The system knows a thing on a card by its path: a song's line in a
+ * playlist or in the favorites, its plays, an album's picture, how far a
+ * book or a video was played. An app that moves or renames a file or a
+ * folder says so, and those follow it. An app that moves things and does
+ * not say so leaves each of them naming a place that is empty.
+ *
+ * A game is not one of them. Its saves, its states, its favorite and its
+ * time played go by its file's name, and they stay behind when an app
+ * renames the file. Rename in the game's details, in the launcher (X on
+ * the game), takes them all along.
+ *
+ * Say each move RIGHT AFTER IT IS MADE, with the place the thing was at and
+ * the place it is at now, each a path the app has under zy_dir(app,
+ * ZY_DIR_CARD) or ZY_DIR_CARD2; a move from one card to the other is one
+ * pair. A folder is one pair for all that is in it. A chain and a swap are
+ * said as they are made, a move a pair: the system folds them.
+ *
+ * True means TAKEN, not true: the call does not wait, and there is no
+ * event. The system proves the whole list once, after the app has ended:
+ * a pair whose new place is not there then (or is a file where a folder
+ * was said, or is reached through a link), or whose old place still has
+ * something that no other pair of the list put there, is left out, and
+ * the rest follows. Where the system already keeps something for the new
+ * place, that stays; what it kept for the old one stays there too.
+ * Nothing of the player's is written over, and nothing is deleted.
+ *
+ * False, with zy_error saying why, and nothing said: the app is not
+ * allowed the card; a path is not a place of a card that an app writes
+ * (one of the system's folders, a hidden name, a step back; at a card's
+ * top itself, a name that zy_card_own says is ZyperOS's); nothing is at the
+ * new place. An app does nothing about these: they are faults of the call,
+ * for the one who writes the app.
+ *
+ * False also where the system did not take a move that was made (its pipe
+ * stayed full for two seconds), and where both places are ones an app
+ * writes, something is at the new one, and the system cannot follow one of
+ * them (a move into or out of a hidden folder such as Music/.trash, a
+ * name it does not take, a path of more than 511 bytes under its card). Do not say that move again, and go on: the
+ * library tells the system that a move is missing. A list of moves that
+ * lacks one says nothing true of the others, so the system then follows
+ * NONE of this run's moves; the files themselves are as the app left them.
+ * The same where an app says more than 4096 moves in one run, and where
+ * it moves a thing and does not say so: say every move, or the marks stay
+ * behind for all. And where the power goes while the app runs, none of
+ * that run's moves are followed: only marks are lost by it, no file.
+ * On a computer there is no system to tell: the call judges the two paths
+ * the same way and says so. */
+
+/* One move that was made: `from` is where the file or the folder was, `to`
+ * where it is now. True: the system took it, to follow once the app has
+ * ended. False: not said, and zy_error says why (above). */
+ZY_PUBLIC bool zy_moved(zy_app *app, const char *from, const char *to);
+
 /* ---- Sent to another handheld ----
  *
  * For an app the player allowed the card. The app names files and folders
@@ -1031,7 +1086,7 @@ typedef struct {
 ZY_PUBLIC const zy_theme *zy_theme_of(zy_app *app);
 
 /* The player's language as the system names it: "en", "es", "pt-BR", "fr",
- * "de", "it", "vi", "zh-Hans", "ja", "ko". "en" where nothing says. */
+ * "de", "it", "vi", "zh-Hans", "ja", "ko", "ru". "en" where nothing says. */
 ZY_PUBLIC const char *zy_lang(zy_app *app);
 
 /* The app's own words in the player's language. The pack carries a file a
@@ -1052,7 +1107,7 @@ ZY_PUBLIC const char *zy_tr(zy_app *app, const char *key);
  * The system's typeface, Lexend, in the sizes the system writes in
  * (<zyper/tokens.h>'s ZY_TYPE_*): the title's and the game title's are
  * SemiBold and the rest Regular. Nothing on a handheld's screen is written smaller than chrome. A
- * line in Chinese, Japanese or Korean is drawn in the system's faces for
+ * line in Chinese, Japanese, Korean or Cyrillic is drawn in the system's faces for
  * them; a character no face has is left out, never drawn as a box. */
 typedef enum {
 	ZY_TEXT_TITLE,     /* 60 units: a screen's title, the name under the cursor */
@@ -1170,7 +1225,8 @@ ZY_PUBLIC int zy_text_fit(zy_app *app, zy_text_role role, int x, int y, int w, z
  * zy_text_fit or zy_font_fit). A sliding line moves only as the app draws
  * it again, so an app that draws when something changes asks this after
  * zy_present: while it is true, draw the next frame too; once it is false,
- * the screen can stand still. A line that fits never slides. */
+ * the screen can stand still. A line that fits never slides. True too while
+ * a bottom sheet rises (zy_sheet_draw). */
 ZY_PUBLIC bool zy_sliding(zy_app *app);
 
 /* ---- Shapes ---- */
@@ -1475,6 +1531,59 @@ ZY_PUBLIC int zy_details(zy_app *app, const zy_details_menu *menu);
  * The library's own, good until zy_close. */
 ZY_PUBLIC const char *zy_details_word(zy_app *app);
 
+/* ---- The bottom sheet ----
+ *
+ * What the thing on the screen is set to, with that thing still in sight: a
+ * panel risen from the screen's foot over the app's own page, as the system
+ * has over a song, a picture and a video. A title, up to three lines of
+ * facts, a rule and the rows, six in sight; where there are more, a small
+ * triangle says on which side and a bar at the panel's right side how far.
+ *
+ * It is a drawing and no loop: the page under it is the app's, which draws
+ * it first and the sheet over it each frame, so a row that changes the page
+ * shows at once what it changed. The cursor and the buttons are the app's
+ * too, and they are the system's: Up and Down go from row to row, Left,
+ * Right and A turn the row's value, B closes the sheet. For what can be
+ * done with an item of a list the menu is zy_details. */
+
+/* The most lines under a sheet's title */
+#define ZY_SHEET_LINES 3
+
+typedef struct {
+	const char *word;    /* in Title Case: "Line Space" */
+	const char *value;   /* what it is set to, at its right end: "Normal"; NULL for none */
+	bool        dead;    /* it does nothing here: dim, and the cursor still stops on it */
+} zy_sheet_row;
+
+typedef struct {
+	const char         *title;                 /* one line, cut with its sign where it is too long */
+	const char         *line[ZY_SHEET_LINES];  /* facts under it */
+	int                 n_lines;               /* how many of them, 0 to ZY_SHEET_LINES */
+	const zy_sheet_row *rows;
+	int                 n, cursor;             /* all the rows, and the one under the cursor */
+	int                 top;                   /* the first in sight: what the last zy_sheet_draw returned, 0 as it opens */
+	unsigned            at;                    /* zy_time as it opened, which it rises from; 0 for a sheet at rest */
+	unsigned            now;                   /* zy_time as the frame began, for every call of the frame; 0 to read it at each */
+} zy_sheet;
+
+/* Draw the scrim over the page and the sheet on it. Returns the first row
+ * in sight: `top`, or as little past it as brings the cursor's row in; the
+ * app keeps it for the next frame. While the sheet rises zy_sliding is
+ * true, so an app that draws when something changes draws the next frame
+ * too. A line or a row's words too long for their place are cut with their
+ * sign, and slide on the row under the cursor. -1 with nothing drawn
+ * (zy_error) for a sheet with no rows, a cursor on none of them, or an app
+ * with ZY_OWN_GL. */
+ZY_PUBLIC int zy_sheet_draw(zy_app *app, const zy_sheet *sheet);
+
+/* Where row `row` of that sheet is drawn, in units, between the panel's
+ * paddings: for a value that is no word, which the app draws itself over
+ * the sheet (a scale of dots), its right end at x + w. Any of the four may
+ * be NULL. False for a row that is not in sight. While the sheet rises its
+ * place is the clock's: put zy_time in the sheet's `now` once a frame, and
+ * the value stands on its row. */
+ZY_PUBLIC bool zy_sheet_row_box(zy_app *app, const zy_sheet *sheet, int row, int *x, int *y, int *w, int *h);
+
 /* ---- A typeface of the app's own ----
  *
  * For a page of a book, a file's name in a face of its own, a line in
@@ -1506,7 +1615,7 @@ enum {
  * or slanted, and an app that has the cut opens that file with no style.
  *
  * A character the face lacks is drawn in the system's faces where they have
- * it (Lexend, and its cuts for Chinese, Japanese and Korean), on the same
+ * it (Lexend, and its faces for Chinese, Japanese, Korean and Cyrillic), on the same
  * baseline; one no face has is left out. A size over 400 pixels an em is
  * opened at 400. NULL where it cannot (zy_error): no such file, not a font,
  * an app with ZY_OWN_GL. */

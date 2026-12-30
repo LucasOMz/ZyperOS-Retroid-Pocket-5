@@ -92,5 +92,12 @@ int main(void)
 	   "a renderer that is neither is shown as it is");
 	ck(vkstart_picked("PSP", "Game.cso", "dolphin_renderer", "Vulkan") && !vkstart_failed("PSP", "Game.cso", "1.1.3"),
 	   "and Vulkan chosen in any of them is the way back");
+	/* The Nintendo 64's Vulkan core, whose option has its own words */
+	vkstart_note("N64", "Game.z64", "1.1.3");
+	ck(!strcmp(vkstart_shown("N64", "Game.z64", "1.1.3", "arq_n64_renderer", "vulkan"), "gl") &&
+	   !strcmp(vkstart_shown("N64", "Game.z64", "1.1.3", "arq_n64_renderer", "cpu"), "cpu"),
+	   "arqN64's row says its own word for OpenGL, and its CPU renderer stays");
+	ck(vkstart_picked("N64", "Game.z64", "arq_n64_renderer", "vulkan") && !vkstart_failed("N64", "Game.z64", "1.1.3"),
+	   "Vulkan chosen there: offered Vulkan again");
 	return g_fails ? 1 : 0;
 }

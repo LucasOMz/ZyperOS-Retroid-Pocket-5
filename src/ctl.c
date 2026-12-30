@@ -425,6 +425,17 @@ bool ctl_menu_read(const char *dir, char *out, size_t n)
 	return ok && out[0];
 }
 
+bool ctl_menu_select(const char *dir, const char *flag)
+{
+	char w[16];
+	FILE *f;
+
+	if (ctl_menu_read(dir, w, sizeof w) && !strcmp(w, "select")) return false;
+	if ((f = fopen(flag, "w"))) fclose(f);
+	ctl_menu_write(dir, "select");
+	return true;
+}
+
 bool ctl_port_write(const char *dir, int pid, long since, const char *path)
 {
 	char p[CTL_PATH], tmp[CTL_PATH + 8];

@@ -24,17 +24,29 @@ static int fed_of(const char *w)
 	return USBPOWER_FED_UNTOLD;
 }
 
+/* there='s, the same way */
+static int there_of(const char *w)
+{
+	/* in USBPOWER_THERE_* order */
+	static const char *const ends[] = { "-", "nothing", "computer", "charger" };
+
+	for (int i = 0; i < (int)(sizeof ends / sizeof ends[0]); i++)
+		if (!strcmp(w, ends[i])) return i;
+	return USBPOWER_THERE_UNTOLD;
+}
+
 bool usbpower_parse(const char *text, usb_power *o)
 {
-	char role[16] = "", fed[16] = "-";
+	char role[16] = "", fed[16] = "-", there[16] = "-";
 	int ask = 0, computer = 0, automatic = 0, paused = 0, got;
 
 	memset(o, 0, sizeof *o);
 	if (!text)
 		return false;
-	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s",
-	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed);
-	if (got < 7 || got > 9)
+	o->contact = -1;
+	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s there=%15s contact=%d",
+	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed, there, &o->contact);
+	if (got < 7 || got > 11)
 		return false;
 	if (strcmp(role, "host") && strcmp(role, "device"))
 		return false;
@@ -44,13 +56,14 @@ bool usbpower_parse(const char *text, usb_power *o)
 	o->paused = paused == 1;
 	o->host = !strcmp(role, "host");
 	o->fed = fed_of(fed);
+	o->there = there_of(there);
 	o->known = true;
 	return true;
 }
 
 bool usbpower_read(const char *dir, usb_power *o)
 {
-	char path[256], text[128];
+	char path[256], text[160];
 	ssize_t got;
 	int fd;
 
@@ -240,7 +253,7 @@ bool usbpower_said_ends(int say, unsigned plug, const usb_power *p)
 {
 	if (say == USBPOWER_SAY_NONE || !p->known || p->plug != plug || p->pin != 1)
 		return true;
-	if (say == USBPOWER_SAY_PHONE || say == USBPOWER_SAY_IPHONE)
+	if (say == USBPOWER_SAY_PHONE || say == USBPOWER_SAY_IPHONE || say == USBPOWER_SAY_IPHONE_NET)
 		return !p->host && p->vbus == 1;
 	return p->vbus == 1 || p->host;
 }

@@ -8,6 +8,7 @@
 #include "favorites.h"
 #include "launch_screen.h"
 #include "panel.h"
+#include "mp4_screen.h"
 #include "shelf_draw.h"
 #include "share_screen.h"
 #include "shelfbuild.h"
@@ -144,12 +145,39 @@ static void album_from_home(app *a)
 	memset(&a->in, 0, sizeof a->in);
 }
 
+/* The home's L1 or R1 pressed, and the system it jumped from */
+static struct {
+	in_button b;
+	int from;
+} g_jumped = { IN_NONE, 0 };
+
+/* L1 or R1 down just before MENU was MENU's chord (src/inengine.h): the
+ * system to go back to and in `dir` the way there, the cursor's own and 0 for
+ * no such jump. Once: the chord is held for many frames. */
+static int jump_back(app *a, int n, int *dir)
+{
+	const in_button b = g_jumped.b;
+
+	*dir = 0;
+	if (a->in.pressed[IN_L1] || a->in.pressed[IN_R1]) {
+		g_jumped.b = a->in.pressed[IN_L1] ? IN_L1 : IN_R1;
+		g_jumped.from = a->sys_cursor;
+		return a->sys_cursor;
+	}
+	if (b == IN_NONE || a->in.down[b]) return a->sys_cursor;
+	g_jumped.b = IN_NONE;
+	if (!plat_menu_holds(b) || g_jumped.from >= n || g_jumped.from == a->sys_cursor) return a->sys_cursor;
+	*dir = b == IN_L1 ? +1 : -1;
+	a->home.grid_ax = -1;
+	return g_jumped.from;
+}
+
 void update_systems(app *a)
 {
 	int n = a->sys.count;
 
-	/* No games: the empty home's keys (and MP4 alone is no shelf to move
-	 * on). No systems at all also means the modulo below divides by zero:
+	/* Nothing to open: the empty home's keys.
+	 * No systems at all also means the modulo below divides by zero:
 	 * the first press of left or right took the launcher down with SIGFPE
 	 * the moment empty systems started being hidden. */
 	if (no_games(a)) { empty_keys(a); return; }
@@ -185,6 +213,7 @@ void update_systems(app *a)
 	 * on every layout */
 	bool grid = a->home_layout == HOME_GRID;
 
+	a->sys_cursor = jump_back(a, n, &dir);
 	if (in_repeat_even(&a->in, back)) {
 		sb = back;
 		if (!grid || a->sys_cursor > 0 || a->in.pressed[back]) {
@@ -235,7 +264,7 @@ void update_systems(app *a)
 		if (dir) load_later(a);
 		if (sb != IN_NONE) step_sound(a, sb, was, a->sys_cursor);
 		if (a->in.pressed[IN_ACCEPT]) {
-			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
+			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_browse(a);
 			else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
 			else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 			else home_accepted(a);
@@ -263,9 +292,9 @@ void update_systems(app *a)
 	if (a->sys_cursor == was) dir = 0;
 	if (dir) load_later(a);
 	if (sb != IN_NONE) step_sound(a, sb, was, a->sys_cursor);
-	/* MP4's card opens MP4, the one SELECT opens - see update_games. */
+	/* The MP4 card opens its home. Quick Settings can go straight to the player. */
 	if (a->in.pressed[IN_ACCEPT]) {
-		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
+		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_browse(a);
 		else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
 		else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 		else home_accepted(a);
@@ -392,8 +421,8 @@ int shelf_move(app *a, sysview *v)
 	in_button jup = IN_UP, jdn = IN_DOWN;
 	in_button sb = IN_NONE;              /* the step's button, for its sound */
 	int dir = 0, was = v->cursor;
-	/* L1/R1's jump: a screenful of covers, or of the list's rows */
-	int page = v->listed ? gl_in_sight() : CF_WINDOW;
+	/* L1/R1's page: the list's rows in sight, or the grid's below */
+	int page = v->listed ? gl_in_sight() : 1;
 
 	/* The list (MENU > View) is the row turned: Up and Down step along it,
 	 * Left and Right jump a letter (DESIGN.md 11.39) */
@@ -468,23 +497,22 @@ int shelf_move(app *a, sysview *v)
 	if (v->ref && (v->listed || v->grid) && v->cursor != was && in_held_every(&a->in) > 0 &&
 	    in_held_every(&a->in) < REPEAT_RATE_MS)
 		shelf_jump_say(a, v, v->cursor);
-	/* L1/R1 jump a screenful, so a long shelf is crossable. On the list and
+	/* L1/R1 jump, so a long shelf is crossable. On the list and
 	 * the grid they page as every list does (gg_page, DESIGN.md 11.3): on
 	 * to the end, then a press round and a held one stopping there. The
-	 * cover row and the Video view's band go round, as the home's row does;
-	 * wrapped the long way round on purpose: C's % truncates toward zero,
-	 * so on a shelf of three games the obvious `(cursor - CF_WINDOW + n*2) %
-	 * n` lands on -1 and the draw walks off the front of the list. */
+	 * cover row and the Video view's band go round, as the home's row does
+	 * (games_jump). */
 	{
 		const bool pages = v->listed || v->grid;
 
 		if (in_repeat_even(&a->in, IN_L1)) {
 			v->cursor = pages ? gg_page(v->cursor, n, page, -1, a->in.pressed[IN_L1])
-			                  : ((v->cursor - page) % n + n) % n;
+			                  : games_jump(v->cursor, n, -1);
 			sb = IN_L1;
 		}
 		if (in_repeat_even(&a->in, IN_R1)) {
-			v->cursor = pages ? gg_page(v->cursor, n, page, +1, a->in.pressed[IN_R1]) : (v->cursor + page) % n;
+			v->cursor = pages ? gg_page(v->cursor, n, page, +1, a->in.pressed[IN_R1])
+			                  : games_jump(v->cursor, n, +1);
 			sb = IN_R1;
 		}
 	}
@@ -504,16 +532,11 @@ void update_games(app *a)
 	sysview *v = &a->view[a->sys_cursor];
 	int n = v->list.count;
 	if (n <= 0) { a->screen = SCREEN_SYSTEMS; return; }
-	/* MP4 HAS ONE DOOR. Its card used to open its shelf HERE, in the main
-	 * loop, as if it were a console: a second MP4 beside the one SELECT
-	 * opens, so SELECT on it opened that one on top, and the two looked
-	 * alike. Eric's call, 2026-09-23: the card opens the same MP4 SELECT
-	 * does. Whatever lands the main loop on MP4's shelf - A on its card, a
-	 * jump to it, a screen put back at boot - hands over to mp4_open, which
-	 * comes back to the card on the systems row. */
+	/* MP4 has its own page runner. A jump to its shelf or a screen
+	 * restored at boot returns to the systems row when that runner exits. */
 	if (is_mp4(&a->sys.systems[a->sys_cursor])) {
 		a->screen = SCREEN_SYSTEMS;
-		mp4_open(a, NULL, NULL);
+		mp4_browse(a);
 		return;
 	}
 	/* Album has one door too (DESIGN.md 11.68): whatever lands the main loop

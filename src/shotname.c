@@ -158,3 +158,13 @@ long shot_days_before(long then, long now)
 {
 	return shot_day(now) - shot_day(then);
 }
+
+bool shot_where(const char *path, char *out, size_t n)
+{
+	const char *folder = strstr(path, "/Screenshots/");
+	const char *end = folder ? strrchr(path, '/') : NULL;
+
+	if (!folder || end <= folder) return false;
+	snprintf(out, n, "%.*s", (int)(end - folder - 1), folder + 1);
+	return true;
+}

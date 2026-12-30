@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "lidrun.h"
 #include "powerscreens.h"
 
 #include "bgm.h"
+#include "boardtest.h"   /* btest_put_back */
 #include "design.h"
 #include "mp4c.h"
 #include "place.h"
@@ -259,6 +261,7 @@ bool lowbatt_gate(app *a)
 #define CHG_TEST_BOOT  "/tmp/zyperos_charge_boot"
 #define CHG_RESTART    "/tmp/zyperos_restart"
 #define CHG_TAKEN      "/tmp/zyperos_charge_taken"
+#define CHG_DISPLAY    "/tmp/zyperos_charge_display"
 #define CHG_OFF_PENDING "off-pending"   /* in P_USERDATA: launch.sh's, at a power-off */
 /* Off with the cable in, for plastron's last step of a power-off, which
  * restarts the handheld for a cable otherwise (LASTOFF, its own words) */
@@ -453,18 +456,15 @@ void chg_draw(app *a, unsigned now, float dim, float k)
 			        0, ui_fade(ui_col(t->text_dim, 255), k));
 	}
 	if (unplugged || dim > 0.0f) return;
-	/* "Hold (POWER) to start", the button drawn as the lock screen draws
-	 * its pair (DESIGN.md 11.9, 11.14); held at the charge limit, "Hold (A)
-	 * for a full charge" before it (11.26), and the bar under them fills
-	 * for whichever is held */
+	/* "Hold (POWER) to start", with Y's hint until the battery is full. */
 	{
 		char start_pre[64], full_pre[96];
 		const char *start_post, *full_post, *dot = "·";
 		/* Y to 100% this time, offered with a limit saved and short of
 		 * full; once asked for, what it does, in its place, with no button */
-		const bool active = charge_full_active() && g_chg.valid && g_chg.r.online;
-		const bool kept = active || (g_chg.valid && g_chg.s.step != CS_UNPLUGGED &&
-		                             ch_full_offered(&g_chg.r, charge_limit_saved(), false));
+		const bool kept = g_chg.valid && g_chg.s.step != CS_UNPLUGGED &&
+		                  ch_full_offered(&g_chg.r, charge_limit_saved(), false);
+		const bool active = kept && charge_full_active();
 		const char *fbtn = active ? NULL : "Y";
 		SDL_Color dimc = ui_fade(ui_col(t->text_dim, 255), k);
 		int gw = ui_button_width("POWER", CHG_GLYPH), ga = active ? 0 : ui_button_width("Y", CHG_GLYPH);
@@ -631,7 +631,9 @@ static int charging_until(app *a)
 	int st;
 
 	for (;;) {
+		lid_stay_up(true);
 		st = charging_run(a);
+		lid_stay_up(false);
 		if (st != CS_OFF) return st;
 		if ((st = chg_send_off(a)) != CS_LIT) return st;
 	}
@@ -670,6 +672,7 @@ static int charging_run(app *a)
 		bool was_lit = g_chg.s.step == CS_LIT;
 
 		for (b = 0; b < IN_COUNT; b++) any = any || a->in.pressed[b];
+		if (plat_lid_opened()) any = true;
 		step = ch_screen_tick(&g_chg.s, now, any, a->in.down[IN_POWER],
 		                      g_chg.valid ? g_chg.r.online : on_charger());
 		if (step == CS_START || step == CS_OFF) {
@@ -682,7 +685,7 @@ static int charging_run(app *a)
 			if (step == CS_START) plat_power_consume();
 			return step;
 		}
-		/* Y: to 100% this time; over with the cable out or full */
+		/* Y: to 100% on this cable */
 		if (g_chg.valid) {
 			switch (ch_full_step(&g_chg.r, charge_limit_saved(), charge_full_active(),
 			                     a->in.pressed[IN_Y], was_lit)) {
@@ -706,6 +709,18 @@ static int charging_run(app *a)
 				        g_chg.r.pct, g_chg.r.mv, g_chg.r.ma);
 				return CS_OVER;
 			}
+		}
+		/* POWER, unplugging and a completed charge have already been dealt
+		 * with. A display handover must not restart a screen due to go off. */
+		if (plat_display_changed()) {
+			/* Come back to charging, not to the shelf, on the new display. */
+			FILE *f = fopen(plat_flag(CHG_DISPLAY), "w");
+			if (f) fclose(f);
+			else fprintf(stderr, "charging: could not keep the charging screen for display handover\n");
+			plat_request_display();
+			return -1;
+		}
+		if (step == CS_DARK) {
 			plat_input_wait(100);
 			continue;
 		}
@@ -731,6 +746,7 @@ bool charge_boot(void)
 	bool pending;
 	FILE *f;
 
+	if (unlink(plat_flag(CHG_DISPLAY)) == 0) return true;
 	if (access(plat_flag(CHG_TEST_BOOT), F_OK) == 0) {
 		remove(plat_flag(CHG_TEST_BOOT));
 		return true;
@@ -832,8 +848,10 @@ bool charge_dark_over(app *a, bool busy)
  * place kept, the send-off - and then the charging screen in place of black.
  * ZyperOS is off: the music too. POWER held starts it afresh, as from off:
  * this process ends and launch.sh starts a new one at once (CHG_RESTART),
- * which goes back into a game as any start does. Unplugged, off. False off
- * the charger, or with no gauge to read, for the power-off as ever. */
+ * which goes back into a game as any start does. Where a Board Test did not
+ * put all back, only a restart does, and the player who turned the handheld
+ * off for it gets one. Unplugged, off. False off the charger, or with no
+ * gauge to read, for the power-off as ever. */
 bool charge_instead(app *a)
 {
 	ch_reading r;
@@ -850,7 +868,10 @@ bool charge_instead(app *a)
 	/* On, for as long as the charge takes: no power-off is under way */
 	plat_ending(false);
 	st = charging_until(a);
-	if (st == CS_START) {
+	if (st == CS_START && !btest_put_back()) {
+		plat_request_reboot();
+		plat_backlight(false, "restart after a test");
+	} else if (st == CS_START) {
 		FILE *f = fopen(plat_flag(CHG_RESTART), "w");
 
 		if (f) fclose(f);

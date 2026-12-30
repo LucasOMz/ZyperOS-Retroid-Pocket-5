@@ -38,5 +38,5 @@ check-files-edit: build-native/files-edit-check
 build-native/files-edit-check: apps/files/check/edit-check.c apps/files/src/edit.c apps/files/src/edit.h \
                                apps/files/src/fops.c apps/files/src/fops.h FORCE
 	@mkdir -p build-native
-	@$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -pthread \
+	@$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -pthread \
 	      -o $@ apps/files/check/edit-check.c apps/files/src/edit.c apps/files/src/fops.c

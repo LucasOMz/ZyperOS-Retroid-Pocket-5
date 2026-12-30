@@ -553,7 +553,7 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     val blocked = pages.updateBlocked(s, r)
     Panel(z) {
         Choice(
-            z, stringResource(R.string.zy_update_card), blocked?.let { words(it) } ?: stringResource(R.string.zy_update_what),
+            z, stringResource(R.string.zy_update_zyperos), blocked?.let { words(it) } ?: stringResource(R.string.zy_update_what),
             glyph = Glyphs.UPDATE, on = s.action == Action.UPDATE && !s.dark, enabled = blocked == null,
         ) { act.action(Action.UPDATE) }
         // An R36S's card only: Update card that also writes both start lines
@@ -562,7 +562,7 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             glyph = Glyphs.DARK, on = s.action == Action.UPDATE && s.dark,
         ) { act.dark() }
         Choice(
-            z, stringResource(R.string.zy_erase_install), stringResource(R.string.zy_erase_what),
+            z, stringResource(R.string.zy_install_zyperos), stringResource(R.string.zy_erase_what),
             glyph = Glyphs.ERASE, on = s.action == Action.FRESH, erases = true,
         ) { act.action(Action.FRESH) }
     }
@@ -826,7 +826,7 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             + (plan.panel?.let { " · " + it.name } ?: "")
             + (if (plan.motor) " · " + stringResource(R.string.zy_review_motor_added) else "")))
         add(Triple(Step.ACTION, R.string.zy_track_action, stringResource(
-            if (fresh) R.string.zy_erase_install else if (plan.dark) R.string.zy_fix_dark else R.string.zy_update_card)))
+            if (fresh) R.string.zy_install_zyperos else if (plan.dark) R.string.zy_fix_dark else R.string.zy_update_zyperos)))
         add(Triple(Step.SOURCE, R.string.zy_track_source, zyperos))
         add(Triple(Step.EXTRAS, R.string.zy_track_extras, stringResource(R.string.zy_none_extras)))
         if (pages.applies(s, Step.SYSTEMS)) {
@@ -1084,8 +1084,13 @@ private fun Bar(z: ZyColors, part: Float?) {
 
 // ---- how it ended ----------------------------------------------------------------------------
 
-/** The finished screen's words: its title, its head line (in warning's color when it failed), what to do now */
-data class FinishedView(val ok: Boolean, val title: Words, val head: Words, val bad: Boolean, val what: Words)
+/**
+ * The finished screen's words: its title, its head line (in warning's color when it failed), what to
+ * do now, and a small line with where it failed, for a report of it, in English whatever the language
+ */
+data class FinishedView(
+    val ok: Boolean, val title: Words, val head: Words, val bad: Boolean, val what: Words, val technical: String? = null,
+)
 
 fun finishedOf(f: Finished): FinishedView {
     val plan = f.plan
@@ -1114,7 +1119,7 @@ fun finishedOf(f: Finished): FinishedView {
         )
         else -> FinishedView(
             false, Res(R.string.zy_failed), f.message ?: Res(R.string.zy_failed_unknown), true,
-            Res(if (f.wrote) R.string.zy_failed_wrote else R.string.zy_failed_nothing),
+            Res(if (f.wrote) R.string.zy_failed_wrote else R.string.zy_failed_nothing), f.technical,
         )
     }
 }
@@ -1165,6 +1170,10 @@ fun FinishedPage(z: ZyColors, v: FinishedView, act: Actions) {
         )
         Text(
             words(v.what), color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 480.dp).padding(bottom = if (v.technical == null) 26.dp else 10.dp),
+        )
+        if (v.technical != null) Text(
+            v.technical, color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 480.dp).padding(bottom = 26.dp),
         )
         PageButton(z, stringResource(if (v.ok) R.string.zy_done else R.string.zy_back), go = true) { act.finished(v.ok) }

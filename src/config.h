@@ -179,6 +179,10 @@ typedef struct {
 	 * game's Left Stick as D-pad is on (src/lstick.h). Sent with RUN as
 	 * lstick=dpad. From an `lstick|tag|dpad` line. */
 	bool lstick_dpad;
+	/* Its games rewind from the start (Rewind on Auto, src/hotkeys.h): a
+	 * system whose cores the slowest handheld runs with time to spare. From a
+	 * `rewind|tag|on` line. */
+	bool rewind_on;
 	/* EmulationStation's names for this shelf's folder, comma separated, in
 	 * the order they are preferred: "nds" for Nintendo DS, "megadrive,md"
 	 * for Genesis. The folders Knulli, ROCKNIX, ArkOS, ROGUE OS and the other

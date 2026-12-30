@@ -1156,6 +1156,21 @@ vi = Cài đặt lõi
 ko = 코어 설정
 ru = Настройки ядра
 
+[sysmenu.core_opt_menu_has]
+note = Core Settings: the value of an option that is buttons pressed together, when one of them is the player's MENU Button (hotkeys.menu_button), so the game never gets it: the first %s is the value (L3 + R3), the second the button (R3). A row's value, and the same words in the list of its choices: short. The same in every language
+note = %s (%s = MENU)
+en = %s (%s = MENU)
+zh-Hans = %s (%s = MENU)
+es = %s (%s = MENU)
+pt-BR = %s (%s = MENU)
+fr = %s (%s = MENU)
+de = %s (%s = MENU)
+ja = %s (%s = MENU)
+it = %s (%s = MENU)
+vi = %s (%s = MENU)
+ko = %s (%s = MENU)
+ru = %s (%s = MENU)
+
 [sysmenu.core_settings_empty]
 note = Core Settings when this core has nothing to configure (no options, or none known yet)
 en = No options.
@@ -1509,20 +1524,6 @@ ru = Пересканировать папку
 
 # ---- MP4's shelf menu (music, audiobooks, videos) ---------------------------
 
-[sysmenu.mp4_books]
-note = MP4's menu: how many books the shelf has
-en = Books
-zh-Hans = 书籍
-es = Libros
-pt-BR = Livros
-fr = Livres
-de = Hörbücher
-ja = 本
-it = Libri
-vi = Sách
-ko = 책
-ru = Книги
-
 [sysmenu.mp4_videos]
 note = MP4's menu: how many videos; also Show's value
 en = Videos
@@ -1551,20 +1552,6 @@ vi = Album
 ko = 앨범
 ru = Альбомы
 
-[sysmenu.mp4_show]
-note = MP4's menu row: which kind of the card's files the shelf shows
-en = Show
-zh-Hans = 显示
-es = Mostrar
-pt-BR = Mostrar
-fr = Afficher
-de = Anzeigen
-ja = 表示
-it = Mostra
-vi = Hiển thị
-ko = 표시
-ru = Показать
-
 [sysmenu.mp4_all]
 note = Show's value: every kind of the card's files on one shelf, albums, audiobooks and videos mixed
 en = All
@@ -1578,20 +1565,6 @@ it = Tutto
 vi = Tất cả
 ko = 모두
 ru = Все
-
-[sysmenu.mp4_total]
-note = MP4's menu, when Show is All: how many albums, audiobooks and videos there are together
-en = Total
-zh-Hans = 总计
-es = Total
-pt-BR = Total
-fr = Total
-de = Gesamt
-ja = 合計
-it = Totale
-vi = Tổng cộng
-ko = 전체
-ru = Всего
 
 [sysmenu.mp4_audiobooks]
 note = Show's value
@@ -2219,6 +2192,34 @@ it = Avvisi sui progressi
 vi = Thông báo tiến độ
 ko = 진행률 알림
 ru = Всплывающие уведомления
+
+[sysmenu.show_playing]
+note = A row on RetroAchievements' page (MENU > Connections), under Progress Pop-ups: whether the player's RetroAchievements profile shows the game being played. On or Off.
+en = Show Game on Profile
+zh-Hans = 在主页显示游戏
+es = Mostrar juego en perfil
+pt-BR = Mostrar jogo no perfil
+fr = Jeu affiché sur le profil
+de = Spiel im Profil zeigen
+ja = プロフィールに表示
+it = Mostra gioco nel profilo
+vi = Hiện game trên hồ sơ
+ko = 프로필에 게임 표시
+ru = Игра в профиле
+
+[sysmenu.setting_not_changed]
+note = The message on RetroAchievements' page (MENU > Connections) when the card would not take the Show Game on Profile switch (a full card, a card read only). The switch stays as it was.
+en = The setting was not changed. Check the card and try again.
+zh-Hans = 设置没有更改。请检查存储卡后重试。
+es = El ajuste no cambió. Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = A configuração não mudou. Verifique o cartão e tente de novo.
+fr = Le réglage n'a pas changé. Vérifiez la carte et réessayez.
+de = Die Einstellung wurde nicht geändert. Prüfe die Karte und versuche es erneut.
+ja = 設定は変更されませんでした。カードを確認して、もう一度お試しください。
+it = L'impostazione non è cambiata. Controlla la scheda e riprova.
+vi = Cài đặt chưa được thay đổi. Hãy kiểm tra thẻ nhớ và thử lại.
+ko = 설정을 변경하지 못했습니다. 카드를 확인하고 다시 시도하세요.
+ru = Настройка не изменена. Проверьте карту и попробуйте снова.
 
 [sysmenu.ss_account]
 note = ScreenScraper's page: the account's row; its value is the user name. RetroAchievements' page too: its value is Sign in, Linked as and the name, or Sign in again

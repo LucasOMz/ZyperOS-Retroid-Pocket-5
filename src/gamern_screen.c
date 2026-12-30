@@ -134,6 +134,11 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	const bool on_card2 = g->card != 0;
 	bool twice;
 
+	/* What was left open is held first: what is held waits (src/gamern.c) */
+	if (!syncd_hold_open()) {
+		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_WAITS));
+		return false;
+	}
 	/* Its file after: the same, but for a rename of the file itself */
 	if (now) snprintf(now, nown, "%s", g->file);
 	if (gr_shown_only(s->core, g->file, g->dir)) return rename_shown(a, owner, g, said, n);
@@ -212,7 +217,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		        (int)plan->why, plan->bad);
 		if (plan->why == GR_SAME) { free(others); free(plan); return false; }
 		if (plan->why != GR_BAD_NAME && plan->why != GR_TAKEN) {
-			snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_FAILED));
+			snprintf(said, n, "%s", T(plan->why == GR_WAITS ? S_GAMEMENU_RENAME_WAITS : S_GAMEMENU_RENAME_FAILED));
 			free(others);
 			free(plan);
 			return false;
@@ -353,6 +358,7 @@ static void refusal(const gr_asked *got, char *said, size_t n)
 		         T(got->why == GR_TAKEN ? S_GAMEMENU_RENAME_TAKEN
 		           : got->why == GR_BAD_NAME || got->why == GR_SAME ? S_GAMEMENU_RENAME_INVALID
 		           : got->why == GR_KEEPS_NAME ? S_HARE_RENAME_KEEPS
+		           : got->why == GR_WAITS ? S_GAMEMENU_RENAME_WAITS
 		           : got->full ? S_GAMEMENU_SYSTEM_FULL : S_GAMEMENU_RENAME_FAILED));
 		break;
 	}
@@ -439,6 +445,11 @@ void game_rename_asked(app *a)
 	int n = 0;
 
 	if (!hare_rename_take(from, sizeof from, to, sizeof to)) return;
+	/* What was left open is held first: what is held waits (src/gamern.c) */
+	if (!syncd_hold_open()) {
+		hare_rename_done(HARE_RENAME_NO, T(S_GAMEMENU_RENAME_WAITS));
+		return;
+	}
 	wdog_hold("a rename from the page");     /* whole cards read (wdog.h) */
 	all = every_system();
 	if (!all || !second_card(all, &read, &root2)) {

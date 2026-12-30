@@ -237,6 +237,10 @@ def validate(strs, errors, allow_missing=False):
                 if conversions(t) != conversions(ens[min(i, len(ens) - 1)] or ""):
                     errors.append("%s:%d: %s %s: %s has %s, English %s" % (
                         s.file, s.line, s.id, code, repr(t), conversions(t), conversions(ens[min(i, len(ens) - 1)] or "")))
+                # A text drawn as it is, with no printf: its percent sign is one
+                if "%%" in t and "%%" not in (ens[min(i, len(ens) - 1)] or ""):
+                    errors.append("%s:%d: %s %s: %s has %%%% and English has not: two signs would show" % (
+                        s.file, s.line, s.id, code, repr(t)))
 
 
 def cname(sid):

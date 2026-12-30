@@ -27,6 +27,7 @@
 #include "idle.h"
 #include "osdbar.h"
 #include "pkcopy.h"
+#include "pkdrew.h"
 #include "pkusb.h"
 #include "pkhot.h"
 #include "pkkeys.h"
@@ -34,6 +35,7 @@
 #include "pkline.h"
 #include "portmenu.h"
 #include "portstates.h"
+#include "portwhy.h"
 #include "powerhold.h"
 #include "status.h"
 #include "zyrun.h"
@@ -152,6 +154,8 @@ static void overlay_end(void) { overlay_ends++; }
  * steps (boost_clock): how often each was asked for */
 static int plugs, boost_clocks;
 static void plug_changed(void) { plugs++; }
+static int tune_unread;   /* the tuning told of the jack while it has no answer (tune_jack) */
+static void tune_jack(void) { tune_unread += jack < 0; }
 /* No TV plays the sound here (tools/speakerquiet-check.c has the rule) */
 static int tv_quiet_wait(void) { return -1; }
 static void tv_quiet_tick(void) {}
@@ -518,6 +522,10 @@ static pid_t holder;            /* the port's process on the GPU, 0 still starti
 static int launcher_status;     /* the launcher's wait status */
 static pid_t gpu_holder(void) { return holder; }
 static pid_t port_group(void) { return 900; }
+static bool split_fixture;
+static int split_display = -1;
+static bool separate_kms(void) { return split_fixture; }
+static int waiting_display_node(void) { return split_display; }
 static pid_t mock_getpgid(pid_t p) { return p > 0 ? 900 : -1; }
 static pid_t mock_getpgrp(void) { return 4300; }
 static bool pkfb_open(pkfb *f, const char *path)
@@ -549,6 +557,8 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
 static pid_t mock_waitpid(pid_t p, int *status, int o) { (void)o; *status = launcher_status; return p; }
 static void port_input_flush(int pg) { note("queues emptied %d", pg); }
 static void over_load(void) {}
+static int nights;                     /* Night Mode read again: the menu can change it */
+static void night_again(void) { nights++; }
 /* A port with save states (src/portstates.h, check-portstates): sent on once
  * its group goes on, and the reason when the state could not */
 static const char *load_lost = "";
@@ -561,6 +571,9 @@ static bool port_autosave(char *why, size_t n)
 	snprintf(why, n, "%s", no_save);
 	return !no_save[0];
 }
+/* The word for the next start (tools/portkeys-back-check.c has the real one) */
+static int  marks;
+static void off_mark(void) { marks++; }
 static void menu_went(int how, char *lost, size_t n)
 {
 	lost[0] = '\0';
@@ -576,12 +589,13 @@ static void keys_load(void) {}
 static int mock_unlink(const char *p) { (void)p; return 0; }
 static int kbd = -1;
 /* The headset a port plays on, its volume set as portkeys sets it */
-static bool muted;
+static bool muted, bt_muted;
 static char bt_to[32];
 static int bt_level = -1, bt_sets;
 static bool pkdev_muted(void) { return muted; }
-static bool btvol_set(const char *sink, int level)
+static bool btvol_set(const char *sink, int level, bool mute)
 {
+	bt_muted = mute;
 	snprintf(bt_to, sizeof bt_to, "%s", sink);
 	bt_level = level;
 	bt_sets++;
@@ -609,8 +623,10 @@ static void headset_checks(void)
 	ck(bt_level == 64, "the middle level is its middle, as the launcher sends it");
 	muted = true;
 	headset_volume();
-	ck(bt_level == 0, "the FN switch on Mute silences it");
+	ck(bt_muted && bt_level == 64, "FN mute uses the playback switch and keeps the level");
 	muted = false;
+	headset_volume();
+	ck(!bt_muted && bt_level == 64, "a port releases a headset muted by the launcher");
 	levels.vol = -1;
 	bt_sets = 0;
 	headset_volume();
@@ -650,13 +666,13 @@ static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
 #define pkcopy_close(c) ((void)(c), pad_closed++)
 #define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
 #define pkcopy_line pad_line
-#define zychord_init(z) ((void)0)
+#define pad_holds_init() ((void)0)
 #define port_hotkeys pad_hotkeys
 #define menu_tag ((const char *)NULL)
 #include "portkeys-pad.inc"
 #undef menu_tag
 #undef port_hotkeys
-#undef zychord_init
+#undef pad_holds_init
 #undef pkcopy_line
 #undef pkcopy_js_of
 #undef pkcopy_close
@@ -931,12 +947,13 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
-	applies = 0;
+	applies = nights = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
 	ck(applies == 1, "the level written once by this side after a launcher had the codec");
+	ck(nights == 1, "Night Mode read again: Quick Settings in the menu may have changed it");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
@@ -1425,6 +1442,16 @@ static void menu_waiting_checks(void)
 	char want[512];
 	int r;
 
+	split_fixture = true;
+	split_display = -1;
+	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(r == 0 && menu_reaped == 0 && trail[0] == 0,
+	   "two DRM nodes but no active display: no launcher, no stop or signal to the port");
+	split_display = DRM_FD;
+	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(r == 1 && menu_reaped == 1 && strstr(trail, "kill -900 CONT|"),
+	   "split DRM display selected: Keep Waiting restores the port");
+	split_fixture = false;
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
 	applies = 0;
@@ -2075,6 +2102,12 @@ int main(void)
 	reset(); has_menu[0] = has_vol[1] = true; eof_device = 0;
 	run_loop();
 	ck(vpad_gone == 1, "the joypad gone, the pad PICO-8 reads is told");
+	/* The jack's own device gone: it has no answer any more, and the speaker's
+	 * tuning hears that at once, not at the next step of the volume */
+	reset(); has_menu[0] = has_vol[1] = true; eof_device = 1; tune_unread = 0; jack = fds[1].fd;
+	run_loop();
+	ck(jack == -1 && tune_unread == 1, "the jack's device gone, the speaker's tuning is told");
+	jack = -1;
 	reset(); has_menu[0] = has_vol[1] = true; ready = 1; vpad_home = true;
 	put(0, 1000000, EV_KEY, PK_BTN_MENU, 1); put(0, 1000050, EV_KEY, PK_BTN_MENU, 0);
 	run_loop();

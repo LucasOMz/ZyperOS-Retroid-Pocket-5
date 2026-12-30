@@ -62,7 +62,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The face itself and the system's four after it */
+/* The face itself and the system's five after it */
 #define FACES      (1 + ZY_FACE_SETS)
 #define NO_FACE    255
 /* The largest em, in pixels: a letter is to fit its atlas many times */
@@ -298,8 +298,10 @@ static int face_with(zy_font *f, Uint32 ch)
 	int i;
 
 	for (i = 0; i < f->faces; i++) {
-		TTF_Font *face = face_at(f, i);
+		TTF_Font *face;
 
+		if (f->set[i] == ZY_FACE_RU && !zy__cyrillic(ch)) continue;
+		face = face_at(f, i);
 		if (face && TTF_GlyphIsProvided32(face, ch)) return i;
 	}
 	return NO_FACE;
@@ -494,6 +496,7 @@ zy_font *zy_font_open(zy_app *app, const char *file, float size, unsigned style)
 	else if (strncmp(lang, "ko", 2) == 0) first = ZY_FACE_KO;
 	f->set[n++] = ZY_FACE_LEXEND;
 	if (!f->system) f->set[n++] = ZY_FACE_LEXEND;
+	f->set[n++] = ZY_FACE_RU;
 	if (first >= 0) f->set[n++] = first;
 	for (i = 0; i < (int)(sizeof REST / sizeof REST[0]); i++)
 		if (REST[i] != first) f->set[n++] = REST[i];

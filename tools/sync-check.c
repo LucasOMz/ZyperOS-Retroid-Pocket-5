@@ -67,6 +67,7 @@
 
 #include <arpa/inet.h>
 #include <dirent.h>
+#include <fnmatch.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -668,7 +669,7 @@ static void check_folders(void)
 		CHECK(syncfolders_ignores_json(&f[0], NULL, json, sizeof json) && strstr(json, "\"/library.db\"") &&
 		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"(?i)*.jar.*.state*\"") && strstr(json, "\"(?i)*.kjx.*.state*\"") &&
 		      strstr(json, "\"(?i)*.sh.*.state*\"") &&
-		      strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
+		      strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\",\"*.rew.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
 		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\"") &&
 		      strstr(json, "\"FILE*.CHK\""), "the states' ignores: %s", json);
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, NULL, json, sizeof json) &&
@@ -677,6 +678,8 @@ static void check_folders(void)
 		 * back for it would be the delete of one of two names on one data */
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, NULL, json, sizeof json) &&
 		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\"*.zynew\"") && strstr(json, "\"*.zytmp\""), "the saves' ignores: %s", json);
+		CHECK(!fnmatch(".*.zyperos-kept*", ".1.zyperos-kept", 0) && !fnmatch(".*.zyperos-kept*", ".9.zyperos-kept", 0) &&
+		      fnmatch(".*.zyperos-kept*", "1.zyperos-kept.srm", 0), "and the numbered kept names are among them");
 	}
 	/* The PSP's shader caches: this handheld's own, never sent. A card that
 	 * synced before the line was there gets it, its owner's lines kept */
