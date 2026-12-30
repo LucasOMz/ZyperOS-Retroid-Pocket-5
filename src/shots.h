@@ -117,6 +117,8 @@ extern int shot_sgdb;
 extern int shot_scraper;
 extern int shot_about;
 extern float shot_about_scroll;
+extern int shot_about_window;
+extern bool shot_about_walk;
 /* --devtools WHAT: Developer Tools' list or one of its pages
  * (src/devtools_screen.h, devtools_shot); NULL for none */
 extern const char *shot_devtools;

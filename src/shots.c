@@ -423,6 +423,12 @@ const char *shot_boardtest;
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
 float shot_about_scroll = -1;
+/* --about-window N: the same page's N-th window from its top (0), each
+ * beginning where the one before ended and the last one at the page's end; or
+ * `all`: every one of them in turn, each a frame of its own whose words are
+ * measured, the picture the last one's, and it says how many there were */
+int shot_about_window = -1;
+bool shot_about_walk;
 /* --language [ROW]: MENU > Language's panel over the shelf, the cursor on
  * ROW (the language that is on when none is given) */
 int shot_language = -2;
@@ -450,7 +456,8 @@ int shot_dev = -1;   /* --dev-page [N]: Developer Mode's page on the cable with 
                       * on (5); over Wi-Fi with no key (6); Wi-Fi up with SSH over Wi-Fi off (7); the cursor on
                       * the page's last switch (8); with SSH over USB's row where the port is a host by default
                       * (--device r36s; 9 draws it on any): on, the cursor on it (9); its message as it is turned on (10);
-                      * the message About's hold leaves as it turns Developer Mode off (11) */
+                      * the message About's hold leaves as it turns Developer Mode off (11); Quick Settings' as SSH is
+                      * turned on and what is in the port keeps it off over USB (12) */
 bool shot_usb_ssh;          /* --usb-cable N ssh: Developer Mode's SSH on the cable */
 /* --usb-power [N]: What did you plug in?, row N focused (1, Computer,
  * where it starts; 2, Phone); --usb-power said: the message after
@@ -2259,6 +2266,15 @@ static void shot_compose(app *a)
 		SDL_RenderClear(a->r);
 		shot_compose_once(a);
 	}
+	if (shot_about_walk) {
+		while (shot_about_window + 1 < g_menu_scroll_windows) {
+			shot_about_window++;
+			SDL_SetRenderDrawColor(a->r, 0, 0, 0, 255);
+			SDL_RenderClear(a->r);
+			shot_compose_once(a);
+		}
+		fprintf(stderr, "about: %d windows of the page drawn\n", shot_about_window + 1);
+	}
 }
 
 /* --popup's pills of a recording or a share, over what is drawn: as Diatom
@@ -2598,9 +2614,11 @@ static void shot_compose_once(app *a)
 		 * share of its span, which is the panel's to measure */
 		if (shot_about != 2 && shot_about < ABOUT_WALKED && shot_about_scroll >= 0)
 			g_menu_scroll_frac = shot_about_scroll;
+		if (shot_about != 2 && shot_about < ABOUT_WALKED) g_menu_scroll_window = shot_about_window;
 		v.tabs = about_tabs(shot_about);
 		about_draw(a, &v);
 		g_menu_scroll_frac = -1;
+		g_menu_scroll_window = -1;
 		return;
 	}
 	if (shot_menu && shot_tab_from >= 0) {
@@ -3051,6 +3069,9 @@ static void shot_compose_once(app *a)
 			 * about_screen leaves it */
 			rows[0] = (menu_row){ T(S_DEVMODE_IS_OFF), NULL, false };
 			menu_draw(a, T(S_SYSMENU_DEVELOPER), rows, 1, -1, 0, MENU_ZYPEROS);
+		} else if (shot_dev == 12) {
+			/* ssh_press's (src/quick_radio.c) */
+			result_preview(a, T(S_DEVMODE_USB), T(S_DEVMODE_USB_LATER));
 		} else {
 			rows[0] = (menu_row){ T(S_DEVMODE_IS_ON), NULL, false };
 			rows[1] = (menu_row){ T(S_DEVMODE_WHERE), NULL, false };
@@ -4176,7 +4197,10 @@ static void shot_charging_draw(app *a)
 	              : shot_charging_kind == 8 ? "92 1480 4150 wall 1" : "62 1480 4120 wall 1", &g_chg.r);
 	if (shot_charging_kind >= 5 && shot_charging_kind != 8) g_chg.r.limit = 85;
 	/* The limit saved in MENU, for Y's hint: 85 but for soon's, which has
-	 * none; tofull, Y pressed: the limit off this time, to 100% */
+	 * none; tofull, Y pressed: the limit off this time, to 100%. A
+	 * computer has no charger that stops short, so the shot says that this
+	 * handheld's does, where its profile does not say that it cannot */
+	g_limit_shot = !plat_profile()->no_charge_limit;
 	g_charge_limit = shot_charging_kind == 8 ? 0 : 85;
 	if (shot_charging_kind == 9) { g_full_shot = true; g_chg.r.limit = 0; }
 	/* pending: the PHY has not named the charger yet */
