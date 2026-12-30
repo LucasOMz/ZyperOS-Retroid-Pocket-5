@@ -4153,11 +4153,32 @@ def part_of(names, i, n, runs, english):
     return rest, with_foot(rest)
 
 
+# The handhelds that between them draw every string some handheld draws: one
+# with the most rows, and then those that alone have a tile, a row or a light
+# (2026-12-29). The first part begins with them (first_as)
+LEADS = ("g350", "brickpro", "smartpro", "r36h", "brick", "pixel2", "rgb20s", "r46h", "r36hpromax")
+
+
+def first_as(i, n, runs):
+    """The handhelds as which the I-th of N parts shoots every shot in
+    English: none but in the first, and there as many as another part has
+    launches a shot, LEADS before the others. All of them in up to twelve
+    parts. English as every handheld was a quarter more than another part's
+    share in sixteen, and more in each part added after them, so the first
+    was the one to run out of time (2026-12-29). It is every handheld's in
+    the end: the other parts have their own shots' English as each, and the
+    first shoots the rest of them too when a string is not drawn as these
+    (check)."""
+    on = sorted((d for d, c in runs if c == "en"), key=lambda d: LEADS.index(d) if d in LEADS else len(LEADS))
+    return on[:max(1, len(runs) // (n - 1))] if i == 1 and n > 1 else on if n == 1 else []
+
+
 def part_takes(names, i, n, runs):
     """What the I-th of N parts shoots: {(handheld, language, shot)}, runs
     being every (handheld, language)"""
     mine, whole = part_of(names, i, n, len(runs), sum(c == "en" for _, c in runs))
-    return {(d, c, s) for d, c in runs for s in (whole if c == "en" else mine)}
+    lead, foot = first_as(i, n, runs), with_foot(mine)
+    return {(d, c, s) for d, c in runs for s in (mine if c != "en" else whole if d in lead else foot)}
 
 
 def part_says(i, n, names, takes):
@@ -4176,20 +4197,22 @@ def part_says(i, n, names, takes):
 def parts_problems(names, runs, parts):
     """What N parts (part_takes of each) leave out of the whole list, a line
     each: a shot of a language on a handheld in none of them, or, in the
-    first, an English one (the strings no shot draws and the room on a
-    taller canvas are read there)"""
+    first, an English one of a handheld that is its to shoot whole (first_as;
+    the strings no shot draws are looked for there)"""
+    lead = first_as(1, len(parts), runs)
     whole = {(d, c, s) for d, c in runs for s in names}
     bad = ["%s:%s/%s is in no part" % t for t in sorted(whole - set().union(*parts))]
-    return bad + ["%s:%s/%s is not in the first part" % t for t in sorted(whole - parts[0]) if t[1] == "en"]
+    return bad + ["%s:%s/%s is not in the first part" % t for t in sorted(whole - parts[0])
+                  if t[1] == "en" and t[0] in lead]
 
 
 # What every run of a process of check()'s pool is shot with: (the shots,
-# English's shots, the launcher, the theme, the cards' template), set once a
-# process
+# English's shots, the handhelds that have all of those, the launcher, the
+# theme, the cards' template), set once a process
 JOB = None
 
 
-def pool_start(stop, shots, english, binary, theme, template):
+def pool_start(stop, shots, english, lead, binary, theme, template):
     """A process of check()'s pool: the run's STOP, and a stop said to it
     (Ctrl-C at a terminal, which every process of the group gets; SIGTERM;
     SIGHUP) sets STOP, so its language ends after the shot it is taking and
@@ -4197,7 +4220,7 @@ def pool_start(stop, shots, english, binary, theme, template):
     run was started ignoring (a background job's) stays ignored, as Python
     leaves it and check() with it"""
     global STOP, JOB
-    STOP, JOB = stop, (shots, english, binary, theme, template)
+    STOP, JOB = stop, (shots, english, lead, binary, theme, template)
     for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         if s != signal.SIGINT or signal.getsignal(s) is not signal.SIG_IGN:
             signal.signal(s, lambda signum, frame: STOP.set())
@@ -4207,8 +4230,18 @@ def pool_run(run):
     """One language as one handheld, in a process of check()'s pool:
     run_language's own words"""
     device, code, keep, first = run
-    shots, english, binary, theme, template = JOB
-    return run_language(code, english if code == "en" else shots, binary, keep, theme, device, first, template)
+    shots, english, lead, binary, theme, template = JOB
+    if code == "en":
+        shots = english if device in lead else {s: english[s] for s in with_foot(shots)}
+    return run_language(code, shots, binary, keep, theme, device, first, template)
+
+
+def pool_whole(run):
+    """The same with every shot of English's, for a handheld that had not
+    all of them"""
+    device, code, keep, first = run
+    _, english, _, binary, theme, template = JOB
+    return run_language(code, english, binary, keep, theme, device, first, template)
 
 
 def main():
@@ -4333,8 +4366,9 @@ def check():
     keep = args.keep.resolve() if args.keep else None
     runs = [(d, c) for d in devices for c in langs]
     every_shot = shot_list()
-    names, english = list(shots), {s: every_shot[s] for s in with_foot(shots)}
+    names, english, lead = list(shots), {s: every_shot[s] for s in with_foot(shots)}, list(devices)
     if args.part:
+        lead = first_as(*args.part, runs)
         mine, whole = part_of(names, *args.part, len(runs), len(devices))
         shots, english = {s: shots[s] for s in mine}, {s: every_shot[s] for s in with_foot(whole)}
 
@@ -4426,7 +4460,7 @@ def check():
         ROOM_SEEN.update(room)
         takes.update((device, code, s) for s in taken)
     with concurrent.futures.ProcessPoolExecutor(max_workers=jobs, mp_context=ctx, initializer=pool_start,
-                                                initargs=(STOP, shots, english, binary, args.theme, template)) as pool:
+                                                initargs=(STOP, shots, english, lead, binary, args.theme, template)) as pool:
         try:
             got = {(d, c): pool.submit(pool_run, (d, c, out(d, c), d == devices[0])) for d, c in longest}
             # English first, which is a tenth of the shots and starts before
@@ -4437,6 +4471,17 @@ def check():
             for d in devices:
                 take((d, "en"))
                 say_found(d, "en")
+            # A string that is not drawn as the first part's handhelds may be
+            # as another: English as those too before it is said, as many at
+            # once as there are processes, until each one is drawn
+            more = [d for d in devices if d not in lead]
+            while full and more and not STOP.is_set() and set(undrawn()[1]) - read_unshot():
+                now, more = more[:jobs], more[jobs:]
+                print("i18n-shots: a string is drawn on no handheld yet: English as %s too" % ", ".join(now), flush=True)
+                got.update({(d, "en"): pool.submit(pool_whole, (d, "en", out(d, "en"), False)) for d in now})
+                for d in now:
+                    take((d, "en"))
+                    say_found(d, "en")
             rest = [r for r in runs if r[1] != "en"]
             if rest and every and not (keep or args.coverage or args.write_unshot or STOP.is_set()):
                 stopped = english_fails()

@@ -148,8 +148,9 @@ recipe, what it builds and its own files (`tools/handheld-checks.py scan`
 says what it found in each) and fails on one that goes over the handhelds and
 does not say `#@ handhelds`.
 
-**The suite on GitHub.** The account runs 20 jobs at once, and the ten Linux
-parts are 214 of the 235 minutes a push would cost, so they run on `main`, on
+**The suite on GitHub.** The account runs 20 jobs at once, and the Linux
+parts were 214 of the 235 minutes a push would cost with ten of them (sixteen
+took 454 on 2026-12-29), so they run on `main`, on
 a pull request from a fork, and by hand. This repository's own pull requests
 get `devices`, `x86_64` (Diatom's checks in one part, every check built with a
 sanitizer in the other, 6 to 14 minutes each), `check-macos`, CodeQL and what their paths ask
@@ -159,7 +160,7 @@ hand)". Green beside it says nothing of the rest of the suite on Linux. The merg
 train runs the suite in Ubuntu before it moves `main`, on arm64 when it runs
 on an Apple silicon Mac, where GitHub's runners are x86_64: what differs
 between the two outside the `x86_64` checks shows on `main`. For a change that goes in without a
-train, ask for the sixteen parts by hand, on the branch's newest commit:
+train, ask for the eighteen parts by hand, on the branch's newest commit:
 
     gh workflow run check.yml --ref BRANCH
     gh run list --workflow check.yml --branch BRANCH --event workflow_dispatch
@@ -177,32 +178,42 @@ but not while it has a merge conflict: GitHub starts no workflow for it then,
 so what runs or waits goes on. On `main` a run goes to its end, and of the
 merges meanwhile the newest waits; a run by hand is in nobody's way.
 
-On CI the suite is sixteen jobs on Ubuntu 24.04, `check-linux (1)` to `(16)`, one
-runner each (`make check` with `CHECK_SHARD=I/16`), beside `check-macos`
+On CI the suite is eighteen jobs on Ubuntu 24.04, `check-linux (1)` to `(18)`, one
+runner each (`make check` with `CHECK_SHARD=I/18`), beside `check-macos`
 (`check-macos.yml`, `make check-simulator check-qemu-image check-libco`: the simulator's Swift
 tests draw with CoreGraphics, `tools/qemu-run.sh start` is a Mac's, and
 `check-libco` runs aarch64 code on its Apple silicon), and `Linux suite`
-is green when all ten Linux parts are. `check-macos` shows its own result and is
+is green when every Linux part is. `check-macos` shows its own result and is
 not in it: GitHub can go hours with no Mac to give, which is no fault of
 the pull request's. The merge train runs those three on a Mac before it moves
 `main`. Until 2026-12-03 the parts ran on macOS, whose
 runners often waited longer in GitHub's queue than the suite takes.
 `tools/check-run.py --shard` deals the checks out by CI's own times
-(`tools/check-times.tsv`, longest first, each to the part with the least), and
+(`tools/check-times.tsv`, longest first, each to the part with the least, a
+`#@ quiet` one counted as the four it keeps waiting, and each part's own
+language pictures counted before them), and
 `check-i18n-shots` shoots its own part of the screens in each (`--part`:
 every language on every handheld, English among them for the others to be
 read against, and the first part with English of every screen for the strings
-no shot draws, and so fewer screens of its own). Its launches are the screens
+no shot draws, and so fewer screens of its own, or none: as every handheld
+that alone was a quarter more than another part's share in sixteen, so it is
+shot as as many of them as fill one share, and as the others too only while a
+string is still drawn on none). Its launches are the screens
 times the languages times the handhelds: 43,000 when there were four parts
 that took 25 minutes (2026-12-03), 193,000 when all four ran past the 45
 minutes a job has (2026-12-22). In eight parts the same launches took 22
 minutes on GitHub's fast runners and 35 on its slow ones (2026-12-23); six of
-ten parts ran past their 38 minutes (2026-12-27). When a
-part nears its limit again, add one: the `matrix` and the `/16` in
+ten parts ran past their 38 minutes (2026-12-27); with sixteen and 379,000
+launches the parts took 21 to 37 (2026-12-29), and eighteen, for the 396,000
+of the next release, are worked out at 24 to 34. When a
+part nears its limit again, add one: the `matrix` and the `/18` in
 `check.yml`. One macOS runner took 32 to 39 minutes, 26 of them
 `check-i18n-shots`.
 After a check is added or gets much slower, write the table again from a
 green run: `gh run view RUN --log | python3 tools/check-run.py --times-from -`.
+From a red one a failed check keeps the row it had. A check's limit is three
+times its row, so look at what got slower before the table is committed: a
+runner is up to twice as slow as another, and the rest is the check's own.
 
 On a fresh Ubuntu 24.04 machine (a container, a VM, a cloud workspace),
 `tools/ubuntu-setup.sh` installs what CI's Linux jobs install, with the
