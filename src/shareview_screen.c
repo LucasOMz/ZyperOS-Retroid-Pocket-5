@@ -1474,13 +1474,13 @@ void screenshare_shot_draw(app *a)
 	}
 	if (shot_is("hotspot-address")) {
 		g_via.kind = WEBWAY_HOTSPOT;
-		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), pose_name("zyperos.local"), pose_code("4071"), 0, false);
+		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), "zyperos.local", pose_code("4071"), 0, false);
 		g_via.kind = WEBWAY_WIFI;
 		return;
 	}
 	if (shot_is("hotspot")) {
 		network_show(a, pose_name("WIFI:T:WPA;S:ZyperOS-7A2B;P:demo1234;;"), pose_name("ZyperOS-7A2B"),
-		             pose_name("demo1234"), pose_name("zyperos.local"), pose_code("4071"));
+		             pose_name("demo1234"), "zyperos.local", pose_code("4071"));
 		return;
 	}
 	if (screenshare_tv_here() && !strncmp(g_shot_screenshare, "where", 5)) {
