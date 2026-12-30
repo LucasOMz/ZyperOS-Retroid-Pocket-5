@@ -48,6 +48,7 @@ the follower until they have said or done the thing waited for. Each with a
 ceiling (CEILING) reached only when it never comes. A string drawn is found
 wherever its line begins (drawn_lines: ALSA's lines on Linux).
 """
+import contextlib
 import importlib.machinery
 import importlib.util
 import json
@@ -816,7 +817,7 @@ def launcher(tmp):
             check(at('Game', 'Continue'), tag + ': the sheet closes before Continue')
             key('b', last=True)
             check(ended(m) == 10, tag + ': Continue returns to the running program')
-            with sqlite3.connect(card / 'userdata' / 'zyperos.db') as db:
+            with contextlib.closing(sqlite3.connect(card / 'userdata' / 'zyperos.db')) as db:
                 saved = db.execute("SELECT value FROM settings WHERE key='game_volume'").fetchone()
             check(saved and int(saved[0]) == level, tag + ': the next program inherits the saved Game Volume')
             f.send_signal(signal.SIGCONT)
