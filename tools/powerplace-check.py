@@ -173,12 +173,12 @@ def ends_as(how, new=None):
     from long before and maybe one from this power-off"""
     state.write_bytes(OLD)
     os.utime(state, (PRESS - 900,) * 2)
-    if new:
-        state.write_bytes(new)
-        os.utime(state, (time.time() + 20,) * 2)      # in the minute after the press
     (base / 'root/diatom-idle').write_text('1')
     (base / 'root/diatom-ends').write_text(how)
     launch(base, env)
+    if new:                                           # just after the press, however long the start took
+        state.write_bytes(new)
+        os.utime(state, (record.stat().st_mtime + 1,) * 2)
     (base / 'root/diatom-idle').unlink()
     (base / 'root/diatom-ends').unlink()
     return record.read_text().splitlines() if record.exists() else None
