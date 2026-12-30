@@ -4368,6 +4368,7 @@ static void clip_begin(double fps)
 #define STEP_FIRST_MS 350        /* left or right held: the next picture after this, */
 #define STEP_NEXT_MS  70         /* and then after this */
 #define STILL_MS  1000           /* a still picture's noise and words */
+#define SEEN_FAR  30             /* frames: a picture further from the tape's place is not its own */
 
 /* Last Time On...: the saved tape played through at 2x, the machine run
  * again with the answers it had, before the game goes on from its end. Any
@@ -4555,7 +4556,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	const uint32_t left = DIATOM_BIT(DIATOM_BTN_LEFT), right = DIATOM_BIT(DIATOM_BTN_RIGHT);
 	const uint32_t up = DIATOM_BIT(DIATOM_BTN_UP), dn = DIATOM_BIT(DIATOM_BTN_DOWN);
 	const double frame_us = 1000000.0 / fps;
-	uint64_t t0, began, still_ms = 0, step_ms = 0, catch_ms = 0;
+	uint64_t t0, began, seen, still_ms = 0, step_ms = 0, catch_ms = 0;
 	double next, pos, at, k = 0.0, worn = 0.0, heard = .35, still_y = .5;
 	uint32_t was = diatom_env_input_state();
 	char name[64], ago[16];
@@ -4580,7 +4581,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	diatom_audio_tape_cue(0, g_ff_mute);
 	tape_begin();
 	g_pop.up = false;
-	began = t0 = diatom_port_now_us();
+	began = seen = t0 = diatom_port_now_us();
 	next = (double)t0;
 	pos = at = (double)rw_last();
 	while (!diatom_port_should_quit() && !g_terminate && !stop && !owed) {
@@ -4595,6 +4596,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		down = pad & ~was;
 		was = pad;
 		if (!(pad & key)) break;
+		seen = now;
 		if (down & back) { undo = used = true; break; }
 		if (down & again) {
 			used = true;
@@ -4729,7 +4731,12 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			}
 		}
 		have = rw_show(lround(pos), &pic);
-		if (have) at = (double)pic.at;
+		/* The game goes on from the moment that is seen. A picture from long
+		 * before is still seen where the core had no newer one (a screen that
+		 * stood still, fast forward's frames): there the tape's place counts,
+		 * and the machine is not walked back to that picture in one go. So it
+		 * does with none on the tape at all. */
+		at = have && fabs((double)pic.at - pos) <= SEEN_FAR ? (double)pic.at : pos;
 		if (stands) {
 			at = pos;
 			/* The very picture: not while the button runs on, as it is run for */
@@ -4815,8 +4822,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		const uint64_t l0 = diatom_port_now_us();
 		const char *how;
 
-		/* A tap of the chord: the game goes on from where it was */
-		*tap = !bare && !used && !owed && !stop && g_slow > 0 && l0 - began < TAP_MS * 1000;
+		/* A tap of the chord: the game goes on from where it was. As long as
+		 * the key was seen held: one let go in a turn that took long (a walk
+		 * back over many states) is noticed late, and no hold for it. */
+		*tap = !bare && !used && !owed && !stop && g_slow > 0 && seen - began < TAP_MS * 1000;
 		diatom_save_put_back();
 		if (to_mark) {
 			long mark_at = 0, took;
