@@ -702,6 +702,8 @@ int main(void)
 			{ "brickpro", "menu r3 l3 select" },
 			/* The Smart Pro S: its MENU, and its two sticks' presses */
 			{ "smartpros", "menu r3 l3 select" },
+			/* The Retroid Pocket 5: its HOME, which is MENU, and its two sticks' presses */
+			{ "rp5", "menu r3 l3 select" },
 		};
 		mb_choice o[MB_COUNT];
 		char got[48] = "";

@@ -104,6 +104,13 @@ patches() {
 	done
 }
 
+# as_in SCRIPT PREFIX: the ones of PREFIX that mk/SCRIPT applies, in its order
+as_in() {
+	for p in $(sed -n "/^ *#/d; s/.*mk\/patches\/\($2[a-z0-9-]*\.patch\)\".*/\1/p" "$ROOT/mk/$1"); do
+		patch -s -p1 --forward -d "$B/src" < "$ROOT/mk/patches/$p"
+	done
+}
+
 mk() { make -j"$JOBS" CC=gcc CXX=g++ AR=ar "$@"; }
 
 # cm SOURCE TARGET ARGS...: a CMake build in $B/b
@@ -175,7 +182,7 @@ core_mupen64plus_next() {
 core_parallel_n64() {
 	s=build-parallel-n64.sh
 	tarball libretro/parallel-n64 "$(pinned $s PIN)" "$(pinned $s TAR_SHA)"
-	patches parallel-n64-
+	as_in $s parallel-n64-
 	sh "$ROOT/mk/libco-aarch64.sh" install "$B/src/libretro-common/libco/aarch64.c"
 	cd "$B/src"
 	# CFLAGS from the environment: on make's command line they would replace the
@@ -270,7 +277,7 @@ core_tic80() {
 
 core_fake08() {
 	tree https://github.com/jtothebell/fake-08 "$(pinned build-fake08.sh PIN)" all
-	patches fake08-
+	as_in build-fake08.sh fake08-
 	cd "$B/src/platform/libretro"
 	H="-D_FORTIFY_SOURCE=2 -fstack-protector-strong"
 	CFLAGS=$H CXXFLAGS=$H make -j"$JOBS" platform=unix
@@ -279,17 +286,17 @@ core_fake08() {
 
 saturn() {   # NAME REPO SCRIPT
 	tarball "$2" "$(pinned "$3" PIN)" "$(pinned "$3" TAR_SHA)"
-	patches yabasanshiro-
+	as_in "$3" yabasanshiro-
 	cd "$B/src/yabause/src/libretro"
 	sed -i 's/-O[23]/-Ofast -ffast-math/' Makefile
 	# -Wno-error: it calls one function of its own with no declaration, which
 	# returns nothing
-	CFLAGS="-flto=auto -fipa-pta -std=gnu17 -Wno-incompatible-pointer-types -Wno-error=implicit-function-declaration" CXXFLAGS="-flto=auto -fipa-pta" LDFLAGS="-flto=auto -fipa-pta" \
+	CFLAGS="$THREADS -flto=auto -fipa-pta -std=gnu17 -Wno-incompatible-pointer-types -Wno-error=implicit-function-declaration" CXXFLAGS="$THREADS -flto=auto -fipa-pta" LDFLAGS="-flto=auto -fipa-pta" \
 		make -j"$JOBS" platform=arm64_cortex_a53_gles3 "GIT_VERSION=\" $(pinned "$3" PIN | cut -c1-7)\""
 	SO=$B/src/yabause/src/libretro/$1_libretro.so
 }
-core_yabasanshiro()         { saturn yabasanshiro libretro/yabause build-yabasanshiro.sh; }
-core_yabasanshiro_beehive() { saturn yabasanshiro_beehive moroboshi69/yabasanshiro-beehive build-yabasanshiro-beehive.sh; }
+core_yabasanshiro()         { THREADS=-DYAB_ASYNC_RENDERING; saturn yabasanshiro libretro/yabause build-yabasanshiro.sh; }
+core_yabasanshiro_beehive() { THREADS=; saturn yabasanshiro_beehive moroboshi69/yabasanshiro-beehive build-yabasanshiro-beehive.sh; }
 
 core_flycast() {
 	tree https://github.com/flyinghead/flycast 7adbf3caef251b153e348df3f469a0f35878339d all
@@ -316,10 +323,16 @@ core_swanstation() {
 core_dsperate() {
 	s=build-dsperate.sh
 	[ "$(aarch64-linux-gnu-gcc -dumpfullversion)" = 13.3.0 ] || { echo "need Ubuntu 24.04's aarch64-linux-gnu-gcc 13.3"; exit 1; }
-	[ ! -e /w ] || { echo "/w is there already: DSperate is built in it"; exit 1; }
-	git clone -q https://github.com/thwonp/dsperate-lr.git /w
+	if [ -e /w ]; then   # an earlier build's, and no other's
+		[ "$(git -C /w remote get-url origin)" = https://github.com/thwonp/dsperate-lr.git ] ||
+			{ echo "/w is something else's: DSperate is built in it"; exit 1; }
+		git -C /w submodule -q foreach 'git reset -q --hard; git clean -q -fd'
+	else
+		git clone -q https://github.com/thwonp/dsperate-lr.git /w
+	fi
 	cd /w
 	git checkout -q -f "$(pinned $s LR)"
+	git clean -q -fd -e /build
 	git submodule -q update --init --force
 	git -C DSperate fetch -q origin refs/tags/v3.4.1:refs/tags/v3.4.1
 	git -C DSperate checkout -q -f "$(pinned $s DS)"
@@ -347,7 +360,7 @@ core_freej2me_plus() {
 	s=build-freej2me.sh
 	pin=$(pinned $s PIN)
 	tarball TASEmulators/freej2me-plus "$pin" "$(pinned $s TAR_SHA)"
-	patches freej2me-plus-
+	as_in $s freej2me-plus-
 	jdk=$(pinned $s JDK)
 	get "$jdk" "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/$jdk" "$(pinned $s JDK_SHA)"
 	get dejavu.tar.bz2 https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2 \
