@@ -164,8 +164,11 @@ check("a setting does not end a rewind", len(jumps(ran)) == 1 and 100 < jumps(ra
 # it is all the same. Tekken 3 at 2x on the R36S went back to before fast
 # forward, some 500 frames, by a tap (2026-12-30)
 back_by = lambda ran: [a - b for a, b in jumps(ran)]
-ran, text = run("still-screen", "700:select;703:select+l2;823:", 1, 900, ALL, core={"STUBCORE_DUPE": "5000"})
+STILL = "700:select;703:select+l2;823:"
+ran, text = run("still-screen", STILL, 1, 900, ALL, core={"STUBCORE_DUPE": "400"})
 check("a screen that stood still goes back no further", len(jumps(ran)) == 1 and 100 < back_by(ran)[0] < 290, (jumps(ran), text[-600:]))
+ran, text = run("no-picture", STILL, 1, 900, ALL, core={"STUBCORE_DUPE": "5000"})
+check("and as far with no picture on the tape at all", " 0 pictures " in text and len(jumps(ran)) == 1 and 100 < back_by(ran)[0] < 290, (jumps(ran), text[-600:]))
 for n in range(4):     # wherever the core's pictures fall among those that are shown
     ran, text = run(f"fast-still-{n}", TAP_R % at(300 + n) + "600:select;603:select+l2;633:", 1, 900, ALL,
                     core={"STUBCORE_DUPE": "4", "STUBCORE_SKIPPABLE": "1"})
@@ -183,8 +186,8 @@ for n in (1, 2):
 check("and that turn was one of the rewind's", any(held), text[-600:])
 held = []
 for n in range(4):     # the tap in each frame of a fast turn: one is its last, which the rewind follows
-    ran, text = run(f"slow-tap-fast-{n}", TAP_R % at(300 + n) + SLOW_L % (600, 603, 604, 605), 0, 900, ALL,
-                    core={"STUBCORE_DUPE": "5000", "STUBCORE_SKIPPABLE": "1"})
+    ran, text = run(f"slow-tap-fast-{n}", TAP_R % at(300 + n) + SLOW_L % (480, 483, 484, 485), 0, 700, ALL,
+                    core={"STUBCORE_DUPE": "290", "STUBCORE_SKIPPABLE": "1"})
     held.append("rewind held 0.4s, a tap" in text)
     check(f"in fast forward with no new picture as well: normal speed, and nothing goes back ({n})", speeds == ["2", "1"] and not jumps(ran),
           (speeds, jumps(ran), text[-600:]))

@@ -4734,8 +4734,9 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		/* The game goes on from the moment that is seen. A picture from long
 		 * before is still seen where the core had no newer one (a screen that
 		 * stood still, fast forward's frames): there the tape's place counts,
-		 * and the machine is not walked back to that picture in one go. */
-		if (have) at = fabs((double)pic.at - pos) <= SEEN_FAR ? (double)pic.at : pos;
+		 * and the machine is not walked back to that picture in one go. So it
+		 * does with none on the tape at all. */
+		at = have && fabs((double)pic.at - pos) <= SEEN_FAR ? (double)pic.at : pos;
 		if (stands) {
 			at = pos;
 			/* The very picture: not while the button runs on, as it is run for */
