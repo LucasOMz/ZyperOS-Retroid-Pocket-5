@@ -531,6 +531,17 @@ def moving(serve, send):
         send.until(lambda l, b: l == 'stage\tmoving', 20)
 
 
+def gone(found, secs=10):
+    """What `found` still finds of a transfer that was stopped, once it has had
+    its time: the delete of a part is a job on the card's line, after the bytes
+    that are still on their way (src/cardwork.h), and nobody waits for it. A
+    part that stays for `secs` is there"""
+    end = time.time() + secs
+    while (left := found()) and time.time() < end:
+        time.sleep(0.05)
+    return left
+
+
 def asked(serve):
     """The offer as the receiver's player sees it, once nothing is being checked"""
     return serve.until(lambda l, b: l is None and any(x.startswith('stage\tasking') for x in b)
@@ -882,8 +893,7 @@ def plain_cases(base):
     send.say('cancel')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
     serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
-    time.sleep(0.3)
-    left = [str(q) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('big.bin', 'notes.txt')]
+    left = gone(lambda: [str(q) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('big.bin', 'notes.txt')])
     check(end and end[-1] == 'end\tstopped' and not left, f'Cancel Now stops at once and its part there is deleted: {left}')
     check(sorted(q.name for q in (b / 'Received').iterdir()) == ['Vault'],
           f"and no folder was made for an item that never started: {sorted(q.name for q in (b / 'Received').iterdir())}")
@@ -1043,7 +1053,7 @@ def plain_cases(base):
         return r.stdout
 
     subprocess.run(['curl', '-sS', '-o', '/dev/null', '-c', str(jar), '--data-binary', pin, f'{origin}/api/auth'])
-    check(not list(b.rglob('*.part')), 'the next open of File Transfer removes it, as a part in any root')
+    check(not gone(lambda: list(b.rglob('*.part'))), 'the next open of File Transfer removes it, as a part in any root')
     roots = curl(f'{origin}/api/list', body=True)
     check('"path":"roms"' in roots and 'eceived' not in roots,
           f"Received is no place on the page: {[w for w in roots.split(chr(34)) if 'eceived' in w]}")
@@ -1355,7 +1365,8 @@ def rules_cases(base):
     check(end and end[-1] == 'end\tstopped' and last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
           f"it ends stopped, not failed, its rows left: {end and end[-1]}, {[last.get(k, [''] * 3)[1] for k in ('Big Harbor', 'Moss Knight')]}")
     check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None and
-          not [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba'], 'and the receiver listens again, nothing left there')
+          not gone(lambda: [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba']),
+          'and the receiver listens again, nothing left there')
     serve.stop()
     send.stop()
 
@@ -1377,7 +1388,8 @@ def rules_cases(base):
           f"its rows are left: {last.get('Big Harbor')}, {last.get('Moss Knight')}")
     check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None,
           'the receiver closes once the sender heard, and listens again')
-    left = [str(q.relative_to(b)) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('Big Harbor.gba', 'Moss Knight.gba')]
+    left = gone(lambda: [str(q.relative_to(b)) for q in b.rglob('*')
+                         if q.name.endswith('.part') or q.name in ('Big Harbor.gba', 'Moss Knight.gba')])
     check(not left, f'and the part there is deleted: {left}')
     serve.stop()
     send.stop()
@@ -1399,7 +1411,7 @@ def rules_cases(base):
               f'refused {what}, the sender ends stopped, not failed: {end and end[-1]}, {send.err[-2:]}')
         check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left', 'its rows are left')
         check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None and
-              not [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba'],
+              not gone(lambda: [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba']),
               'and the receiver listens again, nothing left there')
         serve.stop()
         send.stop()
@@ -1722,7 +1734,7 @@ def long_cases(base):
         send.p.kill()
     serve.say('close')
     serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 10)
-    left = [q.name for q in b.rglob('*') if q.name.startswith('Big Harbor')]
+    left = gone(lambda: [q.name for q in b.rglob('*') if q.name.startswith('Big Harbor')])
     check(not left, f'closed, nothing of it is left there: {left}')
     serve.stop()
     send.stop()
@@ -2071,8 +2083,7 @@ def main():
         end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
         serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
         check(end and end[-1] == 'end\tstopped', f'Cancel Now stops the sender at once: {end and end[-1]}')
-        time.sleep(0.3)
-        left = [p for p in b.rglob('*') if p.name.endswith('.part') or p.name == 'Big Harbor.gba']
+        left = gone(lambda: [p for p in b.rglob('*') if p.name.endswith('.part') or p.name == 'Big Harbor.gba'])
         check(not left, f'and the part there is deleted: {left}')
         serve.stop()
         send.stop()
