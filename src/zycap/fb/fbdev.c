@@ -39,6 +39,7 @@
 #include "../spent.h"
 #include "fbread.h"
 #include "../../sunxi_layer.h"
+#include "../../textadd.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -305,13 +306,13 @@ void source_done(void)
 const char *source_spent(void)
 {
 	static char say[320];
-	size_t n;
+	size_t n = 0;
 
 	if (!g_copy.n) return "";
-	n = (size_t)snprintf(say, sizeof say, "; fb0's copy %.1f ms, %.1f at most, %u of %u met a flip", spent_ms(&g_copy), spent_most(&g_copy), g_met, g_copy.n);
-	if (g_two.n) n += (size_t)snprintf(say + n, sizeof say - n, "; a trial by two cores %.1f ms, %.1f at most, %u times", spent_ms(&g_two), spent_most(&g_two), g_two.n);
-	snprintf(say + n, sizeof say - n, "; NV12 %.1f ms, %.1f at most; the wait for flips %.1f ms a picture, %.1f at most",
-	         spent_ms(&g_yuv), spent_most(&g_yuv), spent_ms(&g_held), spent_most(&g_held));
+	text_addf(say, sizeof say, &n, "; fb0's copy %.1f ms, %.1f at most, %u of %u met a flip", spent_ms(&g_copy), spent_most(&g_copy), g_met, g_copy.n);
+	if (g_two.n) text_addf(say, sizeof say, &n, "; a trial by two cores %.1f ms, %.1f at most, %u times", spent_ms(&g_two), spent_most(&g_two), g_two.n);
+	text_addf(say, sizeof say, &n, "; NV12 %.1f ms, %.1f at most; the wait for flips %.1f ms a picture, %.1f at most",
+	          spent_ms(&g_yuv), spent_most(&g_yuv), spent_ms(&g_held), spent_most(&g_held));
 	return say;
 }
 
