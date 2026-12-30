@@ -69,6 +69,9 @@ void diatom_audio_hold_waits(bool hold) { (void)hold; }
 void diatom_cheevos_note_map(const void *map) { (void)map; }
 void diatom_cheevos_note_support(bool supported) { (void)supported; }
 bool diatom_fast_forwarding(void) { return false; }
+void rw_input(int16_t v) { (void)v; }
+bool rw_replaying(void) { return false; }
+int16_t rw_replay_input(void) { return 0; }
 bool diatom_fdsdisk_parse(const char *text, fdsdisk_msg *out) { (void)text; (void)out; return false; }
 const char *diatom_fdsdisk_word(fdsdisk_what what) { (void)what; return ""; }
 bool diatom_mic_interface(struct retro_microphone_interface *mi) { (void)mi; return false; }
