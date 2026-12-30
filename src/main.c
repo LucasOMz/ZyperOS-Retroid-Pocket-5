@@ -3893,7 +3893,8 @@ fail:
 
 bool g_full_shot;          /* --charging N tofull: asked for, in a shot */
 bool charge_full_active(void) { return g_full_shot || access(CHG_FULL_ONCE, F_OK) == 0; }
-int  charge_limit_saved(void) { return g_charge_limit && charge_limit_offered() ? g_charge_limit : 0; }
+bool g_limit_shot;         /* --charging N: a charger that can stop short, in a shot */
+int  charge_limit_saved(void) { return g_charge_limit && (g_limit_shot || charge_limit_offered()) ? g_charge_limit : 0; }
 
 /* The menu also observes unplug, without loading the preference.
  * Use only the recorded value. A second observer has no work after success. */

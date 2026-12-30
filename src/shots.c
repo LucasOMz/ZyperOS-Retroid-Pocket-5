@@ -4191,7 +4191,10 @@ static void shot_charging_draw(app *a)
 	              : shot_charging_kind == 8 ? "92 1480 4150 wall 1" : "62 1480 4120 wall 1", &g_chg.r);
 	if (shot_charging_kind >= 5 && shot_charging_kind != 8) g_chg.r.limit = 85;
 	/* The limit saved in MENU, for Y's hint: 85 but for soon's, which has
-	 * none; tofull, Y pressed: the limit off this time, to 100% */
+	 * none; tofull, Y pressed: the limit off this time, to 100%. A
+	 * computer has no charger that stops short, so the shot says that this
+	 * handheld's does, where its profile does not say that it cannot */
+	g_limit_shot = !plat_profile()->no_charge_limit;
 	g_charge_limit = shot_charging_kind == 8 ? 0 : 85;
 	if (shot_charging_kind == 9) { g_full_shot = true; g_chg.r.limit = 0; }
 	/* pending: the PHY has not named the charger yet */
