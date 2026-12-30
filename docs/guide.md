@@ -534,14 +534,14 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **F1/F2** | brightness, everywhere, including in game |
 | **MENU** (on the systems row) | the ZyperOS menu - settings that are about the firmware |
 | **MENU** (inside a system) | that system's menu, below |
-| **MENU** (in game) | the in-game menu, in four tabs that L1 and R1 go round: **Game** (Continue, Save, Load, Undo Load after a load, Quick Slot, Disc in a game on more than one disc, Player 2 in a game of a system with a second controller, Link Cable in a Game Boy or Game Boy Color game on Gambatte, Core Settings, Cheats, Achievements, Reset, Quit), **Display** (Display, Shader, Strength while the shader is an old screen, a DS game's Screens, Swap Screens and Stylus, and On-Screen Stats), **Controls** (what each button does, Pak in a Nintendo 64 game) and **Achievements** (the game's list, A opening one, or why it has none; A on the Game tab's Achievements row turns to it). See **Changing a button** below and **Player 2**. It opens when you let go, so MENU can be held for brightness, and it opens on the tab and row you left while you play the same game |
+| **MENU** (in game) | use L1 and R1 to cycle through **Game** (Continue, Save, Load, Undo Load after a load, Quick Slot, Disc in a game on more than one disc, Player 2 in a game of a system with a second controller, Link Cable in a Game Boy or Game Boy Color game on Gambatte, Core Settings, Cheats, Achievements, Reset, Quit), **Display** (Display, Shader, Strength while the shader is an old screen, a DS game's Screens, Swap Screens and Stylus, and On-Screen Stats), **Controls** (what each button does, Pak in a Nintendo 64 game), **Achievements** (A opens an achievement) and **Sound** (Music in Games, Game Volume and Music Volume on builds with the shared mixer). See **Changing a button** below and **Player 2**. It opens when you let go, so MENU can be held for brightness, and it opens on the tab and row you left while you play the same game |
 | **X** (in the in-game menu) | Quit, from any row of any tab: the game ends and the shelf comes back, as A on Quit does. The Quit row shows the X button to remind you |
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
-| **SELECT+R2** (in game) | faster: 1.5x, 2x, 3x, Max |
-| **SELECT+L2** (in game) | slower, a step a press, back to normal speed |
+| **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, in a game that does not use it. See **Rewind, fast forward and slow motion** below |
+| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, in a game that does not use it |
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
-| **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
+| **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld. A game or port pauses. The clock shows Zyper and the unlock keys. A playing video stays visible and dim. Press a button to see the unlock keys again. Hold **SELECT+START** to unlock. The ring around the padlock shows your progress on the clock. A video uses the hold bar. Change the lock shortcut or the hold time in **MENU > System > Hotkeys**. |
@@ -735,8 +735,8 @@ which: **MENU > System > Hotkeys** for every game, or the Controls tab's
 **Hotkeys** row in a game, where **Applies To** says This Game, the system or
 Every Game, as Changing a button does. Each row is an action and its buttons:
 **Quick Save** (SELECT+R1 to start with), **Quick Load** (SELECT+L1),
-**Faster** (SELECT+R2), **Slower** (SELECT+L2), five that do nothing
-until you give them buttons: **Fast Forward**, **Next Shader**, **Next
+**Rewind** (SELECT+L2), **Fast Forward** (SELECT+R2), six that do nothing
+until you give them buttons: **Faster**, **Slower**, **Next Shader**, **Next
 Display**, **Reset Game** and **Quit**, and last **Microphone** (SELECT+Y),
 for Nintendo DS games (below). Press A on a row, hold SELECT, press
 the button you want, and let go. If those buttons already do something else,
@@ -754,11 +754,11 @@ for as long as you hold SELECT+Y: hold SELECT, press Y, and keep Y down
 in a DS game that listens: in any other game, and in a DS game before it
 first listens, SELECT+Y goes to the game as before.
 
-**Fast Forward** turns the game from normal speed to a fast one in one press,
-and back to normal speed in the next, from any fast step (one SELECT+R2
-reached too). Its speed is the row under it, **Fast Forward Speed**: Left and
-Right go round 1.5x, 2x, 3x and Max, 2x to start with. The Speed pop-up says
-each press.
+**Rewind** and **Fast Forward** are each a hold and a tap, below. Until 1.1.3
+SELECT+L2 and SELECT+R2 were Slower and Faster. If you had changed any of the
+three speed hotkeys, yours stay as they were and Rewind has no buttons until
+you give it some. A handheld that goes back to an older ZyperOS keeps your
+hotkeys there too.
 
 The screenshot is MENU's, not SELECT's: **Screenshot** (MENU+L1) and **Lock
 Screen** (MENU+L2), at the end of **MENU > System > Hotkeys** with **Hold to
@@ -922,10 +922,13 @@ than any one console:
 | **Audio Output** | `Auto` or `Speaker`, and where Auto landed - see **Audio** below |
 | **Audio Channels** | `Auto`, `Stereo`, `Mono`, `Mono left` or `Mono right` - see **Audio** below. `Auto` on a new device and after an upgrade |
 | **Equalizer** | the preset of the output in use, `Off` on a new card; **A** opens its page: the speaker's or the headphones' preset and five bands - see [Equalizer](#equalizer) |
+| **Music in Games** | **Off** pauses MP4 during a game and resumes it afterward. **Music Only** quiets the game while MP4 plays. **Mix** lets you hear both. |
+| **Game Volume** and **Music Volume** | Set each level from 0% to 100%. **Off** shows Game Volume, **Music Only** shows Music Volume, and **Mix** shows both. The volume keys still control the output. |
 | **Rumble** | `Off`, `Low`, `Medium` or `Full` for every game, each step felt as you choose it - see [Rumble](#rumble). `Full` on a new card |
 | **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Immich** | your own photo server: `Off`, `On`, `Backup off`, or `Sign in again` - see [Immich](#immich) |
 | **Date & Time** | the clock and the time zone, set with left and right - see below |
+| **Rewind and Speed** | in System, under Hotkeys: rewind, fast forward and slow motion, for every game - see **Rewind, fast forward and slow motion** above |
 | **Clock** | `12-hour` or `24-hour`, for the clock on the shelf and here. `12-hour` on a new device |
 | **Power Button** | **A** opens its page. **Turn On** is how long POWER is held to start the handheld: `Press`, the shortest and what a new card has, or `Hold 0.5 s`, and `Hold 1 s` or `Hold 2 s` too on the TrimUI handhelds and the RG35XX SP, whose power chip has them. The handheld's power chip keeps the time, so it holds while the handheld is off; a battery run flat puts the chip's own back for one start. **Turn Off** is `Press`, what a new card has, or `Hold`, POWER held for a second - see [POWER](#controls-and-menus) |
 | **Auto Off** | how long a game or a menu waits without a button before the handheld turns off, `2 min` on a new device; the home screen has its own line. **A** opens the page - see [When nobody presses a button](#when-nobody-presses-a-button). On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
@@ -1173,7 +1176,7 @@ a pause, the page says so and counts it down. If Wi-Fi drops, the page says
 way, the next download picks up where it left off. Auto Off waits for it, as
 for a Scraper run.
 
-In a game, **MENU** has an **Achievements** tab, one **L1** from Game: the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
+In a game, the **Achievements** tab in **MENU** shows the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
 
 **Which files.** A PlayStation game is identified by its boot program on the disc, as RetroAchievements does, so a `.cue` and `.bin`, an `.iso`, a `.chd`, a `.pbp` (PSone Classics, its first disc) and an `.m3u` (its first disc) of the same game get the same achievements. A PSP game is identified by its `PARAM.SFO` and `EBOOT.BIN`, from an `.iso`, a `.cso` or a `.chd` alike; a PSP `.pbp` (a PSN game) is identified by the whole file, as RetroAchievements does. A Dreamcast game is identified by its `IP.BIN` and the boot program it names, from a `.gdi`, a `.cue`, a `.chd` or a `.cdi` alike. ZyperOS reads only the part of the disc it needs, never the whole image, except a PSP `.pbp`, which it reads once, in the background, the first time you play it with Wi-Fi. A CHD made with zstd (`chdman -c cdzs`) can't be read yet; chdman's usual CHD (`createcd`, `createdvd`) can.
 
@@ -1792,21 +1795,63 @@ because their pads use X and Y for real buttons.
 Diatom does the pulsing, not the emulator core, which is why it works the same
 on all ten rather than only on the one core that happens to implement turbo.
 
-**On Game Boy Advance, L2 and R2 are turbo L and turbo R.** That one is the
-emulator's own turbo rather than ZyperOS's, so it is only there on Game Boy
-Advance, on mGBA; on gpSP, which has none, and on Game Boy and Game Boy Color,
-which have no L and R, they do nothing.
+**On Game Boy Advance, L2 rewinds and R2 is fast forward**, as on the other
+systems that leave them free. Turn off **L2 and R2 Alone** in **Controls** >
+**Rewind and Speed** and on mGBA they are turbo L and turbo R again, the
+emulator's own turbo; on gpSP, which has none, they do nothing.
 
-**Faster and slower** are SELECT+R2 and SELECT+L2 in a game. Each press of R2
-steps the speed to 1.5x, 2x, 3x and Max, each press of L2 back down to normal, and
-the step shows at the bottom of the screen. Max has no top: the game runs as
-fast as the handheld can, and On-Screen Stats says the speed it reached. The
-**Fast Forward** hotkey (under Hotkeys above) goes to its speed and back in
-one press each way. The game is silent while it's
-fast, and the picture moves in steps rather than smoothly, because the
+**Rewind, fast forward and slow motion** work as a video recorder's do.
+
+- **Rewind:** hold SELECT+L2 and the game goes back; let go and you play on
+  from there. While you hold it, R2 goes forward again as far as you came,
+  and Y puts you back where you started. Going back past a save that you made
+  in the game undoes that save too, on the card as well: save again after it.
+- **Fast forward:** hold SELECT+R2, and it gets faster while you hold it. Tap
+  it and the game stays fast; each tap goes to the next speed, `2x`, `3x`,
+  `Max` and then back to normal. It starts at **Fast Forward Speed**.
+- **Slow motion:** tap SELECT+L2, and again to end it. While the game is fast
+  or slow, a tap of SELECT+L2 is always back to normal speed.
+- **L2 and R2 alone:** hold L2 or R2 without SELECT for the same rewind and
+  fast forward, in a game that does not need them. On Game Boy Advance and
+  TurboGrafx-16 they take the place of Turbo L and R and of the six-button
+  switch; turn **L2 and R2 Alone** off to have those back.
+- **While you hold Rewind:** Left and Right step one picture at a time, Up and
+  Down jump to a save or a mark, A sets a mark, B goes back to it and times
+  each try, and X saves the tape so far as a video. A mark lasts as long as the
+  tape does (**Rewind Length**). B keeps the game as it was first, for **Undo
+  Load** in the menu, and does not go back past a save the game made since.
+  There are no marks where the emulator keeps the save to itself, as ZyperOS
+  cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
+  Neo Geo, MSX2, 3DO and PICO-8.
+- **After a Load or a Reset:** rewind to before it, and it is undone.
+
+**Rewind and Speed > Button Guide** lists all of these with your own buttons.
+
+**MENU > System > Rewind and Speed** has the settings for every game, and the
+Controls tab's **Rewind and Speed** row in a game has them for This Game, the
+system or Every Game:
+
+| | |
+|---|---|
+| **Rewind** | `Auto`, `On` or `Off`. Auto is on for the systems your handheld runs with time to spare (NES, SNES, Genesis, Game Boy, Game Boy Advance and others like them) and off for the heavier ones (PlayStation, Nintendo DS, arcade games), whose games may stutter with it on. Nintendo 64, Dreamcast, NAOMI, Atomiswave, Saturn and PSP games cannot rewind; slow motion and fast forward work there |
+| **Rewind Length** | how far back a game can go: `10`, `30` or `60 Seconds` |
+| **Fast Forward Speed** | `1.5x`, `2x`, `3x` or `Max`. Max has no top: the game runs as fast as the handheld can, and On-Screen Stats says the speed it reached |
+| **Slow Motion Speed** | `3/4x`, `1/2x` or `1/4x` |
+| **Sound** | `Follow Speed`, the game's sound faster, slower or backward with the picture, or `Off`, silence at every speed but the normal one |
+| **VHS Effect** | the lines, the jumps and the words of a video tape while a game rewinds, and its words at the other speeds |
+| **L2 and R2 Alone** | whether L2 and R2 work without SELECT. `Not Available` in a game that needs both. A button you set to None in the Controls tab is free for it too |
+| **Last Time On...** | your last 10 seconds, played before a game goes on from its save: `Off`, `After a Day` away or `Always`. Any button skips it; with nobody there, the game waits in its menu after half a minute. It needs Rewind Saves |
+| **Rewind Saves** | `Auto`, `On` or `Off`: the last 10 seconds are kept beside each save state, so you can rewind as soon as you go on. Auto is on where Rewind's Auto is. Up to 0.3 MB a save there, about 2 MB on the heavier systems |
+
+Achievements go back with the game: the progress toward one is what it was at
+that moment, and one already won stays won.
+**Faster** and **Slower** (under Hotkeys above) step the speed through 1.5x,
+2x, 3x and Max and back, once you give them buttons. Game recordings keep fast
+and slow sections silent. Some cores stop sending sound at fast
+speeds. Music in MP4 keeps its own speed. The picture moves in steps because the
 handheld draws every other frame to give the game more time. Each game starts
 at normal speed, and the speed stays where you left it through the in-game
-menu. MENU+R1 was fast forward until 1.0.2.
+menu.
 
 The speed is as fast as the game can go, up to the step. NES games reach it,
 and Genesis comes close. A heavy SNES or Game Boy Advance game tops out at
@@ -1878,7 +1923,8 @@ the **Core** row (the shelf keeps the choice), or on the game's own Core row
 in its details (X). Both read the same battery save, so a game moved from
 one core to the other keeps its progress, and the clock of a cartridge that
 has one is the time of day on both. A save state is one core's own, so a
-game left on the other core starts from the beginning and says so. On gpSP, L2 and R2 do nothing (they are mGBA's turbo L and R), and
+game left on the other core starts from the beginning and says so. With **L2 and R2
+Alone** off, L2 and R2 do nothing on gpSP (they are mGBA's turbo L and R), and
 the Core Settings are gpSP's own. RetroAchievements lists gpSP as a core
 not to use for achievements, and gpSP does not show them the cartridge's
 save memory, so an achievement that reads it never unlocks there: play on
@@ -2916,6 +2962,10 @@ RG35XX SP's Wi-Fi is built in. The game runs on
    notice says **Linked with Pixel 2 ...** (or **Brick ...**) on each. Use the link in the game
    as with a real cable (in Pokémon, the Cable Club).
 
+While two games are linked, neither can rewind or go in slow motion: the other
+one would not go with it, and a trade would break. The screen says so. Rewind
+starts anew once the link is over.
+
 Four digits are quick to type, not strong: someone nearby who records the
 handhelds joining could find the code. So while the link is up, nothing else
 of the handheld's (Developer Mode's SSH over Wi-Fi among it) answers on its
@@ -3354,10 +3404,11 @@ Sound can come out of four places, and ZyperOS picks in a fixed order:
 **a USB-C headphone adapter, then wired headphones, then Bluetooth, then the
 speaker.**
 
-The adapter is the Pixel 2's, whose USB-C port powers one once you choose
-**USB Accessory** (see **Plugging something in** below); the TrimUI handhelds
-take none yet. Bluetooth is on the TrimUI Brick, Brick Pro, Smart Pro and Smart
-Pro S; the Pixel 2 has none.
+A USB headphone adapter and a USB Bluetooth radio do different jobs. The
+first takes sound directly. The second needs a connected audio device.
+On a USB radio build, enable **USB Accessories** and connect a compatible
+radio. Pairing just a gamepad leaves the audio output alone. The TrimUI
+Brick, Brick Pro, Smart Pro and Smart Pro S have built-in Bluetooth.
 
 A cable wins outright, in every setting. Someone who physically plugged
 something in has said what they want more plainly than any menu can, and a
@@ -3458,21 +3509,19 @@ included.
 
 **The menu music and the button sounds play on the headset too**, on the
 shelf and in the menus, at the headset's volume like everything else, and the
-FN switch on Mute silences them there as well. A headset plays for one
-program at a time, so it goes to a game from its start until you are back on
-the shelf, and to MP4 while it plays: the button sounds are quiet on the
-headset then, the in-game menu's included.
+FN switch on Mute silences them there as well. On builds with **Music in
+Games**, the player, games and menus share one connection. Changing the
+speed of a game leaves music and menu sounds at their own speed.
 
 **PortMaster and its ports play on the headset too**, from their start: connect
 it before you open one, as a headset that connects while a port runs is used from
 the next start. Your own PICO-8 stays on the speaker, as MP4 can play over it.
 
-**The volume keys set the headset's own volume**, through its absolute volume
-control, so there is still one volume and not two in series. The headset's
-volume buttons move the Brick's level the other way. On a few headsets, the
-Brick's buttons set only the starting volume; after that, change it on the
-headset itself. In a game, a press on the headset changes the level without
-showing the bar.
+**The volume keys control the whole mix.** When the Bluetooth connection
+reports absolute volume, the keys set the headset's volume and its buttons
+can move the handheld's level too. With a USB adapter and no confirmed
+absolute volume, the handheld adjusts the audio before sending it. The
+headset's buttons then control its own level separately.
 
 **The headset's play, pause and skip buttons control MP4**, wherever you are,
 a game included.
@@ -3484,10 +3533,10 @@ One thing behaves differently on a Bluetooth sink and is not a bug:
   That is what Bluetooth audio costs on any device and nothing here can tune
   it away.
 
-If a headset is switched off or walks out of range mid-game, sound falls back
-to the speaker within a second or two and the game keeps running. It never ends
-a game to report an audio problem. That fallback is the emulator's own - it
-does not wait for the launcher to notice the headset is gone.
+If a headset goes away, the game keeps running. Once ZyperOS sees the
+disconnect, the whole mix moves to the next available output. A failed
+connection can interrupt audio and pause MP4. Check **Audio Output**
+before resuming playback.
 
 #### Bluetooth from a USB adapter
 
@@ -3806,11 +3855,31 @@ Now Playing, where A turns it. Its row shows the minutes left. The music is
 paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
-**While music plays, a running game is silent.** Only the game's own sound:
-the music, the volume keys and the FN switch on Mute all carry on as before. Pause
-the music, or let the album end, and the game is heard again within a tenth of
-a second. In a game, MENU, then SELECT opens Quick Settings, where Y pauses the
-music or plays it.
+**MENU > Sound > Music in Games** defaults to **Music Only**. MP4 quiets
+the game when the music starts. Pause the music or let the album end to
+hear the game again. Choose **Mix** to hear both sources.
+
+Choose **Off** to hear just the game. MP4 pauses when the game starts,
+including while you use the in-game menu. When you quit the game or switch
+away from **Off**, the song picks up where it paused. A song you paused
+yourself stays paused.
+
+**Off** shows only **Game Volume**. **Music Only** shows only **Music Volume**.
+**Mix** shows both. Switching modes keeps both saved levels. Each starts at
+100% and changes in 10% steps. Menu music keeps its own setting.
+
+The same settings are on **Sound** at Home, in a console’s game list and
+in a paused Diatom game. Press **MENU**, then **L1** or **R1** to reach
+**Sound**. From the **Game** tab, press **L1** once. Use **Left/Right**
+to change a row or **A** to pick a mode or percentage from the list.
+The settings carry across games. **VOL+** and **VOL−** adjust the master
+volume without changing the balance.
+
+In the in-game menu press **SELECT** for Quick Settings, then **A** to
+open MP4 or **Y** to pause or play. **Rewind and Speed >
+Sound > Off** silences just the game while it runs fast or slow. The shared mix applies
+to games run by Diatom. Standalone programs such as PICO-8 keep their
+own audio rules. Older builds without these rows use Music Only.
 
 A book's files and a series' episodes are a list over their shelf, with what
 is playing under a rule at the foot. A on one plays from there and opens Now

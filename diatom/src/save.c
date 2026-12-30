@@ -146,6 +146,14 @@ static bool            g_busy;   /* the writer has a copy between its hands and 
  * (diatom_state_failed) */
 static bool            g_state_failed;
 
+/* The game's own battery RAM and clock while its core runs another moment
+ * (diatom_save_away): what the card is given meanwhile */
+static struct {
+	bool     on;
+	uint8_t *ram, *rtc;
+	size_t   rtc_n;
+} g_away;
+
 static uint64_t now_us(void)
 {
 	struct timespec t;
@@ -835,6 +843,10 @@ static void rtc_flush(void)
 	n = g_rtc_core->get_memory_size(RETRO_MEMORY_RTC);
 	d = g_rtc_core->get_memory_data(RETRO_MEMORY_RTC);
 	if (!n || !d) return;
+	if (g_away.on) {
+		if (n != g_away.rtc_n) return;
+		d = g_away.rtc;
+	}
 	if (g_rtc_kind != GBCLOCK_RAW) {
 		n = diatom_gbclock_out(g_rtc_kind, d, n, out, (int64_t)time(NULL));
 		d = out;
@@ -1022,20 +1034,23 @@ static void buffers_free(void)
 	g_unread = g_only = false;
 }
 
+static const uint8_t *ram_now(void) { return g_away.on ? g_away.ram : g_sram; }
+
 /* FNV-1a of the battery RAM */
 static uint64_t ram_sum(void)
 {
+	const uint8_t *ram = ram_now();
 	uint64_t h = 0xcbf29ce484222325u;
 	size_t i;
 
-	for (i = 0; i < g_sram_size; i++) h = (h ^ g_sram[i]) * 0x100000001b3u;
+	for (i = 0; i < g_sram_size; i++) h = (h ^ ram[i]) * 0x100000001b3u;
 	return h;
 }
 
 /* Whether the game has saved since its file was written, or read */
 static bool ram_differs(void)
 {
-	return g_shadow ? memcmp(g_sram, g_shadow, g_sram_size) != 0 : ram_sum() != g_first_sum;
+	return g_shadow ? memcmp(ram_now(), g_shadow, g_sram_size) != 0 : ram_sum() != g_first_sum;
 }
 
 /* The writer's thread. Without it, and without its copies, the game is saved
@@ -1301,8 +1316,8 @@ static void late_look(void)
 static void hand_over(void)
 {
 	pthread_mutex_lock(&g_mx);
-	memcpy(g_staging, g_sram, g_sram_size);
-	memcpy(g_shadow,  g_sram, g_sram_size);
+	memcpy(g_staging, ram_now(), g_sram_size);
+	memcpy(g_shadow,  ram_now(), g_sram_size);
 	g_pending = true;
 	pthread_cond_signal(&g_cv);
 	pthread_mutex_unlock(&g_mx);
@@ -1316,9 +1331,9 @@ static void hand_over(void)
  * the menu opens as ever. */
 void diatom_save_pause(void)
 {
-	if (g_late_core) late_look();
+	if (g_late_core && !g_away.on) late_look();
 	if (!g_sram_size || !g_running) return;
-	if (memcmp(g_sram, g_shadow, g_sram_size) || __atomic_load_n(&g_refused, __ATOMIC_ACQUIRE))
+	if (memcmp(ram_now(), g_shadow, g_sram_size) || __atomic_load_n(&g_refused, __ATOMIC_ACQUIRE))
 		hand_over();
 }
 
@@ -1327,7 +1342,7 @@ void diatom_save_tick(void)
 	static unsigned frame;
 	uint64_t every;
 
-	if (g_late_core && ++g_late_ticks % LATE_EVERY == 0) late_look();
+	if (g_late_core && !g_away.on && ++g_late_ticks % LATE_EVERY == 0) late_look();
 	if (!g_sram_size || !g_running) return;
 	if (++frame % LOOK_EVERY) return;
 	/* memcmp of at most 128 KB, tens of microseconds. Most looks find
@@ -1335,7 +1350,7 @@ void diatom_save_tick(void)
 	 * exception - they use battery RAM as work RAM and change it constantly,
 	 * which is what the interval is really bounding. */
 	if (__atomic_load_n(&g_refused, __ATOMIC_ACQUIRE)) every = RETRY_INTERVAL_US;
-	else if (memcmp(g_sram, g_shadow, g_sram_size)) every = WRITE_INTERVAL_US;
+	else if (memcmp(ram_now(), g_shadow, g_sram_size)) every = WRITE_INTERVAL_US;
 	else return;
 	if (now_us() - g_last_write < every) return;
 
@@ -1354,9 +1369,9 @@ static bool srm_flush(void)
 	/* Synchronous on purpose. This runs on the exit and signal paths, where a
 	 * stall costs nothing and a missed write costs the player's progress. */
 	t0 = now_us();
-	if (!srm_write(g_sram, true)) return false;
+	if (!srm_write(ram_now(), true)) return false;
 	t0 = now_us() - t0;
-	if (g_shadow) memcpy(g_shadow, g_sram, g_sram_size);
+	if (g_shadow) memcpy(g_shadow, ram_now(), g_sram_size);
 	__atomic_store_n(&g_refused, 0, __ATOMIC_RELEASE);
 	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes in %.1f ms to %s",
 	      g_sram_size, t0 / 1000.0, g_sram_path);
@@ -1374,7 +1389,7 @@ static bool srm_flush(void)
  * a newer save to Sync. */
 bool diatom_save_flush_force(void)
 {
-	if (g_late_core) late_look();
+	if (g_late_core && !g_away.on) late_look();
 	rtc_flush();
 	if (g_sram_size && g_running) {
 		pthread_mutex_lock(&g_mx);
@@ -1385,6 +1400,54 @@ bool diatom_save_flush_force(void)
 		pthread_mutex_unlock(&g_mx);
 	}
 	return srm_flush();
+}
+
+static size_t rtc_bytes(uint8_t **d)
+{
+	*d = g_rtc_core ? g_rtc_core->get_memory_data(RETRO_MEMORY_RTC) : NULL;
+	return *d ? g_rtc_core->get_memory_size(RETRO_MEMORY_RTC) : 0;
+}
+
+bool diatom_save_away(void)
+{
+	uint8_t *rtc;
+	const size_t n = rtc_bytes(&rtc);
+
+	if (g_away.on) return true;
+	g_away.ram = malloc(g_sram_size ? g_sram_size : 1);
+	g_away.rtc = malloc(n ? n : 1);
+	if (!g_away.ram || !g_away.rtc) {
+		diatom_save_home();
+		return false;
+	}
+	if (g_sram_size) memcpy(g_away.ram, g_sram, g_sram_size);
+	if (n) memcpy(g_away.rtc, rtc, n);
+	g_away.rtc_n = n;
+	g_away.on = true;
+	return true;
+}
+
+void diatom_save_put_back(void)
+{
+	uint8_t *rtc;
+
+	if (!g_away.on) return;
+	if (g_sram_size) memcpy(g_sram, g_away.ram, g_sram_size);
+	if (g_away.rtc_n && rtc_bytes(&rtc) == g_away.rtc_n) memcpy(rtc, g_away.rtc, g_away.rtc_n);
+}
+
+bool diatom_save_same(void)
+{
+	return !g_away.on || !g_sram_size || !memcmp(g_sram, g_away.ram, g_sram_size);
+}
+
+bool diatom_save_seen(void) { return g_sram_size > 0; }
+
+void diatom_save_home(void)
+{
+	free(g_away.ram);
+	free(g_away.rtc);
+	memset(&g_away, 0, sizeof g_away);
 }
 
 void diatom_save_shutdown(void)
@@ -1408,6 +1471,7 @@ void diatom_save_shutdown(void)
 	 * after all is not */
 	g_failed = !srm_flush();
 	buffers_free();
+	diatom_save_home();
 	g_sram_size = 0;
 	g_refused = 0;                  /* this game's, written or not */
 	g_late_core = NULL;

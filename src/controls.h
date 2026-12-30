@@ -141,6 +141,8 @@ typedef struct {
  * Game's on the home's page, the game's in force on a game's. NULL is
  * ZyperOS's own, as before it is set. */
 void ctl_set_hotkeys(const hk_table *t);
+/* And what L2 and R2 do with no SELECT in the game they are of (hotkeys_alone) */
+void ctl_set_alone(const char *l2, const char *r2);
 
 /* ---------- the pages in glyphs (DESIGN.md 11.9) ----------------------------
  *
@@ -195,6 +197,12 @@ int ctl_game_rows(const ctl_game *g, int page, menu_row *out, ctl_buf *b);
  * no in-game menu over it - every one but OpenBOR, which has the menu
  * (src/portmenu.h). */
 bool ctl_game_known(const char *tag);
+
+/* Whether the handheld's L2 and R2 do nothing in a game of this system on
+ * this core, so Rewind and Fast Forward can have them with no SELECT held
+ * (Diatom's alone=): the core reads neither, and this page names neither.
+ * Only cores looked at are free; any other keeps its buttons. */
+bool ctl_free_triggers(const char *tag, const char *ext, const char *core);
 
 /* Whether a system's core keeps save states, so its in-game menu has a quick
  * slot and SELECT+R1 and SELECT+L1 save and load it: every system Diatom

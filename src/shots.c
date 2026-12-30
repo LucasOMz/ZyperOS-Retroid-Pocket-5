@@ -145,7 +145,7 @@ const char *shot_folder, *shot_game, *shot_view;
  * update_games, as the device's loop makes them (never A on a game: that
  * starts it) */
 const char *shot_shelf_press;
-int shot_menu, shot_menu_sel;
+int shot_menu, shot_menu_sel, shot_console_tab;
 /* --menu-steps N: N presses of Down (Up when N is negative) on --menu's
  * list before the shot, a second apart on a held clock, so a list that
  * goes round can be looked at past its end (DESIGN.md 11.3) */
@@ -194,10 +194,10 @@ static const char *shot_notice_key = "";
  * player2_waiting|player2_cable|alone:
  * the pop-up of the SELECT hotkeys, as on_quick and on_speed put it over a
  * game (notice_render, no badge, no Zyper), and Player 2's pop-ups and
- * notices; N is the step for speed, in halves (3 is 1.5x) */
+ * notices; N is the step for speed, in quarters (6 is 1.5x) */
 const char *shot_popup;
 static const char *shot_popup_pic;   /* --popup shot: the picture in it */
-int shot_popup_half = 2;
+int shot_popup_quarters = 4;
 
 /* The drawing and the tone of each, as its caller gives them over a game: the
  * first whose name `popup` starts with */
@@ -528,6 +528,7 @@ int shot_home = -1;
 /* --lang CODE: the language the shot is drawn in (src/i18n.h; xx, the
  * pseudo-locale, on a host), whatever MENU > Language saved; NULL for it */
 const char *shot_lang;
+const char *shot_tapewords;
 /* --cheer MS: the cheer for the first games, MS into it, over the home */
 int shot_cheer = -1;
 /* --songpop "HEAD|BODY" [MS]: Zyper's pop-up with a song (DESIGN.md 11.22),
@@ -1229,7 +1230,8 @@ static void shot_draw_gamemenu(app *a)
 		if (bg) SDL_DestroyTexture(bg);
 		return;
 	}
-	n = gm_rows(&u, (gm_tab)tabs.at, rows, &b);
+	n = tabs.at == GT_SOUND ? mix_menu_rows(g_mix_levels, rows, b.choice, b.sound, NULL)
+	                        : gm_rows(&u, (gm_tab)tabs.at, rows, &b);
 	if (n == 0) rows[n++] = MENU_NOTE("");
 	g_menu_tabs = &tabs;
 	/* The handheld leaving with the Controls tab's name, where it has one */
@@ -1243,6 +1245,7 @@ static void shot_draw_gamemenu(app *a)
 		int ni = gm_tab_rows(&u, (gm_tab)tabs.at, ids), sel = shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1;
 		const menu_choice *ch = sel >= 0 && sel < ni ? &gm_choices(a, &u)[ids[sel]] : NULL;
 
+		if (tabs.at == GT_SOUND) ch = menu_choice_at(b.choice, n, sel);
 		if (ch && (ch->n > 2 || ch->list)) {
 			SDL_Texture *p8 = u.port ? port_screen_of(a, bg, owner_view(a)->dmode) : NULL;
 
@@ -2357,7 +2360,8 @@ static void shot_compose_once(app *a)
 		c.screen = a->screen;
 		/* The rows a key acts on are the ones built (menu_bufs's id), as
 		 * the runner builds them before it sends one */
-		mn = menu_build(a, a->screen, a->sys_cursor, mr, &c.bufs, &mh);
+		zyperos_menu_style(&c);
+		mn = sysmenu_build(&c, mr, MENU_MAX_ROWS, &mh);
 		/* A on an option row, as the runner answers it (menu_choose): its
 		 * list over the shelf for more than two, the other one for two */
 		if (shot_key == IN_ACCEPT) {
@@ -2372,6 +2376,7 @@ static void shot_compose_once(app *a)
 			}
 		}
 		if (!ch) sysmenu_key(a, &c, (in_button)shot_key, shot_menu_sel);
+		shot_console_tab = c.console.at;
 		shot_key = -1;   /* once: --flip composes the shot more than once */
 		/* L1 or R1 moved MENU's tab and its cursor, as the runner would;
 		 * the shot is the tab at rest */
@@ -3476,7 +3481,7 @@ static void shot_compose_once(app *a)
 			         T(!strcmp(shot_popup, "stick_on") ? S_POPUP_STICK_ON : S_POPUP_STICK_OFF));
 		} else {
 			shot_notice_head = T(S_POPUP_SPEED);
-			speed_said(shot_popup_half, pbody, sizeof pbody);
+			speed_said(shot_popup_quarters, pbody, sizeof pbody);
 		}
 	}
 	if (shot_notice) {

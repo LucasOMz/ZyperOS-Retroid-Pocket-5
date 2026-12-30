@@ -108,6 +108,7 @@
 #endif
 
 #include <SDL.h>
+#include "../../src/mixbus.h"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -154,6 +155,7 @@
 #include "xrunburst.h"
 
 #define AUDIO_RATE 48000
+static mix_client mix_game;
 /* Capacity in FRAMES, the Brick's figure: 4096 at 48 kHz is about 85 ms, with
  * rate control holding it near half. Measured here 2026-10-01 through the
  * desktop port and the system's dmix: 1,200 frames of Contra, nothing dropped,
@@ -1477,6 +1479,7 @@ static bool audio_open(const char *name)
 {
 	SDL_AudioSpec want, have;
 
+	if (mix_enabled()) return mix_join_gain(&mix_game, MIX_GAME, RK817_HEADROOM);
 	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
 	xr_sink(name);
 	if (name && *name) setenv("AUDIODEV", name, 1);
@@ -1507,6 +1510,7 @@ static void audio_get(char *out, size_t cap)
 
 static size_t audio_queued(void)
 {
+	if (mix_game.q) return mix_queued(&mix_game);
 	if (!g_audio) return 0;
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }
@@ -1517,7 +1521,7 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
 	bool ok;
 
 	pthread_mutex_lock(&g_audio_dev_mx);
-	if (g_audio && !strcmp(want, g_audio_dev)) {
+	if ((mix_game.q || g_audio) && !strcmp(want, g_audio_dev)) {
 		audio_get(actual, cap);
 		pthread_mutex_unlock(&g_audio_dev_mx);
 		return true;
@@ -1547,7 +1551,7 @@ bool diatom_port_audio_start(void)
 	bool ok = true;
 
 	pthread_mutex_lock(&g_audio_dev_mx);
-	if (!g_audio) {
+	if (!mix_game.q && !g_audio) {
 		ok = audio_open(NULL);
 		if (ok) g_audio_dev[0] = '\0';
 		else    port_logf(DIATOM_LOG_WARN,
@@ -1577,23 +1581,32 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 		g_audio_dev[0] = '\0';
 		audio_open(NULL);
 	}
-	if (!g_audio || !frames || !n) { pthread_mutex_unlock(&g_audio_dev_mx); return 0; }
+	if ((!g_audio && !mix_game.q) || !frames || !n) { pthread_mutex_unlock(&g_audio_dev_mx); return 0; }
 	queued = audio_queued();
 	room   = queued >= (size_t)AUDIO_BUFFER_FRAMES
 	       ? 0 : (size_t)AUDIO_BUFFER_FRAMES - queued;
 	if (n > room) n = room;
 	if (n) {
-		if (!g_audio_dev[0]) {
+		if (!mix_game.q && !g_audio_dev[0]) {
 			static int16_t down[AUDIO_BUFFER_FRAMES * 2];
 			size_t i;
 
 			for (i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * RK817_HEADROOM);
 			frames = down;
 		}
-		SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
+		if (mix_game.q) n = mix_write(&mix_game, frames, n);
+		else SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
 	}
 	pthread_mutex_unlock(&g_audio_dev_mx);
 	return n;
+}
+
+void diatom_port_audio_discard(void)
+{
+	pthread_mutex_lock(&g_audio_dev_mx);
+	if (mix_game.q) mix_discard(&mix_game);
+	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
+	pthread_mutex_unlock(&g_audio_dev_mx);
 }
 
 size_t diatom_port_audio_queued(void)
@@ -2321,6 +2334,7 @@ bool diatom_port_init(diatom_port_caps *out)
 
 void diatom_port_shutdown(void)
 {
+	mix_leave(&mix_game, false);
 	int i;
 
 	if (g_thread_running) {

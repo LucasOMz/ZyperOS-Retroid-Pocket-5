@@ -248,13 +248,14 @@ const char *gm_tab_name(int t)
 	case GT_CONTROLS: return T(S_GAMEMENU_TAB_CONTROLS);
 	/* The row's own word, the glossary's Achievements, in every language */
 	case GT_ACHIEVEMENTS: return T(S_SYSMENU_CHEEVOS);
+	case GT_SOUND: return T(S_SYSMENU_TAB_SOUND);
 	default:          return T(S_GAMEMENU_TAB_GAME);
 	}
 }
 
 int gm_tab_count(const gm_ui *u)
 {
-	return u->port ? GT_ACHIEVEMENTS : GT_TABS;
+	return u->port ? GT_ACHIEVEMENTS : u->no_mix ? GT_SOUND : GT_TABS;
 }
 
 bool gm_ctltab(const gm_ui *u)

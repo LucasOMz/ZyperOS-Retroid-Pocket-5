@@ -723,9 +723,12 @@ def main():
         names = [r[1] for r in rows]
         check(names[:2] == ['Quick Save', 'Quick Load'] and names[-3:] == ['Screenshot', 'Lock Screen', 'Hold to Unlock'],
               f'the Hotkeys list from Quick Save to Hold to Unlock ({names})')
-        # Fast Forward Speed (#474) is Fast Forward's speed, no hotkey: no line;
-        # MENU Button (src/menubutton.h), first of MENU's rows, says its own
-        keys = [r for r in rows[:-3] if r[1] not in ('Fast Forward Speed', 'MENU Button', 'Microphone')]
+        # Rewind and Fast Forward are each a hold and a tap, and say both
+        two = [(r[1], r[2]) for r in rows if r[1] in ('Rewind', 'Fast Forward')]
+        check(names[2:4] == ['Rewind', 'Fast Forward'] and
+              [t[1] for t in two] == ['Hold: rewind. Tap: slow motion.', 'Hold: fast. Tap: next speed.'],
+              f'Rewind and Fast Forward, after Quick Load, say their hold and tap ({two})')
+        keys = [r for r in rows[:-3] if r[1] not in ('Rewind', 'Fast Forward', 'MENU Button', 'Microphone')]
         # The Microphone, last of the game's hotkeys, says its own: held, and
         # only a DS game hears it
         mic = [r for r in rows if r[1] == 'Microphone']

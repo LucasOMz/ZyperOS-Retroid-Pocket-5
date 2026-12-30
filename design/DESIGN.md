@@ -5904,6 +5904,7 @@ screen), in this order, the rows in brackets only where they apply:
 9. **Hotkeys**: A opens the Hotkeys list (11.61), at its own width, Applies
    To first; its last row, **All Controls**, opens the read-only pages
    below, as a panel of pages (11.3).
+10. **Rewind and Speed**, for a game Diatom runs: A opens its list (11.61).
 
 A row that cannot change here is a quiet row with its value: the N64's SELECT
 ("C buttons"), the Dreamcast's while D-pad as Stick is on ("Held: D-pad"), and
@@ -11318,16 +11319,102 @@ before. An action has one chord and a chord does one action.
 | Action | From the start | What it does |
 |---|---|---|
 | Quick Save, Quick Load | SELECT+R1, SELECT+L1 | the quick slot, as they always did |
-| Faster, Slower | SELECT+R2, SELECT+L2 | the speed's steps: 1x, 1.5x, 2x, 3x, Max |
-| Fast Forward | None | one press from 1x to its speed, one from any fast step back to 1x (below) |
+| Rewind | SELECT+L2 | held, the game goes back; tapped, slow motion on or off (below) |
+| Fast Forward | SELECT+R2 | held, the game runs at its speed; tapped, each press is the next speed (below) |
+| Faster, Slower | None | the speed's steps: 1x, 1.5x, 2x, 3x, Max |
 | Next Shader, Next Display | None | the system's next shader or display mode, kept as the menu's rows keep them; a pop-up names it ("Shader / CRT Curved") |
 | Reset Game | None | asks first (below) |
 | Quit | None | leaves at once, as MENU then X; the resume point is kept |
 | Microphone | SELECT+Y | held, not pressed: a DS game hears a blow into its microphone while the keys are held, silence after (below) |
 
-A player who sets none sends what was always sent: RUN carries `hotkeys=`
-only when the hotkeys in force differ from ZyperOS's own. Home (MENU+START
+RUN carries the keys in force (`hotkeys=`) and Rewind and Speed's half of the
+table with every game. Home (MENU+START
 held a second) and POWER are no hotkeys and never change.
+
+**Rewind, Fast Forward and slow motion** *(2026-12-29, Board 26: rewind, as
+RetroArch and NextUI have it)* are a video recorder's three, on the two
+shoulders that were Faster's and Slower's. Each of the two hotkeys is a
+**hold** and a **tap** (under 250 ms): **Rewind** held takes the game back
+until it is let go, and the game goes on from there; tapped, slow motion on or
+off, or back to 1x from any speed. **Fast Forward** held is Fast Forward Speed
+until let go, a step faster each 1.2 seconds; tapped, it stays on, and each
+press after is the next speed, then Max, then 1x. While Rewind is held, R2
+goes forward again as far as the game had come and Y puts it back where it
+was. A table kept from before (`1;`) that left the speed's three hotkeys as they came takes the new
+keys; one that changed any keeps the player's, and Rewind is None.
+
+**L2 and R2 alone**, held with no SELECT, rewind and fast forward too, where
+the game leaves them free: on a core found to read neither, or to read them for
+something the console's own pad has no such button for (`ctl_free_triggers`:
+mGBA's Turbo L and R, Beetle PCE's six-button switch), and on any system a
+button the player gave nothing. A button the player gave a job keeps it.
+Diatom is told which of the two are free (`alone=l2r2`), and the game does not
+see those. The Controls tab and the read-only pages then say Rewind and Fast
+Forward on them. Held only: a tap is nothing. Where a system does not rewind,
+L2 is slow motion while it is held.
+
+**Rewind and Speed** is their page, the other half of the hotkeys' table, with
+its scopes and its footer: **MENU > System > Rewind and Speed**, and a game's
+Controls tab under Hotkeys. Every row is a choice, round on Left and Right, A
+its list: **Rewind** (Auto, On, Off; a system's and a game's On or Off, what
+Auto comes to there), **Rewind Length** (10, 30, 60 Seconds), **Fast Forward
+Speed** (1.5x, 2x, 3x, Max), **Slow Motion Speed** (3/4x, 1/2x, 1/4x),
+**Sound** (Off, Follow Speed), **VHS Effect** and **L2 and R2 Alone** (Off,
+On), **Last Time On...** (Off, After a Day, Always) and **Rewind Saves** (Auto,
+On, Off). A row that can do nothing here is quiet and says why in its value,
+as everywhere: L2 and R2 Alone **Not Available** where the game plays with
+both, Last Time On... **No Rewind Saves** while those are off. Auto is on for the systems with a `rewind|` line in config/systems.cfg,
+measured on the slowest handheld, and off for the rest, where the footer says
+the games may stutter. A system whose cores draw with the GPU cannot rewind:
+its row is quiet and says **Not Available**, and Rewind Length and VHS Effect
+are not there; slow motion and Fast Forward are. Reset Hotkeys puts the keys
+back and leaves these.
+
+**Button Guide**, the list's row under those, opens a list of every button of
+these, the buttons at the right as the Hotkeys list has them and one line on
+the row under the cursor at the foot: the player's own keys, those that work
+while Rewind is held under a line of their own, and only what this game can do.
+It is a list and not a read-only page (11.28) because each row needs its line.
+
+**While Rewind is held:** R2 goes forward again, Left and Right step a
+picture at a time, A sets a mark and B goes back to it and times the try, Up
+and Down jump to a save or a mark, X keeps the tape so far as a video and Y
+puts the game back where it was. A Load or a Reset is on the tape too, so a
+rewind right after one undoes it. A mark is a place on the tape and goes with
+it, so B only goes where a rewind shows. It writes Undo Load's state first, as
+each load does, and stays where it is when the game's battery save changed
+since the mark. Some cores write the save to the card themselves and show
+Diatom none of it (`diatom_core_hides_save`: Handy, Beetle NeoPop, PokeMini,
+FinalBurn Neo, MAME 2003-Plus, blueMSX, Opera, fake-08, and DSperate with a
+GBA game in its second slot), and so may one a player added. A and B say NO
+MARK IN THIS GAME there, as a return could put an older save on the card.
+
+**With a Link Cable in** there is no tape and no slow motion, however the link
+was made: the core's `gambatte_gb_link_mode` says so, which the launcher sets
+for each of them. The keys say NOT WITH A LINK CABLE.
+
+**Rewind Saves** puts the last 10 seconds beside a save state, as
+`<state less .state>.rew` (diatom/src/rewsave.h): the changes and the pad, no
+pictures. It is bound to its state's own bytes and left alone beside another;
+the state is the same file with it and without it. It goes with its state in a
+rename, a delete and Sync. **Last Time On...** plays those seconds as a game
+goes on from its save, and any button ends it. Auto Off counts there as in the
+game, and 30 seconds after the end with nobody there the game's menu opens.
+
+**How it goes back** is Diatom's (diatom/src/rewind.h): a state of the game a
+few times a second, each kept as what changed, with the pictures and the sound
+between them, in memory and never on the card. **How it looks** is a video
+tape's (diatom/src/tapelook.h), from what recorders do and nothing made up:
+bars of noise that move as the head crosses the tracks, a flutter at the
+picture's foot, a jump now and then, and **REW**, **FF** and **SLOW** in a
+recorder's own letters. At a speed that stays on, the words go after three
+seconds. With VHS Effect off the words are plain, and the picture clean. What
+the tape says besides (MARK SET, TRY 2, LAST TIME ON...) is in the player's
+language: Diatom has no font, so the launcher draws the lines and Diatom puts
+them on the tape in place of its own letters, with the same blur and color
+(src/tapewords.c, res/strings/tape.txt). Over a
+GPU core's picture Diatom draws nothing, and the launcher's Speed pop-up says
+the speed (SPEED with no `drawn=1`).
 
 **Fast Forward and Max** *(2026-11-23, both asked for on the Discord: a
 toggle "like RetroArch does it by default", for Pokemon fast in battles and
@@ -11337,19 +11424,32 @@ hold to, so a turn runs frames until the next would not fit its two
 refreshes, the panel still drawn 30 times a second, and the loop never
 sleeps; as fast as the handheld can run the game (12.6x for the stub's 1 ms
 frames), with 32x as a turn's ceiling that no handheld game comes near.
-Muted, as every fast step is. SELECT+R2 reaches it after 3x, SELECT+L2 steps
-back to 3x, and the pop-up says **Max**; On-Screen Stats' Speed says what
-it reached. **Fast Forward** is one press each way: from 1x to **Fast
-Forward Speed**, from any fast step, one SELECT+R2 reached too, to 1x; the
-same Speed pop-up says each. Its speed is the row under it in the list,
-round on Left and Right, **1.5x, 2x, 3x, Max**, 2x from the start *(my pick:
-a fixed speed is the same every press and every game, where "the last one
-used" would change with each SELECT+R2 and start over with every game, as
-the speed does; 2x is the middle step)*, kept with the keys in each scope
-(`ffspeed:max`) and sent as RUN and SETHOTKEYS `ffspeed=`. Nothing else
-changes with the speed: achievements count every frame at any speed
-(softcore only), there is no rewind, MP4 over a game plays on in its own
-player, and a core that asks (GET_FASTFORWARDING) is told it is fast.
+Faster reaches it after 3x, Slower steps back to 3x, and On-Screen Stats'
+Speed says what it reached. **Fast Forward Speed** is 2x from the start *(my
+pick: a fixed speed is the same every press and every game, where "the last
+one used" would change with each step and start over with every game, as the
+speed does; 2x is the middle step)*, kept with the keys in each scope
+(`ffspeed:max`) and sent as RUN and SETHOTKEYS `ffspeed=`. Achievements count
+every frame at any speed (softcore only) and go back with a rewind, MP4 over a
+game plays on in its own player, and a core that asks (GET_FASTFORWARDING) is
+told it is fast.
+
+**Sound** applies to rewind, slow motion, the speed keys, Fast Forward and the
+FN switch. **Follow Speed** is the default. A tone doubles in pitch at 2x, and
+a rewind plays the game's own sound backward. **Off** stores `ffmute:1` in the
+same scope as the speed and sends `ffmute=1` on RUN and SETHOTKEYS. The
+launcher's SETQUIET still takes priority, independently of that choice.
+
+Diatom used to acknowledge a whole batch and throw the samples away, then
+resample zeros for the turn's elapsed time. It now collects the samples from
+all the turn's frames and converts them to the output time available. The
+low-pass follows the observed ratio. The game can run flat out without
+waiting for the speaker. The player's tempo and the menu sounds stay
+independent. Cores that withhold sound when asked to run fast still have no
+samples to play. `make -C diatom check-fastforward` listens at the virtual
+device, including the return to normal speed. See the [shared audio
+tests](audio-testing.md) for playing music over a game and testing output
+changes.
 
 **Microphone** *(1.1.2: a DS game that asks the player to blow or shout,
 Nintendogs or Phantom Hourglass's candles, could not be finished on a
@@ -11400,7 +11500,8 @@ between the rows were bad UX)*: a footer, a rule and one line in **menu**
 (`pin_foot`), says it for the row the cursor is on, or nothing where the row
 says it itself *(the test of 1.1.1-test.3: "Home Screen is fixed" showed on
 every row; Home is a quiet row the cursor never lands on, so its line went)*.
-On the game's hotkeys "In a game, with SELECT held.", on the Microphone
+On the game's hotkeys "In a game, with SELECT held.", on Rewind and Fast
+Forward what a hold and a tap do, on the Microphone
 "Held: a DS game hears a blow."; on MENU's chords
 (below) "On every screen, in a game too."; on Hold to Unlock "How long to
 hold SELECT+START."; on Applies To, Reset Hotkeys and All Controls nothing.
@@ -11415,10 +11516,12 @@ the list. A change there reaches the paused game at once (SETHOTKEYS).
 **Scope and storage** are the buttons' (11.45): `hotkeys` for Every Game,
 `hotkeys.<TAG>` for a system, `hotkeys.<TAG>.<file>` for This Game, the
 whole table copied at its first change; a game plays with its own, else its
-system's, else Every Game's, else ZyperOS's own. Stored as `1;` and the
-actions that differ from ZyperOS's own (`shot:y,save:none`); no key equals
+system's, else Every Game's, else ZyperOS's own. Stored as `2;` and what
+differs from ZyperOS's own (`quit:y,rwsecs:60`); no key equals
 what its scope falls back to. Rename and Delete Game take a game's key with
-them.
+them. The whole table is under `hotkeys2`, and `hotkeys` beside it holds the
+part that the releases before Rewind read (`1;`), so a handheld that goes back
+to one keeps its keys; a table changed there since is the one that counts.
 
 **The capture screen** (A on an action's row), in the widest panel: the
 action's name as heading, then where the keys go, "Waiting for the keys",
@@ -11599,10 +11702,12 @@ nothing after it. That decides the rest:
 
 - a game the handheld runs under its speed plays at its right speed in the
   file, where the wall clock's would stutter;
-- **Fast Forward** is muted, and silent in the file for as long as it took: as
-  fast there as it was on the screen, with the pictures the panel got;
+- **Fast Forward** keeps the same pictures and elapsed time in the recording.
+  The file stays silent for those turns even when live sound follows speed.
 - a state loaded, or a cheat, is a cut in the picture and nothing to the
-  clock. There is no rewind and no slow motion. **Reset Game** asks over a
+  clock. A **rewind** is the same: the file goes from the moment it began to
+  the one the game went on from. **Slow motion** lasts in the file as long as
+  it was seen to, silent as Fast Forward is. **Reset Game** asks over a
   pause, and the game goes on in the recording from its start;
 - a frame of another size (a game that turns to its high resolution for a
   menu) is stretched to the file's, which is the first frame's: one file,

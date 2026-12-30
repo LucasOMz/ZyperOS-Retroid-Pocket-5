@@ -283,6 +283,8 @@ EXTRA = {
     "menu-network": ("demo", "PS1", ["--menu", "Audio Output"]),
     # Audio Output's value not focused, under the row that is: on the device
     # "auto (alto-falante)" was cut there and nowhere a shot looked
+    "menu-game-mix": ("demo", "PS1", ["--menu", "Music in Games"]),
+    "menu-player-volume": ("demo", "PS1", ["--menu", "Music Volume"]),
     "menu-audio-under": ("demo", "PS1", ["--menu", "Audio Channels"]),
     "menu-clock": ("demo", "PS1", ["--menu", "Language"]),
     # Date & Time's page (src/clock_screen.c's clock_page_rows): Time Zone on Auto
@@ -462,6 +464,8 @@ EXTRA = {
     "ranews-one": ("demo", "PS1", ["--ranews", "1"]),
     "gamemenu-unchecked": ("demo", "PS1", ["--gamemenu", "0", "--cheevos-unchecked"]),
     "info-unchecked": ("demo", "PS1", ["--screen", "games", "--info", "--cheevos-unchecked"]),
+    "console-sound": ("demo", "PS1", ["--screen", "games", "--menu", "0", "--press", "r1"]),
+    "gamemenu-sound": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "4"]),
     "gamemenu-display": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "1"]),
     # Every display mode's name on the Display row (1.0.6; what each does is
     # in its list, beside its picture: gamemenu-display-list-*)
@@ -1200,6 +1204,7 @@ EXTRA.setdefault("screens-lcd-menu", ("demo", "PS1", ["--menu", "Search Games"])
 SOME_HANDHELDS = set()
 # The README's shots' own settings, and these shots'
 SHOT_SETTINGS = {**R.SHOT_SETTINGS,
+                 "menu-player-volume": {"mixgames": "1", "gamelevel": "7", "mp4level": "3"},
                  "menu-shader": {"launcher_shader": "crt-curved", "shader.PS1": "shimmerless"},
                  "screens-crt-curved-home": {"launcher_shader": "crt-curved"},
                  "screens-scanlines-shelf": {"launcher_shader": "scanlines"},
@@ -2657,11 +2662,12 @@ for _kind in ("alone", "saved", "loaded", "save_failed", "srm_failed", "load_fai
 # A Famicom Disk System game's disk as L1 and R1 move it (src/diskpopup.h)
 for _kind in ("disk_side", "disk_in", "disk_out", "disk_first"):
     EXTRA.setdefault("popup-" + _kind, ("demo", "NES", ["--popup", _kind]))
-EXTRA.setdefault("popup-speed-half", ("demo", "PS1", ["--popup", "speed", "3"]))
-EXTRA.setdefault("popup-speed-whole", ("demo", "PS1", ["--popup", "speed", "4"]))
+EXTRA.setdefault("popup-speed-half", ("demo", "PS1", ["--popup", "speed", "6"]))
+EXTRA.setdefault("popup-speed-slow", ("demo", "PS1", ["--popup", "speed", "1"]))
+EXTRA.setdefault("popup-speed-whole", ("demo", "PS1", ["--popup", "speed", "8"]))
 # Max (0), and 1x, as Fast Forward turns it off
 EXTRA.setdefault("popup-speed-max", ("demo", "PS1", ["--popup", "speed", "0"]))
-EXTRA.setdefault("popup-speed-one", ("demo", "PS1", ["--popup", "speed", "2"]))
+EXTRA.setdefault("popup-speed-one", ("demo", "PS1", ["--popup", "speed", "4"]))
 # The Hotkeys list (src/hotkeys_screen.h): MENU > System's, at its top and its
 # end (Home, Reset Hotkeys, the footer for MENU's chords), on the Microphone
 # with its own footer; a game's, Applies To on each
@@ -2704,12 +2710,30 @@ EXTRA.setdefault("hotkeys-menu-keys-hold", ("demo", "PS1", ["--hotkeys", "109", 
 # 2x; set, SELECT+Y and Max, both in the accent-ink, in MENU > System's and a
 # game's; and its capture screen
 EXTRA.setdefault("hotkeys-ffwd", ("demo", "PS1", ["--hotkeys", "8"]))
-EXTRA.setdefault("hotkeys-ff-speed", ("demo", "PS1", ["--hotkeys", "120"]))
-EXTRA.setdefault("hotkeys-ff-set", ("demo", "PS1", ["--hotkeys", "120"]))
-SHOT_LIB["hotkeys-ff-set"] = {"hotkeys": "1;ffwd:y,ffspeed:max"}
-EXTRA.setdefault("hotkeys-ff-game", ("demo", "PS1", ["--screen", "games", "--hk-game", "--hk-scope", "0",
-                                                     "--hotkeys", "120"]))
-SHOT_LIB["hotkeys-ff-game"] = {"hotkeys": "1;ffwd:y,ffspeed:max"}
+EXTRA.setdefault("hotkeys-rewind", ("demo", "PS1", ["--hotkeys", "10"]))
+EXTRA.setdefault("hotkeys-ff-set", ("demo", "PS1", ["--hotkeys", "8"]))
+SHOT_LIB["hotkeys-ff-set"] = {"hotkeys": "2;ffwd:y,mic:none"}
+# Rewind and Speed (src/hotkeys_screen.h), the cursor on each row in turn for
+# its footer: MENU > System's (120 Fast Forward Speed, 121 Sound, 122 Rewind,
+# 123 Rewind Length, 124 Slow Motion Speed, 125 VHS Effect, 126 L2 and R2
+# Alone), Rewind On and every row changed; and a game's, on a system that
+# rewinds from the start, on one the player turns it on for, and on one that
+# cannot
+for _name, _row in (("ff", "120"), ("sound", "121"), ("rewind", "122"), ("length", "123"),
+                    ("slow", "124"), ("vhs", "125"), ("alone", "126"), ("last", "127"), ("saves", "128"), ("guide", "129")):
+    EXTRA.setdefault("speed-" + _name, ("demo", "PS1", ["--hotkeys", _row]))
+# Last Time On... with nothing kept to play, and the Button Guide, each row's line
+EXTRA.setdefault("speed-last-off", ("demo", "PS1", ["--hotkeys", "128"]))
+SHOT_LIB["speed-last-off"] = {"hotkeys": "2;rwsaves:0"}
+EXTRA.setdefault("speed-last-always", ("demo", "PS1", ["--hotkeys", "127"]))
+SHOT_LIB["speed-last-always"] = {"hotkeys": "2;lasttime:always"}
+for _row in (140, 141, 142, 143, 146, 147, 148, 149, 150, 151, 152, 153):
+    EXTRA.setdefault("speed-guide-%d" % _row, ("demo", "SFC", ["--screen", "games", "--hk-game", "--hotkeys", str(_row)]))
+EXTRA.setdefault("speed-set", ("demo", "PS1", ["--hotkeys", "122"]))
+SHOT_LIB["speed-set"] = {"hotkeys": "2;ffspeed:max,ffmute:1,rwon:1,rwsecs:60,slow:0.25,vhs:0,alone:0"}
+for _name, _tag, _row in (("game", "SFC", "122"), ("game-alone", "SFC", "126"), ("game-heavy", "PS1", "122"),
+                          ("game-used", "PS1", "126"), ("game-never", "N64", "122")):
+    EXTRA.setdefault("speed-" + _name, ("demo", _tag, ["--screen", "games", "--hk-game", "--hotkeys", _row]))
 EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-capture", "2", "--hk-key", "3"]))
 # Player 2 (src/p2.h): its one page over a paused NES game in every state
 # (--player2), the choice of who plays player 2 at its top. Under the phone:

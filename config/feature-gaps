@@ -251,6 +251,47 @@ rgb20s | Headphones noticed when they go in | unbuilt | the R36S's card reads no
 r46h | Headphones noticed when they go in | unbuilt | the R36S's card reads no jack, and nobody has looked whether this one gives a signal
 smartpros | Headphones noticed when they go in | untried | nobody has plugged headphones into a Smart Pro S yet // `smartpros.c` reads the jack (`RK_JACK 1`)
 r36ultrax | Headphones noticed when they go in | unbuilt | its jack gives a signal, and the R36S's card does not read it yet | board/272
+pixel2 | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+brick | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+brickpro | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+smartpro | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+smartpros | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+r36s | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+g350 | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+r36splus | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+r36h | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+rgb20s | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+r46h | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+rg35xxsp | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+r36hpromax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+r36ultrax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
+pixel2 | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+brick | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+brickpro | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+smartpro | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+smartpros | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36s | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+g350 | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36splus | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36h | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+rgb20s | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r46h | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+rg35xxsp | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36hpromax | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36ultrax | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+pixel2 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Pixel 2 yet | pull/1665
+brick | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Brick yet | pull/1665
+smartpro | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet | pull/1665
+r36s | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36S yet | pull/1665
+rg35xxsp | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an RG35XX SP yet | pull/1665
+g350 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a G350 yet | pull/1665
+smartpros | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro S yet | pull/1665
+r36h | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36H yet | pull/1665
+rgb20s | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an RGB20S yet | pull/1665
+brickpro | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Brick Pro yet | pull/1665
+r46h | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R46H yet | pull/1665
+r36hpromax | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36H Pro Max yet | pull/1665
+r36ultrax | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36 Ultra X yet | pull/1665
 brick | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Brick yet | board/311 pull/1121
 smartpro | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Smart Pro yet | board/311 pull/1121
 r36s | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36S yet | board/311 pull/1121

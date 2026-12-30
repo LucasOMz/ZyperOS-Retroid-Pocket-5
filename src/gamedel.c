@@ -409,7 +409,7 @@ static void plan_hold(gd_plan *p, const gd_card *card, const char *romdir)
 static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
 static const char *const PORT_ENDS[] = KEEP_ENDS;
 
-/* Its states and their pictures, the six slots, Auto and Undo Load's
+/* Its states, their pictures and saved rewinds (.rew), the six slots, Auto and Undo Load's
  * (slot_state_path in main.c), unless Sync keeps them or another game has
  * them too, and what a port's have beside them (src/portkeep.h). A port's go
  * with Sync on too: Sync never had them (src/syncfolders.c), and the save
@@ -425,6 +425,7 @@ static void add_states(gd_plan *p, const gd_card *card, const gd_game *g, const 
 	for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
 		plan_add(p, kind, "%s/%s/%s.%s.state", card->states, g->folder, base, SLOTS[i]);
 		plan_add(p, kind, "%s/%s/%s.%s.bmp", card->states, g->folder, base, SLOTS[i]);
+		plan_add(p, kind, "%s/%s/%s.%s.rew", card->states, g->folder, base, SLOTS[i]);
 		/* and what a cut in the writing of either left */
 		if (!port) continue;
 		plan_add(p, kind, "%s/%s/%s.%s.state.tmp", card->states, g->folder, base, SLOTS[i]);
@@ -434,19 +435,21 @@ static void add_states(gd_plan *p, const gd_card *card, const gd_game *g, const 
 		plan_add(p, kind, "%s/%s/%s.%s", card->states, g->folder, base, PORT_ENDS[i]);
 	/* and the installer's backups of each, a state's picture's with it */
 	if (card->backups) {
-		char nm[2 * (sizeof SLOTS / sizeof SLOTS[0])][LIB_PATH + 16], dir[GD_PATH];
-		const char *names[2 * (sizeof SLOTS / sizeof SLOTS[0])];
+		char nm[3 * (sizeof SLOTS / sizeof SLOTS[0])][LIB_PATH + 16], dir[GD_PATH];
+		const char *names[3 * (sizeof SLOTS / sizeof SLOTS[0])];
 
 		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
-			snprintf(nm[2 * i], sizeof nm[0], "%s.%s.state", base, SLOTS[i]);
-			snprintf(nm[2 * i + 1], sizeof nm[0], "%s.%s.bmp", base, SLOTS[i]);
-			names[2 * i] = nm[2 * i];
-			names[2 * i + 1] = nm[2 * i + 1];
+			snprintf(nm[3 * i], sizeof nm[0], "%s.%s.state", base, SLOTS[i]);
+			snprintf(nm[3 * i + 1], sizeof nm[0], "%s.%s.bmp", base, SLOTS[i]);
+			snprintf(nm[3 * i + 2], sizeof nm[0], "%s.%s.rew", base, SLOTS[i]);
+			names[3 * i] = nm[3 * i];
+			names[3 * i + 1] = nm[3 * i + 1];
+			names[3 * i + 2] = nm[3 * i + 2];
 		}
 		if (snprintf(dir, sizeof dir, "%s/%s", card->states, g->folder) >= (int)sizeof dir)
 			too_long_dir(p, dir);
 		else
-			backups_add(p, dir, names, (int)(2 * (sizeof SLOTS / sizeof SLOTS[0])));
+			backups_add(p, dir, names, (int)(3 * (sizeof SLOTS / sizeof SLOTS[0])));
 	}
 	/* and the language a DS game's Auto was left in (src/dsresume.h) */
 	if (!port) plan_add(p, GD_FILE, "%s/%s/%s.auto.lang", card->states, g->folder, base);
@@ -1006,6 +1009,8 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	/* and its own hotkeys (src/hkstore.h) */
 	snprintf(key, sizeof key, "hotkeys.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
+	snprintf(key, sizeof key, "hotkeys2.%s.%s", tag, file);
+	db_del(db_lib(), key);
 	/* And its own Rumble level (src/rumble.h) */
 	snprintf(key, sizeof key, "rumble.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;

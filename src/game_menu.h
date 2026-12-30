@@ -347,6 +347,7 @@ typedef struct {
 	/* ...a port that can be saved: Save, Load and, with one there, Undo
 	 * Load (src/port_saves.h) */
 	bool        port_states;
+	bool        no_mix;   /* a session without the shared mixer */
 	/* ...that has not drawn yet: Continue reads Keep Waiting (1.0.6) */
 	bool        waiting;
 	/* ...whose picture follows the Display row (your PICO-8,
@@ -421,7 +422,7 @@ const char *gm_disc_value(const gm_ui *u, char *out, size_t n, bool (*fits)(cons
 int gm_disc_step(int disc, int discs, int d);
 
 /* The in-game menu is in tabs, MENU's tab row (DESIGN.md
- * 11.45): Game, Display, Controls and Achievements, L1 and R1 going round
+ * 11.45): Game, Display, Controls, Achievements and Sound, L1 and R1 going round
  * them. gm_tab_name is a tab's name in the language that is on, the first
  * for a tab past the ends.
  *
@@ -436,7 +437,8 @@ int gm_disc_step(int disc, int discs, int d);
  *   Achievements  none from here either: the game's list, or the sentence
  *             that says why there is none, are src/achtab.c's (1.0.5).
  *             The Game tab's Achievements row stays, its count at a
- *             glance, and A on it turns to this tab, the one L1 would
+ *             glance, and A on it turns to this tab
+ *   Sound     Music in Games and the two levels, with the shared mixer
  * GM_PAK is in no tab: Pak is one of the Controls tab's rows.
  *
  * Over a program of its own (u->port: your PICO-8, OpenBOR, a port,
@@ -456,11 +458,10 @@ int gm_disc_step(int disc, int discs, int d);
  *             other program All Controls (GM_CONTROLS), its read-only pages
  * What a program cannot do is not there at all, not greyed: Save, Load,
  * Undo Load, Quick Slot, Disc, Player 2, Cheats, Achievements. */
-typedef enum { GT_GAME, GT_DISPLAY, GT_CONTROLS, GT_ACHIEVEMENTS, GT_TABS } gm_tab;
+typedef enum { GT_GAME, GT_DISPLAY, GT_CONTROLS, GT_ACHIEVEMENTS, GT_SOUND, GT_TABS } gm_tab;
 
-/* How many tabs L1 and R1 go round, from GT_GAME: all of them over a game,
- * all but Achievements over a program of its own (the last, so the others
- * keep their places) */
+/* Standalone programs have the first three tabs. Diatom adds Achievements
+ * and, when all the clients share the mixer, Sound. */
 int gm_tab_count(const gm_ui *u);
 /* Whether the Controls tab's rows are src/ctltab.c's, the buttons to change:
  * a game's, and your PICO-8's; else they are gm_tab_rows's All Controls */

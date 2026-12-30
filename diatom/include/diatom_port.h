@@ -397,6 +397,9 @@ bool  diatom_port_gpu_read(void *xrgb, int *w, int *h, size_t cap);
  * more than caps.audio_buffer_frames; partial acceptance is how it says no. */
 size_t diatom_port_audio_write(const int16_t *frames, size_t n);
 size_t diatom_port_audio_queued(void);
+/* Drop only the outstanding game following a load, reset or game exit.
+ * Other sources on a shared device keep playing. */
+void diatom_port_audio_discard(void);
 
 /* WHERE the sound goes, named the way this port's audio system names a device -
  * an ALSA device string on the Brick, an SDL device name on the desktop.
@@ -697,6 +700,12 @@ void diatom_port_panel(int lit_h_um);
  * from the emulation thread. A port with no screen of its own implements
  * these as no-ops and is correct. */
 void diatom_port_hud(bool on, double fps, double speed);
+
+/* A few words said on that line, small and at the top right, in place of
+ * its numbers until NULL: the game's speed and a rewind's, with VHS Effect
+ * off. Letters, digits, ". : - / %" and the middle dot. A no-op where
+ * diatom_port_hud is. */
+void diatom_port_say(const char *text);
 
 /* A recording's pill over the game (ZyperOS's src/recpill.h), at the top
  * right of the screen: a dot that blinks and the time, on the port's own

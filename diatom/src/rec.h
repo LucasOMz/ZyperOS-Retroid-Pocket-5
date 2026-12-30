@@ -18,9 +18,9 @@
  *   At full speed and under it, that is the game's own time: a game the
  *   handheld runs at 50 of 60 frames a second plays at its right speed in the
  *   file, picture and sound together, where the wall clock's would stutter.
- *   Fast forward is muted, and the frame loop makes silence for the time each
- *   fast turn takes (main.c): the file has the same silence, so the game is
- *   as fast in it as it was on the screen.
+ *   For fast turns the recording gets silence for the elapsed wall time,
+ *   so its picture stays at the speed shown on the screen. Live playback
+ *   can still follow the game's speed (Fast Forward Sound).
  *   A state loaded, or a reset, is a cut in the picture and in the sound and
  *   nothing to the clock.
  *   A core that makes no sound at all is given silence for the turns it runs
@@ -64,6 +64,7 @@ typedef struct {
 	rec_end end;
 	long    ms, frames, bytes, cpu_ms;
 	long    dropped, sound_dropped;   /* frames, and pieces of sound, with no room */
+	bool    clip;            /* rec_clip's */
 	int     w, h;            /* the picture's size as it began */
 	/* The clock above against the time it took, the first turn to the
 	 * stop: 100 is the game at its full speed, and less is a game this
@@ -78,6 +79,15 @@ static inline bool rec_on(void) { return atomic_load_explicit(&rec_running, memo
 /* Begins; false with the last one still being closed, no memory or no thread.
  * The program is started by the thread, never here. */
 bool rec_start(const rec_spec *s);
+
+/* A video of what is there already (clip.h): `feed` hands it all to the
+ * encoder at `fd` with rec_give, on the thread, and says how long it is;
+ * `drop` frees `ctx`, once, whatever comes of it (this returning false too).
+ * Then as a recording that was ended: rec_closing, and rec_poll. It goes on
+ * past the game's end, which does not wait for it (rec_finish). */
+typedef bool (*rec_feed)(void *ctx, int fd, int64_t *end);
+bool rec_clip(const rec_spec *s, rec_feed feed, void (*drop)(void *ctx), void *ctx);
+bool rec_give(int fd, const void *p, size_t n);
 
 /* The core's sound as it hands it over, on whatever thread it does; NULL for
  * silence that long */

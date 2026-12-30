@@ -462,6 +462,30 @@
    "how": []
   },
   {
+   "id": "fast-forward-sound",
+   "group": "Sound",
+   "name": "Fast Forward Sound",
+   "rule": "Diatom plays the samples a core supplies at the speed the game reaches",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "listening through speed changes still needs a handheld test","links": ["board/14"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
+  },
+  {
+   "id": "rewind-and-slow-motion",
+   "group": "Sound",
+   "name": "Rewind and Slow Motion",
+   "rule": "Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say which systems rewind from the start. Not for a system whose cores draw with the GPU",
+   "cells": [{"on": ["pixel2"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Pixel 2 yet","links": ["pull/1665"]},{"on": ["brick"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Brick yet","links": ["pull/1665"]},{"on": ["smartpro"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet","links": ["pull/1665"]},{"on": ["r36s"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36S yet","links": ["pull/1665"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an RG35XX SP yet","links": ["pull/1665"]},{"on": ["g350"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a G350 yet","links": ["pull/1665"]},{"on": ["smartpros"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Smart Pro S yet","links": ["pull/1665"]},{"on": ["r36splus"],"state": "works"},{"on": ["r36h"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36H yet","links": ["pull/1665"]},{"on": ["rgb20s"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an RGB20S yet","links": ["pull/1665"]},{"on": ["brickpro"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Brick Pro yet","links": ["pull/1665"]},{"on": ["r36hpromax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36H Pro Max yet","links": ["pull/1665"]},{"on": ["r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36 Ultra X yet","links": ["pull/1665"]}],
+   "how": []
+  },
+  {
+   "id": "music-in-games",
+   "group": "Sound",
+   "name": "Music in Games",
+   "rule": "The launcher can mix MP4 and game audio when all three programs support the shared output",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "playing music and a game together still needs a handheld test","links": ["board/126"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "see `design/audio-testing.md`"}]
+  },
+  {
    "id": "speakers",
    "group": "Sound",
    "name": "Speakers",

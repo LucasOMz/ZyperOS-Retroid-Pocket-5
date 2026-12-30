@@ -24,6 +24,11 @@ int spawn_capture(char *const argv[], char *out, size_t cap, int timeout_s);
  * first. Returns its pid, or -1 if it could not be started. */
 long spawn_child(char *const argv[]);
 
+/* As spawn_child, with exactly one listening socket passed as descriptor
+ * 3. The server runs until its clients leave, including across a launcher
+ * exit. Its creator need not wait for startup to send the first request. */
+long spawn_server(char *const argv[], int listener);
+
 /* Start argv[0] with argv, and with envp when one is given (this process's
  * environment otherwise), as a process of its own that outlives this one and
  * leaves no zombie: forked twice, the middle child reaped here and the

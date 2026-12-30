@@ -6,6 +6,7 @@
  * the setting, the cable, the headset - and tells Diatom, MP4 and the
  * interface sounds. Each is described in src/aout_route.c. */
 #include "audioout.h"
+#include "mixlevels.h"
 #include "eq.h"
 
 #include <stdbool.h>
@@ -29,6 +30,10 @@ aout_dest   aout_actual(const aout_state *s);
 
 /* Route Diatom, MP4 and the interface sounds; on a change, or `force` */
 void aout_apply(bool force);
+extern mix_levels g_mix_levels;
+bool mix_menu_available(void);
+bool aout_mix_set(mix_levels levels);
+bool aout_game_quiet(bool playing);
 /* The equalizer (src/eq.h), told with the routes: its settings changed, so
  * the next aout_apply reads them again; the Equalizer page's list heard
  * before it is chosen, the output in use on `db` (NULL: the settings
@@ -47,6 +52,7 @@ void mp4_screen_poll(void);
  * game's from the launch until the shelf's next pass says aout_on_shelf
  * (src/audioout.h's aout_headset_holder) */
 void aout_before_launch(void);
+bool aout_port_release(void);
 void aout_retry_in_game(void);
 void aout_on_shelf(void);
 
