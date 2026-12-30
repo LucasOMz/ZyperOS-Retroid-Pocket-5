@@ -1472,7 +1472,11 @@ static bool art_next(art_run *r, art_slot *s, const art_file **at, const art_fil
 			r->rc = ZYSTORE_SPACE;
 			return false;
 		}
-		snprintf(s->part, sizeof s->part, "%s.part", s->path);
+		/* The path fits (above), and `part` has room for five more */
+		const size_t len = strlen(s->path);
+
+		memcpy(s->part, s->path, len);
+		memcpy(s->part + len, ".part", sizeof ".part");
 		s->f = *at;
 		if (dl_begin(&s->d, s->c, f->url, s->part, (uint64_t)f->size, false, false, &got, err, sizeof err)) {
 			(*at)++;
