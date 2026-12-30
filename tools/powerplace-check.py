@@ -171,13 +171,12 @@ print('POWER in a game that ends without a word:')
 def ends_as(how, new=None):
     """The record a power-off leaves, the game ending as `how`, with a state
     from long before and maybe one from this power-off"""
-    state.write_bytes(OLD)
+    state.write_bytes(new or OLD)
     os.utime(state, (PRESS - 900,) * 2)
     (base / 'root/diatom-idle').write_text('1')
     (base / 'root/diatom-ends').write_text(how)
     launch(base, env)
-    if new:                                           # just after the press, however long the start took
-        state.write_bytes(new)
+    if new and state.exists():                        # just after the press, however long the start took
         os.utime(state, (record.stat().st_mtime + 1,) * 2)
     (base / 'root/diatom-idle').unlink()
     (base / 'root/diatom-ends').unlink()

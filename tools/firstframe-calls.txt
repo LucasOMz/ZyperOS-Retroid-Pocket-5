@@ -99,7 +99,7 @@ dlq_wait
 downloads_test
 ds_keys_set
 empty_watch
-es_art_hooks Box Art's questions about EmulationStation's pictures, handed over before texload_start's threads can ask: function pointers kept in memory, no look at the card
+es_art_hooks Box Art's questions about EmulationStation's pictures, set once at the start, before a page or a run can ask: function pointers kept in memory, no look at the card
 fav_load
 fclose
 fgetc
