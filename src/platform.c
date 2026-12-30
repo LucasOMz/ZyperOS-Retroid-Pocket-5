@@ -520,11 +520,13 @@ static void press(in_state *st, in_button b)
 }
 unsigned plat_presses(void) { return g_presses; }
 static void sink_press(void *ctx, in_button b) { press(ctx, b); }
+/* Its place in `order` stays, as a press filtered out after has it */
+static void sink_unpress(void *ctx, in_button b) { ((in_state *)ctx)->pressed[b] = false; }
 static void sink_hand(void *ctx, in_button b, bool down) { ((in_state *)ctx)->held[b] = down; }
 
 static ie_sink sink_of(in_state *st)
 {
-	return (ie_sink){ st, sink_set, sink_hold, sink_press, sink_hand };
+	return (ie_sink){ st, sink_set, sink_hold, sink_press, sink_unpress, sink_hand };
 }
 
 void plat_key(in_state *st, in_button b, bool down)
