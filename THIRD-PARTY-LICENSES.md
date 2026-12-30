@@ -265,6 +265,12 @@ plastron's own patches to SDL2 (the TrimUI Brick's and Smart Pro's pvrfb
 video driver, and fixes to its evdev input and KMSDRM output) are under
 SDL2's zlib license, as SDL2 itself is.
 
+For the ports alone, plastron's system carries **GMP** 6.3.0, the GNU
+Multiple Precision Arithmetic Library (LGPL-3.0-or-later or
+GPL-2.0-or-later, by the Free Software Foundation, https://gmplib.org),
+unchanged, as the shared libraries `libgmp.so.10` and `libgmpxx.so.4`:
+Minetest's engine loads the first. No program of ZyperOS's links against it.
+
 The Pixel 2's PortMaster installer (`res/portmaster/pm-install.py`, ZyperOS's
 own) runs on the system's Python 3. It downloads **PortMaster**
 (https://portmaster.games, MIT, by the PortMaster team) from PortMaster's own
