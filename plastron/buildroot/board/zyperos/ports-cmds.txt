@@ -56,11 +56,13 @@
 # names a folder with it, and takes a random name without), and zramctl (9
 # ports, for ArkOS alone).
 #
-# And taskset, which no script of PortMaster's runs, so the list above did not
-# have it, and one of a port from elsewhere does: "taskset -p 8 THREAD" for
-# the thread that draws, another mask for the ones beside it. The image had no
-# taskset until 1.1.3, the script throws its errors away, and its threads ran
-# on any core with no word of it in the log.
+# And taskset, which no script there names, so the list above did not have it.
+# PortMaster's own tasksetter looks for it ("command -v taskset") and, with
+# lscpu, gives 58 ports the $TASKSET they start their game with (Celeste,
+# FEZ): "taskset -c" and every core of the highest speed, which is all four on
+# most handhelds and the four fast ones on the Smart Pro S. Without taskset it
+# is empty. A port from elsewhere runs "taskset -p 8 THREAD" for the thread
+# that draws, another mask for the ones beside it, and throws the errors away.
 #
 # And the ones PortMaster itself runs (PortMaster-GUI at 9efc198,
 # 2026-11-12): pgrep and pkill from its window (pugwash: "pgrep -f
@@ -88,7 +90,7 @@ rsync        rsync     BR2_PACKAGE_RSYNC    AM2R's patchscript, Aquaria and Max 
 7zr          7zip      BR2_PACKAGE_7ZIP     7z by p7zip's other name
 xargs        busybox   CONFIG_XARGS         a port's patchscript that looks for it first
 nproc        busybox   CONFIG_NPROC         a port's script that looks for it first
-taskset      busybox   CONFIG_TASKSET       a port's script that keeps its drawing threads on cores of their own ("taskset -p MASK THREAD")
+taskset      busybox   CONFIG_TASKSET       PortMaster's tasksetter, for the $TASKSET 58 ports start their game with (Celeste, FEZ), and a port's script that places its threads ("taskset -p MASK THREAD")
 mountpoint   busybox   CONFIG_MOUNTPOINT    a port's script that looks for it first
 find         busybox   CONFIG_FEATURE_FIND_DELETE  find with -delete, which 6 ports' scripts clear files with (Pixel Wheels, Super Hexagon) and a Portal port ("find: unrecognized: -delete")
 mkswap       util-linux -                   Deponia, for its swap, which it goes on without
