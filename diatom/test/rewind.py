@@ -44,7 +44,8 @@ def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2", then
     sock, out, log = f"{TMP}/{tag}.sock", f"{TMP}/{tag}.out", f"{TMP}/{tag}.log"
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
                SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0",
-               DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=log, **core)
+               DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=log)
+    env.update(core)
     with open(out, "w") as f:
         p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                              env=env, stdout=f, stderr=subprocess.STDOUT)
@@ -170,6 +171,24 @@ for n in range(4):     # wherever the core's pictures fall among those that are 
                     core={"STUBCORE_DUPE": "4", "STUBCORE_SKIPPABLE": "1"})
     check(f"nor does fast forward, which had few pictures ({n})", speeds[:1] == ["2"] and len(jumps(ran)) == 1 and 0 < back_by(ran)[0] < 120,
           (speeds, jumps(ran), text[-600:]))
+
+# A turn of the rewind that takes 0.4 s, as a long walk back did there, does not
+# make a hold of a tap: what counts is how long the key was seen held
+SLOW_L = "%d:select;%d:select+l2;%d:select+l2+slow=400;%d:;"
+held = []
+for n in (1, 2):
+    ran, text = run(f"slow-tap-{n}", SLOW_L % (300, 303, 303 + n, 304 + n), 1, 500, ALL)
+    held.append("rewind held 0.4s, a tap" in text)
+    check(f"a tap is one in a turn of 0.4 s too ({n})", speeds == ["0.5"] and not jumps(ran) and "a tap" in text, (speeds, jumps(ran), text[-600:]))
+check("and that turn was one of the rewind's", any(held), text[-600:])
+held = []
+for n in range(4):     # the tap in each frame of a fast turn: one is its last, which the rewind follows
+    ran, text = run(f"slow-tap-fast-{n}", TAP_R % at(300 + n) + SLOW_L % (600, 603, 604, 605), 0, 900, ALL,
+                    core={"STUBCORE_DUPE": "5000", "STUBCORE_SKIPPABLE": "1"})
+    held.append("rewind held 0.4s, a tap" in text)
+    check(f"in fast forward with no new picture as well: normal speed, and nothing goes back ({n})", speeds == ["2", "1"] and not jumps(ran),
+          (speeds, jumps(ran), text[-600:]))
+check("and that turn was the rewind's there", any(held), text[-600:])
 
 # The words in the player's language: a file the launcher drew (src/tapewords.h),
 # here one line of it, and one that is not such a file

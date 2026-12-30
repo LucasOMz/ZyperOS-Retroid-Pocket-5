@@ -4556,7 +4556,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	const uint32_t left = DIATOM_BIT(DIATOM_BTN_LEFT), right = DIATOM_BIT(DIATOM_BTN_RIGHT);
 	const uint32_t up = DIATOM_BIT(DIATOM_BTN_UP), dn = DIATOM_BIT(DIATOM_BTN_DOWN);
 	const double frame_us = 1000000.0 / fps;
-	uint64_t t0, began, still_ms = 0, step_ms = 0, catch_ms = 0;
+	uint64_t t0, began, seen, still_ms = 0, step_ms = 0, catch_ms = 0;
 	double next, pos, at, k = 0.0, worn = 0.0, heard = .35, still_y = .5;
 	uint32_t was = diatom_env_input_state();
 	char name[64], ago[16];
@@ -4581,7 +4581,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	diatom_audio_tape_cue(0, g_ff_mute);
 	tape_begin();
 	g_pop.up = false;
-	began = t0 = diatom_port_now_us();
+	began = seen = t0 = diatom_port_now_us();
 	next = (double)t0;
 	pos = at = (double)rw_last();
 	while (!diatom_port_should_quit() && !g_terminate && !stop && !owed) {
@@ -4596,6 +4596,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		down = pad & ~was;
 		was = pad;
 		if (!(pad & key)) break;
+		seen = now;
 		if (down & back) { undo = used = true; break; }
 		if (down & again) {
 			used = true;
@@ -4820,8 +4821,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		const uint64_t l0 = diatom_port_now_us();
 		const char *how;
 
-		/* A tap of the chord: the game goes on from where it was */
-		*tap = !bare && !used && !owed && !stop && g_slow > 0 && l0 - began < TAP_MS * 1000;
+		/* A tap of the chord: the game goes on from where it was. As long as
+		 * the key was seen held: one let go in a turn that took long (a walk
+		 * back over many states) is noticed late, and no hold for it. */
+		*tap = !bare && !used && !owed && !stop && g_slow > 0 && seen - began < TAP_MS * 1000;
 		diatom_save_put_back();
 		if (to_mark) {
 			long mark_at = 0, took;
