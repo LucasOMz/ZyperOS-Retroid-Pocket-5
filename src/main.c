@@ -10167,6 +10167,11 @@ int main(int argc, char *argv[])
 			if (shot_about_scroll < 0) shot_about_scroll = 0;
 			if (shot_about_scroll > 1) shot_about_scroll = 1;
 		}
+		else if (!strcmp(argv[i], "--about-window") && i + 1 < argc) {
+			i++;
+			shot_about_walk = !strcmp(argv[i], "all");
+			shot_about_window = shot_about_walk ? 0 : atoi(argv[i]);
+		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
 		/* MENU > Help > Report a Bug: off, sending, sent, failed, limit,

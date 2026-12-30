@@ -110,6 +110,7 @@ class Strings:
     def __init__(self, code):
         errors = []
         self.names, self.whole, self.formats, self.leads = [], {}, [], []
+        labels = []
         for name, s, form in i18n.flat(i18n.parse(errors)):
             sid = s.id + ("" if not s.plural else (".one" if form == 0 else ".other"))
             en = i18n.get(s, "en", form)
@@ -128,10 +129,22 @@ class Strings:
                     pattern += re.escape(piece[pos:])
                     literal += len(piece) - pos
                     self.formats.append((re.compile("^" + pattern.replace("%%", "%") + "$", re.S), sid, literal))
+                    # The words before a colon with nothing after it, where the
+                    # code draws the value apart ("On a computer:", and the
+                    # address under it in letters of its own)
+                    label = piece[:pos - len(m.group())]
+                    if label.rstrip().endswith((":", "\uff1a")) and len(i18n.FMT_RE.findall(piece)) == 1 and \
+                            not piece[pos:].strip("\u00b7]"):      # the pseudo-locale's own end
+                        labels += [(label + piece[pos:], sid), ((label + piece[pos:]).rstrip(), sid)]
                     # A format whose own words come first ("auto (%s)"): what
                     # it begins with is the string's, not a name put in it
                     if i18n.FMT_RE.match(piece) is None:
                         self.leads.append((self.formats[-1][0], sid))
+        # Never in the place of a string that is those words
+        whole = set(self.whole)
+        for text, sid in labels:
+            if text not in whole and sid not in self.whole.setdefault(text, []):
+                self.whole[text].append(sid)
 
     def ids(self, text):
         """The IDs a drawn text may be: [] when it is no string's (a name, a number)"""
@@ -715,6 +728,8 @@ EXTRA = {
     "dev-usb-said": ("demo", "PS1", ["--dev-page", "10"]),
     # About's hold (L2 and R2) turning it off again: its message
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
+    # Quick Settings' SSH turned on while something is in the USB port
+    "dev-usb-later": ("demo", "PS1", ["--dev-page", "12"]),
     "empty-ways": ("empty", "", ["--ways", "none,brick"]),
     "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
     # A new card's free games (DESIGN.md 11.97, src/starter.h): the home's
@@ -886,9 +901,12 @@ for _page in (3, 4, 5):
     EXTRA.setdefault("controls-%d" % _page, ("demo", "PS1", ["--controls", str(_page)]))
 for _scroll in ("0.5", "1"):
     EXTRA.setdefault("about-2-scroll-" + _scroll, ("demo", "PS1", ["--about", "2", "--about-scroll", _scroll]))
-    EXTRA.setdefault("about-3-scroll-" + _scroll, ("demo", "PS1", ["--about", "3", "--about-scroll", _scroll]))
-# the thanks, four groups long: the first of them under the credits
-EXTRA.setdefault("about-3-scroll-0.25", ("demo", "PS1", ["--about", "3", "--about-scroll", "0.25"]))
+# The thanks a window at a time, from its top to its end, in one launch: a page
+# draws the rows in its window alone, so four places on the way down left rows
+# in no picture (2026-12-29), and the page grows with every helper. The
+# launcher says how many windows it drew (run_language)
+THANKS = "about-3-windows"
+EXTRA.setdefault(THANKS, ("demo", "PS1", ["--about", "3", "--about-window", "all"]))
 # The Scraper page's run saying what it is doing past a game's name (the
 # catalog, a game with no art, the checksums), and done with the reason it
 # passed a system over or stopped a source (art_status's lines), and three
@@ -4007,6 +4025,9 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                         code, name, strings_of(code).label(text), px, what, text.replace("\n", " / ")[:60]))
                 elif line.startswith("i18n: "):
                     notes.append("%s/%s: %s" % (code, name, line[6:]))
+            if name == THANKS and not failed(r) and not re.search(r"^about: ([2-9]|\d\d+) windows of the page drawn$",
+                                                                  r.stdout, re.M):
+                failures.append("%s/%s: the launcher does not say that it drew the page to its end" % (code, name))
             row = re.search(r"--menu: no row called (.*)", r.stdout)
             if (not first or name in SOME_HANDHELDS) and r.returncode and row:
                 said.append("not on %s: %s/%s: no row %s" % (device, code, name, row.group(1).strip()))

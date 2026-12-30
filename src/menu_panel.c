@@ -326,6 +326,11 @@ int g_menu_scroll_span, g_menu_scroll_line;
  * not know its span before it draws (About's thanks, --about-scroll); -1
  * everywhere else */
 float g_menu_scroll_frac = -1;
+/* Or which window of it, for a shot of a page that is walked by hand: 0 its
+ * top, and each one after that begins at the first row the one before did not
+ * show whole, so all of them together show every row (--about-window); -1
+ * everywhere else. How many there are, once it has drawn */
+int g_menu_scroll_window = -1, g_menu_scroll_windows;
 
 /* A row's height in a panel: a rule's, a note's, the key line's or a
  * quiet one's, or a row's (ROW_H) */
@@ -731,7 +736,19 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			g_menu_scroll_line = note_h;
 			/* Walked by hand: nothing travels, so nothing asks for a frame.
 			 * The soft edges below say which way there is more. */
-			if (g_menu_scroll_frac >= 0) {
+			if (g_menu_scroll_window >= 0) {
+				int top = 0, y = 0;
+
+				g_menu_scroll_windows = 1;
+				for (scroll = j = 0; j < scroll_split; j++) {
+					if (y + ROW_H(rows[j]) > top + scroll_h) {
+						top = y;
+						if (g_menu_scroll_windows++ <= g_menu_scroll_window) scroll = top;
+					}
+					y += ROW_H(rows[j]);
+				}
+				if (scroll > scroll_span) scroll = scroll_span;
+			} else if (g_menu_scroll_frac >= 0) {
 				scroll = (int)lroundf((g_menu_scroll_frac > 1 ? 1 : g_menu_scroll_frac) * scroll_span);
 			} else if (g_menu_scroll_hold >= 0) {
 				scroll = g_menu_scroll_hold < scroll_span ? g_menu_scroll_hold : scroll_span;

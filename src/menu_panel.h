@@ -51,6 +51,7 @@ extern SDL_Texture *(*g_row_icon)(int row);
 extern int g_menu_scroll_hold;
 extern int g_menu_scroll_span, g_menu_scroll_line;
 extern float g_menu_scroll_frac;
+extern int g_menu_scroll_window, g_menu_scroll_windows;
 extern unsigned g_menu_epoch;
 
 /* What a row's value takes at the right of the rows, for the measures */
