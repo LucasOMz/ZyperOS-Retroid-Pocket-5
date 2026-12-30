@@ -485,7 +485,11 @@ exit {store[0]}
         put(d / 'fb0', 'HOME', False)
         put(d / 'tmp/zyperos_loading.raw', 'LOADING', False)
         put(d / 'tmp/zyperos_back.raw', 'SHELF', False)
+        # A launcher tells every process of this name about its first frame
+        # (SIGUSR1, src/device/brick.c). On Linux those of the checks beside
+        # this one do too, and that is no end of the stand-in
         put(lib / 'splash', f'''#!/bin/sh
+trap '' USR1
 trap 'echo "gap $(tr "\\0" 0 < "{d}/fb0")" >> "{calls}"; exit 0' TERM
 echo "splash $2" >> "{calls}"
 while :; do sleep 0.02; done
