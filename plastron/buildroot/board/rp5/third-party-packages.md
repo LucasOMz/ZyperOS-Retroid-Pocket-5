@@ -12,6 +12,9 @@ the boot loader and the closed parts.
 | alsa-lib (32-bit) | 1.2.15.3 | LGPL-2.1+ (library), GPL-2.0+ (aserver) | https://www.alsa-project.org/files/pub/lib |
 | alsa-utils | 1.2.15.2 | GPL-2.0 | https://www.alsa-project.org/files/pub/utils |
 | bash | 5.2.37 | GPL-3.0+ | https://ftpmirror.gnu.org/bash |
+| bluez-alsa | 4.3.1 | MIT | https://github.com/Arkq/bluez-alsa/archive/v4.3.1 |
+| bluez5_utils | 5.79 | GPL-2.0+, LGPL-2.1+ | https://cdn.kernel.org/pub/linux/bluetooth |
+| bluez5_utils-headers | 5.79 | GPL-2.0+, LGPL-2.1+ | https://cdn.kernel.org/pub/linux/bluetooth |
 | busybox | 1.37.0 | GPL-2.0, bzip2-1.0.4 | https://www.busybox.net/downloads |
 | bzip2 | 1.0.8 | bzip2 license | https://sourceware.org/pub/bzip2 |
 | bzip2 (32-bit) | 1.0.8 | bzip2 license | https://sourceware.org/pub/bzip2 |
@@ -33,14 +36,20 @@ the boot loader and the closed parts.
 | fontconfig (32-bit) | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | freetype | 2.14.3 | FTL or GPL-2.0+ | https://download.savannah.gnu.org/releases/freetype |
 | freetype (32-bit) | 2.14.3 | FTL or GPL-2.0+ | https://download.savannah.gnu.org/releases/freetype |
+| gauge | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | gcc-final | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
 | gcc-final (32-bit) | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
 | glibc | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
 | glibc (32-bit) | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
+| gmp | 6.3.0 | LGPL-3.0+ or GPL-2.0+ | https://ftpmirror.gnu.org/gmp |
 | grep | 3.12 | GPL-3.0+ | https://ftpmirror.gnu.org/grep |
+| harfbuzz | 12.3.2 | MIT, ISC (ucdn library) | https://github.com/harfbuzz/harfbuzz/releases/download/12.3.2 |
 | icu | 78.2 | ICU License | https://github.com/unicode-org/icu/releases/download/release-78.2 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
 | jpeg-turbo (32-bit) | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
+| jq | 1.8.1 | MIT (code), ICU (decNumber), CC-BY-3.0 (documentation), BSD-2-Clause (strptime) | https://github.com/jqlang/jq/releases/download/jq-1.8.1 |
+| libass | 0.17.4 | ISC | https://github.com/libass/libass/releases/download/0.17.4 |
+| libbsd | 0.12.2 | BSD-2-Clause, BSD-3-Clause, BSD-5-Clause, MIT, ISC, Beerware | https://libbsd.freedesktop.org/releases |
 | libcurl | 8.20.0 | curl | https://curl.se/download |
 | libcurl (32-bit) | 8.20.0 | curl | https://curl.se/download |
 | libdrm | 2.4.131 | MIT | https://dri.freedesktop.org/libdrm |
@@ -49,10 +58,12 @@ the boot loader and the closed parts.
 | libevdev (32-bit) | 1.13.5 | MIT | http://www.freedesktop.org/software/libevdev |
 | libffi | 3.4.8 | MIT | https://github.com/libffi/libffi/releases/download/v3.4.8 |
 | libffi (32-bit) | 3.4.8 | MIT | https://github.com/libffi/libffi/releases/download/v3.4.8 |
+| libfribidi | 1.0.16 | LGPL-2.1+ | https://github.com/fribidi/fribidi/releases/download/v1.0.16 |
 | libglib2 | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libglib2 (32-bit) | 2.86.5 | LGPL-2.1+ | https://download.gnome.org/sources/glib/2.86 |
 | libglvnd | 1.7.0 | libglvnd license, Apache-2.0 (Khronos headers), MIT (Xorg; mesa; cJSON), BSD-1=Clause (uthash) | https://gitlab.freedesktop.org/glvnd/libglvnd/uploads/c24806c283070dc70700234ca8ffacf8 |
 | libgomp | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
+| libmd | 1.1.0 | BSD-2-Clause, BSD-3-Clause, Beerware, ISC, Public Domain | https://archive.hadrons.org/software/libmd |
 | libmodplug | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libmodplug (32-bit) | d1b97ed0020bc620a059d3675d1854b40bd2608d | Public Domain | https://github.com/Konstanty/libmodplug/archive/d1b97ed0020bc620a059d3675d1854b40bd2608d |
 | libnl | 3.11.0 | LGPL-2.1+ | https://github.com/thom311/libnl/releases/download/libnl3_11_0 |
@@ -75,6 +86,7 @@ the boot loader and the closed parts.
 | libvorbis | 1.3.7 | BSD-3-Clause | https://downloads.xiph.org/releases/vorbis |
 | libvorbis (32-bit) | 1.3.7 | BSD-3-Clause | https://downloads.xiph.org/releases/vorbis |
 | libxml2-compat | 2.13.9 | MIT | https://download.gnome.org/sources/libxml2/2.13 |
+| libzip | 1.11.4 | BSD-3-Clause | https://libzip.org/download |
 | libzip (32-bit) | 1.11.4 | BSD-3-Clause | https://libzip.org/download |
 | libzlib | 1.3.2 | Zlib | https://www.zlib.net |
 | libzlib (32-bit) | 1.3.2 | Zlib | https://www.zlib.net |
@@ -91,11 +103,14 @@ the boot loader and the closed parts.
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcre2 (32-bit) | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
+| popt | 1.19 | MIT | http://ftp.rpm.org/popt/releases/popt-1.x |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
 | rg35xxsp-rootswitch | from its repository | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | rp5-jack | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
-| rp5-radio | from its repository | GPL-2.0 (driver), LicenseRef-LICENSE.QualcommAtheros-ath10k (firmware) | plastron's build of the Retroid Pocket 5's kernel, with its Wi-Fi's modules and firmware |
+| rp5-radio | from its repository | GPL-2.0 (driver), LicenseRef-LICENSE.QualcommAtheros-ath10k and LicenseRef-LICENSE.qcom (firmware) | plastron's build of the Retroid Pocket 5's kernel, with its Wi-Fi's modules and firmware |
+| rsync | 3.4.3 | GPL-3.0+ with exceptions | https://rsync.samba.org/ftp/rsync/src |
+| sbc | 2.1 | LGPL-2.1+ (library) | https://cdn.kernel.org/pub/linux/bluetooth |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2_gfx | 1.0.4 | Zlib | http://www.ferzkopp.net/Software/SDL2_gfx |
@@ -106,6 +121,7 @@ the boot loader and the closed parts.
 | sdl2_net | 2.2.0 | Zlib | http://www.libsdl.org/projects/SDL_net/release |
 | sdl2_ttf | 2.24.0 | Zlib | http://www.libsdl.org/projects/SDL_ttf/release |
 | sdl2_ttf (32-bit) | 2.24.0 | Zlib | http://www.libsdl.org/projects/SDL_ttf/release |
+| splash | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | sqlite | 3.51.3 | blessing | https://www.sqlite.org/2026 |
 | tzdata | 2026b | Public domain | https://www.iana.org/time-zones/repository/releases |
 | unzip | 6.0 | Info-ZIP | https://snapshot.debian.org/archive/debian/20250311T215724Z/pool/main/u/unzip |
@@ -115,6 +131,8 @@ the boot loader and the closed parts.
 | vulkan-loader | 1.4.317 | Apache-2.0 | https://github.com/KhronosGroup/Vulkan-Loader/archive/v1.4.317 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | webp (32-bit) | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
+| wget | 1.25.0 | GPL-3.0+ | https://ftpmirror.gnu.org/wget |
+| wildmidi | 0.5.2 | LGPL-3.0+ | https://github.com/Mindwerks/wildmidi/releases/download/wildmidi-0.5.2 |
 | wireless-regdb | 2026.05.30 | ISC | https://cdn.kernel.org/pub/software/network/wireless-regdb |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |
 | x264 | baee400fa9ced6f5481a728138fed6e867b0ff7f | GPL-2.0+ | https://code.videolan.org/videolan/x264.git |
