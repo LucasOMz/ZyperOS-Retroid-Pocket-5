@@ -3884,12 +3884,11 @@ void share_shot_offer_lay(const char *kind, ds_answers_lay *ans, int *rows, int 
 /* `n` made-up handhelds on Send To's list */
 static void shot_near(to_view *tv, int n)
 {
+	static const char *const names[] = { "Brick 0C11", "R36S 1A2B", "Pixel 2 7F2A" };
 	int i;
 
 	tv->n = n < SHARE_NEAR * 2 ? n : SHARE_NEAR * 2;
-	for (i = 0; i < tv->n; i++)
-		snprintf(tv->t[i].name, sizeof tv->t[i].name, "%s",
-		         i % 3 == 0 ? "Brick 0C11" : i % 3 == 1 ? "R36S 1A2B" : "Pixel 2 7F2A");
+	for (i = 0; i < tv->n; i++) snprintf(tv->t[i].name, sizeof tv->t[i].name, "%s", names[i % 3]);
 }
 
 static struct {
