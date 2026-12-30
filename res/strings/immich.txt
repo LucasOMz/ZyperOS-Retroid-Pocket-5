@@ -549,7 +549,7 @@ en = %d now, then after each game
 zh-Hans = 现在 %d 个，之后每次游戏后
 es = %d ahora, luego tras cada juego
 pt-BR = %d agora, depois após cada jogo
-fr = %d maintenant, puis après chaque jeu
+fr = %d, puis après chaque jeu
 de = Jetzt %d, dann nach jedem Spiel
 ja = 今すぐ %d 件、以後はゲームのあと
 it = %d ora, poi dopo ogni gioco
@@ -819,7 +819,7 @@ fr = Vérifiez le nom du serveur ou, chez vous, utilisez http://
 de = Prüfe den Servernamen oder nutze zu Hause http://
 ja = サーバー名を確認するか、自宅では http:// を使ってください
 it = Controlla il nome del server o, a casa, usa http://
-vi = Kiểm tra tên máy chủ, hoặc ở nhà thì gõ địa chỉ http:// của nó
+vi = Kiểm tra tên máy chủ, hoặc ở nhà thì gõ địa chỉ http://
 ko = 서버 이름을 확인하거나, 집에서는 http:// 주소를 입력하세요
 ru = Проверьте имя сервера или дома введите его адрес http://
 
